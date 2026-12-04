@@ -1,0 +1,30 @@
+title: Tagged AI Agent Launch Observed (agent-tag Inventory)
+id: c9d5a95b-abcc-47de-a666-7bb31044957b
+status: experimental
+description: |
+    Inventory signal: `agent-tag run` started an agent. The tag id (`agt_<owner key id>_<random>`)
+    is in the command line. Aggregate on the tag id in your SIEM to get "which tagged agents ran
+    where, and when". This rule is informational and meant to feed a dashboard, not to alert.
+    Launches that pass the tag as a file path or token do not show the id on the command line;
+    use the companion marker rule (agent-tag-marker.yml) for those.
+    Not tested against a live EDR or SIEM.
+references:
+    - https://github.com/petrhromadka/agent-tag
+author: agent-tag contributors
+date: 2026-12-04
+logsource:
+    category: process_creation
+detection:
+    selection:
+        Image|endswith:
+            - '/agent-tag'
+            - '\agent-tag.exe'
+        CommandLine|contains: ' run '
+    condition: selection
+fields:
+    - CommandLine
+    - User
+    - ParentImage
+falsepositives:
+    - None, this is an inventory rule
+level: informational

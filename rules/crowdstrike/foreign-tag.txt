@@ -1,0 +1,20 @@
+// agent-tag: agent launched under a tag from an owner key that is not yours
+// CrowdStrike Falcon, Event Search (Splunk-style query language) over ProcessRollup2.
+//
+// STATUS: NOT tested against a live Falcon tenant.
+//
+// A tag id is "agt_<owner key id>_<random>". This lists `agent-tag run` launches whose
+// command line carries a tag id with an owner key id that is not in your list.
+// Launches that pass the tag as a file path or token have no id on the command line and
+// are not caught here (the marker file carries it, but Falcon does not record arbitrary
+// file creations by default).
+//
+// REPLACE: the key ids printed by `agent-tag keygen` for every key you own. The placeholder
+// matches nothing, so until you replace it every tagged launch is reported.
+event_simpleName=ProcessRollup2 FileName IN ("agent-tag", "agent-tag.exe") CommandLine="* run *"
+| rex field=CommandLine "(?<TagId>agt_[0-9a-f]{12}_[0-9a-f]{12})"
+| where isnotnull(TagId)
+| eval OwnerKeyId=substr(TagId, 5, 12)
+| search NOT OwnerKeyId IN ("000000000000")
+| table _time, ComputerName, aid, UserName, TagId, OwnerKeyId, CommandLine
+| sort - _time

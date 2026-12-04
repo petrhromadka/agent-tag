@@ -1,0 +1,30 @@
+title: agent-tag Marker File Created (Tagged Agent Running)
+id: 66f9e920-721b-44b9-a715-a6970c4d6fba
+status: experimental
+description: |
+    `agent-tag run` writes `<tag id>.<launcher pid>.json` into an `agent-tag/active` directory
+    for as long as the tagged agent runs. File creation and deletion of that name is an EDR
+    visible start/stop signal for the agent and carries the tag id (and so the owner key id)
+    even when the tag was passed as a file or token. The marker content has the owner name but
+    EDR file events usually do not record content.
+    Not tested against a live EDR or SIEM.
+references:
+    - https://github.com/petrhromadka/agent-tag
+author: agent-tag contributors
+date: 2026-12-04
+logsource:
+    category: file_event
+detection:
+    selection:
+        TargetFilename|contains:
+            - '/agent-tag/active/'
+            - '\agent-tag\active\'
+        TargetFilename|re: 'agt_[0-9a-f]{12}_[0-9a-f]{12}\.[0-9]+\.json$'
+    condition: selection
+fields:
+    - TargetFilename
+    - Image
+    - User
+falsepositives:
+    - None, this is an inventory rule
+level: informational

@@ -1,0 +1,37 @@
+// agent-tag: inventory of tagged agents by tag id and owner
+// Microsoft Defender XDR advanced hunting.
+//
+// STATUS: written against the documented advanced hunting schema, NOT tested
+// against a live tenant.
+//
+// Lists every tag id seen in the lookback window with the devices and accounts
+// it ran on and when. The owner name is not visible to EDR (it lives in the
+// marker file content and the signed tag), so map owner key ids to owners in
+// OwnerKeys below: one row per key you or your team issue tags with.
+let lookback = 30d;
+// REPLACE: key id (from `agent-tag keygen`) -> owner label
+let OwnerKeys = datatable(OwnerKeyId: string, Owner: string) [
+    "000000000000", "example owner (replace me)"
+];
+let Launchers = dynamic(["agent-tag", "agent-tag.exe"]);
+let TagIdRegex = @"agt_[0-9a-f]{12}_[0-9a-f]{12}";
+let Launches = DeviceProcessEvents
+    | where Timestamp > ago(lookback)
+    | where FileName in~ (Launchers) and ProcessCommandLine has " run "
+    | extend TagId = extract(TagIdRegex, 0, ProcessCommandLine)
+    | project Timestamp, DeviceName, AccountName, TagId;
+let Markers = DeviceFileEvents
+    | where Timestamp > ago(lookback)
+    | where ActionType == "FileCreated" and InitiatingProcessFileName in~ (Launchers)
+    | where FolderPath has_any (@"agent-tag\active", "agent-tag/active")
+    | extend TagId = extract(TagIdRegex, 0, FileName)
+    | project Timestamp, DeviceName, AccountName = InitiatingProcessAccountName, TagId;
+union Launches, Markers
+| where isnotempty(TagId)
+| summarize Launches = count(), FirstSeen = min(Timestamp), LastSeen = max(Timestamp),
+    Devices = make_set(DeviceName, 20), Accounts = make_set(AccountName, 20) by TagId
+| extend OwnerKeyId = substring(TagId, 4, 12)
+| join kind=leftouter OwnerKeys on OwnerKeyId
+| extend Owner = coalesce(Owner, "UNKNOWN KEY")
+| project TagId, Owner, OwnerKeyId, Launches, FirstSeen, LastSeen, Devices, Accounts
+| order by LastSeen desc
