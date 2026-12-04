@@ -91,7 +91,8 @@ func (s *Store) SaveKeyPair(pub ed25519.PublicKey, priv ed25519.PrivateKey) (str
 }
 
 // LoadPrivate resolves ref to a private key. An empty ref selects the only
-// key in the store; otherwise ref is a key id or a path to a key file.
+// key in the store; otherwise ref is a short key id, a fingerprint, or a path
+// to a key file.
 func (s *Store) LoadPrivate(ref string) (ed25519.PrivateKey, error) {
 	path := ref
 	switch {
@@ -105,17 +106,25 @@ func (s *Store) LoadPrivate(ref string) (ed25519.PrivateKey, error) {
 		}
 		path = matches[0]
 	case isKeyID(ref):
-		path = filepath.Join(s.dir("keys"), ref+".key")
+		path = filepath.Join(s.dir("keys"), tag.ShortKeyID(ref)+".key")
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, fmt.Errorf("read private key: %w", err)
 	}
-	return tag.ParsePrivateKey(string(data))
+	priv, err := tag.ParsePrivateKey(string(data))
+	if err != nil {
+		return nil, err
+	}
+	if len(ref) == 32 && isKeyID(ref) && tag.Fingerprint(priv.Public().(ed25519.PublicKey)) != ref {
+		return nil, fmt.Errorf("the key stored as %s does not have fingerprint %s", tag.ShortKeyID(ref), ref)
+	}
+	return priv, nil
 }
 
+// isKeyID reports whether s is a short key id (12 hex) or a fingerprint (32 hex).
 func isKeyID(s string) bool {
-	if len(s) != 12 {
+	if len(s) != 12 && len(s) != 32 {
 		return false
 	}
 	for _, c := range s {
@@ -197,9 +206,9 @@ func (s *Store) Resolve(ref string, stdin io.Reader) (string, error) {
 	case ref == "-":
 		data, err := io.ReadAll(stdin)
 		return strings.TrimSpace(string(data)), err
-	case strings.HasPrefix(ref, tag.TokenPrefix+"."):
-		return ref, nil
-	case tag.IDPattern.MatchString(ref):
+	case tag.IsToken(ref):
+		return strings.TrimSpace(ref), nil
+	case tag.IsID(ref):
 		data, err := os.ReadFile(filepath.Join(s.dir("tags"), ref+".tag"))
 		if err != nil {
 			return "", fmt.Errorf("tag %s not found in %s", ref, s.dir("tags"))
@@ -214,14 +223,17 @@ func (s *Store) Resolve(ref string, stdin io.Reader) (string, error) {
 	}
 }
 
+// revocationPath names a key's list by its short key id, so a key keeps one
+// list file across format versions.
 func (s *Store) revocationPath(kid string) string {
-	return filepath.Join(s.dir("revocations"), kid+".rl")
+	return filepath.Join(s.dir("revocations"), tag.ShortKeyID(kid)+".rl")
 }
 
-// LoadRevocationList reads and verifies the stored list for kid. A missing
-// file yields an empty list at sequence 0. A list older than one already seen
-// is refused with ErrRevocationRollback.
+// LoadRevocationList reads and verifies the stored list for kid (a short key
+// id or a fingerprint). A missing file yields an empty list at sequence 0. A
+// list older than one already seen is refused with ErrRevocationRollback.
 func (s *Store) LoadRevocationList(kid string, trust tag.TrustSet) (*tag.RevocationList, error) {
+	kid = tag.ShortKeyID(kid)
 	l := &tag.RevocationList{V: tag.Version, KID: kid}
 	data, err := os.ReadFile(s.revocationPath(kid))
 	switch {
@@ -250,12 +262,15 @@ func (s *Store) SaveRevocationList(kid, token string) error {
 }
 
 // Revocations loads and verifies every stored list plus extra list files. A
-// list that fails verification is an error: revocation checks fail closed.
+// list that fails verification is an error: revocation checks fail closed. A
+// list from a key that is not in trust is skipped: it can only revoke tags of
+// that key, which are refused anyway.
 //
 // Per owner key only the list with the highest seq is used, and the highest
 // seq ever used is remembered in the store. When every list available for a
-// key is older than that, Revocations fails with ErrRevocationRollback, so an
-// old list cannot be swapped in to un-revoke a tag.
+// key is older than that, or none is left for a trusted key, Revocations
+// fails with ErrRevocationRollback, so an old list cannot be swapped in, nor
+// the list deleted, to un-revoke a tag.
 func (s *Store) Revocations(trust tag.TrustSet, extra ...string) (tag.Revocations, error) {
 	files, _ := filepath.Glob(filepath.Join(s.dir("revocations"), "*.rl"))
 	files = append(files, extra...)
@@ -266,16 +281,28 @@ func (s *Store) Revocations(trust tag.TrustSet, extra ...string) (tag.Revocation
 			return nil, fmt.Errorf("read revocation list: %w", err)
 		}
 		l, err := tag.ParseRevocationList(string(data), trust)
+		if tag.IsUntrusted(err) {
+			continue
+		}
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", f, err)
 		}
-		if cur, ok := newest[l.KID]; !ok || l.Seq > cur.Seq {
-			newest[l.KID] = l
+		kid := tag.ShortKeyID(l.KID)
+		if cur, ok := newest[kid]; !ok || l.Seq > cur.Seq {
+			newest[kid] = l
 		}
 	}
 	seen, err := s.seenSeqs()
 	if err != nil {
 		return nil, err
+	}
+	// A list that was seen here for a trusted key must not just disappear:
+	// deleting it would un-revoke every tag on it.
+	for kid := range trust {
+		if seen[kid] > 0 && newest[kid] == nil {
+			return nil, fmt.Errorf("%w: no revocation list for key %s is available, but seq %d was already seen here",
+				ErrRevocationRollback, kid, seen[kid])
+		}
 	}
 	changed := false
 	out := make(tag.Revocations, 0, len(newest))
@@ -331,6 +358,7 @@ func (s *Store) saveSeenSeqs(seen map[string]int64) error {
 // NoteRevocationSeq records that a list with seq exists for kid, so that
 // older lists are refused from now on.
 func (s *Store) NoteRevocationSeq(kid string, seq int64) error {
+	kid = tag.ShortKeyID(kid)
 	seen, err := s.seenSeqs()
 	if err != nil {
 		return err

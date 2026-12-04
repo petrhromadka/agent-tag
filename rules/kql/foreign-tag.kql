@@ -4,9 +4,15 @@
 // STATUS: written against the documented advanced hunting schema, NOT tested
 // against a live tenant.
 //
-// A tag id is "agt_<owner key id>_<random>". This query lists every tag id seen
-// on a launcher command line or in a marker file name whose owner key id is not
-// in MyOwnerKeys: launches that claim someone else's key on your devices.
+// A tag id is "agt_<12 hex key id>_<12 hex random>" (v1) or
+// "agt2_<32 hex key fingerprint>_<16 hex random>" (v2). The owner key id is the 12 hex
+// short key id for both formats (for v2 the first 12 hex of the fingerprint), so one
+// MyOwnerKeys list of the key ids from `agent-tag keygen` covers both. A longer id in the
+// list would add no proof: the tag id on a command line is an unsigned claim either way.
+// The full fingerprint matters where signatures are verified (`agent-tag verify`), not in EDR.
+// This query lists every tag id seen on a launcher command line or in a marker file name
+// whose owner key id is not in MyOwnerKeys: launches that claim someone else's key on your
+// devices.
 //
 // Limit: a tag id is not signed, so the key id in it is a claim, not proof. EDR
 // cannot check the signature, and any process can put any tag id (yours
@@ -15,11 +21,11 @@
 // Combine with the untagged-agent query and with signature checks on the host
 // (`agent-tag verify`) when the distinction matters.
 let lookback = 7d;
-// REPLACE: the key ids printed by `agent-tag keygen` for every key you own.
+// REPLACE: the 12 hex "key id" values printed by `agent-tag keygen` for every key you own.
 // The placeholder below matches nothing, so until you replace it every tag is "foreign".
 let MyOwnerKeys = dynamic(["000000000000"]);
 let Launchers = dynamic(["agent-tag", "agent-tag.exe"]);
-let TagIdRegex = @"agt_[0-9a-f]{12}_[0-9a-f]{12}";
+let TagIdRegex = @"agt_[0-9a-f]{12}_[0-9a-f]{12}|agt2_[0-9a-f]{32}_[0-9a-f]{16}";
 let FromCommandLine = DeviceProcessEvents
     | where Timestamp > ago(lookback)
     | where FileName in~ (Launchers) and ProcessCommandLine has " run "
@@ -35,6 +41,7 @@ let FromMarker = DeviceFileEvents
         Detail = FolderPath, AccountName = InitiatingProcessAccountName;
 union FromCommandLine, FromMarker
 | where isnotempty(TagId)
-| extend OwnerKeyId = substring(TagId, 4, 12)
+| extend OwnerKeyId = extract(@"^agt2?_([0-9a-f]{12})", 1, TagId)
+| extend TagFormat = iff(TagId startswith "agt2_", "v2", "v1")
 | where OwnerKeyId !in (MyOwnerKeys)
 | order by Timestamp desc

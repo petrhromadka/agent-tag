@@ -14,27 +14,50 @@ import (
 )
 
 const (
-	// Version is the tag format version carried in the "v" field.
-	Version = 1
-	// TokenPrefix starts every serialized tag.
+	// Version is the tag format version this package issues: a compact JWS
+	// with a 128-bit key fingerprint and optional bindings.
+	Version = 2
+	// Version1 is the legacy format: "agt1.<payload>.<signature>" with a
+	// 48-bit key id. It is still accepted by Verify.
+	Version1 = 1
+	// TokenPrefix starts every version 1 tag.
 	TokenPrefix = "agt1"
 
 	tagDomain = "agent-tag/v1/tag\x00"
 
 	maxClockSkew = 5 * time.Minute
 
-	maxOwner   = 200
-	maxAgent   = 100
-	maxKind    = 64
-	maxPurpose = 500
-	maxHosts   = 32
-	maxHost    = 253
+	maxOwner    = 200
+	maxAgent    = 100
+	maxKind     = 64
+	maxPurpose  = 500
+	maxHosts    = 32
+	maxHost     = 253
+	maxBindings = 32
+	maxBinding  = 256
+	maxLaunch   = 16
+	maxLinks    = 16
+	maxLinkVal  = 500
 )
 
-// IDPattern matches a tag id: "agt_" + key id (12 hex) + "_" + random (12 hex).
-// Because the key id is part of the tag id, any EDR that records a command
-// line or file name containing a tag id also records which owner key issued it.
+// IDPattern matches a version 1 tag id: "agt_" + short key id (12 hex) + "_"
+// + random (12 hex).
 var IDPattern = regexp.MustCompile(`^agt_[0-9a-f]{12}_[0-9a-f]{12}$`)
+
+// IDPatternV2 matches a version 2 tag id: "agt2_" + fingerprint (32 hex) +
+// "_" + random (16 hex). Because the key id is part of the tag id, any EDR
+// that records a command line or file name containing a tag id also records
+// which owner key the tag claims.
+var IDPatternV2 = regexp.MustCompile(`^agt2_[0-9a-f]{32}_[0-9a-f]{16}$`)
+
+var (
+	bindingPattern = regexp.MustCompile(`^[a-z][a-z0-9-]*:.+$`)
+	launchPattern  = regexp.MustCompile(`^[a-z][a-z0-9-]*(:[a-z0-9][a-z0-9._-]{0,63})?$`)
+	linkKeyPattern = regexp.MustCompile(`^[a-z][a-z0-9_.-]{0,63}$`)
+)
+
+// IsID reports whether s is a tag id of either format.
+func IsID(s string) bool { return IDPattern.MatchString(s) || IDPatternV2.MatchString(s) }
 
 // Sentinel errors returned (wrapped) by Parse and Verify.
 var (
@@ -46,28 +69,40 @@ var (
 	ErrRevoked       = errors.New("tag revoked")
 	ErrHostNotAllow  = errors.New("host not allowed by tag")
 	ErrRevocationBad = errors.New("revocation list invalid")
+	ErrOldVersion    = errors.New("tag format version not allowed")
 )
 
-// Payload is the signed content of a tag.
+// Payload is the signed content of a tag. Users, Exe, Launch and Links are
+// version 2 members; a version 1 tag never has them.
 type Payload struct {
-	V         int      `json:"v"`
-	ID        string   `json:"id"`
-	KID       string   `json:"kid"`
-	Owner     string   `json:"owner"`
-	Agent     string   `json:"agent"`
-	Kind      string   `json:"kind,omitempty"`
-	Purpose   string   `json:"purpose,omitempty"`
-	IssuedAt  int64    `json:"iat"`
-	ExpiresAt int64    `json:"exp"`
-	Hosts     []string `json:"hosts,omitempty"`
+	V         int               `json:"v"`
+	ID        string            `json:"id"`
+	KID       string            `json:"kid"`
+	Owner     string            `json:"owner"`
+	Agent     string            `json:"agent"`
+	Kind      string            `json:"kind,omitempty"`
+	Purpose   string            `json:"purpose,omitempty"`
+	IssuedAt  int64             `json:"iat"`
+	ExpiresAt int64             `json:"exp"`
+	Hosts     []string          `json:"hosts,omitempty"`
+	Users     []string          `json:"users,omitempty"`
+	Exe       []string          `json:"exe,omitempty"`
+	Launch    []string          `json:"launch,omitempty"`
+	Links     map[string]string `json:"links,omitempty"`
+}
+
+// HasBindings reports whether the payload restricts users, executables or
+// launch modes (hosts are checked by Verify itself).
+func (p *Payload) HasBindings() bool {
+	return len(p.Users) > 0 || len(p.Exe) > 0 || len(p.Launch) > 0
 }
 
 // Tag is a parsed, not necessarily verified, tag.
 type Tag struct {
 	Payload
-	Token string
-	raw   []byte
-	sig   []byte
+	Token  string
+	signed []byte // the bytes the signature covers
+	sig    []byte
 }
 
 // Issued returns the issue time.
@@ -76,30 +111,54 @@ func (t *Tag) Issued() time.Time { return time.Unix(t.IssuedAt, 0).UTC() }
 // Expires returns the expiry time.
 func (t *Tag) Expires() time.Time { return time.Unix(t.ExpiresAt, 0).UTC() }
 
-// NewID returns a fresh tag id for the given key id.
+// NewID returns a fresh tag id for the given key id: a version 2 id for a
+// 32 hex character fingerprint, a version 1 id for a 12 character short id.
 func NewID(kid string) (string, error) {
-	var b [6]byte
-	if _, err := rand.Read(b[:]); err != nil {
-		return "", err
+	switch {
+	case isHex(kid, 2*fingerprintBytes):
+		var b [8]byte
+		if _, err := rand.Read(b[:]); err != nil {
+			return "", err
+		}
+		return "agt2_" + kid + "_" + hex.EncodeToString(b[:]), nil
+	case isHex(kid, 2*kidBytes):
+		var b [6]byte
+		if _, err := rand.Read(b[:]); err != nil {
+			return "", err
+		}
+		return "agt_" + kid + "_" + hex.EncodeToString(b[:]), nil
 	}
-	return "agt_" + kid + "_" + hex.EncodeToString(b[:]), nil
+	return "", fmt.Errorf("invalid key id %q", kid)
 }
 
-// KeyIDFromTagID extracts the key id embedded in a tag id.
+// KeyIDFromTagID extracts the key id embedded in a tag id: the short key id
+// of a version 1 id, the fingerprint of a version 2 id.
 func KeyIDFromTagID(id string) (string, bool) {
-	if !IDPattern.MatchString(id) {
-		return "", false
+	switch {
+	case IDPattern.MatchString(id):
+		return id[4:16], true
+	case IDPatternV2.MatchString(id):
+		return id[5:37], true
 	}
-	return id[4:16], true
+	return "", false
 }
 
 // Validate checks the structural rules of a payload.
 func (p *Payload) Validate() error {
-	if p.V != Version {
+	switch p.V {
+	case Version1:
+		if !IDPattern.MatchString(p.ID) {
+			return fmt.Errorf("%w: invalid version 1 id %q", ErrMalformed, p.ID)
+		}
+		if len(p.Users) > 0 || len(p.Exe) > 0 || len(p.Launch) > 0 || len(p.Links) > 0 {
+			return fmt.Errorf("%w: bindings and links need format version 2", ErrMalformed)
+		}
+	case Version:
+		if !IDPatternV2.MatchString(p.ID) {
+			return fmt.Errorf("%w: invalid id %q", ErrMalformed, p.ID)
+		}
+	default:
 		return fmt.Errorf("%w: unsupported version %d", ErrMalformed, p.V)
-	}
-	if !IDPattern.MatchString(p.ID) {
-		return fmt.Errorf("%w: invalid id %q", ErrMalformed, p.ID)
 	}
 	if kid, _ := KeyIDFromTagID(p.ID); kid != p.KID {
 		return fmt.Errorf("%w: id does not match kid", ErrMalformed)
@@ -127,6 +186,49 @@ func (p *Payload) Validate() error {
 			return err
 		}
 	}
+	if err := checkBindings("users", p.Users, bindingPattern, maxBindings); err != nil {
+		return err
+	}
+	if err := checkBindings("exe", p.Exe, bindingPattern, maxBindings); err != nil {
+		return err
+	}
+	for _, e := range p.Exe {
+		if v, ok := strings.CutPrefix(e, "sha256:"); ok && !isHex(v, 64) {
+			return fmt.Errorf("%w: exe entry %q: sha256 needs 64 lowercase hex characters", ErrMalformed, e)
+		}
+	}
+	if err := checkBindings("launch", p.Launch, launchPattern, maxLaunch); err != nil {
+		return err
+	}
+	if len(p.Links) > maxLinks {
+		return fmt.Errorf("%w: too many links", ErrMalformed)
+	}
+	for k, v := range p.Links {
+		if !linkKeyPattern.MatchString(k) {
+			return fmt.Errorf("%w: invalid link name %q", ErrMalformed, k)
+		}
+		if err := checkText("link "+k, v, 1, maxLinkVal); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// checkBindings validates a binding list. Entries of a kind a verifier does
+// not know are syntactically fine but never match, so an unknown kind can
+// only make a tag stricter, never looser.
+func checkBindings(name string, entries []string, pattern *regexp.Regexp, max int) error {
+	if len(entries) > max {
+		return fmt.Errorf("%w: too many %s entries", ErrMalformed, name)
+	}
+	for _, e := range entries {
+		if err := checkText(name+" entry", e, 1, maxBinding); err != nil {
+			return err
+		}
+		if !pattern.MatchString(e) {
+			return fmt.Errorf("%w: invalid %s entry %q", ErrMalformed, name, e)
+		}
+	}
 	return nil
 }
 
@@ -143,9 +245,15 @@ func checkText(name, s string, min, max int) error {
 	return nil
 }
 
-// Sign validates the payload and returns the serialized, signed tag.
+// Sign validates the payload and returns the serialized, signed tag: a
+// compact JWS for version 2, the legacy "agt1" form for version 1.
 func Sign(priv ed25519.PrivateKey, p Payload) (string, error) {
-	if kid := KeyID(priv.Public().(ed25519.PublicKey)); kid != p.KID {
+	pub := priv.Public().(ed25519.PublicKey)
+	want := Fingerprint(pub)
+	if p.V == Version1 {
+		want = KeyID(pub)
+	}
+	if p.KID != want {
 		return "", errors.New("payload kid does not match signing key")
 	}
 	if err := p.Validate(); err != nil {
@@ -155,7 +263,10 @@ func Sign(priv ed25519.PrivateKey, p Payload) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return seal(TokenPrefix, tagDomain, priv, raw), nil
+	if p.V == Version1 {
+		return seal(TokenPrefix, tagDomain, priv, raw), nil
+	}
+	return sealJWS(TagType, priv, raw)
 }
 
 func seal(prefix, domain string, priv ed25519.PrivateKey, raw []byte) string {
@@ -163,7 +274,7 @@ func seal(prefix, domain string, priv ed25519.PrivateKey, raw []byte) string {
 	return prefix + "." + b64.EncodeToString(raw) + "." + b64.EncodeToString(sig)
 }
 
-// open splits a serialized token into its payload bytes and signature.
+// open splits a version 1 token into its payload bytes and signature.
 func open(prefix, token string) (raw, sig []byte, err error) {
 	parts := strings.Split(strings.TrimSpace(token), ".")
 	if len(parts) != 3 || parts[0] != prefix {
@@ -178,21 +289,63 @@ func open(prefix, token string) (raw, sig []byte, err error) {
 	return raw, sig, nil
 }
 
-// Parse decodes a serialized tag without checking its signature.
+// IsToken reports whether s looks like a serialized tag of either format
+// (as opposed to a tag id or a file path).
+func IsToken(s string) bool {
+	s = strings.TrimSpace(s)
+	if strings.HasPrefix(s, TokenPrefix+".") {
+		return true
+	}
+	return strings.HasPrefix(s, "eyJ") && strings.Count(s, ".") == 2 && !strings.ContainsAny(s, `/\ `)
+}
+
+// Parse decodes a serialized tag of either format without checking its
+// signature.
 func Parse(token string) (*Tag, error) {
 	token = strings.TrimSpace(token)
-	raw, sig, err := open(TokenPrefix, token)
+	if strings.HasPrefix(token, TokenPrefix+".") {
+		raw, sig, err := open(TokenPrefix, token)
+		if err != nil {
+			return nil, err
+		}
+		p, err := decodePayload(raw, Version1)
+		if err != nil {
+			return nil, err
+		}
+		return &Tag{Payload: p, Token: token, signed: append([]byte(tagDomain), raw...), sig: sig}, nil
+	}
+	j, err := openJWS(TagType, token)
 	if err != nil {
 		return nil, err
 	}
-	var p Payload
-	if err := json.Unmarshal(raw, &p); err != nil {
-		return nil, fmt.Errorf("%w: payload is not valid JSON", ErrMalformed)
-	}
-	if err := p.Validate(); err != nil {
+	p, err := decodePayload(j.raw, Version)
+	if err != nil {
 		return nil, err
 	}
-	return &Tag{Payload: p, Token: token, raw: raw, sig: sig}, nil
+	if p.KID != j.kid {
+		return nil, fmt.Errorf("%w: header kid does not match payload kid", ErrMalformed)
+	}
+	return &Tag{Payload: p, Token: token, signed: j.signed, sig: j.sig}, nil
+}
+
+// decodePayload decodes and validates a payload that must carry version v.
+// Version 1 verifiers ignore members they do not know, so the version 2
+// binding members are dropped from a version 1 payload rather than enforced.
+func decodePayload(raw []byte, v int) (Payload, error) {
+	var p Payload
+	if err := json.Unmarshal(raw, &p); err != nil {
+		return p, fmt.Errorf("%w: payload is not valid JSON", ErrMalformed)
+	}
+	if p.V != v {
+		return p, fmt.Errorf("%w: this serialization must carry version %d, not %d", ErrMalformed, v, p.V)
+	}
+	if v == Version1 {
+		p.Users, p.Exe, p.Launch, p.Links = nil, nil, nil, nil
+	}
+	if err := p.Validate(); err != nil {
+		return p, err
+	}
+	return p, nil
 }
 
 // RevocationChecker reports whether a tag id is revoked.
@@ -208,21 +361,28 @@ type VerifyOptions struct {
 	Host string
 	// Revocations, when non-nil, is consulted after the signature checks.
 	Revocations RevocationChecker
+	// MinVersion refuses tags of an older format version (0 accepts all).
+	MinVersion int
 }
 
 // Verify parses a tag and checks, in order: format, signing key trust,
-// signature, validity window, host constraint and revocation.
+// signature, format version, validity window, host constraint and
+// revocation. Users, executables and launch modes are bindings the caller
+// checks against the facts of a launch (package binding).
 func Verify(token string, trust TrustSet, opts VerifyOptions) (*Tag, error) {
 	t, err := Parse(token)
 	if err != nil {
 		return nil, err
 	}
-	pub, ok := trust[t.KID]
+	pub, ok := trust.Lookup(t.KID)
 	if !ok {
 		return t, fmt.Errorf("%w: %s", ErrUntrustedKey, t.KID)
 	}
-	if !ed25519.Verify(pub, append([]byte(tagDomain), t.raw...), t.sig) {
+	if !ed25519.Verify(pub, t.signed, t.sig) {
 		return t, ErrBadSignature
+	}
+	if t.V < opts.MinVersion {
+		return t, fmt.Errorf("%w: version %d, policy requires %d", ErrOldVersion, t.V, opts.MinVersion)
 	}
 	now := opts.Now
 	if now.IsZero() {
@@ -234,7 +394,7 @@ func Verify(token string, trust TrustSet, opts VerifyOptions) (*Tag, error) {
 	if now.Add(maxClockSkew).Unix() < t.IssuedAt {
 		return t, fmt.Errorf("%w (issued %s)", ErrNotYetValid, t.Issued().Format(time.RFC3339))
 	}
-	if len(t.Hosts) > 0 && (opts.Host == "" || !hostAllowed(t.Hosts, opts.Host)) {
+	if len(t.Hosts) > 0 && (opts.Host == "" || !HostAllowed(t.Hosts, opts.Host)) {
 		return t, fmt.Errorf("%w: %q", ErrHostNotAllow, opts.Host)
 	}
 	if opts.Revocations != nil && opts.Revocations.IsRevoked(t.ID) {
@@ -243,10 +403,10 @@ func Verify(token string, trust TrustSet, opts VerifyOptions) (*Tag, error) {
 	return t, nil
 }
 
-// hostAllowed matches host against the allowed list, case-insensitively.
+// HostAllowed matches host against the allowed list, case-insensitively.
 // An entry is either an exact host name or "*.suffix" which matches any
 // subdomain of suffix.
-func hostAllowed(allowed []string, host string) bool {
+func HostAllowed(allowed []string, host string) bool {
 	host = strings.ToLower(strings.TrimSuffix(host, "."))
 	for _, a := range allowed {
 		a = strings.ToLower(strings.TrimSuffix(a, "."))

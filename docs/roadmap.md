@@ -28,8 +28,8 @@ Linux, macOS and Windows.
 
 | Step | Theme | Closes |
 | --- | --- | --- |
-| v2 | Honest baseline (this change) | Signed tag leaking through the marker and environment; `list` trusting forged markers; revocation rollback; overclaiming docs |
-| v3 | Tag format 2: bound policy tags, machine policy, 128-bit key ids, JWS form | Stolen tags usable with any binary, account or trust store; 48-bit key id collisions |
+| v2 | Honest baseline (done) | Signed tag leaking through the marker and environment; `list` trusting forged markers; revocation rollback; overclaiming docs |
+| v3 | Tag format 2: bound policy tags, machine policy, 128-bit key ids, JWS form (this change) | Stolen tags usable with any binary, account or trust store; 48-bit key id collisions |
 | v4 | Registry and revocation distribution | Revocations that never reach other machines; trust spread by copying key files |
 | v5 | Reconciler: verification where EDR cannot do it | EDR showing unverified claims; forged launchers; replayed tags |
 | v6 | Attach mode, IDE wrapper, OpenTelemetry | Agents not started through `run` (IDE extensions, managed agents) |
@@ -54,15 +54,21 @@ Linux, macOS and Windows.
 
 ### v3: Tag format 2
 
-- A token format based on compact JWS (EdDSA) with a 128-bit key fingerprint, so any JWS library
-  can verify it and key ids cannot be ground to collide. Version 1 tags keep verifying unless
-  policy forbids them.
-- Optional bindings, enforced by the launcher and later by the reconciler: allowed accounts,
-  executables (hash, Authenticode publisher or Apple team id), hosts and launch modes, plus links
-  to other identity systems (Microsoft Entra Agent ID, SPIFFE ID, OIDC subject).
+- A token format based on compact JWS (EdDSA, `typ` `agent-tag+jwt`) with a 128-bit key
+  fingerprint as `kid` and in the tag id (`agt2_<fingerprint>_<random>`), so any JWS library can
+  verify it and key ids cannot be ground to collide. Version 1 tags keep verifying unless the
+  machine policy sets `min_version: 2`. Revocation lists are JWS too (`agent-tag-rl+jwt`) and
+  carry their signing time; `revoke --refresh` re-signs an unchanged list.
+- Optional bindings, enforced by the launcher before it starts the agent (exit 125, `refused` in
+  the launch log) and later by the reconciler: allowed accounts (`uid:`, `sid:`, `user:`,
+  `upn:`), executables (SHA-256, Authenticode publisher or macOS signer, Apple team id), hosts and
+  launch modes, plus links to other identity systems (Microsoft Entra Agent ID, SPIFFE ID, OIDC
+  subject). Scripts are checked by their interpreter, as the OS runs them, and recorded.
 - A machine policy in an administrator-owned directory: a trust bundle that replaces per-user
-  trust and `--pub`, fail-closed revocation freshness, allowed owners, pinned launcher hashes and
-  default tags.
+  trust and `--pub`, fail-closed revocation freshness (`require_revocations.max_age`), a minimum
+  format version and extra accepted launcher hashes. The directory is fixed per OS (no
+  environment override) and refused when non-administrators can write it.
+- Moved to v6, where they are used: default tags. The trust bundle is the list of allowed owners.
 
 ### v4: Registry
 

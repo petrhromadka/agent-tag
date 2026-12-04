@@ -15,6 +15,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/petrhromadka/agent-tag/internal/binding"
 	"github.com/petrhromadka/agent-tag/internal/launchlog"
 	"github.com/petrhromadka/agent-tag/internal/marker"
 	"github.com/petrhromadka/agent-tag/internal/proc"
@@ -65,16 +66,16 @@ func (a *App) run(args []string) int {
 	if err != nil {
 		a.errorf("note: cannot read this process's start time (%v); 'agent-tag list' will show the agent as unverified", err)
 	}
-	t, err := a.verifyRef(s, *ref, pub, revs, host)
+	t, _, err := a.verifyRef(s, *ref, pub, revs, host)
 	if err != nil {
 		a.logRefused(*ref, t, host, user, launcherStart, err)
 		a.errorf("refusing to run: %v", err)
 		return exitLauncher
 	}
 	switch {
-	case strings.HasPrefix(strings.TrimSpace(*ref), tag.TokenPrefix+"."):
+	case tag.IsToken(*ref):
 		a.errorf("note: the full signed tag is on this command line, where other local users and EDR can read and replay it; pass --tag %s instead", t.ID)
-	case !tag.IDPattern.MatchString(*ref):
+	case !tag.IsID(*ref):
 		a.errorf("note: the tag id is not on this command line, so EDR command-line telemetry will not show it; pass --tag %s to include it", t.ID)
 	}
 	bin, err := exec.LookPath(cmdArgs[0])
@@ -85,13 +86,30 @@ func (a *App) run(args []string) int {
 		}
 		return exitNoExec
 	}
-	exePath, err := filepath.Abs(bin)
+	cmdPath, err := filepath.Abs(bin)
 	if err != nil {
-		exePath = bin
+		cmdPath = bin
 	}
-	exeHash, err := proc.FileSHA256(exePath)
+	// The tag's bindings are checked against what the OS will run: the
+	// executable image (for a script, its interpreter, plus the script).
+	x, err := binding.InspectExe(cmdPath, binding.NeedsSignature(t))
 	if err != nil {
-		a.errorf("note: cannot hash %s: %v", exePath, err)
+		if len(t.Exe) > 0 {
+			err = fmt.Errorf("cannot check the tag's executable binding: %w", err)
+			a.logRefused(*ref, t, host, user, launcherStart, err)
+			a.errorf("refusing to run: %v", err)
+			return exitLauncher
+		}
+		a.errorf("note: cannot hash %s: %v", cmdPath, err)
+		x = &binding.Exe{Path: cmdPath, SignErr: binding.ErrSignatureNotRead}
+	}
+	if binding.NeedsUPN(t) {
+		user.UPN = proc.CurrentUPN()
+	}
+	if err := binding.Check(t, binding.Facts{User: &user, Exe: x, Launch: binding.LaunchRun}); err != nil {
+		a.logRefused(*ref, t, host, user, launcherStart, err)
+		a.errorf("refusing to run: %v", err)
+		return exitLauncher
 	}
 
 	dir, err := marker.Dir()
@@ -107,7 +125,8 @@ func (a *App) run(args []string) int {
 	now := time.Now()
 	m := marker.Marker{
 		TagID: t.ID, KID: t.KID, Owner: t.Owner, Agent: t.Agent, Kind: t.Kind, Purpose: t.Purpose, Hosts: t.Hosts,
-		LaunchID: launchID, Command: filepath.Base(bin), ExePath: exePath, ExeSHA256: exeHash,
+		LaunchID: launchID, Command: filepath.Base(bin), ExePath: x.Path, ExeSHA256: x.SHA256,
+		ScriptPath: x.ScriptPath, ScriptSHA256: x.ScriptSHA256,
 		Host: host, User: user, LauncherPID: os.Getpid(), LauncherStart: preciseOrEmpty(launcherStart),
 		Started: marker.Now(now), Expires: marker.Now(t.Expires()),
 	}
@@ -153,7 +172,8 @@ func (a *App) run(args []string) int {
 		Event: launchlog.Start, Time: marker.Precise(time.Now()), LaunchID: launchID,
 		TagID: t.ID, KID: t.KID, Owner: t.Owner, Agent: t.Agent, Kind: t.Kind, Host: host, User: &user,
 		LauncherPID: os.Getpid(), LauncherStart: m.LauncherStart, ChildPID: cmd.Process.Pid,
-		Command: m.Command, ExePath: exePath, ExeSHA256: exeHash,
+		Command: m.Command, ExePath: x.Path, ExeSHA256: x.SHA256, ExeSigner: x.Signer(),
+		ScriptPath: x.ScriptPath, ScriptSHA256: x.ScriptSHA256,
 	}
 	if childStart, err := proc.StartTime(cmd.Process.Pid); err == nil {
 		rec.ChildStart = marker.Precise(childStart)
@@ -199,7 +219,7 @@ func (a *App) logRefused(ref string, t *tag.Tag, host string, user proc.User, la
 	switch {
 	case t != nil:
 		rec.TagID, rec.KID, rec.Owner, rec.Agent, rec.Kind = t.ID, t.KID, t.Owner, t.Agent, t.Kind
-	case tag.IDPattern.MatchString(ref):
+	case tag.IsID(ref):
 		rec.TagID = ref
 		rec.KID, _ = tag.KeyIDFromTagID(ref)
 	default:

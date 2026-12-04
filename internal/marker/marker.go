@@ -37,11 +37,15 @@ type Marker struct {
 	Purpose  string   `json:"purpose,omitempty"`
 	Hosts    []string `json:"hosts,omitempty"`
 	LaunchID string   `json:"launch_id"`
-	// Command is the base name of the launched executable (no arguments,
-	// which may hold secrets); ExePath and ExeSHA256 identify the file.
+	// Command is the base name of the launched command (no arguments, which
+	// may hold secrets). ExePath and ExeSHA256 identify the executable image
+	// the OS runs (what EDR records as the process image); for a script that
+	// is its interpreter, and ScriptPath and ScriptSHA256 name the script.
 	Command       string    `json:"command"`
 	ExePath       string    `json:"exe_path"`
 	ExeSHA256     string    `json:"exe_sha256"`
+	ScriptPath    string    `json:"script_path,omitempty"`
+	ScriptSHA256  string    `json:"script_sha256,omitempty"`
 	Host          string    `json:"host"`
 	User          proc.User `json:"user"`
 	LauncherPID   int       `json:"launcher_pid"`

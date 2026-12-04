@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/petrhromadka/agent-tag/internal/marker"
+	"github.com/petrhromadka/agent-tag/internal/policy"
 	"github.com/petrhromadka/agent-tag/internal/proc"
 	"github.com/petrhromadka/agent-tag/internal/tag"
 )
@@ -68,9 +69,20 @@ func (a *App) list(args []string) int {
 		return exitInvalid
 	}
 	self, selfErr := proc.ExeSHA256(os.Getpid())
+	launchers := map[string]bool{}
+	if selfErr == nil {
+		launchers[self] = true
+	}
+	if pol, err := policy.Load(); err != nil {
+		a.errorf("note: %v", err)
+	} else if pol != nil {
+		for _, h := range pol.LauncherHashes {
+			launchers[h] = true
+		}
+	}
 	out := []listedAgent{}
 	for _, e := range entries {
-		state, reason := checkLauncher(e, self, selfErr)
+		state, reason := checkLauncher(e, launchers, selfErr)
 		if state == stateStale && *prune {
 			_ = marker.Remove(e.Path)
 			continue
@@ -103,10 +115,11 @@ func (a *App) list(args []string) int {
 
 // checkLauncher decides whether the process a marker names is the agent-tag
 // launcher that wrote it: alive, started when the marker says, and running
-// the same agent-tag binary as this command. Anything can write a marker
-// file, so a marker that fails these checks is reported as unverified and its
-// owner is only a claim.
-func checkLauncher(e marker.Entry, self string, selfErr error) (state, reason string) {
+// the same agent-tag binary as this command or one whose SHA-256 the machine
+// policy lists in launcher_hashes. Anything can write a marker file, so a
+// marker that fails these checks is reported as unverified and its owner is
+// only a claim.
+func checkLauncher(e marker.Entry, launchers map[string]bool, selfErr error) (state, reason string) {
 	if !e.Alive {
 		return stateStale, "the launcher process has exited"
 	}
@@ -125,15 +138,15 @@ func checkLauncher(e marker.Entry, self string, selfErr error) (state, reason st
 		return stateUnverified, fmt.Sprintf("process %d started at %s, not at %s: it is not the launcher that wrote this marker (pid reused?)",
 			e.LauncherPID, marker.Precise(started), e.LauncherStart)
 	}
-	if selfErr != nil {
+	if len(launchers) == 0 {
 		return stateUnverified, fmt.Sprintf("cannot hash this agent-tag binary: %v", selfErr)
 	}
 	h, err := proc.ExeSHA256(e.LauncherPID)
 	if err != nil {
 		return stateUnverified, fmt.Sprintf("cannot read the executable of process %d: %v", e.LauncherPID, err)
 	}
-	if h != self {
-		return stateUnverified, fmt.Sprintf("process %d is not running this agent-tag binary", e.LauncherPID)
+	if !launchers[h] {
+		return stateUnverified, fmt.Sprintf("process %d is not running this agent-tag binary or one the machine policy accepts", e.LauncherPID)
 	}
 	return stateRunning, ""
 }
@@ -143,12 +156,7 @@ func (a *App) listTags(home string, asJSON bool) int {
 	if !ok {
 		return exitInvalid
 	}
-	trust, err := s.Trust()
-	if err != nil {
-		a.errorf("%v", err)
-		return exitInvalid
-	}
-	revs, err := s.Revocations(trust)
+	v, err := a.loadVerifier(s, nil, nil)
 	if err != nil {
 		a.errorf("%v", err)
 		return exitInvalid
@@ -159,10 +167,11 @@ func (a *App) listTags(home string, asJSON bool) int {
 		return exitInvalid
 	}
 	host, _ := os.Hostname()
+	now := time.Now()
 	out := []listedTag{}
 	for _, t := range tags {
 		status := "valid"
-		if _, err := tag.Verify(t.Token, trust, tag.VerifyOptions{Host: host, Revocations: revs}); err != nil {
+		if _, err := v.verify(t.Token, host, now); err != nil {
 			status = statusOf(err)
 		}
 		out = append(out, listedTag{tagInfo: *infoOf(t), Status: status})
@@ -195,6 +204,10 @@ func statusOf(err error) string {
 		return "other-host"
 	case errors.Is(err, tag.ErrNotYetValid):
 		return "not-yet-valid"
+	case errors.Is(err, tag.ErrOldVersion):
+		return "old-format"
+	case errors.Is(err, ErrRevocationsRequired):
+		return "no-current-revocations"
 	default:
 		return "invalid"
 	}

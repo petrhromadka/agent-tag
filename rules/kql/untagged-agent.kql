@@ -40,7 +40,7 @@ let Markers = DeviceFileEvents
     | where ActionType == "FileCreated"
     | where InitiatingProcessFileName in~ (Launchers)
     | where FolderPath has_any (@"agent-tag\active", "agent-tag/active")
-    | where FileName matches regex @"^agt_[0-9a-f]{12}_[0-9a-f]{12}\.[0-9]+\.json$"
+    | where FileName matches regex @"^(agt_[0-9a-f]{12}_[0-9a-f]{12}|agt2_[0-9a-f]{32}_[0-9a-f]{16})\.[0-9]+\.json$"
     | project DeviceId, LauncherPid = InitiatingProcessId, LauncherStart = InitiatingProcessCreationTime;
 DeviceProcessEvents
 | where Timestamp > ago(lookback)

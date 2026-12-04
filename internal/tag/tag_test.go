@@ -22,7 +22,7 @@ func newFixture(t *testing.T) *fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := &fixture{pub: pub, priv: priv, kid: KeyID(pub), trust: TrustSet{}, now: time.Unix(1_800_000_000, 0)}
+	f := &fixture{pub: pub, priv: priv, kid: Fingerprint(pub), trust: TrustSet{}, now: time.Unix(1_800_000_000, 0)}
 	if err := f.trust.Add(pub); err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +59,7 @@ func TestSignVerifyRoundTrip(t *testing.T) {
 	if got.Owner != "Petr" || got.Agent != "release-bot" || got.KID != f.kid {
 		t.Fatalf("unexpected payload: %+v", got.Payload)
 	}
-	if !strings.HasPrefix(got.ID, "agt_"+f.kid+"_") {
+	if !strings.HasPrefix(got.ID, "agt2_"+f.kid+"_") {
 		t.Fatalf("tag id %q does not embed the key id", got.ID)
 	}
 }
@@ -92,6 +92,7 @@ func TestVerifyFailures(t *testing.T) {
 		{"wrong host", token, f.trust, VerifyOptions{Now: f.now, Host: "laptop"}, ErrHostNotAllow},
 		{"garbage", "hello", f.trust, VerifyOptions{Now: f.now}, ErrMalformed},
 		{"wrong prefix", "agtrl1.a.b", f.trust, VerifyOptions{Now: f.now}, ErrMalformed},
+		{"version 2 refused below min version", token, f.trust, VerifyOptions{Now: f.now, Host: "build-1", MinVersion: 3}, ErrOldVersion},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -112,13 +113,21 @@ func TestSignatureDoesNotTransferBetweenKeysOrDomains(t *testing.T) {
 	if _, err := Sign(other.priv, p); err == nil {
 		t.Fatal("Sign accepted a payload whose kid does not match the key")
 	}
-	// A revocation list signature must not be accepted as a tag signature.
-	list, err := SignRevocationList(f.priv, RevocationList{KID: f.kid, Seq: 1})
+	// A revocation list signature must not be accepted as a tag signature,
+	// in either format.
+	list, err := SignRevocationList(f.priv, RevocationList{Seq: 1, IssuedAt: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Parse(strings.Replace(list, RevocationPrefix, TokenPrefix, 1)); err == nil {
+	if _, err := Parse(list); err == nil {
 		t.Fatal("revocation list parsed as a tag")
+	}
+	listV1, err := signRevocationListV1(f.priv, RevocationList{Seq: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Parse(strings.Replace(listV1, RevocationPrefix, TokenPrefix, 1)); err == nil {
+		t.Fatal("version 1 revocation list parsed as a tag")
 	}
 }
 
@@ -132,9 +141,14 @@ func TestValidate(t *testing.T) {
 		"control char":     func(p *Payload) { p.Purpose = "a\nb" },
 		"exp before iat":   func(p *Payload) { p.ExpiresAt = 5 },
 		"bad id":           func(p *Payload) { p.ID = "agt_nope" },
-		"id kid mismatch":  func(p *Payload) { p.KID = "000000000000" },
+		"id kid mismatch":  func(p *Payload) { p.KID = strings.Repeat("0", 32) },
 		"too many hosts":   func(p *Payload) { p.Hosts = make([]string, 33) },
-		"wrong version":    func(p *Payload) { p.V = 2 },
+		"wrong version":    func(p *Payload) { p.V = 3 },
+		"v1 id in v2":      func(p *Payload) { p.ID = "agt_" + f.kid[:12] + "_0123456789ab" },
+		"bad sha256":       func(p *Payload) { p.Exe = []string{"sha256:abc"} },
+		"binding no kind":  func(p *Payload) { p.Users = []string{"alice"} },
+		"bad launch":       func(p *Payload) { p.Launch = []string{"Run"} },
+		"bad link name":    func(p *Payload) { p.Links = map[string]string{"Bad Key": "x"} },
 		"owner too long":   func(p *Payload) { p.Owner = strings.Repeat("x", 201) },
 		"empty host entry": func(p *Payload) { p.Hosts = []string{""} },
 	}
@@ -156,7 +170,7 @@ func TestRevocationList(t *testing.T) {
 	tg, _ := Parse(token)
 
 	signed, err := SignRevocationList(f.priv, RevocationList{
-		KID: f.kid, Seq: 1, Updated: f.now.Unix(),
+		Seq: 1, IssuedAt: f.now.Unix(), Updated: f.now.Unix(),
 		Revoked: []Revocation{{ID: tg.ID, At: f.now.Unix(), Reason: "leaked"}},
 	})
 	if err != nil {
@@ -191,11 +205,7 @@ func TestRevocationListRejectsForeignEntries(t *testing.T) {
 	f := newFixture(t)
 	other := newFixture(t)
 	foreignID, _ := NewID(other.kid)
-	signed, err := SignRevocationList(f.priv, RevocationList{KID: f.kid, Revoked: []Revocation{{ID: foreignID, At: 1}}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := ParseRevocationList(signed, f.trust); !errors.Is(err, ErrRevocationBad) {
+	if _, err := SignRevocationList(f.priv, RevocationList{IssuedAt: 1, Revoked: []Revocation{{ID: foreignID, At: 1}}}); !errors.Is(err, ErrRevocationBad) {
 		t.Fatalf("got %v, want ErrRevocationBad", err)
 	}
 }
@@ -220,8 +230,8 @@ func TestHostAllowed(t *testing.T) {
 	for host, want := range map[string]bool{
 		"build-1": true, "BUILD-1.": true, "ci.corp.example": true, "corp.example": false, "evil-corp.example": false, "laptop": false,
 	} {
-		if got := hostAllowed(allowed, host); got != want {
-			t.Errorf("hostAllowed(%q) = %v, want %v", host, got, want)
+		if got := HostAllowed(allowed, host); got != want {
+			t.Errorf("HostAllowed(%q) = %v, want %v", host, got, want)
 		}
 	}
 }

@@ -24,8 +24,16 @@ not been run on real data. Run them as hunting queries first and expect to adjus
 
 ## Before you use the owner rules
 
-- Replace the placeholder key id `000000000000` with the key ids printed by `agent-tag keygen`.
-  Until you do, every tag counts as foreign.
+- Replace the placeholder key id `000000000000` with the 12 hex `key id` values printed by
+  `agent-tag keygen`. Until you do, every tag counts as foreign.
+- Every rule recognizes both tag id formats: v1 `agt_<12 hex key id>_<12 hex random>` and v2
+  `agt2_<32 hex key fingerprint>_<16 hex random>`. The owner key id the rules extract is the 12 hex
+  short key id for both (for v2 the first 12 hex characters of the fingerprint), so your one list
+  of key ids covers both formats; the Sigma filter lists `'agt_<key id>_'` and `'agt2_<key id>'`
+  per key. Putting the full fingerprint in the list would add no proof, because a tag id on a
+  command line is an unsigned claim either way. The full fingerprint matters where signatures are
+  verified (`agent-tag verify`), not in EDR. The KQL and Falcon owner queries also output a
+  `TagFormat` column (`v1` or `v2`).
 - EDR cannot verify signatures, and a tag id is not signed: any process can put any tag id,
   with your key id or another, on its command line or in a file name. A rule match shows a
   launcher or file name that *claims* a tag, and filtering out your key ids does not prove those
