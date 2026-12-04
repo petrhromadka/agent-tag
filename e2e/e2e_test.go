@@ -114,13 +114,17 @@ func (e *env) mustDo(args ...string) string {
 	return out
 }
 
-func buildBinary(t *testing.T) string {
+func buildBinary(t *testing.T, ldflags ...string) string {
 	t.Helper()
 	bin := filepath.Join(t.TempDir(), "agent-tag")
 	if runtime.GOOS == "windows" {
 		bin += ".exe"
 	}
-	c := exec.Command("go", "build", "-buildvcs=false", "-o", bin, "./cmd/agent-tag")
+	args := []string{"build", "-buildvcs=false", "-o", bin}
+	if len(ldflags) > 0 {
+		args = append(args, "-ldflags="+strings.Join(ldflags, " "))
+	}
+	c := exec.Command("go", append(args, "./cmd/agent-tag")...)
 	c.Dir = ".."
 	if out, err := c.CombinedOutput(); err != nil {
 		t.Fatalf("go build: %v\n%s", err, out)
@@ -129,25 +133,41 @@ func buildBinary(t *testing.T) string {
 }
 
 var (
-	keyIDRe = regexp.MustCompile(`key id:\s+([0-9a-f]{12})`)
-	tagIDRe = regexp.MustCompile(`agt_[0-9a-f]{12}_[0-9a-f]{12}`)
+	keyIDRe = regexp.MustCompile(`key id:\s+([0-9a-f]{12})\nfingerprint:\s+([0-9a-f]{32})\n`)
+	tagIDRe = regexp.MustCompile(`agt2_[0-9a-f]{32}_[0-9a-f]{16}`)
 )
+
+// keygen creates an owner key and returns its 32 hex fingerprint, the key
+// id of format 2 tags; the first 12 characters are the short key id.
+func (e *env) keygen() string {
+	e.t.Helper()
+	out := e.mustDo("keygen")
+	m := keyIDRe.FindStringSubmatch(out)
+	if m == nil || !strings.HasPrefix(m[2], m[1]) {
+		e.t.Fatalf("keygen printed no key id and fingerprint:\n%s", out)
+	}
+	return m[2]
+}
+
+// issue issues a tag with extra flags and returns its id and token.
+func (e *env) issue(args ...string) (id, token string) {
+	e.t.Helper()
+	out, errs, code := e.do(append([]string{"issue", "--owner", "Petr Hromádka", "--agent", "release-bot"}, args...)...)
+	if code != 0 {
+		e.t.Fatalf("issue %v exited %d: %s", args, code, errs)
+	}
+	id = tagIDRe.FindString(errs)
+	if id == "" {
+		e.t.Fatalf("issue reported no tag id: %s", errs)
+	}
+	return id, strings.TrimSpace(out)
+}
 
 func (e *env) keygenAndIssue(ttl string) (kid, id, token string) {
 	e.t.Helper()
-	m := keyIDRe.FindStringSubmatch(e.mustDo("keygen"))
-	if m == nil {
-		e.t.Fatal("keygen printed no key id")
-	}
-	kid = m[1]
-	out, errs, code := e.do("issue", "--owner", "Petr Hromádka", "--agent", "release-bot", "--kind", "custom",
-		"--purpose", "e2e test", "--ttl", ttl)
-	if code != 0 {
-		e.t.Fatalf("issue exited %d: %s", code, errs)
-	}
-	token = strings.TrimSpace(out)
-	id = tagIDRe.FindString(errs)
-	if id == "" || !strings.HasPrefix(id, "agt_"+kid+"_") {
+	kid = e.keygen()
+	id, token = e.issue("--kind", "custom", "--purpose", "e2e test", "--ttl", ttl)
+	if !strings.HasPrefix(id, "agt2_"+kid+"_") {
 		e.t.Fatalf("issue reported tag id %q for key %s", id, kid)
 	}
 	return kid, id, token
@@ -177,7 +197,11 @@ type launchRecord struct {
 	LauncherStart string `json:"launcher_start"`
 	ChildPID      int    `json:"child_pid"`
 	ChildStart    string `json:"child_start"`
+	ExePath       string `json:"exe_path"`
 	ExeSHA256     string `json:"exe_sha256"`
+	ExeSigner     string `json:"exe_signer"`
+	ScriptPath    string `json:"script_path"`
+	ScriptSHA256  string `json:"script_sha256"`
 	ExitCode      *int   `json:"exit_code"`
 	Reason        string `json:"reason"`
 }
@@ -481,8 +505,7 @@ func TestListDetectsForgedMarkers(t *testing.T) {
 	bin := buildBinary(t)
 	e := newEnv(t, bin)
 	scratch := t.TempDir()
-	_, id, _ := e.keygenAndIssue("1h")
-	kid := id[4:16]
+	kid, id, _ := e.keygenAndIssue("1h")
 	stop := filepath.Join(scratch, "stop")
 	var running []*exec.Cmd
 	defer func() {
@@ -537,7 +560,7 @@ func TestListDetectsForgedMarkers(t *testing.T) {
 		}
 		return st.UTC().Format(time.RFC3339Nano)
 	}
-	fakeID, reusedID, deadID := "agt_"+kid+"_000000000001", "agt_"+kid+"_000000000002", "agt_"+kid+"_000000000003"
+	fakeID, reusedID, deadID := "agt2_"+kid+"_0000000000000001", "agt2_"+kid+"_0000000000000002", "agt2_"+kid+"_0000000000000003"
 	// The forger copies the real start time of its own process: only the
 	// executable check can catch it.
 	forge(fakeID, fake.Process.Pid, precise(fake.Process.Pid))
@@ -590,7 +613,7 @@ func TestRevocationRollback(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	stored := filepath.Join(e.home, "revocations", kid+".rl")
+	stored := filepath.Join(e.home, "revocations", kid[:12]+".rl")
 	if err := os.WriteFile(stored, data, 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -606,6 +629,13 @@ func TestRevocationRollback(t *testing.T) {
 	// The newer list given explicitly wins over the stale stored copy.
 	if _, errs, code := e.do("verify", "--revocations", newer, second); code != 1 || !strings.Contains(errs, "revoked") {
 		t.Fatalf("verify with the newer list: code %d, stderr %q", code, errs)
+	}
+	// Deleting the list does not un-revoke the tag either.
+	if err := os.Remove(stored); err != nil {
+		t.Fatal(err)
+	}
+	if _, errs, code := e.do("verify", second); code != 1 || !strings.Contains(errs, "no revocation list for key") {
+		t.Fatalf("verify with the list deleted: code %d, stderr %q", code, errs)
 	}
 }
 

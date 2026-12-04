@@ -1,0 +1,226 @@
+// Package policy loads the machine policy: an administrator-owned directory
+// that, when present, replaces each user's trust decisions. It holds the
+// trusted owner keys for the machine, revocation lists distributed by the
+// administrator, and policy.json with the rules below.
+//
+// The location is fixed per operating system and cannot be changed through
+// the environment: a user who could point agent-tag at another directory
+// could trust their own key.
+package policy
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/petrhromadka/agent-tag/internal/tag"
+)
+
+// Build-time hooks for the end-to-end tests only, set with
+// -ldflags "-X github.com/petrhromadka/agent-tag/internal/policy.testDir=<dir>"
+// (and testInsecure=1 to skip the ownership check on that directory).
+// Release builds leave them empty.
+var (
+	testDir      string
+	testInsecure string
+)
+
+// FileName is the policy file inside the policy directory.
+const FileName = "policy.json"
+
+// Policy is a loaded machine policy.
+type Policy struct {
+	// Dir is the policy directory.
+	Dir string
+	// MinVersion refuses tags of an older format version.
+	MinVersion int
+	// RequireRevocations, when set, makes verification fail unless a
+	// verified revocation list of every trusted key, signed no longer than
+	// MaxAge ago, is available.
+	RequireRevocations *RevocationRequirement
+	// LauncherHashes are SHA-256 hashes of agent-tag binaries accepted as
+	// genuine launchers besides the running one.
+	LauncherHashes []string
+}
+
+// RevocationRequirement is the require_revocations rule.
+type RevocationRequirement struct {
+	MaxAge time.Duration
+}
+
+// file is the JSON form of policy.json.
+type file struct {
+	V                  int `json:"v"`
+	MinVersion         int `json:"min_version,omitempty"`
+	RequireRevocations *struct {
+		MaxAge string `json:"max_age"`
+	} `json:"require_revocations,omitempty"`
+	LauncherHashes []string `json:"launcher_hashes,omitempty"`
+}
+
+// Dir returns the policy directory of this machine:
+//
+//	Linux    /etc/agent-tag
+//	macOS    /Library/Application Support/agent-tag
+//	Windows  <ProgramData known folder>\agent-tag
+func Dir() (string, error) {
+	if testDir != "" {
+		return testDir, nil
+	}
+	return defaultDir()
+}
+
+// Load returns the machine policy, or nil when this machine has none (no
+// policy.json in the policy directory). Every file it uses must be owned by
+// an administrator and not writable by anyone else; otherwise Load fails, so
+// a tampered policy is never silently ignored.
+func Load() (*Policy, error) {
+	dir, err := Dir()
+	if err != nil {
+		return nil, err
+	}
+	path := filepath.Join(dir, FileName)
+	if _, err := os.Lstat(path); errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err := secure(dir); err != nil {
+		return nil, fmt.Errorf("machine policy: %w", err)
+	}
+	if err := secure(path); err != nil {
+		return nil, fmt.Errorf("machine policy: %w", err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("machine policy: %w", err)
+	}
+	var f file
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&f); err != nil {
+		return nil, fmt.Errorf("machine policy %s: %w", path, err)
+	}
+	if f.V != 1 {
+		return nil, fmt.Errorf("machine policy %s: unsupported version %d", path, f.V)
+	}
+	p := &Policy{Dir: dir, MinVersion: f.MinVersion}
+	if f.MinVersion < 0 || f.MinVersion > tag.Version {
+		return nil, fmt.Errorf("machine policy %s: min_version must be between 1 and %d", path, tag.Version)
+	}
+	if r := f.RequireRevocations; r != nil {
+		age, err := parseAge(r.MaxAge)
+		if err != nil {
+			return nil, fmt.Errorf("machine policy %s: require_revocations.max_age: %w", path, err)
+		}
+		p.RequireRevocations = &RevocationRequirement{MaxAge: age}
+	}
+	for _, h := range f.LauncherHashes {
+		h = strings.ToLower(strings.TrimSpace(h))
+		if len(h) != 64 || strings.Trim(h, "0123456789abcdef") != "" {
+			return nil, fmt.Errorf("machine policy %s: launcher_hashes entry %q is not a SHA-256", path, h)
+		}
+		p.LauncherHashes = append(p.LauncherHashes, h)
+	}
+	return p, nil
+}
+
+// Trust loads the machine trust bundle, the public keys in trusted/.
+func (p *Policy) Trust() (tag.TrustSet, error) {
+	set := tag.TrustSet{}
+	files, err := p.files("trusted", ".pub")
+	if err != nil {
+		return nil, err
+	}
+	for _, f := range files {
+		data, err := os.ReadFile(f)
+		if err != nil {
+			return nil, err
+		}
+		pub, err := tag.ParsePublicKey(string(data))
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", f, err)
+		}
+		if err := set.Add(pub); err != nil {
+			return nil, err
+		}
+	}
+	return set, nil
+}
+
+// RevocationFiles returns the revocation lists in revocations/.
+func (p *Policy) RevocationFiles() ([]string, error) {
+	return p.files("revocations", ".rl")
+}
+
+// files lists the files with suffix in a subdirectory, checking that the
+// subdirectory and every file are administrator-owned. A missing
+// subdirectory is empty.
+func (p *Policy) files(sub, suffix string) ([]string, error) {
+	dir := filepath.Join(p.Dir, sub)
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if err := secure(dir); err != nil {
+		return nil, fmt.Errorf("machine policy: %w", err)
+	}
+	var out []string
+	for _, e := range entries {
+		if !strings.HasSuffix(e.Name(), suffix) {
+			continue
+		}
+		path := filepath.Join(dir, e.Name())
+		if err := secure(path); err != nil {
+			return nil, fmt.Errorf("machine policy: %w", err)
+		}
+		out = append(out, path)
+	}
+	return out, nil
+}
+
+func secure(path string) error {
+	if testInsecure == "1" && testDir != "" {
+		return nil
+	}
+	return checkSecure(path)
+}
+
+// parseAge accepts Go durations plus a "d" (days) suffix such as "7d".
+func parseAge(s string) (time.Duration, error) {
+	if n, ok := strings.CutSuffix(s, "d"); ok {
+		days, err := strconv.Atoi(n)
+		if err != nil || days <= 0 {
+			return 0, fmt.Errorf("invalid duration %q", s)
+		}
+		return time.Duration(days) * 24 * time.Hour, nil
+	}
+	d, err := time.ParseDuration(s)
+	if err != nil || d <= 0 {
+		return 0, fmt.Errorf("invalid duration %q", s)
+	}
+	return d, nil
+}
+
+func defaultDir() (string, error) {
+	switch runtime.GOOS {
+	case "darwin":
+		return "/Library/Application Support/agent-tag", nil
+	case "windows":
+		base, err := programData()
+		if err != nil {
+			return "", err
+		}
+		return filepath.Join(base, "agent-tag"), nil
+	default:
+		return "/etc/agent-tag", nil
+	}
+}

@@ -21,7 +21,7 @@ detection:
         TargetFilename|contains:
             - '/agent-tag/active/'
             - '\agent-tag\active\'
-        TargetFilename|re: 'agt_[0-9a-f]{12}_[0-9a-f]{12}\.[0-9]+\.json$'
+        TargetFilename|re: '(agt_[0-9a-f]{12}_[0-9a-f]{12}|agt2_[0-9a-f]{32}_[0-9a-f]{16})\.[0-9]+\.json$'
     condition: selection
 fields:
     - TargetFilename

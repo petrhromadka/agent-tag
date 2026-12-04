@@ -124,6 +124,19 @@ func (a *App) open(home string) (*store.Store, bool) {
 	return s, true
 }
 
+// multi is a flag.Value collecting repeated values verbatim; unlike repeated
+// it does not split on commas, which publisher names contain.
+type multi []string
+
+func (m *multi) String() string { return strings.Join(*m, "; ") }
+func (m *multi) Set(v string) error {
+	if v = strings.TrimSpace(v); v == "" {
+		return fmt.Errorf("empty value")
+	}
+	*m = append(*m, v)
+	return nil
+}
+
 // repeated is a flag.Value collecting repeated or comma separated values.
 type repeated []string
 

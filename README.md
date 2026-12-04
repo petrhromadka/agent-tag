@@ -4,7 +4,8 @@ Mark the AI agents you run with a signed owner tag, so that endpoint telemetry a
 show **whose** each agent claims to be, and so that agents running **without** a tag stand out.
 
 An agent tag is a small Ed25519-signed statement: *this agent belongs to this owner, for this
-purpose, until this date.* The owner is free text: a person, a team, a company, anyone. The
+purpose, until this date*, and optionally *only on these hosts, as these accounts, from this
+executable*. The owner is free text: a person, a team, a company, anyone. The
 `agent-tag` CLI issues tags, verifies them, revokes them, and launches any agent command under a
 tag in a way endpoint tools record: on the launcher's command line, as the agent's parent
 process, in a marker file and in a local launch log. Detection rules for Microsoft Defender,
@@ -40,14 +41,15 @@ Create an owner key and a tag, then launch an agent under it:
 ```sh
 agent-tag keygen
 # key id:      56475aa75463
+# fingerprint: 56475aa75463474c0285df5dbf2bcab7
 # private key: ~/.config/agent-tag/keys/56475aa75463.key   (keep it secret)
 
 agent-tag issue --owner "Platform team" --agent release-bot --kind claude-code \
     --purpose "release automation" --ttl 90d
-# issued agt_56475aa75463_9f2c41d07be3 (expires 2027-03-04T14:58:44Z)
-# agt1.eyJ2Ijox...            <- the signed tag, on stdout
+# issued agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815 (expires 2027-03-04T14:58:44Z)
+# eyJhbGciOiJFZERTQSIs...     <- the signed tag (a JWS), on stdout
 
-agent-tag run --tag agt_56475aa75463_9f2c41d07be3 -- claude
+agent-tag run --tag agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815 -- claude
 ```
 
 While the agent runs, from another terminal:
@@ -55,34 +57,58 @@ While the agent runs, from another terminal:
 ```sh
 agent-tag list                  # running tagged agents, each launcher process checked
 agent-tag list --tags           # all tags you issued and their status
-agent-tag verify agt_56475aa75463_9f2c41d07be3
+agent-tag verify agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815
 ```
 
 Revoke a tag; from then on `verify` and `run` refuse it on machines that have your new
 revocation list:
 
 ```sh
-agent-tag revoke agt_56475aa75463_9f2c41d07be3 --reason "agent retired"
-agent-tag run --tag agt_56475aa75463_9f2c41d07be3 -- claude
-# agent-tag: refusing to run: tag revoked: agt_56475aa75463_9f2c41d07be3
+agent-tag revoke agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815 --reason "agent retired"
+agent-tag run --tag agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815 -- claude
+# agent-tag: refusing to run: tag revoked: agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815
 ```
 
-`run` verifies the signature, expiry, host restriction and revocation **before** it starts the
-agent and refuses otherwise. Pass the tag **id** to `--tag`: the id then shows on the launcher's
-command line, which every EDR records. A tag file also works. Passing the signed tag itself puts
-a replayable credential on the command line, so `run` warns about it.
+`run` verifies the signature, expiry, host restriction, revocation and the tag's bindings
+**before** it starts the agent and refuses otherwise. Pass the tag **id** to `--tag`: the id then
+shows on the launcher's command line, which every EDR records. A tag file also works. Passing the
+signed tag itself puts a replayable credential on the command line, so `run` warns about it.
+
+### Bind a tag to an account and an executable
+
+A tag without bindings works for anyone who holds it. Bindings narrow that down, and `run`
+refuses (exit 125, recorded as `refused` in the launch log) when the launch does not match:
+
+```sh
+agent-tag issue --owner "Platform team" --agent release-bot --kind claude-code \
+    --this-user --signer "Anthropic, PBC" --launch run --host build-1.example.com
+```
+
+| Flag | Binds the tag to |
+| --- | --- |
+| `--host <name>` | host names, `*.example.com` allowed |
+| `--this-user`, `--user uid:<n>\|sid:<S-1-...>\|user:<name>\|upn:<name@domain>` | the accounts that may run it |
+| `--exe-file <path>`, `--exe sha256:<hex>` | an exact executable (or script) by SHA-256 |
+| `--signer <publisher>`, `--exe team:<id>` | executables with a valid code signature of that publisher (Windows Authenticode, macOS) or Apple team id |
+| `--launch run` | how it may be launched (`run` is the only mode so far) |
+| `--link name=value` | ids of the same agent elsewhere, for example `entra_agent_id=...` (information only) |
+
+`run` checks what the operating system will actually execute: for a `#!` script that is the
+interpreter (the script is recorded next to it), for a `.cmd` file `cmd.exe`. Linux has no
+code signatures, so a `--signer` tag never runs there; use `--exe-file`. Check a binding without
+running anything with `agent-tag verify --exe <program> <tag>`.
 
 ## Commands
 
 | Command | What it does |
 | --- | --- |
-| `keygen` | Create an Ed25519 owner key pair and trust the public key on this machine. |
-| `issue --owner --agent [--kind --purpose --ttl --host --key --out]` | Sign a tag and print it. Stored under its id. `--ttl` takes `90d`, `24h`, ... |
-| `verify <id\|file\|token\|->` | Check signature, trusted key, validity window, host and revocation. Exit 0 valid, 1 invalid. `--json` for scripts. |
-| `revoke <id> [--reason --out]` | Add the tag to your signed revocation list for that key. `--out` writes the list to a file for distribution. |
-| `run --tag <ref> [--export-token] [--header-env NAME] -- <command...>` | Verify, write the marker file and the launch log, start the command with the tag id in its environment, remove the marker when it exits. Exit code is the agent's; 125 means the launcher refused or failed. |
+| `keygen` | Create an Ed25519 owner key pair and trust the public key on this machine. Prints the short key id (for EDR rules and file names) and the full fingerprint. |
+| `issue --owner --agent [--kind --purpose --ttl --key --out] [bindings]` | Sign a tag and print it. Stored under its id. `--ttl` takes `90d`, `24h`, ... Bindings: see above. |
+| `verify <id\|file\|token\|->` | Check signature, trusted key, validity window, host and revocation. `--exe <program>` also checks the executable bindings. Exit 0 valid, 1 invalid. `--json` for scripts. |
+| `revoke <id> [--reason --out]`, `revoke --refresh` | Add the tag to your signed revocation list for that key. `--out` writes the list to a file for distribution. `--refresh` re-signs the list unchanged, for machines that require a recent list. |
+| `run --tag <ref> [--export-token] [--header-env NAME] -- <command...>` | Verify, check bindings, write the marker file and the launch log, start the command with the tag id in its environment, remove the marker when it exits. Exit code is the agent's; 125 means the launcher refused or failed. |
 | `list [--tags] [--json] [--prune]` | Running tagged agents from marker files, each checked against the live process (`running`, `unverified` or `stale`), or issued tags with status. `--prune` removes stale markers. |
-| `trust <file.pub>` | Trust another owner's public key, so their tags verify here. |
+| `trust <file.pub>` | Trust another owner's public key, so their tags verify here (not under a machine policy). |
 
 State lives in `$AGENT_TAG_HOME` (default: your user config directory, `agent-tag/`):
 `keys/`, `trusted/`, `tags/`, `revocations/`, `state/`. To use someone else's tags,
@@ -90,6 +116,37 @@ State lives in `$AGENT_TAG_HOME` (default: your user config directory, `agent-ta
 `--revocations <file>` on `verify` and `run`). Each machine remembers the newest revocation list
 it has seen per key and refuses an older one, so an old list cannot be swapped in to un-revoke a
 tag.
+
+Tags issued by earlier versions (`agt_...` ids, `agt1.` tokens) keep verifying. They have no
+bindings; re-issue them to use bindings, and a machine policy can refuse them.
+
+## Machine policy
+
+By default each user decides whose tags to accept (`trust`). On managed machines an
+administrator can take that decision away from users with a machine policy, a directory only
+administrators can write:
+
+| OS | Directory |
+| --- | --- |
+| Linux | `/etc/agent-tag` |
+| macOS | `/Library/Application Support/agent-tag` |
+| Windows | `C:\ProgramData\agent-tag` (the ProgramData known folder) |
+
+```
+policy.json          {"v": 1, "min_version": 2, "require_revocations": {"max_age": "7d"}}
+trusted/*.pub        the owner public keys this machine accepts
+revocations/*.rl     revocation lists you distribute
+```
+
+When `policy.json` exists, only `trusted/` counts: keys users trusted and `--pub` are ignored.
+`min_version: 2` refuses tags of the old format. `require_revocations` refuses a tag unless a
+revocation list of its key signed within `max_age` is present (owners re-sign with `revoke
+--refresh`), so a machine that stops receiving lists fails closed. `launcher_hashes` lists the
+SHA-256 of other agent-tag builds that `list` should accept as genuine launchers. The directory
+and its files must be owned by root (Windows: SYSTEM or Administrators) and writable by nobody
+else; otherwise `verify` and `run` refuse to work rather than ignore a tampered policy. On
+Windows, remove the inherited `Users` write permission from the new folder. The location cannot
+be changed through the environment. Details: [docs/spec.md](docs/spec.md), section 9.
 
 ## What EDR sees
 
@@ -106,7 +163,7 @@ depends on the product; this is what vendor documentation and practitioner measu
 | `AGENT_TAG_*` environment variables | no | no | not documented | opt-in on Linux and macOS, up to 5 variables | no | yes (`process_envs`) |
 | `X-Agent-Tag` HTTP header over HTTPS | no | no | no | no | no | no |
 
-1. **Launcher command line**: `agent-tag run --tag agt_56475aa75463_9f2c41d07be3 -- claude`. The
+1. **Launcher command line**: `agent-tag run --tag agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815 -- claude`. The
    tag id contains the owner key id, so the claimed owner key is readable from process
    telemetry. This, and the parent-child link from the launcher to the agent, are the traces
    every EDR records.
@@ -120,8 +177,9 @@ depends on the product; this is what vendor documentation and practitioner measu
    | Windows | `%LOCALAPPDATA%\agent-tag\active` |
 
    It holds the tag id, owner, agent, purpose and expiry, plus launch metadata: a random
-   `launch_id`, the launcher's process id and creation time, the launched executable's path and
-   SHA-256, and the account. It does **not** hold the signed tag.
+   `launch_id`, the launcher's process id and creation time, the path and SHA-256 of the
+   executable image the agent runs as (and of the script, for a script), and the account. It
+   does **not** hold the signed tag.
 3. **Launch log** `launches.jsonl` next to the marker directory (or `$AGENT_TAG_LAUNCH_LOG`): one
    JSON line per `start`, `stop` and `refused` launch, with the same metadata plus the agent's
    process id and creation time and its exit code. Ship it with any log collector (Elastic
@@ -174,8 +232,9 @@ fleet. The Cursor editor itself (`Cursor.exe`) is not in the list: it is an edit
 launched agent, and would flag every IDE session.
 
 Two things to set before the owner rules are useful: replace the placeholder key id
-(`000000000000`) with the key ids `agent-tag keygen` printed, and decide how you want to map key
-ids to owner names (`OwnerKeys` in the inventory query).
+(`000000000000`) with the 12 character key ids `agent-tag keygen` printed (they match both the old
+`agt_` and the new `agt2_` tag ids), and decide how you want to map key ids to owner names
+(`OwnerKeys` in the inventory query).
 
 ## Limits
 
@@ -188,8 +247,11 @@ State these plainly to anyone who relies on agent-tag:
    [roadmap](docs/roadmap.md).
 2. **Code running as you is indistinguishable from you.** Anything that runs under your account
    on your machine can start the genuine launcher with your tag, or write its own command line
-   and marker. agent-tag makes honest agents visible and makes careless or foreign launches
-   stand out; it does not stop an attacker who already runs code as you.
+   and marker. Bindings limit a tag to an account and an executable, and a machine policy stops
+   users from trusting their own keys, but neither stops code that already runs as the bound
+   account from launching the bound executable. agent-tag makes honest agents visible and makes
+   careless or foreign launches stand out; it does not stop an attacker who already runs code as
+   you.
 3. **Only agents started through `agent-tag run` carry a tag.** Agents started by an IDE
    extension, agents built into an editor or browser, desktop apps and cloud agents do not,
    unless you route them through `run`.
@@ -202,8 +264,13 @@ State these plainly to anyone who relies on agent-tag:
    revocation list. A running agent is not stopped.
 8. **Privacy.** Tags carry owner and purpose, readable by EDR administrators, by anyone you give
    the tag to and, if you send the header, by every endpoint that receives it.
-9. **Key ids are fingerprints, not authentication.** They are 48 bits and copied by whoever
-   writes the command line.
+9. **Key ids on a command line are claims, not authentication.** The verifier signs and looks up
+   the full 128 bit fingerprint, but a tag id on a command line is copied by whoever writes it.
+10. **Bindings are checked at launch, by path.** Someone who can write the agent's executable can
+    swap it between the check and the start; keep agent binaries where only administrators can
+    write. `--signer` compares the publisher name of a signature the OS accepts. On Windows that
+    includes root certificates the user added, and revocation is not checked; on macOS the chain
+    must end at Apple's root.
 
 ## How this relates to Defender and Entra Agent ID
 
@@ -234,13 +301,17 @@ change.
 scripts/check.sh      # gofmt, go vet and all tests; CI runs the same on Linux, Windows and macOS
 ```
 
-- `internal/tag`: the format, signing, verification and revocation lists (the spec).
+- `internal/tag`: the formats, signing, verification and revocation lists (the spec).
+- `internal/binding`, `internal/codesign`: binding checks, and code signatures as Windows
+  (WinVerifyTrust) and macOS (`codesign`) verify them.
+- `internal/policy`: the machine policy and its administrator-ownership checks.
 - `internal/store`, `internal/marker`, `internal/launchlog`, `internal/cli`: state directory,
   marker files, launch log, commands.
-- `internal/proc`: process facts (creation time, executable and its hash, liveness, account)
-  read from the operating system.
+- `internal/proc`: process facts (creation time, executable and its hash, script interpreter,
+  liveness, account) read from the operating system.
 - `e2e/`: drives the real binary through keygen, issue, run (marker and launch log visible),
-  verify, revoke, refused runs, forged and stale markers, and revocation rollback.
+  verify, revoke, refused runs, forged and stale markers, revocation rollback, executable,
+  account and signer bindings, and machine policies (built with a test-only policy directory).
 - CI also cross-builds static binaries for Linux, macOS and Windows on amd64 and arm64.
 
 ## License

@@ -9,13 +9,19 @@
 // marker file content and the signed tag), so map owner key ids to owners in
 // OwnerKeys below: one row per key you or your team issue tags with. The key id
 // in a tag id is a claim: EDR cannot check the signature.
+//
+// Tag ids come in two formats, v1 "agt_<12 hex key id>_<12 hex random>" and v2
+// "agt2_<32 hex key fingerprint>_<16 hex random>". OwnerKeyId is the 12 hex short key id
+// for both (for v2 the first 12 hex of the fingerprint), so one OwnerKeys list covers
+// both. A longer id would add no proof: a tag id on a command line is an unsigned claim.
+// The full fingerprint matters where signatures are verified (`agent-tag verify`), not in EDR.
 let lookback = 30d;
-// REPLACE: key id (from `agent-tag keygen`) -> owner label
+// REPLACE: 12 hex key id (the "key id" printed by `agent-tag keygen`) -> owner label
 let OwnerKeys = datatable(OwnerKeyId: string, Owner: string) [
     "000000000000", "example owner (replace me)"
 ];
 let Launchers = dynamic(["agent-tag", "agent-tag.exe"]);
-let TagIdRegex = @"agt_[0-9a-f]{12}_[0-9a-f]{12}";
+let TagIdRegex = @"agt_[0-9a-f]{12}_[0-9a-f]{12}|agt2_[0-9a-f]{32}_[0-9a-f]{16}";
 let Launches = DeviceProcessEvents
     | where Timestamp > ago(lookback)
     | where FileName in~ (Launchers) and ProcessCommandLine has " run "
@@ -31,8 +37,9 @@ union Launches, Markers
 | where isnotempty(TagId)
 | summarize Launches = count(), FirstSeen = min(Timestamp), LastSeen = max(Timestamp),
     Devices = make_set(DeviceName, 20), Accounts = make_set(AccountName, 20) by TagId
-| extend OwnerKeyId = substring(TagId, 4, 12)
+| extend OwnerKeyId = extract(@"^agt2?_([0-9a-f]{12})", 1, TagId)
+| extend TagFormat = iff(TagId startswith "agt2_", "v2", "v1")
 | join kind=leftouter OwnerKeys on OwnerKeyId
 | extend Owner = coalesce(Owner, "UNKNOWN KEY")
-| project TagId, Owner, OwnerKeyId, Launches, FirstSeen, LastSeen, Devices, Accounts
+| project TagId, TagFormat, Owner, OwnerKeyId, Launches, FirstSeen, LastSeen, Devices, Accounts
 | order by LastSeen desc

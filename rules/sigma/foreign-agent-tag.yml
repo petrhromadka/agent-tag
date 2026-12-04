@@ -3,9 +3,12 @@ id: 33cf6a4c-a6da-4ee3-b036-f88d84e8af34
 status: experimental
 description: |
     `agent-tag run` was started with a tag id whose owner key id is not one of yours. A tag id
-    is `agt_<owner key id>_<random>`, so the claimed owner key is readable from the command line.
-    Replace the placeholder key id in filter_own_keys with the key ids from `agent-tag keygen`
-    (one `'agt_<key id>_'` entry per key you own). Until you do, every launch is reported.
+    is `agt_<12 hex key id>_<12 hex random>` (v1) or `agt2_<32 hex key fingerprint>_<16 hex random>`
+    (v2), so the claimed owner key is readable from the command line.
+    Replace the placeholder key id 000000000000 in filter_own_keys with the 12 hex key ids from
+    `agent-tag keygen`. Per key you own, list both `'agt_<key id>_'` (v1) and `'agt2_<key id>'`
+    (v2; the short key id is the first 12 hex characters of the fingerprint, so it is a prefix
+    of the v2 tag id). Until you do, every launch is reported.
     A tag id is not signed and EDR cannot verify signatures: any process can put any tag id,
     yours included, on its command line, so a launch filtered out as yours is not proven yours.
     Not tested against a live EDR or SIEM.
@@ -21,11 +24,12 @@ detection:
             - '/agent-tag'
             - '\agent-tag.exe'
         CommandLine|contains: ' run '
-        CommandLine|re: 'agt_[0-9a-f]{12}_[0-9a-f]{12}'
-    # REPLACE: one entry per owner key id you control
+        CommandLine|re: 'agt_[0-9a-f]{12}_[0-9a-f]{12}|agt2_[0-9a-f]{32}_[0-9a-f]{16}'
+    # REPLACE: two entries (v1 and v2) per owner key id you control
     filter_own_keys:
         CommandLine|contains:
             - 'agt_000000000000_'
+            - 'agt2_000000000000'
     condition: selection and not filter_own_keys
 falsepositives:
     - Tags issued by a partner or teammate whose key you have not added to filter_own_keys yet

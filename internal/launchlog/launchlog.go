@@ -59,6 +59,9 @@ type Record struct {
 	Command       string     `json:"command,omitempty"`
 	ExePath       string     `json:"exe_path,omitempty"`
 	ExeSHA256     string     `json:"exe_sha256,omitempty"`
+	ExeSigner     string     `json:"exe_signer,omitempty"`
+	ScriptPath    string     `json:"script_path,omitempty"`
+	ScriptSHA256  string     `json:"script_sha256,omitempty"`
 	ExitCode      *int       `json:"exit_code,omitempty"`
 	Reason        string     `json:"reason,omitempty"`
 }

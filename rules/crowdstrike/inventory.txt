@@ -5,13 +5,19 @@
 //
 // One row per tag id seen on an `agent-tag run` command line: owner key id, hosts and
 // time range. The owner name is not visible to EDR, so map owner key ids to owners in the
-// case() below (one line per key you or your team issue tags with).
+// case() below (one line per key you or your team issue tags with, using the 12 hex "key id"
+// from `agent-tag keygen`). Tag ids are v1 "agt_<12 hex key id>_<12 hex random>" or v2
+// "agt2_<32 hex key fingerprint>_<16 hex random>"; OwnerKeyId is the 12 hex short key id for
+// both (for v2 the first 12 hex of the fingerprint), so one list covers both. A longer id would
+// add no proof: a tag id on a command line is an unsigned claim. The full fingerprint matters
+// where signatures are verified (`agent-tag verify`), not in EDR.
 event_simpleName=ProcessRollup2 FileName IN ("agent-tag", "agent-tag.exe") CommandLine="* run *"
-| rex field=CommandLine "(?<TagId>agt_[0-9a-f]{12}_[0-9a-f]{12})"
+| rex field=CommandLine "(?<TagId>agt_[0-9a-f]{12}_[0-9a-f]{12}|agt2_[0-9a-f]{32}_[0-9a-f]{16})"
 | where isnotnull(TagId)
-| eval OwnerKeyId=substr(TagId, 5, 12)
+| rex field=TagId "^agt2?_(?<OwnerKeyId>[0-9a-f]{12})"
+| eval TagFormat=if(like(TagId, "agt2_%"), "v2", "v1")
 | eval Owner=case(OwnerKeyId="000000000000", "example owner (replace me)", true(), "UNKNOWN KEY")
 | stats count AS Launches, min(_time) AS FirstSeen, max(_time) AS LastSeen,
-        values(ComputerName) AS Hosts, values(UserName) AS Users BY TagId, OwnerKeyId, Owner
+        values(ComputerName) AS Hosts, values(UserName) AS Users BY TagId, TagFormat, OwnerKeyId, Owner
 | convert ctime(FirstSeen) ctime(LastSeen)
 | sort - Launches
