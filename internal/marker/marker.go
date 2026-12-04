@@ -26,7 +26,9 @@ const EnvDir = "AGENT_TAG_MARKER_DIR"
 const Version = 2
 
 // Marker is the JSON content of a marker file. The file name is
-// "<tag id>.<launcher pid>.json".
+// "<tag id>.<pid>.json", where pid is the launcher's for 'run' and 'wrap'
+// and the agent's for 'attach' (the attach process exits at once; the agent
+// is what lives).
 type Marker struct {
 	V        int      `json:"v"`
 	TagID    string   `json:"tag_id"`
@@ -52,8 +54,38 @@ type Marker struct {
 	LauncherStart string    `json:"launcher_start"`
 	Started       string    `json:"started"`
 	Expires       string    `json:"expires"`
+	// Launch is how the tag was applied: "run", "wrap" or "attach:<kind>".
+	// Markers of launchers before version 6 have none and are "run".
+	Launch string `json:"launch,omitempty"`
+	// AgentPID and AgentStart identify the agent an attach marker belongs
+	// to; SessionID is the agent's own session id from the hook input.
+	AgentPID   int    `json:"agent_pid,omitempty"`
+	AgentStart string `json:"agent_start,omitempty"`
+	SessionID  string `json:"session_id,omitempty"`
 
 	Path string `json:"-"`
+}
+
+// Launch modes as markers and launch log records name them.
+const (
+	LaunchRun  = "run"
+	LaunchWrap = "wrap"
+	// LaunchAttach is the prefix of "attach:<kind>".
+	LaunchAttach = "attach"
+)
+
+// IsAttach reports whether a launch mode is an attach.
+func IsAttach(launch string) bool {
+	return launch == LaunchAttach || strings.HasPrefix(launch, LaunchAttach+":")
+}
+
+// KeyPID is the process whose life the marker follows: the agent of an
+// attach, otherwise the launcher.
+func (m Marker) KeyPID() int {
+	if IsAttach(m.Launch) {
+		return m.AgentPID
+	}
+	return m.LauncherPID
 }
 
 // Dir returns the marker directory: $AGENT_TAG_MARKER_DIR, else a per-user
@@ -109,7 +141,7 @@ func Write(dir string, m Marker) (string, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", err
 	}
-	path := filepath.Join(dir, FileName(m.TagID, m.LauncherPID))
+	path := filepath.Join(dir, FileName(m.TagID, m.KeyPID()))
 	if err := os.WriteFile(path, append(data, '\n'), 0o600); err != nil {
 		return "", err
 	}
@@ -130,9 +162,9 @@ func Remove(path string) error {
 }
 
 // Entry is a marker found on disk together with the liveness of the process
-// it names. Alive says nothing about whether that process really is the
-// launcher that wrote the marker: anything can write a marker file. Callers
-// check that with proc.StartTime and proc.ExeSHA256.
+// whose life it follows (KeyPID). Alive says nothing about whether that
+// process really is the one the marker describes: anything can write a
+// marker file. Callers check that with proc.StartTime and proc.ExeSHA256.
 type Entry struct {
 	Marker
 	Alive bool
@@ -161,11 +193,11 @@ func Scan(dir string) ([]Entry, error) {
 			continue
 		}
 		var m Marker
-		if json.Unmarshal(data, &m) != nil || m.TagID == "" || f.Name() != FileName(m.TagID, m.LauncherPID) {
+		if json.Unmarshal(data, &m) != nil || m.TagID == "" || f.Name() != FileName(m.TagID, m.KeyPID()) {
 			continue
 		}
 		m.Path = path
-		out = append(out, Entry{Marker: m, Alive: proc.Alive(m.LauncherPID)})
+		out = append(out, Entry{Marker: m, Alive: proc.Alive(m.KeyPID())})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Started < out[j].Started })
 	return out, nil
@@ -173,7 +205,7 @@ func Scan(dir string) ([]Entry, error) {
 
 // Describe formats a marker for logs.
 func (m Marker) Describe() string {
-	return fmt.Sprintf("%s (%s, pid %d, since %s)", m.TagID, m.Agent, m.LauncherPID, m.Started)
+	return fmt.Sprintf("%s (%s, pid %d, since %s)", m.TagID, m.Agent, m.KeyPID(), m.Started)
 }
 
 // Now formats a time the way markers store it.

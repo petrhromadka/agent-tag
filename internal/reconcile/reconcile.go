@@ -40,8 +40,8 @@ const (
 
 // Roles of a process in its group.
 const (
-	RoleLauncher   = "launcher"   // the process that claims the tag
-	RoleAgent      = "agent"      // the launched process, or an untagged agent
+	RoleLauncher   = "launcher"   // the process that claims the tag: run, wrap or attach
+	RoleAgent      = "agent"      // the launched or attached process, or an untagged agent
 	RoleDescendant = "descendant" // a process the agent started, directly or not
 )
 
@@ -132,6 +132,10 @@ type Row struct {
 	Reason  string `json:"reason,omitempty"`
 	Detail  string `json:"detail,omitempty"`
 
+	// Launch is how the tag was claimed: "run", "wrap" or "attach:<kind>"
+	// (for an attach, the kind of the agent it attached to). Untagged
+	// agents have none.
+	Launch  string `json:"launch,omitempty"`
 	TagID   string `json:"tag_id,omitempty"`
 	KID     string `json:"kid,omitempty"`
 	Owner   string `json:"owner,omitempty"`
@@ -177,6 +181,7 @@ type Reconciler struct {
 	me       map[string]bool
 	revoked  map[string]int64
 	tags     map[string]*resolved
+	attaches []*node // attach processes, in assignment order
 }
 
 // New returns a Reconciler for cfg.
@@ -243,6 +248,14 @@ func (r *Reconciler) Finish() *Report {
 	for _, n := range nodes {
 		r.assign(n)
 	}
+	r.placeAttaches(nodes)
+	// Deciding can move processes between the attach claims of one agent,
+	// so every group is decided before any row is written.
+	for _, n := range nodes {
+		if n.group != nil {
+			r.decide(n.group)
+		}
+	}
 	rep := &Report{V: SchemaVersion, Inputs: r.inputs, Problems: r.problems}
 	rep.Counts.Events = r.events
 	rep.Counts.Processes = len(nodes)
@@ -252,7 +265,6 @@ func (r *Reconciler) Finish() *Report {
 		if n.group == nil {
 			continue
 		}
-		r.decide(n.group)
 		rep.Processes = append(rep.Processes, r.row(n))
 	}
 	for i := range rep.Processes {
@@ -331,6 +343,9 @@ func (r *Reconciler) row(n *node) Row {
 	}
 	if a, _ := r.cat.Match(im.name, im.original, im.cmdline); a != nil {
 		row.CatalogAgent = a.Name
+	}
+	if g.launcher != nil {
+		row.Launch = g.claim.launchMode(r.agentKind(g.agent, g.claim))
 	}
 	if g.launcher != nil && n != g.launcher {
 		row.Launcher = refOf(g.launcher)

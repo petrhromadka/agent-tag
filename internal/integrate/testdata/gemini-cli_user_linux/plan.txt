@@ -1,0 +1,27 @@
+== ~/.gemini/settings.json
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "name": "agent-tag",
+            "type": "command",
+            "command": "'/usr/local/bin/agent-tag' attach --agent gemini-cli --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+            "timeout": 30000
+          }
+        ]
+      }
+    ]
+  }
+}
+install: Merge it into the existing settings.json.
+
+== Gemini CLI: what this enforces
+enforced: no
+Not enforceable. System hook arrays are concatenated with user ones, but a user can disable a hook by name or command in hooksConfig.disabled, can point GEMINI_CLI_SYSTEM_SETTINGS_PATH at another file, and hooks are skipped in untrusted folders. SessionStart is advisory and never blocks, so an attached Gemini session is a claim, not a gate. This follows the vendor's documentation as read on 2026-12-04; it has not been tested against a live installation.
+
+notes:
+- Gemini CLI runs hook commands through bash on Linux and macOS and PowerShell on Windows; the timeout is in milliseconds.
+- Fail-closed is not available: its SessionStart hook is advisory and never blocks.
+- Gemini CLI has its own telemetry settings; whether it honours OTEL_RESOURCE_ATTRIBUTES is unverified, so no attributes are set.

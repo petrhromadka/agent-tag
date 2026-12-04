@@ -23,7 +23,10 @@ const Source = "launchlog"
 
 // Read reads launch log lines. A start record yields the launcher and the
 // launched process; a refused record yields the launcher, which claimed the
-// tag although it started nothing. Stop records add nothing.
+// tag although it started nothing; an attach record yields the attach
+// process and the agent it names, linked only by the launch id (the attach
+// process is the agent's descendant, and only telemetry can show that).
+// Stop records add nothing.
 func Read(r io.Reader, emit func(telemetry.ProcessEvent) error) error {
 	return telemetry.EachLine(r, func(n int, line []byte) error {
 		var rec launchlog.Record
@@ -33,7 +36,7 @@ func Read(r io.Reader, emit func(telemetry.ProcessEvent) error) error {
 		if rec.V != launchlog.Version {
 			return fmt.Errorf("line %d: unsupported launch log record version %d", n, rec.V)
 		}
-		if rec.Event != launchlog.Start && rec.Event != launchlog.Refused {
+		if rec.Event != launchlog.Start && rec.Event != launchlog.Refused && rec.Event != launchlog.Attach {
 			return nil
 		}
 		at, _ := telemetry.ParseTime(rec.Time)
@@ -41,14 +44,30 @@ func Read(r io.Reader, emit func(telemetry.ProcessEvent) error) error {
 		if rec.User != nil {
 			acc = &telemetry.Account{ID: rec.User.ID, Name: rec.User.Name, UPN: rec.User.UPN}
 		}
+		launch := rec.Launch
+		if launch == "" {
+			launch = launchlog.LaunchRun
+		}
 		launcherStart, _ := parse(rec.LauncherStart)
 		launcher := telemetry.ProcessEvent{
 			Source: Source, SelfReported: true, Time: at, Device: rec.Host,
 			PID: rec.LauncherPID, Start: launcherStart, Account: acc,
-			TagID: rec.TagID, LaunchID: rec.LaunchID,
+			TagID: rec.TagID, LaunchID: rec.LaunchID, Launch: launch,
 		}
 		if err := emit(launcher); err != nil {
 			return err
+		}
+		if rec.Event == launchlog.Attach {
+			if rec.AgentPID <= 0 || rec.LaunchID == "" {
+				return nil
+			}
+			agentStart, _ := parse(rec.AgentStart)
+			agent := telemetry.ProcessEvent{
+				Source: Source, SelfReported: true, Time: at, Device: rec.Host,
+				PID: rec.AgentPID, Start: agentStart, Image: rec.ExePath, SHA256: rec.ExeSHA256,
+				Account: acc, AttachID: rec.LaunchID,
+			}
+			return emit(agent)
 		}
 		if rec.Event != launchlog.Start || rec.ChildPID <= 0 {
 			return nil

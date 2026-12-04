@@ -17,10 +17,15 @@ import (
 // ErrNotSatisfied is wrapped by every binding failure.
 var ErrNotSatisfied = errors.New("tag binding not satisfied")
 
-// Launch modes.
+// Launch modes. An attach is "attach:<agent kind>"; a tag's "attach" entry
+// allows every kind.
 const (
-	LaunchRun = "run"
+	LaunchRun  = "run"
+	LaunchWrap = "wrap"
 )
+
+// LaunchMatches reports whether a tag's launch entry allows a launch mode.
+func LaunchMatches(entry, mode string) bool { return launchMatches(entry, mode) }
 
 // Exe is the executable a launch starts: the image the OS runs and, for a
 // script, the script file.
@@ -81,7 +86,7 @@ func (x *Exe) Describe() string {
 type Facts struct {
 	User *proc.User
 	Exe  *Exe
-	// Launch is the launch mode, e.g. "run".
+	// Launch is the launch mode: "run", "wrap" or "attach:<kind>".
 	Launch string
 }
 

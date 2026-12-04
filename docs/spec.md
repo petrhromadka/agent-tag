@@ -19,7 +19,8 @@ owner is free text: a person, a team, a company, anything. Format version 2 adds
 be launched. A machine policy (section 9) lets an administrator decide which owner keys a
 machine trusts, instead of each user. A registry (section 10) lets an owner publish public keys,
 tags and revocation lists as static files, and an org trust bundle (section 11) lets one
-organisation key vouch for many owner keys.
+organisation key vouch for many owner keys. Agents that a launcher did not start can be tagged
+from their own hooks or process wrapper settings (section 7.6).
 
 Non-goals:
 
@@ -294,13 +295,15 @@ reports. Linux has no operating system code signatures:
 | Entry | Matches |
 | --- | --- |
 | `run` | started by a launcher as its child (`agent-tag run`) |
-| `wrap` | started by an agent product's own process wrapper hook (reserved) |
+| `wrap` | started by a launcher that an agent product's process wrapper setting runs (`agent-tag wrap`, section 7.6) |
 | `gateway` | presented to a network gateway (reserved) |
-| `attach` | attached to an agent that was started without a launcher, any kind (reserved) |
-| `attach:<kind>` | the same, for one agent kind (reserved) |
+| `attach` | attached to an agent that was started without a launcher, any kind (`agent-tag attach`, section 7.6) |
+| `attach:<kind>` | the same, for one agent kind, as the agent catalog names it (`claude-code`, `codex`, ...) |
 
-The reference CLI implements `run`; the other modes are reserved for later versions of it and
-never match today.
+The reference CLI implements `run`, `wrap` and `attach`; `gateway` is reserved for a later
+version and never matches today. An attach is checked as the mode `attach:<kind>`, where kind is
+the agent the attach found (section 7.6); the entry `attach` matches every kind. A launcher of
+version 5 or earlier knows only `run`.
 
 ### 6.5 Links
 
@@ -349,9 +352,9 @@ exits. The directory is `$AGENT_TAG_MARKER_DIR` if set, otherwise:
 | Windows | `%LOCALAPPDATA%\agent-tag\active` |
 
 The last two path elements are always `agent-tag/active`; rules key on them. The file name is
-`<tag id>.<launcher pid>.json`. The file SHOULD be readable only by the account that runs the
-launcher (mode `0600` on Unix; a new directory is created with mode `0700`). The content is a
-JSON object, marker format 2:
+`<tag id>.<launcher pid>.json`, and for an attach (section 7.6) `<tag id>.<agent pid>.json`. The
+file SHOULD be readable only by the account that runs the launcher (mode `0600` on Unix; a new
+directory is created with mode `0700`). The content is a JSON object, marker format 2:
 
 | Member | Meaning |
 | --- | --- |
@@ -366,6 +369,13 @@ JSON object, marker format 2:
 | `launcher_pid` | process id of the launcher |
 | `launcher_start` | creation time of the launcher process as the operating system reports it, RFC 3339 UTC with fractional seconds |
 | `started`, `expires` | RFC 3339 UTC |
+| `launch` | `run`, `wrap` or `attach:<kind>` (section 6.4); markers of version 5 and earlier launchers omit it and are `run` |
+| `agent_pid`, `agent_start` | attach only: process id and creation time of the agent |
+| `session_id` | attach only: the agent's own session id from the hook input, when it has one |
+
+For an attach, the launcher members describe the attach process, which has exited by the time
+anyone reads the marker, and `command`, `exe_path` and `exe_sha256` describe the agent
+(`exe_sha256` only when a binding needed the hash).
 
 The marker MUST NOT contain the signed tag. Marker format 1 carried it in a `token` member,
 which made a world-readable file hold a credential that any local process could replay with a
@@ -379,6 +389,14 @@ compares the SHA-256 of the process image with its own, with the machine policy'
 `launcher_hashes` and, for a marker of a given key, with the `launcher_hashes` of that key's
 verified registry index, section 10.7). `agent-tag list` reports such a marker as `running`, a
 marker whose process is gone as `stale`, and any other marker as `unverified`.
+
+An attach marker has no live launcher to check. A reader checks that the process `agent_pid`
+exists, that its creation time matches `agent_start`, and, when the marker has `exe_sha256`, that
+it runs that image. `agent-tag list` reports such a marker as `attached`, and as `stale` once the
+agent is gone (or its process id was reused). Who wrote an attach marker is not checked: only a
+reconciler can check, from telemetry, that a genuine attach process ran below the agent. Nothing
+removes an attach marker when the agent exits; the reference CLI removes markers of exited agents
+on the next attach and with `list --prune`.
 
 EDR products that record file events see both the creation and the deletion of the file, which
 gives a start and stop event for the agent, with the tag id in the file name. Coverage differs
@@ -409,6 +427,21 @@ in the reference CLI) does it also set:
 
 Otherwise inherited values of these two variables are removed.
 
+A launcher SHOULD also merge the tag into `OTEL_RESOURCE_ATTRIBUTES` (the reference CLI does unless
+`--no-otel` is given), so that an agent that exports OpenTelemetry labels its own telemetry:
+
+| Attribute | Value |
+| --- | --- |
+| `agent_tag.id` | tag id |
+| `agent_tag.kid` | the tag's `kid` |
+| `agent_tag.launch_id` | the marker's `launch_id` |
+| `gen_ai.agent.name` | agent name (OpenTelemetry GenAI semantic conventions) |
+
+Pairs already in the variable are kept, in their order, except `agent_tag.*` pairs, which belong
+to an outer launch and are replaced. A `gen_ai.agent.name` already present wins. Keys and values
+are percent-encoded except for the RFC 3986 unreserved characters (the OpenTelemetry resource SDK
+specification requires it for `,` and `=`). Empty values are left out.
+
 ### 7.4 HTTP header for proxies
 
 The header `X-Agent-Tag: <full tag>` lets a proxy or gateway that sees the agent's HTTP traffic
@@ -424,8 +457,9 @@ provider. EDR products do not see headers of HTTPS traffic.
 ### 7.5 Launch log
 
 After starting the agent the launcher appends a `start` record to a launch log, and a `stop`
-record when the agent exits. A launch refused because verification or a binding failed is
-recorded as `refused` when the tag id is known (the tag parsed, or the reference was a tag id).
+record when the agent exits. An attach (section 7.6) appends an `attach` record and no stop
+record. A launch or attach refused because verification or a binding failed is recorded as
+`refused` when the tag id is known (the tag parsed, or the reference was a tag id).
 The log is `$AGENT_TAG_LAUNCH_LOG` if set, otherwise `launches.jsonl` in the parent directory of
 the marker directory (for the default directories `.../agent-tag/launches.jsonl`). It is created
 with mode `0600` and rotated to `launches.jsonl.1` at 10 MiB. A launcher SHOULD NOT refuse to
@@ -436,20 +470,63 @@ Each line is one JSON object:
 | Member | Events | Meaning |
 | --- | --- | --- |
 | `v` | all | `1` |
-| `event` | all | `start`, `stop` or `refused` |
+| `event` | all | `start`, `stop`, `refused` or `attach` |
 | `time` | all | RFC 3339 UTC with fractional seconds |
-| `launch_id` | start, stop | as in the marker |
+| `launch_id` | start, stop, attach | as in the marker |
 | `tag_id`, `kid` | all | the tag |
-| `owner`, `agent`, `kind` | start, refused | copied from the tag when known |
-| `host`, `user`, `launcher_pid`, `launcher_start` | all (`user` not on stop) | as in the marker |
+| `owner`, `agent`, `kind` | start, refused, attach | copied from the tag when known |
+| `host`, `user`, `launcher_pid`, `launcher_start` | all (`user` not on stop) | as in the marker; for an attach, the attach process |
+| `launch` | all | `run`, `wrap` or `attach:<kind>`; records of version 5 and earlier launchers omit it and are `run` |
 | `child_pid`, `child_start` | start, stop | process id and creation time of the agent |
-| `command`, `exe_path`, `exe_sha256`, `script_path`, `script_sha256` | start | as in the marker |
-| `exe_signer` | start | publisher of the image's verified code signature, when it was read |
+| `agent_pid`, `agent_start`, `session_id` | attach, refused attach | the agent an attach names, and its session id |
+| `command`, `exe_path`, `exe_sha256`, `script_path`, `script_sha256` | start, attach | as in the marker |
+| `exe_signer` | start, attach | publisher of the image's verified code signature, when it was read |
 | `exit_code` | stop | exit code the launcher returns |
 | `reason` | refused | why verification or a binding failed |
 
 Members without a value are omitted. The process ids and creation times are the facts an EDR
-records for the same processes, so the log can be joined with EDR process telemetry.
+records for the same processes, so the log can be joined with EDR process telemetry. Readers
+ignore members they do not know; the record version stays `1`.
+
+### 7.6 Wrap and attach
+
+Two other ways of applying a tag cover agents that a launcher does not start itself. Both verify
+the tag and its bindings exactly as a launcher does (sections 4.4 and 6.6) and write the marker
+and the launch log.
+
+**Wrap.** Some agent products start their agent through a configurable process wrapper (for
+example the `claudeCode.claudeProcessWrapper` setting of the Claude Code extension for VS Code,
+which calls the wrapper with the agent binary's path and its arguments). `agent-tag wrap [--tag
+<ref>] [--] <binary> [args...]` is a launcher for that position: it starts the binary with the
+arguments unchanged as its child, with launch mode `wrap`. Everything in sections 7.1 to 7.5
+applies.
+
+**Attach.** An agent's own hook (a session-start hook, a plugin event) runs `agent-tag attach
+[--tag <id>] [--agent <kind>]`, which therefore runs *below* the agent. EDR records it as a
+descendant of the agent with the tag id on its command line. An attach:
+
+1. reads the hook input on stdin and keeps the agent's session id from it (`session_id`, or
+   `sessionId`);
+2. finds the agent: walking up from its parent, at most 16 processes, stopping at a parent that
+   started after its child, the nearest process the agent catalog recognizes as the kind given
+   with `--agent` (or as any kind without it), or, for a kind the catalog does not know, the
+   nearest process that is not a shell, script host or command runner such as `timeout` or `sudo`
+   (the agent kind is then the catalog kind of that process when it has one, otherwise the given
+   kind);
+3. takes the tag from `--tag`, or from the machine policy's `default_tags` (section 9);
+4. verifies it, and checks the bindings against the agent process: the account, the agent's
+   executable image, and the launch mode `attach:<kind>`;
+5. writes the marker of section 7.2 for the agent and an `attach` record, unless a marker of the
+   same tag for the same agent process and session already exists;
+6. writes nothing on stdout (agents read hook output as context or as JSON) and exits with status
+   0, also on failure, which it reports on stderr. With `--fail-closed`, or `attach_fail_closed`
+   in the machine policy, a failure exits with status 2, which agents treat as blocking the
+   hooked event where that event can be blocked.
+
+An attach cannot change the environment of the running agent; resource attributes for attached
+agents come from the agent's own configuration. `agent-tag integrate <agent>` prints the hook
+configuration per agent product, and which agents can enforce it; see
+[attach.md](attach.md).
 
 ## 8. Versioning
 
@@ -542,6 +619,8 @@ understand is never ignored:
 | `require_revocations` | object | `{"max_age": "<duration>"}`: refuse a tag unless a verified revocation list of its key, signed at most `max_age` ago, is available. Durations are Go durations or days, for example `"36h"` or `"7d"`. A fresh, unexpired registry index can make a list current, see below |
 | `launcher_hashes` | array of string | SHA-256 hashes of launcher executables that `agent-tag list` accepts besides its own (for example several installed versions) |
 | `registries` | array of string | sources (section 10.3) that `agent-tag pull` without arguments fetches |
+| `default_tags` | array of object | the tag `attach` and `wrap` use when given none (section 7.6): `{"kind": <agent kind or "*">, "users": [<users entries, section 6.2>, optional], "tag": <tag id>}`. The first entry whose kind is the agent's kind or `*` and whose `users` match the account (or are absent) wins. At most 256 |
+| `attach_fail_closed` | boolean | a failed attach exits with status 2 instead of 0 (section 7.6) |
 
 With a machine policy in force:
 
@@ -553,7 +632,8 @@ With a machine policy in force:
   by a bundle that a key in `org/` signed;
 - revocation lists from `revocations/`, from the user's store and given with `--revocations`
   all apply (each list only revokes tags of its own key, so more lists can only refuse more);
-- `min_version` and `require_revocations` apply to every verification, including `run`.
+- `min_version` and `require_revocations` apply to every verification, including `run`, `wrap`
+  and `attach`.
 
 Freshness with registries. Without registries, `require_revocations` is satisfied by the newest
 list of the tag's key, as of that list's `iat`. A verifier that reads registries MUST extend this:
@@ -900,6 +980,15 @@ eyJhbGciOiJFZERTQSIsInR5cCI6ImFnZW50LXRhZy1idW5kbGUrand0Iiwia2lkIjoiMjRmNmVkNmFj
   account on the bound device and starts the bound executable through the genuine launcher. It
   cannot verify a launch the telemetry did not record, or recorded without an image hash or
   signer. It reports after the fact and blocks nothing.
+- **Attach is as strong as the agent's hook configuration.** An attach runs only if the agent
+  runs its hook. Where the agent cannot stop users from removing or disabling hooks, an attached
+  agent shows that the hook ran, nothing more; where it can (administrator-owned managed hooks),
+  users can still run another copy of the agent with another configuration, which then is
+  untagged. Code running as the user can run the genuine `agent-tag attach` below the bound
+  agent itself. No agent lets a session-start hook stop a session, so fail-closed can block only
+  later events, such as prompts.
+- **Attach markers are not tied to a live launcher.** The attach process exits at once, so a
+  reader can only check that the agent the marker names is alive (section 7.2).
 
 ## 13. Reconciliation
 
@@ -934,7 +1023,9 @@ Facts come in two kinds:
 
 - **Observed** facts were recorded by the operating system or the EDR.
 - **Self-reported** facts (`self_reported: true`) were written by the launcher itself. The launch
-  log of section 7.5 is self-reported.
+  log of section 7.5 is self-reported. Two members exist only as self-reported facts: `launch`,
+  the launch mode a launcher reports, and `attach_id`, the launch id of an attach record that
+  names the process as its agent.
 
 Anything that runs as the user can write self-reported facts, so they MUST NOT make a launcher
 genuine and MUST NOT satisfy a binding. When both kinds describe the same process, observed facts
@@ -942,12 +1033,34 @@ win.
 
 ### 13.2 Launches and agents
 
-A **launcher** is a process whose command line has an argument `run` that is not the first
-argument, followed before any `--` argument by `--tag <ref>`, `-tag <ref>`, `--tag=<ref>` or
-`-tag=<ref>`. The image name does not matter. A process that a launch log record names as the
-launcher is a launcher too. The process a launcher starts is the launch's **agent**. A genuine
-launcher starts one; when the telemetry shows several, each is an agent of the launch and is
-verified on its own.
+A **launcher** is a process whose command line has an argument `run`, `wrap` or `attach` that is
+not the first argument (the first such argument counts), followed among the launcher's flags by
+`--tag <ref>`, `-tag <ref>`, `--tag=<ref>` or `-tag=<ref>`. The launcher's flags end at `--` or
+at the first argument that is neither a flag nor the value of one (`--tag`, `--agent`, `--pub`,
+`--revocations`, `--header-env` and `--home` take values): a `--tag` after that belongs to the
+agent's own command line. The image name does not matter, with one exception: a `wrap` or
+`attach` command line without a tag (a default tag of the machine policy) claims only when the
+image is named `agent-tag` or `agent-tag.exe`, because other programs have such commands too. A process that a launch log record names as the launcher is a launcher
+too. The process a `run` or `wrap` launcher starts is the launch's **agent**. A genuine launcher
+starts one; when the telemetry shows several, each is an agent of the launch and is verified on
+its own.
+
+An `attach` launcher claims the tag for an agent **above** it. Its agent is found walking up its
+recorded parents, as the attach itself finds it (section 7.6): the process that the launch log's
+`attach` record of the same launch id names, or the nearest process the catalog recognizes as the
+kind of the attach's `--agent` (any kind without one), or, for a kind the catalog does not know,
+the nearest process that is not a shell, script host or command runner. The walk covers at most
+16 recorded parents. An attach process that no telemetry records has no recorded parents; its
+agent is then the process the launch log names, and the claim fails as not genuine. The attach's
+agent and every process below it that belongs to no other launch get the attach's verdict, with
+these exceptions:
+
+- the agent of a `run` or `wrap` launch keeps that launch's verdict; the attach is judged on its
+  own row, and an attach that does not hold or claims another tag is noted on the agent;
+- when several attaches name one agent, the first one, in order of start time, that holds
+  (`verified` or `other-owner`) decides, otherwise the first one; the others are noted on the
+  agent. An earlier attach of another trusted owner's tag therefore wins over a later one of
+  yours.
 
 An **untagged agent** is a process, outside any launch, that the agent catalog
 ([catalog/README.md](../catalog/README.md)) recognizes. It is recognized:
@@ -960,8 +1073,8 @@ Every other process belongs to the nearest launcher or untagged agent above it a
 verdict. The nearest launcher wins, so a launch inside another launch is judged on its own.
 
 The claimed tag is the `<ref>` of the command line. When `<ref>` is a signed tag, its id is the
-tag's. When `<ref>` names a tag file, the id comes from the launch log record of the same
-launcher process.
+tag's. When `<ref>` names a tag file, or an attach names no tag, the id comes from the launch log
+record of the same launcher process.
 
 ### 13.3 Verification
 
@@ -981,12 +1094,13 @@ with the reason in brackets.
    a trusted key.
 3. **The signature verifies** (`bad-signature`), as in section 4.4.
 4. **The tag was valid when the agent started** (`expired`, `not-yet-valid`). The checks of section
-   4.4 apply as of the agent's start time, or the launcher's when the agent is not recorded.
-   They apply with 5 minutes of clock skew for the issue time.
-5. **The tag was not revoked before the agent started** (`revoked`). The newest revocation list per
-   key is used, with the rules of section 5. A revocation whose time is at or before the start
-   time, in whole seconds, fails the launch. A later revocation, or a tag that has expired since,
-   gives a note and not a failure.
+   4.4 apply as of the agent's start time, or the launcher's when the agent is not recorded. For
+   an attach they apply as of the attach process's start: the agent may have started long
+   before. They apply with 5 minutes of clock skew for the issue time.
+5. **The tag was not revoked before the agent started** (`revoked`), or before the attach. The
+   newest revocation list per key is used, with the rules of section 5. A revocation whose time is
+   at or before the start time, in whole seconds, fails the launch. A later revocation, or a tag
+   that has expired since, gives a note and not a failure.
 6. **The bindings hold against observed facts** (`binding-mismatch:host`, `:user`, `:exe`,
    `:launch`), as in section 6:
    - Hosts are compared with the device. When either name is unqualified, its first label is
@@ -994,9 +1108,13 @@ with the reason in brackets.
    - Users are compared with the account of the agent, or of the launcher when the agent has none.
    - Executables are compared with the agent's image: SHA-256, SHA-1 through a known SHA-1 to
      SHA-256 mapping, signer and team id.
-   - The launch modes must include `run`.
+   - The launch modes must allow the claim's mode (section 6.4): `run`, `wrap`, or for an attach
+     `attach:<kind>`, with the kind the catalog gives the recorded agent, otherwise the kind the
+     attach names.
 
-   A binding kind whose fact is not observed does not match. One exception applies to scripts:
+   A binding kind whose fact is not observed does not match; for an attach whose agent the
+   telemetry does not record, an executable binding therefore fails. One exception applies to
+   scripts:
    the self-reported script SHA-256 of a launch log record counts for an executable binding when
    the observed image SHA-256 of the agent equals the image SHA-256 of that same record.
 
@@ -1009,7 +1127,8 @@ The JSON output, schema version 1, is described by
 [schema/reconcile.schema.json](schema/reconcile.schema.json). It has:
 
 - one entry per process of a launch or an untagged agent, with its role (`launcher`, `agent`,
-  `descendant`), verdict, reason and the tag's owner, agent, purpose and links;
+  `descendant`; an attach process is a `launcher`), verdict, reason, launch mode (`run`, `wrap`
+  or `attach:<kind>`) and the tag's owner, agent, purpose and links;
 - the counts;
 - the input records that could not be used.
 

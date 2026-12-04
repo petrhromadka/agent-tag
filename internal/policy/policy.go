@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
@@ -52,6 +53,44 @@ type Policy struct {
 	// Registries are the registry and trust bundle sources that
 	// 'agent-tag pull' fetches when it is given none.
 	Registries []string
+	// DefaultTags are the tags 'agent-tag attach' and 'agent-tag wrap' use
+	// when they are given none, by agent kind and account.
+	DefaultTags []DefaultTag
+	// AttachFailClosed makes 'agent-tag attach' report a failure to the
+	// agent as one (exit status 2) instead of letting the session go on
+	// untagged.
+	AttachFailClosed bool
+}
+
+// DefaultTag is one default_tags entry.
+type DefaultTag struct {
+	// Kind is the agent kind (claude-code, codex, ...), or "*" for any.
+	Kind string `json:"kind"`
+	// Users are account entries as in a tag's users binding (uid:, sid:,
+	// user:, upn:); empty means any account.
+	Users []string `json:"users,omitempty"`
+	// Tag is the tag id.
+	Tag string `json:"tag"`
+}
+
+// DefaultTag returns the tag id of the first default_tags entry for the
+// agent kind whose users match the account (matchUser reports whether one
+// users entry matches it), or "".
+func (p *Policy) DefaultTag(kind string, matchUser func(entry string) bool) string {
+	for _, d := range p.DefaultTags {
+		if d.Kind != "*" && d.Kind != kind {
+			continue
+		}
+		if len(d.Users) == 0 {
+			return d.Tag
+		}
+		for _, u := range d.Users {
+			if matchUser(u) {
+				return d.Tag
+			}
+		}
+	}
+	return ""
 }
 
 // RevocationRequirement is the require_revocations rule.
@@ -66,8 +105,10 @@ type file struct {
 	RequireRevocations *struct {
 		MaxAge string `json:"max_age"`
 	} `json:"require_revocations,omitempty"`
-	LauncherHashes []string `json:"launcher_hashes,omitempty"`
-	Registries     []string `json:"registries,omitempty"`
+	LauncherHashes   []string     `json:"launcher_hashes,omitempty"`
+	Registries       []string     `json:"registries,omitempty"`
+	DefaultTags      []DefaultTag `json:"default_tags,omitempty"`
+	AttachFailClosed bool         `json:"attach_fail_closed,omitempty"`
 }
 
 // Dir returns the policy directory of this machine:
@@ -141,10 +182,40 @@ func Load() (*Policy, error) {
 		}
 		p.Registries = append(p.Registries, r)
 	}
+	if len(f.DefaultTags) > maxDefaultTags {
+		return nil, fmt.Errorf("machine policy %s: more than %d default_tags", path, maxDefaultTags)
+	}
+	for i, d := range f.DefaultTags {
+		if err := checkDefaultTag(d); err != nil {
+			return nil, fmt.Errorf("machine policy %s: default_tags entry %d: %w", path, i+1, err)
+		}
+	}
+	p.DefaultTags, p.AttachFailClosed = f.DefaultTags, f.AttachFailClosed
 	return p, nil
 }
 
-const maxRegistries = 256
+const (
+	maxRegistries  = 256
+	maxDefaultTags = 256
+)
+
+var kindRe = regexp.MustCompile(`^[a-z][a-z0-9-]{0,63}$`)
+
+func checkDefaultTag(d DefaultTag) error {
+	if d.Kind != "*" && !kindRe.MatchString(d.Kind) {
+		return fmt.Errorf("kind %q is not an agent kind (lowercase letters, digits and '-') or \"*\"", d.Kind)
+	}
+	if !tag.IsID(d.Tag) {
+		return fmt.Errorf("tag %q is not a tag id", d.Tag)
+	}
+	for _, u := range d.Users {
+		kind, v, _ := strings.Cut(u, ":")
+		if v == "" || (kind != "uid" && kind != "sid" && kind != "user" && kind != "upn") {
+			return fmt.Errorf("users entry %q is not uid:, sid:, user: or upn:", u)
+		}
+	}
+	return nil
+}
 
 // absoluteSource reports whether a registries entry is an http or https URL
 // or an absolute path, without control characters.

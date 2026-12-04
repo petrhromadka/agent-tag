@@ -212,6 +212,36 @@ func (c *Catalog) Match(name, originalName, commandLine string) (a *Agent, via s
 	return nil, ""
 }
 
+// shells run hook commands, besides the script hosts in the catalog file:
+// shells, and programs that run a command they are given (timeout 30 cmd).
+var shells = map[string]bool{
+	"sh": true, "bash": true, "zsh": true, "dash": true, "ksh": true, "mksh": true, "fish": true,
+	"tcsh": true, "csh": true, "busybox": true, "nu": true, "cmd": true,
+	"powershell": true, "pwsh": true, "conhost": true,
+	"env": true, "timeout": true, "nohup": true, "nice": true, "ionice": true, "stdbuf": true,
+	"setsid": true, "time": true, "xargs": true, "flock": true, "chrt": true, "taskset": true,
+	"script": true, "caffeinate": true, "sudo": true, "doas": true, "su": true, "runuser": true,
+	"tini": true, "dumb-init": true,
+}
+
+// IsShell reports whether an image name is a shell, script host or command
+// runner, which agents and users put between an agent and the hook
+// commands it runs.
+func (c *Catalog) IsShell(name string) bool {
+	l := strings.ToLower(name)
+	return c.hosts[l] || shells[strings.TrimSuffix(l, ".exe")]
+}
+
+// IsLauncher reports whether an image name is an agent-tag launcher's.
+func (c *Catalog) IsLauncher(name string) bool {
+	for _, l := range c.Launchers {
+		if strings.EqualFold(l, name) {
+			return true
+		}
+	}
+	return false
+}
+
 // Kind returns the agent with the given kind, or nil.
 func (c *Catalog) Kind(kind string) *Agent {
 	for i := range c.Agents {

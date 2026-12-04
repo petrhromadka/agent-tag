@@ -54,7 +54,7 @@ func (rep *Report) WriteMarkdown(w io.Writer) error {
 	}
 	fmt.Fprintf(&b, "%d events, %d processes on %d devices. **%d agents**: %d verified (%d mine), %d other owner, %d claim invalid, %d untagged.\n\n",
 		c.Events, c.Processes, c.Devices, c.Agents, c.Verified, c.Mine, c.OtherOwner, c.ClaimInvalid, c.Untagged)
-	b.WriteString("Verified means the launcher is a known agent-tag build, the tag's signature verifies with a trusted key, the tag was valid and not revoked when the process started, and the process matches the tag's bindings, all checked against what the telemetry recorded. It cannot tell a process from code that runs as the same account on the same device.\n")
+	b.WriteString("Verified means the launcher is a known agent-tag build, the tag's signature verifies with a trusted key, the tag was valid and not revoked when the process started, and the process matches the tag's bindings, all checked against what the telemetry recorded. For an attach (launch `attach:<kind>`) the launcher is the attach process the agent's own hook started below the agent, and validity is checked as of the attach. It cannot tell a process from code that runs as the same account on the same device.\n")
 
 	section := func(title string, verdicts ...string) {
 		var rows []*Row
@@ -71,9 +71,9 @@ func (rep *Report) WriteMarkdown(w io.Writer) error {
 		fmt.Fprintf(&b, "\n## %s\n\n", title)
 		switch verdicts[0] {
 		case ClaimInvalid:
-			b.WriteString("| Device | PID | Started | Process | Reason | Tag | Owner of the tag | Detail |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n")
+			b.WriteString("| Device | PID | Started | Process | Launch | Reason | Tag | Owner of the tag | Detail |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n")
 			for _, r := range rows {
-				fmt.Fprintf(&b, "| %s | %d | %s | %s | %s | %s | %s | %s |\n", cell(r.Device), r.PID, r.Start, cell(r.Name), r.Reason, tagCell(r), cell(r.Owner), cell(r.Detail))
+				fmt.Fprintf(&b, "| %s | %d | %s | %s | %s | %s | %s | %s | %s |\n", cell(r.Device), r.PID, r.Start, cell(r.Name), r.Launch, r.Reason, tagCell(r), cell(r.Owner), cell(r.Detail))
 			}
 		case Untagged:
 			b.WriteString("| Device | PID | Started | Process | Agent | Account | Detail |\n| --- | --- | --- | --- | --- | --- | --- |\n")
@@ -81,13 +81,13 @@ func (rep *Report) WriteMarkdown(w io.Writer) error {
 				fmt.Fprintf(&b, "| %s | %d | %s | %s | %s | %s | %s |\n", cell(r.Device), r.PID, r.Start, cell(r.Name), cell(r.CatalogAgent), cell(accountCell(r)), cell(r.Detail))
 			}
 		default:
-			b.WriteString("| Device | PID | Started | Process | Verdict | Tag | Owner | Agent | Purpose |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n")
+			b.WriteString("| Device | PID | Started | Process | Launch | Verdict | Tag | Owner | Agent | Purpose |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n")
 			for _, r := range rows {
 				verdict := r.Verdict
 				if r.Mine {
 					verdict += " (mine)"
 				}
-				fmt.Fprintf(&b, "| %s | %d | %s | %s | %s | %s | %s | %s | %s |\n", cell(r.Device), r.PID, r.Start, cell(r.Name), verdict, tagCell(r), cell(r.Owner), cell(r.Agent), cell(r.Purpose))
+				fmt.Fprintf(&b, "| %s | %d | %s | %s | %s | %s | %s | %s | %s | %s |\n", cell(r.Device), r.PID, r.Start, cell(r.Name), r.Launch, verdict, tagCell(r), cell(r.Owner), cell(r.Agent), cell(r.Purpose))
 			}
 		}
 	}

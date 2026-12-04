@@ -25,7 +25,11 @@ const helperEnv = "AGENT_TAG_E2E_HELPER"
 // TestMain lets the test binary double as the "agent" that agent-tag launches:
 // when helperEnv is set it records what the launcher gave it and exits.
 func TestMain(m *testing.M) {
-	if os.Getenv(helperEnv) != "" {
+	switch os.Getenv(helperEnv) {
+	case "":
+	case "hook":
+		os.Exit(hookRunner())
+	default:
 		os.Exit(helperAgent())
 	}
 	os.Exit(m.Run())
@@ -37,12 +41,13 @@ type snapshot struct {
 	Args   []string          `json:"args"`
 }
 
-// helperAgent writes a snapshot of its environment and marker file to
-// $E2E_OUT, waits for $E2E_STOP to exist, then exits with $E2E_EXIT.
+// helperAgent writes a snapshot of its environment (the AGENT_TAG_*
+// variables and OTEL_RESOURCE_ATTRIBUTES) and marker file to $E2E_OUT, waits
+// for $E2E_STOP to exist, then exits with $E2E_EXIT.
 func helperAgent() int {
 	snap := snapshot{Env: map[string]string{}, Args: os.Args[1:]}
 	for _, kv := range os.Environ() {
-		if k, v, ok := strings.Cut(kv, "="); ok && strings.HasPrefix(k, "AGENT_TAG_") {
+		if k, v, ok := strings.Cut(kv, "="); ok && (strings.HasPrefix(k, "AGENT_TAG_") || k == "OTEL_RESOURCE_ATTRIBUTES") {
 			snap.Env[k] = v
 		}
 	}
@@ -204,6 +209,10 @@ type launchRecord struct {
 	ScriptSHA256  string `json:"script_sha256"`
 	ExitCode      *int   `json:"exit_code"`
 	Reason        string `json:"reason"`
+	Launch        string `json:"launch"`
+	AgentPID      int    `json:"agent_pid"`
+	AgentStart    string `json:"agent_start"`
+	SessionID     string `json:"session_id"`
 }
 
 // launchLog reads the launch log that sits next to the marker directory.
@@ -256,6 +265,9 @@ type listedAgent struct {
 	Reason   string `json:"reason"`
 	PID      int    `json:"launcher_pid"`
 	LaunchID string `json:"launch_id"`
+	Launch   string `json:"launch"`
+	AgentPID int    `json:"agent_pid"`
+	Session  string `json:"session_id"`
 }
 
 func (e *env) list() map[string]listedAgent {

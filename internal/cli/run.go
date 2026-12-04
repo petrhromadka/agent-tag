@@ -15,9 +15,12 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/petrhromadka/agent-tag/catalog"
 	"github.com/petrhromadka/agent-tag/internal/binding"
 	"github.com/petrhromadka/agent-tag/internal/launchlog"
 	"github.com/petrhromadka/agent-tag/internal/marker"
+	"github.com/petrhromadka/agent-tag/internal/otelenv"
+	"github.com/petrhromadka/agent-tag/internal/policy"
 	"github.com/petrhromadka/agent-tag/internal/proc"
 	"github.com/petrhromadka/agent-tag/internal/tag"
 )
@@ -33,18 +36,39 @@ var envNames = []string{
 	"AGENT_TAG_TOKEN", "AGENT_TAG_HEADER",
 }
 
-func (a *App) run(args []string) int {
-	fs, home := a.flags("run")
+func (a *App) run(args []string) int { return a.launch(marker.LaunchRun, args) }
+
+// wrap is run for agent products' process wrapper settings, such as the
+// Claude Code extension's claudeCode.claudeProcessWrapper: the product calls
+// the wrapper with the agent binary's path and arguments, which wrap starts
+// unchanged. The tag defaults to the machine policy's default_tags.
+func (a *App) wrap(args []string) int { return a.launch(marker.LaunchWrap, args) }
+
+// launch implements run and wrap: verify the tag and its bindings, write the
+// marker and the launch log, and start the agent as a child.
+func (a *App) launch(mode string, args []string) int {
+	fs, home := a.flags(mode)
+	refHelp := "tag to launch under: a tag id from the store, a tag file, or the token (required)"
 	fs.Usage = func() {
 		fmt.Fprint(a.Stderr, "Usage: agent-tag run --tag <id|file|token> [flags] -- <command> [args...]\n\nFlags:\n")
 		fs.PrintDefaults()
 	}
-	ref := fs.String("tag", "", "tag to launch under: a tag id from the store, a tag file, or the token (required)")
+	if mode == marker.LaunchWrap {
+		refHelp = "tag to launch under: a tag id, a tag file or the token (default: the machine policy's default_tags for the agent and this account)"
+		fs.Usage = func() {
+			fmt.Fprint(a.Stderr, "Usage: agent-tag wrap [--tag <id|file|token>] [flags] [--] <agent binary> [args...]\n\n"+
+				"Starts the agent binary with its arguments unchanged, under a tag, the way 'run' does,\n"+
+				"for agent products that call a process wrapper with the binary they would start.\n\nFlags:\n")
+			fs.PrintDefaults()
+		}
+	}
+	ref := fs.String("tag", "", refHelp)
 	var pub, revs repeated
 	fs.Var(&pub, "pub", "trust only this public key file instead of the store's trusted keys (repeatable)")
 	fs.Var(&revs, "revocations", "also read this revocation list file (repeatable)")
 	exportToken := fs.Bool("export-token", false, "also give the agent the full signed tag in AGENT_TAG_TOKEN and AGENT_TAG_HEADER (a replayable credential)")
 	headerEnv := fs.String("header-env", "", "also set this environment variable to \""+HeaderName+": <token>\" for tools that read custom headers from the environment (implies --export-token)")
+	noOTel := fs.Bool("no-otel", false, "do not add the tag to "+otelenv.Var)
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return exitOK
@@ -52,7 +76,7 @@ func (a *App) run(args []string) int {
 		return exitUsage
 	}
 	cmdArgs := fs.Args()
-	if *ref == "" || len(cmdArgs) == 0 {
+	if len(cmdArgs) == 0 || (*ref == "" && mode == marker.LaunchRun) {
 		fs.Usage()
 		return exitUsage
 	}
@@ -66,10 +90,20 @@ func (a *App) run(args []string) int {
 	if err != nil {
 		a.errorf("note: cannot read this process's start time (%v); 'agent-tag list' will show the agent as unverified", err)
 	}
+	if *ref == "" {
+		kind := ""
+		if ag, _ := catalog.Default().Match(filepath.Base(cmdArgs[0]), "", ""); ag != nil {
+			kind = ag.Kind
+		}
+		if *ref, err = defaultTag(kind, user); err != nil {
+			a.errorf("refusing to %s: %v", mode, err)
+			return exitLauncher
+		}
+	}
 	t, v, _, err := a.verifyRef(s, *ref, pub, revs, host)
 	if err != nil {
-		a.logRefused(*ref, t, host, user, launcherStart, err)
-		a.errorf("refusing to run: %v", err)
+		a.logRefused(mode, *ref, t, host, user, launcherStart, err)
+		a.errorf("refusing to %s: %v", mode, err)
 		return exitLauncher
 	}
 	if note := v.registryNote(t, time.Now()); note != "" {
@@ -99,8 +133,8 @@ func (a *App) run(args []string) int {
 	if err != nil {
 		if len(t.Exe) > 0 {
 			err = fmt.Errorf("cannot check the tag's executable binding: %w", err)
-			a.logRefused(*ref, t, host, user, launcherStart, err)
-			a.errorf("refusing to run: %v", err)
+			a.logRefused(mode, *ref, t, host, user, launcherStart, err)
+			a.errorf("refusing to %s: %v", mode, err)
 			return exitLauncher
 		}
 		a.errorf("note: cannot hash %s: %v", cmdPath, err)
@@ -109,20 +143,20 @@ func (a *App) run(args []string) int {
 	if binding.NeedsUPN(t) {
 		user.UPN = proc.CurrentUPN()
 	}
-	if err := binding.Check(t, binding.Facts{User: &user, Exe: x, Launch: binding.LaunchRun}); err != nil {
-		a.logRefused(*ref, t, host, user, launcherStart, err)
-		a.errorf("refusing to run: %v", err)
+	if err := binding.Check(t, binding.Facts{User: &user, Exe: x, Launch: mode}); err != nil {
+		a.logRefused(mode, *ref, t, host, user, launcherStart, err)
+		a.errorf("refusing to %s: %v", mode, err)
 		return exitLauncher
 	}
 
 	dir, err := marker.Dir()
 	if err != nil {
-		a.errorf("refusing to run: cannot locate marker directory: %v", err)
+		a.errorf("refusing to %s: cannot locate marker directory: %v", mode, err)
 		return exitLauncher
 	}
 	launchID, err := newLaunchID()
 	if err != nil {
-		a.errorf("refusing to run: %v", err)
+		a.errorf("refusing to %s: %v", mode, err)
 		return exitLauncher
 	}
 	now := time.Now()
@@ -131,11 +165,11 @@ func (a *App) run(args []string) int {
 		LaunchID: launchID, Command: filepath.Base(bin), ExePath: x.Path, ExeSHA256: x.SHA256,
 		ScriptPath: x.ScriptPath, ScriptSHA256: x.ScriptSHA256,
 		Host: host, User: user, LauncherPID: os.Getpid(), LauncherStart: preciseOrEmpty(launcherStart),
-		Started: marker.Now(now), Expires: marker.Now(t.Expires()),
+		Started: marker.Now(now), Expires: marker.Now(t.Expires()), Launch: mode,
 	}
 	markerPath, err := marker.Write(dir, m)
 	if err != nil {
-		a.errorf("refusing to run: cannot write marker file: %v", err)
+		a.errorf("refusing to %s: cannot write marker file: %v", mode, err)
 		return exitLauncher
 	}
 	defer marker.Remove(markerPath)
@@ -146,6 +180,10 @@ func (a *App) run(args []string) int {
 		"AGENT_TAG_AGENT="+t.Agent, "AGENT_TAG_EXPIRES="+marker.Now(t.Expires()),
 		"AGENT_TAG_MARKER="+markerPath, "AGENT_TAG_LAUNCH_ID="+launchID,
 	)
+	if !*noOTel {
+		attrs := otelenv.Merge(os.Getenv(otelenv.Var), otelAttrs(t, launchID))
+		env = append(withoutEnv(env, []string{otelenv.Var}), otelenv.Var+"="+attrs)
+	}
 	header := HeaderName + ": " + t.Token
 	if *exportToken || *headerEnv != "" {
 		env = append(env, "AGENT_TAG_TOKEN="+t.Token, "AGENT_TAG_HEADER="+header)
@@ -176,7 +214,7 @@ func (a *App) run(args []string) int {
 		TagID: t.ID, KID: t.KID, Owner: t.Owner, Agent: t.Agent, Kind: t.Kind, Host: host, User: &user,
 		LauncherPID: os.Getpid(), LauncherStart: m.LauncherStart, ChildPID: cmd.Process.Pid,
 		Command: m.Command, ExePath: x.Path, ExeSHA256: x.SHA256, ExeSigner: x.Signer(),
-		ScriptPath: x.ScriptPath, ScriptSHA256: x.ScriptSHA256,
+		ScriptPath: x.ScriptPath, ScriptSHA256: x.ScriptSHA256, Launch: mode,
 	}
 	if childStart, err := proc.StartTime(cmd.Process.Pid); err == nil {
 		rec.ChildStart = marker.Precise(childStart)
@@ -207,18 +245,58 @@ func (a *App) run(args []string) int {
 	a.appendLog(logPath, launchlog.Record{
 		Event: launchlog.Stop, Time: marker.Precise(time.Now()), LaunchID: launchID, TagID: t.ID, KID: t.KID,
 		Host: host, LauncherPID: os.Getpid(), LauncherStart: m.LauncherStart, ChildPID: cmd.Process.Pid,
-		ChildStart: rec.ChildStart, ExitCode: &code,
+		ChildStart: rec.ChildStart, ExitCode: &code, Launch: mode,
 	})
 	return code
 }
 
+// otelAttrs are the resource attributes a tagged agent's OpenTelemetry
+// carries.
+func otelAttrs(t *tag.Tag, launchID string) []otelenv.Attr {
+	return []otelenv.Attr{
+		{Key: otelenv.KeyID, Value: t.ID}, {Key: otelenv.KeyKID, Value: t.KID},
+		{Key: otelenv.KeyLaunchID, Value: launchID}, {Key: otelenv.KeyAgentName, Value: t.Agent},
+	}
+}
+
+// defaultTag returns the machine policy's default tag for an agent kind and
+// an account.
+func defaultTag(kind string, user proc.User) (string, error) {
+	pol, err := policy.Load()
+	if err != nil {
+		return "", err
+	}
+	if pol == nil {
+		return "", errors.New("no tag given (--tag), and this machine has no machine policy with default_tags")
+	}
+	id := pol.DefaultTag(kind, func(entry string) bool {
+		if strings.HasPrefix(entry, "upn:") && user.UPN == "" {
+			user.UPN = proc.CurrentUPN()
+		}
+		return binding.UserMatches(entry, user)
+	})
+	if id == "" {
+		what := "this agent"
+		if kind != "" {
+			what = "agent kind " + kind
+		}
+		return "", fmt.Errorf("no tag given (--tag), and the machine policy in %s has no default_tags entry for %s and account %s", pol.Dir, what, user.ID)
+	}
+	return id, nil
+}
+
 // logRefused records a refused launch when the tag can be named: a refused
 // revoked or expired tag is worth an alert.
-func (a *App) logRefused(ref string, t *tag.Tag, host string, user proc.User, launcherStart time.Time, cause error) {
-	rec := launchlog.Record{
-		Event: launchlog.Refused, Time: marker.Precise(time.Now()), Host: host, User: &user,
-		LauncherPID: os.Getpid(), LauncherStart: preciseOrEmpty(launcherStart), Reason: cause.Error(),
-	}
+func (a *App) logRefused(mode, ref string, t *tag.Tag, host string, user proc.User, launcherStart time.Time, cause error) {
+	a.logRefusal(launchlog.Record{
+		Host: host, User: &user, LauncherPID: os.Getpid(), LauncherStart: preciseOrEmpty(launcherStart), Launch: mode,
+	}, ref, t, cause)
+}
+
+// logRefusal completes rec as a refused record and appends it, when the tag
+// can be named.
+func (a *App) logRefusal(rec launchlog.Record, ref string, t *tag.Tag, cause error) {
+	rec.Event, rec.Time, rec.Reason = launchlog.Refused, marker.Precise(time.Now()), cause.Error()
 	switch {
 	case t != nil:
 		rec.TagID, rec.KID, rec.Owner, rec.Agent, rec.Kind = t.ID, t.KID, t.Owner, t.Agent, t.Kind

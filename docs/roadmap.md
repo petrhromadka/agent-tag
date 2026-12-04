@@ -31,8 +31,8 @@ Linux, macOS and Windows.
 | v2 | Honest baseline (done) | Signed tag leaking through the marker and environment; `list` trusting forged markers; revocation rollback; overclaiming docs |
 | v3 | Tag format 2: bound policy tags, machine policy, 128-bit key ids, JWS form (done) | Stolen tags usable with any binary, account or trust store; 48-bit key id collisions |
 | v4 | Registry and revocation distribution (done) | Revocations that never reach other machines; trust spread by copying key files |
-| v5 | Reconciler: verification where EDR cannot do it (this change) | EDR showing unverified claims; forged launchers; replayed tags |
-| v6 | Attach mode, IDE wrapper, OpenTelemetry | Agents not started through `run` (IDE extensions, managed agents) |
+| v5 | Reconciler: verification where EDR cannot do it (done) | EDR showing unverified claims; forged launchers; replayed tags |
+| v6 | Attach mode, IDE wrapper, OpenTelemetry (this change) | Agents not started through `run` (IDE extensions, managed agents) |
 | v7 | Local tracker plus osquery and Wazuh content | People and machines without an EDR |
 | v8 | Detection content v2 and real-telemetry CI | Rules that trust key-id substrings; rules never run on real telemetry; unknown custom agents |
 | v9 | Connectors: pull telemetry, push verdicts | Verification that stays offline instead of reaching the EDR |
@@ -117,11 +117,36 @@ Linux, macOS and Windows.
 ### v6: Attach mode
 
 - `agent-tag attach`, run from the agents' own hooks, binds running agents that were not started
-  through `run` to a tag. Claude Code (`allowManagedHooksOnly`) and Codex
-  (`allow_managed_hooks_only`) can enforce such hooks through managed settings.
-- `agent-tag wrap` for IDE wrapper settings such as Claude Code's `claudeProcessWrapper`.
-- `agent-tag integrate <agent>` prints the configuration, and the launcher sets
-  `OTEL_RESOURCE_ATTRIBUTES` so agents' own telemetry carries the tag id.
+  through `run` to a tag. It reads the hook input of Claude Code, Codex, Gemini CLI, Copilot CLI,
+  Cursor and OpenCode, finds the agent as the nearest catalog process above it, takes the tag
+  from `--tag` or the machine policy's new `default_tags`, verifies it with the launch binding
+  `attach:<kind>`, and writes a marker keyed by the agent's process and an `attach` launch log
+  record with the agent's session id. It is silent on stdout, fail-open unless `--fail-closed` or
+  the policy's `attach_fail_closed`, and checked against a 100 ms budget in CI.
+- `agent-tag wrap` for IDE wrapper settings such as Claude Code's `claudeProcessWrapper`: `run`
+  with the binary and arguments passed through unchanged, launch mode `wrap`.
+- `agent-tag integrate <agent>` writes per-user or managed configuration for the six agents and
+  states which can enforce it. `run` and `wrap` merge `agent_tag.id`, `agent_tag.kid`,
+  `agent_tag.launch_id` and `gen_ai.agent.name` into `OTEL_RESOURCE_ATTRIBUTES`.
+- The reconciler takes an attach process as a launcher of the agent above it: validity as of the
+  attach, bindings against the recorded agent, the first valid attach of several wins, and a
+  `run`/`wrap` launch keeps its own verdict. Rows carry the launch mode.
+- Contract tests feed every agent's documented hook input to `attach`; the generated Claude Code
+  settings validate against the published schema and Codex `requirements.toml` is parsed. The
+  manual checklist for real Claude Code and Codex is in [attach.md](attach.md).
+- Deviations from the first plan:
+  - GitHub Copilot CLI is listed as enforceable: its policy hooks (`policy.d/`) cannot be
+    disabled by users per its documentation. Gemini CLI, Cursor and OpenCode stay claims.
+  - Fail-closed cannot block a session in any agent (session-start hooks never block). For Claude
+    Code and Codex it adds the same attach on `UserPromptSubmit`, which blocks prompts; for the
+    others `integrate --fail-closed` refuses.
+  - A hook cannot change the running agent's environment, so for attached agents the
+    OpenTelemetry attributes come from configuration (`integrate` sets Claude Code's managed
+    `env` and prints OpenCode's service environment) and carry no launch id.
+  - The Windows wrapper for the Claude Code VS Code extension is not generated (a `.cmd` may not
+    start from the extension's setting); the managed hook covers the extension there.
+  - Nothing here has run against a live agent. Hook inputs, settings paths and enforcement are
+    from vendor documentation read on 2026-12-04.
 
 ### v7: Local tracker
 

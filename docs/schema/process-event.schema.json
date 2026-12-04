@@ -50,6 +50,8 @@
     "self_reported": {"type": "boolean", "description": "True when the launcher reported these facts about itself (the launch log) instead of the operating system. Self-reported facts are claims: they never make a launcher genuine or satisfy a binding."},
     "tag_id": {"type": "string", "description": "Self-reported: the tag the launcher says it launched under."},
     "launch_id": {"type": "string", "description": "Self-reported: the launch id of the launch log and marker."},
+    "launch": {"type": "string", "description": "Self-reported: the launch mode of a launcher, run, wrap or attach:<kind>."},
+    "attach_id": {"type": "string", "description": "Self-reported: the launch id of an attach record that names this process as its agent."},
     "script_path": {"type": "string", "description": "Self-reported: the script of a script launch."},
     "script_sha256": {"type": "string", "pattern": "^[0-9a-fA-F]{64}$", "description": "Self-reported: the SHA-256 of that script."}
   }
