@@ -112,7 +112,8 @@ Linux, macOS and Windows.
   and a CI benchmark of a million events.
 - Deviations from the first plan: `other-owner` is a verdict of its own, and `not-yet-valid` is a
   reason of its own. The adapters are tested with synthetic exports written from vendor
-  documentation; none has seen live tenant data. That is part of v8.
+  documentation; none has seen live tenant data. v8 runs the rules on real engines (a Kusto
+  emulator, Sysmon on Windows) but still on synthetic or CI data: there is no live tenant.
 
 ### v6: Attach mode
 
@@ -189,10 +190,68 @@ Linux, macOS and Windows.
 
 ### v8: Detection content v2
 
-- Rules that join reconciler verdicts and annotate Defender's own AI agent inventory with owners,
-  near-real-time rules for non-genuine launchers, revoked-tag lists, and a heuristic for
-  processes that talk to model APIs without a verified tag.
-- CI runs the KQL in a Kusto emulator and the Sigma rules against real Sysmon events.
+- Defender rules that read reconcile's lookup table, each in an `externaldata` variant and a
+  Microsoft Sentinel watchlist variant that differ only in their source block: agents whose claim
+  failed (`claim-invalid`), agents that are not verified (`agent-not-verified`, including
+  processes the last reconcile did not see), verified owners (`inventory-owners`), and Defender's
+  own local AI agent inventory (`AgentsInfo`) annotated with verified owners by device, account and
+  agent (`agentsinfo-owners`).
+- Near-real-time (Continuous) Defender rules on one table: a launcher (a process named agent-tag,
+  or any process with a `run`, `wrap` or `attach --tag` command line) whose SHA-1 and SHA-256 are
+  not in your list of builds, and an agent-tag initiating process without a valid signature, for
+  organizations that sign their own builds.
+- Revoked-id content from one command, `agent-tag list --revoked --format csv|falcon|elastic|cdb`:
+  a scheduled Defender rule over `externaldata`, a Falcon Custom IOA rule (API JSON and terraform),
+  an Elastic indicator match rule on `process.args`, the Wazuh CDB rule of v7, and a Sigma rule.
+- An LLM-egress heuristic for custom and unknown agents: processes that are neither browsers nor
+  editors and talk to a model API host, from Defender `DeviceNetworkEvents` (without an accepted
+  verdict), Sysmon Event 22 (Sigma), Falcon `DnsRequest` joined to `ProcessRollup2`, and Elastic
+  Defend DNS events (with an optional `LOOKUP JOIN` on the verdicts). The agent catalog gained the
+  providers' model API hosts, browsers and editors for it.
+- Sigma is the canonical form where it can express a rule: the untagged-agent rule per operating
+  system with its `product` fixed, a launcher-hash rule on Sysmon's `Hashes`, the revoked-id and
+  egress rules, and a minimal Sysmon configuration for all of them.
+- CI:
+  - every KQL file runs in the Azure Data Explorer (Kusto) emulator on synthetic Defender tables
+    built from the reconcile scenario (every attack case, with the lookup table reconcile writes
+    for them) and must return exactly its expected rows; `externaldata` reads the fixture CSVs
+    over https, and the watchlist variants read Sentinel's `_GetWatchlist` function body;
+  - on a Windows runner with Sysmon 15 and the shipped configuration, the v7 scenarios, a refused
+    launch of a revoked tag and a program resolving a model API host run for real, and Chainsaw
+    hunts through the exported log with the Sigma rules: the launcher-hash rule fires for the fake
+    launcher, the untagged rule for the untagged agent, the revoked-id rule for the refused launch
+    and the egress rule for the program, and the genuine launch fires nothing but the inventory
+    rule;
+  - `sigma check` and conversions of every Sigma rule to Kusto, Splunk and ES|QL with pinned
+    pySigma backends.
+- Settled by the emulator: the v1 rules' `has " run "` needs a space on both sides of `run`, so it
+  matches any space-delimited `run` (`agent-tag verify run --json`) and misses one at the end of
+  the line; it is not the bare term `has "run"`. The rules now find launches with the claim-shape
+  regular expression reconcile uses.
+- Found on the way: the npm package markers (`@anthropic-ai/claude-code`) have slashes and Windows
+  command lines backslashes, so the KQL rules never recognized an agent run by `node` on Windows
+  through its package path. The KQL rules compare a copy with the backslashes turned into slashes,
+  and the Windows Sigma rule lists both forms.
+- Deviations from the first plan:
+  - `other-owner` counts as verified in `agent-not-verified` by default (a key the organization
+    trusts on purpose); one list in the rule changes that.
+  - `agentsinfo-owners` is a hunting query, not a detection: `AgentsInfo` has no `ReportId`. It
+    matches devices by their first host label and accounts without domain, because the inventory
+    and the process events spell them differently, and it reads the name column as `Name` or
+    `AgentName`, because Microsoft's two pages disagree.
+  - The foreign-tag, inventory, marker and revoked-id Sigma rules stay OS-generic: their logic is
+    the same everywhere, and your key ids and revoked ids then live in one file.
+  - The Kusto emulator talks only TLS to `externaldata` URLs; CI gives it a throwaway CA.
+  - `pySigma-backend-kusto` still needs pySigma 1, so the Kusto conversion runs in its own pinned
+    environment; Defender has no DNS table, so the egress rule converts to Sentinel's ASIM DNS.
+  - Falcon's "Block Execution" disposition id is not published; the IOA rule ships with Detect.
+    Its pattern length limit is not published either; `--max-pattern` splits long lists.
+  - Chainsaw, not Hayabusa: it reads plain Sigma with every modifier the rules use.
+- Not validated: no rule has run against a live Defender, Sentinel, Falcon or Elastic tenant
+  (captain decision: no live tenant). The Linux and macOS Sigma rules are only converted; the
+  Falcon and Elastic content is only checked to parse; the marker rule runs in the Sysmon test but
+  is not asserted. The project's builds are not code-signed, so the signature rule is for
+  organizations that sign their own.
 
 ### v9: Connectors
 

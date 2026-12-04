@@ -69,7 +69,7 @@ Per agent:
 | `process_names` | Image file names of the agent's own binary. They are also compared with the original file name in a Windows image's version resource, which survives a rename. |
 | `cmdline_markers` | Text that identifies the agent on an interpreter's command line, usually the npm package name. Matching ignores case and treats `\` as `/`. |
 | `shims` | File names of the scripts that start the agent (`claude.cmd` runs `node` with the package). |
-| `signers` | The vendor's code signing identities: `os` (`windows` or `macos`), `publisher` (the Authenticode subject common name, or the Developer ID certificate name), `team_id` (Apple), `source`. Information for bindings (`issue --signer`) and for v8 content; reconcile does not use them yet. |
+| `signers` | The vendor's code signing identities: `os` (`windows` or `macos`), `publisher` (the Authenticode subject common name, or the Developer ID certificate name), `team_id` (Apple), `source`. Information for bindings (`issue --signer`); neither reconcile nor the rules use them yet. |
 | `llm_domains` | Model API hosts the agent calls by default. The LLM-egress rules list them with the providers' `llm_api_domains`. |
 | `sources` | Where the facts come from. |
 
