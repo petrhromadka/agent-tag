@@ -25,10 +25,14 @@ type listedTag struct {
 }
 
 // Marker states reported by list. Only "running" means the marker was
-// written by a live agent-tag launcher; the owner and agent of the others are
-// whatever the file claims.
+// written by a live agent-tag launcher. "attached" means the agent process
+// an attach marker names is alive and is the process it names; the attach
+// process that wrote the marker has exited, so who wrote it is not checked
+// (reconcile checks it against EDR telemetry). The owner and agent of the
+// others are whatever the file claims.
 const (
 	stateRunning    = "running"
+	stateAttached   = "attached"
 	stateStale      = "stale"
 	stateUnverified = "unverified"
 )
@@ -40,7 +44,10 @@ type listedAgent struct {
 	Agent       string `json:"agent"`
 	Command     string `json:"command"`
 	LaunchID    string `json:"launch_id,omitempty"`
+	Launch      string `json:"launch"`
 	LauncherPID int    `json:"launcher_pid"`
+	AgentPID    int    `json:"agent_pid,omitempty"`
+	SessionID   string `json:"session_id,omitempty"`
 	Started     string `json:"started"`
 	State       string `json:"state"`
 	Reason      string `json:"reason,omitempty"`
@@ -81,14 +88,24 @@ func (a *App) list(args []string) int {
 	vouched := a.launcherHashes(*home, launchers)
 	out := []listedAgent{}
 	for _, e := range entries {
-		state, reason := checkLauncher(e, launchers, vouched[tag.ShortKeyID(e.KID)], selfErr)
+		var state, reason string
+		if marker.IsAttach(e.Launch) {
+			state, reason = checkAttached(e)
+		} else {
+			state, reason = checkLauncher(e, launchers, vouched[tag.ShortKeyID(e.KID)], selfErr)
+		}
 		if state == stateStale && *prune {
 			_ = marker.Remove(e.Path)
 			continue
 		}
+		launch := e.Launch
+		if launch == "" {
+			launch = marker.LaunchRun
+		}
 		out = append(out, listedAgent{
 			TagID: e.TagID, KID: e.KID, Owner: e.Owner, Agent: e.Agent, Command: e.Command, LaunchID: e.LaunchID,
-			LauncherPID: e.LauncherPID, Started: e.Started, State: state, Reason: reason, Marker: e.Path,
+			Launch: launch, LauncherPID: e.LauncherPID, AgentPID: e.AgentPID, SessionID: e.SessionID,
+			Started: e.Started, State: state, Reason: reason, Marker: e.Path,
 		})
 	}
 	if *asJSON {
@@ -99,17 +116,57 @@ func (a *App) list(args []string) int {
 		return exitOK
 	}
 	w := tabwriter.NewWriter(a.Stdout, 0, 4, 2, ' ', 0)
-	fmt.Fprintln(w, "TAG ID\tOWNER\tAGENT\tCOMMAND\tPID\tSTARTED\tSTATE")
+	fmt.Fprintln(w, "TAG ID\tOWNER\tAGENT\tCOMMAND\tLAUNCH\tPID\tSTARTED\tSTATE")
 	for _, e := range out {
-		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%d\t%s\t%s\n", e.TagID, e.Owner, e.Agent, e.Command, e.LauncherPID, e.Started, e.State)
+		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%d\t%s\t%s\n", e.TagID, e.Owner, e.Agent, e.Command, e.Launch, e.pid(), e.Started, e.State)
 	}
 	_ = w.Flush()
 	for _, e := range out {
 		if e.Reason != "" {
-			fmt.Fprintf(a.Stdout, "%s (pid %d) is %s: %s\n", e.TagID, e.LauncherPID, e.State, e.Reason)
+			fmt.Fprintf(a.Stdout, "%s (pid %d) is %s: %s\n", e.TagID, e.pid(), e.State, e.Reason)
 		}
 	}
 	return exitOK
+}
+
+// pid is the process the entry follows: the agent of an attach, otherwise
+// the launcher.
+func (e listedAgent) pid() int {
+	if marker.IsAttach(e.Launch) {
+		return e.AgentPID
+	}
+	return e.LauncherPID
+}
+
+// checkAttached decides whether the agent an attach marker names is alive
+// and is the process the marker describes: same creation time and, when the
+// attach recorded it, the same executable image.
+func checkAttached(e marker.Entry) (state, reason string) {
+	if !e.Alive {
+		return stateStale, "the agent process has exited"
+	}
+	recorded, err := time.Parse(time.RFC3339Nano, e.AgentStart)
+	if err != nil {
+		return stateUnverified, "the marker's agent_start is not a valid time"
+	}
+	started, err := proc.StartTime(e.AgentPID)
+	if err != nil {
+		return stateUnverified, fmt.Sprintf("cannot read the start time of process %d: %v", e.AgentPID, err)
+	}
+	if !proc.SameStart(started, recorded) {
+		return stateStale, fmt.Sprintf("process %d started at %s, not at %s: the attached agent has exited and its pid was reused",
+			e.AgentPID, marker.Precise(started), e.AgentStart)
+	}
+	if e.ExeSHA256 != "" {
+		h, err := proc.ExeSHA256(e.AgentPID)
+		if err != nil {
+			return stateUnverified, fmt.Sprintf("cannot read the executable of process %d: %v", e.AgentPID, err)
+		}
+		if h != e.ExeSHA256 {
+			return stateUnverified, fmt.Sprintf("process %d does not run the executable the marker names", e.AgentPID)
+		}
+	}
+	return stateAttached, ""
 }
 
 // launcherHashes adds the machine policy's launcher_hashes to launchers and

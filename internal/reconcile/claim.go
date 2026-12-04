@@ -6,8 +6,17 @@ import (
 	"github.com/petrhromadka/agent-tag/internal/tag"
 )
 
-// claim is the tag a launcher process claims to launch under.
+// Launch modes of a claim.
+const (
+	modeRun    = "run"
+	modeWrap   = "wrap"
+	modeAttach = "attach"
+)
+
+// claim is the tag a launcher process claims to launch or attach under.
 type claim struct {
+	mode  string // modeRun, modeWrap or modeAttach
+	kind  string // for an attach, the agent kind it names (--agent or the launch log)
 	id    string // tag id, when known
 	token string // the signed tag, when the command line carries it
 	ref   string // the --tag value as written
@@ -15,38 +24,97 @@ type claim struct {
 	notes []string
 }
 
-// launchRef returns the --tag value of a launcher command line: an argument
-// "run" followed, before "--", by --tag <ref>, -tag <ref>, --tag=<ref> or
-// -tag=<ref>. The image name does not matter: whatever process shows this
-// command line claims to launch under the tag.
-func launchRef(cmdline string) (string, bool) {
-	if !strings.Contains(cmdline, "run") || !strings.Contains(cmdline, "tag") {
-		return "", false
+// launchMode is the claim's launch mode as tags' launch bindings name it,
+// for an attach with the kind of the agent it attached to.
+func (c claim) launchMode(kind string) string {
+	if c.mode != modeAttach {
+		return c.mode
+	}
+	if kind == "" {
+		return modeAttach
+	}
+	return modeAttach + ":" + kind
+}
+
+// cmdClaim is what a launcher command line says.
+type cmdClaim struct {
+	mode   string
+	ref    string // the --tag value
+	hasRef bool
+	kind   string // attach --agent value
+}
+
+// parseClaim reads a launcher command line: the first argument "run",
+// "wrap" or "attach" that is not the first argument, followed among the
+// launcher's flags by --tag <ref>, -tag <ref>, --tag=<ref> or -tag=<ref>
+// (for attach also --agent <kind>). The image name does not matter:
+// whatever process shows this command line claims the tag. A wrap or
+// attach without --tag (a default tag of the machine policy) is returned
+// with hasRef false; the caller decides whether it counts.
+func parseClaim(cmdline string) (cmdClaim, bool) {
+	hasTag := strings.Contains(cmdline, "tag")
+	if !hasTag && !strings.Contains(cmdline, "attach") && !strings.Contains(cmdline, "wrap") {
+		return cmdClaim{}, false
+	}
+	if hasTag && !strings.Contains(cmdline, "run") && !strings.Contains(cmdline, "wrap") && !strings.Contains(cmdline, "attach") {
+		return cmdClaim{}, false
 	}
 	args := splitCommandLine(cmdline)
 	for i := 1; i < len(args); i++ {
-		if args[i] != "run" {
+		mode := args[i]
+		if mode != modeRun && mode != modeWrap && mode != modeAttach {
 			continue
 		}
+		c := cmdClaim{mode: mode}
+		// The launcher's flags end, as Go's flag parsing ends them, at "--"
+		// or at the first argument that is not a flag: what follows is the
+		// agent's own command line, whose --tag is not the launcher's.
 		for j := i + 1; j < len(args); j++ {
 			a := args[j]
-			switch {
-			case a == "--":
-				return "", false
-			case a == "--tag" || a == "-tag":
-				if j+1 < len(args) && args[j+1] != "" {
-					return args[j+1], true
+			if a == "--" || len(a) < 2 || a[0] != '-' {
+				break
+			}
+			name, val, hasVal := strings.Cut(strings.TrimPrefix(a[1:], "-"), "=")
+			if !hasVal && launcherValueFlags[name] {
+				if j+1 >= len(args) {
+					break
 				}
-				return "", false
-			case strings.HasPrefix(a, "--tag="):
-				return strings.TrimPrefix(a, "--tag="), true
-			case strings.HasPrefix(a, "-tag="):
-				return strings.TrimPrefix(a, "-tag="), true
+				j++
+				val = args[j]
+			}
+			switch {
+			case name == "tag":
+				if !hasVal && val == "" {
+					return cmdClaim{}, false
+				}
+				c.ref, c.hasRef = val, true
+			case name == "agent" && mode == modeAttach:
+				c.kind = val
 			}
 		}
-		return "", false
+		// Only run requires --tag: wrap and attach take a default tag from
+		// the machine policy.
+		return c, c.hasRef || mode != modeRun
 	}
-	return "", false
+	return cmdClaim{}, false
+}
+
+// launcherValueFlags are the flags of run, wrap and attach that take a
+// value; the others are booleans.
+var launcherValueFlags = map[string]bool{
+	"tag": true, "agent": true, "pub": true, "revocations": true, "header-env": true, "home": true,
+}
+
+// splitLaunch splits a self-reported launch mode ("run", "wrap",
+// "attach:<kind>") into a claim mode and an agent kind. Records without one
+// are runs.
+func splitLaunch(launch string) (mode, kind string) {
+	mode, kind, _ = strings.Cut(launch, ":")
+	switch mode {
+	case modeWrap, modeAttach:
+		return mode, kind
+	}
+	return modeRun, ""
 }
 
 // splitCommandLine splits a command line into arguments the way both a
@@ -96,23 +164,36 @@ func splitCommandLine(s string) []string {
 
 // claimOf returns what a launcher process claims. The command line, which
 // the EDR records, comes first; the launch log fills in the tag id when the
-// command line names a tag file. A disagreement between the two is noted.
-func claimOf(n *node) (claim, bool) {
-	ref, onCmd := "", false
+// command line names a tag file or, for an attach, no tag. A disagreement
+// between the two is noted. An attach command line without a tag counts
+// only when the image is named like agent-tag: other programs have attach
+// subcommands too.
+func (r *Reconciler) claimOf(n *node) (claim, bool) {
+	var cc cmdClaim
+	onCmd := false
 	if n.observed {
-		ref, onCmd = launchRef(n.img.cmdline)
+		cc, onCmd = parseClaim(n.img.cmdline)
+		if onCmd && !cc.hasRef && !r.cat.IsLauncher(n.img.name) && n.tagID == "" {
+			onCmd = false
+		}
 	}
 	if !onCmd && n.tagID == "" {
 		return claim{}, false
 	}
-	c := claim{ref: ref, from: "command line"}
+	c := claim{mode: cc.mode, kind: cc.kind, ref: cc.ref, from: "command line"}
+	logMode, logKind := splitLaunch(n.launch)
 	switch {
 	case !onCmd:
-		c.from = "launch log"
-	case tag.IsID(ref):
-		c.id = ref
-	case tag.IsToken(ref):
-		c.token = strings.TrimSpace(ref)
+		c.from, c.mode, c.kind = "launch log", logMode, logKind
+	case c.mode == modeAttach && c.kind == "" && logMode == modeAttach:
+		c.kind = logKind
+	}
+	switch {
+	case !cc.hasRef:
+	case tag.IsID(c.ref):
+		c.id = c.ref
+	case tag.IsToken(c.ref):
+		c.token = strings.TrimSpace(c.ref)
 		if t, err := tag.Parse(c.token); err == nil {
 			c.id = t.ID
 		}
@@ -122,8 +203,11 @@ func claimOf(n *node) (claim, bool) {
 		switch {
 		case c.id == "" && c.token == "":
 			c.id = n.tagID
-			if onCmd {
+			switch {
+			case onCmd && cc.hasRef:
 				c.notes = append(c.notes, "the command line names a tag file; the tag id comes from the launch log")
+			case onCmd:
+				c.notes = append(c.notes, "the command line names no tag (a default tag of the machine policy); the tag id comes from the launch log")
 			}
 		case c.id != "" && c.id != n.tagID:
 			c.notes = append(c.notes, "the launch log names tag "+n.tagID+", the command line "+c.id+"; the command line counts")

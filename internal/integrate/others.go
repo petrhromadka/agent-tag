@@ -1,0 +1,186 @@
+package integrate
+
+import "strings"
+
+func geminiPlan(o Options) (*Plan, error) {
+	h := hook{Name: "agent-tag", Type: "command", Command: o.command(o.osShell(), GeminiCLI), Timeout: hookTimeout * 1000}
+	content, err := marshal(struct {
+		Hooks hookEvents `json:"hooks"`
+	}{events(false, h)})
+	if err != nil {
+		return nil, err
+	}
+	f := File{Content: content}
+	if o.Managed {
+		f.Name = "settings.json"
+		f.Dest = pick(o.OS, "/etc/gemini-cli/settings.json", "/Library/Application Support/GeminiCli/settings.json", `C:\ProgramData\gemini-cli\settings.json`)
+		f.Note = "Merge it into an existing system settings.json."
+	} else {
+		f.Name = "settings.json"
+		f.Dest = homePath(o.OS, ".gemini/settings.json")
+		f.Note = "Merge it into the existing settings.json."
+	}
+	return &Plan{
+		Agent:    "Gemini CLI",
+		Enforced: false,
+		Enforcement: "Not enforceable. System hook arrays are concatenated with user ones, but a user can disable a hook by name or command in hooksConfig.disabled, can point GEMINI_CLI_SYSTEM_SETTINGS_PATH at another file, and hooks are skipped in untrusted folders. " +
+			"SessionStart is advisory and never blocks, so an attached Gemini session is a claim, not a gate. " + unverified,
+		Files: []File{f},
+		Notes: []string{
+			"Gemini CLI runs hook commands through bash on Linux and macOS and PowerShell on Windows; the timeout is in milliseconds.",
+			"Fail-closed is not available: " + noBlock(GeminiCLI) + ".",
+			"Gemini CLI has its own telemetry settings; whether it honours OTEL_RESOURCE_ATTRIBUTES is unverified, so no attributes are set.",
+		},
+	}, nil
+}
+
+// copilotHook is one command hook of GitHub Copilot CLI.
+type copilotHook struct {
+	Type       string `json:"type"`
+	Bash       string `json:"bash,omitempty"`
+	PowerShell string `json:"powershell,omitempty"`
+	TimeoutSec int    `json:"timeoutSec"`
+}
+
+func copilotPlan(o Options) (*Plan, error) {
+	h := copilotHook{Type: "command", TimeoutSec: hookTimeout}
+	if o.OS == "windows" {
+		h.PowerShell = o.command(shPS, CopilotCLI)
+	} else {
+		h.Bash = o.command(shPOSIX, CopilotCLI)
+	}
+	content, err := marshal(struct {
+		Version int                      `json:"version"`
+		Hooks   map[string][]copilotHook `json:"hooks"`
+	}{1, map[string][]copilotHook{"sessionStart": {h}}})
+	if err != nil {
+		return nil, err
+	}
+	f := File{Name: "agent-tag.json", Content: content}
+	p := &Plan{Agent: "GitHub Copilot CLI"}
+	if o.Managed {
+		f.Dest = pick(o.OS, "/etc/github-copilot/policy.d/agent-tag.json", "/etc/github-copilot/policy.d/agent-tag.json", `C:\ProgramData\GitHub\Copilot\policy.d\agent-tag.json`)
+		f.Note = "Install it as a policy hook file. On Linux and macOS it must be owned by root and not writable by group or others."
+		p.Enforced = true
+		p.Enforcement = "Per the vendor's hooks configuration documentation, policy hooks load before all others, cannot be disabled by disableAllHooks and cannot be modified by end users; on POSIX the file must be root-owned and not group- or world-writable. " +
+			"What is not enforced: timeouts are fail-open and sessionStart cannot block, so the attach itself is not a gate. " + unverified
+	} else {
+		f.Dest = homePath(o.OS, ".copilot/hooks/agent-tag.json")
+		f.Note = "Place it in the hooks directory of the user."
+		p.Enforcement = "Nothing is enforced: this is a user hook file, which the user can remove or disable (disableAllHooks). For enforcement use --managed. " + unverified
+	}
+	p.Files = []File{f}
+	p.Notes = []string{
+		"Fail-closed is not available: " + noBlock(CopilotCLI) + ".",
+		"VS Code agent mode shares this hook harness; there no Copilot CLI process is above the hook, so attach finds no agent and changes nothing.",
+		"Copilot CLI reportedly honours OTEL_RESOURCE_ATTRIBUTES (second-hand, unverified), but no hook setting carries environment variables, so none is set.",
+	}
+	return p, nil
+}
+
+// cursorHook is one command hook of Cursor.
+type cursorHook struct {
+	Command string `json:"command"`
+	Timeout int    `json:"timeout"`
+}
+
+func cursorPlan(o Options) (*Plan, error) {
+	content, err := marshal(struct {
+		Version int                     `json:"version"`
+		Hooks   map[string][]cursorHook `json:"hooks"`
+	}{1, map[string][]cursorHook{"sessionStart": {{Command: o.command(o.osShell(), Cursor), Timeout: hookTimeout}}}})
+	if err != nil {
+		return nil, err
+	}
+	f := File{Name: "hooks.json", Content: content}
+	if o.Managed {
+		f.Dest = pick(o.OS, "/etc/cursor/hooks.json", "/Library/Application Support/Cursor/hooks.json", `C:\ProgramData\Cursor\hooks.json`)
+		f.Note = "Merge it into an existing system hooks.json."
+	} else {
+		f.Dest = homePath(o.OS, ".cursor/hooks.json")
+		f.Note = "Merge it into the existing hooks.json."
+	}
+	return &Plan{
+		Agent:    "Cursor",
+		Enforced: false,
+		Enforcement: "Not enforceable. The system file has the highest priority, but sessionStart is fire-and-forget (it never blocks, even with failClosed), users with administrator rights can remove the file, and sessionStart is not dispatched in ACP or cloud agents. " +
+			"An attached Cursor session is a claim, not a gate. " + unverified,
+		Files: []File{f},
+		Notes: []string{
+			"The Cursor editor's agent runs inside the editor, so attach (with --agent cursor, which is not a catalog kind) attaches to the nearest non-shell process above the hook: the editor process, or cursor-agent (kind cursor-agent) when the command line agent runs the hook. Issue the tag with --launch attach (any kind) or with both --launch attach:cursor and --launch attach:cursor-agent.",
+			"Cursor runs hook commands through a POSIX shell on Linux and macOS and PowerShell on Windows.",
+			"Fail-closed is not available: " + noBlock(Cursor) + ".",
+			"Vendor pages now also describe a renamed product and a new terminal app with another hook layout (unverified).",
+			"Cursor has no client-side OpenTelemetry, so no attributes are set.",
+		},
+	}, nil
+}
+
+// opencodeConfig is the part of opencode.json that agent-tag writes.
+type opencodeConfig struct {
+	Plugins []string `json:"plugins"`
+}
+
+const opencodePlugin = `// agent-tag attach for OpenCode (generated by agent-tag integrate)
+import { spawn } from "node:child_process"
+import { Plugin } from "@opencode/plugin"
+
+const bin = @BIN@
+const args = ["attach", "--agent", "opencode", "--tag", @TAG@]
+
+export default Plugin.define({
+  id: "agent-tag",
+  setup(ctx) {
+    const controller = new AbortController()
+    void (async () => {
+      for await (const event of ctx.event.subscribe({ types: ["session.created"], signal: controller.signal })) {
+        const e: any = event
+        const sessionID = e.sessionID ?? e.data?.sessionID ?? e.properties?.sessionID ?? ""
+        const child = spawn(bin, args, { stdio: ["pipe", "ignore", "inherit"] })
+        child.on("error", () => {})
+        child.stdin.end(JSON.stringify({ hook_event_name: "session.created", session_id: sessionID }))
+      }
+    })()
+    return () => controller.abort()
+  },
+})
+`
+
+func opencodePlan(o Options) (*Plan, error) {
+	src := strings.NewReplacer("@BIN@", jsonString(o.Bin), "@TAG@", jsonString(o.TagID)).Replace(opencodePlugin)
+	var dir string
+	if o.Managed {
+		dir = pick(o.OS, "/opt/agent-tag/opencode-plugin", "/Library/Application Support/agent-tag/opencode-plugin", `C:\ProgramData\agent-tag\opencode-plugin`)
+	} else {
+		dir = homePath(o.OS, ".config/opencode/plugins/agent-tag")
+	}
+	p := &Plan{Agent: "OpenCode"}
+	p.Files = []File{{
+		Name:    "index.ts",
+		Dest:    joinPath(o.OS, dir, "index.ts"),
+		Content: []byte(src),
+		Note:    "Install it as the plugin directory's index.ts (OpenCode 2.x server plugin API, not verified against a live OpenCode).",
+	}}
+	if o.Managed {
+		cfg, err := marshal(opencodeConfig{Plugins: []string{dir}})
+		if err != nil {
+			return nil, err
+		}
+		p.Files = append(p.Files, File{
+			Name:    "opencode.json",
+			Dest:    pick(o.OS, "/etc/opencode/opencode.json", "/Library/Application Support/opencode/opencode.json", `%ProgramData%\opencode\opencode.json`),
+			Content: cfg,
+			Note:    "Merge it into an existing system opencode.json; configured local plugin paths must be directories.",
+		})
+		p.Enforcement = "Not verified as enforceable. A plugin listed in the system opencode.json loads for every user, but whether a user can remove it and whether managed configuration can force-load it is unverified. " +
+			"The plugin runs inside the OpenCode server process, which attach finds as the agent. " + unverified
+	} else {
+		p.Enforcement = "Nothing is enforced: this is a user plugin, which the user can remove. Whether OpenCode loads plugins from this directory without listing it under \"plugins\" in the user's opencode.json is unverified. " + unverified
+	}
+	p.Notes = []string{
+		"V1 plugins do not run in OpenCode 2.x; the plugin source targets the V2 API and is not verified against a live OpenCode.",
+		"Fail-closed is not available: " + noBlock(OpenCode) + ".",
+		"OpenCode honours OTEL_RESOURCE_ATTRIBUTES (documented) on its background service: opencode service set env OTEL_RESOURCE_ATTRIBUTES '" + o.otelValue() + "'",
+	}
+	return p, nil
+}

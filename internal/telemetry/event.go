@@ -76,6 +76,12 @@ type ProcessEvent struct {
 	LaunchID     string `json:"launch_id,omitempty"`
 	ScriptPath   string `json:"script_path,omitempty"`
 	ScriptSHA256 string `json:"script_sha256,omitempty"`
+	// Launch is self-reported: how a launcher says it applied the tag,
+	// "run", "wrap" or "attach:<kind>".
+	Launch string `json:"launch,omitempty"`
+	// AttachID is self-reported: the launch id of an attach that names
+	// this process as the agent it attached the tag to.
+	AttachID string `json:"attach_id,omitempty"`
 }
 
 // Signature is the code signature of an image as the telemetry records it.

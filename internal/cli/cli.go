@@ -42,6 +42,9 @@ Commands:
   verify    check a tag: signature, expiry, host, revocation
   revoke    revoke a tag you issued
   run       verify a tag, then launch an agent command under it
+  wrap      the same for an agent product's process wrapper setting
+  attach    bind a tag to a running agent, from the agent's own hook
+  integrate print the hook and wrapper configuration for an agent
   list      show running tagged agents, or known tags with --tags
   trust     trust another owner's public key, or an org key with --org
   publish   write your public key, tags and revocations as a registry
@@ -72,6 +75,12 @@ func (a *App) Run(args []string) int {
 		return a.revoke(rest)
 	case "run":
 		return a.run(rest)
+	case "wrap":
+		return a.wrap(rest)
+	case "attach":
+		return a.attach(rest)
+	case "integrate":
+		return a.integrate(rest)
 	case "list":
 		return a.list(rest)
 	case "trust":

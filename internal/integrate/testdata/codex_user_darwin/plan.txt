@@ -1,0 +1,26 @@
+== ~/.codex/hooks.json
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "'/usr/local/bin/agent-tag' attach --agent codex --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}
+install: Merge it into an existing hooks.json, then review and trust the hook in Codex with /hooks.
+
+== Codex: what this enforces
+enforced: no
+Nothing is enforced: this is a user hook file, the user can remove it, and Codex asks the user to review and trust hooks that are not managed (/hooks) before they run. For enforcement use --managed. This follows the vendor's documentation as read on 2026-12-04; it has not been tested against a live installation.
+
+notes:
+- SessionStart failures never block (a non-zero exit is reported as a failed hook). --fail-closed would add the same attach on UserPromptSubmit, where exit status 2 blocks the prompt.
+- Codex runs hook commands through $SHELL -lc on Unix and %COMSPEC% /C on Windows; the command line is quoted for that shell.
+- Codex has no configuration key for OpenTelemetry resource attributes, and whether it honours OTEL_RESOURCE_ATTRIBUTES from its environment is unverified, so no attributes are set.

@@ -1,0 +1,23 @@
+== C:\ProgramData\GitHub\Copilot\policy.d\agent-tag.json
+{
+  "version": 1,
+  "hooks": {
+    "sessionStart": [
+      {
+        "type": "command",
+        "powershell": "& 'C:\\Program Files\\agent-tag\\agent-tag.exe' attach --agent copilot-cli --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+        "timeoutSec": 30
+      }
+    ]
+  }
+}
+install: Install it as a policy hook file. On Linux and macOS it must be owned by root and not writable by group or others.
+
+== GitHub Copilot CLI: what this enforces
+enforced: yes, per the vendor's documentation (not live-tested)
+Per the vendor's hooks configuration documentation, policy hooks load before all others, cannot be disabled by disableAllHooks and cannot be modified by end users; on POSIX the file must be root-owned and not group- or world-writable. What is not enforced: timeouts are fail-open and sessionStart cannot block, so the attach itself is not a gate. This follows the vendor's documentation as read on 2026-12-04; it has not been tested against a live installation.
+
+notes:
+- Fail-closed is not available: its sessionStart hook cannot block and its hook timeouts are fail-open.
+- VS Code agent mode shares this hook harness; there no Copilot CLI process is above the hook, so attach finds no agent and changes nothing.
+- Copilot CLI reportedly honours OTEL_RESOURCE_ATTRIBUTES (second-hand, unverified), but no hook setting carries environment variables, so none is set.

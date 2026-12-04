@@ -45,7 +45,7 @@
           "device": {"type": "string", "description": "Device name in lower case; a short name is replaced by the one fully qualified name that starts with it, when the input has exactly one."},
           "pid": {"type": "integer"},
           "start": {"type": "string", "description": "Process creation time, RFC 3339 UTC, as the first input that recorded it wrote it (empty when no input recorded one)."},
-          "role": {"enum": ["launcher", "agent", "descendant"]},
+          "role": {"enum": ["launcher", "agent", "descendant"], "description": "An attach process is the launcher of the agent above it."},
           "verdict": {"enum": ["verified", "other-owner", "claim-invalid", "untagged"]},
           "reason": {
             "type": "string",
@@ -55,6 +55,7 @@
           },
           "detail": {"type": "string", "description": "Why, in words."},
           "tag_id": {"type": "string", "description": "The tag the launch claims."},
+          "launch": {"type": "string", "description": "How the tag was applied: run, wrap or attach:<kind>. Absent for untagged agents."},
           "kid": {"type": "string", "description": "The key the tag id names, or the signing key once the signature verified."},
           "owner": {"type": "string", "description": "Set once the tag's signature verified with a trusted key, also for a claim that fails later checks."},
           "agent": {"type": "string"},

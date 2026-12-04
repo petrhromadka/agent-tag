@@ -1,0 +1,24 @@
+== %USERPROFILE%\.cursor\hooks.json
+{
+  "version": 1,
+  "hooks": {
+    "sessionStart": [
+      {
+        "command": "& 'C:\\Program Files\\agent-tag\\agent-tag.exe' attach --agent cursor --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+        "timeout": 30
+      }
+    ]
+  }
+}
+install: Merge it into the existing hooks.json.
+
+== Cursor: what this enforces
+enforced: no
+Not enforceable. The system file has the highest priority, but sessionStart is fire-and-forget (it never blocks, even with failClosed), users with administrator rights can remove the file, and sessionStart is not dispatched in ACP or cloud agents. An attached Cursor session is a claim, not a gate. This follows the vendor's documentation as read on 2026-12-04; it has not been tested against a live installation.
+
+notes:
+- The Cursor editor's agent runs inside the editor, so attach (with --agent cursor, which is not a catalog kind) attaches to the nearest non-shell process above the hook: the editor process, or cursor-agent (kind cursor-agent) when the command line agent runs the hook. Issue the tag with --launch attach (any kind) or with both --launch attach:cursor and --launch attach:cursor-agent.
+- Cursor runs hook commands through a POSIX shell on Linux and macOS and PowerShell on Windows.
+- Fail-closed is not available: its sessionStart hook is fire-and-forget and never blocks.
+- Vendor pages now also describe a renamed product and a new terminal app with another hook layout (unverified).
+- Cursor has no client-side OpenTelemetry, so no attributes are set.

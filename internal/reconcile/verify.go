@@ -30,6 +30,13 @@ type group struct {
 	via      string
 	verdict  verdict
 	done     bool
+	// alts are other attach claims to the same agent; the first valid one
+	// decides the agent's verdict (see decideAttach).
+	alts []*group
+	// shadow is set on an attach to an agent that a run or wrap launch
+	// started: that launch decides the agent's verdict, the attach only its
+	// own process's.
+	shadow bool
 }
 
 type verdict struct {
@@ -62,13 +69,18 @@ func (r *Reconciler) assignOne(m *node) {
 	if p != nil && p.state != 2 {
 		p = nil // a cycle in the recorded parents: cut it here
 	}
-	if c, ok := claimOf(m); ok {
+	if c, ok := r.claimOf(m); ok {
 		m.group, m.role = &group{launcher: m, claim: c}, RoleLauncher
+		if c.mode == modeAttach {
+			r.attaches = append(r.attaches, m)
+		}
 		return
 	}
 	if p != nil && p.group != nil {
 		pg := p.group
 		switch {
+		case p.role == RoleLauncher && pg.claim.mode == modeAttach:
+			m.group, m.role = pg, RoleDescendant // an attach starts no agent
 		case p.role == RoleLauncher && pg.agent == nil:
 			pg.agent, m.group, m.role = m, pg, RoleAgent
 		case p.role == RoleLauncher:
@@ -97,6 +109,20 @@ func (r *Reconciler) decide(g *group) {
 		return
 	}
 	g.verdict = r.verifyLaunch(g)
+	if g.shadow {
+		ag := g.agent.group
+		g.verdict.notes = append(g.verdict.notes, sprintf("the agent was started by 'agent-tag %s' (pid %d), whose launch decides the agent's verdict", ag.claim.mode, ag.launcher.pid))
+		// The agent's own row shows an attach below it that does not hold
+		// or claims another tag: someone posing as its owner, or a second
+		// owner's hook.
+		r.decide(ag)
+		if !valid(g.verdict) || g.verdict.tagID != ag.verdict.tagID {
+			ag.verdict.notes = append(ag.verdict.notes, sprintf("an attach (pid %d) below the agent claims %s", g.launcher.pid, g.verdict.outcome()))
+		}
+	}
+	if len(g.alts) > 0 {
+		r.decideAttach(g)
+	}
 }
 
 func (r *Reconciler) untagged(g *group) verdict {
@@ -121,6 +147,9 @@ func (r *Reconciler) verifyLaunch(g *group) verdict {
 	L, C := g.launcher, g.agent
 	c := g.claim
 	v := verdict{tagID: c.id, notes: append([]string(nil), c.notes...)}
+	if c.mode == modeAttach && C == nil {
+		v.notes = append(v.notes, "the telemetry records no agent process above the attach")
+	}
 	if kid := c.kid(); kid != "" && r.me[tag.ShortKeyID(kid)] {
 		v.claimsMine = true
 	}
@@ -144,6 +173,8 @@ func (r *Reconciler) verifyLaunch(g *group) verdict {
 		return invalid(v, ReasonLauncher, "%s", why)
 	}
 	switch {
+	case c.id == "" && c.token == "" && c.ref == "":
+		return invalid(v, ReasonUnknownTag, "the %s names no tag on its command line (a default tag) and no launch log record names the tag id", L.what(L, c))
 	case c.id == "" && c.token == "":
 		return invalid(v, ReasonUnknownTag, "the launcher names the tag file %q and no launch log record names the tag id", c.ref)
 	case res == nil:
@@ -152,7 +183,13 @@ func (r *Reconciler) verifyLaunch(g *group) verdict {
 		return invalid(v, res.reason, "%s", res.err)
 	}
 	t := res.tag
+	// A launch is judged as of the start of the process it launched; an
+	// attach as of the attach, since the agent may have started long before.
 	at, atWhat := startOf(L, C)
+	if c.mode == modeAttach {
+		at, atWhat = startOf(L, nil)
+		atWhat = "the attach"
+	}
 	if at.IsZero() {
 		return invalid(v, ReasonExpired, "the telemetry records no start time for the launch, so the tag's validity cannot be checked")
 	}
@@ -175,7 +212,7 @@ func (r *Reconciler) verifyLaunch(g *group) verdict {
 	if t.ExpiresAt <= now.Unix() {
 		v.notes = append(v.notes, sprintf("the tag has expired since, at %s", fmtUnix(t.ExpiresAt)))
 	}
-	if kind, why := r.bindings(t, L, C); kind != "" {
+	if kind, why := r.bindings(t, L, C, c); kind != "" {
 		return invalid(v, ReasonBinding+kind, "%s", why)
 	}
 	if len(r.me) == 0 || r.me[tag.ShortKeyID(t.KID)] {
@@ -185,7 +222,11 @@ func (r *Reconciler) verifyLaunch(g *group) verdict {
 	}
 	if C != nil && t.Kind != "" {
 		if a, _ := r.cat.Match(C.img.name, C.img.original, C.img.cmdline); a != nil && a.Kind != t.Kind {
-			v.notes = append(v.notes, sprintf("the tag is for kind %q, the launched process is %s (%s)", t.Kind, a.Name, a.Kind))
+			what := "launched"
+			if c.mode == modeAttach {
+				what = "attached"
+			}
+			v.notes = append(v.notes, sprintf("the tag is for kind %q, the %s process is %s (%s)", t.Kind, what, a.Name, a.Kind))
 		}
 	}
 	return v
@@ -302,7 +343,7 @@ func (r *Reconciler) check(token string) *resolved {
 // bindings checks the tag's bindings against the facts the telemetry
 // recorded and returns the kind of the first one not satisfied. A fact the
 // telemetry does not record cannot satisfy a binding.
-func (r *Reconciler) bindings(t *tag.Tag, L, C *node) (kind, why string) {
+func (r *Reconciler) bindings(t *tag.Tag, L, C *node, c claim) (kind, why string) {
 	if len(t.Hosts) > 0 && !hostAllowed(t.Hosts, L.device) {
 		return "host", sprintf("the launch ran on %s; the tag allows %s", L.device, strings.Join(t.Hosts, "; "))
 	}
@@ -316,30 +357,46 @@ func (r *Reconciler) bindings(t *tag.Tag, L, C *node) (kind, why string) {
 		}
 		u := proc.User{ID: acc.ID, Name: acc.Name, UPN: acc.UPN}
 		if !matchAny(t.Users, func(e string) bool { return binding.UserMatches(e, u) }) {
-			return "user", sprintf("the %s runs as %s; the tag allows %s", from.what(L), describeAccount(acc), strings.Join(t.Users, "; "))
+			return "user", sprintf("the %s runs as %s; the tag allows %s", from.what(L, c), describeAccount(acc), strings.Join(t.Users, "; "))
 		}
 	}
-	if C == nil {
-		return "", ""
-	}
-	if len(t.Exe) > 0 {
-		x, why := r.exeOf(C)
+	switch {
+	case len(t.Exe) == 0:
+	case C == nil && c.mode == modeAttach:
+		// The image of the process an attach vouches for is the claim.
+		return "exe", "the telemetry records no agent process above the attach; the tag allows " + strings.Join(t.Exe, "; ")
+	case C == nil:
+		// A launch whose agent the telemetry missed: the launcher is
+		// judged alone, as before attach existed.
+	default:
+		x, why := r.exeOf(C, C.what(L, c))
 		if x == nil {
 			return "exe", why + "; the tag allows " + strings.Join(t.Exe, "; ")
 		}
 		if !matchAny(t.Exe, func(e string) bool { return binding.ExeMatches(e, x) }) {
-			return "exe", sprintf("the launched process runs %s; the tag allows %s", describeExe(C, x), strings.Join(t.Exe, "; "))
+			return "exe", sprintf("the %s runs %s; the tag allows %s", C.what(L, c), describeExe(C, x), strings.Join(t.Exe, "; "))
 		}
 	}
-	if len(t.Launch) > 0 && !matchAny(t.Launch, func(e string) bool { return e == binding.LaunchRun }) {
-		return "launch", sprintf("the process was started by 'agent-tag run'; the tag allows %s", strings.Join(t.Launch, "; "))
+	mode := c.launchMode(r.agentKind(C, c))
+	if len(t.Launch) > 0 && !matchAny(t.Launch, func(e string) bool { return binding.LaunchMatches(e, mode) }) {
+		how := sprintf("the process was started by 'agent-tag %s'", c.mode)
+		if c.mode == modeAttach {
+			how = sprintf("'agent-tag attach' attached the tag to the running process (launch mode %s)", mode)
+		}
+		return "launch", sprintf("%s; the tag allows %s", how, strings.Join(t.Launch, "; "))
 	}
 	return "", ""
 }
 
-func (n *node) what(L *node) string {
-	if n == L {
+// what names a process of a claim in messages.
+func (n *node) what(L *node, c claim) string {
+	switch {
+	case n == L && c.mode == modeAttach:
+		return "attach process"
+	case n == L:
 		return "launcher"
+	case c.mode == modeAttach:
+		return "attached process"
 	}
 	return "launched process"
 }
@@ -378,9 +435,9 @@ func describeAccount(a *telemetry.Account) string {
 // exe binding is checked against. The launch log's script hash counts only
 // when the observed image hash equals the image hash the launch log
 // recorded with it: EDR telemetry records the interpreter, never the script.
-func (r *Reconciler) exeOf(C *node) (*binding.Exe, string) {
+func (r *Reconciler) exeOf(C *node, what string) (*binding.Exe, string) {
 	if !C.observed {
-		return nil, "no telemetry records the launched process, only the launch log"
+		return nil, sprintf("no telemetry records the %s, only the launch log", what)
 	}
 	im := C.img
 	sha := im.sha256
@@ -388,7 +445,7 @@ func (r *Reconciler) exeOf(C *node) (*binding.Exe, string) {
 		sha = r.cfg.HashAliases[im.sha1]
 	}
 	if sha == "" && im.sig == nil {
-		return nil, sprintf("the telemetry records neither the image hash nor the code signature of the launched process %s", im.name)
+		return nil, sprintf("the telemetry records neither the image hash nor the code signature of the %s %s", what, im.name)
 	}
 	x := &binding.Exe{Path: im.path, SHA256: sha, SignErr: binding.ErrSignatureNotRead}
 	if im.sig != nil {

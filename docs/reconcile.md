@@ -46,7 +46,7 @@ and package scripts.
 | `verified` | The launch is valid, and the tag's key is yours (`mine: true`). Without a key set of your own, every valid launch is `verified`. |
 | `other-owner` | The launch is valid, but the tag belongs to another owner you trust. |
 | `claim-invalid` | The process claims a tag, and the claim fails. `reason` says why. |
-| `untagged` | A known agent (see the [catalog](../catalog/README.md)) with no agent-tag launcher among its recorded ancestors. |
+| `untagged` | A known agent (see the [catalog](../catalog/README.md)) with no agent-tag launcher among its recorded ancestors and no `agent-tag attach` below it. |
 
 Reasons for `claim-invalid`, in the order they are checked. The first one that fails is reported:
 
@@ -60,7 +60,7 @@ Reasons for `claim-invalid`, in the order they are checked. The first one that f
 | `binding-mismatch:host` | The EDR's device name is not among the tag's `hosts`. |
 | `binding-mismatch:user` | The account the EDR recorded is not among the tag's `users`. |
 | `binding-mismatch:exe` | The image the EDR recorded for the launched process does not match the tag's `exe`. This is lab attack B: a stolen tag with the wrong binary. |
-| `binding-mismatch:launch` | The tag's `launch` modes do not include `run`. |
+| `binding-mismatch:launch` | The tag's `launch` modes do not allow how it was applied: `run`, `wrap`, or `attach:<kind>` for the agent kind of the attached process. |
 
 Every verdict that found the tag shows its owner, agent and purpose, the failing ones included.
 `claims_my_key` marks a launch that claims one of your keys, whether or not the claim holds: an
@@ -76,8 +76,11 @@ invalid claim to your key is someone posing as your agent.
    the same machines join into one tree. A device recorded by its short name (the launch log,
    Falcon) joins the one fully qualified name in the input that starts with it.
 2. **Who is who.** A *launcher* is any process whose command line has the shape `... run ... --tag
-   <tag>` (also `-tag` and `--tag=`), whatever its image is called, or that a launch log record
-   names as the launcher. The process a launcher starts is the *agent* of the launch. A process
+   <tag>` (also `wrap` or `attach` instead of `run`, and `-tag` and `--tag=`), with `--tag` among
+   the launcher's own flags, before `--` or the agent's command, whatever its image is called, or
+   that a launch log record names as the launcher. The process a `run` or `wrap`
+   launcher starts is the *agent* of the launch. An `attach` launcher vouches for the agent
+   *above* it instead (see [Attach](#attach)). A process
    that the catalog recognizes, outside any launch, is an *untagged agent*. It is recognized by
    its image name, the original file name of a renamed Windows binary, an interpreter whose command
    line names the agent's package (`node .../@anthropic-ai/claude-code/cli.js`), or `cmd.exe`
@@ -120,6 +123,43 @@ launcher genuine and never satisfy a binding. A launch known only from the launc
 `launcher-not-genuine`. There is one narrow exception. EDRs record the interpreter of a script
 agent, never the script. So a script hash from the launch log counts for an `exe` binding when the
 image hash the EDR recorded equals the image hash in the same log record.
+
+### Attach
+
+`agent-tag attach` runs from an agent's session-start hook, so the EDR records it **below** the
+agent: `claude -> agent-tag attach --agent claude-code --tag agt2_...`, or with a shell in between
+for agents that run hooks through one (`codex -> sh -c ... -> agent-tag attach ...`). See
+[attach.md](attach.md).
+
+- **The agent** is the process the attach vouches for. Reconcile finds it along the attach's
+  recorded parents the way `attach` itself does: the nearest process the catalog recognizes as
+  the `--agent` kind (any kind without `--agent`); for a kind the catalog does not know, such as
+  `cursor`, the nearest process that is not a shell. When the launch log's `attach` record names
+  one of those parents by process id and start time, that one is the agent.
+- **What is checked** is the same as for a launch: the attach process must run a genuine
+  agent-tag build, the tag must be known and signed, and the bindings are matched against the
+  agent the EDR recorded (its account, image and device). Validity and revocation are judged as
+  of the attach's start, because an agent may have run for days before its hook ran. The launch
+  binding must allow `attach:<kind>`, where the kind is the catalog's kind of the recorded agent.
+- **Who gets the verdict**: the agent, and the processes it starts after or before the hook (MCP
+  servers, tools), unless they belong to a launch of their own. The attach process is a row of its
+  own, role `launcher`.
+- **Several attaches** of the same agent (a hook per session, `/clear`, fail-closed prompts): the
+  first that holds decides, and the others are notes on the agent. An attach below an agent that
+  `run` or `wrap` started does not change that launch's verdict; when it does not hold, or claims
+  another tag, it is noted on the agent.
+- **An attach without a recorded agent** (its parents are missing from the export) is judged on
+  its own row, with a note; a tag with an `exe` binding fails there, because the executable it
+  binds was not recorded.
+- **Default tags**: an `agent-tag attach` or `agent-tag wrap` without `--tag` (the tag comes from
+  the machine policy) counts only when its image is named `agent-tag`, and its tag id comes from
+  the launch log.
+- **An attach the EDR did not record** has no recorded parent: its agent is the process the launch
+  log names, and the claim is `launcher-not-genuine`, as for a launch known only from the log.
+
+What it cannot show: whether the hook was enforced. An agent whose user removed the hook is
+`untagged`, which is the point, but an agent whose user ran `agent-tag attach` by hand below it,
+as the bound account, is `verified`.
 
 ## Inputs
 

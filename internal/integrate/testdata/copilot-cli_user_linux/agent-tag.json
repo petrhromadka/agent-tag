@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "hooks": {
+    "sessionStart": [
+      {
+        "type": "command",
+        "bash": "'/usr/local/bin/agent-tag' attach --agent copilot-cli --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+        "timeoutSec": 30
+      }
+    ]
+  }
+}

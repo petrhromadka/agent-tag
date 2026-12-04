@@ -33,6 +33,8 @@ type node struct {
 
 	tagID, launchID          string // self-reported
 	scriptPath, scriptSHA256 string // self-reported
+	launch                   string // self-reported launch mode
+	attachIDs                []string
 	deviceID                 string
 	sources                  []string
 
@@ -284,6 +286,8 @@ func (t *tree) fold(d *devIndex, n *node, e *telemetry.ProcessEvent, in int) {
 		fill(&n.launchID, e.LaunchID)
 		fill(&n.scriptPath, e.ScriptPath)
 		fill(&n.scriptSHA256, e.ScriptSHA256)
+		fill(&n.launch, e.Launch)
+		n.addAttachID(t.str(e.AttachID))
 	}
 	fill(&n.deviceID, e.DeviceID)
 	n.addSource(t.str(e.Source))
@@ -293,6 +297,18 @@ func mergeAccount(dst *telemetry.Account, a *telemetry.Account) {
 	fill(&dst.ID, a.ID)
 	fill(&dst.Name, a.Name)
 	fill(&dst.UPN, a.UPN)
+}
+
+func (n *node) addAttachID(id string) {
+	if id == "" {
+		return
+	}
+	for _, have := range n.attachIDs {
+		if have == id {
+			return
+		}
+	}
+	n.attachIDs = append(n.attachIDs, id)
 }
 
 func (n *node) addSource(s string) {
@@ -335,6 +351,10 @@ func (t *tree) absorb(a, b *node) {
 	fill(&a.launchID, b.launchID)
 	fill(&a.scriptPath, b.scriptPath)
 	fill(&a.scriptSHA256, b.scriptSHA256)
+	fill(&a.launch, b.launch)
+	for _, id := range b.attachIDs {
+		a.addAttachID(id)
+	}
 	fill(&a.deviceID, b.deviceID)
 	for _, s := range b.sources {
 		a.addSource(s)

@@ -9,7 +9,9 @@ executable*. The owner is free text: a person, a team, a company, anyone. The
 `agent-tag` CLI issues tags, verifies them, revokes them, publishes them and the revocations to
 other machines as a static signed registry, and launches any agent command under a tag in a way
 endpoint tools record: on the launcher's command line, as the agent's parent
-process, in a marker file and in a local launch log. Detection rules for Microsoft Defender,
+process, in a marker file and in a local launch log. Agents that something else starts (an IDE
+extension, a desktop app, a terminal) get their tag from their own session-start hook instead,
+through `agent-tag attach`. Detection rules for Microsoft Defender,
 Sigma and CrowdStrike Falcon flag known agents that run without a tag and inventory the ones
 that do. `agent-tag reconcile` then checks those claims offline: it reads the process telemetry
 your EDR exported and tells, per agent process, whether it is verifiably yours, another trusted
@@ -21,12 +23,15 @@ owner's, a claim that does not hold, or untagged.
   network, and only to GET static registry files. Keys, tags, revocation lists and registries are
   files.
 - Works with any agent, including ones you built yourself, because it wraps the process rather
-  than integrating with the agent.
+  than integrating with the agent. For Claude Code, Codex, Gemini CLI, Copilot CLI, Cursor and
+  OpenCode it can also attach from the agent's hooks ([docs/attach.md](docs/attach.md)).
 - Open, versioned format: [docs/spec.md](docs/spec.md).
 
 > **Status: early.** The CLI is tested on all three operating systems in CI. The detection rules
 > and the telemetry readers of `reconcile` are **not tested against live EDR tenants**; see
-> [rules/](rules/) and [docs/reconcile.md](docs/reconcile.md). No releases are published yet:
+> [rules/](rules/) and [docs/reconcile.md](docs/reconcile.md). The agent hook integrations of
+> `attach` and `integrate` are **not tested against live agents**; see
+> [docs/attach.md](docs/attach.md). No releases are published yet:
 > build from source. What is planned next, and why, is in [docs/roadmap.md](docs/roadmap.md).
 
 **What a tag is, and what it is not.** A tag is a signed *claim* of ownership that the launcher
@@ -99,7 +104,7 @@ agent-tag issue --owner "Platform team" --agent release-bot --kind claude-code \
 | `--this-user`, `--user uid:<n>\|sid:<S-1-...>\|user:<name>\|upn:<name@domain>` | the accounts that may run it |
 | `--exe-file <path>`, `--exe sha256:<hex>` | an exact executable (or script) by SHA-256 |
 | `--signer <publisher>`, `--exe team:<id>` | executables with a valid code signature of that publisher (Windows Authenticode, macOS) or Apple team id |
-| `--launch run` | how it may be launched (`run` is the only mode so far) |
+| `--launch run\|wrap\|attach\|attach:<kind>` | how the tag may be applied: by `run`, by `wrap`, by `attach` to any agent kind or to one (`attach:claude-code`) |
 | `--link name=value` | ids of the same agent elsewhere, for example `entra_agent_id=...` (information only) |
 
 `run` checks what the operating system will actually execute: for a `#!` script that is the
@@ -115,8 +120,11 @@ running anything with `agent-tag verify --exe <program> <tag>`.
 | `issue --owner --agent [--kind --purpose --ttl --key --out] [bindings]` | Sign a tag and print it. Stored under its id. `--ttl` takes `90d`, `24h`, ... Bindings: see above. |
 | `verify <id\|file\|token\|->` | Check signature, trusted key, validity window, host and revocation. `--exe <program>` also checks the executable bindings. A tag id is looked up in your store, then in the verified cached registry of the key in the id. Exit 0 valid, 1 invalid. `--json` for scripts; it gains `registry`, the source the tag came from. |
 | `revoke <id> [--reason --out]`, `revoke --refresh` | Add the tag to your signed revocation list for that key. `--out` writes the list to a file for distribution. `--refresh` re-signs the list unchanged, for machines that require a recent list. |
-| `run --tag <ref> [--export-token] [--header-env NAME] -- <command...>` | Verify, check bindings, write the marker file and the launch log, start the command with the tag id in its environment, remove the marker when it exits. A tag id is resolved as for `verify`. Exit code is the agent's; 125 means the launcher refused or failed. |
-| `list [--tags] [--json] [--prune]` | Running tagged agents from marker files, each checked against the live process (`running`, `unverified` or `stale`), or issued tags with status. `--tags` also lists tags from verified cached registries (column `SOURCE`, JSON `source`: `store` or the registry source). A marker also counts as `running` when its launcher hash is in the verified registry index of the marker's own key. `--prune` removes stale markers. |
+| `run --tag <ref> [--export-token] [--header-env NAME] [--no-otel] -- <command...>` | Verify, check bindings, write the marker file and the launch log, start the command with the tag id in its environment and in `OTEL_RESOURCE_ATTRIBUTES`, remove the marker when it exits. A tag id is resolved as for `verify`. Exit code is the agent's; 125 means the launcher refused or failed. |
+| `wrap [--tag <ref>] [run options] [--] <binary> [args...]` | `run` for an agent product's process wrapper setting: starts the binary with its arguments unchanged, launch mode `wrap`. Without `--tag`, the machine policy's default tag. See [Attach, wrap and integrate](#agents-that-run-does-not-start-attach-wrap-and-integrate). |
+| `attach [--tag <id>] [--agent <kind>] [--fail-closed]` | Run from an agent's session-start hook: find the agent among the processes above, verify the tag against it, record the attachment. Silent on stdout; exit 0 also on failure unless fail-closed (exit 2). |
+| `integrate <agent> --tag <id> [--managed] [--fail-closed] [--os ...] [--bin <path>] [--out <dir>]` | Print or write the hook (or wrapper) configuration for `claude-code`, `codex`, `gemini-cli`, `copilot-cli`, `cursor` or `opencode`, and what that agent can enforce. |
+| `list [--tags] [--json] [--prune]` | Running tagged agents from marker files, each checked against the live process (`running`, `unverified`, `stale`, or `attached` for an agent `attach` tagged), or issued tags with status. `--tags` also lists tags from verified cached registries (column `SOURCE`, JSON `source`: `store` or the registry source). A marker also counts as `running` when its launcher hash is in the verified registry index of the marker's own key. `--prune` removes stale markers. |
 | `trust [--org] <file.pub>` | Trust another owner's public key, so their tags verify here (not under a machine policy). `--org` trusts the key to sign org trust bundles instead. |
 | `publish --to <dir> [--key <ref>] [--ttl 7d] [--next-update 24h] [--launcher <file or sha256:hex>]...` | Write your registry (public key, tags, revocation list, signed index) into a directory. See [Registry](#registry-publish-and-pull). |
 | `pull [--machine] [<source>...]` | Fetch, verify and cache registries and org trust bundles. Without sources, it pulls the sources it already knows. `--machine` writes the machine cache. |
@@ -133,6 +141,51 @@ older one, so an old list cannot be swapped in to un-revoke a tag.
 
 Tags issued by earlier versions (`agt_...` ids, `agt1.` tokens) keep verifying. They have no
 bindings; re-issue them to use bindings, and a machine policy can refuse them.
+
+## Agents that `run` does not start: attach, wrap and integrate
+
+Most agents are started by something other than you: an IDE extension, a desktop app, a shell
+alias. `agent-tag attach` tags them from the agent's own session-start hook. It runs as a child
+of the agent, finds the agent among the processes above it, verifies the tag (including the
+launch binding `attach:<kind>`) against that process, and writes a marker for the agent and an
+`attach` record to the launch log, with the agent's process id, its start time and the agent's
+session id. It prints nothing on stdout, because agents read hook output, and must finish within
+100 ms, which CI checks. A failure lets the session go on untagged unless fail-closed is asked
+for. EDR records `agent-tag attach --agent claude-code --tag agt2_...` as a child of the agent.
+
+`agent-tag integrate` writes the configuration for each agent and says what it enforces:
+
+```sh
+agent-tag issue --owner "Platform team" --agent dev-assistant --kind claude-code \
+    --this-user --signer "Anthropic, PBC" --launch attach:claude-code
+agent-tag integrate claude-code --tag agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815 \
+    --managed --out ./claude   # managed-settings.json, for /etc/claude-code/ (as administrator)
+```
+
+| Agent | Managed hook | Can users remove it? (per vendor docs) | Fail-closed |
+| --- | --- | --- | --- |
+| Claude Code | `managed-settings.json` with `allowManagedHooksOnly` | No | Yes, by blocking prompts (`UserPromptSubmit`) |
+| Codex | `requirements.toml` with `allow_managed_hooks_only = true` | No | Yes, by blocking prompts |
+| GitHub Copilot CLI | policy hook in `policy.d/` | No | No |
+| Gemini CLI | system `settings.json` | **Yes** | No |
+| Cursor | system `hooks.json` | **Yes** | No |
+| OpenCode | system plugin | Not documented, treat as yes | No |
+
+Where users can remove the hook, and for every per-user configuration, an attached session is a
+claim that the hook ran, nothing more. None of this has been tested against live agents yet: the
+contract tests feed each vendor's documented hook input to `attach`, and
+[docs/attach.md](docs/attach.md) has the manual checklist to run before you rely on it, plus the
+details per agent.
+
+`agent-tag wrap` is `run` for wrapper settings such as `claudeCode.claudeProcessWrapper` of the
+Claude Code VS Code extension: the extension calls it with the bundled `claude` binary and its
+arguments, which `wrap` passes on unchanged, under launch mode `wrap`.
+
+`run` and `wrap` add `agent_tag.id`, `agent_tag.kid`, `agent_tag.launch_id` and
+`gen_ai.agent.name` to `OTEL_RESOURCE_ATTRIBUTES`, keeping the attributes already set, so an
+agent that exports OpenTelemetry labels its traces and metrics with the tag. For attached
+agents, `integrate` sets them in the agent's configuration where the agent supports it (Claude
+Code's managed `env`).
 
 ## Registry: publish and pull
 
@@ -242,7 +295,11 @@ reuses `max_age` instead of adding a second setting. `registries` lists the sour
 `agent-tag pull` without arguments fetches. Run `agent-tag pull --machine` as administrator on a
 schedule: it writes the verified data to `registries/` in the policy directory, which every
 user's `verify` and `run` read, so users do not have to pull themselves. `launcher_hashes` lists
-the SHA-256 of other agent-tag builds that `list` should accept as genuine launchers. The
+the SHA-256 of other agent-tag builds that `list` should accept as genuine launchers.
+`default_tags` (`[{"kind": "claude-code", "users": ["uid:1001"], "tag": "agt2_..."}]`) is the tag
+`attach` and `wrap` use when given none, by agent kind and account, so one managed hook can tag
+every user's sessions with that user's tag. `attach_fail_closed: true` makes a failed attach fail
+the hook. The
 directory and its files must be owned by root (Windows: SYSTEM or Administrators) and writable by
 nobody else; otherwise `verify` and `run` refuse to work rather than ignore a tampered policy. On
 Windows, remove the inherited `Users` write permission from the new folder. The location cannot
@@ -289,6 +346,12 @@ depends on the product; this is what vendor documentation and practitioner measu
    `AGENT_TAG_AGENT`, `AGENT_TAG_EXPIRES`, `AGENT_TAG_MARKER` and `AGENT_TAG_LAUNCH_ID`. Most EDRs
    do not record environment variables, so this is for the agent and its tools, not for EDR.
 
+An attached agent leaves different traces: `agent-tag attach ... --tag <id>` as a **child** of the
+agent (or of the shell the agent runs hooks through), a marker `<tag id>.<agent pid>.json` that
+nothing deletes when the agent exits (the next attach and `list --prune` remove it), and an
+`attach` line in the launch log. The agent's environment is not changed: the agent is already
+running.
+
 The signed tag itself stays out of the agent's environment unless you pass `--export-token`.
 Every process the agent starts (tools, MCP servers, package scripts) inherits that environment,
 and anyone holding the signed tag can launch under it. `--export-token` sets `AGENT_TAG_TOKEN`
@@ -303,7 +366,8 @@ purpose and replay the tag. EDR does not see HTTPS headers at all.
 `agent-tag list` does not trust marker files: anything can write one. A marker is shown as
 `running` only when its process is alive, started at the recorded time, and runs the same
 `agent-tag` binary as `list` itself. Otherwise it is `unverified`, with the reason, and its owner
-is only a claim.
+is only a claim. An attach marker is `attached` when its agent is alive and started at the
+recorded time; who wrote it cannot be checked on the machine, only by `reconcile`.
 
 Full details are in [docs/spec.md](docs/spec.md).
 
@@ -323,6 +387,11 @@ them as hunting queries first.
 The rules read tag ids from command lines and file names. A tag id is not signed: any process
 can put any tag id, including one with your key id, on its command line. A match is a claim to
 investigate, not proof of ownership.
+
+The untagged-agent rules look for an agent-tag parent, so they still flag an agent that `attach`
+tagged from its hook: they match one process event at a time and do not look at a process's
+children. Use the `reconcile` verdicts (joined on device, process id and start time) to tell
+attached agents apart.
 
 The agent list covers Claude Code, Codex CLI, Gemini CLI, GitHub Copilot CLI, Antigravity CLI
 (`agy`), OpenCode and the Cursor CLI agent (`cursor-agent`). It is the agent catalog,
@@ -356,8 +425,12 @@ Each agent process, and every process it starts, gets one verdict:
 - `claim-invalid`, with a reason: `launcher-not-genuine` (the "launcher" is not a known agent-tag
   build), `unknown-tag`, `bad-signature`, `expired`, `not-yet-valid`, `revoked` (as of the
   process start, not today), or `binding-mismatch:host|user|exe|launch`;
-- `untagged`: a known agent with no launcher above it, including through shims such as
-  `claude.cmd -> node`.
+- `untagged`: a known agent with no launcher above it and no attach below it, including through
+  shims such as `claude.cmd -> node`.
+
+An `agent-tag attach` process vouches for the agent above it: the agent and its children get the
+attach's verdict, checked against the agent the EDR recorded, with the tag's validity and
+revocation judged as of the attach. Each row has `launch` (`run`, `wrap` or `attach:<kind>`).
 
 `--out` writes `reconcile.json` (the full report, [schema](docs/schema/reconcile.schema.json)),
 `lookup.csv` (`device,pid,start,verdict,reason,tag_id,owner,agent,purpose,mine`, for a watchlist
@@ -393,9 +466,15 @@ State these plainly to anyone who relies on agent-tag:
    launch is `verified` whoever started it. agent-tag makes honest agents visible and makes
    careless or foreign launches stand out; it does not stop an attacker who already runs code as
    you.
-3. **Only agents started through `agent-tag run` carry a tag.** Agents started by an IDE
-   extension, agents built into an editor or browser, desktop apps and cloud agents do not,
-   unless you route them through `run`.
+3. **A tag reaches only agents that `run` or `wrap` starts, or whose hook runs `attach`.** A hook
+   is only as strong as the agent's hook configuration. Per vendor documentation, managed hooks
+   of Claude Code, Codex and Copilot CLI cannot be removed by users; Gemini CLI, Cursor and
+   OpenCode hooks can be, and so can every per-user configuration, so an attached session there
+   is a claim that the hook ran. Even with a managed hook a user can start another copy of the
+   agent with its own configuration: that copy is `untagged`. Agents built into an editor or
+   browser (VS Code agent mode, the Cursor editor's agent beyond its process) and cloud agents are
+   not covered. No agent lets a session-start hook stop a session: fail-closed blocks prompts.
+   None of the hook integrations has been tested against a live agent yet.
 4. **Cloud and SaaS agents never appear in endpoint telemetry.** Use identity (for example
    Microsoft Entra Agent ID, bot accounts), SaaS audit logs or an LLM gateway for those.
 5. **Environment variables and HTTPS headers are mostly invisible to EDR** (see the table above),

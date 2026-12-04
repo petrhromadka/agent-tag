@@ -22,11 +22,17 @@ const Version = 1
 // maxSize is the size at which the log is rotated to "<path>.1".
 const maxSize = 10 << 20
 
-// Event types.
+// LaunchRun is the launch mode of records that name none (written before
+// version 6, when 'run' was the only one).
+const LaunchRun = "run"
+
+// Event types. An attach record says that 'agent-tag attach' bound a tag to
+// an agent that was already running; it has no stop record.
 const (
 	Start   = "start"
 	Stop    = "stop"
 	Refused = "refused"
+	Attach  = "attach"
 )
 
 // Path returns $AGENT_TAG_LAUNCH_LOG, or launches.jsonl next to the marker
@@ -64,6 +70,16 @@ type Record struct {
 	ScriptSHA256  string     `json:"script_sha256,omitempty"`
 	ExitCode      *int       `json:"exit_code,omitempty"`
 	Reason        string     `json:"reason,omitempty"`
+	// Launch is "run", "wrap" or "attach:<kind>"; records of launchers
+	// before version 6 have none and are "run".
+	Launch string `json:"launch,omitempty"`
+	// AgentPID and AgentStart name the agent of an attach record (the
+	// launcher members then describe the attach process, which is the
+	// agent's descendant, not its parent); SessionID is the agent's own
+	// session id from the hook input.
+	AgentPID   int    `json:"agent_pid,omitempty"`
+	AgentStart string `json:"agent_start,omitempty"`
+	SessionID  string `json:"session_id,omitempty"`
 }
 
 // Append writes r as one line. The file is created with mode 0600 (and its
