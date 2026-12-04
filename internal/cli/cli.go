@@ -52,7 +52,8 @@ Commands:
   publish   write your public key, tags and revocations as a registry
   pull      fetch and verify registries and trust bundles
   bundle    sign an org trust bundle: owner keys to trust, registries to pull
-  reconcile verify the agent launches in exported EDR process telemetry
+  reconcile verify the agent launches in EDR process telemetry; --from and --push
+            pull it from EDR and SIEM APIs and push the verdicts back
   version   print the version
 
 State lives in $AGENT_TAG_HOME (default: your user config dir, agent-tag/).

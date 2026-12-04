@@ -4,7 +4,7 @@
   },
   "mappings": {
     "_meta": {
-      "description": "agent-tag: lookup index agent-tag-verdicts for the optional LOOKUP JOIN variant in llm-egress.ndjson. One document per process of a reconcile run (the rows of reconcile's lookup.csv: device,pid,start,verdict,reason,tag_id,owner,agent,purpose,mine). STATUS: NOT tested against a live tenant; JSON validated in go test only. v9 connectors will push the documents; until then load them yourself. Send this file as the body of PUT agent-tag-verdicts (see install.txt)."
+      "description": "agent-tag: lookup index agent-tag-verdicts for the LOOKUP JOIN variant in llm-egress.ndjson. One document per process of a reconcile run (the rows of reconcile's lookup.csv: device,pid,start,verdict,reason,tag_id,owner,agent,purpose,mine, plus run_id, the run that wrote the row). 'agent-tag reconcile --push' to a target of type elastic-lookup (v9) creates this index from this file, indexes the rows with _bulk (the _id is a hash of device, pid and start) and removes the rows of other runs. STATUS: NOT tested against a live tenant; tested in CI against a single-node Elasticsearch container (scripts/validate-elastic.sh). To create it by hand: PUT agent-tag-verdicts with this file as the body (see install.txt)."
     },
     "properties": {
       "host.name": { "type": "keyword" },
@@ -16,7 +16,8 @@
       "owner": { "type": "keyword" },
       "agent": { "type": "keyword" },
       "purpose": { "type": "keyword" },
-      "mine": { "type": "boolean" }
+      "mine": { "type": "boolean" },
+      "run_id": { "type": "keyword" }
     }
   }
 }

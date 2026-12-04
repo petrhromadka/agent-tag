@@ -1,0 +1,16 @@
+# agent-tag: run agent-tag-reconcile.service every hour. A recipe, see docs/connectors.md.
+#
+# Persistent=true runs a missed run at boot. The state directory's lock makes a second run fail
+# at once instead of interleaving with a running one.
+
+[Unit]
+Description=Run agent-tag reconcile every hour
+Documentation=https://github.com/petrhromadka/agent-tag/blob/main/docs/connectors.md
+
+[Timer]
+OnCalendar=hourly
+RandomizedDelaySec=5min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

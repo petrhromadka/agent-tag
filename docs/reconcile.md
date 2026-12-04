@@ -14,6 +14,8 @@ a Markdown summary.
 
 Reconcile reads files and needs no network. It fetches only the registries you name with
 `--registry`. It runs on any of the three operating systems, whatever the telemetry came from.
+With connectors (`--from` and `--push`) it pulls the telemetry from the EDR or SIEM API itself and
+pushes the verdicts back, on a schedule; see [connectors.md](connectors.md).
 
 ## Quick start
 
@@ -435,8 +437,8 @@ process id and creation time:
 The Defender rules that consume it are in [rules/kql/verdicts](../rules/kql/verdicts/), in an
 `externaldata` and a watchlist variant each; an Elastic ES|QL rule joins it as a lookup index, and
 the Falcon LLM-egress query can match it as a lookup file. [detection.md](detection.md) explains
-how to publish it. Version 8 leaves the upload to you; the connectors that pull the telemetry and
-push the lookup (v9) are on the [roadmap](roadmap.md).
+how to publish it. The connectors pull the telemetry and push the lookup for you
+(`reconcile --from <source> --push <target>`); see [connectors.md](connectors.md).
 
 **`summary.md`** (the default on stdout) is for people. It lists:
 
@@ -458,11 +460,15 @@ agent-tag reconcile --input <format>:<file> [--input ...]
     [--launcher-signer <publisher>]... [--hash-file <file>]... [--catalog <file>]
     [--device <name>] [--pub <file>]... [--revocations <file>]... [--home <dir>]
     [--out <dir>] [--format md|json|csv]
+agent-tag reconcile --from <source> [--from ...] [--push <target>]... [--connectors <file>]
+    [--state <dir>] [--lookback 24h] [--overlap 15m] [--interval <duration> | --since <time> [--until <time>]]
+    [--input ...] [the flags above]
 ```
 
 | Flag | Meaning |
 | --- | --- |
 | `--input` | Telemetry to read, repeatable. |
+| `--from`, `--push`, `--connectors`, `--state`, `--lookback`, `--overlap`, `--interval`, `--since`, `--until` | Pull the telemetry from a configured source and push the verdicts to a configured target; see [connectors.md](connectors.md#command-line). |
 | `--registry` | A registry or trust bundle to read for this run. It is verified exactly like `pull` and not cached. |
 | `--me` | Keys whose valid tags are `verified`; tags of other trusted keys are `other-owner`. The default is the owner keys in your store. |
 | `--launcher` | A genuine agent-tag build: a file (its SHA-256 and SHA-1 count) or `sha256:<hex>`. |
@@ -475,7 +481,7 @@ agent-tag reconcile --input <format>:<file> [--input ...]
 | `--format` | What to print on stdout without `--out`. |
 
 Exit status 0 means the reconciliation ran, whatever the verdicts. 1 means an input, registry or
-trust problem, and 2 a usage error.
+trust problem (or, with connectors, a source or target that failed), and 2 a usage error.
 
 ## Limits
 
@@ -485,8 +491,8 @@ trust problem, and 2 a usage error.
 - **Code running as the bound account on the bound device can run the bound binary under the tag**
   through the genuine launcher. That launch is `verified`, because it is indistinguishable from
   the owner's. Reconcile reduces "foreign" to that case.
-- **Detection, not prevention.** Reconcile reports. It stops nothing, and it runs when you run it.
-  Running agents keep running.
+- **Detection, not prevention.** Reconcile reports. It stops nothing, and it runs when you run it
+  (or on the schedule of the connectors). Running agents keep running.
 - **The adapters have not seen live tenant data.** Field names and formats follow the vendors'
   documentation as of 2026-12-04. Check the first run against your own data.
 - **Only processes are judged.** Agents that run inside an editor, in a browser or in the cloud

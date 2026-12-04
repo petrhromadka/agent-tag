@@ -1,0 +1,81 @@
+{
+  "v": 1,
+  "_comment": "agent-tag connector configuration: every source and target type with its main options. Keep the ones you use. Secrets are env:NAME or file:PATH references, never the secret itself. See docs/connectors.md.",
+  "sources": {
+    "defender": {
+      "type": "defender",
+      "tenant_id": "00000000-0000-0000-0000-000000000000",
+      "client_id": "11111111-1111-1111-1111-111111111111",
+      "client_secret": "env:AGENT_TAG_DEFENDER_CLIENT_SECRET"
+    },
+    "elastic": {
+      "type": "elastic",
+      "url": "https://es.example.com:9200",
+      "api_key": "env:AGENT_TAG_ES_SOURCE_KEY",
+      "index": "logs-endpoint.events.process-*"
+    },
+    "wazuh": {
+      "type": "wazuh",
+      "url": "https://wazuh-indexer.example.com:9200",
+      "username": "agent-tag-reader",
+      "password": "env:AGENT_TAG_WAZUH_INDEXER_PASSWORD",
+      "index": "wazuh-archives-4.x-*",
+      "tls": { "ca_file": "root-ca.pem" }
+    },
+    "falcon": {
+      "type": "falcon",
+      "api_url": "https://api.crowdstrike.com",
+      "client_id": "0123456789abcdef0123456789abcdef",
+      "client_secret": "env:AGENT_TAG_FALCON_CLIENT_SECRET",
+      "repository": "search-all"
+    },
+    "osquery": {
+      "type": "osquery",
+      "paths": ["/var/log/osquery-fleet/*/osqueryd.results.log*"]
+    }
+  },
+  "targets": {
+    "watchlist": {
+      "type": "sentinel-watchlist",
+      "tenant_id": "00000000-0000-0000-0000-000000000000",
+      "client_id": "22222222-2222-2222-2222-222222222222",
+      "client_secret": "env:AGENT_TAG_SENTINEL_CLIENT_SECRET",
+      "subscription_id": "33333333-3333-3333-3333-333333333333",
+      "resource_group": "rg-security",
+      "workspace": "law-sentinel"
+    },
+    "lookup-csv": {
+      "type": "https-csv",
+      "url": "env:AGENT_TAG_LOOKUP_UPLOAD_URL",
+      "headers": { "x-ms-blob-type": "BlockBlob" }
+    },
+    "detections": {
+      "type": "defender-detections",
+      "tenant_id": "00000000-0000-0000-0000-000000000000",
+      "client_id": "44444444-4444-4444-4444-444444444444",
+      "client_secret": "env:AGENT_TAG_DETECTIONS_CLIENT_SECRET",
+      "lookup_url": "env:AGENT_TAG_LOOKUP_READ_URL",
+      "rules": ["claim-invalid", "agent-not-verified"]
+    },
+    "es-lookup": {
+      "type": "elastic-lookup",
+      "url": "https://es.example.com:9200",
+      "api_key": "env:AGENT_TAG_ES_LOOKUP_KEY",
+      "index": "agent-tag-verdicts"
+    },
+    "wazuh-cdb": {
+      "type": "wazuh-cdb",
+      "url": "https://wazuh-manager.example.com:55000",
+      "username": "agent-tag",
+      "password": "env:AGENT_TAG_WAZUH_API_PASSWORD",
+      "reload": "analysisd",
+      "tls": { "ca_file": "root-ca.pem" }
+    },
+    "falcon-lookup": {
+      "type": "falcon-lookup",
+      "api_url": "https://api.crowdstrike.com",
+      "client_id": "fedcba9876543210fedcba9876543210",
+      "client_secret": "env:AGENT_TAG_FALCON_LOOKUP_CLIENT_SECRET"
+    }
+  }
+}

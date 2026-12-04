@@ -1,9 +1,10 @@
 agent-tag: Elastic content - how to install it
 
-STATUS: NOT tested against a live tenant. No CI job in v8 runs Elastic content (the Elasticsearch
-container comes in v9); the JSON files are only checked to parse, and to name what `agent-tag list
+STATUS: NOT tested against a live tenant. The lookup index and the connector are run in CI against a
+single-node Elasticsearch container (scripts/validate-elastic.sh); the rules are not run there. The
+JSON files are only checked to parse, and to name what `agent-tag list
 --revoked` writes, by go test ./rules. The API calls below follow the Kibana and Elasticsearch docs
-and were never run.
+and the Kibana calls were never run.
 
 Files
   revoked-index-template.json   index template for the indicator index agent-tag-revoked
@@ -62,12 +63,15 @@ Versions
 
 3. LLM egress with reconcile verdicts (optional, Elastic Stack 9.2 or later)
 
-  a. Create the lookup index (once):  PUT agent-tag-verdicts   body: verdicts-index.json
-  b. Load the rows of `agent-tag reconcile --format csv` (lookup.csv) as documents with the fields
-     host.name (the device column), process.pid (pid), verdict_start (start), verdict, verdict_reason
-     (reason), tag_id, owner, agent, purpose, mine. v9 connectors will do this; until then convert the
-     CSV yourself and send it through _bulk. Replace the index (or delete by query) between runs: the
-     rows describe one reconcile window.
+  a. and b. 'agent-tag reconcile --from <source> --push <elastic-lookup target>' does both (v9): it
+     creates the index agent-tag-verdicts from verdicts-index.json when it is missing, indexes the
+     rows of lookup.csv as documents (host.name = the device column, process.pid, verdict_start,
+     verdict, verdict_reason, tag_id, owner, agent, purpose, mine, and run_id, the run that wrote
+     the row) with _bulk, and then removes the rows of other runs, so the index always holds one
+     run. A _bulk response with failed items stops the run before any old row is removed. The
+     connector type is "elastic-lookup" (docs/connectors.md). By hand instead:
+       PUT agent-tag-verdicts   body: verdicts-index.json
+     then send the rows through _bulk yourself and delete the rows of earlier runs between runs.
   c. Enable agent-tag-llm-egress-verdicts and disable agent-tag-llm-egress (they raise the same
      alert twice otherwise).
   LOOKUP JOIN needs index.mode lookup (a single-shard index) and a join field present in both

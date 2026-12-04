@@ -1,0 +1,70 @@
+# agent-tag: one reconcile run - pull EDR telemetry, verify agent launches, push the verdicts.
+# A recipe, see docs/connectors.md. Started every hour by agent-tag-reconcile.timer.
+#
+# STATUS: a recipe. systemd-analyze verify (systemd 259) accepts it and the timer; it reports only
+# that /usr/local/bin/agent-tag is missing on a machine without it. Not run against a live tenant.
+#
+# Install (as root):
+#   install -m 0755 agent-tag /usr/local/bin/agent-tag
+#   install -d -m 0755 /etc/agent-tag /etc/agent-tag/keys
+#   install -d -m 0700 /etc/agent-tag/credentials
+#   install -m 0644 connectors.json /etc/agent-tag/connectors.json
+#   install -m 0644 alice.pub /etc/agent-tag/keys/alice.pub
+#   install -m 0600 /dev/stdin /etc/agent-tag/credentials/defender-client-secret   # paste, Ctrl-D
+#   install -m 0600 /dev/stdin /etc/agent-tag/credentials/lookup-upload-url
+#   cp agent-tag-reconcile.service agent-tag-reconcile.timer /etc/systemd/system/
+#   systemctl daemon-reload && systemctl enable --now agent-tag-reconcile.timer
+#
+# Secrets: each LoadCredential line hands one file to the service, readable only by it, at
+# $CREDENTIALS_DIRECTORY/<name>. connectors.json names them as
+#   "client_secret": "file:${CREDENTIALS_DIRECTORY}/defender-client-secret"
+# so no secret is in the configuration, the unit or the environment.
+#
+# State: checkpoints and pulled events are in /var/lib/agent-tag/connector-state (StateDirectory),
+# which survives reboots. Logs go to the journal: journalctl -u agent-tag-reconcile.
+
+[Unit]
+Description=agent-tag reconcile: verify agent launches in EDR telemetry and push the verdicts
+Documentation=https://github.com/petrhromadka/agent-tag/blob/main/docs/connectors.md
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+DynamicUser=yes
+StateDirectory=agent-tag
+StateDirectoryMode=0700
+Environment=AGENT_TAG_HOME=/var/lib/agent-tag
+LoadCredential=defender-client-secret:/etc/agent-tag/credentials/defender-client-secret
+LoadCredential=lookup-upload-url:/etc/agent-tag/credentials/lookup-upload-url
+# REPLACE the registry URL, the key files and the connector names.
+ExecStart=/usr/local/bin/agent-tag reconcile \
+    --connectors /etc/agent-tag/connectors.json \
+    --pub /etc/agent-tag/keys/alice.pub \
+    --registry https://example.com/alice/registry \
+    --from defender --push watchlist --push lookup-csv \
+    --out /var/lib/agent-tag/verdicts
+TimeoutStartSec=45min
+
+# Hardening: the run needs outbound HTTPS and its state directory, nothing else.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+CapabilityBoundingSet=
+UMask=0077

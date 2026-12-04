@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"flag"
 	"fmt"
 	"io"
 	"os"
@@ -54,18 +55,46 @@ const (
 	outMD   = "summary.md"
 )
 
+// input is one --input.
+type input struct {
+	format, file string
+	read         telemetry.Reader
+}
+
+// reconcileJob is what one reconciliation needs besides the telemetry: the
+// parsed flags that decide what claims are verified against.
+type reconcileJob struct {
+	a                        *App
+	s                        *store.Store
+	pub, revs, registries    []string
+	me, signers              []string
+	launchSHA256, launchSHA1 map[string]bool
+	aliases                  map[string]string
+	cat                      *catalog.Catalog
+	device, out, format      string
+	ins                      []input
+	// notesShown is set after the first run printed its notes, so a long
+	// --interval run does not repeat them every time.
+	notesShown bool
+}
+
 func (a *App) reconcile(args []string) int {
 	fs, home := a.flags("reconcile")
 	fs.Usage = func() {
-		fmt.Fprintf(a.Stderr, "Usage: agent-tag reconcile --input <format>:<file> [--input ...] [flags]\n\n"+
-			"Verifies the agent launches that exported process telemetry shows: which processes run under a\n"+
-			"valid tag of yours or of another trusted owner, which claim a tag they have no right to, and\n"+
-			"which known agents run untagged. Formats: %s.\n\nFlags:\n", formatNames())
+		fmt.Fprintf(a.Stderr, "Usage: agent-tag reconcile --input <format>:<file> [--input ...] [flags]\n"+
+			"       agent-tag reconcile --from <source> [--from ...] [--push <target> ...] [--interval <duration>] [flags]\n\n"+
+			"Verifies the agent launches that process telemetry shows: which processes run under a valid tag\n"+
+			"of yours or of another trusted owner, which claim a tag they have no right to, and which known\n"+
+			"agents run untagged. --input reads exported files (formats: %s);\n"+
+			"--from pulls from the sources of the connector configuration (EDR and SIEM APIs, osquery\n"+
+			"logs) and --push sends the verdicts to its targets (see docs/connectors.md).\n\nFlags:\n", formatNames())
 		fs.PrintDefaults()
 	}
-	var inputs, registries, me, launchers, signers, hashFiles multi
+	var inputs, registries, me, launchers, signers, hashFiles, from, push multi
 	var pub, revs repeated
-	fs.Var(&inputs, "input", "telemetry to read, as <format>:<file> ('-' reads stdin) (repeatable, required)")
+	fs.Var(&inputs, "input", "telemetry to read, as <format>:<file> ('-' reads stdin) (repeatable)")
+	fs.Var(&from, "from", "pull telemetry from this source of the connector configuration (repeatable)")
+	fs.Var(&push, "push", "push the verdicts to this target of the connector configuration (repeatable)")
 	fs.Var(&registries, "registry", "also read this registry or trust bundle (URL, directory or .jws), verified like 'pull' but not cached (repeatable)")
 	fs.Var(&me, "me", "count tags of this key as mine: a fingerprint or short key id (repeatable; default: the owner keys in your store)")
 	fs.Var(&launchers, "launcher", "accept this agent-tag build as a genuine launcher: a file or sha256:<hex> (repeatable)")
@@ -77,11 +106,19 @@ func (a *App) reconcile(args []string) int {
 	device := fs.String("device", "", "device name for events that name none (osqueryi output)")
 	out := fs.String("out", "", "write "+outJSON+", "+outCSV+" and "+outMD+" into this directory")
 	format := fs.String("format", "md", "what to print on stdout without --out: md, json or csv")
+	conns := fs.String("connectors", "", "connector configuration file (default: connectors.json in the state directory)")
+	stateDir := fs.String("state", "", "where --from keeps checkpoints and pulled events (default: connector-state in the state directory)")
+	lookback := fs.String("lookback", "24h", "with --from: how much telemetry history the verdicts cover (e.g. 24h, 7d)")
+	overlap := fs.String("overlap", "15m", "with --from: pull again this far before the last checkpoint, for records that arrive late")
+	interval := fs.String("interval", "", "with --from: run again every interval (e.g. 1h) until stopped; without it, run once")
+	since := fs.String("since", "", "with --from: pull exactly the window from this time (RFC 3339), without checkpoints")
+	until := fs.String("until", "", "with --since: the end of the window (RFC 3339; default: now)")
 	pos, code, ok := parse(fs, args)
 	if !ok {
 		return code
 	}
-	if len(pos) != 0 || len(inputs) == 0 {
+	connectorMode := len(from) > 0 || len(push) > 0
+	if len(pos) != 0 || (len(inputs) == 0 && len(from) == 0) {
 		fs.Usage()
 		return exitUsage
 	}
@@ -89,11 +126,18 @@ func (a *App) reconcile(args []string) int {
 		a.errorf("--format must be md, json or csv")
 		return exitUsage
 	}
-	type input struct {
-		format, file string
-		read         telemetry.Reader
+	if *conns != "" && !connectorMode {
+		a.errorf("--connectors needs --from or --push")
+		return exitUsage
 	}
-	var ins []input
+	pullFlagSet := *stateDir != "" || *interval != "" || *since != "" || *until != "" || flagSet(fs, "lookback") || flagSet(fs, "overlap")
+	if pullFlagSet && len(from) == 0 {
+		a.errorf("--state, --lookback, --overlap, --interval, --since and --until need --from")
+		return exitUsage
+	}
+	job := &reconcileJob{a: a, pub: pub, revs: revs, registries: registries, signers: signers,
+		launchSHA256: map[string]bool{}, launchSHA1: map[string]bool{}, aliases: map[string]string{},
+		device: *device, out: *out, format: *format}
 	stdin := 0
 	for _, in := range inputs {
 		f, file, ok := strings.Cut(in, ":")
@@ -105,16 +149,54 @@ func (a *App) reconcile(args []string) int {
 		if file == "-" {
 			stdin++
 		}
-		ins = append(ins, input{f, file, read})
+		job.ins = append(job.ins, input{f, file, read})
 	}
 	if stdin > 1 {
 		a.errorf("only one --input can read stdin")
 		return exitUsage
 	}
-	cat := catalog.Default()
+	if stdin > 0 && *interval != "" {
+		a.errorf("--interval cannot read an --input from stdin")
+		return exitUsage
+	}
+	for _, l := range launchers {
+		if h, ok := strings.CutPrefix(l, "sha256:"); ok {
+			h = strings.ToLower(h)
+			if !isHex(h, 64) {
+				a.errorf("--launcher %s: want sha256:<64 hex>", l)
+				return exitUsage
+			}
+			job.launchSHA256[h] = true
+			continue
+		}
+		h256, h1, err := fileHashes(l)
+		if err != nil {
+			a.errorf("--launcher: %v", err)
+			return exitUsage
+		}
+		job.launchSHA256[h256], job.launchSHA1[h1] = true, true
+		job.aliases[h1] = h256
+	}
+	for _, f := range hashFiles {
+		h256, h1, err := fileHashes(f)
+		if err != nil {
+			a.errorf("--hash-file: %v", err)
+			return exitUsage
+		}
+		job.aliases[h1] = h256
+	}
+	for _, k := range me {
+		k = strings.ToLower(k)
+		if !isHex(k, 12) && !isHex(k, 32) {
+			a.errorf("--me %s: want a key fingerprint (32 hex) or short key id (12 hex)", k)
+			return exitUsage
+		}
+		job.me = append(job.me, k)
+	}
+	job.cat = catalog.Default()
 	if *catalogFile != "" {
 		var err error
-		if cat, err = catalog.Load(*catalogFile); err != nil {
+		if job.cat, err = catalog.Load(*catalogFile); err != nil {
 			a.errorf("%v", err)
 			return exitInvalid
 		}
@@ -123,114 +205,189 @@ func (a *App) reconcile(args []string) int {
 	if !ok {
 		return exitInvalid
 	}
+	job.s = s
+	if connectorMode {
+		opts := connectorOptions{from: from, push: push, file: *conns, state: *stateDir}
+		var err error
+		if opts.lookback, err = parseTTL(*lookback); err != nil {
+			a.errorf("--lookback: %v", err)
+			return exitUsage
+		}
+		if opts.overlap, err = parseTTL(*overlap); err != nil {
+			a.errorf("--overlap: %v", err)
+			return exitUsage
+		}
+		if *interval != "" {
+			if opts.interval, err = parseTTL(*interval); err != nil {
+				a.errorf("--interval: %v", err)
+				return exitUsage
+			}
+		}
+		if *until != "" && *since == "" {
+			a.errorf("--until needs --since")
+			return exitUsage
+		}
+		if *since != "" {
+			if opts.interval > 0 {
+				a.errorf("--since pulls one fixed window; it cannot be combined with --interval")
+				return exitUsage
+			}
+			if opts.since, err = parseInstant(*since); err != nil {
+				a.errorf("--since: %v", err)
+				return exitUsage
+			}
+			opts.until = time.Now().UTC()
+			if *until != "" {
+				if opts.until, err = parseInstant(*until); err != nil {
+					a.errorf("--until: %v", err)
+					return exitUsage
+				}
+			}
+			if !opts.since.Before(opts.until) {
+				a.errorf("--since must be before --until")
+				return exitUsage
+			}
+		}
+		return a.reconcileConnectors(job, opts)
+	}
+
 	now := time.Now()
-	cfg, notes, err := a.reconcileConfig(s, pub, revs, registries, now)
+	cfg, err := job.config(now)
 	if err != nil {
 		a.errorf("%v", err)
 		return exitInvalid
 	}
-	cfg.Catalog, cfg.Now = cat, now
-	aliases := map[string]string{}
-	for _, l := range launchers {
-		if h, ok := strings.CutPrefix(l, "sha256:"); ok {
-			h = strings.ToLower(h)
-			if !isHex(h, 64) {
-				a.errorf("--launcher %s: want sha256:<64 hex>", l)
-				return exitUsage
-			}
-			cfg.Launchers.SHA256[h] = true
-			continue
-		}
-		h256, h1, err := fileHashes(l)
-		if err != nil {
-			a.errorf("--launcher: %v", err)
-			return exitUsage
-		}
-		cfg.Launchers.SHA256[h256], cfg.Launchers.SHA1[h1] = true, true
-		aliases[h1] = h256
-	}
-	for _, f := range hashFiles {
-		h256, h1, err := fileHashes(f)
-		if err != nil {
-			a.errorf("--hash-file: %v", err)
-			return exitUsage
-		}
-		aliases[h1] = h256
-	}
-	cfg.HashAliases = aliases
-	cfg.Launchers.Signers = signers
-	if len(me) > 0 {
-		cfg.Me = nil
-		for _, k := range me {
-			k = strings.ToLower(k)
-			if !isHex(k, 12) && !isHex(k, 32) {
-				a.errorf("--me %s: want a key fingerprint (32 hex) or short key id (12 hex)", k)
-				return exitUsage
-			}
-			cfg.Me = append(cfg.Me, k)
-		}
-	}
-	for _, n := range notes {
-		a.errorf("note: %s", n)
-	}
-	if len(cfg.Launchers.SHA256) == 0 && len(cfg.Launchers.SHA1) == 0 && len(cfg.Launchers.ByKey) == 0 && len(signers) == 0 {
-		a.errorf("note: no genuine agent-tag launcher builds are known, so no launch can be verified; pass --launcher <agent-tag binary>, or publish your registry with --launcher")
-	}
-
-	r := reconcile.New(cfg)
-	for _, in := range ins {
-		var rd io.Reader = a.Stdin
-		name := "stdin"
-		if in.file != "-" {
-			f, err := os.Open(in.file)
-			if err != nil {
-				a.errorf("%v", err)
-				return exitInvalid
-			}
-			defer f.Close()
-			rd, name = f, filepath.Base(in.file)
-		}
-		if err := in.read(rd, r.AddInput(in.format, name, *device)); err != nil {
-			a.errorf("%s %s: %v", in.format, in.file, err)
-			return exitInvalid
-		}
-	}
-	rep := r.Finish()
-	if *out == "" {
-		var err error
-		switch *format {
-		case "json":
-			err = rep.WriteJSON(a.Stdout)
-		case "csv":
-			err = rep.WriteCSV(a.Stdout)
-		default:
-			err = rep.WriteMarkdown(a.Stdout)
-		}
-		if err != nil {
-			a.errorf("%v", err)
-			return exitInvalid
-		}
-		return exitOK
-	}
-	if err := os.MkdirAll(*out, 0o755); err != nil {
+	rep, err := job.reconcile(cfg, nil)
+	if err != nil {
 		a.errorf("%v", err)
 		return exitInvalid
+	}
+	if err := job.write(rep, false); err != nil {
+		a.errorf("%v", err)
+		return exitInvalid
+	}
+	return exitOK
+}
+
+// flagSet reports whether a flag was given on the command line.
+func flagSet(fs *flag.FlagSet, name string) bool {
+	set := false
+	fs.Visit(func(f *flag.Flag) { set = set || f.Name == name })
+	return set
+}
+
+// parseInstant reads an RFC 3339 time.
+func parseInstant(s string) (time.Time, error) {
+	t, err := time.Parse(time.RFC3339Nano, strings.TrimSpace(s))
+	if err != nil {
+		return time.Time{}, fmt.Errorf("want an RFC 3339 time such as 2026-12-01T00:00:00Z")
+	}
+	return t.UTC(), nil
+}
+
+// config builds what claims are verified against, for a run at now. It
+// reads the store, the registries and the revocation lists again on every
+// call, so a long --interval run follows revocations.
+func (j *reconcileJob) config(now time.Time) (reconcile.Config, error) {
+	a := j.a
+	cfg, notes, err := a.reconcileConfig(j.s, j.pub, j.revs, j.registries, now)
+	if err != nil {
+		return cfg, err
+	}
+	cfg.Catalog, cfg.Now = j.cat, now
+	for h := range j.launchSHA256 {
+		cfg.Launchers.SHA256[h] = true
+	}
+	for h := range j.launchSHA1 {
+		cfg.Launchers.SHA1[h] = true
+	}
+	cfg.HashAliases = j.aliases
+	cfg.Launchers.Signers = j.signers
+	if len(j.me) > 0 {
+		cfg.Me = append([]string(nil), j.me...)
+	}
+	if !j.notesShown {
+		for _, n := range notes {
+			a.errorf("note: %s", n)
+		}
+		if len(cfg.Launchers.SHA256) == 0 && len(cfg.Launchers.SHA1) == 0 && len(cfg.Launchers.ByKey) == 0 && len(j.signers) == 0 {
+			a.errorf("note: no genuine agent-tag launcher builds are known, so no launch can be verified; pass --launcher <agent-tag binary>, or publish your registry with --launcher")
+		}
+		j.notesShown = true
+	}
+	return cfg, nil
+}
+
+// reconcile reads the --input files, and what more adds, into a new
+// reconciler.
+func (j *reconcileJob) reconcile(cfg reconcile.Config, more func(r *reconcile.Reconciler) error) (*reconcile.Report, error) {
+	r := reconcile.New(cfg)
+	for _, in := range j.ins {
+		if err := j.readInput(r, in); err != nil {
+			return nil, err
+		}
+	}
+	if more != nil {
+		if err := more(r); err != nil {
+			return nil, err
+		}
+	}
+	return r.Finish(), nil
+}
+
+func (j *reconcileJob) readInput(r *reconcile.Reconciler, in input) error {
+	var rd io.Reader = j.a.Stdin
+	name := "stdin"
+	if in.file != "-" {
+		f, err := os.Open(in.file)
+		if err != nil {
+			return err
+		}
+		defer f.Close()
+		rd, name = f, filepath.Base(in.file)
+	}
+	if err := in.read(rd, r.AddInput(in.format, name, j.device)); err != nil {
+		return fmt.Errorf("%s %s: %v", in.format, in.file, err)
+	}
+	return nil
+}
+
+// write prints the report on stdout, or writes the three files into --out
+// and prints the counts. brief prints only the counts on stdout (every run
+// of --interval).
+func (j *reconcileJob) write(rep *reconcile.Report, brief bool) error {
+	a := j.a
+	c := rep.Counts
+	counts := fmt.Sprintf("%d agents: %d verified (%d mine), %d other owner, %d claim invalid, %d untagged",
+		c.Agents, c.Verified, c.Mine, c.OtherOwner, c.ClaimInvalid, c.Untagged)
+	if j.out == "" {
+		if brief {
+			fmt.Fprintln(a.Stdout, counts)
+			return nil
+		}
+		switch j.format {
+		case "json":
+			return rep.WriteJSON(a.Stdout)
+		case "csv":
+			return rep.WriteCSV(a.Stdout)
+		}
+		return rep.WriteMarkdown(a.Stdout)
+	}
+	if err := os.MkdirAll(j.out, 0o755); err != nil {
+		return err
 	}
 	writers := []struct {
 		name  string
 		write func(io.Writer) error
 	}{{outJSON, rep.WriteJSON}, {outCSV, rep.WriteCSV}, {outMD, rep.WriteMarkdown}}
 	for _, w := range writers {
-		if err := writeOutput(filepath.Join(*out, w.name), w.write); err != nil {
-			a.errorf("%v", err)
-			return exitInvalid
+		if err := writeOutput(filepath.Join(j.out, w.name), w.write); err != nil {
+			return err
 		}
 	}
-	c := rep.Counts
-	fmt.Fprintf(a.Stdout, "%d agents: %d verified (%d mine), %d other owner, %d claim invalid, %d untagged\n",
-		c.Agents, c.Verified, c.Mine, c.OtherOwner, c.ClaimInvalid, c.Untagged)
-	fmt.Fprintf(a.Stdout, "wrote %s, %s and %s in %s\n", outJSON, outCSV, outMD, *out)
-	return exitOK
+	fmt.Fprintln(a.Stdout, counts)
+	fmt.Fprintf(a.Stdout, "wrote %s, %s and %s in %s\n", outJSON, outCSV, outMD, j.out)
+	return nil
 }
 
 func writeOutput(path string, write func(io.Writer) error) error {
