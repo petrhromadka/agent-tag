@@ -36,16 +36,17 @@ func TestMain(m *testing.M) {
 }
 
 type snapshot struct {
+	PID    int               `json:"pid"`
 	Env    map[string]string `json:"env"`
 	Marker string            `json:"marker"`
 	Args   []string          `json:"args"`
 }
 
-// helperAgent writes a snapshot of its environment (the AGENT_TAG_*
-// variables and OTEL_RESOURCE_ATTRIBUTES) and marker file to $E2E_OUT, waits
-// for $E2E_STOP to exist, then exits with $E2E_EXIT.
+// helperAgent writes a snapshot of its process id, its environment (the
+// AGENT_TAG_* variables and OTEL_RESOURCE_ATTRIBUTES) and marker file to
+// $E2E_OUT, waits for $E2E_STOP to exist, then exits with $E2E_EXIT.
 func helperAgent() int {
-	snap := snapshot{Env: map[string]string{}, Args: os.Args[1:]}
+	snap := snapshot{PID: os.Getpid(), Env: map[string]string{}, Args: os.Args[1:]}
 	for _, kv := range os.Environ() {
 		if k, v, ok := strings.Cut(kv, "="); ok && (strings.HasPrefix(k, "AGENT_TAG_") || k == "OTEL_RESOURCE_ATTRIBUTES") {
 			snap.Env[k] = v
@@ -56,7 +57,11 @@ func helperAgent() int {
 	}
 	data, _ := json.Marshal(snap)
 	if out := os.Getenv("E2E_OUT"); out != "" {
-		_ = os.WriteFile(out, data, 0o644)
+		// Write and rename, so that a test that waits for the file never
+		// reads it half written.
+		if os.WriteFile(out+".tmp", data, 0o644) == nil {
+			_ = os.Rename(out+".tmp", out)
+		}
 	}
 	if stop := os.Getenv("E2E_STOP"); stop != "" {
 		deadline := time.Now().Add(30 * time.Second)
@@ -213,6 +218,7 @@ type launchRecord struct {
 	AgentPID      int    `json:"agent_pid"`
 	AgentStart    string `json:"agent_start"`
 	SessionID     string `json:"session_id"`
+	Verdict       string `json:"verdict"`
 }
 
 // launchLog reads the launch log that sits next to the marker directory.

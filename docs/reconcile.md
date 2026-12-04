@@ -177,8 +177,8 @@ yet.**
 | `falcon` | CrowdStrike Falcon `ProcessRollup2` / `SyntheticProcessRollup2` | See below |
 | `osquery` | osquery `process_events` (Linux) and `es_process_events` (macOS) | See below |
 | `elastic` | Elastic Common Schema process events (Elastic Defend and others) | See below |
-| `launchlog` | agent-tag's `launches.jsonl` (spec section 7.5) | Self-reported; see above |
-| `events` | The normalized event format, one JSON object per line | [Schema](schema/process-event.schema.json). Write your own converter for any other product. |
+| `launchlog` | agent-tag's `launches.jsonl` (spec section 7.5) | Self-reported; see above. The `agent-start`, `agent-change` and `agent-stop` records of `agent-tag watch` are skipped. |
+| `events` | The normalized event format, one JSON object per line | [Schema](schema/process-event.schema.json). Write your own converter for any other product. `agent-tag scan --events <file>` writes a machine's process table in this format ([scan.md](scan.md#a-snapshot-for-reconcile)). |
 
 ### Microsoft Defender XDR (`defender`)
 

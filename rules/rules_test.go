@@ -1,13 +1,18 @@
-// Package rules only holds a consistency test: every agent in the agent
+// Package rules only holds consistency tests: every agent in the agent
 // catalog (catalog/agents.json) must appear in each detection rule, so the
-// three formats never drift apart from the catalog or from each other.
+// formats never drift apart from the catalog or from each other, and the
+// Wazuh samples must stay launch log records of the current format.
 package rules
 
 import (
+	"bytes"
 	"encoding/json"
+	"encoding/xml"
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/petrhromadka/agent-tag/internal/launchlog"
 )
 
 type agentList struct {
@@ -41,6 +46,15 @@ func TestRulesListEveryAgent(t *testing.T) {
 	export := read(t, "kql/reconcile-export.kql")
 	sigma := read(t, "sigma/untagged-ai-agent.yml")
 	falcon := read(t, "crowdstrike/untagged-agent.txt")
+	var pack struct {
+		Queries map[string]struct {
+			Query string `json:"query"`
+		} `json:"queries"`
+	}
+	if err := json.Unmarshal([]byte(read(t, "osquery/agent-tag.conf")), &pack); err != nil {
+		t.Fatalf("osquery/agent-tag.conf: %v", err)
+	}
+	osq := pack.Queries["agent_tag_agents"].Query
 
 	check := func(file, text, want, agent string) {
 		if !strings.Contains(text, want) {
@@ -58,12 +72,15 @@ func TestRulesListEveryAgent(t *testing.T) {
 				sep = `\`
 			}
 			check("sigma/untagged-ai-agent.yml", sigma, "'"+sep+base+"'", a.Name)
+			check("osquery/agent-tag.conf agent_tag_agents", osq, "'"+name+"'", a.Name)
 		}
 		for _, m := range a.CmdlineMarkers {
 			check("kql/untagged-agent.kql", kql, `"`+m+`"`, a.Name)
 			check("kql/reconcile-export.kql", export, `"`+m+`"`, a.Name)
 			check("crowdstrike/untagged-agent.txt", falcon, "*"+m+"*", a.Name)
 			check("sigma/untagged-ai-agent.yml", sigma, "'"+m+"'", a.Name)
+			// In the osquery LIKE patterns _ stands for / and \.
+			check("osquery/agent-tag.conf agent_tag_agents", osq, "'%"+strings.ReplaceAll(m, "/", "_")+"%'", a.Name)
 		}
 	}
 	for _, l := range list.Launchers {
@@ -78,11 +95,62 @@ func TestRulesAreHonest(t *testing.T) {
 		"kql/untagged-agent.kql", "kql/foreign-tag.kql", "kql/inventory.kql", "kql/reconcile-export.kql",
 		"sigma/untagged-ai-agent.yml", "sigma/foreign-agent-tag.yml", "sigma/agent-tag-inventory.yml", "sigma/agent-tag-marker.yml",
 		"crowdstrike/untagged-agent.txt", "crowdstrike/foreign-tag.txt", "crowdstrike/inventory.txt", "crowdstrike/reconcile-export.txt",
+		"wazuh/agent-tag_rules.xml",
 	}
 	for _, f := range files {
 		text := read(t, f)
 		if !strings.Contains(strings.ToLower(text), "not tested") {
 			t.Errorf("%s does not state that it is untested against a live tenant", f)
+		}
+	}
+}
+
+// The Wazuh rules file is well-formed XML with unique rule ids, and every
+// sample line that scripts/validate-wazuh.sh feeds to wazuh-logtest is a
+// launch log record of the current format whose expected rule exists with
+// the expected level.
+func TestWazuhSamples(t *testing.T) {
+	var group struct {
+		Rules []struct {
+			ID    string `xml:"id,attr"`
+			Level string `xml:"level,attr"`
+		} `xml:"rule"`
+	}
+	if err := xml.Unmarshal([]byte(read(t, "wazuh/agent-tag_rules.xml")), &group); err != nil {
+		t.Fatalf("wazuh/agent-tag_rules.xml: %v", err)
+	}
+	levels := map[string]string{}
+	for _, r := range group.Rules {
+		if _, dup := levels[r.ID]; dup {
+			t.Errorf("rule %s is defined twice", r.ID)
+		}
+		levels[r.ID] = r.Level
+	}
+	fired := map[string]bool{}
+	for i, line := range strings.Split(read(t, "wazuh/testdata/logtest.txt"), "\n") {
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		want, record, ok := strings.Cut(line, " ")
+		id, level, ok2 := strings.Cut(want, ":")
+		if !ok || !ok2 {
+			t.Errorf("line %d: want <rule id>:<level> <launch log line>", i+1)
+			continue
+		}
+		if levels[id] != level {
+			t.Errorf("line %d: rule %s has level %q in the rules file, the sample expects %s", i+1, id, levels[id], level)
+		}
+		fired[id] = true
+		dec := json.NewDecoder(bytes.NewReader([]byte(record)))
+		dec.DisallowUnknownFields()
+		var rec launchlog.Record
+		if err := dec.Decode(&rec); err != nil || rec.V != launchlog.Version {
+			t.Errorf("line %d: not a launch log record of version %d: %v", i+1, launchlog.Version, err)
+		}
+	}
+	for id, level := range levels {
+		if level != "0" && !fired[id] {
+			t.Errorf("rule %s has no sample line", id)
 		}
 	}
 }

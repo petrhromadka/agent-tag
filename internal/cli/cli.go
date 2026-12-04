@@ -45,7 +45,9 @@ Commands:
   wrap      the same for an agent product's process wrapper setting
   attach    bind a tag to a running agent, from the agent's own hook
   integrate print the hook and wrapper configuration for an agent
-  list      show running tagged agents, or known tags with --tags
+  list      show running tagged agents, known tags with --tags, revoked ids with --revoked
+  scan      verify the agents running on this machine, from its process table
+  watch     scan every interval and log agents that appear, change or stop
   trust     trust another owner's public key, or an org key with --org
   publish   write your public key, tags and revocations as a registry
   pull      fetch and verify registries and trust bundles
@@ -83,6 +85,10 @@ func (a *App) Run(args []string) int {
 		return a.integrate(rest)
 	case "list":
 		return a.list(rest)
+	case "scan":
+		return a.scan(rest)
+	case "watch":
+		return a.watch(rest)
 	case "trust":
 		return a.trust(rest)
 	case "publish":

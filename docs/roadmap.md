@@ -32,8 +32,8 @@ Linux, macOS and Windows.
 | v3 | Tag format 2: bound policy tags, machine policy, 128-bit key ids, JWS form (done) | Stolen tags usable with any binary, account or trust store; 48-bit key id collisions |
 | v4 | Registry and revocation distribution (done) | Revocations that never reach other machines; trust spread by copying key files |
 | v5 | Reconciler: verification where EDR cannot do it (done) | EDR showing unverified claims; forged launchers; replayed tags |
-| v6 | Attach mode, IDE wrapper, OpenTelemetry (this change) | Agents not started through `run` (IDE extensions, managed agents) |
-| v7 | Local tracker plus osquery and Wazuh content | People and machines without an EDR |
+| v6 | Attach mode, IDE wrapper, OpenTelemetry (done) | Agents not started through `run` (IDE extensions, managed agents) |
+| v7 | Local tracker plus osquery and Wazuh content (this change) | People and machines without an EDR |
 | v8 | Detection content v2 and real-telemetry CI | Rules that trust key-id substrings; rules never run on real telemetry; unknown custom agents |
 | v9 | Connectors: pull telemetry, push verdicts | Verification that stays offline instead of reaching the EDR |
 | v10 | Gateway with per-launch request signatures (RFC 9421) | Replayable header; no enforcement point; agents the endpoint never sees |
@@ -150,8 +150,42 @@ Linux, macOS and Windows.
 
 ### v7: Local tracker
 
-- `agent-tag scan` and `watch` verify running agents from the operating system's own process
-  table, without an EDR. An osquery pack and Wazuh rules ship alongside.
+- `agent-tag scan` verifies the running agents from the operating system's own process table,
+  without an EDR: `/proc` on Linux, `sysctl` and `codesign` on macOS, Toolhelp32,
+  `QueryFullProcessImageName`, `GetProcessTimes` and WinVerifyTrust on Windows. It hashes the
+  images of the agents and launchers, runs the snapshot through the v5 reconciler with this
+  machine's trust (keys or machine policy, pulled registries, revocation lists, its own build as
+  a genuine launcher), and prints mine, other owner, claim invalid and untagged agents with the
+  processes they started, or reconcile's JSON with `--json`. `--events` writes the snapshot as
+  normalized events for `reconcile --input events:`.
+- `agent-tag watch` scans every interval and appends `agent-start`, `agent-change` and
+  `agent-stop` records with the verdicts to the launch log, one writer per log, without repeats
+  across restarts.
+- `agent-tag list --revoked [--cdb]` lists the revoked tag ids this machine knows, as a Wazuh CDB
+  list with `--cdb`.
+- Content: the osquery pack `rules/osquery/agent-tag.conf` (catalog agents with parent,
+  grandparent, hash and claimed tag; launchers; `process_envs` for `AGENT_TAG_ID` on Linux and
+  macOS; the marker directories), and the Wazuh rules `rules/wazuh/agent-tag_rules.xml` for the
+  launch log, with a rule for tag ids in the CDB list of revoked tags.
+- CI on Linux, macOS and Windows runs four stub agents at once (genuine `run`, the lab's fake
+  launcher, a stolen tag launching the wrong binary, an untagged `claude`) and checks the four
+  verdicts of `scan --json`; on Linux and macOS it installs osquery 5.24.1 and runs every pack
+  query with `osqueryi --json`; on Linux it runs `wazuh-logtest` in a `wazuh-manager` 4.14.11
+  container on sample launch log lines and a real refused launch of a revoked tag.
+- Deviations from the first plan:
+  - No Wazuh decoder of its own: Wazuh's built-in JSON decoder decodes the launch log lines, and a
+    custom decoder could not take precedence over it. The rules match on its fields
+    (`decoded_as json`).
+  - The stolen-tag case runs through an older genuine build that did not enforce bindings (a stub
+    vouched for with `--launcher`), because today's launcher refuses the wrong binary before it
+    starts it.
+  - Scan cannot verify attached agents: the attach process is gone by the time of any snapshot,
+    and the launch log that names it is self-reported. They are `claim-invalid`
+    (`launcher-not-genuine`) with a detail that says so; reconcile with an EDR verifies them.
+  - The osquery Windows marker query has not run in CI (osquery is installed on Linux and macOS
+    only). The environment query is asserted on Linux only, as the acceptance criterion asks;
+    whether osquery reads another process's environment on macOS without root is not
+    established. Nothing ran on a live osquery fleet or Wazuh deployment.
 
 ### v8: Detection content v2
 

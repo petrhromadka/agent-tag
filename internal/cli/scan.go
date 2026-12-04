@@ -1,0 +1,646 @@
+package cli
+
+import (
+	"bufio"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"runtime"
+	"sort"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/petrhromadka/agent-tag/catalog"
+	"github.com/petrhromadka/agent-tag/internal/launchlog"
+	"github.com/petrhromadka/agent-tag/internal/marker"
+	"github.com/petrhromadka/agent-tag/internal/proc"
+	"github.com/petrhromadka/agent-tag/internal/reconcile"
+	"github.com/petrhromadka/agent-tag/internal/safefile"
+	"github.com/petrhromadka/agent-tag/internal/scan"
+	"github.com/petrhromadka/agent-tag/internal/store"
+	"github.com/petrhromadka/agent-tag/internal/telemetry"
+)
+
+// tracker verifies the agents that run on this machine: a snapshot of the
+// process table and the launch log records of the processes in it, through
+// the reconciler, against this machine's trusted keys, pulled registries
+// and revocation lists. This agent-tag binary is a genuine launcher, as for
+// 'list', besides the builds the machine policy and the owners' registries
+// vouch for and those given with --launcher.
+type tracker struct {
+	a        *App
+	store    *store.Store
+	cat      *catalog.Catalog
+	me       []string
+	builds   map[string]bool // --launcher
+	self     string          // SHA-256 of this binary, "" when unreadable
+	selfNote string
+	device   string
+	files    *scan.Files
+	log      *scan.LaunchLog
+}
+
+// trackerFlags are the flags scan and watch share.
+type trackerFlags struct {
+	home      *string
+	me        multi
+	launchers multi
+	catalog   *string
+}
+
+func addTrackerFlags(fs *flag.FlagSet, home *string) *trackerFlags {
+	f := &trackerFlags{home: home}
+	fs.Var(&f.me, "me", "count tags of this key as mine: a fingerprint or short key id (repeatable; default: the owner keys in your store)")
+	fs.Var(&f.launchers, "launcher", "also accept this agent-tag build as a genuine launcher: a file or sha256:<hex> (repeatable)")
+	f.catalog = fs.String("catalog", "", "agent catalog file (default: the built-in catalog, catalog/agents.json)")
+	return f
+}
+
+// newTracker checks the flags and opens what a scan needs. It returns
+// ok=false with an exit code after reporting the problem.
+func (a *App) newTracker(f *trackerFlags) (*tracker, int, bool) {
+	t := &tracker{a: a, cat: catalog.Default(), builds: map[string]bool{}, files: &scan.Files{Signatures: runtime.GOOS != "linux"}}
+	if *f.catalog != "" {
+		var err error
+		if t.cat, err = catalog.Load(*f.catalog); err != nil {
+			a.errorf("%v", err)
+			return nil, exitInvalid, false
+		}
+	}
+	for _, k := range f.me {
+		k = strings.ToLower(k)
+		if !isHex(k, 12) && !isHex(k, 32) {
+			a.errorf("--me %s: want a key fingerprint (32 hex) or short key id (12 hex)", k)
+			return nil, exitUsage, false
+		}
+		t.me = append(t.me, k)
+	}
+	for _, l := range f.launchers {
+		if h, ok := strings.CutPrefix(l, "sha256:"); ok {
+			h = strings.ToLower(h)
+			if !isHex(h, 64) {
+				a.errorf("--launcher %s: want sha256:<64 hex>", l)
+				return nil, exitUsage, false
+			}
+			t.builds[h] = true
+			continue
+		}
+		h, err := proc.FileSHA256(l)
+		if err != nil {
+			a.errorf("--launcher: %v", err)
+			return nil, exitUsage, false
+		}
+		t.builds[h] = true
+	}
+	var err error
+	if t.self, err = proc.ExeSHA256(os.Getpid()); err != nil {
+		t.selfNote = fmt.Sprintf("cannot hash this agent-tag binary (%v): launches of this build count as genuine only through --launcher, the machine policy or a registry", err)
+	}
+	if t.device, err = os.Hostname(); err != nil {
+		a.errorf("cannot read the host name: %v", err)
+		return nil, exitInvalid, false
+	}
+	var ok bool
+	if t.store, ok = a.open(*f.home); !ok {
+		return nil, exitInvalid, false
+	}
+	dir, err := marker.Dir()
+	if err != nil {
+		a.errorf("%v", err)
+		return nil, exitInvalid, false
+	}
+	t.log = &scan.LaunchLog{Path: launchlog.Path(dir)}
+	return t, exitOK, true
+}
+
+// scanResult is one verification of the running agents.
+type scanResult struct {
+	rep    *reconcile.Report
+	snap   *scan.Snapshot
+	events []telemetry.ProcessEvent // the snapshot's, without the launch log's
+	notes  []string
+	// recs are the launch log records read since the previous scan (all of
+	// them on the first).
+	recs []launchlog.Record
+}
+
+func (t *tracker) scan(now time.Time) (*scanResult, error) {
+	// The launch log first: a record read before the snapshot names
+	// processes that started before it.
+	recs, err := t.log.Update()
+	if err != nil {
+		return nil, fmt.Errorf("launch log %s: %w", t.log.Path, err)
+	}
+	snap, err := scan.Take(t.device)
+	if err != nil {
+		return nil, err
+	}
+	logEvents, named := t.log.Live(snap)
+	events := snap.Events(t.files, t.cat, named)
+
+	cfg, notes, err := t.a.reconcileConfig(t.store, nil, nil, nil, now)
+	if err != nil {
+		return nil, err
+	}
+	cfg.Catalog, cfg.Now = t.cat, now
+	if t.self != "" {
+		cfg.Launchers.SHA256[t.self] = true
+	} else {
+		notes = append(notes, t.selfNote)
+	}
+	for h := range t.builds {
+		cfg.Launchers.SHA256[h] = true
+	}
+	if len(t.me) > 0 {
+		cfg.Me = t.me
+	}
+	r := reconcile.New(cfg)
+	add := r.AddInput(scan.Source, "process table of "+t.device, t.device)
+	for _, e := range events {
+		_ = add(e)
+	}
+	if len(logEvents) > 0 {
+		add := r.AddInput("launchlog", t.log.Path, t.device)
+		for _, e := range logEvents {
+			_ = add(e)
+		}
+	}
+	for _, p := range t.log.Problems {
+		r.Problem("%s", p)
+	}
+	if snap.Unreadable > 0 {
+		r.Problem("scan: %d processes could not be read (protected processes, or other accounts' processes without administrator rights) and are not in the scan", snap.Unreadable)
+	}
+	if n := len(snap.Unhashed); n > 0 {
+		r.Problem("scan: the executable image of %d agent or launcher processes (pids %s) could not be read, so they cannot be verified: they run as another account; scan as root or administrator to verify them", n, pidList(snap.Unhashed))
+	}
+	return &scanResult{rep: r.Finish(), snap: snap, events: events, notes: notes, recs: recs}, nil
+}
+
+func pidList(pids []int) string {
+	parts := make([]string, 0, len(pids))
+	for i, p := range pids {
+		if i == 10 {
+			parts = append(parts, "...")
+			break
+		}
+		parts = append(parts, fmt.Sprint(p))
+	}
+	return strings.Join(parts, ", ")
+}
+
+func (a *App) scan(args []string) int {
+	fs, home := a.flags("scan")
+	fs.Usage = func() {
+		fmt.Fprint(a.Stderr, "Usage: agent-tag scan [--json] [flags]\n\n"+
+			"Verifies the agents that run on this machine now, from the operating system's process table,\n"+
+			"without an EDR: which run under a valid tag of yours or of another trusted owner, which claim a\n"+
+			"tag they have no right to, and which known agents run untagged, each with the processes it\n"+
+			"started. Run it as root or administrator to see other accounts' agents.\n\nFlags:\n")
+		fs.PrintDefaults()
+	}
+	asJSON := fs.Bool("json", false, "print the full report as JSON (the format of reconcile.json)")
+	eventsOut := fs.String("events", "", "also write the process snapshot as normalized events to this file, for 'reconcile --input events:<file>' (it holds every process's command line)")
+	tf := addTrackerFlags(fs, home)
+	pos, code, ok := parse(fs, args)
+	if !ok {
+		return code
+	}
+	if len(pos) != 0 {
+		fs.Usage()
+		return exitUsage
+	}
+	t, code, ok := a.newTracker(tf)
+	if !ok {
+		return code
+	}
+	res, err := t.scan(time.Now())
+	if err != nil {
+		a.errorf("%v", err)
+		return exitInvalid
+	}
+	for _, n := range res.notes {
+		a.errorf("note: %s", n)
+	}
+	if *eventsOut != "" {
+		if err := writeEvents(*eventsOut, res.events); err != nil {
+			a.errorf("%v", err)
+			return exitInvalid
+		}
+	}
+	if *asJSON {
+		if err := res.rep.WriteJSON(a.Stdout); err != nil {
+			a.errorf("%v", err)
+			return exitInvalid
+		}
+		return exitOK
+	}
+	writeScanText(a.Stdout, res, t.device)
+	for _, p := range res.rep.Problems {
+		a.errorf("note: %s", p)
+	}
+	return exitOK
+}
+
+// writeEvents writes normalized events, one JSON object per line, readable
+// only by the owner: they hold command lines.
+func writeEvents(path string, events []telemetry.ProcessEvent) error {
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
+	if err != nil {
+		return err
+	}
+	w := bufio.NewWriter(f)
+	for _, e := range events {
+		line, err := json.Marshal(e)
+		if err != nil {
+			f.Close()
+			return err
+		}
+		w.Write(line)
+		w.WriteByte('\n')
+	}
+	if err := w.Flush(); err != nil {
+		f.Close()
+		return err
+	}
+	return f.Close()
+}
+
+// scanSections are the verdict groups scan prints, in order.
+var scanSections = []struct {
+	title string
+	match func(*reconcile.Row) bool
+}{
+	{"Mine", func(r *reconcile.Row) bool { return r.Verdict == reconcile.Verified && r.Mine }},
+	{"Verified", func(r *reconcile.Row) bool { return r.Verdict == reconcile.Verified && !r.Mine }},
+	{"Other owner", func(r *reconcile.Row) bool { return r.Verdict == reconcile.OtherOwner }},
+	{"Claim invalid", func(r *reconcile.Row) bool { return r.Verdict == reconcile.ClaimInvalid }},
+	{"Untagged", func(r *reconcile.Row) bool { return r.Verdict == reconcile.Untagged }},
+}
+
+// writeScanText prints the agents by verdict, each with the processes below
+// it as a tree.
+func writeScanText(w io.Writer, res *scanResult, device string) {
+	rep := res.rep
+	c := rep.Counts
+	fmt.Fprintf(w, "%d agents on %s at %s: %d verified (%d mine), %d other owner, %d claim invalid, %d untagged\n",
+		c.Agents, device, res.snap.Time.UTC().Format(time.RFC3339), c.Verified, c.Mine, c.OtherOwner, c.ClaimInvalid, c.Untagged)
+	ppid := map[int]int{}
+	for _, p := range res.snap.Procs {
+		ppid[p.PID] = p.PPID
+	}
+	for _, s := range scanSections {
+		var agents []*reconcile.Row
+		for i := range rep.Processes {
+			r := &rep.Processes[i]
+			if r.Role == reconcile.RoleAgent && s.match(r) {
+				agents = append(agents, r)
+			}
+		}
+		if len(agents) == 0 {
+			continue
+		}
+		fmt.Fprintf(w, "\n%s\n", s.title)
+		for _, r := range agents {
+			writeScanAgent(w, rep, r, ppid)
+		}
+	}
+}
+
+func writeScanAgent(w io.Writer, rep *reconcile.Report, r *reconcile.Row, ppid map[int]int) {
+	head := fmt.Sprintf("  %s  pid %d  started %s", oneLine(r.Name), r.PID, r.Start)
+	if r.Launcher != nil {
+		head += fmt.Sprintf("  %s by pid %d", r.Launch, r.Launcher.PID)
+	}
+	fmt.Fprintln(w, head)
+	if r.Reason != "" {
+		fmt.Fprintf(w, "    %s: %s\n", r.Reason, oneLine(r.Detail))
+	} else if r.Verdict == reconcile.Untagged {
+		fmt.Fprintf(w, "    %s\n", oneLine(r.Detail))
+	}
+	if r.TagID != "" {
+		line := "    tag " + r.TagID
+		if r.Owner != "" {
+			line += ": " + oneLine(r.Owner)
+			if r.Agent != "" {
+				line += ", " + oneLine(r.Agent)
+			}
+			if r.Purpose != "" {
+				line += " (" + oneLine(r.Purpose) + ")"
+			}
+		}
+		if r.ClaimsMyKey && !r.Mine {
+			line += " [claims your key]"
+		}
+		fmt.Fprintln(w, line)
+	}
+	if r.Account != nil {
+		fmt.Fprintf(w, "    account %s\n", oneLine(accountText(r.Account)))
+	}
+	for _, n := range r.Notes {
+		fmt.Fprintf(w, "    note: %s\n", oneLine(n))
+	}
+	// The processes below the agent, as a tree by parent process id.
+	below := map[int][]*reconcile.Row{}
+	for i := range rep.Processes {
+		d := &rep.Processes[i]
+		if d.Role != reconcile.RoleDescendant || d.AgentProcess == nil || d.AgentProcess.PID != r.PID || d.AgentProcess.Start != r.Start || d.Device != r.Device {
+			continue
+		}
+		parent := ppid[d.PID]
+		below[parent] = append(below[parent], d)
+	}
+	var walk func(pid, depth int)
+	walk = func(pid, depth int) {
+		kids := below[pid]
+		sort.Slice(kids, func(i, j int) bool { return kids[i].PID < kids[j].PID })
+		delete(below, pid)
+		for _, d := range kids {
+			fmt.Fprintf(w, "%s%s  pid %d\n", strings.Repeat("  ", depth+2), oneLine(d.Name), d.PID)
+			if depth < 32 {
+				walk(d.PID, depth+1)
+			}
+		}
+	}
+	walk(r.PID, 0)
+	// Descendants whose parent is not known to the snapshot (an attach's
+	// processes under a shell that exited) are listed flat.
+	var rest []*reconcile.Row
+	for _, ds := range below {
+		rest = append(rest, ds...)
+	}
+	sort.Slice(rest, func(i, j int) bool { return rest[i].PID < rest[j].PID })
+	for _, d := range rest {
+		fmt.Fprintf(w, "    %s  pid %d\n", oneLine(d.Name), d.PID)
+	}
+}
+
+func accountText(acc *telemetry.Account) string {
+	switch {
+	case acc.Name != "" && acc.ID != "":
+		return acc.Name + " (" + acc.ID + ")"
+	case acc.Name != "":
+		return acc.Name
+	}
+	return acc.ID
+}
+
+func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
+
+// tryLock takes the lock that keeps a second watch from writing the same
+// launch log.
+func tryLock(path string) (func(), error) {
+	unlock, err := safefile.TryLock(path, 0o600)
+	if errors.Is(err, safefile.ErrLocked) {
+		return nil, fmt.Errorf("another 'agent-tag watch' already writes this launch log (lock %s)", path)
+	}
+	return unlock, err
+}
+
+// watchSignals returns a channel that receives when watch is asked to stop.
+func watchSignals() <-chan os.Signal {
+	c := make(chan os.Signal, 1)
+	signal.Notify(c, os.Interrupt, syscall.SIGTERM)
+	return c
+}
+
+// watchKey identifies an agent process across scans.
+type watchKey struct {
+	pid   int
+	start time.Time
+}
+
+// watchState is what watch last recorded about an agent process.
+type watchState struct {
+	key watchKey
+	rec launchlog.Record
+}
+
+func (a *App) watch(args []string) int {
+	fs, home := a.flags("watch")
+	fs.Usage = func() {
+		fmt.Fprint(a.Stderr, "Usage: agent-tag watch [--interval 10s] [flags]\n\n"+
+			"Scans the running agents (as 'agent-tag scan') every interval until stopped, and appends a record\n"+
+			"to the launch log when an agent appears (agent-start), when its verdict changes (agent-change)\n"+
+			"and when it is gone (agent-stop), so log shippers, osquery and Wazuh get the verdicts as events.\n"+
+			"It also prints each record on stdout.\n\nFlags:\n")
+		fs.PrintDefaults()
+	}
+	interval := fs.Duration("interval", 10*time.Second, "time between scans (at least 1s)")
+	tf := addTrackerFlags(fs, home)
+	pos, code, ok := parse(fs, args)
+	if !ok {
+		return code
+	}
+	if len(pos) != 0 {
+		fs.Usage()
+		return exitUsage
+	}
+	if *interval < time.Second {
+		a.errorf("--interval must be at least 1s")
+		return exitUsage
+	}
+	t, code, ok := a.newTracker(tf)
+	if !ok {
+		return code
+	}
+	unlock, err := tryLock(t.log.Path + ".watch-lock")
+	if err != nil {
+		a.errorf("%v", err)
+		return exitInvalid
+	}
+	defer unlock()
+	stop := watchSignals()
+	var state []watchState
+	first := true
+	lastErr, lastNotes := "", ""
+	for {
+		now := time.Now()
+		res, err := t.scan(now)
+		switch {
+		case err != nil:
+			if msg := err.Error(); msg != lastErr {
+				a.errorf("%v", err)
+				lastErr = msg
+			}
+		default:
+			lastErr = ""
+			if notes := strings.Join(res.notes, "\n"); notes != lastNotes {
+				for _, n := range res.notes {
+					a.errorf("note: %s", n)
+				}
+				lastNotes = notes
+			}
+			if first {
+				state = replayWatch(res.recs, t.device)
+				first = false
+			}
+			var recs []launchlog.Record
+			state, recs = diffWatch(state, res.rep, t.device, now)
+			for _, r := range recs {
+				if err := launchlog.Append(t.log.Path, r); err != nil {
+					a.errorf("cannot write launch log %s: %v", t.log.Path, err)
+				}
+				fmt.Fprintln(a.Stdout, describeWatch(r))
+			}
+		}
+		select {
+		case <-stop:
+			return exitOK
+		case <-time.After(*interval):
+		}
+	}
+}
+
+// replayWatch rebuilds what an earlier watch last recorded about the agents
+// it did not see stop, from the launch log, so that a restarted watch does
+// not record a running agent twice and records the stop of one that exited
+// in between.
+func replayWatch(recs []launchlog.Record, device string) []watchState {
+	var state []watchState
+	for _, r := range recs {
+		if r.Host != device || r.AgentPID <= 0 {
+			continue
+		}
+		start, err := telemetry.ParseTime(r.AgentStart)
+		if err != nil {
+			continue
+		}
+		k := watchKey{r.AgentPID, start}
+		switch r.Event {
+		case launchlog.AgentStart, launchlog.AgentChange:
+			state = setWatch(state, watchState{k, r})
+		case launchlog.AgentStop:
+			state = dropWatch(state, k)
+		}
+	}
+	return state
+}
+
+func findWatch(state []watchState, k watchKey) int {
+	for i, s := range state {
+		if s.key.pid == k.pid && proc.SameStart(s.key.start, k.start) {
+			return i
+		}
+	}
+	return -1
+}
+
+func setWatch(state []watchState, s watchState) []watchState {
+	if i := findWatch(state, s.key); i >= 0 {
+		state[i] = s
+		return state
+	}
+	return append(state, s)
+}
+
+func dropWatch(state []watchState, k watchKey) []watchState {
+	if i := findWatch(state, k); i >= 0 {
+		return append(state[:i], state[i+1:]...)
+	}
+	return state
+}
+
+// diffWatch compares the agents of a scan with what was last recorded and
+// returns the new state and the records to append: agent-start for an agent
+// not recorded yet, agent-change when its verdict or tag changed, and
+// agent-stop, with the last recorded verdict, for one that is gone.
+func diffWatch(state []watchState, rep *reconcile.Report, device string, now time.Time) ([]watchState, []launchlog.Record) {
+	var out []launchlog.Record
+	seen := map[int]bool{}
+	for i := range rep.Processes {
+		row := &rep.Processes[i]
+		if row.Role != reconcile.RoleAgent {
+			continue
+		}
+		start, err := telemetry.ParseTime(row.Start)
+		if err != nil {
+			continue
+		}
+		k := watchKey{row.PID, start}
+		rec := watchRecord(row, device, now)
+		j := findWatch(state, k)
+		switch {
+		case j < 0:
+			rec.Event = launchlog.AgentStart
+			state = append(state, watchState{k, rec})
+			j = len(state) - 1
+			out = append(out, rec)
+		case changed(state[j].rec, rec):
+			rec.Event = launchlog.AgentChange
+			state[j] = watchState{k, rec}
+			out = append(out, rec)
+		}
+		seen[j] = true
+	}
+	kept := state[:0]
+	for i, s := range state {
+		if seen[i] {
+			kept = append(kept, s)
+			continue
+		}
+		r := s.rec
+		r.Event, r.Time = launchlog.AgentStop, marker.Precise(now)
+		out = append(out, r)
+	}
+	return kept, out
+}
+
+// changed reports whether a verdict differs from the recorded one in
+// anything a log consumer acts on.
+func changed(old, cur launchlog.Record) bool {
+	return old.Verdict != cur.Verdict || old.Reason != cur.Reason || old.TagID != cur.TagID || old.Mine != cur.Mine || old.Launch != cur.Launch
+}
+
+// watchRecord describes an agent's verdict as a launch log record.
+func watchRecord(row *reconcile.Row, device string, now time.Time) launchlog.Record {
+	rec := launchlog.Record{
+		Time: marker.Precise(now), Host: device, LaunchID: row.LaunchID,
+		TagID: row.TagID, KID: row.KID, Owner: row.Owner, Agent: row.Agent, Kind: row.Kind, Purpose: row.Purpose,
+		Launch: row.Launch, AgentPID: row.PID, AgentStart: row.Start, ExePath: row.Image, ExeSHA256: row.SHA256,
+		Verdict: row.Verdict, Reason: row.Reason, Detail: row.Detail, Mine: row.Mine, CatalogAgent: row.CatalogAgent,
+	}
+	if row.Account != nil {
+		rec.User = &proc.User{ID: row.Account.ID, Name: row.Account.Name, UPN: row.Account.UPN}
+	}
+	if row.Launcher != nil {
+		rec.LauncherPID, rec.LauncherStart = row.Launcher.PID, row.Launcher.Start
+	}
+	return rec
+}
+
+// describeWatch is the line watch prints for a record, for example
+// "2026-12-04T10:00:05Z agent-start claude (pid 4243): verified, mine, tag
+// agt2_... of Platform team".
+func describeWatch(r launchlog.Record) string {
+	when := r.Time
+	if t, err := time.Parse(time.RFC3339Nano, r.Time); err == nil {
+		when = t.UTC().Format(time.RFC3339)
+	}
+	name := filepath.Base(strings.ReplaceAll(r.ExePath, `\`, "/"))
+	if r.ExePath == "" {
+		name = "agent"
+	}
+	s := fmt.Sprintf("%s %s %s (pid %d): %s", when, r.Event, name, r.AgentPID, r.Verdict)
+	if r.Reason != "" {
+		s += " " + r.Reason
+	}
+	if r.Mine {
+		s += ", mine"
+	}
+	switch {
+	case r.TagID != "" && r.Owner != "":
+		s += ", tag " + r.TagID + " of " + oneLine(r.Owner)
+	case r.TagID != "":
+		s += ", tag " + r.TagID
+	case r.CatalogAgent != "":
+		s += " (" + r.CatalogAgent + ")"
+	}
+	return s
+}

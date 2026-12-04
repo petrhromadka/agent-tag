@@ -99,6 +99,16 @@ func parseClaim(cmdline string) (cmdClaim, bool) {
 	return cmdClaim{}, false
 }
 
+// ClaimMode reports whether a command line claims a tag the way a
+// launcher's does (spec section 13.2), and the mode it claims: "run",
+// "wrap" or "attach". A wrap or attach without --tag counts here; the
+// reconciler counts it only for an image named like agent-tag, or with a
+// launch log record of the process.
+func ClaimMode(cmdline string) (mode string, ok bool) {
+	c, ok := parseClaim(cmdline)
+	return c.mode, ok
+}
+
 // launcherValueFlags are the flags of run, wrap and attach that take a
 // value; the others are booleans.
 var launcherValueFlags = map[string]bool{
