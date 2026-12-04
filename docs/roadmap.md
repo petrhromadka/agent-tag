@@ -220,14 +220,15 @@ Linux, macOS and Windows.
     launch of a revoked tag and a program resolving a model API host run for real, and Chainsaw
     hunts through the exported log with the Sigma rules: the launcher-hash rule fires for the fake
     launcher, the untagged rule for the untagged agent, the revoked-id rule for the refused launch
-    and the egress rule for the program, and the genuine launch fires nothing but the inventory
-    rule;
+    and the egress rule for the program, and the genuine `run` and `wrap` launches fire nothing but
+    the inventory rule;
   - `sigma check` and conversions of every Sigma rule to Kusto, Splunk and ES|QL with pinned
     pySigma backends.
 - Settled by the emulator: the v1 rules' `has " run "` needs a space on both sides of `run`, so it
   matches any space-delimited `run` (`agent-tag verify run --json`) and misses one at the end of
   the line; it is not the bare term `has "run"`. The rules now find launches with the claim-shape
-  regular expression reconcile uses.
+  regular expression reconcile uses, which also finds `wrap`: the v1 rules reported an agent that
+  `agent-tag wrap` started as untagged.
 - Found on the way: the npm package markers (`@anthropic-ai/claude-code`) have slashes and Windows
   command lines backslashes, so the KQL rules never recognized an agent run by `node` on Windows
   through its package path. The KQL rules compare a copy with the backslashes turned into slashes,

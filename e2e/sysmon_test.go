@@ -157,6 +157,12 @@ func TestSysmonChainsaw(t *testing.T) {
 	stolenCmd := exec.Command(old, "run", "--tag", id, "--", evil)
 	stolen := s.start("stolen", stolenCmd)
 	untagged := s.start("untagged", detached(helper, untaggedAgent))
+	// wrap, the launch an IDE's process wrapper setting makes: the agent is the
+	// launcher's child, as with run, and is tagged.
+	wrapID, _ := e.issue("--kind", "claude-code", "--purpose", "e2e", "--ttl", "1h", "--launch", "wrap")
+	wrappedAgent := fakeAgent(t, "claude")
+	wrapCmd := e.cmd("wrap", "--tag", wrapID, "--", wrappedAgent)
+	wrapped := s.start("wrapped", wrapCmd)
 
 	// A tag that is revoked: the genuine launcher refuses it (exit 125), and
 	// the attempt is on its command line all the same.
@@ -206,6 +212,7 @@ func TestSysmonChainsaw(t *testing.T) {
 		{1, forgedCmd.Process.Pid, "the fake launcher"}, {1, forged, "the fake launcher's agent"},
 		{1, stolenCmd.Process.Pid, "the old build"},
 		{1, untagged, "the untagged claude"},
+		{1, wrapCmd.Process.Pid, "the wrap launcher"}, {1, wrapped, "the wrapped agent"},
 		{1, refusedPID, "the refused launch"},
 		{22, probePID, "the llmprobe DNS query"}, {22, browserPID, "the chrome.exe DNS query"},
 	}
@@ -319,9 +326,11 @@ func TestSysmonChainsaw(t *testing.T) {
 	mustFire(hash, forgedCmd.Process.Pid, "agent-tag.exe", "the fake launcher")
 	// 1. The genuine launch: no alert, only the informational inventory
 	// rule, which proves that the events reached the rules.
-	genuinePID := genuineCmd.Process.Pid
+	// The genuine wrap launch is the same: wrap starts the agent as its child.
+	genuinePID, wrapPID := genuineCmd.Process.Pid, wrapCmd.Process.Pid
 	mustFire("agent-tag-inventory", genuinePID, "agent-tag.exe", "the genuine launcher (inventory)")
-	for _, pid := range []int{genuinePID, genuine} {
+	mustFire("agent-tag-inventory", wrapPID, "agent-tag.exe", "the genuine wrap launcher (inventory)")
+	for _, pid := range []int{genuinePID, genuine, wrapPID, wrapped} {
 		for rule, byPID := range fired {
 			if d, ok := byPID[pid]; ok && d.Level != "info" {
 				fail("%s (%s) fired for the genuine launch (pid %d, %s)", rule, d.Level, pid, d.image())
@@ -332,16 +341,18 @@ func TestSysmonChainsaw(t *testing.T) {
 	// 4. The untagged claude.
 	mustFire(untaggedRule, untagged, "claude.exe", "the untagged claude")
 	mustStaySilent(untaggedRule, genuine, "the genuine agent")
+	mustStaySilent(untaggedRule, wrapped, "the agent of the genuine wrap launch")
 	// 5. The refused launch of a revoked tag.
 	mustFire("agent-tag-revoked-tag-id", refusedPID, "agent-tag.exe", "the refused launch of a revoked tag")
 	mustStaySilent(hash, refusedPID, "the refused launch (a genuine build)")
 	mustStaySilent(hash, genuinePID, "the genuine launcher")
+	mustStaySilent(hash, wrapPID, "the genuine wrap launcher")
 	mustStaySilent(hash, stolenCmd.Process.Pid, "the old build the owner vouches for")
 	// 6. The egress heuristic.
 	mustFire("llm-egress-unknown-process", probePID, "llmprobe.exe", "the llmprobe DNS query")
 	mustStaySilent("llm-egress-unknown-process", browserPID, "the DNS query of chrome.exe")
 	// Own key: the foreign key rule stays silent for every scenario.
-	for _, pid := range []int{genuinePID, forgedCmd.Process.Pid, stolenCmd.Process.Pid, refusedPID} {
+	for _, pid := range []int{genuinePID, wrapPID, forgedCmd.Process.Pid, stolenCmd.Process.Pid, refusedPID} {
 		mustStaySilent("foreign-agent-tag", pid, "a launch of this key's tag")
 	}
 
@@ -360,7 +371,7 @@ func TestSysmonChainsaw(t *testing.T) {
 		for _, p := range []struct {
 			pid  int
 			what string
-		}{{genuinePID, "genuine launcher"}, {genuine, "genuine agent"}, {forgedCmd.Process.Pid, "fake launcher"}, {untagged, "untagged claude"}, {refusedPID, "refused launch"}, {probePID, "llmprobe"}} {
+		}{{genuinePID, "genuine launcher"}, {genuine, "genuine agent"}, {wrapPID, "wrap launcher"}, {wrapped, "wrapped agent"}, {forgedCmd.Process.Pid, "fake launcher"}, {untagged, "untagged claude"}, {refusedPID, "refused launch"}, {probePID, "llmprobe"}} {
 			t.Logf("raw Sysmon events of the %s (pid %d):\n%s", p.what, p.pid, sysmonText(p.pid))
 		}
 	}

@@ -412,7 +412,7 @@ Defender tables that hold every attack case of the reconcile scenario, and retur
 expected rows; on a Windows runner with Sysmon and
 [`rules/sysmon/agent-tag-sysmon.xml`](rules/sysmon/agent-tag-sysmon.xml), the Sigma rules fire for
 the lab's fake launcher, an untagged agent, a refused launch of a revoked tag and a program that
-resolves a model API host, and stay silent for a genuine launch; every Sigma rule passes `sigma
+resolves a model API host, and stay silent for a genuine `run` or `wrap` launch; every Sigma rule passes `sigma
 check` and converts to Kusto, Splunk and ES|QL. The Falcon and Elastic content is only checked to
 parse. Only the two launcher rules can run near real time in Defender: everything that joins the
 verdicts is a scheduled rule, at best hourly.

@@ -3,7 +3,8 @@ id: 6350e089-f8e5-4cc0-866c-8fdf69826010
 status: experimental
 description: |
     A known AI coding agent (Claude Code, Codex CLI, Gemini CLI, Copilot CLI, Antigravity CLI,
-    OpenCode, Cursor CLI agent) started on Linux without `agent-tag run` as its direct parent.
+    OpenCode, Cursor CLI agent) started on Linux without `agent-tag run --tag` or
+    `agent-tag wrap --tag` as its direct parent.
     Such an agent is either untagged or someone else's. This is the Linux rule of three: the
     Windows and macOS rules (untagged-ai-agent-windows.yml, untagged-ai-agent-macos.yml) differ
     only in the image name forms (and Windows has shim scripts).
@@ -48,7 +49,8 @@ detection:
             - 'cursor-agent'
     filter_agent_tag_launcher:
         ParentImage|endswith: '/agent-tag'
-        ParentCommandLine|contains: ' run '
+        # a launch claim as reconcile reads it: run or wrap, then --tag or -tag
+        ParentCommandLine|re: '(^|\s)(run|wrap)\s(.*\s)?-{1,2}tag(\s|=)'
     # EXTEND HERE: one entry per agent process name without .exe (an agent's own subprocesses)
     filter_agent_subprocess:
         ParentImage|endswith:

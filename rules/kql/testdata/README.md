@@ -25,7 +25,7 @@ here, and the rules are checked against what reconcile really produces.
 | Fixture | Content |
 | --- | --- |
 | `export.csv` | cases 1 to 10 of the scenario: verified, fake launcher, wrong binary, wrong user, other host, revoked, unknown id, untagged shim chain, other owner, and the MCP server of a verified agent |
-| `DeviceProcessEvents.extra.csv` | gemini.exe before and inside the reconcile lag (11001, 11002); a launcher with neither hash (12001) and its children; a renamed launcher with the claim shape (12002); `agent-tag rerun --tag ...` (12003) and `agent-tag verify --tag ... run` (12004), which are not launches; `run --tag=<v1 id>` of a foreign key (12005); a launch of the revoked T2 before it was revoked (15001); a shim chain under a launcher that wrote its marker (14001 to 14003) |
+| `DeviceProcessEvents.extra.csv` | gemini.exe before and inside the reconcile lag (11001, 11002); a launcher with neither hash (12001) and its children; a renamed launcher with the claim shape (12002); `agent-tag rerun --tag ...` (12003) and `agent-tag verify --tag ... run` (12004), which are not launches; `run --tag=<v1 id>` of a foreign key (12005); a launch of the revoked T2 before it was revoked (15001); a launch of T1 whose command line names the revoked T2 second (15002: `revoked-id.kql` checks every id, not the first); a shim chain under a launcher that wrote its marker (14001 to 14003) |
 | `DeviceNetworkEvents.csv` | model API connections of verified, claim-invalid, untagged and other-owner agents; of processes with no verdict inside and outside the lag; of browsers and editors (`chrome.exe`, `Code.exe`, `Code Helper (Renderer)`, `firefox-bin`); a URL form of RemoteUrl; wildcard hosts; look-alike hosts that must not match; a connection outside the lookback |
 | `DeviceFileEvents.csv` | marker files of launchers (`<tag id>.<pid>.json`), and ones that must be ignored (modified, wrong folder, not made by a launcher) |
 | `DeviceFileCertificateInfo.csv` | signer records, two for one hash (the newest wins), a signed but untrusted one, an unsigned one |
@@ -68,7 +68,8 @@ and dynamic values as compact JSON. Everything else is compared as the emulator 
   claim-shape regex. The padded needle needs a space on both sides: it matches any space-delimited
   `run`, launch or not (`agent-tag verify run --json`), and misses a `run` at the end of the line,
   which the bare term matches. The rules use the claim-shape regex
-  `(^|\s)run\s(.*\s)?-{1,2}tag(\s|=)` instead. `rerun` (12003) and
+  `(^|\s)(run|wrap)\s(.*\s)?-{1,2}tag(\s|=)` instead (the subtest pins that it finds `wrap`, which
+  the padded needle misses). `rerun` (12003) and
   `verify --tag ... run` (12004) must not be read as launches by `foreign-tag.kql`, `inventory.kql`
   and `revoked-id.kql`; `run --tag=<v1 id>` (12005) must be.
 - Package markers such as `@anthropic-ai/claude-code` have slashes, a Windows command line has

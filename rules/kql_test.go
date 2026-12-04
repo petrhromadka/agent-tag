@@ -1173,7 +1173,8 @@ func TestKQLNRTRulesFollowTheNRTRestrictions(t *testing.T) {
 // and pins what it answers (first run 2026-12-04, engine 1.0.9834.19174). The padded
 // `has " run "` of the v1 rules is not the bare term `has "run"`: it needs a space on both sides,
 // so it misses a run at the end of the line, and it matches any space-delimited run, launch or not
-// (`verify run --json`). The claim-shape regex the rules use finds exactly the launch shape.
+// (`verify run --json`). The claim-shape regex the rules use finds exactly the launch shape: run or
+// wrap, which start the agent as their child, then a tag flag.
 func kqlSettleHasRun(t *testing.T, c *kustoClient) {
 	cases := []struct {
 		cmd                 string
@@ -1187,13 +1188,17 @@ func kqlSettleHasRun(t *testing.T, c *kustoClient) {
 		{`agent-tag verify --tag agt2_x run`, false, true, false},
 		{`agent-tag verify run`, false, true, false},
 		{`agent-tag verify run --json`, true, true, false},
+		// wrap starts the agent as its child like run does: has " run " misses it, the claim
+		// shape of the rules does not
+		{`agent-tag wrap --tag agt2_x -- claude`, false, false, true},
+		{`agent-tag unwrap --tag agt2_x`, false, false, false},
 	}
 	var rows []string
 	for _, k := range cases {
 		rows = append(rows, kqlLiteral("string", k.cmd))
 	}
 	q := "datatable(Cmd: string) [" + strings.Join(rows, ", ") + "]\n" +
-		`| extend Padded = Cmd has " run ", Term = Cmd has "run", Claim = Cmd matches regex @"(^|\s)run\s(.*\s)?-{1,2}tag(\s|=)"`
+		`| extend Padded = Cmd has " run ", Term = Cmd has "run", Claim = Cmd matches regex @"(^|\s)(run|wrap)\s(.*\s)?-{1,2}tag(\s|=)"`
 	res, err := c.query(q)
 	if err != nil {
 		t.Fatalf("has-run query: %v", err)

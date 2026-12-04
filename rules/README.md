@@ -23,7 +23,7 @@ Two kinds of rules:
   variants read a `_GetWatchlist` with Sentinel's function body.
 - **Sysmon and Chainsaw** (`e2e/sysmon_test.go`, CI job "Sigma rules on Sysmon events"): on a
   Windows runner with Sysmon 15 and [sysmon/agent-tag-sysmon.xml](sysmon/agent-tag-sysmon.xml), a
-  genuine launch, the lab's fake launcher, a stolen tag through an older build, an untagged agent,
+  genuine `run` and `wrap` launch, the lab's fake launcher, a stolen tag through an older build, an untagged agent,
   a refused launch of a revoked tag and a program that resolves a model API host run for real; the
   Sysmon log is exported and Chainsaw 2.18.1 hunts through it with the Sigma rules.
 - **sigma check and pySigma** (`scripts/validate-sigma.sh`, CI job "Sigma rules"): every Sigma
@@ -61,20 +61,20 @@ Live tenant: no, for every rule.
 
 | File | Kind | Validated |
 | --- | --- | --- |
-| [`sigma/untagged-ai-agent-windows.yml`](sigma/untagged-ai-agent-windows.yml) | Claim: a known agent without `agent-tag.exe run` as its parent (`product: windows`) | S, C |
+| [`sigma/untagged-ai-agent-windows.yml`](sigma/untagged-ai-agent-windows.yml) | Claim: a known agent without `agent-tag.exe run` or `wrap` as its parent (`product: windows`; keeps the id of the former `untagged-ai-agent.yml`) | S, C |
 | [`sigma/untagged-ai-agent-linux.yml`](sigma/untagged-ai-agent-linux.yml), [`-macos.yml`](sigma/untagged-ai-agent-macos.yml) | The same for Linux and macOS | C |
 | [`sigma/agent-tag-launcher-hash-not-published.yml`](sigma/agent-tag-launcher-hash-not-published.yml) | Claim: a launcher whose Sysmon `Hashes` holds no published SHA-256 (`product: windows`) | S, C |
 | [`sigma/agent-tag-revoked-tag-id.yml`](sigma/agent-tag-revoked-tag-id.yml) | Claim: a revoked tag id on a command line | S, C |
 | [`sigma/llm-egress-unknown-process.yml`](sigma/llm-egress-unknown-process.yml) | Claim, heuristic: a DNS query for a model API host by a process that is not an agent, browser or editor (Sysmon Event 22) | S, C |
 | [`sigma/foreign-agent-tag.yml`](sigma/foreign-agent-tag.yml) | Claim: a launch that claims an owner key that is not yours | S (stays silent for your own key), C |
-| [`sigma/agent-tag-inventory.yml`](sigma/agent-tag-inventory.yml) | Inventory: every `agent-tag run` | S, C |
+| [`sigma/agent-tag-inventory.yml`](sigma/agent-tag-inventory.yml) | Inventory: every `agent-tag run` and `wrap` | S, C |
 | [`sigma/agent-tag-marker.yml`](sigma/agent-tag-marker.yml) | Inventory: marker files created | S (runs; not asserted), C |
 | [`sysmon/agent-tag-sysmon.xml`](sysmon/agent-tag-sysmon.xml) | Sysmon configuration for the rules above; merge it into yours | S (installed by Sysmon 15.22) |
 
 In the Sysmon test the fake launcher fires the launcher-hash rule, the untagged agent fires the
 untagged rule, the refused launch fires the revoked-id rule and the resolving program fires the
-egress rule (a program named `chrome.exe` that resolves the same host does not); the genuine launch
-fires nothing but the informational inventory rule. A stolen tag run through an older build you
+egress rule (a program named `chrome.exe` that resolves the same host does not); the genuine `run`
+and `wrap` launches fire nothing but the informational inventory rule. A stolen tag run through an older build you
 publish also fires only the inventory rule: Sigma cannot see bindings, and only `reconcile` finds
 that launch (`binding-mismatch:exe`).
 
@@ -114,7 +114,9 @@ paste the text below their `// QUERY STARTS HERE` line. Everything that joins th
 `externaldata` is a scheduled rule, at best hourly.
 
 The rules find a launch on a command line with the shape reconcile reads, the regular expression
-`(^|\s)run\s(.*\s)?-{1,2}tag(\s|=)`, not with the v1 rules' `has " run "`. The emulator settles
+`(^|\s)(run|wrap)\s(.*\s)?-{1,2}tag(\s|=)` (`run` and `wrap` start the agent as their child; the
+launcher-hash rules and the export add `attach`, which a forged launcher can claim too), not with
+the v1 rules' `has " run "`, which missed `wrap` launches altogether. The emulator settles
 the open question (subtest `has-run-semantics`): the padded needle needs a space on both sides, so
 it matches any space-delimited `run`, launch or not (`agent-tag verify run --json`), and misses a
 `run` at the end of the line; it is not the same as the bare term `has "run"`, which matches both.

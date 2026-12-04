@@ -1,9 +1,11 @@
 title: AI Agent Process Started Without agent-tag Launcher (Windows)
-id: 6d12d9be-a9c8-4e17-ba2c-8f422efac38d
+id: ce602285-54a3-45ca-b807-3b6caac11d7e
 status: experimental
 description: |
     A known AI coding agent (Claude Code, Codex CLI, Gemini CLI, Copilot CLI, Antigravity CLI,
-    OpenCode, Cursor CLI agent) started on Windows without `agent-tag run` as its direct parent.
+    OpenCode, Cursor CLI agent) started on Windows without `agent-tag run --tag` or
+    `agent-tag wrap --tag` as its direct parent. This rule keeps the id of the former
+    untagged-ai-agent.yml, which declared product windows.
     Such an agent is either untagged or someone else's. This is the Windows rule of three: the
     Linux and macOS rules (untagged-ai-agent-linux.yml, untagged-ai-agent-macos.yml) differ only
     in the image name forms.
@@ -77,7 +79,8 @@ detection:
             - 'opencode2.ps1'
     filter_agent_tag_launcher:
         ParentImage|endswith: '\agent-tag.exe'
-        ParentCommandLine|contains: ' run '
+        # a launch claim as reconcile reads it: run or wrap, then --tag or -tag
+        ParentCommandLine|re: '(^|\s)(run|wrap)\s(.*\s)?-{1,2}tag(\s|=)'
     # EXTEND HERE: one entry per agent process name ending in .exe (an agent's own subprocesses)
     filter_agent_subprocess:
         ParentImage|endswith:

@@ -2,7 +2,8 @@ title: AI Agent Launch Claims a Foreign agent-tag Owner Key
 id: 33cf6a4c-a6da-4ee3-b036-f88d84e8af34
 status: experimental
 description: |
-    `agent-tag run` was started with a tag id whose owner key id is not one of yours. A tag id
+    `agent-tag run` or `agent-tag wrap` was started with a tag id whose owner key id is not one of
+    yours. A tag id
     is `agt_<12 hex key id>_<12 hex random>` (v1) or `agt2_<32 hex key fingerprint>_<16 hex random>`
     (v2), so the claimed owner key is readable from the command line.
     Replace the placeholder key id 000000000000 in filter_own_keys with the 12 hex key ids from
@@ -22,18 +23,20 @@ date: 2026-12-04
 logsource:
     category: process_creation
 detection:
-    selection:
+    # a launch claim as reconcile reads it: run or wrap, then --tag or -tag
+    selection_launch:
         Image|endswith:
             - '/agent-tag'
             - '\agent-tag.exe'
-        CommandLine|contains: ' run '
+        CommandLine|re: '(^|\s)(run|wrap)\s(.*\s)?-{1,2}tag(\s|=)'
+    selection_tag_id:
         CommandLine|re: 'agt_[0-9a-f]{12}_[0-9a-f]{12}|agt2_[0-9a-f]{32}_[0-9a-f]{16}'
     # REPLACE: two entries (v1 and v2) per owner key id you control
     filter_own_keys:
         CommandLine|contains:
             - 'agt_000000000000_'
             - 'agt2_000000000000'
-    condition: selection and not filter_own_keys
+    condition: selection_launch and selection_tag_id and not filter_own_keys
 falsepositives:
     - Tags issued by a partner or teammate whose key you have not added to filter_own_keys yet
 level: medium

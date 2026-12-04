@@ -54,8 +54,10 @@
       <ProcessCreate onmatch="include">
         <!-- the launcher, genuine or not -->
         <Image name="agent-tag launcher" condition="end with">\agent-tag.exe</Image>
-        <!-- the shape of a launch claim: run, then a tag flag with one or two dashes (Sysmon cannot do regex) -->
+        <!-- the shape of a launch claim: run, wrap or attach, then a tag flag with one or two dashes (Sysmon cannot do regex) -->
         <CommandLine name="agent-tag launch claim" condition="contains all">run;-tag</CommandLine>
+        <CommandLine name="agent-tag launch claim" condition="contains all">wrap;-tag</CommandLine>
+        <CommandLine name="agent-tag launch claim" condition="contains all">attach;-tag</CommandLine>
         <!-- a tag id (v1 agt_..., v2 agt2_...) on any command line, for the revoked id rule -->
         <CommandLine name="agent-tag tag id" condition="contains">agt_</CommandLine>
         <CommandLine name="agent-tag tag id" condition="contains">agt2_</CommandLine>

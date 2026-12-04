@@ -33,13 +33,17 @@ let Revoked = externaldata(tag_id: string, kid: string, revoked_at: datetime, re
     with (format="csv", ignoreFirstRecord=true);
 let Launchers = dynamic(["agent-tag", "agent-tag.exe"]);
 let TagIdRegex = @"agt_[0-9a-f]{12}_[0-9a-f]{12}|agt2_[0-9a-f]{32}_[0-9a-f]{16}";
+// the same, as one capture group: extract_all returns every tag id of a command line, so a revoked
+// id after another id is checked too
+let TagIdGroup = @"(agt_[0-9a-f]{12}_[0-9a-f]{12}|agt2_[0-9a-f]{32}_[0-9a-f]{16})";
 // a launch claim on a command line, as the reconciler reads it: run, wrap or attach, then --tag or -tag
 let ClaimShape = @"(^|\s)(run|wrap|attach)\s(.*\s)?-{1,2}tag(\s|=)";
 let FromCommandLine = DeviceProcessEvents
     | where Timestamp > ago(lookback)
     | where ActionType == "ProcessCreated"
     | where ProcessCommandLine contains "tag" and ProcessCommandLine matches regex ClaimShape
-    | extend TagId = extract(TagIdRegex, 0, ProcessCommandLine)
+    | extend TagIds = set_difference(extract_all(TagIdGroup, ProcessCommandLine), dynamic([]))
+    | mv-expand TagId = TagIds to typeof(string)
     | project Timestamp, DeviceId, DeviceName, ReportId, TagId, Source = "launcher-commandline",
         Detail = ProcessCommandLine, AccountName;
 let FromMarker = DeviceFileEvents

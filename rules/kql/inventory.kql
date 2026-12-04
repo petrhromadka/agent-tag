@@ -22,11 +22,11 @@ let OwnerKeys = datatable(OwnerKeyId: string, Owner: string) [
     "000000000000", "example owner (replace me)"
 ];
 let Launchers = dynamic(["agent-tag", "agent-tag.exe"]);
-// a launch claim on a command line, as the reconciler reads it: "run", then --tag or -tag
-// (the v1 rules' has " run " would not do: the Kusto emulator shows that it matches any
+// a launch claim on a command line, as the reconciler reads it: "run" or "wrap", then --tag or
+// -tag (the v1 rules' has " run " would not do: the Kusto emulator shows that it matches any
 // space-delimited run, launch or not, as in 'agent-tag verify run --json', and misses a run at
 // the end of the line)
-let ClaimShape = @"(^|\s)run\s(.*\s)?-{1,2}tag(\s|=)";
+let ClaimShape = @"(^|\s)(run|wrap)\s(.*\s)?-{1,2}tag(\s|=)";
 let TagIdRegex = @"agt_[0-9a-f]{12}_[0-9a-f]{12}|agt2_[0-9a-f]{32}_[0-9a-f]{16}";
 let Launches = DeviceProcessEvents
     | where Timestamp > ago(lookback)

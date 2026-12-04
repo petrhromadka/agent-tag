@@ -2,7 +2,7 @@ title: Tagged AI Agent Launch Observed (agent-tag Inventory)
 id: c9d5a95b-abcc-47de-a666-7bb31044957b
 status: experimental
 description: |
-    Inventory signal: `agent-tag run` started an agent. The tag id (v1
+    Inventory signal: `agent-tag run` or `agent-tag wrap` started an agent. The tag id (v1
     `agt_<12 hex key id>_<12 hex random>` or v2 `agt2_<32 hex key fingerprint>_<16 hex random>`)
     is in the command line. Aggregate on the tag id in your SIEM to get "which tagged agents ran
     where, and when". This rule is informational and meant to feed a dashboard, not to alert.
@@ -24,7 +24,8 @@ detection:
         Image|endswith:
             - '/agent-tag'
             - '\agent-tag.exe'
-        CommandLine|contains: ' run '
+        # a launch claim as reconcile reads it: run or wrap, then --tag or -tag
+        CommandLine|re: '(^|\s)(run|wrap)\s(.*\s)?-{1,2}tag(\s|=)'
     condition: selection
 fields:
     - CommandLine

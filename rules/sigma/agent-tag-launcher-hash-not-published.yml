@@ -3,7 +3,8 @@ id: 08e8d449-ea31-4f02-99d3-70ed27d93db1
 status: experimental
 description: |
     A process is the agent-tag launcher (image agent-tag.exe), or its command line has the shape
-    of a launch claim (`run`, then `--tag` or `-tag`: the shape `agent-tag reconcile` reads), and
+    of a launch claim (`run`, `wrap` or `attach`, then `--tag` or `-tag`: the shape
+    `agent-tag reconcile` reads), and
     the SHA256 of its image is not one of the launcher builds you published. Anyone can name a
     program agent-tag.exe and put `run --tag <id> -- claude` on its command line (the lab's
     "fake launcher"). Its hash is not on your list, so this rule reports it.
@@ -38,9 +39,10 @@ logsource:
 detection:
     selection_launcher:
         Image|endswith: '\agent-tag.exe'
-    # The launch-claim shape of reconcile: "run" as a word, later "--tag" or "-tag" followed by a space or "="
+    # The launch-claim shape of reconcile: "run", "wrap" or "attach" as a word, later "--tag" or
+    # "-tag" followed by a space or "="
     selection_claim:
-        CommandLine|re: '(^|\s)run\s(.*\s)?-{1,2}tag(\s|=)'
+        CommandLine|re: '(^|\s)(run|wrap|attach)\s(.*\s)?-{1,2}tag(\s|=)'
     # REPLACE: one SHA256=<64 hex digits> entry per published launcher build
     # EXTEND HERE: add a build when you publish one, remove it when you stop vouching for it
     filter_published:

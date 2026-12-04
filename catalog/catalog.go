@@ -185,13 +185,16 @@ func Parse(data []byte) (*Catalog, error) {
 	// Rules compare these names ignoring case, so "code" and "Code" would be
 	// the same entry twice.
 	names := map[string]string{}
-	for list, values := range map[string][]string{"browsers": c.Browsers, "editors": c.Editors} {
-		for _, n := range values {
+	for _, l := range []struct {
+		name   string
+		values []string
+	}{{"browsers", c.Browsers}, {"editors", c.Editors}} {
+		for _, n := range l.values {
 			key := strings.ToLower(n)
-			if other, dup := names[key]; dup {
-				return nil, fmt.Errorf("%s: %q is listed twice, ignoring case (also in %s)", list, n, other)
+			if first, dup := names[key]; dup {
+				return nil, fmt.Errorf("%s: %q is listed twice, ignoring case (first in %s)", l.name, n, first)
 			}
-			names[key] = list
+			names[key] = l.name
 		}
 	}
 	return &c, nil

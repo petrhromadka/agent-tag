@@ -99,7 +99,7 @@ docker run -d --name "$name" \
   --add-host=host.docker.internal:host-gateway \
   -e ACCEPT_EULA=Y -m 4g \
   -p "127.0.0.1:${port}:8080" \
-  "${tls_args[@]}" \
+  ${tls_args[@]+"${tls_args[@]}"} \
   "$image" >/dev/null
 
 url="http://127.0.0.1:${port}"

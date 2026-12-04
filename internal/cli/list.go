@@ -4,6 +4,7 @@ import (
 	"encoding/csv"
 	"encoding/json"
 	"errors"
+	"flag"
 	"fmt"
 	"os"
 	"regexp"
@@ -74,7 +75,12 @@ func (a *App) list(args []string) int {
 		a.errorf("list takes no arguments")
 		return exitUsage
 	}
+	maxPatternSet := false
+	fs.Visit(func(f *flag.Flag) { maxPatternSet = maxPatternSet || f.Name == "max-pattern" })
 	switch {
+	case maxPatternSet && (!*revoked || *format != "falcon"):
+		a.errorf("--max-pattern needs --revoked --format falcon")
+		return exitUsage
 	case *tags && *revoked:
 		a.errorf("--tags and --revoked cannot be combined")
 		return exitUsage

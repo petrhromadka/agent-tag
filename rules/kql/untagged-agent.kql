@@ -11,8 +11,8 @@
 //
 // What it does: finds process creations of known agents (or of an interpreter
 // whose command line names an agent package) that were NOT started
-//   (a) directly by `agent-tag run`, or
-//   (b) as a child or grandchild of an `agent-tag run` launcher that wrote its
+//   (a) directly by `agent-tag run` or `agent-tag wrap`, or
+//   (b) as a child or grandchild of such a launcher that wrote its
 //       marker file (<tag id>.<launcher pid>.json in an agent-tag/active folder).
 // Case (b) covers launch chains such as agent-tag -> claude.cmd -> node.
 //
@@ -44,9 +44,10 @@ let AgentCmdMarkers = dynamic([
 let Interpreters = dynamic(["node", "node.exe", "bun", "bun.exe", "python", "python.exe", "python3",
     "python3.exe", "deno", "deno.exe"]);
 let Launchers = dynamic(["agent-tag", "agent-tag.exe"]);
-// a launch claim on a command line, as the reconciler reads it: "run", then --tag or -tag
-// (not the v1 rules' has " run ", which matches any space-delimited run, launch or not)
-let ClaimShape = @"(^|\s)run\s(.*\s)?-{1,2}tag(\s|=)";
+// a launch claim on a command line, as the reconciler reads it: "run" or "wrap" (both start the
+// agent as their child), then --tag or -tag (not the v1 rules' has " run ", which matches any
+// space-delimited run, launch or not); attach runs below the agent, so it is no parent here
+let ClaimShape = @"(^|\s)(run|wrap)\s(.*\s)?-{1,2}tag(\s|=)";
 let Markers = DeviceFileEvents
     | where Timestamp > ago(lookback + 1h)
     | where ActionType == "FileCreated"
@@ -62,7 +63,7 @@ DeviceProcessEvents
     or (FileName in~ (Interpreters) and CmdNorm has_any (AgentCmdMarkers))
 // sub-processes of an agent are judged through the agent that started them
 | where InitiatingProcessFileName !in~ (KnownAgents)
-// (a) started directly by `agent-tag run`
+// (a) started directly by `agent-tag run` or `agent-tag wrap`
 | where not(InitiatingProcessFileName in~ (Launchers) and InitiatingProcessCommandLine matches regex ClaimShape)
 // (b) parent or grandparent is an agent-tag launcher that wrote a marker
 | join kind=leftanti Markers on DeviceId,
