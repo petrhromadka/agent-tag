@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -126,24 +127,26 @@ func TestSignerBinding(t *testing.T) {
 	bin := buildBinary(t)
 	e := newEnv(t, bin)
 	e.keygen()
-	var exe, signer string
+	// The publisher names the OS reports for a system program. Apple
+	// renamed its own signing identity over time.
+	var exe string
+	var publishers []string
 	switch runtime.GOOS {
 	case "windows":
 		p, err := exec.LookPath("pwsh")
 		if err != nil {
 			t.Skip("pwsh.exe not installed")
 		}
-		exe, signer = p, "Microsoft Corporation"
+		exe, publishers = p, []string{"Microsoft Corporation"}
 	case "darwin":
-		exe, signer = "/bin/ls", "Software Signing"
+		exe, publishers = "/bin/ls", []string{"macOS Software Signing", "Software Signing"}
 	default:
-		exe, signer = "/bin/sh", "Software Signing"
+		exe = "/bin/sh"
 	}
-	good, _ := e.issue("--signer", signer)
 	bad, _ := e.issue("--signer", "Someone Else, Inc.")
 
-	if runtime.GOOS != "windows" && runtime.GOOS != "darwin" {
-		if _, errs, code := e.do("verify", "--exe", exe, good); code != 1 || !strings.Contains(errs, "no code signatures on this system") {
+	if publishers == nil {
+		if _, errs, code := e.do("verify", "--exe", exe, bad); code != 1 || !strings.Contains(errs, "no code signatures on this system") {
 			t.Fatalf("signer binding on %s: code %d, stderr %q", runtime.GOOS, code, errs)
 		}
 		return
@@ -157,6 +160,16 @@ func TestSignerBinding(t *testing.T) {
 			ValidSig bool   `json:"valid_signature"`
 		} `json:"exe"`
 	}
+	// verify --exe reports the program's signature even when the binding
+	// does not match.
+	var found result
+	stdout, _, _ := e.do("verify", "--json", "--exe", exe, bad)
+	if err := json.Unmarshal([]byte(stdout), &found); err != nil || !found.Exe.ValidSig || !slices.Contains(publishers, found.Exe.Signer) {
+		t.Fatalf("signature of %s: %+v, want a valid signature by one of %q", exe, found, publishers)
+	}
+	signer := found.Exe.Signer
+	good, _ := e.issue("--signer", signer)
+
 	var res result
 	stdout, errs, code := e.do("verify", "--json", "--exe", exe, good)
 	if err := json.Unmarshal([]byte(stdout), &res); err != nil || code != 0 || !res.Valid || !res.Exe.ValidSig || res.Exe.Signer != signer {

@@ -268,8 +268,10 @@ embedded signature and never match. On macOS the signature must verify (`codesig
 --strict`) and satisfy the code requirement `anchor apple generic`, a chain to Apple's root, so
 ad-hoc and self-signed signatures never match. The publisher is the name in the leaf signing
 certificate as `codesign` reports it (`Authority=`), without a `Developer ID Application: `,
-`Apple Development: ` or `Apple Distribution: ` prefix and without the ` (TEAMID)` suffix;
-Apple's own binaries report `Software Signing`. Linux has no operating system code signatures:
+`Apple Development: ` or `Apple Distribution: ` prefix and without the ` (TEAMID)` suffix.
+Apple's own binaries report `macOS Software Signing` on current macOS (`Software Signing` on
+older releases); `agent-tag verify --json --exe <program> <tag>` shows the name a program
+reports. Linux has no operating system code signatures:
 `signer:` and `team:` never match there.
 
 ### 6.4 Launch modes
