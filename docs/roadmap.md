@@ -29,8 +29,8 @@ Linux, macOS and Windows.
 | Step | Theme | Closes |
 | --- | --- | --- |
 | v2 | Honest baseline (done) | Signed tag leaking through the marker and environment; `list` trusting forged markers; revocation rollback; overclaiming docs |
-| v3 | Tag format 2: bound policy tags, machine policy, 128-bit key ids, JWS form (this change) | Stolen tags usable with any binary, account or trust store; 48-bit key id collisions |
-| v4 | Registry and revocation distribution | Revocations that never reach other machines; trust spread by copying key files |
+| v3 | Tag format 2: bound policy tags, machine policy, 128-bit key ids, JWS form (done) | Stolen tags usable with any binary, account or trust store; 48-bit key id collisions |
+| v4 | Registry and revocation distribution (this change) | Revocations that never reach other machines; trust spread by copying key files |
 | v5 | Reconciler: verification where EDR cannot do it | EDR showing unverified claims; forged launchers; replayed tags |
 | v6 | Attach mode, IDE wrapper, OpenTelemetry | Agents not started through `run` (IDE extensions, managed agents) |
 | v7 | Local tracker plus osquery and Wazuh content | People and machines without an EDR |
@@ -72,9 +72,24 @@ Linux, macOS and Windows.
 
 ### v4: Registry
 
-- A static, signed registry (served over HTTPS, from a directory or from git) of owner keys,
-  issued tags, revocation lists and launcher hashes, with freshness and rollback protection.
-- `publish` and `pull`; verification by tag id without the signed tag present on the machine.
+- A static, signed registry (served over HTTPS, from a directory, a file share or git) of an
+  owner key, its issued tags, its revocation list and the launcher hashes the owner vouches for.
+  A signed `index.jws` lists every file with its SHA-256 and carries a sequence number, an expiry
+  and a `next_update`. No server software is needed.
+- `agent-tag publish` writes it. `agent-tag pull` fetches, verifies and caches it, and rejects
+  tampered, older, expired and mismatching data. `verify` and `run` resolve a tag by id from the
+  cache, so the signed tag need not be on the machine, and revocation lists in the registry reach
+  every machine that pulls.
+- An org trust bundle, signed by an org key (`agent-tag bundle`, `agent-tag trust --org`), lists
+  the owner keys to trust and the registries to pull, so machines trust one key instead of every
+  owner's.
+- Machine policy gains `registries` (what `pull` without arguments fetches), `org/*.pub` and a
+  machine cache written by `pull --machine`. Deviation from the first plan: freshness reuses
+  `require_revocations.max_age` (a fresh unexpired index carrying the same list makes it current)
+  instead of a second `max_age` for registries.
+- Still true: revocation applies at launch, on machines that pulled, and published tags are
+  public material that bindings must limit. The user cache can be rolled back by the user within
+  the validity of its documents.
 
 ### v5: Reconciler
 

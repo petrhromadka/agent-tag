@@ -45,42 +45,43 @@ type jws struct {
 // openJWS decodes a compact JWS of the given type and checks its header: alg
 // EdDSA, the expected typ, a 32 hex character kid, and no "crit" member
 // (extensions this implementation does not understand must not be ignored).
-func openJWS(typ, token string) (*jws, error) {
+// Errors wrap bad, the caller's error for a malformed document of its kind.
+func openJWS(typ, token string, bad error) (*jws, error) {
 	parts := strings.Split(strings.TrimSpace(token), ".")
 	if len(parts) != 3 {
-		return nil, fmt.Errorf("%w: expected <header>.<payload>.<signature>", ErrMalformed)
+		return nil, fmt.Errorf("%w: expected <header>.<payload>.<signature>", bad)
 	}
 	hraw, err := b64.DecodeString(parts[0])
 	if err != nil {
-		return nil, fmt.Errorf("%w: header encoding", ErrMalformed)
+		return nil, fmt.Errorf("%w: header encoding", bad)
 	}
 	var h map[string]json.RawMessage
 	if err := json.Unmarshal(hraw, &h); err != nil {
-		return nil, fmt.Errorf("%w: header is not a JSON object", ErrMalformed)
+		return nil, fmt.Errorf("%w: header is not a JSON object", bad)
 	}
 	if _, ok := h["crit"]; ok {
-		return nil, fmt.Errorf("%w: unsupported critical header", ErrMalformed)
+		return nil, fmt.Errorf("%w: unsupported critical header", bad)
 	}
 	var hdr jwsHeader
 	if err := json.Unmarshal(hraw, &hdr); err != nil {
-		return nil, fmt.Errorf("%w: header members", ErrMalformed)
+		return nil, fmt.Errorf("%w: header members", bad)
 	}
 	if hdr.Alg != jwsAlg {
-		return nil, fmt.Errorf("%w: unsupported alg %q", ErrMalformed, hdr.Alg)
+		return nil, fmt.Errorf("%w: unsupported alg %q", bad, hdr.Alg)
 	}
 	if hdr.Typ != typ {
-		return nil, fmt.Errorf("%w: typ %q, want %q", ErrMalformed, hdr.Typ, typ)
+		return nil, fmt.Errorf("%w: typ %q, want %q", bad, hdr.Typ, typ)
 	}
 	if !isHex(hdr.Kid, 2*fingerprintBytes) {
-		return nil, fmt.Errorf("%w: header kid must be a 32 hex character fingerprint", ErrMalformed)
+		return nil, fmt.Errorf("%w: header kid must be a 32 hex character fingerprint", bad)
 	}
 	raw, err := b64.DecodeString(parts[1])
 	if err != nil {
-		return nil, fmt.Errorf("%w: payload encoding", ErrMalformed)
+		return nil, fmt.Errorf("%w: payload encoding", bad)
 	}
 	sig, err := b64.DecodeString(parts[2])
 	if err != nil || len(sig) != ed25519.SignatureSize {
-		return nil, fmt.Errorf("%w: signature encoding", ErrMalformed)
+		return nil, fmt.Errorf("%w: signature encoding", bad)
 	}
 	return &jws{kid: hdr.Kid, raw: raw, signed: []byte(parts[0] + "." + parts[1]), sig: sig}, nil
 }

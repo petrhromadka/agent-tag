@@ -140,9 +140,9 @@ func ParseRevocationList(token string, trust TrustSet) (*RevocationList, error) 
 		}
 		raw, sig, signed, v = r, s, append([]byte(revocationDomain), r...), Version1
 	} else {
-		j, err := openJWS(RevocationType, token)
+		j, err := openJWS(RevocationType, token, ErrRevocationBad)
 		if err != nil {
-			return nil, fmt.Errorf("%w: %v", ErrRevocationBad, err)
+			return nil, err
 		}
 		raw, sig, signed, v, hdrKID = j.raw, j.sig, j.signed, Version, j.kid
 	}

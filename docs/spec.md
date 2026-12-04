@@ -10,20 +10,24 @@ purpose, until this date, and may only run like this". A launcher checks the tag
 starts the agent in a way that endpoint detection and response (EDR) tools record: on the
 command line and as the agent's parent process, plus a marker file, a launch log and the
 environment. Rules in EDR can then separate launches that *claim* my tags from those that claim
-someone else's and from *untagged* ones; section 10 explains why these remain claims.
+someone else's and from *untagged* ones; section 12 explains why these remain claims.
 
 The format is vendor neutral and independent of any EDR, agent product or identity system. The
 owner is free text: a person, a team, a company, anything. Format version 2 adds bindings
 (section 6): which accounts may run the agent, which executables it may start as and how it may
 be launched. A machine policy (section 9) lets an administrator decide which owner keys a
-machine trusts, instead of each user.
+machine trusts, instead of each user. A registry (section 10) lets an owner publish public keys,
+tags and revocation lists as static files, and an org trust bundle (section 11) lets one
+organisation key vouch for many owner keys.
 
 Non-goals:
 
 - It is not authentication of the agent process. A tag says who claims the agent; it does not
-  stop a hostile process from copying tag ids (see section 10).
-- It does not need or define a server. Keys, tags, revocation lists and the machine policy are
-  files.
+  stop a hostile process from copying tag ids (see section 12).
+- It does not need or define a server. Keys, tags, revocation lists, registries, trust bundles
+  and the machine policy are files. Registries (section 10) are a static file layout that any
+  static file server, file share or git repository can serve; there is no server software to
+  run.
 - It does not define agent behaviour, permissions or network policy.
 
 ## 2. Terminology
@@ -41,6 +45,11 @@ Non-goals:
 | Verifier | Anything that checks a tag: the launcher, a proxy, a script. |
 | Trusted key | A public key a verifier accepts tags from. |
 | Machine policy | An administrator-owned directory that, when present, decides trust for every user of a machine (section 9). |
+| Registry | A directory of an owner's public material (public key, tags, revocation list) with a signed index, served as static files (section 10). |
+| Registry index | The signed `index.jws` of a registry: a list of its files with their SHA-256, signed by the owner key (section 10.2). |
+| Org key | An Ed25519 key pair whose owner signs trust bundles. Same key format as an owner key; the role differs. |
+| Trust bundle | A signed list of owner public keys, and optionally registry sources, that a verifier trusts because it trusts the org key that signed it (section 11). |
+| Source | Where a registry or bundle is fetched from: an `http://` or `https://` URL or a local path (section 10.3). |
 
 ## 3. Keys
 
@@ -113,7 +122,9 @@ The protected header is exactly
 ```
 
 in this member order. `alg` is `EdDSA` with an Ed25519 key (RFC 8037). `typ` separates tags from
-revocation lists (`agent-tag-rl+jwt`, section 5), so one can never be accepted as the other.
+revocation lists (`agent-tag-rl+jwt`, section 5), registry indexes (`agent-tag-index+jwt`,
+section 10) and trust bundles (`agent-tag-bundle+jwt`, section 11), so none can ever be accepted
+as another.
 Verifiers MUST reject a header whose `alg` or `typ` differ, whose `kid` is not 32 lowercase hex
 characters or differs from the payload's `kid`, or that has a `crit` member. They MAY ignore
 other header members.
@@ -137,7 +148,8 @@ A verifier MUST perform these checks and MUST refuse the tag if any fails:
 
 1. The token has three dot-separated parts that decode, and the header satisfies section 4.2.
 2. The payload is valid JSON that satisfies section 4.1, with `v` equal to `2`.
-3. `kid` names a key in the verifier's trusted key set (section 3).
+3. `kid` names a key in the verifier's trusted key set (section 3; owners of trust bundles count,
+   section 11).
 4. The signature verifies with that key.
 5. If the machine policy sets `min_version`, the format version is not lower (section 9).
 6. The current time is before `exp`. (At exactly `exp` the tag is expired.)
@@ -202,9 +214,11 @@ A verifier that is configured with a revocation list MUST verify it (trusted `ki
 signature, every entry belongs to `kid`) and MUST refuse to continue if it does not verify
 (fail closed). A list signed by a key the verifier does not trust MAY be skipped: it can only
 revoke tags of that key, which the verifier refuses anyway. A missing list means nothing is
-revoked, unless the machine policy requires lists (section 9). Revocation lists are small files
-meant to be copied to machines by whatever mechanism the owner already uses (configuration
-management, a file share, an artifact store). This version defines no transport.
+revoked, unless the machine policy requires lists (section 9). Revocation lists are small files.
+A registry (section 10) distributes them: `agent-tag pull` fetches the list inside a verified
+registry. Lists can still be copied by any other means the owner already uses (configuration
+management, a file share, an artifact store); a list obtained that way is verified exactly the
+same. Only machines that fetch or receive the new list know about a revocation.
 
 An owner can re-sign an unchanged list (new `seq` and `iat`, same entries; `agent-tag revoke
 --refresh`) so that verifiers which require a recent list keep accepting the key's tags.
@@ -360,9 +374,10 @@ A marker is a claim: any process can write one. A reader decides whether a marke
 running launcher by checking that the process `launcher_pid` exists, that its creation time
 matches `launcher_start` (the reference CLI allows 2 seconds, because Linux derives creation
 times from the boot time), and that it runs a known launcher executable (the reference CLI
-compares the SHA-256 of the process image with its own and with the machine policy's
-`launcher_hashes`). `agent-tag list` reports such a marker as `running`, a marker whose process
-is gone as `stale`, and any other marker as `unverified`.
+compares the SHA-256 of the process image with its own, with the machine policy's
+`launcher_hashes` and, for a marker of a given key, with the `launcher_hashes` of that key's
+verified registry index, section 10.7). `agent-tag list` reports such a marker as `running`, a
+marker whose process is gone as `stale`, and any other marker as `unverified`.
 
 EDR products that record file events see both the creation and the deletion of the file, which
 gives a start and stop event for the agent, with the tag id in the file name. Coverage differs
@@ -494,8 +509,8 @@ point the verifier at another directory could trust their own key. On Windows th
 asks the shell for the ProgramData known folder instead of reading the `%ProgramData%` variable.
 
 The machine has a policy when `policy.json` exists in the directory. Then the directory, every
-file the verifier reads from it, and the `trusted` and `revocations` subdirectories MUST be
-owned by an administrator and writable by nobody else:
+file the verifier reads from it, and the `trusted`, `revocations`, `org` and `registries`
+subdirectories MUST be owned by an administrator and writable by nobody else:
 
 - Unix: owned by root, not writable by group or others, not a symbolic link.
 - Windows: owned by SYSTEM, Administrators or TrustedInstaller; no allow entry in the DACL grants
@@ -513,6 +528,8 @@ Contents:
 | `policy.json` | the rules below |
 | `trusted/*.pub` | public key files (section 3): the machine's trusted owner keys |
 | `revocations/*.rl` | revocation lists (section 5) distributed by the administrator |
+| `org/*.pub` | public key files (section 3): org keys whose trust bundles (section 11) this machine accepts |
+| `registries/` | the machine cache written by `agent-tag pull --machine` (section 10.5) |
 
 `policy.json` is a JSON object; unknown members are an error, so a rule a verifier does not
 understand is never ignored:
@@ -521,20 +538,301 @@ understand is never ignored:
 | --- | --- | --- |
 | `v` | integer | `1` |
 | `min_version` | integer | refuse tags of an older format version, for example `2` to refuse format 1 |
-| `require_revocations` | object | `{"max_age": "<duration>"}`: refuse a tag unless a verified revocation list of its key, signed at most `max_age` ago, is available. Durations are Go durations or days, for example `"36h"` or `"7d"` |
+| `require_revocations` | object | `{"max_age": "<duration>"}`: refuse a tag unless a verified revocation list of its key, signed at most `max_age` ago, is available. Durations are Go durations or days, for example `"36h"` or `"7d"`. A fresh, unexpired registry index can make a list current, see below |
 | `launcher_hashes` | array of string | SHA-256 hashes of launcher executables that `agent-tag list` accepts besides its own (for example several installed versions) |
+| `registries` | array of string | sources (section 10.3) that `agent-tag pull` without arguments fetches |
 
 With a machine policy in force:
 
-- the trusted keys are exactly those in `trusted/`; the user's trusted keys are ignored and
-  `--pub` is refused;
+- the trusted owner keys are exactly those in `trusted/` plus the owners of unexpired trust
+  bundles signed by a key in `org/` (section 11); the user's trusted keys and the user's `org/`
+  are ignored and `--pub` is refused;
+- registry data from the machine cache and from the user's cache both apply, after the same
+  verification (section 10.5); neither can make a key trusted that is not in `trusted/` or listed
+  by a bundle that a key in `org/` signed;
 - revocation lists from `revocations/`, from the user's store and given with `--revocations`
   all apply (each list only revokes tags of its own key, so more lists can only refuse more);
 - `min_version` and `require_revocations` apply to every verification, including `run`.
 
+Freshness with registries. Without registries, `require_revocations` is satisfied by the newest
+list of the tag's key, as of that list's `iat`. A verifier that reads registries MUST extend this:
+a key's newest list counts as current as of the later of its own `iat` and the `iat` of any
+unexpired, verified registry index of that key that carries a list with the same `seq`. When no
+list of the key exists anywhere, an unexpired verified index of the key that carries no list makes
+"no revocations" current as of its `iat`. If that time is older than `max_age`, `verify` and
+`run` MUST refuse. An owner who re-publishes therefore keeps machines current without `revoke
+--refresh`. This is one freshness rule (`require_revocations.max_age`) for both mechanisms, not a
+separate registry setting.
+
 The policy cannot stop an administrator, or anything running as one, from changing it.
 
-## 10. Security considerations
+## 10. Registry
+
+A registry is the public material of one owner key, published as static files. Anyone can serve
+the directory: a static HTTPS server, a file share, or a git repository (checked out, or served as
+raw files). The format defines files and their verification, not a protocol or a server.
+
+### 10.1 Layout
+
+```
+index.jws
+keys/<short key id>.pub
+jwks.json
+revocations/<short key id>.rl      only when the key has a revocation list
+tags/<tag id>.tag                  every tag of the key the publisher has, expired and revoked ones too
+```
+
+`index.jws` is the signed index (section 10.2). The other files are named by it. A publisher MUST
+write every other file before `index.jws`, so that a reader never sees an index that lists files
+that are not there yet, and SHOULD leave anything else in the directory alone, so that the
+directory can be a git checkout. Only public material is written: the public key, tags
+and the revocation list. A tag file holds the signed tag and a newline; its name MUST be the tag
+id plus `.tag`. `jwks.json` is `{"keys":[<JWK of the owner key>]}` (section 11.2), exactly that
+one key.
+
+A new publication MUST NOT lose what the registry already carries. The reference CLI reads the
+registry already in the directory, keeps its tags, and when its revocation list has a higher
+`seq` than the publisher's own, publishes that list and stores it as the publisher's list.
+Otherwise an owner publishing from a second machine, or from a fresh store, would drop the list
+and un-revoke tags on every machine that has not seen it.
+
+### 10.2 Index
+
+The index is a compact JWS (section 4.2), signed by the owner key, with the protected header
+
+```
+{"alg":"EdDSA","typ":"agent-tag-index+jwt","kid":"<fingerprint>"}
+```
+
+The header rules of section 4.2 apply. Payload:
+
+| Member | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `v` | integer | yes | `1`. |
+| `kid` | string | yes | Fingerprint of the owner key. MUST equal the header `kid`. |
+| `seq` | integer | yes | 1 or more. Increases with every publication. |
+| `iat` | integer | yes | Unix seconds when the index was signed. |
+| `exp` | integer | yes | Unix seconds. MUST be greater than `iat`. A reader MUST refuse an expired index. |
+| `next_update` | integer | yes | Unix seconds when the next index is expected. `iat` <= `next_update` <= `exp`. |
+| `files` | array | yes | Objects `{"path": <string>, "size": <integer>, "sha256": <64 lowercase hex>}`, at most 10000. Paths MUST be unique; issuers sort the entries by `path`. |
+| `launcher_hashes` | array of string | no | SHA-256 (64 lowercase hex) of agent-tag launcher builds the owner vouches for. At most 256. |
+
+Verifiers MUST ignore unknown members. A path consists of segments matching
+`^[A-Za-z0-9][A-Za-z0-9._-]*$` joined by `/`, at most 255 characters in all: no `..`, no leading
+dot and no backslash. A file MUST NOT be larger than 1 MiB, a tag file not larger than 64 KiB
+(a tag with every member at its maximum is about 50 KiB), and the files with known paths not
+larger than 64 MiB together. The known paths are:
+
+| Path | Content |
+| --- | --- |
+| `keys/<short key id>.pub` | the owner public key, key file format (section 3) |
+| `jwks.json` | the owner public key as a JWK set (section 11.2) |
+| `revocations/<short key id>.rl` | the owner's revocation list (section 5); at most one |
+| `tags/<tag id>.tag` | a tag signed by this key |
+
+Readers MUST ignore, and MUST NOT fetch, any other path.
+
+### 10.3 Sources
+
+A source is an `http://` or `https://` URL, or a local path. A source that ends in `.jws` names the
+document itself; any other source names a registry directory, and the document is `index.jws`
+inside it. The files of an index are resolved relative to the location of the index.
+
+The `registries` entries of a bundle (section 11.1) are resolved against the location of the
+bundle. For a bundle fetched over HTTP an entry MUST be an `http://` or `https://` URL or a
+reference relative to the bundle's URL (RFC 3986; an entry that starts with `/` is relative to the
+server's root); anything else, such as a local or Windows path, is refused, so a remote bundle can
+never make a machine read its local files. For a bundle read from a local path an entry may be a
+URL, an absolute path or a path relative to the bundle's directory. An entry MUST name a registry
+index: a trust bundle listed by a bundle is refused, so one pull fetches a bounded number of
+documents.
+
+Over HTTP a reader sends GET requests only. The status MUST be 200. The reference CLI uses a
+60 second timeout and the proxy settings of the environment, and caps bodies: 4 MiB for an index
+or a bundle, the listed `size` for any other file. A reader SHOULD tell the user when it fetches
+over plain `http://`: anyone on the path can read the tags, although integrity still comes from
+the signatures. A git registry is a clone of the repository (pull the directory) or the raw HTTPS
+URL of its files; the reference CLI contains no git client.
+
+### 10.4 Verification and pull
+
+`agent-tag pull` fetches and verifies a document before it stores anything. Documents are pulled
+in this order: bundles first, because they add trusted owners; then indexes, including those named
+by the `registries` of a bundle pulled in the same run. A reader MUST reject a source, and cache
+nothing for it, when:
+
+- the document is malformed, has the wrong `typ` or a bad signature;
+- its signer is not trusted: for an index an owner key (including owners of trusted bundles),
+  for a bundle an org key (section 11.3);
+- it is expired (`exp` is not in the future), or its `iat` is more than 5 minutes in the future;
+- its `seq` is lower than the highest `seq` seen for that key and document type in this cache, or
+  equals the cached one while the content differs;
+- the files with known paths exceed the size limits of section 10.2;
+- a listed file is missing, is larger than its `size` or has another SHA-256;
+- `keys/<short key id>.pub` or `jwks.json` holds anything other than the key that signed the
+  index;
+- a tag does not verify with the index key (section 4.4 checks 1 to 4), or its id differs from
+  its file name;
+- a revocation list does not verify with the index key, or has a `seq` lower than one already
+  seen on this machine (section 5, `state/revocation-seq.json`).
+
+A failing source does not stop the others. The reference CLI prints one line per source and exits
+0 only when every source succeeded.
+
+### 10.5 Cache
+
+The reference CLI stores pulled registries in the user cache `$AGENT_TAG_HOME/registries/`. With a
+machine policy, `agent-tag pull --machine` writes the machine cache `registries/` in the policy
+directory (this needs administrator rights). A verifier reads the machine cache only under a
+machine policy and, like every other part of the policy directory, refuses to work when a file in
+it is not administrator-owned (section 9). For each document the cache holds
+`index-<fingerprint>.json` or `bundle-<fingerprint>.json`:
+
+```
+{"v":1,"source":<string>,"pulled":<RFC 3339>,"document":<JWS>,"files":{<path>:<base64 bytes>}}
+```
+
+and `seq.json`, the highest `seq` seen per `index:<fingerprint>` and `bundle:<fingerprint>`.
+Writers take an exclusive lock on the file `.lock` in the cache directory for the whole pull, so a
+scheduled pull and a manual one cannot interleave; readers need no lock because every file is
+replaced atomically (written to a temporary file, then renamed). The cache is untrusted storage. A
+reader MUST verify the signature and every file hash again on each use. An entry that fails,
+including one that cannot be read at all, is an error for `verify` and `run` (fail closed; the
+message tells the user to pull again or delete the file), except an entry whose signer is not, or
+no longer, trusted, which is skipped. `pull` itself reports such entries and goes on, so it can
+replace them. A cached
+document with a `seq` lower than the one in `seq.json` is a rollback error. When the caches a
+verifier reads hold several documents of one kind signed by the same key, only the one with the
+highest `seq` is used, so a newer bundle or index in either cache replaces an older one in the
+other.
+
+When `pull` is run without sources it fetches the policy's `registries`, the sources of everything
+already cached and the `registries` of trusted cached bundles.
+
+### 10.6 Resolving tags and revocations
+
+`agent-tag verify <tag id>` and `agent-tag run --tag <tag id>` look for the tag in the local store
+first and otherwise in the verified cached registry of the key named in the id, so the signed tag
+need not be copied to the machine. The registry the tag came from is reported (`verify --json`
+member `registry`; `list --tags` column `SOURCE`). A verifier SHOULD print a note when the key's
+cached index is past `next_update` or expired.
+
+Revocation lists from verified cached indexes join the lists of the local store, the machine
+policy and `--revocations`. Per key the list with the highest `seq` is used and the rollback rules
+of section 5 apply unchanged. Freshness under a machine policy is in section 9.
+
+### 10.7 Launcher hashes
+
+`launcher_hashes` in an index lists launcher builds that the owner vouches for. A verifier uses
+them only for markers of that same key: `agent-tag list` counts a marker as `running` when the
+hash of the launcher image is in the verified index of the marker's own key (section 7.2). An
+owner cannot vouch for a launcher on behalf of a tag of another key. An expired index vouches for
+nothing, so an owner who stops publishing stops vouching. The list is not carried over between
+publications: each index states the full set.
+
+### 10.8 Worked example
+
+The index below is signed with the key of section 4.5. It lists three files, each ending in one
+newline: the key file of section 4.5 (`keys/56475aa75463.pub`), its JWK set (`jwks.json`,
+`{"keys":[<the JWK of section 11.2>]}`) and the tag of section 4.5 (`tags/<its id>.tag`), plus
+one made-up launcher hash. Its payload is shown first, then the JWS. The vector is checked by the
+test `TestSpecVectorRegistry` in `internal/tag`.
+
+Payload:
+
+```
+{"v":1,"kid":"56475aa75463474c0285df5dbf2bcab7","seq":1,"iat":1800000000,"exp":1800604800,"next_update":1800086400,"files":[{"path":"jwks.json","size":158,"sha256":"afe9ec5c509cd289d0666718114a063964fe9f98b08035ca8bbad096ea698312"},{"path":"keys/56475aa75463.pub","size":68,"sha256":"215ad816f0752cee0784f27556741325f765b0754481a0883726b605fcd06dd1"},{"path":"tags/agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef.tag","size":827,"sha256":"21dc5e273aa1502eb2b77bdf21a5d7fb30b7bb5943112e4d01f7d686c23a71a4"}],"launcher_hashes":["cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"]}
+```
+
+Index:
+
+```
+eyJhbGciOiJFZERTQSIsInR5cCI6ImFnZW50LXRhZy1pbmRleCtqd3QiLCJraWQiOiI1NjQ3NWFhNzU0NjM0NzRjMDI4NWRmNWRiZjJiY2FiNyJ9.eyJ2IjoxLCJraWQiOiI1NjQ3NWFhNzU0NjM0NzRjMDI4NWRmNWRiZjJiY2FiNyIsInNlcSI6MSwiaWF0IjoxODAwMDAwMDAwLCJleHAiOjE4MDA2MDQ4MDAsIm5leHRfdXBkYXRlIjoxODAwMDg2NDAwLCJmaWxlcyI6W3sicGF0aCI6Imp3a3MuanNvbiIsInNpemUiOjE1OCwic2hhMjU2IjoiYWZlOWVjNWM1MDljZDI4OWQwNjY2NzE4MTE0YTA2Mzk2NGZlOWY5OGIwODAzNWNhOGJiYWQwOTZlYTY5ODMxMiJ9LHsicGF0aCI6ImtleXMvNTY0NzVhYTc1NDYzLnB1YiIsInNpemUiOjY4LCJzaGEyNTYiOiIyMTVhZDgxNmYwNzUyY2VlMDc4NGYyNzU1Njc0MTMyNWY3NjViMDc1NDQ4MWEwODgzNzI2YjYwNWZjZDA2ZGQxIn0seyJwYXRoIjoidGFncy9hZ3QyXzU2NDc1YWE3NTQ2MzQ3NGMwMjg1ZGY1ZGJmMmJjYWI3XzAxMjM0NTY3ODlhYmNkZWYudGFnIiwic2l6ZSI6ODI3LCJzaGEyNTYiOiIyMWRjNWUyNzNhYTE1MDJlYjJiNzdiZGYyMWE1ZDdmYjMwYjdiYjU5NDMxMTJlNGQwMWY3ZDY4NmMyM2E3MWE0In1dLCJsYXVuY2hlcl9oYXNoZXMiOlsiY2RjZGNkY2RjZGNkY2RjZGNkY2RjZGNkY2RjZGNkY2RjZGNkY2RjZGNkY2RjZGNkY2RjZGNkY2RjZGNkY2RjZCJdfQ.Bctnseb6hB7A6AT37nkY-yiWsNW3u5GtpuEF8Vu1bdrDe2fn_ABQN8Uikn_9eYXCecOpsl3Ropgg_wN952w5Ag
+```
+
+## 11. Org trust bundle
+
+An org trust bundle lets a machine trust one org key instead of copying every owner's public key.
+The org key signs a list of owner public keys and, optionally, the registries to pull.
+
+### 11.1 Payload
+
+The bundle is a compact JWS (section 4.2), signed by the org key, with the protected header
+
+```
+{"alg":"EdDSA","typ":"agent-tag-bundle+jwt","kid":"<fingerprint of the org key>"}
+```
+
+The header rules of section 4.2 apply. Payload:
+
+| Member | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `v` | integer | yes | `1`. |
+| `kid` | string | yes | Fingerprint of the org key. MUST equal the header `kid`. |
+| `seq` | integer | yes | 1 or more. Increases with every issue. |
+| `iat`, `exp`, `next_update` | integer | yes | As in the index (section 10.2). |
+| `name` | string | no | Organisation name, 1-200 characters, no control characters. |
+| `owners` | array of JWK | yes | The owner public keys the bundle makes trusted, 0 to 1000. |
+| `registries` | array of string | no | Sources to pull (section 10.3), 0 to 256 entries of 1-2048 characters, no control characters. Relative entries resolve against the location of the bundle. |
+
+Verifiers MUST ignore unknown members of the payload.
+
+### 11.2 Public keys as JWK
+
+A public key in `owners` and in `jwks.json` is a JWK (RFC 7517, RFC 8037), in this member order:
+
+```
+{"kty":"OKP","crv":"Ed25519","x":"<base64url of the 32 byte public key>","kid":"<fingerprint>","alg":"EdDSA","use":"sig"}
+```
+
+A reader MUST require `kty` `OKP`, `crv` `Ed25519` and a 32 byte `x`, MUST require `kid`, when
+present, to equal the fingerprint of `x`, and MUST reject a JWK that has a `d` member (a private
+key). The same rule about two different keys with one short key id (section 3) applies to the
+resulting trust set.
+
+### 11.3 Trust
+
+Without a machine policy, the trusted owner keys are the keys in `trusted/` plus the owners of the
+trusted, unexpired bundles; the org keys that make a bundle trusted are those in
+`$AGENT_TAG_HOME/org/` (added with `agent-tag trust --org`). `--pub` replaces all of it; bundles
+are not used then.
+
+With a machine policy, the trusted owner keys are those in the policy's `trusted/` plus the owners
+of unexpired bundles signed by a key in the policy's `org/`. The user's `org/` is ignored.
+Bundles from the machine cache and from the user's cache both count, because each carries the
+signature of the org key.
+
+A trusted bundle adds owner keys for verification of tags, revocation lists and indexes. It does
+not make the org key itself an owner key.
+
+### 11.4 Expiry
+
+A reader MUST refuse to pull an expired bundle and MUST ignore an expired bundle it already has.
+An expired bundle contributes nothing. Only the newest bundle of an org key counts (section 10.5),
+so an owner removed from a bundle stops being trusted on a machine as soon as it pulls the new
+bundle, and on a machine that stops pulling at the latest when the last bundle that listed the
+owner expires. `next_update` says when the org expects to issue the next bundle; the `seq` and
+rollback rules of section 10.4 apply.
+
+### 11.5 Worked example
+
+The bundle below is signed by an org key with seed bytes `0x20` through `0x3f` (the 32 bytes
+`202122...3e3f`) and lists the owner key of section 4.5. The vector is checked by the test
+`TestSpecVectorRegistry` in `internal/tag`.
+
+Payload:
+
+```
+{"v":1,"kid":"24f6ed6acbfe1009c030d7ca567c33ca","seq":1,"iat":1800000000,"exp":1802592000,"next_update":1800604800,"name":"Example Org","owners":[{"kty":"OKP","crv":"Ed25519","x":"A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg","kid":"56475aa75463474c0285df5dbf2bcab7","alg":"EdDSA","use":"sig"}],"registries":["https://agents.example.com/release/"]}
+```
+
+Bundle:
+
+```
+eyJhbGciOiJFZERTQSIsInR5cCI6ImFnZW50LXRhZy1idW5kbGUrand0Iiwia2lkIjoiMjRmNmVkNmFjYmZlMTAwOWMwMzBkN2NhNTY3YzMzY2EifQ.eyJ2IjoxLCJraWQiOiIyNGY2ZWQ2YWNiZmUxMDA5YzAzMGQ3Y2E1NjdjMzNjYSIsInNlcSI6MSwiaWF0IjoxODAwMDAwMDAwLCJleHAiOjE4MDI1OTIwMDAsIm5leHRfdXBkYXRlIjoxODAwNjA0ODAwLCJuYW1lIjoiRXhhbXBsZSBPcmciLCJvd25lcnMiOlt7Imt0eSI6Ik9LUCIsImNydiI6IkVkMjU1MTkiLCJ4IjoiQTZFSHZfUE9FTDRkY04wWTUwdkFtV2ZrMWpDYnBRMWZIZHlHWkJKVk1iZyIsImtpZCI6IjU2NDc1YWE3NTQ2MzQ3NGMwMjg1ZGY1ZGJmMmJjYWI3IiwiYWxnIjoiRWREU0EiLCJ1c2UiOiJzaWcifV0sInJlZ2lzdHJpZXMiOlsiaHR0cHM6Ly9hZ2VudHMuZXhhbXBsZS5jb20vcmVsZWFzZS8iXX0.klxQiHzCkDup064AUnoxeesrDdUmwiL8jD4a492SNOLMWvY5b0wS1O7PhGCz1-0dpWT8fxjXN00-nd0GP3l2Ag
+```
+
+## 12. Security considerations
 
 - **EDR cannot verify the signature.** The launcher does, on the endpoint, before it starts the
   agent. What EDR sees is a claim: a launcher process, a file name, a command line. A tag id is
@@ -572,8 +870,23 @@ The policy cannot stop an administrator, or anything running as one, from changi
   short for high-risk agents. Verification trusts the local clock.
 - **Revocation freshness.** A revocation only takes effect on a machine once it has the new list,
   and only for launches after that. A running agent is not stopped. A machine without the list
-  treats the tag as not revoked, unless its policy requires a recent list.
-- **Privacy.** Tags, markers and the launch log contain the owner string, purpose, bindings and
-  links. EDR administrators can read whatever their EDR collects, and the header exposes them to
-  every endpoint that receives it. Do not put secrets in them.
-- **No network.** The reference CLI makes no network connection and sends no telemetry.
+  treats the tag as not revoked, unless its policy requires a recent list. Registries make the
+  list reachable (section 10) but a machine that never runs `pull` keeps its old data.
+- **Published tags are public material.** Whoever can read a registry can run the genuine
+  launcher under any tag in it, on every machine that trusts the key, unless the tag is bound.
+  Bindings (account, executable, host) are what limit a published tag. `agent-tag publish` warns
+  about every valid tag that has neither a `users` nor an `exe` binding.
+- **Freshness and freezing.** A registry or a network attacker can serve an old, still valid index
+  and hide a newer revocation. The index `exp` bounds how long that works; `next_update` tells a
+  reader when a newer index is due; a machine policy with `require_revocations.max_age` makes
+  `verify` and `run` refuse when no sufficiently recent list or index is available (section 9).
+  Without that policy a machine that stops pulling silently keeps its last state.
+- **The user cache belongs to the user.** A process running as the user can replace the user
+  cache and `seq.json` and so roll registry data back to an older document that is still within
+  its validity (bounded by `exp` and `max_age`). The machine cache is administrator-owned and is
+  not affected.
+- **Privacy of registries.** Everyone who can read a registry sees the owner, agent, purpose and
+  bindings of every published tag, including expired and revoked ones. Over plain `http://` the
+  network path sees them too. Do not publish what you would not show them.
+- **Network use.** Only `agent-tag pull` uses the network. It sends HTTP GET requests for registry
+  and bundle files and nothing else; there is no telemetry. Every other command works offline.

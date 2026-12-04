@@ -167,12 +167,13 @@ func parseLinks(links []string) (map[string]string, error) {
 }
 
 type verifyResult struct {
-	Valid   bool     `json:"valid"`
-	Error   string   `json:"error,omitempty"`
-	Tag     *tagInfo `json:"tag,omitempty"`
-	Exe     *exeInfo `json:"exe,omitempty"`
-	Policy  string   `json:"policy,omitempty"`
-	Checked string   `json:"checked_at"`
+	Valid    bool     `json:"valid"`
+	Error    string   `json:"error,omitempty"`
+	Tag      *tagInfo `json:"tag,omitempty"`
+	Exe      *exeInfo `json:"exe,omitempty"`
+	Registry string   `json:"registry,omitempty"`
+	Policy   string   `json:"policy,omitempty"`
+	Checked  string   `json:"checked_at"`
 }
 
 type tagInfo struct {
@@ -236,10 +237,17 @@ func (a *App) verify(args []string) int {
 	if h == "" {
 		h, _ = os.Hostname()
 	}
-	res := verifyResult{Checked: time.Now().UTC().Format(time.RFC3339)}
-	t, v, err := a.verifyRef(s, pos[0], pub, revs, h)
+	now := time.Now()
+	res := verifyResult{Checked: now.UTC().Format(time.RFC3339)}
+	t, v, from, err := a.verifyRef(s, pos[0], pub, revs, h)
+	res.Registry = from
 	if v != nil {
-		res.Policy = v.policyNote()
+		res.Policy = v.policyNote(t)
+		if t != nil {
+			if note := v.registryNote(t, now); note != "" {
+				a.errorf("note: %s", note)
+			}
+		}
 	}
 	if err == nil && *exe != "" {
 		var x *binding.Exe
@@ -265,6 +273,9 @@ func (a *App) verify(args []string) int {
 		a.printTag("valid", t)
 		if res.Exe != nil {
 			fmt.Fprintf(a.Stdout, "  checked:  %s is allowed\n", res.Exe.Path)
+		}
+		if res.Registry != "" {
+			fmt.Fprintf(a.Stdout, "  from:     registry %s\n", res.Registry)
 		}
 		if res.Policy != "" {
 			fmt.Fprintf(a.Stdout, "  trust:    %s\n", res.Policy)
@@ -297,19 +308,22 @@ func exeInfoOf(x *binding.Exe) *exeInfo {
 
 // verifyRef resolves ref and runs the full verification. The returned tag is
 // non-nil whenever it could be parsed, even when verification failed; the
-// verifier is non-nil whenever trust could be loaded.
-func (a *App) verifyRef(s *store.Store, ref string, pub, revs []string, host string) (*tag.Tag, *verifier, error) {
-	token, err := s.Resolve(ref, a.Stdin)
+// verifier is non-nil whenever trust could be loaded. from names the pulled
+// registry the tag came from, if it did.
+func (a *App) verifyRef(s *store.Store, ref string, pub, revs []string, host string) (t *tag.Tag, v *verifier, from string, err error) {
+	v, err = a.loadVerifier(s, pub, revs)
 	if err != nil {
-		return nil, nil, err
+		if token, rerr := s.Resolve(ref, a.Stdin); rerr == nil {
+			t, _ = tag.Parse(token)
+		}
+		return t, nil, "", err
 	}
-	v, err := a.loadVerifier(s, pub, revs)
+	token, from, err := v.resolve(s, ref, a.Stdin)
 	if err != nil {
-		t, _ := tag.Parse(token)
-		return t, nil, err
+		return nil, v, "", err
 	}
-	t, err := v.verify(token, host, time.Now())
-	return t, v, err
+	t, err = v.verify(token, host, time.Now())
+	return t, v, from, err
 }
 
 func (a *App) printTag(state string, t *tag.Tag) {
@@ -450,6 +464,7 @@ func (a *App) revoke(args []string) int {
 
 func (a *App) trust(args []string) int {
 	fs, home := a.flags("trust")
+	org := fs.Bool("org", false, "trust the key to sign org trust bundles (lists of owner keys to trust), not tags")
 	pos, code, ok := parse(fs, args)
 	if !ok {
 		return code
@@ -462,16 +477,23 @@ func (a *App) trust(args []string) int {
 	if !ok {
 		return exitInvalid
 	}
-	kid, err := s.AddTrusted(pos[0])
+	pub, err := s.AddTrusted(pos[0], *org)
 	if err != nil {
 		a.errorf("%v", err)
 		return exitInvalid
 	}
-	fmt.Fprintf(a.Stdout, "trusting key %s\n", kid)
+	what, where := "key", "trusted"
+	if *org {
+		what, where = "org key", "org"
+	}
+	fmt.Fprintf(a.Stdout, "trusting %s %s (fingerprint %s)\n", what, tag.KeyID(pub), tag.Fingerprint(pub))
+	if *org {
+		fmt.Fprintln(a.Stdout, "Pull its trust bundle with 'agent-tag pull <bundle URL or file>'.")
+	}
 	if pol, err := policy.Load(); err != nil {
 		a.errorf("note: %v", err)
 	} else if pol != nil {
-		a.errorf("note: the machine policy in %s is in force; on this machine only its trusted keys count, not this one", pol.Dir)
+		a.errorf("note: the machine policy in %s is in force; on this machine only the keys in its %s directory count, not this one", pol.Dir, where)
 	}
 	return exitOK
 }

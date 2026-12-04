@@ -42,8 +42,11 @@ Commands:
   verify    check a tag: signature, expiry, host, revocation
   revoke    revoke a tag you issued
   run       verify a tag, then launch an agent command under it
-  list      show running tagged agents, or issued tags with --tags
-  trust     trust another owner's public key
+  list      show running tagged agents, or known tags with --tags
+  trust     trust another owner's public key, or an org key with --org
+  publish   write your public key, tags and revocations as a registry
+  pull      fetch and verify registries and trust bundles
+  bundle    sign an org trust bundle: owner keys to trust, registries to pull
   version   print the version
 
 State lives in $AGENT_TAG_HOME (default: your user config dir, agent-tag/).
@@ -72,6 +75,12 @@ func (a *App) Run(args []string) int {
 		return a.list(rest)
 	case "trust":
 		return a.trust(rest)
+	case "publish":
+		return a.publish(rest)
+	case "pull":
+		return a.pull(rest)
+	case "bundle":
+		return a.bundle(rest)
 	case "version", "--version", "-version":
 		fmt.Fprintln(a.Stdout, "agent-tag", a.Version)
 		return exitOK

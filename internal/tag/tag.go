@@ -314,7 +314,7 @@ func Parse(token string) (*Tag, error) {
 		}
 		return &Tag{Payload: p, Token: token, signed: append([]byte(tagDomain), raw...), sig: sig}, nil
 	}
-	j, err := openJWS(TagType, token)
+	j, err := openJWS(TagType, token, ErrMalformed)
 	if err != nil {
 		return nil, err
 	}

@@ -66,11 +66,14 @@ func (a *App) run(args []string) int {
 	if err != nil {
 		a.errorf("note: cannot read this process's start time (%v); 'agent-tag list' will show the agent as unverified", err)
 	}
-	t, _, err := a.verifyRef(s, *ref, pub, revs, host)
+	t, v, _, err := a.verifyRef(s, *ref, pub, revs, host)
 	if err != nil {
 		a.logRefused(*ref, t, host, user, launcherStart, err)
 		a.errorf("refusing to run: %v", err)
 		return exitLauncher
+	}
+	if note := v.registryNote(t, time.Now()); note != "" {
+		a.errorf("note: %s", note)
 	}
 	switch {
 	case tag.IsToken(*ref):
