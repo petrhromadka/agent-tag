@@ -34,10 +34,34 @@ if ! command -v curl >/dev/null 2>&1; then
 fi
 
 name="agent-tag-kusto-$$"
+work="$(mktemp -d)"
+chmod 755 "$work"
 cleanup() {
   docker rm -f "$name" >/dev/null 2>&1 || true
+  rm -rf "$work"
 }
 trap cleanup EXIT
+
+# A throwaway CA and a server certificate for host.docker.internal (valid for 2 days). The emulator's
+# HTTP client spoke TLS to the http URL of externaldata in the first CI run ("TLS error"), so the
+# test serves the fixture CSVs over https, and the container is made to trust this CA.
+if command -v openssl >/dev/null 2>&1; then
+  openssl version
+  openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj "/CN=agent-tag kql test CA" \
+    -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign,cRLSign" \
+    -keyout "$work/ca.key" -out "$work/ca.pem" 2>/dev/null
+  openssl req -newkey rsa:2048 -nodes -subj "/CN=host.docker.internal" \
+    -keyout "$work/server.key" -out "$work/server.csr" 2>/dev/null
+  openssl x509 -req -in "$work/server.csr" -CA "$work/ca.pem" -CAkey "$work/ca.key" -CAcreateserial -days 2 \
+    -extfile <(printf 'subjectAltName=DNS:host.docker.internal\nbasicConstraints=CA:FALSE\nkeyUsage=digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\n') \
+    -out "$work/server.pem" 2>/dev/null
+  chmod 644 "$work/ca.pem" "$work/server.pem" "$work/server.key"
+  openssl verify -CAfile "$work/ca.pem" "$work/server.pem"
+  have_tls=1
+else
+  echo "validate-kql: openssl is not installed; the fixtures are served over plain http" >&2
+  have_tls=0
+fi
 
 diagnostics() {
   echo "--- docker ps" >&2
@@ -64,10 +88,18 @@ done
 # Microsoft Software License Terms; the image prints "EULA Not Accepted" and exits without it).
 # -m 4g: Microsoft recommends 4 GB (2 GB at least). host.docker.internal lets the container read the
 # fixture CSVs that the test serves over http on the runner (externaldata).
+tls_args=()
+if [ "$have_tls" = 1 ]; then
+  # SSL_CERT_FILE and CURL_CA_BUNDLE: OpenSSL (and so .NET and libcurl on Linux) read this file as the
+  # trust store. It holds only the test CA, which is all the engine needs here.
+  tls_args=(-v "$work/ca.pem:/etc/agent-tag-test-ca.pem:ro" -e SSL_CERT_FILE=/etc/agent-tag-test-ca.pem
+    -e CURL_CA_BUNDLE=/etc/agent-tag-test-ca.pem)
+fi
 docker run -d --name "$name" \
   --add-host=host.docker.internal:host-gateway \
   -e ACCEPT_EULA=Y -m 4g \
   -p "127.0.0.1:${port}:8080" \
+  "${tls_args[@]}" \
   "$image" >/dev/null
 
 url="http://127.0.0.1:${port}"
@@ -92,6 +124,23 @@ if [ "$ready" != 1 ]; then
 fi
 echo "validate-kql: the emulator is up ($(curl -fsS -m 10 -X POST -H 'Content-Type: application/json' -d '{"csl":".show version"}' "$url/v1/rest/mgmt" | head -c 400))"
 
+if [ "$have_tls" = 1 ]; then
+  # What the image is, and make the system store trust the CA too (as root; the engine may read
+  # either the file named by SSL_CERT_FILE or the system bundle). Everything is printed for the log.
+  echo "--- container: os-release, trust store, environment" >&2
+  docker exec -u root "$name" sh -c 'cat /etc/os-release | head -4; id; ls /etc/ssl/certs 2>&1 | head -5; ls -la /etc/agent-tag-test-ca.pem; env | grep -i -E "ssl|curl_ca|dotnet" ; command -v update-ca-certificates openssl curl getent || true' >&2 2>&1 || true
+  docker exec -u root "$name" sh -c 'getent hosts host.docker.internal || grep host.docker.internal /etc/hosts' >&2 2>&1 || true
+  docker exec -u root "$name" sh -c '
+    if command -v update-ca-certificates >/dev/null 2>&1 && [ -d /usr/local/share/ca-certificates ]; then
+      cp /etc/agent-tag-test-ca.pem /usr/local/share/ca-certificates/agent-tag-test-ca.crt && update-ca-certificates 2>&1 | tail -3
+    elif [ -f /etc/ssl/certs/ca-certificates.crt ]; then
+      cat /etc/agent-tag-test-ca.pem >> /etc/ssl/certs/ca-certificates.crt && echo "appended the CA to /etc/ssl/certs/ca-certificates.crt"
+    else
+      echo "no system CA bundle found to append the CA to"
+    fi' >&2 2>&1 || true
+  export AGENT_TAG_KUSTO_TLS_CERT="$work/server.pem"
+  export AGENT_TAG_KUSTO_TLS_KEY="$work/server.key"
+fi
 export AGENT_TAG_KUSTO_URL="$url"
 export AGENT_TAG_REQUIRE_KUSTO=1
 export GOFLAGS="${GOFLAGS:-} -buildvcs=false"

@@ -1,0 +1,175 @@
+# Detection content
+
+The rules in [rules/](../rules/) come in two kinds, and the difference matters:
+
+- **Claim rules** read what a process shows: a tag id on a command line, a marker file name, an
+  image name, a hash, a DNS name. EDR records these from the kernel, but a tag id is not signed and
+  EDR cannot verify signatures, so a claim rule finds a *claim* to look at. The untagged, foreign,
+  inventory, launcher-hash, revoked-id and LLM-egress rules are claim rules.
+- **Verdict rules** read what `agent-tag reconcile` decided: they join its lookup table
+  (`lookup.csv`) with the EDR's process events on device, process id and start time. A verdict is
+  the result of checking the launcher's hash or signer, the tag's signature, its validity and
+  revocation at the process start, and its bindings, all against what the EDR recorded. The
+  Defender rules under [rules/kql/verdicts/](../rules/kql/verdicts/) are verdict rules.
+
+[rules/README.md](../rules/README.md) lists every rule, its cadence and how it is validated. This
+page explains how to deploy them. None of them has run against a live tenant.
+
+## Verdicts in Microsoft Defender
+
+### 1. Make the lookup
+
+Export the process events, reconcile them, and write the lookup table (see
+[reconcile.md](reconcile.md)):
+
+```sh
+agent-tag reconcile --registry https://example.com/alice/registry \
+    --input defender:processes.json --out verdicts/
+# verdicts/lookup.csv: device,pid,start,verdict,reason,tag_id,owner,agent,purpose,mine
+```
+
+Run it on a schedule that is at least as frequent as the rules (every hour is the default the rules
+assume). Version 8 leaves the scheduling and the upload to you; the connectors of version 9 will
+pull the events and push the lookup automatically.
+
+### 2. Put it where Defender can read it
+
+Each verdict rule exists in two variants that differ only in the block between `VERDICT SOURCE
+BEGIN` and `VERDICT SOURCE END`:
+
+| Variant | Source | When |
+| --- | --- | --- |
+| `<rule>.externaldata.kql` | `externaldata` reads `lookup.csv` from an HTTPS URL | Defender without Sentinel |
+| `<rule>.watchlist.kql` | `_GetWatchlist('agent-tag-verdicts')` | Microsoft Sentinel, or Defender with Sentinel data |
+
+- **externaldata**: publish `lookup.csv` at a URL Defender can fetch, for example an Azure Blob
+  Storage object with a read-only SAS token, and replace `https://REPLACE-ME.example.com/...` in the
+  rule. The file holds owner names and purposes: keep the URL private and rotate the token.
+- **Watchlist**: create the watchlist `agent-tag-verdicts` from `lookup.csv` with `device` as the
+  SearchKey, and replace it on every reconcile run. Local uploads are limited in size; see
+  Microsoft's watchlist documentation for larger files.
+
+Rules that read `externaldata` or join tables cannot run with the Continuous (NRT) frequency. The
+verdict rules are scheduled rules; the hour of delay is the price of verification.
+
+### 3. The rules
+
+| Rule | What it reports |
+| --- | --- |
+| `agent-not-verified` | Agent processes (catalog names, interpreter packages, npm shims) whose verdict is `claim-invalid`, `untagged`, or missing from the lookup (`unreconciled`). `other-owner` is accepted by default (`AcceptedVerdicts`). Processes younger than `ReconcileLag` (1 hour) without a verdict are left for the next run. |
+| `claim-invalid` | Every process of a launch whose claim failed, with the reason: forged launcher, stolen tag on the wrong binary, wrong account or host, revoked, expired, unknown or badly signed tag. The high-severity one. |
+| `inventory-owners` | Verified and other-owner agents by tag, owner, agent and purpose, with devices, accounts and first and last seen. Hunting, not an alert. |
+| `agentsinfo-owners` | Defender's own inventory of local AI agents (`AgentsInfo`, `Platform == "LocalAgents"`) with the owners agent-tag verified for the same device, account and agent. Hunting: `AgentsInfo` has no `ReportId`. |
+| `llm-egress` | Connections to model API hosts from processes that are not browsers or editors and have no accepted verdict. See [LLM egress](#llm-egress-heuristic). |
+
+`agentsinfo-owners` adds owners to Defender's inventory; it cannot write into it. It matches the
+device by its first host label and the account without its domain or UPN suffix, because the
+inventory and the process events spell them differently. Agents Defender lists that the catalog
+does not know (editors such as Cursor and Windsurf, extensions) get no owner, and Microsoft's two
+documentation pages disagree on whether the name column is `Name` or `AgentName`; the rule reads
+whichever exists.
+
+## Near-real-time rules in Defender
+
+Two rules read one table and need no lookup, so they can run with the Continuous (NRT) frequency.
+NRT rules may not contain comments, joins, unions or `externaldata`: paste only the text below the
+line `// QUERY STARTS HERE`.
+
+- [`launcher-hash-not-published.kql`](../rules/kql/launcher-hash-not-published.kql): a process
+  named agent-tag, or any process whose command line has the shape of a launch claim (`run`,
+  `wrap` or `attach` with `--tag`), whose image SHA-1 and SHA-256 are both outside your lists of
+  accepted agent-tag builds. Defender often leaves SHA-256 empty and records SHA-1 reliably, so list
+  both:
+
+  ```sh
+  sha1sum agent-tag; sha256sum agent-tag                  # Linux
+  shasum -a 1 agent-tag; shasum -a 256 agent-tag          # macOS
+  Get-FileHash agent-tag.exe -Algorithm SHA1; Get-FileHash agent-tag.exe -Algorithm SHA256  # Windows
+  ```
+
+  A forged launcher is caught here the moment it starts; a genuine build used with a stolen tag is
+  not (that is `binding-mismatch` in reconcile).
+- [`launcher-unsigned.kql`](../rules/kql/launcher-unsigned.kql): an agent-tag initiating process
+  whose signature status is not `Valid`. agent-tag's own builds are not code-signed, so this rule
+  is only for organizations that sign the builds they deploy, and it cannot check *who* signed
+  (that needs a join with `DeviceFileCertificateInfo`).
+
+## Revoked tag ids
+
+agent-tag refuses a revoked tag on every machine that has the current revocation list. The
+revoked-id content catches the rest: machines that did not pull yet, and launchers that are not
+agent-tag. Every list comes from one command on a machine that pulls your registries:
+
+| Product | Content | List |
+| --- | --- | --- |
+| Defender | [`kql/revoked-id.kql`](../rules/kql/revoked-id.kql), scheduled, `externaldata` | `agent-tag list --revoked --format csv`, published like `lookup.csv` |
+| CrowdStrike Falcon | Custom IOA rule ([`crowdstrike/revoked-tag-ioa.txt`](../rules/crowdstrike/revoked-tag-ioa.txt), `.json`, `.tf`); hunting query [`crowdstrike/revoked-tag.txt`](../rules/crowdstrike/revoked-tag.txt) | `--format falcon`: one command-line regex per line |
+| Elastic | Indicator match rule on `process.args` ([`elastic/install.txt`](../rules/elastic/install.txt)) | `--format elastic`: `_bulk` lines for the `agent-tag-revoked` index |
+| Wazuh | CDB rule 100820 on the launch log ([docs/scan.md](scan.md#wazuh)) | `--format cdb` |
+| Sigma | [`sigma/agent-tag-revoked-tag-id.yml`](../rules/sigma/agent-tag-revoked-tag-id.yml) | paste the ids into the rule |
+
+The Defender rule alerts only for events at or after the revocation time. The Falcon regex and the
+Sigma rule match any command line that names a revoked id, so `agent-tag verify <id>` matches too:
+start Falcon with Detect, not Block. Elastic matches the id as a separate argument (`--tag <id>`)
+and as `--tag=<id>`. A tag passed as a file or token has no id on the command line and is caught by
+none of them.
+
+## LLM egress heuristic
+
+Agents built on a model SDK (`python agent.py`, `node bot.js`) match no catalog name. What they do
+have in common is that they call a model API. The LLM-egress content reports processes that talk
+to a model API host and are neither a browser nor an editor:
+
+- the hosts are every agent's `llm_domains` and the providers' `llm_api_domains` in the
+  [catalog](../catalog/README.md) (Anthropic, OpenAI, Gemini, Vertex AI, Azure OpenAI and Foundry,
+  Bedrock, Mistral, Cohere, Groq, xAI, DeepSeek, OpenRouter, Together, Perplexity, Fireworks);
+- browsers and editors (the catalog's `browsers` and `editors`) are left out: a person on a chat
+  website is not an agent, and editor-embedded agents run inside the editor process.
+
+| Product | Content | Source of the connection | Verdict filter |
+| --- | --- | --- | --- |
+| Defender | [`kql/verdicts/llm-egress.*`](../rules/kql/verdicts/) | `DeviceNetworkEvents.RemoteUrl` | Yes: processes with an accepted verdict are dropped |
+| Sigma (Sysmon) | [`sigma/llm-egress-unknown-process.yml`](../rules/sigma/llm-egress-unknown-process.yml) | Event 22 (DNS query), Windows | No: Sigma cannot join. Catalog agents are left out (the untagged rules judge them) |
+| CrowdStrike Falcon | [`crowdstrike/llm-egress.txt`](../rules/crowdstrike/llm-egress.txt) | `DnsRequest` joined to `ProcessRollup2` | Optional, commented: a lookup file of `lookup.csv` |
+| Elastic | [`elastic/llm-egress.ndjson`](../rules/elastic/llm-egress.ndjson) | Elastic Defend DNS events (Linux from 9.3) | A second rule with `LOOKUP JOIN` on the `agent-tag-verdicts` index (9.2 or later) |
+
+It is a heuristic. It also reports desktop chat apps, editor helper processes the catalog does not
+list, CLI tools that call a model API once, and anything that only resolves a host. It misses
+agents that reach a model through a gateway or proxy on another host, through a host the catalog
+does not list, or through a renamed browser. `openrouter.ai` is also a website. Use it to find
+candidates, then tag them or ask their owners.
+
+## Sigma and Sysmon
+
+Sigma is the canonical form of every rule it can express. The untagged-agent rule exists per
+operating system (`untagged-ai-agent-windows.yml`, `-linux.yml`, `-macos.yml`), each with that
+system's image forms and `product`; the rules whose logic is the same everywhere (foreign tag,
+inventory, marker, revoked id) stay generic, so your key ids and revoked ids live in one file.
+Sigma sees only the direct parent and joins nothing, so:
+
+- a fake launcher named `agent-tag.exe` makes its own agent look tagged; the launcher-hash rule
+  catches the launcher itself;
+- a stolen tag launched through a build you publish raises no Sigma alert: only the
+  informational inventory rule records the launch, and only `reconcile` finds the mismatch
+  (`binding-mismatch:exe`).
+
+[`rules/sysmon/agent-tag-sysmon.xml`](../rules/sysmon/agent-tag-sysmon.xml) is a minimal Sysmon
+configuration for these rules: process creations of launchers, agents and claim-shaped command
+lines with SHA-1 and SHA-256 hashes, marker files created and deleted, and DNS queries for the
+model API hosts. Merge it into your own configuration (for example SwiftOnSecurity's or
+sysmon-modular); on its own it logs nothing else.
+
+`scripts/validate-sigma.sh <dir>` runs `sigma check` and converts every rule to Kusto, Splunk and
+ES|QL with pinned pySigma backends; CI uploads the conversions as the `sigma-conversions` artifact.
+
+## How the content is validated
+
+| Check | What it proves | What it does not |
+| --- | --- | --- |
+| Kusto emulator (`scripts/validate-kql.sh`, CI job "KQL rules (Kusto emulator)") | Every KQL file parses and runs in the Azure Data Explorer engine and returns exactly the expected rows on synthetic Defender tables that hold every attack case of the reconcile scenario; the verdict lookup is what reconcile writes for those events | That Defender's portal accepts a rule as a custom detection or as NRT, that the tables in a live tenant look like the documented schema, or that `externaldata` reaches your URL |
+| Sysmon and Chainsaw (`e2e/sysmon_test.go`, CI job "Sigma rules on Sysmon events") | On a Windows runner with Sysmon and the shipped config, the Sigma rules fire for the fake launcher, the untagged agent, a refused launch of a revoked tag and a process resolving a model API host, and stay silent for a genuine launch | That a SIEM's conversion of the rules behaves the same as Chainsaw, or that a fleet's Sysmon configuration logs the same events |
+| sigma check and conversions (`scripts/validate-sigma.sh`) | Every Sigma rule is valid and converts to Kusto, Splunk and ES\|QL | That a converted query finds anything |
+| `go test ./rules` | Every rule lists every catalog agent, host, browser and editor it should; the JSON content parses; both verdict variants are identical outside their source block | Anything about a product |
+
+Falcon and Elastic content is checked by `go test ./rules` only. Nothing has run against a live
+Defender, Sentinel, Falcon or Elastic tenant; every rule file says so.

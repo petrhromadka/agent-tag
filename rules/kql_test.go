@@ -358,7 +358,9 @@ func kustoParse(raw []byte) (*kustoResult, error) {
 				DataType   string `json:"DataType"`
 				ColumnType string `json:"ColumnType"`
 			} `json:"Columns"`
-			Rows [][]any `json:"Rows"`
+			// Rows is an array of rows; when part of a query failed at run time (an externaldata
+			// that could not be read, for example) it is an object {"Exceptions": [...]}.
+			Rows json.RawMessage `json:"Rows"`
 		} `json:"Tables"`
 	}
 	dec := json.NewDecoder(bytes.NewReader(raw))
@@ -370,7 +372,16 @@ func kustoParse(raw []byte) (*kustoResult, error) {
 		return nil, fmt.Errorf("the response has no table: %.300s", raw)
 	}
 	tbl := resp.Tables[0]
-	res := &kustoResult{Rows: tbl.Rows}
+	res := &kustoResult{}
+	if rows := bytes.TrimSpace(tbl.Rows); len(rows) > 0 && rows[0] == '{' {
+		return nil, fmt.Errorf("the query failed while it ran (the response holds Exceptions instead of rows): %s", rows)
+	} else if len(rows) > 0 && string(rows) != "null" {
+		rd := json.NewDecoder(bytes.NewReader(rows))
+		rd.UseNumber()
+		if err := rd.Decode(&res.Rows); err != nil {
+			return nil, fmt.Errorf("the rows of the response do not parse: %v: %.300s", err, rows)
+		}
+	}
 	for _, c := range tbl.Columns {
 		typ := c.ColumnType
 		if typ == "" {
@@ -703,13 +714,26 @@ func kqlStartFixtureServer(t *testing.T) (string, *atomic.Int64) {
 		t.Fatal(err)
 	}
 	srv := &http.Server{Handler: mux}
-	go func() { _ = srv.Serve(l) }()
+	scheme := "http"
+	// The emulator's HTTP client spoke TLS to an http URL and failed ("TLS error") in the first CI
+	// run, so scripts/validate-kql.sh can give a certificate of a throwaway CA that the container trusts.
+	cert, key := os.Getenv("AGENT_TAG_KUSTO_TLS_CERT"), os.Getenv("AGENT_TAG_KUSTO_TLS_KEY")
+	if cert != "" && key != "" {
+		scheme = "https"
+		go func() {
+			if err := srv.ServeTLS(l, cert, key); err != nil && err != http.ErrServerClosed {
+				t.Logf("fixture server (TLS): %v", err)
+			}
+		}()
+	} else {
+		go func() { _ = srv.Serve(l) }()
+	}
 	t.Cleanup(func() { _ = srv.Close() })
 	host := os.Getenv("AGENT_TAG_KUSTO_FIXTURE_HOST")
 	if host == "" {
 		host = "host.docker.internal"
 	}
-	return fmt.Sprintf("http://%s:%d", host, l.Addr().(*net.TCPAddr).Port), &hits
+	return fmt.Sprintf("%s://%s:%d", scheme, host, l.Addr().(*net.TCPAddr).Port), &hits
 }
 
 func TestKustoEmulator(t *testing.T) {
@@ -756,24 +780,29 @@ func TestKustoEmulator(t *testing.T) {
 	if _, err := c.mgmt(`.alter cluster policy callout @'[{"CalloutType":"external_data","CalloutUriRegex":".*","CanCall":true}]'`); err != nil {
 		t.Logf("could not open the callout policy for external_data (maybe not needed): %v", err)
 	}
-	mode := os.Getenv("AGENT_TAG_KUSTO_EXTERNALDATA") // "", "http" or "datatable"
+	// mode: "http" or "https" (real externaldata, over the scheme the fixture server speaks) or
+	// "datatable" (fallback). AGENT_TAG_KUSTO_EXTERNALDATA=http|https turns the fallback into an
+	// error; =datatable forces it.
+	want := os.Getenv("AGENT_TAG_KUSTO_EXTERNALDATA")
+	mode := want
 	if mode != "datatable" {
 		probe := `externaldata(tag_id: string, kid: string, revoked_at: datetime, reason: string) [@"` + base + `/revoked.csv"] with (format="csv", ignoreFirstRecord=true) | count`
 		res, err := c.query(probe)
+		scheme := strings.SplitN(base, ":", 2)[0]
 		switch {
-		case err == nil && kqlCell("long", res.Rows[0][0]) == "3":
-			mode = "http"
-		case mode == "http":
-			t.Fatalf("AGENT_TAG_KUSTO_EXTERNALDATA=http, but externaldata over %s failed: err=%v result=%v (requests served: %d)", base, err, res, hits.Load())
+		case err == nil && len(res.Rows) == 1 && kqlCell("long", res.Rows[0][0]) == "3":
+			mode = scheme
+		case want == "http" || want == "https":
+			t.Fatalf("AGENT_TAG_KUSTO_EXTERNALDATA=%s, but externaldata over %s failed (requests served: %d): %v", want, base, hits.Load(), err)
 		default:
-			t.Logf("externaldata over http is NOT available in this emulator: err=%v result=%v (requests served: %d)", err, res, hits.Load())
+			t.Logf("externaldata over %s is NOT available in this emulator (requests served: %d). Full error:\n%v", base, hits.Load(), err)
 			mode = "datatable"
 		}
 	}
 	if mode == "datatable" {
-		t.Logf("EXTERNALDATA FALLBACK: every externaldata(...) [url] is replaced by a datatable of the fixture file behind the URL")
+		t.Logf("EXTERNALDATA FALLBACK: every externaldata(...) [url] is replaced by a datatable of the fixture file behind the URL; each rule is also run once with its real externaldata text to prove that it parses and binds")
 	} else {
-		t.Logf("externaldata reads the fixture CSVs over http from %s", base)
+		t.Logf("externaldata reads the fixture CSVs over %s from %s", mode, base)
 	}
 
 	// 4. Every rule.
@@ -790,13 +819,30 @@ func TestKustoEmulator(t *testing.T) {
 				if !strings.Contains(q, sub[0]) {
 					t.Fatalf("the placeholder %s is not in %s: update kqlTestValues in rules/kql_test.go", sub[0], rule)
 				}
-				q = strings.Replace(q, sub[0], sub[1], 1)
+				q = strings.ReplaceAll(q, sub[0], sub[1])
 			}
-			if mode == "http" {
-				q = strings.ReplaceAll(q, kqlLookupURL, base+"/lookup.csv")
-				q = strings.ReplaceAll(q, kqlRevokedURL, base+"/revoked.csv")
-			} else {
+			realQ := strings.ReplaceAll(q, kqlLookupURL, base+"/lookup.csv")
+			realQ = strings.ReplaceAll(realQ, kqlRevokedURL, base+"/revoked.csv")
+			if mode == "datatable" {
 				q = kqlDatatableFor(t, q, map[string]string{kqlLookupURL: kqlLookupFile, kqlRevokedURL: kqlRevoked})
+				if strings.Contains(realQ, "externaldata") {
+					// The rows come from a datatable, so prove that the shipped text parses and binds:
+					// the only error allowed from the real externaldata is a run-time one.
+					_, perr := c.query(realQ)
+					switch {
+					case perr == nil:
+						t.Logf("%s: the real externaldata text ran without error (proof: it parses and binds)", rule)
+					case kqlIsExternalDataRuntimeError(perr.Error()):
+						t.Logf("%s: parse-and-bind proven: the real externaldata text parsed and bound, and failed only reading the URL: %.400s", rule, perr)
+					default:
+						t.Errorf("%s: the real externaldata text does not parse or bind: %v", rule, perr)
+					}
+				}
+			} else {
+				q = realQ
+				if strings.Contains(q, "externaldata") {
+					t.Logf("%s: parse-and-bind proven by running the real externaldata over %s", rule, mode)
+				}
 			}
 			if kqlNRT[rule] {
 				q = strings.TrimRight(q, "\n") + kqlNRTOrder
@@ -827,12 +873,28 @@ func TestKustoEmulator(t *testing.T) {
 			}
 		})
 	}
-	if n := hits.Load(); mode == "http" {
+	if n := hits.Load(); mode != "datatable" {
 		t.Logf("the fixture server answered %d requests", n)
 		if n == 0 {
 			t.Error("externaldata was in use, but the fixture server saw no request")
 		}
 	}
+}
+
+// kqlIsExternalDataRuntimeError tells an error of reading the externaldata URL (HTTP, TLS,
+// partial query failure) from a syntax or semantic error of the query.
+func kqlIsExternalDataRuntimeError(msg string) bool {
+	for _, bad := range []string{"Syntax error", "Semantic error", "SEM0", "SYN0", "Failed to resolve", "BadRequest_Syntax", "BadRequest_Semantic"} {
+		if strings.Contains(msg, bad) {
+			return false
+		}
+	}
+	for _, ok := range []string{"E_HTTP", "Bad HTTP request", "HTTP client error", "TLS error", "Partial query failure", "Exceptions", "external data", "externaldata", "E_FAILED_TO_RETRIEVE"} {
+		if strings.Contains(msg, ok) {
+			return true
+		}
+	}
+	return false
 }
 
 // kqlFirstDifference says where two renderings of a result differ.
