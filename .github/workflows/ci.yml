@@ -80,6 +80,20 @@ jobs:
       - name: run every KQL rule in the Kusto emulator
         run: scripts/validate-kql.sh
 
+  elastic:
+    name: Elastic connector (Elasticsearch container)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      # Starts a single-node Elasticsearch (image pinned by tag and digest in the script), pulls the
+      # Elastic Defend fixture through ES|QL with the real binary, pushes the verdicts to the lookup
+      # index and checks that a LOOKUP JOIN lists exactly the unverified agents.
+      - name: run the Elastic connectors against Elasticsearch
+        run: scripts/validate-elastic.sh
+
   sigma:
     name: Sigma rules (sigma check, pySigma conversions)
     runs-on: ubuntu-latest

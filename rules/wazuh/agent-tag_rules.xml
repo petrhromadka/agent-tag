@@ -8,6 +8,10 @@
   as a CDB list to /var/ossec/etc/lists/agent-tag-revoked (the 'agent-tag list' command writes it,
   see docs/scan.md), add <list>etc/lists/agent-tag-revoked</list> to the <ruleset> section of
   ossec.conf and restart the manager. On each endpoint, collect the launch log with log_format json.
+  Rules 100830-100833 read a second list, etc/lists/agent-tag-verdicts, which 'agent-tag reconcile'
+  with a push target of type "wazuh-cdb" writes through the Wazuh API: create it first (an empty file is
+  enough: 'touch') and add <list>etc/lists/agent-tag-verdicts</list> to <ruleset> too, because a
+  rule that names a list ossec.conf does not load stops the manager from starting.
 
   Wazuh's built-in JSON decoder decodes every line; no decoder of its own is needed (and none could
   take precedence over the built-in one for lines that start with {").
@@ -16,7 +20,7 @@
   about itself (self-reported: anything that runs as the user can write such a line). 'agent-start',
   'agent-change' and 'agent-stop' are written by 'agent-tag watch', which verifies the running agents
   from the process table; their 'verdict' is checked against the signed tags, but on the endpoint, by
-  the endpoint's own agent-tag. Rule ids 100800-100829.
+  the endpoint's own agent-tag. Rule ids 100800-100829 and 100830-100839.
 -->
 <group name="agent_tag,">
 
@@ -35,6 +39,49 @@
     <list field="tag_id" lookup="match_key">etc/lists/agent-tag-revoked</list>
     <description>agent-tag: $(event) of the revoked tag $(tag_id) on $(host)</description>
     <group>agent_tag_revoked,</group>
+  </rule>
+
+  <!--
+    Verdicts of 'agent-tag reconcile' with a push target (the "wazuh-cdb" target), 100830-100839. The CDB list
+    etc/lists/agent-tag-verdicts maps a launch id to the verdict reconcile reached for that launch
+    from EDR telemetry: 'verified', 'other-owner' or 'claim-invalid:<reason>' (the value of a
+    claim-invalid entry is quoted in the file because of the colon). A launch log record carries the
+    launch_id, so the rules below say what reconcile concluded about the launch the record
+    describes, on the endpoint's own evidence and the EDR's. A launch id the list does not hold
+    (not yet reconciled) matches none of them, and the rules above and below apply.
+    Defined before the launcher rules, so they win over 100801-100804 for a listed launch; the
+    revoked-tag rule 100820 wins over them.
+  -->
+  <rule id="100830" level="11">
+    <if_sid>100800</if_sid>
+    <field name="event" type="pcre2">^(start|attach|agent-start|agent-change)$</field>
+    <list field="launch_id" lookup="match_key_value" check_value="^claim-invalid">etc/lists/agent-tag-verdicts</list>
+    <description>agent-tag: launch $(launch_id) of tag $(tag_id) on $(host) is claim-invalid in the reconciled verdicts</description>
+    <group>agent_tag_verdict,agent_tag_claim_invalid,</group>
+  </rule>
+
+  <rule id="100831" level="6">
+    <if_sid>100800</if_sid>
+    <field name="event" type="pcre2">^stop$</field>
+    <list field="launch_id" lookup="match_key_value" check_value="^claim-invalid">etc/lists/agent-tag-verdicts</list>
+    <description>agent-tag: the agent of the claim-invalid launch $(launch_id) on $(host) exited with $(exit_code)</description>
+    <group>agent_tag_verdict,</group>
+  </rule>
+
+  <rule id="100832" level="3">
+    <if_sid>100800</if_sid>
+    <field name="event" type="pcre2">^(start|stop|attach|agent-start|agent-change)$</field>
+    <list field="launch_id" lookup="match_key_value" check_value="^verified$">etc/lists/agent-tag-verdicts</list>
+    <description>agent-tag: $(event) of launch $(launch_id) on $(host), verified in the reconciled verdicts</description>
+    <group>agent_tag_verdict,</group>
+  </rule>
+
+  <rule id="100833" level="4">
+    <if_sid>100800</if_sid>
+    <field name="event" type="pcre2">^(start|stop|attach|agent-start|agent-change)$</field>
+    <list field="launch_id" lookup="match_key_value" check_value="^other-owner$">etc/lists/agent-tag-verdicts</list>
+    <description>agent-tag: $(event) of launch $(launch_id) on $(host), under a tag of another owner in the reconciled verdicts</description>
+    <group>agent_tag_verdict,</group>
   </rule>
 
   <!-- Launcher records (self-reported). -->

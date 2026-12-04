@@ -65,7 +65,8 @@ defineTable(name="agent_tag_procs", start=7d,
 // agent's descendants have the same verdict). Falcon cannot see the verdicts, so this needs the
 // reconcile lookup.csv (columns device,pid,start,verdict,reason,tag_id,owner,agent,purpose,mine)
 // uploaded as a lookup file named agent-tag-lookup.csv (Next-Gen SIEM > Lookup files; refresh it
-// after every reconcile run; v9 will push it). Uncomment the four lines. They join on device
+// after every reconcile run: 'agent-tag reconcile --push <falcon-lookup target>' uploads it under
+// this name, or writes it to a local file for a manual upload). Uncomment the four lines. They join on device
 // (ComputerName) and pid (RawProcessId), then compare the start time to the second, so a pid that
 // the operating system reused later is not taken for the verified process. A process started within
 // a rounding error of the second boundary then stays in the result, which is the safe direction.

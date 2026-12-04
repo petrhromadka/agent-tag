@@ -18,6 +18,10 @@ model APIs, and inventory the tagged ones. `agent-tag reconcile` then checks tho
 offline: it reads the process telemetry your EDR exported and tells, per agent process, whether it
 is verifiably yours, another trusted owner's, a claim that does not hold, or untagged; Defender
 rules join those verdicts back onto the EDR's own events and onto its inventory of AI agents.
+Connectors run that loop on a schedule: `reconcile --from` pulls the telemetry from Defender,
+Elastic, Wazuh, Falcon or osquery logs, and `--push` sends the verdicts back as a Sentinel
+watchlist, an `externaldata` CSV, an Elastic lookup index, a Wazuh CDB list or a Falcon lookup
+file.
 Without an EDR, `agent-tag scan` and `agent-tag watch` reach the same verdicts from the process
 table of the machine they run on, and an osquery pack and Wazuh rules carry them to fleets that
 run those.
@@ -25,8 +29,9 @@ run those.
 - Single static Go binary for Linux, Windows and macOS. Depends only on the Go standard library
   and `golang.org/x/sys`.
 - No server software, no telemetry. Only `agent-tag pull` and `reconcile --registry` use the
-  network, and only to GET static registry files. Keys, tags, revocation lists and registries are
-  files.
+  network to GET static registry files, and `reconcile --from` and `--push` talk to the EDR and SIEM
+  APIs you configure, with credentials read from the environment or files. Keys, tags, revocation
+  lists and registries are files.
 - Works with any agent, including ones you built yourself, because it wraps the process rather
   than integrating with the agent. For Claude Code, Codex, Gemini CLI, Copilot CLI, Cursor and
   OpenCode it can also attach from the agent's hooks ([docs/attach.md](docs/attach.md)).
@@ -40,7 +45,10 @@ run those.
 > `attach` and `integrate` are **not tested against live agents**; see
 > [docs/attach.md](docs/attach.md). The osquery pack and the Wazuh rules run in CI against
 > `osqueryi` and `wazuh-logtest`, but **not on a live osquery fleet or Wazuh deployment**; see
-> [docs/scan.md](docs/scan.md). No releases are published yet:
+> [docs/scan.md](docs/scan.md). The connectors of `reconcile --from` and `--push` are **connector
+> contract-tested, not live-tested**: they run against servers replaying the vendors' documented
+> responses, and the Elastic ones against a real Elasticsearch container in CI; see
+> [docs/connectors.md](docs/connectors.md). No releases are published yet:
 > build from source. What is planned next, and why, is in [docs/roadmap.md](docs/roadmap.md).
 
 **What a tag is, and what it is not.** A tag is a signed *claim* of ownership that the launcher
@@ -142,6 +150,7 @@ running anything with `agent-tag verify --exe <program> <tag>`.
 | `pull [--machine] [<source>...]` | Fetch, verify and cache registries and org trust bundles. Without sources, it pulls the sources it already knows. `--machine` writes the machine cache. |
 | `bundle --key <ref> --owner <file.pub>... [--registry <source>]... [--name <org>] [--ttl 30d] [--next-update 7d] [--out <file>]` | Sign an org trust bundle that lists owner keys and registries. |
 | `reconcile --input <format>:<file>... [--registry <source>]... [--me <kid>]... [--launcher <file or sha256:hex>]... [--out <dir>] [--format md\|json\|csv]` | Verify the agent launches in exported EDR process telemetry, offline. See [Reconcile](#reconcile-verify-what-edr-recorded). |
+| `reconcile --from <source>... [--push <target>]... [--connectors <file>] [--interval 1h \| --since <time>] [reconcile options]` | Pull the telemetry from EDR and SIEM APIs (or osquery logs), reconcile it, and push the verdicts where the rules read them; once, or every interval. See [Connectors](#connectors-pull-telemetry-push-verdicts). |
 
 State lives in `$AGENT_TAG_HOME` (default: your user config directory, `agent-tag/`):
 `keys/`, `trusted/`, `org/`, `tags/`, `revocations/`, `registries/` (the pull cache) and `state/`
@@ -413,9 +422,12 @@ expected rows; on a Windows runner with Sysmon and
 [`rules/sysmon/agent-tag-sysmon.xml`](rules/sysmon/agent-tag-sysmon.xml), the Sigma rules fire for
 the lab's fake launcher, an untagged agent, a refused launch of a revoked tag and a program that
 resolves a model API host, and stay silent for a genuine `run` or `wrap` launch; every Sigma rule passes `sigma
-check` and converts to Kusto, Splunk and ES|QL. The Falcon and Elastic content is only checked to
-parse. Only the two launcher rules can run near real time in Defender: everything that joins the
-verdicts is a scheduled rule, at best hourly.
+check` and converts to Kusto, Splunk and ES|QL. The Falcon and Elastic rules are only checked to
+parse; the Elastic connector job in CI creates the lookup index from
+[`rules/elastic/verdicts-index.json`](rules/elastic/verdicts-index.json) in a real Elasticsearch
+and joins it with `LOOKUP JOIN`, but runs its own query, not the shipped rules. Only the two
+launcher rules can run near real time in Defender: everything that joins the verdicts is a
+scheduled rule, at best hourly.
 
 The untagged-agent rules look for an agent-tag parent, so they still flag an agent that `attach`
 tagged from its hook: they match one process event at a time and do not look at a process's
@@ -426,8 +438,9 @@ For fleets without one of those EDRs, [`osquery/agent-tag.conf`](rules/osquery/a
 is an osquery pack (catalog agents with their parents and claimed tag, launchers, processes with
 `AGENT_TAG_ID` in their environment, marker files), and
 [`wazuh/agent-tag_rules.xml`](rules/wazuh/agent-tag_rules.xml) holds Wazuh rules for the launch
-log, including `watch` verdicts and a rule for tag ids in a CDB list of revoked tags. See
-[docs/scan.md](docs/scan.md#osquery-pack).
+log, including `watch` verdicts, a rule for tag ids in a CDB list of revoked tags, and rules for
+launches whose reconcile verdict the `wazuh-cdb` connector pushed as a CDB list by launch id. See
+[docs/scan.md](docs/scan.md#osquery-pack) and [docs/connectors/wazuh.md](docs/connectors/wazuh.md).
 
 The agent list covers Claude Code, Codex CLI, Gemini CLI, GitHub Copilot CLI, Antigravity CLI
 (`agy`), OpenCode and the Cursor CLI agent (`cursor-agent`). It is the agent catalog,
@@ -483,6 +496,54 @@ Two things to set before the owner rules are useful: replace the placeholder key
 (`000000000000`) with the 12 character key ids `agent-tag keygen` printed (they match both the old
 `agt_` and the new `agt2_` tag ids), and decide how you want to map key ids to owner names
 (`OwnerKeys` in the inventory query).
+
+## Connectors: pull telemetry, push verdicts
+
+Exporting telemetry by hand and uploading `lookup.csv` by hand does not keep the verdict rules
+fresh. The connectors do both, as one command you schedule:
+
+```sh
+agent-tag reconcile --from defender --push watchlist --push lookup-csv \
+    --registry https://example.com/alice/registry
+# agent-tag: source defender: 412 events from 2026-12-03T10:00:00Z .. 2026-12-04T10:00:00Z
+# 12 agents: 9 verified (7 mine), 1 other owner, 1 claim invalid, 1 untagged
+# agent-tag: target watchlist: pushed 57 rows
+# agent-tag: target lookup-csv: pushed 57 rows
+```
+
+`defender`, `watchlist` and `lookup-csv` are names from a connector configuration file
+(`connectors.json` in the state directory, or `--connectors <file>`), where each names a type and
+its options:
+
+| Sources (`--from`) | Targets (`--push`) |
+| --- | --- |
+| `defender`: Microsoft Graph advanced hunting (`runHuntingQuery`) | `sentinel-watchlist`: the watchlist the `.watchlist.kql` verdict rules read |
+| `elastic`: ES\|QL | `https-csv`: `lookup.csv` at an HTTPS URL (Azure Blob SAS) for the `.externaldata.kql` rules |
+| `wazuh`: the Wazuh indexer (Sysmon event 1, launch log records) | `elastic-lookup`: the lookup index of the Elastic `LOOKUP JOIN` rule |
+| `falcon`: a Falcon Next-Gen SIEM or LogScale query job | `wazuh-cdb`: a CDB list by launch id, for Wazuh rules 100830-100833 |
+| `osquery`: osqueryd results log files | `falcon-lookup`: the lookup file of the Falcon LLM-egress query |
+| | `defender-detections`: deploys the verdict rules as Defender custom detections (optional) |
+
+Each source pulls only what is new since its checkpoint (in slices or pages, backing off on 429 as
+`Retry-After` asks) into a spool of normalized events, and the verdicts cover the whole lookback (24
+hours by default, the window of the Defender verdict rules). Each target replaces what the previous
+run put there; when a source fails, nothing is pushed and the targets keep the last complete run.
+`--interval 1h` repeats the run; [deploy/](deploy/) has recipes for a scheduled GitHub Actions
+workflow, an Azure Function and a systemd timer. `--since` and `--until` pull one fixed window
+without checkpoints.
+
+Secrets are never in the configuration: each is `env:NAME` or `file:PATH` (a systemd credential
+works), a literal secret is refused, and everything the command prints is redacted, so an API error
+that quotes a token or a signed URL shows `[redacted]`. Connectors talk HTTPS only (plain http only
+to loopback), with no option to skip certificate checks.
+
+**Connector contract-tested, not live-tested.** Every connector is tested against servers that
+replay the vendor's documented responses (paging, 429 with `Retry-After`, expired tokens, partial
+failures), and the Elastic connectors run in CI against a real Elasticsearch, ending in a `LOOKUP
+JOIN` that returns exactly the unverified agents of the test scenario. No connector has run against
+a live Defender, Sentinel, Falcon, Elastic or Wazuh tenant; the Defender and Falcon runbooks describe
+the first live run. Configuration, permissions per connector and limits:
+[docs/connectors.md](docs/connectors.md).
 
 ## Without an EDR: scan and watch
 
@@ -560,7 +621,10 @@ State these plainly to anyone who relies on agent-tag:
    SIEM; the Falcon and Elastic content is only checked to parse. The osquery pack runs in CI with
    `osqueryi` on Linux and macOS (not Windows), and the Wazuh rules with `wazuh-logtest` on sample
    lines; neither has run on a live fleet. The LLM-egress rules are a heuristic, with false
-   positives (desktop chat apps, one-off CLI tools) and misses (gateways, unlisted hosts).
+   positives (desktop chat apps, one-off CLI tools) and misses (gateways, unlisted hosts). The
+   connectors are contract-tested against documented API responses (the Elastic ones also against
+   an Elasticsearch container), not live-tested: a live tenant may differ from its documentation in
+   field types, limits or error shapes.
 7. **Revocation and expiry are checked at launch**, on machines that have your current
    revocation list. Registries distribute the list, but only to machines that run `pull`; a
    machine that does not keeps its old data. Only a machine policy with
@@ -639,6 +703,12 @@ scripts/check.sh      # gofmt, go vet and all tests; CI runs the same on Linux, 
 - `internal/reconcile`: process trees, launch claims and verdicts. `scenario/` holds the shared
   keys, tags and expected verdicts that every reader's fixtures describe. A benchmark
   reconciles a million events (CI fails it above a minute).
+- `internal/connector`: the connectors of `reconcile --from` and `--push`. The package holds what
+  they share (configuration, secrets and redaction, the HTTP client with back-off and token
+  refresh, checkpoints and spools, the runner); `internal/connector/<product>` holds one package
+  per product, each with contract tests against `httptest` servers that replay the documented
+  responses (`connectortest` has the shared fakes). `deploy/` has the scheduling recipes and an
+  example configuration that `internal/connector/all` checks builds every connector.
 - `e2e/`: drives the real binary through keygen, issue, run (marker and launch log visible),
   verify, revoke, refused runs, forged and stale markers, revocation rollback, executable,
   account and signer bindings, and machine policies (built with a test-only policy directory).
@@ -649,7 +719,10 @@ scripts/check.sh      # gofmt, go vet and all tests; CI runs the same on Linux, 
   revocation. Scan coverage: four stub agents at once (genuine, fake launcher, stolen tag with the
   wrong binary, untagged), `watch` records across a registry pull and restarts, and the osquery
   pack run with `osqueryi` where it is installed. Revoked-id coverage: every
-  `list --revoked --format` output from a real revocation.
+  `list --revoked --format` output from a real revocation. Connector coverage: no secret reaches
+  any output when the APIs echo credentials in their errors (`connectors_test.go`), and, with
+  `AGENT_TAG_ELASTIC_URL` set, a pull, reconcile and push against a real Elasticsearch ending in
+  a `LOOKUP JOIN` (`elastic_test.go`; CI runs it through `scripts/validate-elastic.sh`).
 - `rules/`: `go test ./rules` checks every rule against the catalog, the Wazuh samples against
   the launch log format, the JSON content, and that the two variants of each verdict rule differ
   only in their source. In CI (Linux):
@@ -658,7 +731,9 @@ scripts/check.sh      # gofmt, go vet and all tests; CI runs the same on Linux, 
     `rules/kql/testdata/expected` (`-update-kql` rewrites them; review the diff);
   - `scripts/validate-sigma.sh` runs `sigma check` and converts every Sigma rule to Kusto, Splunk
     and ES|QL with pinned pySigma backends;
-  - `scripts/validate-wazuh.sh` runs the Wazuh rules in a `wazuh-manager` container.
+  - `scripts/validate-wazuh.sh` runs the Wazuh rules in a `wazuh-manager` container;
+  - `scripts/validate-elastic.sh` starts a single-node Elasticsearch container and runs
+    `e2e/elastic_test.go` against it.
 
   On Windows, `e2e/sysmon_test.go` runs the scan scenarios under Sysmon with
   `rules/sysmon/agent-tag-sysmon.xml` and hunts through the exported log with Chainsaw and the

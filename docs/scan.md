@@ -209,7 +209,7 @@ directory moved with `$XDG_STATE_HOME` or `$AGENT_TAG_MARKER_DIR`.
 ## Wazuh
 
 [rules/wazuh/agent-tag_rules.xml](../rules/wazuh/agent-tag_rules.xml) holds Wazuh rules for the
-launch log (rule ids 100800 to 100829). Wazuh's built-in JSON decoder decodes the lines, so no
+launch log (rule ids 100800 to 100833). Wazuh's built-in JSON decoder decodes the lines, so no
 decoder of its own is needed.
 
 | Rule | Level | Fires on |
@@ -225,6 +225,10 @@ decoder of its own is needed.
 | 100813 | 6 | watch: a known agent runs untagged |
 | 100814 | 2 | watch: an agent is gone |
 | 100820 | 12 | any `start`, `refused`, `attach`, `agent-start` or `agent-change` record of a tag id in the CDB list of revoked tags |
+| 100830 | 11 | a record of a launch whose reconcile verdict is `claim-invalid`, in the CDB list `agent-tag-verdicts` the [`wazuh-cdb` connector](connectors/wazuh.md) pushes |
+| 100831 | 6 | `stop` of such a launch |
+| 100832 | 3 | a record of a launch reconcile verified |
+| 100833 | 4 | a record of a launch under another trusted owner's tag, by reconcile's verdict |
 
 On each endpoint, ship the launch log with the Wazuh agent:
 
@@ -291,7 +295,8 @@ What CI checks:
   `wazuh-logtest` decodes every sample line of
   [rules/wazuh/testdata/logtest.txt](../rules/wazuh/testdata/logtest.txt) with the JSON decoder
   and fires its rule at its level. A launch of a revoked tag that a real agent-tag refused fires
-  the CDB rule with the list that `agent-tag list --revoked --cdb` wrote. `go test ./rules` checks
-  that the sample lines are launch log records of the current format.
+  the CDB rule with the list that `agent-tag list --revoked --cdb` wrote, and the verdict-list
+  rules fire with a sample list in the format the `wazuh-cdb` connector writes. `go test ./rules`
+  checks that the sample lines are launch log records of the current format.
 
 None of this ran on a live osquery fleet or Wazuh deployment.

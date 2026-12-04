@@ -4,7 +4,10 @@
 #   - every sample line of rules/wazuh/testdata/logtest.txt fires its rule with its level,
 #     decoded by Wazuh's JSON decoder;
 #   - a launch of a revoked tag that a real agent-tag refused fires the revoked-id CDB rule, with
-#     the CDB list that 'agent-tag list --revoked --cdb' writes.
+#     the CDB list that 'agent-tag list --revoked --cdb' writes;
+#   - the verdict list rules (100830-100833) fire for launch ids in a sample list of
+#     rules/wazuh/testdata/agent-tag-verdicts, in the format the 'wazuh-cdb' connector writes (a
+#     quoted value for 'claim-invalid:<reason>'): analysisd compiles the list and the lookups match.
 # Needs docker. In CI a missing docker fails; elsewhere the script skips.
 set -euo pipefail
 
@@ -70,9 +73,10 @@ wait_ready() {
 wait_ready
 docker cp "$root/rules/wazuh/agent-tag_rules.xml" "$name:/var/ossec/etc/rules/agent-tag_rules.xml"
 docker cp "$work/agent-tag-revoked" "$name:/var/ossec/etc/lists/agent-tag-revoked"
-docker exec "$name" sh -c 'chown wazuh:wazuh /var/ossec/etc/rules/agent-tag_rules.xml /var/ossec/etc/lists/agent-tag-revoked &&
-  touch /var/ossec/etc/lists/agent-tag-revoked &&
-  sed -i "s#</ruleset>#  <list>etc/lists/agent-tag-revoked</list>\n  </ruleset>#" /var/ossec/etc/ossec.conf'
+docker cp "$root/rules/wazuh/testdata/agent-tag-verdicts" "$name:/var/ossec/etc/lists/agent-tag-verdicts"
+docker exec "$name" sh -c 'chown wazuh:wazuh /var/ossec/etc/rules/agent-tag_rules.xml /var/ossec/etc/lists/agent-tag-revoked /var/ossec/etc/lists/agent-tag-verdicts &&
+  touch /var/ossec/etc/lists/agent-tag-revoked /var/ossec/etc/lists/agent-tag-verdicts &&
+  sed -i "s#</ruleset>#  <list>etc/lists/agent-tag-revoked</list>\n    <list>etc/lists/agent-tag-verdicts</list>\n  </ruleset>#" /var/ossec/etc/ossec.conf'
 docker exec "$name" /var/ossec/bin/wazuh-analysisd -t
 docker exec "$name" /var/ossec/bin/wazuh-control restart >/dev/null
 wait_ready
@@ -98,4 +102,4 @@ if [ "$failed" -gt 0 ]; then
   echo "validate-wazuh: $failed of $count lines did not fire their rule" >&2
   exit 1
 fi
-echo "ok: $count launch log lines fire their Wazuh rules (wazuh-manager 4.14.11), including the revoked-id CDB rule"
+echo "ok: $count launch log lines fire their Wazuh rules (wazuh-manager 4.14.11), including the revoked-id and verdict list CDB rules"

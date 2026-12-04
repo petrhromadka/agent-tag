@@ -29,8 +29,9 @@ agent-tag reconcile --registry https://example.com/alice/registry \
 ```
 
 Run it on a schedule that is at least as frequent as the rules (every hour is the default the rules
-assume). Version 8 leaves the scheduling and the upload to you; the connectors of version 9 will
-pull the events and push the lookup automatically.
+assume). The connectors do both steps: `agent-tag reconcile --from defender --push lookup-csv`
+pulls the events from Defender through Microsoft Graph and publishes the lookup, and the recipes in
+[deploy/](../deploy/) run it every hour ([connectors.md](connectors.md)).
 
 ### 2. Put it where Defender can read it
 
@@ -44,10 +45,14 @@ BEGIN` and `VERDICT SOURCE END`:
 
 - **externaldata**: publish `lookup.csv` at a URL Defender can fetch, for example an Azure Blob
   Storage object with a read-only SAS token, and replace `https://REPLACE-ME.example.com/...` in the
-  rule. The file holds owner names and purposes: keep the URL private and rotate the token.
+  rule. The file holds owner names and purposes: keep the URL private and rotate the token. The
+  `https-csv` connector uploads it on every run; the `defender-detections` connector can deploy
+  the rules as custom detections with the URL filled in.
 - **Watchlist**: create the watchlist `agent-tag-verdicts` from `lookup.csv` with `device` as the
-  SearchKey, and replace it on every reconcile run. Local uploads are limited in size; see
-  Microsoft's watchlist documentation for larger files.
+  SearchKey, and replace it on every reconcile run; the `sentinel-watchlist` connector does that.
+  Local uploads are limited to 3.8 MB; use `externaldata` for larger lookups.
+
+See [connectors/microsoft.md](connectors/microsoft.md) for the permissions each connector needs.
 
 Rules that read `externaldata` or join tables cannot run with the Continuous (NRT) frequency. The
 verdict rules are scheduled rules; the hour of delay is the price of verification.

@@ -1,8 +1,10 @@
-// Package rules only holds consistency tests: every agent in the agent
-// catalog (catalog/agents.json) must appear in each detection rule, so the
-// formats never drift apart from the catalog or from each other, and the
-// Wazuh samples must stay launch log records of the current format.
-package rules
+// Consistency tests of the rule files: every agent in the agent catalog
+// (catalog/agents.json) must appear in each detection rule, so the formats
+// never drift apart from the catalog or from each other, and the Wazuh
+// samples must stay launch log records of the current format. They are an
+// external test package because they run the CLI, whose connectors embed
+// this package's files.
+package rules_test
 
 import (
 	"bytes"

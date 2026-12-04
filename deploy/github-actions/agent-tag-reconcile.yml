@@ -1,0 +1,98 @@
+# agent-tag: reconcile every hour in GitHub Actions - a recipe, see docs/connectors.md.
+#
+# STATUS: a recipe. Its syntax follows the GitHub Actions documentation; it has not run against a
+# live tenant (agent-tag's connectors are contract-tested, not live-tested).
+#
+# Copy this file into .github/workflows/ of a PRIVATE repository (the verdicts carry owner names
+# and purposes) that also holds:
+#   .agent-tag/connectors.json   the connector configuration; every secret in it is "env:NAME"
+#   .agent-tag/keys/*.pub        the public keys of the owners whose tags count (agent-tag keygen
+#                                printed where each owner's .pub file is)
+# and set, under Settings > Secrets and variables > Actions:
+#   secrets  AGENT_TAG_DEFENDER_CLIENT_SECRET, AGENT_TAG_LOOKUP_UPLOAD_URL (the names your
+#            connectors.json refers to; add one env line below for each)
+#   vars     AGENT_TAG_REGISTRY (the URL of your published registry),
+#            AGENT_TAG_LAUNCHER_SHA256 (the SHA-256 of the agent-tag build your endpoints run, if
+#            your registry does not already list it with publish --launcher)
+#
+# The checkpoints and the pulled events live in the runner's temporary directory and are carried
+# from run to run in the Actions cache. GitHub evicts cache entries that are not used for 7 days
+# and when a repository's cache is full; a run that finds no cache starts over and pulls the whole
+# lookback (24 hours by default), which costs API calls but loses nothing.
+
+name: agent-tag reconcile
+
+on:
+  schedule:
+    - cron: "17 * * * *" # every hour; scheduled workflows can start late when GitHub is busy
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agent-tag-reconcile
+  cancel-in-progress: false
+
+jobs:
+  reconcile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.26.x"
+
+      # agent-tag publishes no release binaries: build it from source at a commit you reviewed.
+      # REPLACE the commit.
+      - name: build agent-tag
+        env:
+          AGENT_TAG_COMMIT: "0000000000000000000000000000000000000000"
+        run: GOBIN="$RUNNER_TEMP/bin" go install "github.com/petrhromadka/agent-tag/cmd/agent-tag@$AGENT_TAG_COMMIT"
+
+      - name: restore checkpoints and pulled events
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/agent-tag-state
+          key: agent-tag-state-${{ github.run_id }}
+          restore-keys: agent-tag-state-
+
+      - name: pull, reconcile, push
+        env:
+          AGENT_TAG_DEFENDER_CLIENT_SECRET: ${{ secrets.AGENT_TAG_DEFENDER_CLIENT_SECRET }}
+          AGENT_TAG_LOOKUP_UPLOAD_URL: ${{ secrets.AGENT_TAG_LOOKUP_UPLOAD_URL }}
+          AGENT_TAG_REGISTRY: ${{ vars.AGENT_TAG_REGISTRY }}
+          AGENT_TAG_LAUNCHER_SHA256: ${{ vars.AGENT_TAG_LAUNCHER_SHA256 }}
+        run: |
+          set -euo pipefail
+          pubs=()
+          for k in .agent-tag/keys/*.pub; do pubs+=(--pub "$k"); done
+          extra=()
+          if [ -n "$AGENT_TAG_LAUNCHER_SHA256" ]; then extra+=(--launcher "sha256:$AGENT_TAG_LAUNCHER_SHA256"); fi
+          "$RUNNER_TEMP/bin/agent-tag" reconcile \
+            --home "$RUNNER_TEMP/agent-tag-home" \
+            --connectors .agent-tag/connectors.json \
+            --state "$RUNNER_TEMP/agent-tag-state" \
+            "${pubs[@]}" --registry "$AGENT_TAG_REGISTRY" "${extra[@]}" \
+            --from defender --push watchlist --push lookup-csv \
+            --out "$RUNNER_TEMP/verdicts"
+
+      - name: save checkpoints and pulled events
+        if: always()
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/agent-tag-state
+          key: agent-tag-state-${{ github.run_id }}
+
+      # summary.md and reconcile.json name owners and purposes: keep the repository private, or
+      # delete this step.
+      - name: keep the verdicts of this run
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: agent-tag-verdicts
+          path: ${{ runner.temp }}/verdicts
+          retention-days: 7
+          if-no-files-found: ignore

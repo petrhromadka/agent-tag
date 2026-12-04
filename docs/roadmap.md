@@ -34,8 +34,8 @@ Linux, macOS and Windows.
 | v5 | Reconciler: verification where EDR cannot do it (done) | EDR showing unverified claims; forged launchers; replayed tags |
 | v6 | Attach mode, IDE wrapper, OpenTelemetry (done) | Agents not started through `run` (IDE extensions, managed agents) |
 | v7 | Local tracker plus osquery and Wazuh content (done) | People and machines without an EDR |
-| v8 | Detection content v2 and real-telemetry CI (this change) | Rules that trust key-id substrings; rules never run on real telemetry; unknown custom agents |
-| v9 | Connectors: pull telemetry, push verdicts | Verification that stays offline instead of reaching the EDR |
+| v8 | Detection content v2 and real-telemetry CI (done) | Rules that trust key-id substrings; rules never run on real telemetry; unknown custom agents |
+| v9 | Connectors: pull telemetry, push verdicts (this change) | Verification that stays offline instead of reaching the EDR |
 | v10 | Gateway with per-launch request signatures (RFC 9421) | Replayable header; no enforcement point; agents the endpoint never sees |
 
 ### v2: Honest baseline
@@ -256,9 +256,58 @@ Linux, macOS and Windows.
 
 ### v9: Connectors
 
-- Pull telemetry from Defender, Elastic, Wazuh and Falcon APIs; push verdicts back as a Sentinel
-  watchlist, an `externaldata` CSV, an Elastic lookup index, a Wazuh CDB list or a Falcon lookup
-  file.
+- `agent-tag reconcile --from <source> --push <target>`, once or `--interval`, with sources and
+  targets named in a connector configuration file ([docs/connectors.md](connectors.md)).
+- Pull adapters over HTTP with time windows, paging, checkpoints and 429 back-off (`Retry-After`,
+  CrowdStrike's `X-RateLimit-RetryAfter`): Defender through Microsoft Graph `runHuntingQuery` with
+  client credentials, Elastic through ES|QL, the Wazuh indexer (Sysmon event 1 and launch log
+  records, point in time and `search_after`), Falcon Next-Gen SIEM and LogScale query jobs, and
+  osquery results log files. Each source pulls only what is new since its checkpoint into a spool of
+  normalized events; the verdicts cover the whole lookback (24 hours, the window of the Defender
+  verdict rules). The pulled records go through the same adapters as `--input`.
+- Push targets that replace their content with the verdicts of the run: a Sentinel watchlist, a CSV
+  at an HTTPS URL for `externaldata` (Azure Blob SAS), an Elastic lookup index (`_bulk`, then the
+  rows of other runs removed), a Wazuh CDB list by launch id with rules 100830-100833 that read it,
+  a Falcon Next-Gen SIEM or LogScale lookup file (or a CSV for a manual upload), and the optional
+  deployment of the Defender verdict rules as custom detections through Graph.
+- Secrets only from the environment or files (`env:NAME`, `file:PATH` with `$VAR` expansion for
+  systemd credentials); literal secrets are refused; every resolved secret and every access token
+  is redacted from all output, and URLs lose their query in messages. Connectors talk HTTPS only
+  (plain http to loopback only) and have no option to skip certificate verification.
+- Recipes: a scheduled GitHub Actions workflow, an Azure Function (PowerShell timer trigger, Flex
+  Consumption) and a systemd service with a timer, plus an example configuration of every
+  connector type.
+- CI: contract tests per connector against `httptest` servers that replay the documented response
+  shapes (paging or slicing, 429 with `Retry-After`, expired tokens, partial failures), the scenario
+  fixtures pulled through each source with the expected verdicts, a redaction test of the real
+  binary against servers that echo credentials in their errors, and a job that pulls the Elastic
+  Defend fixture from a single-node Elasticsearch 9.5.7 container through ES|QL, reconciles, pushes
+  the lookup index and checks that a `LOOKUP JOIN` returns exactly the unverified agents of the
+  scenario. The Wazuh job gained the verdict-list rules.
+- Deviations from the first plan:
+  - A run in which any source failed pushes nothing: the targets keep the last complete run. A
+    lookup without the failed source's processes would be wrong, not just stale.
+  - `--since` and `--until` pull one fixed window without checkpoints, for first runs, backfills and
+    investigations.
+  - Defender custom detections are in Graph v1.0 now (not beta), with a client-chosen id; only
+    `claim-invalid`, `agent-not-verified` and `llm-egress` are detections (the inventory queries
+    are hunting queries).
+  - The Sentinel watchlist is replaced by delete and create, because the documentation does not
+    say that a create over an existing watchlist replaces its items: the verdict rules see no
+    watchlist for the moment between the two. Local uploads are limited to 3.8 MB; larger lookups
+    go through `https-csv` and `externaldata`.
+  - ES|QL has no paging and returns at most 10,000 rows: the Elastic source queries time slices and
+    splits a slice whose page is full. The default query returns whole documents (`METADATA
+    _source`), because a `KEEP` of a field no queried index maps is an error.
+  - The Wazuh CDB list is keyed by launch id, the only field a Wazuh rule can look up that names a
+    launch: untagged agents, which have no launch id, cannot be in it. Wazuh's default Sysmon event 1
+    rule has level 0, so the source reads the archives index, or a local rule must lift event 1.
+  - The Falcon lookup file is `agent-tag-lookup.csv`, the name the shipped Falcon query already reads.
+  - The rules package's tests became an external test package: the connectors embed the shipped
+    export queries and rules, and the tests run the CLI.
+- Not validated: no connector has run against a live Defender, Sentinel, Falcon, Elastic or Wazuh
+  tenant (captain decision: no live tenant); the Defender and Falcon runbooks describe the first
+  live run. The recipes have not been deployed. The Elastic integration ran against 9.5.7 only.
 
 ### v10: Gateway
 

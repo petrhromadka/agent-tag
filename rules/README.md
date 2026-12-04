@@ -104,7 +104,7 @@ that launch (`binding-mismatch:exe`).
 | File | Kind | Validated |
 | --- | --- | --- |
 | [`osquery/agent-tag.conf`](osquery/agent-tag.conf) | Query pack: catalog agents with parent, grandparent, hash and claimed tag; launchers; `AGENT_TAG_ID` from `process_envs` (Linux, macOS); marker files. Every row is a claim. See [docs/scan.md](../docs/scan.md#osquery-pack) | O (the Windows marker query has not run) |
-| [`wazuh/agent-tag_rules.xml`](wazuh/agent-tag_rules.xml) | Rules for the launch log: `start`, `stop`, `attach`, `refused`, the `watch` verdicts, and tag ids in the CDB list `list --revoked --cdb` writes. See [docs/scan.md](../docs/scan.md#wazuh) | W |
+| [`wazuh/agent-tag_rules.xml`](wazuh/agent-tag_rules.xml) | Rules for the launch log: `start`, `stop`, `attach`, `refused`, the `watch` verdicts, tag ids in the CDB list `list --revoked --cdb` writes, and (100830-100833) launches whose reconcile verdict is in the CDB list the `wazuh-cdb` connector pushes. See [docs/scan.md](../docs/scan.md#wazuh) and [docs/connectors/wazuh.md](../docs/connectors/wazuh.md) | W |
 
 ## Cadence in Defender
 
@@ -147,11 +147,12 @@ verifies the launch claims the claim rules can only find. They raise no alert.
 
 | File | Exports |
 | --- | --- |
-| [`kql/reconcile-export.kql`](kql/reconcile-export.kql) | Defender `DeviceProcessEvents` of agents, launchers, launch claims and their children, with the code signers from `DeviceFileCertificateInfo`. Read as `--input defender:<file>`. |
-| [`crowdstrike/reconcile-export.txt`](crowdstrike/reconcile-export.txt) | Falcon `ProcessRollup2` and `SyntheticProcessRollup2` of the chosen hosts, in LogScale and legacy Event Search syntax. Read as `--input falcon:<file>`. |
+| [`kql/reconcile-export.kql`](kql/reconcile-export.kql) | Defender `DeviceProcessEvents` of agents, launchers, launch claims and their children, with the code signers from `DeviceFileCertificateInfo`. Read as `--input defender:<file>`. The `defender` connector runs it through Microsoft Graph. |
+| [`crowdstrike/reconcile-export.txt`](crowdstrike/reconcile-export.txt) | Falcon `ProcessRollup2` and `SyntheticProcessRollup2` of the chosen hosts, in LogScale and legacy Event Search syntax. Read as `--input falcon:<file>`. The `falcon` connector runs its LogScale query. |
 
 Sysmon, osquery and Elastic need no query file; their export steps are in
-[docs/reconcile.md](../docs/reconcile.md).
+[docs/reconcile.md](../docs/reconcile.md). The connectors embed these files in the binary, so a
+change to them starts the connectors' checkpoints over ([docs/connectors.md](../docs/connectors.md)).
 
 ## Extending the lists
 
