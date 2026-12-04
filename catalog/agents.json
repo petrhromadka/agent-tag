@@ -103,5 +103,36 @@
   ],
   "launchers": ["agent-tag", "agent-tag.exe"],
   "interpreters": ["node", "node.exe", "bun", "bun.exe", "python", "python.exe", "python3", "python3.exe", "deno", "deno.exe"],
-  "script_hosts": ["cmd.exe", "powershell.exe", "pwsh.exe", "pwsh"]
+  "script_hosts": ["cmd.exe", "powershell.exe", "pwsh.exe", "pwsh"],
+  "llm_api_domains": [
+    {"host": "api.anthropic.com", "provider": "Anthropic", "source": "https://docs.anthropic.com/en/api/overview"},
+    {"host": "api.openai.com", "provider": "OpenAI", "source": "https://platform.openai.com/docs/api-reference/introduction"},
+    {"host": "generativelanguage.googleapis.com", "provider": "Google Gemini API", "source": "https://ai.google.dev/api"},
+    {"host": "*aiplatform.googleapis.com", "provider": "Google Vertex AI (global and <region>-aiplatform)", "source": "https://cloud.google.com/vertex-ai/docs/reference/rest"},
+    {"host": "*.openai.azure.com", "provider": "Azure OpenAI", "source": "https://learn.microsoft.com/en-us/azure/ai-foundry/openai/reference"},
+    {"host": "*.services.ai.azure.com", "provider": "Azure AI Foundry", "source": "https://learn.microsoft.com/en-us/azure/ai-foundry/foundry-models/concepts/endpoints"},
+    {"host": "bedrock-runtime.*.amazonaws.com", "provider": "Amazon Bedrock", "source": "https://docs.aws.amazon.com/general/latest/gr/bedrock.html"},
+    {"host": "api.mistral.ai", "provider": "Mistral AI", "source": "https://docs.mistral.ai/api/"},
+    {"host": "api.cohere.com", "provider": "Cohere", "source": "https://docs.cohere.com/reference/about"},
+    {"host": "api.groq.com", "provider": "Groq", "source": "https://console.groq.com/docs/api-reference"},
+    {"host": "api.x.ai", "provider": "xAI", "source": "https://docs.x.ai/docs/api-reference"},
+    {"host": "api.deepseek.com", "provider": "DeepSeek", "source": "https://api-docs.deepseek.com/"},
+    {"host": "openrouter.ai", "provider": "OpenRouter", "source": "https://openrouter.ai/docs/api-reference/overview"}
+  ],
+  "browsers": [
+    "chrome", "chrome.exe", "Google Chrome", "Google Chrome Helper",
+    "msedge", "msedge.exe", "Microsoft Edge", "Microsoft Edge Helper",
+    "firefox", "firefox.exe", "Safari", "com.apple.WebKit.Networking",
+    "brave", "brave.exe", "Brave Browser", "Brave Browser Helper",
+    "opera", "opera.exe", "vivaldi", "vivaldi.exe", "chromium", "chromium-browser"
+  ],
+  "editors": [
+    "code", "Code.exe", "Code Helper", "Code Helper (Plugin)", "code-insiders", "Code - Insiders.exe",
+    "cursor", "Cursor.exe", "Cursor Helper", "Cursor Helper (Plugin)",
+    "windsurf", "Windsurf.exe", "Windsurf Helper", "Windsurf Helper (Plugin)",
+    "antigravity", "Antigravity.exe", "Antigravity Helper", "Antigravity Helper (Plugin)",
+    "zed", "zed.exe", "Zed",
+    "idea", "idea64.exe", "pycharm", "pycharm64.exe", "webstorm", "webstorm64.exe",
+    "goland", "goland64.exe", "rider", "rider64.exe", "clion", "clion64.exe"
+  ]
 }

@@ -8,7 +8,9 @@ import (
 	"bytes"
 	"encoding/json"
 	"encoding/xml"
+	"io/fs"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -89,19 +91,36 @@ func TestRulesListEveryAgent(t *testing.T) {
 	}
 }
 
-// Every rule must say it is untested against a live tenant.
+// Every rule file must say that it is untested against a live tenant: every
+// file under rules/ except Go tests, READMEs, test data and the osquery pack
+// (JSON has no comments; docs/scan.md states its status).
 func TestRulesAreHonest(t *testing.T) {
-	files := []string{
-		"kql/untagged-agent.kql", "kql/foreign-tag.kql", "kql/inventory.kql", "kql/reconcile-export.kql",
-		"sigma/untagged-ai-agent.yml", "sigma/foreign-agent-tag.yml", "sigma/agent-tag-inventory.yml", "sigma/agent-tag-marker.yml",
-		"crowdstrike/untagged-agent.txt", "crowdstrike/foreign-tag.txt", "crowdstrike/inventory.txt", "crowdstrike/reconcile-export.txt",
-		"wazuh/agent-tag_rules.xml",
-	}
-	for _, f := range files {
-		text := read(t, f)
-		if !strings.Contains(strings.ToLower(text), "not tested") {
-			t.Errorf("%s does not state that it is untested against a live tenant", f)
+	count := 0
+	err := filepath.WalkDir(".", func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
 		}
+		if d.IsDir() {
+			if d.Name() == "testdata" {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		slash := filepath.ToSlash(path)
+		if strings.HasSuffix(slash, ".go") || d.Name() == "README.md" || slash == "osquery/agent-tag.conf" {
+			return nil
+		}
+		count++
+		if !strings.Contains(strings.ToLower(read(t, path)), "not tested") {
+			t.Errorf("%s does not state that it is untested against a live tenant", slash)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if count < 13 {
+		t.Fatalf("found %d rule files, want at least 13", count)
 	}
 }
 
