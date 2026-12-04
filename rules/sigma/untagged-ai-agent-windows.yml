@@ -1,0 +1,106 @@
+title: AI Agent Process Started Without agent-tag Launcher (Windows)
+id: ce602285-54a3-45ca-b807-3b6caac11d7e
+status: experimental
+description: |
+    A known AI coding agent (Claude Code, Codex CLI, Gemini CLI, Copilot CLI, Antigravity CLI,
+    OpenCode, Cursor CLI agent) started on Windows without `agent-tag run --tag` or
+    `agent-tag wrap --tag` as its direct parent. This rule keeps the id of the former
+    untagged-ai-agent.yml, which declared product windows.
+    Such an agent is either untagged or someone else's. This is the Windows rule of three: the
+    Linux and macOS rules (untagged-ai-agent-linux.yml, untagged-ai-agent-macos.yml) differ only
+    in the image name forms.
+    Sigma process_creation only sees the direct parent, and an EDR sees only what the parent
+    claims: a program called agent-tag.exe that is not the real launcher passes this rule. Pair it
+    with the launcher hash rule (agent-tag-launcher-hash-not-published.yml) and with
+    `agent-tag reconcile`, which verifies the launch.
+    If your agents start through a shim (claude.cmd runs node), the direct parent of the node
+    process is the shim host, not agent-tag: the node process is reported although the launch was
+    tagged. Use the Defender KQL rule (rules/kql/untagged-agent.kql), which also checks the
+    grandparent through the marker file, or filter your shim parents here.
+    Sysmon must log Event 1 for these images (rules/sysmon/agent-tag-sysmon.xml does).
+    Not tested against a live EDR or SIEM. It runs in CI against Sysmon events of a Windows
+    runner (e2e/sysmon_test.go), which is not a live fleet.
+references:
+    - https://github.com/petrhromadka/agent-tag
+author: agent-tag contributors
+date: 2026-12-04
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    # EXTEND HERE: one entry per agent process name ending in .exe (keep in sync with catalog/agents.json)
+    selection_agent:
+        Image|endswith:
+            - '\claude.exe'
+            - '\codex.exe'
+            - '\gemini.exe'
+            - '\copilot.exe'
+            - '\agy.exe'
+            - '\opencode.exe'
+            - '\opencode2.exe'
+            - '\cursor-agent.exe'
+    # EXTEND HERE: package names of agents that run under an interpreter
+    selection_interpreter:
+        Image|endswith:
+            - '\node.exe'
+            - '\bun.exe'
+        CommandLine|contains:
+            - '@anthropic-ai/claude-code'
+            - '@openai/codex'
+            - '@google/gemini-cli'
+            - '@github/copilot'
+            - 'opencode-ai'
+            - '@opencode/cli'
+            - 'cursor-agent'
+            # the same package paths with Windows separators (node_modules\@scope\name)
+            - '@anthropic-ai\claude-code'
+            - '@openai\codex'
+            - '@google\gemini-cli'
+            - '@github\copilot'
+            - '@opencode\cli'
+    # EXTEND HERE: shim scripts that start an agent (catalog shims), run by a script host
+    selection_shim:
+        Image|endswith:
+            - '\cmd.exe'
+            - '\powershell.exe'
+            - '\pwsh.exe'
+        CommandLine|contains:
+            - 'claude.cmd'
+            - 'claude.ps1'
+            - 'codex.cmd'
+            - 'codex.ps1'
+            - 'gemini.cmd'
+            - 'gemini.ps1'
+            - 'copilot.cmd'
+            - 'copilot.ps1'
+            - 'opencode.cmd'
+            - 'opencode.ps1'
+            - 'opencode2.cmd'
+            - 'opencode2.ps1'
+    filter_agent_tag_launcher:
+        ParentImage|endswith: '\agent-tag.exe'
+        # a launch claim as reconcile reads it: run or wrap, then --tag or -tag
+        ParentCommandLine|re: '(^|\s)(run|wrap)\s(.*\s)?-{1,2}tag(\s|=)'
+    # EXTEND HERE: one entry per agent process name ending in .exe (an agent's own subprocesses)
+    filter_agent_subprocess:
+        ParentImage|endswith:
+            - '\claude.exe'
+            - '\codex.exe'
+            - '\gemini.exe'
+            - '\copilot.exe'
+            - '\agy.exe'
+            - '\opencode.exe'
+            - '\opencode2.exe'
+            - '\cursor-agent.exe'
+    condition: (selection_agent or selection_interpreter or selection_shim) and not 1 of filter_*
+fields:
+    - Image
+    - CommandLine
+    - ParentImage
+    - ParentCommandLine
+    - Hashes
+    - User
+falsepositives:
+    - Agents started by a person without agent-tag, which is exactly what this rule is for
+    - Agents started through a shim or IDE extension; see the description
+level: medium

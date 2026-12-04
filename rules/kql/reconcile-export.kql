@@ -3,12 +3,14 @@
 // detection: it raises no alert and must not be used as a custom detection rule.
 //
 // STATUS: written against the documented advanced hunting schema (read 2026-12-04),
-// NOT tested against a live tenant. Run it in the portal first, check that rows come
-// back and that the signer columns are filled, then export it.
+// NOT tested against a live tenant; validated in the Kusto emulator (CI,
+// scripts/validate-kql.sh) against synthetic fixtures. Run it in the portal first, check
+// that rows come back and that the signer columns are filled, then export it.
 //
 // What it does: lists ProcessCreated records of AI agents, of the agent-tag launcher,
 // of any process whose command line has the shape of a launch claim ("run ... --tag
-// <tag>", whatever the image is called: a fake launcher need not be named agent-tag)
+// <tag>", or wrap or attach, whatever the image is called: a fake launcher need not be
+// named agent-tag)
 // and of the processes those start (a record whose initiating process, or whose
 // initiating process's parent, is an agent or a launcher), and adds the code signer
 // of the created process and of the initiating process. Each record also names the
@@ -73,8 +75,9 @@ let AgentShims = dynamic([
 let Interpreters = dynamic(["node", "node.exe", "bun", "bun.exe", "python", "python.exe", "python3",
     "python3.exe", "deno", "deno.exe"]);
 let Launchers = dynamic(["agent-tag", "agent-tag.exe"]);
-// a launch claim on a command line, as the reconciler reads it: "run", then --tag or -tag
-let ClaimShape = @"(^|\s)run\s(.*\s)?-{1,2}tag(\s|=)";
+// a launch claim on a command line, as the reconciler reads it: "run", "wrap" or "attach", then
+// --tag or -tag (a fake launcher need not be called agent-tag)
+let ClaimShape = @"(^|\s)(run|wrap|attach)\s(.*\s)?-{1,2}tag(\s|=)";
 // the newest certificate record of each SHA1; one row per hash keeps the joins from multiplying rows
 let Certificates = DeviceFileCertificateInfo
     | where isnotempty(SHA1)
@@ -83,8 +86,10 @@ let Certificates = DeviceFileCertificateInfo
 DeviceProcessEvents
 | where Timestamp >= windowStart and Timestamp < windowEnd
 | where ActionType == "ProcessCreated"
+// package markers have slashes, a Windows command line has backslashes: match a normalized copy
+| extend CmdNorm = replace_string(ProcessCommandLine, "\\", "/")
 | where FileName in~ (Launchers) or FileName in~ (KnownAgents)
-    or (FileName in~ (Interpreters) and ProcessCommandLine has_any (AgentCmdMarkers))
+    or (FileName in~ (Interpreters) and CmdNorm has_any (AgentCmdMarkers))
     or ProcessCommandLine has_any (AgentShims)
     or (ProcessCommandLine contains "tag" and ProcessCommandLine matches regex ClaimShape)
     or InitiatingProcessFileName in~ (Launchers) or InitiatingProcessFileName in~ (KnownAgents)
@@ -111,4 +116,4 @@ DeviceProcessEvents
     InitiatingProcessParentId, InitiatingProcessParentFileName, InitiatingProcessParentCreationTime,
     InitiatingProcessSignatureStatus, InitiatingProcessSignerType,
     InitiatingProcessSigned, InitiatingProcessSignatureTrusted, InitiatingProcessSigner
-| order by Timestamp asc
+| order by Timestamp asc, DeviceName asc, ReportId asc

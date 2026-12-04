@@ -1,0 +1,80 @@
+{
+  "_comment": "agent-tag: Falcon Custom IOA rule for revoked tag ids, API request bodies. STATUS: NOT tested against a live tenant; JSON validated in go test only. Read rules/crowdstrike/revoked-tag-ioa.txt first: it says how to fill the REPLACE values, which API calls take which body, and what the action ids mean. This file is a template, not one request: send rule_group to POST /ioarules/entities/rule-groups/v1, then rule (with the new rule group id as rulegroup_id) to POST /ioarules/entities/rules/v1. Source of the ids and field names: the CrowdStrike terraform provider v1.3.1 (internal/ioa_rule_group) and FalconPy custom_ioa; see the text file.",
+  "rule_group": {
+    "name": "agent-tag revoked tags",
+    "description": "Process launches whose command line names a revoked agent-tag tag id. Managed from `agent-tag list --revoked --format falcon`.",
+    "platform": "windows",
+    "comment": "agent-tag revoked tag ids"
+  },
+  "rule": {
+    "name": "agent-tag: revoked tag id on a command line (1)",
+    "description": "A command line holds a tag id that its owner revoked. REPLACE the CommandLine include value with one line of `agent-tag list --revoked --format falcon`. EXTEND HERE: one rule per line of that output. agent-tag refuses revoked tags itself; this catches machines without the current list and launchers that are not agent-tag. Not a verdict: a tag id on a command line is a claim.",
+    "comment": "agent-tag revoked tag ids",
+    "rulegroup_id": "REPLACE-with-the-id-of-the-rule-group-you-created",
+    "ruletype_id": "1",
+    "pattern_severity": "high",
+    "disposition_id": 20,
+    "field_values": [
+      {
+        "name": "GrandparentImageFilename",
+        "label": "Grandparent Image Filename",
+        "type": "excludable",
+        "value": ".*",
+        "values": [
+          { "label": "include", "value": ".*" },
+          { "label": "exclude", "value": "" }
+        ]
+      },
+      {
+        "name": "GrandparentCommandLine",
+        "label": "Grandparent Command Line",
+        "type": "excludable",
+        "value": ".*",
+        "values": [
+          { "label": "include", "value": ".*" },
+          { "label": "exclude", "value": "" }
+        ]
+      },
+      {
+        "name": "ParentImageFilename",
+        "label": "Parent Image Filename",
+        "type": "excludable",
+        "value": ".*",
+        "values": [
+          { "label": "include", "value": ".*" },
+          { "label": "exclude", "value": "" }
+        ]
+      },
+      {
+        "name": "ParentCommandLine",
+        "label": "Parent Command Line",
+        "type": "excludable",
+        "value": ".*",
+        "values": [
+          { "label": "include", "value": ".*" },
+          { "label": "exclude", "value": "" }
+        ]
+      },
+      {
+        "name": "ImageFilename",
+        "label": "Image Filename",
+        "type": "excludable",
+        "value": ".*",
+        "values": [
+          { "label": "include", "value": ".*" },
+          { "label": "exclude", "value": "" }
+        ]
+      },
+      {
+        "name": "CommandLine",
+        "label": "Command Line",
+        "type": "excludable",
+        "value": ".*(agt2_00000000000000000000000000000000_0000000000000000).*",
+        "values": [
+          { "label": "include", "value": ".*(agt2_00000000000000000000000000000000_0000000000000000).*" },
+          { "label": "exclude", "value": "" }
+        ]
+      }
+    ]
+  }
+}

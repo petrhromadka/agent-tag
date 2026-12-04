@@ -1,6 +1,10 @@
 # Test fixtures and golden files are compared byte for byte on every OS, so
 # they keep LF line endings on Windows checkouts too.
 **/testdata/** text eol=lf
+# Detection rules are read line by line by the consistency tests and by the
+# Sysmon test on Windows, and they are content to copy into other products:
+# LF everywhere.
+rules/** text eol=lf
 # These exports are kept byte for byte as the products write them (CRLF, a
 # byte order mark), so the readers' handling of both stays tested.
 internal/telemetry/defender/testdata/export.csv -text

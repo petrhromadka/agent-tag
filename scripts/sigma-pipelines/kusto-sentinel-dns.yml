@@ -1,0 +1,11 @@
+# Used by scripts/validate-sigma.sh, for the Kusto conversion of dns_query rules only.
+# The Defender (microsoft_xdr) pipeline has no table for the Sigma dns_query category (Defender
+# keeps DNS names with their process in DeviceNetworkEvents.RemoteUrl, a different event), so the
+# rule is converted with the Sentinel ASIM pipeline and the ASIM DNS table named here.
+name: agent-tag query table for dns_query rules
+priority: 1
+transformations:
+  - id: agent_tag_dns_table
+    type: set_state
+    key: "query_table"
+    val: ["ASimDnsActivityLogs"]

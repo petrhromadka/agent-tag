@@ -1,0 +1,112 @@
+// agent-tag: a process on an endpoint resolves a model API host, and it is not a browser or an editor
+// CrowdStrike Falcon: Option 1 is LogScale / Next-Gen SIEM / Advanced event search (CQL), Option 2 is
+// legacy Event Search (Splunk-style). Both join DnsRequest to the ProcessRollup2 of the process
+// that asked.
+//
+// STATUS: NOT tested against a live Falcon tenant. The join idiom follows the LogScale reference
+// (defineTable() + match(), which LogScale recommends over join(); its own example joins
+// ContextProcessId to TargetProcessId). Nothing was run. DnsRequest field names (DomainName,
+// ContextProcessId, aid) and their presence on Linux and macOS sensors are from the commonly documented
+// event, not from CrowdStrike's dictionary (behind the console login): check them on your data.
+//
+// What it finds: a custom agent (an SDK script, an unknown binary, a CLI nobody listed) that calls a
+// model API from an endpoint. It is a lead, not a verdict. The hosts are the model API hosts of
+// catalog/agents.json (llm_api_domains and each agent's llm_domains); a "*" in a host stands for a
+// prefix or a suffix, and in a list value it is a glob (zero or more characters).
+// What it cannot do:
+//   - It sees a DNS name, not a conversation: no proof that a model was called, by whom, or why. An
+//     answer from the sensor's DNS cache or a resolver on another host (a proxy, DoH, a hosts file) is
+//     not seen. A DNS name resolved once and cached means one event for many calls.
+//   - Browsers and editors are left out by file name (below); a custom agent that runs under such a name
+//     is left out too. A file name is a claim.
+//   - Falcon cannot see the agent-tag verdicts. Without the lookup (Option 1, last block) this lists
+//     verified agents too. Only `agent-tag reconcile` verifies.
+//
+// EXTEND HERE (twice per option: the host list and the browser/editor list). Keep both in sync with
+// catalog/agents.json (go test ./rules checks that every host and every name is present).
+// REPLACE: nothing is required. Narrow it by host with a ComputerName filter if the result is large.
+
+// ---- Option 1: LogScale / Next-Gen SIEM -------------------------------------------------------
+// defineTable() builds the table of process records (minus browsers and editors) over the same time
+// range as the search, plus 7 days before it: an agent that started days ago asks the DNS name later.
+// That start=7d widens the process scan, so run the search over a short range (an hour).
+// Ad-hoc tables do not run in Aggregate or Filter alerts (LogScale reference): run it as a scheduled
+// search, not a live alert.
+defineTable(name="agent_tag_procs", start=7d,
+    query={
+      #event_simpleName=ProcessRollup2
+      | !in(FileName, ignoreCase=true, values=[
+          "chrome", "chrome.exe", "Google Chrome", "Google Chrome Helper", "msedge", "msedge.exe",
+          "Microsoft Edge", "Microsoft Edge Helper", "firefox", "firefox-bin", "firefox.exe", "Safari",
+          "com.apple.WebKit.Networking", "brave", "brave.exe", "Brave Browser", "Brave Browser Helper",
+          "opera", "opera.exe", "vivaldi", "vivaldi.exe", "chromium", "chromium-browser",
+          "code", "Code.exe", "Code Helper", "Code Helper (Plugin)", "Code Helper (Renderer)",
+          "code-insiders", "Code - Insiders.exe", "cursor", "Cursor.exe", "Cursor Helper",
+          "Cursor Helper (Plugin)", "Cursor Helper (Renderer)", "windsurf", "Windsurf.exe",
+          "Windsurf Helper", "Windsurf Helper (Plugin)", "Windsurf Helper (Renderer)", "antigravity",
+          "Antigravity.exe", "Antigravity Helper", "Antigravity Helper (Plugin)",
+          "Antigravity Helper (Renderer)", "zed", "zed.exe", "idea", "idea64.exe", "pycharm",
+          "pycharm64.exe", "webstorm", "webstorm64.exe", "goland", "goland64.exe", "rider",
+          "rider64.exe", "clion", "clion64.exe"])
+    },
+    include=[aid, TargetProcessId, ComputerName, FileName, ImageFileName, CommandLine, UserName,
+             RawProcessId, ProcessStartTime])
+| #event_simpleName=DnsRequest
+| in(DomainName, ignoreCase=true, values=[
+    "*-aiplatform.googleapis.com", "*.openai.azure.com", "*.services.ai.azure.com",
+    "aicode.googleapis.com", "aiplatform.googleapis.com", "api.anthropic.com", "api.cohere.com",
+    "api.deepseek.com", "api.fireworks.ai", "api.githubcopilot.com", "api.groq.com", "api.mistral.ai",
+    "api.openai.com", "api.perplexity.ai", "api.together.ai", "api.together.xyz", "api.x.ai",
+    "api2.cursor.sh", "api5.cursor.sh", "bedrock-mantle.*.api.aws", "bedrock-runtime-fips.*.amazonaws.com",
+    "bedrock-runtime.*.amazonaws.com", "chatgpt.com", "cloudcode-pa.googleapis.com",
+    "daily-cloudcode-pa.googleapis.com", "generativelanguage.googleapis.com", "openrouter.ai"])
+| match(table=agent_tag_procs, field=[aid, ContextProcessId], column=[aid, TargetProcessId], strict=true)
+// Optional: leave out processes that agent-tag reconcile verified (verdict "verified"; a verified
+// agent's descendants have the same verdict). Falcon cannot see the verdicts, so this needs the
+// reconcile lookup.csv (columns device,pid,start,verdict,reason,tag_id,owner,agent,purpose,mine)
+// uploaded as a lookup file named agent-tag-lookup.csv (Next-Gen SIEM > Lookup files; refresh it
+// after every reconcile run; v9 will push it). Uncomment the four lines. They join on device
+// (ComputerName) and pid (RawProcessId), then compare the start time to the second, so a pid that
+// the operating system reused later is not taken for the verified process. A process started within
+// a rounding error of the second boundary then stays in the result, which is the safe direction.
+// | match(file="agent-tag-lookup.csv", field=[ComputerName, RawProcessId], column=[device, pid], include=[verdict, reason, start, tag_id, owner, agent, mine], ignoreCase=true, strict=false)
+// | procStartMs := ProcessStartTime * 1000
+// | procStart := formatTime("%Y-%m-%dT%H:%M:%S", field=procStartMs, timezone="UTC")
+// | regex("^(?<lookupStart>.{19})", field=start, strict=false)
+// | !(verdict="verified" AND test(procStart == lookupStart))
+| groupBy([aid, ComputerName, UserName, FileName, ImageFileName, CommandLine, ContextProcessId],
+    function=[count(as=DnsRequests), min(@timestamp, as=FirstSeen), max(@timestamp, as=LastSeen),
+              collect(DomainName)], limit=max)
+
+// ---- Option 2: legacy Event Search ------------------------------------------------------------
+// Same logic. Subsearch limits apply (the inner search returns a capped number of rows and runs for
+// a capped time): run it over a short range, and expect the inner search to be the heavy part.
+// No lookup of the verdicts here: use Option 1 for that.
+//
+// event_simpleName=DnsRequest
+//     DomainName IN ("*-aiplatform.googleapis.com", "*.openai.azure.com", "*.services.ai.azure.com",
+//         "aicode.googleapis.com", "aiplatform.googleapis.com", "api.anthropic.com", "api.cohere.com",
+//         "api.deepseek.com", "api.fireworks.ai", "api.githubcopilot.com", "api.groq.com", "api.mistral.ai",
+//         "api.openai.com", "api.perplexity.ai", "api.together.ai", "api.together.xyz", "api.x.ai",
+//         "api2.cursor.sh", "api5.cursor.sh", "bedrock-mantle.*.api.aws", "bedrock-runtime-fips.*.amazonaws.com",
+//         "bedrock-runtime.*.amazonaws.com", "chatgpt.com", "cloudcode-pa.googleapis.com",
+//         "daily-cloudcode-pa.googleapis.com", "generativelanguage.googleapis.com", "openrouter.ai")
+// | rename ContextProcessId_decimal as TargetProcessId_decimal
+// | join type=inner aid, TargetProcessId_decimal
+//     [ search event_simpleName=ProcessRollup2
+//         NOT FileName IN ("chrome", "chrome.exe", "Google Chrome", "Google Chrome Helper", "msedge", "msedge.exe",
+//             "Microsoft Edge", "Microsoft Edge Helper", "firefox", "firefox-bin", "firefox.exe", "Safari",
+//             "com.apple.WebKit.Networking", "brave", "brave.exe", "Brave Browser", "Brave Browser Helper",
+//             "opera", "opera.exe", "vivaldi", "vivaldi.exe", "chromium", "chromium-browser",
+//             "code", "Code.exe", "Code Helper", "Code Helper (Plugin)", "Code Helper (Renderer)",
+//             "code-insiders", "Code - Insiders.exe", "cursor", "Cursor.exe", "Cursor Helper",
+//             "Cursor Helper (Plugin)", "Cursor Helper (Renderer)", "windsurf", "Windsurf.exe",
+//             "Windsurf Helper", "Windsurf Helper (Plugin)", "Windsurf Helper (Renderer)", "antigravity",
+//             "Antigravity.exe", "Antigravity Helper", "Antigravity Helper (Plugin)",
+//             "Antigravity Helper (Renderer)", "zed", "zed.exe", "idea", "idea64.exe", "pycharm",
+//             "pycharm64.exe", "webstorm", "webstorm64.exe", "goland", "goland64.exe", "rider",
+//             "rider64.exe", "clion", "clion64.exe")
+//       | fields aid, TargetProcessId_decimal, FileName, ImageFileName, CommandLine, UserName ]
+// | stats count as DnsRequests, min(_time) as FirstSeen, max(_time) as LastSeen, values(DomainName) as Domains
+//     by ComputerName, aid, UserName, FileName, ImageFileName, CommandLine
+// | sort - DnsRequests

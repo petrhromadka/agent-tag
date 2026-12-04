@@ -1,0 +1,126 @@
+title: Unknown Process Resolves an LLM API Host (agent-tag Egress Heuristic)
+id: ac48cef6-61fd-4979-9dd2-6457dd8932c9
+status: experimental
+description: |
+    A process that is neither a browser, nor an editor with built-in AI features, nor a known
+    catalog agent resolved the DNS name of a model API (api.anthropic.com, api.openai.com,
+    Vertex, Azure OpenAI, Bedrock and the other hosts of the catalog's llm_api_domains and the
+    agents' llm_domains). That is how a custom agent looks: an SDK script, a notebook, a tool
+    that nobody tagged. It is a heuristic for agents that are not in the catalog.
+    Source: Sysmon Event 22 (DNS query), which names the process (`Image`). Sigma logsource
+    category dns_query. Windows only, because Event 22 is a Windows event (Sysmon for Linux has
+    no DNS event; use your EDR's DNS or network table there, for example the Defender and Falcon
+    rules under rules/kql and rules/crowdstrike).
+    Catalog agents (claude.exe, codex.exe, ...) are left out on purpose. They call these hosts
+    all the time, so a rule that includes them would alert on every tagged launch. They are
+    judged by the untagged rule (a launch without agent-tag) and by the reconcile verdicts. The
+    price: a catalog agent's DNS query is not examined here, and an agent that runs under node
+    shows up as node.exe, so it is reported (Event 22 has no command line).
+    What the rule cannot do: the intended heuristic is "a non-browser, non-editor process talks to
+    an LLM API WITHOUT a verified verdict". Sigma cannot join the verdict lookup
+    (`agent-tag reconcile` writes lookup.csv with the columns device, pid, start, verdict, reason,
+    tag_id, owner, agent, purpose, mine), so this rule reports every unknown process, tagged or
+    not. Apply the lookup in your SIEM, after the Sigma match: Event 22 has the process id and
+    process GUID but not the process start time, so join the Event 22 to the Event 1 of the same
+    ProcessGuid for the start time, then look up (device, pid, start) in lookup.csv and drop the
+    rows whose verdict is verified or other-owner. For example, in Splunk: `... | lookup
+    agent_tag_verdicts device pid start OUTPUT verdict | where isnull(verdict) OR NOT
+    verdict IN ("verified","other-owner")`. Descendants of a verified agent inherit its verdict
+    in lookup.csv, so a python.exe that Claude Code started is dropped there.
+    Not tested against a live EDR or SIEM. CI runs it against Sysmon events of a Windows runner
+    with Chainsaw (e2e/sysmon_test.go), which is not a live fleet.
+    A DNS name is a claim of intent, not proof of traffic: a lookup does not mean a request, and
+    a program can reach an API by IP address, by a proxy, or by DNS over HTTPS.
+references:
+    - https://github.com/petrhromadka/agent-tag
+author: agent-tag contributors
+date: 2026-12-04
+logsource:
+    category: dns_query
+    product: windows
+detection:
+    # EXTEND HERE: model API hosts without a wildcard (keep in sync with catalog LLMDomains())
+    selection_host_exact:
+        QueryName:
+            - 'aicode.googleapis.com'
+            - 'aiplatform.googleapis.com'
+            - 'api.anthropic.com'
+            - 'api.cohere.com'
+            - 'api.deepseek.com'
+            - 'api.fireworks.ai'
+            - 'api.githubcopilot.com'
+            - 'api.groq.com'
+            - 'api.mistral.ai'
+            - 'api.openai.com'
+            - 'api.perplexity.ai'
+            - 'api.together.ai'
+            - 'api.together.xyz'
+            - 'api.x.ai'
+            - 'api2.cursor.sh'
+            - 'api5.cursor.sh'
+            - 'chatgpt.com'
+            - 'cloudcode-pa.googleapis.com'
+            - 'daily-cloudcode-pa.googleapis.com'
+            - 'generativelanguage.googleapis.com'
+            - 'openrouter.ai'
+    # EXTEND HERE: hosts of the form *<suffix> (one or more hosts under a suffix)
+    selection_host_suffix:
+        QueryName|endswith:
+            - '.openai.azure.com'
+            - '.services.ai.azure.com'
+            - '-aiplatform.googleapis.com'
+    # EXTEND HERE: hosts of the form <prefix>*<suffix>
+    selection_host_pattern:
+        - QueryName|startswith: 'bedrock-mantle.'
+          QueryName|endswith: '.api.aws'
+        - QueryName|startswith: 'bedrock-runtime-fips.'
+          QueryName|endswith: '.amazonaws.com'
+        - QueryName|startswith: 'bedrock-runtime.'
+          QueryName|endswith: '.amazonaws.com'
+    # EXTEND HERE: catalog agents (process names ending in .exe), judged by the other rules
+    filter_catalog_agents:
+        Image|endswith:
+            - '\claude.exe'
+            - '\codex.exe'
+            - '\gemini.exe'
+            - '\copilot.exe'
+            - '\agy.exe'
+            - '\opencode.exe'
+            - '\opencode2.exe'
+            - '\cursor-agent.exe'
+    # EXTEND HERE: browsers (catalog browsers ending in .exe; Image is a full path, so match the file name)
+    filter_browsers:
+        Image|endswith:
+            - '\chrome.exe'
+            - '\msedge.exe'
+            - '\firefox.exe'
+            - '\brave.exe'
+            - '\opera.exe'
+            - '\vivaldi.exe'
+    # EXTEND HERE: editors with built-in AI features (catalog editors ending in .exe)
+    filter_editors:
+        Image|endswith:
+            - '\Code.exe'
+            - '\Code - Insiders.exe'
+            - '\Cursor.exe'
+            - '\Windsurf.exe'
+            - '\Antigravity.exe'
+            - '\zed.exe'
+            - '\idea64.exe'
+            - '\pycharm64.exe'
+            - '\webstorm64.exe'
+            - '\goland64.exe'
+            - '\rider64.exe'
+            - '\clion64.exe'
+    condition: 1 of selection_host_* and not 1 of filter_*
+fields:
+    - Image
+    - ProcessId
+    - ProcessGuid
+    - QueryName
+    - User
+falsepositives:
+    - Applications that use a model API on purpose and are neither browsers nor editors nor agents of the catalog (a chat client, a note-taking tool, a build or CI step); add them to a filter
+    - Web view helpers of browsers and editors that run under another name (msedgewebview2.exe)
+    - A tagged agent's helper process (node.exe, python.exe) that the verdict lookup would clear
+level: low

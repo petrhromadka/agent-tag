@@ -8,7 +8,9 @@ import (
 	"bytes"
 	"encoding/json"
 	"encoding/xml"
+	"io/fs"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -44,7 +46,11 @@ func TestRulesListEveryAgent(t *testing.T) {
 
 	kql := read(t, "kql/untagged-agent.kql")
 	export := read(t, "kql/reconcile-export.kql")
-	sigma := read(t, "sigma/untagged-ai-agent.yml")
+	sigmaWindows := read(t, "sigma/untagged-ai-agent-windows.yml")
+	sigmaUnix := map[string]string{
+		"sigma/untagged-ai-agent-linux.yml": read(t, "sigma/untagged-ai-agent-linux.yml"),
+		"sigma/untagged-ai-agent-macos.yml": read(t, "sigma/untagged-ai-agent-macos.yml"),
+	}
 	falcon := read(t, "crowdstrike/untagged-agent.txt")
 	var pack struct {
 		Queries map[string]struct {
@@ -66,19 +72,25 @@ func TestRulesListEveryAgent(t *testing.T) {
 			check("kql/untagged-agent.kql", kql, `"`+name+`"`, a.Name)
 			check("kql/reconcile-export.kql", export, `"`+name+`"`, a.Name)
 			check("crowdstrike/untagged-agent.txt", falcon, `"`+name+`"`, a.Name)
-			sep := "/"
-			base := name
+			// Names ending in .exe belong in the Windows rule, the others in
+			// the Linux and macOS rules.
 			if strings.HasSuffix(name, ".exe") {
-				sep = `\`
+				check("sigma/untagged-ai-agent-windows.yml", sigmaWindows, `'\`+name+"'", a.Name)
+			} else {
+				for file, text := range sigmaUnix {
+					check(file, text, "'/"+name+"'", a.Name)
+				}
 			}
-			check("sigma/untagged-ai-agent.yml", sigma, "'"+sep+base+"'", a.Name)
 			check("osquery/agent-tag.conf agent_tag_agents", osq, "'"+name+"'", a.Name)
 		}
 		for _, m := range a.CmdlineMarkers {
 			check("kql/untagged-agent.kql", kql, `"`+m+`"`, a.Name)
 			check("kql/reconcile-export.kql", export, `"`+m+`"`, a.Name)
 			check("crowdstrike/untagged-agent.txt", falcon, "*"+m+"*", a.Name)
-			check("sigma/untagged-ai-agent.yml", sigma, "'"+m+"'", a.Name)
+			check("sigma/untagged-ai-agent-windows.yml", sigmaWindows, "'"+m+"'", a.Name)
+			for file, text := range sigmaUnix {
+				check(file, text, "'"+m+"'", a.Name)
+			}
 			// In the osquery LIKE patterns _ stands for / and \.
 			check("osquery/agent-tag.conf agent_tag_agents", osq, "'%"+strings.ReplaceAll(m, "/", "_")+"%'", a.Name)
 		}
@@ -89,19 +101,36 @@ func TestRulesListEveryAgent(t *testing.T) {
 	}
 }
 
-// Every rule must say it is untested against a live tenant.
+// Every rule file must say that it is untested against a live tenant: every
+// file under rules/ except Go tests, READMEs, test data and the osquery pack
+// (JSON has no comments; docs/scan.md states its status).
 func TestRulesAreHonest(t *testing.T) {
-	files := []string{
-		"kql/untagged-agent.kql", "kql/foreign-tag.kql", "kql/inventory.kql", "kql/reconcile-export.kql",
-		"sigma/untagged-ai-agent.yml", "sigma/foreign-agent-tag.yml", "sigma/agent-tag-inventory.yml", "sigma/agent-tag-marker.yml",
-		"crowdstrike/untagged-agent.txt", "crowdstrike/foreign-tag.txt", "crowdstrike/inventory.txt", "crowdstrike/reconcile-export.txt",
-		"wazuh/agent-tag_rules.xml",
-	}
-	for _, f := range files {
-		text := read(t, f)
-		if !strings.Contains(strings.ToLower(text), "not tested") {
-			t.Errorf("%s does not state that it is untested against a live tenant", f)
+	count := 0
+	err := filepath.WalkDir(".", func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
 		}
+		if d.IsDir() {
+			if d.Name() == "testdata" {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		slash := filepath.ToSlash(path)
+		if strings.HasSuffix(slash, ".go") || d.Name() == "README.md" || slash == "osquery/agent-tag.conf" {
+			return nil
+		}
+		count++
+		if !strings.Contains(strings.ToLower(read(t, path)), "not tested") {
+			t.Errorf("%s does not state that it is untested against a live tenant", slash)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if count < 13 {
+		t.Fatalf("found %d rule files, want at least 13", count)
 	}
 }
 

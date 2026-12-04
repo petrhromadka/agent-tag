@@ -1,0 +1,53 @@
+// agent-tag: inventory of verified agents by tag, with owner names (reads the reconciler's verdicts)
+// Microsoft Defender XDR advanced hunting. This is a hunting / inventory query, NOT a detection:
+// it raises no alert. It exists in two variants, the files inventory-owners.externaldata.kql
+// (reads the verdict lookup from a CSV URL with externaldata) and inventory-owners.watchlist.kql
+// (reads a Microsoft Sentinel watchlist). Only the block between "VERDICT SOURCE BEGIN" and
+// "VERDICT SOURCE END" differs.
+//
+// STATUS: written against the documented advanced hunting schema, NOT tested against a live
+// tenant; validated in the Kusto emulator (CI, scripts/validate-kql.sh) against synthetic fixtures.
+//
+// Compare inventory.kql: that query reads tag ids off command lines and can only map a key id
+// to an owner through a list you maintain, and a tag id there is an unsigned claim. This one
+// reads reconcile's verdicts, so every row is a launch whose signature, launcher, bindings and
+// revocation status were checked, and the owner, agent and purpose come from the signed tag.
+//
+// What it does: lists the processes with the verdict verified (a valid tag of a key you own,
+// Mine = true) or other-owner (a valid tag of another trusted owner, Mine = false), grouped by tag
+// id, with owner, agent, purpose, the devices and accounts they ran on, the number of processes
+// and of launcher processes (Launchers is 0 for an agent that was attached by a hook rather than
+// started by 'agent-tag run'), and the first and last time they were seen.
+//
+// What it cannot do: claim-invalid and untagged agents are not here (see claim-invalid.kql and
+// agent-not-verified.kql). Only processes whose creation event is still in Defender (30 or 90
+// days) are counted. Processes are counted, not launches: a launch is a launcher, an agent and
+// whatever the agent started.
+//
+// REPLACE: lookback, and the lookup URL below.
+let lookback = 30d;
+let Launchers = dynamic(["agent-tag", "agent-tag.exe"]);
+// VERDICT SOURCE BEGIN
+// REPLACE: the URL of lookup.csv. The first line of the file is its header.
+let Verdicts = externaldata(device: string, pid: long, start: datetime, verdict: string, reason: string,
+        tag_id: string, owner: string, agent: string, purpose: string, mine: bool)
+    [@"https://REPLACE-ME.example.com/agent-tag/lookup.csv"]
+    with (format="csv", ignoreFirstRecord=true);
+// VERDICT SOURCE END
+let Processes = DeviceProcessEvents
+    | where Timestamp > ago(lookback)
+    | where ActionType == "ProcessCreated"
+    | extend DeviceKey = tolower(DeviceName);
+Verdicts
+| where verdict in ("verified", "other-owner")
+| project DeviceKey = tolower(device), ProcessId = pid, ProcessCreationTime = start,
+    Verdict = verdict, TagId = tag_id, Owner = owner, Agent = agent, Purpose = purpose, Mine = mine
+| join kind=inner Processes on DeviceKey, ProcessId, ProcessCreationTime
+| summarize Processes = count(), Launchers = countif(FileName in~ (Launchers)),
+    FirstSeen = min(Timestamp), LastSeen = max(Timestamp),
+    Devices = make_set(DeviceName, 50), Accounts = make_set(AccountName, 50)
+    by TagId, Owner, Agent, Purpose, Mine, Verdict
+| extend Devices = array_sort_asc(Devices), Accounts = array_sort_asc(Accounts)
+| project TagId, Owner, Agent, Purpose, Mine, Verdict, Processes, Launchers, FirstSeen, LastSeen,
+    Devices, Accounts
+| order by Mine desc, Owner asc, TagId asc

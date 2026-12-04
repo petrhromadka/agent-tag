@@ -1,0 +1,7 @@
+Timestamp:datetime,AgentId:string,AgentName:string,Vendor:string,Version:string,LifecycleStatus:string,Device:string,Account:string,Process:string,AutoApprove:string,TrustedProcess:string,Annotation:string,Processes:long,ProcessVerdicts:dynamic,Owners:dynamic,TagIds:dynamic
+2026-12-01T09:05:00Z,a1000000-0000-0000-0000-000000000002,Codex CLI,OpenAI,0.9.0,Active,build-1,EXAMPLE\builder,codex.exe,true,true,other-owner,1,"[""other-owner""]","[""Data team""]","[""agt2_03396219237f75a64f12aeb7f39723ab_0000000000000003""]"
+2026-12-01T09:00:00Z,a1000000-0000-0000-0000-000000000001,Claude Code,Anthropic,2.1.0,Active,build-1.example.com,builder,claude.exe,false,true,claim-invalid,8,"[""claim-invalid"",""unreconciled"",""untagged"",""verified""]","[""Platform team""]","[""agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001""]"
+2026-12-01T09:06:00Z,a1000000-0000-0000-0000-000000000003,Claude Code,Anthropic,2.1.0,Active,build-1.example.com,intruder,claude.exe,false,true,claim-invalid,1,"[""claim-invalid""]",[],[]
+2026-12-01T09:09:00Z,a1000000-0000-0000-0000-000000000006,Cursor,Anysphere,1.5.0,Active,build-1.example.com,builder,Cursor.exe,false,true,no-matching-process,,,,
+2026-12-01T09:08:00Z,a1000000-0000-0000-0000-000000000005,Gemini CLI,Google,0.4.0,Active,build-1.example.com,builder,node.exe,false,true,unreconciled,2,"[""unreconciled""]",[],[]
+2026-12-01T09:07:00Z,a1000000-0000-0000-0000-000000000004,Claude Code,Anthropic,2.1.0,Active,build-2.example.com,builder,claude.exe,false,true,claim-invalid,1,"[""claim-invalid""]",[],[]

@@ -1,0 +1,17 @@
+# Used by scripts/validate-sigma.sh for the ES|QL conversion of rules that have no (or a Unix)
+# logsource product. The ecs_windows pipeline of pySigma-backend-elasticsearch maps Sigma field
+# names to ECS only for product: windows. The OS-generic rules (foreign-agent-tag, inventory,
+# marker, revoked id) and the Linux and macOS rules need the same ECS names, so they get this
+# small mapping. It is an agent-tag convenience, not a complete Sysmon, auditd or ESF mapping.
+name: agent-tag ECS field mapping for OS-generic rules
+priority: 20
+transformations:
+  - id: agent_tag_ecs_fields
+    type: field_name_mapping
+    mapping:
+      Image: process.executable
+      CommandLine: process.command_line
+      ParentImage: process.parent.executable
+      ParentCommandLine: process.parent.command_line
+      User: user.name
+      TargetFilename: file.path

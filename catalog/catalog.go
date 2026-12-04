@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"sort"
 	"strings"
 )
 
@@ -34,6 +35,14 @@ type Catalog struct {
 	// for claude.cmd): such a process is an agent when its command line
 	// names a shim.
 	ScriptHosts []string `json:"script_hosts"`
+	// LLMAPIDomains are the model API hosts of the model providers, which
+	// custom agents (SDK scripts) call, for the LLM-egress detection rules.
+	LLMAPIDomains []Domain `json:"llm_api_domains"`
+	// Browsers and Editors are the image names of web browsers and of
+	// editors with built-in AI features. The LLM-egress rules leave their
+	// connections to model APIs alone.
+	Browsers []string `json:"browsers"`
+	Editors  []string `json:"editors"`
 
 	byName  map[string]*Agent
 	interp  map[string]bool
@@ -74,6 +83,16 @@ type Signer struct {
 	TeamID string `json:"team_id,omitempty"`
 	// Source says where the fact comes from.
 	Source string `json:"source,omitempty"`
+}
+
+// Domain is a model API host. Host is a DNS name, lower case; it may hold
+// one "*", which stands for one or more characters ("*.openai.azure.com",
+// "bedrock-runtime.*.amazonaws.com"), so a rule matches it with a prefix
+// and a suffix.
+type Domain struct {
+	Host     string `json:"host"`
+	Provider string `json:"provider"`
+	Source   string `json:"source"`
 }
 
 type marker struct {
@@ -149,8 +168,69 @@ func Parse(data []byte) (*Catalog, error) {
 				return nil, fmt.Errorf("agent %s: a signer needs a publisher or a team_id", a.Name)
 			}
 		}
+		for _, d := range a.LLMDomains {
+			if err := checkHost(d); err != nil {
+				return nil, fmt.Errorf("agent %s: llm_domains: %w", a.Name, err)
+			}
+		}
+	}
+	for _, d := range c.LLMAPIDomains {
+		if err := checkHost(d.Host); err != nil {
+			return nil, fmt.Errorf("llm_api_domains: %w", err)
+		}
+		if d.Provider == "" || d.Source == "" {
+			return nil, fmt.Errorf("llm_api_domains: %s needs a provider and a source", d.Host)
+		}
+	}
+	// Rules compare these names ignoring case, so "code" and "Code" would be
+	// the same entry twice.
+	names := map[string]string{}
+	for _, l := range []struct {
+		name   string
+		values []string
+	}{{"browsers", c.Browsers}, {"editors", c.Editors}} {
+		for _, n := range l.values {
+			key := strings.ToLower(n)
+			if first, dup := names[key]; dup {
+				return nil, fmt.Errorf("%s: %q is listed twice, ignoring case (first in %s)", l.name, n, first)
+			}
+			names[key] = l.name
+		}
 	}
 	return &c, nil
+}
+
+// checkHost checks a model API host: a lower case DNS name with at most one
+// "*", which may not be all of it.
+func checkHost(h string) error {
+	if h == "" || h != strings.ToLower(h) || strings.Count(h, "*") > 1 || h == "*" || strings.ContainsAny(h, " /:") {
+		return fmt.Errorf("%q is not a lower case host name with at most one *", h)
+	}
+	return nil
+}
+
+// LLMDomains returns every model API host the catalog knows, sorted and
+// without repeats: the agents' llm_domains and the providers'
+// llm_api_domains. The LLM-egress rules list exactly these.
+func (c *Catalog) LLMDomains() []string {
+	seen := map[string]bool{}
+	var out []string
+	add := func(h string) {
+		if !seen[h] {
+			seen[h] = true
+			out = append(out, h)
+		}
+	}
+	for _, a := range c.Agents {
+		for _, d := range a.LLMDomains {
+			add(d)
+		}
+	}
+	for _, d := range c.LLMAPIDomains {
+		add(d.Host)
+	}
+	sort.Strings(out)
+	return out
 }
 
 func setOf(names []string) map[string]bool {

@@ -1,0 +1,50 @@
+// agent-tag: launcher whose image hash is not a published agent-tag build
+// Microsoft Defender XDR custom detection rule, Continuous (NRT) frequency.
+//
+// STATUS: written against the documented advanced hunting schema, NOT tested against a live
+// tenant; validated in the Kusto emulator (CI, scripts/validate-kql.sh) against synthetic fixtures.
+// Whether Defender accepts this text for Continuous (NRT) is not tested either: the portal's
+// "Migrate now" list is the check.
+//
+// HOW TO PASTE: the query is everything below the line "// QUERY STARTS HERE". Paste only that.
+// A Continuous (NRT) rule may not contain any comment, join, union or externaldata, may read one
+// table, and the tables and operators must be on Microsoft's NRT list; so this file has no "let"
+// and no comment after the marker, and keeps the lists as literals in the query.
+//
+// Cadence: NRT, because the query reads one table (DeviceProcessEvents), has no join, and a
+// forged launcher is worth an alert as soon as it starts. If your tenant does not offer NRT for
+// it, run it as a scheduled rule every hour: the text is valid for both.
+//
+// What it does: reports a process creation that is a launcher, and whose image hash is not in
+// your list of published agent-tag builds. A launcher is
+//   - a process named agent-tag or agent-tag.exe (any subcommand: 'agent-tag version' also runs
+//     the binary you have to trust), or
+//   - any process whose command line has the shape of a launch claim, as the reconciler reads it:
+//     "run", "wrap" or "attach", then --tag or -tag (or --tag=<ref>). wrap and attach are included
+//     because they claim a tag the same way run does and a forged launcher can use any of them.
+//     The image name does not matter: a fake launcher need not be called agent-tag.
+// A launcher is published when its SHA1 is in the SHA1 list OR its SHA256 is in the SHA256 list.
+// Defender's SHA256 is often empty and its SHA1 is reliable, so fill both lists (the SHA-1 and the
+// SHA-256 of every build you accept, from the release you built or from 'agent-tag reconcile
+// --launcher'). If both hashes of an event are empty, the launcher cannot be shown to be published, so
+// the rule reports it (HashState "no-hash"); a SHA1 that is in the list is enough.
+//
+// REPLACE: the two placeholders below, "REPLACE-ME-launcher-sha1" and "REPLACE-ME-launcher-sha256",
+// each with a comma-separated list of quoted lowercase hashes ("<40 hex>", "<40 hex>"). Until you
+// do, every launcher is reported (the rule fails loudly, not silently).
+// EXTEND HERE: add launcher images that you accept by name to the first where, and exclude noise
+// such as 'npm run build --tag next' by adding a line like
+//   | where FileName !in~ ("npm", "npm.cmd", "node.exe")
+// before the hash line (after the marker; no comment).
+//
+// What it cannot do: a hash on an event is what the endpoint reported, not proof; a forged
+// launcher that copies a genuine build is a genuine build. It sees only creations Defender recorded.
+// A published build can be misused: the reconciler's verdicts (launcher-not-genuine) are the check.
+//
+// QUERY STARTS HERE
+DeviceProcessEvents
+| where ActionType == "ProcessCreated"
+| where FileName in~ ("agent-tag", "agent-tag.exe") or ProcessCommandLine matches regex "(^|\\s)(run|wrap|attach)\\s(.*\\s)?-{1,2}tag(\\s|=)"
+| where SHA1 !in~ ("REPLACE-ME-launcher-sha1") and SHA256 !in~ ("REPLACE-ME-launcher-sha256")
+| extend HashState = iff(isempty(SHA1) and isempty(SHA256), "no-hash", "unpublished")
+| project Timestamp, DeviceId, DeviceName, ReportId, HashState, AccountName, FileName, FolderPath, SHA1, SHA256, ProcessId, ProcessCommandLine, InitiatingProcessFileName

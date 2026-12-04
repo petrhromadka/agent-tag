@@ -1,0 +1,61 @@
+title: agent-tag Launcher Is Not a Published Build (Sysmon Hashes)
+id: 08e8d449-ea31-4f02-99d3-70ed27d93db1
+status: experimental
+description: |
+    A process is the agent-tag launcher (image agent-tag.exe), or its command line has the shape
+    of a launch claim (`run`, `wrap` or `attach`, then `--tag` or `-tag`: the shape
+    `agent-tag reconcile` reads), and
+    the SHA256 of its image is not one of the launcher builds you published. Anyone can name a
+    program agent-tag.exe and put `run --tag <id> -- claude` on its command line (the lab's
+    "fake launcher"). Its hash is not on your list, so this rule reports it.
+    It needs the hash of the image: Sysmon Event 1 `Hashes`, which holds `SHA256=<UPPER CASE HEX>`
+    only when Sysmon is told to hash with SHA256. rules/sysmon/agent-tag-sysmon.xml does that.
+    Sigma `contains` ignores case, and Chainsaw, Splunk and Kusto honour that, but the ES|QL
+    conversion uses `LIKE`, which compares case-sensitively (checked in the conversion output of
+    pySigma-backend-elasticsearch 2.2.0). Write the hex digits in UPPER CASE, as Sysmon does, and
+    it matches everywhere. A process whose event has no Hashes field is reported too.
+    Some backends map Hashes to a SHA256 column (Defender's DeviceProcessEvents.SHA256, which
+    Defender often leaves empty): there an empty hash is reported too.
+    REPLACE: put the SHA256 of every launcher build you vouch for in filter_published, as
+    `SHA256=<64 UPPER CASE hex digits>`, one per line: the hashes you pass to `agent-tag publish --launcher`
+    (see docs/reconcile.md, "Genuine launcher"), that is, the SHA-256 of each agent-tag.exe
+    build, for example from `Get-FileHash -Algorithm SHA256 agent-tag.exe`. Include every build
+    the owner still vouches for (an older build counts, even when it does not enforce bindings
+    yet). Until you replace the placeholder, every launcher
+    is reported.
+    What it cannot do: a published launcher run with a stolen tag, or with a binding that does not
+    match (wrong binary, host, user), passes this rule. Binding and signature checks are
+    `agent-tag reconcile` and `agent-tag scan`. A hash list in the EDR is a claim about files,
+    not proof of who ran them.
+    Not tested against a live EDR or SIEM. CI runs it against Sysmon events of a Windows runner
+    with Chainsaw (e2e/sysmon_test.go), which is not a live fleet.
+references:
+    - https://github.com/petrhromadka/agent-tag
+author: agent-tag contributors
+date: 2026-12-04
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection_launcher:
+        Image|endswith: '\agent-tag.exe'
+    # The launch-claim shape of reconcile: "run", "wrap" or "attach" as a word, later "--tag" or
+    # "-tag" followed by a space or "="
+    selection_claim:
+        CommandLine|re: '(^|\s)(run|wrap|attach)\s(.*\s)?-{1,2}tag(\s|=)'
+    # REPLACE: one SHA256=<64 hex digits> entry per published launcher build
+    # EXTEND HERE: add a build when you publish one, remove it when you stop vouching for it
+    filter_published:
+        Hashes|contains:
+            - 'SHA256=0000000000000000000000000000000000000000000000000000000000000000'
+    condition: (selection_launcher or selection_claim) and not filter_published
+fields:
+    - Image
+    - CommandLine
+    - Hashes
+    - ParentImage
+    - User
+falsepositives:
+    - A build of agent-tag that you use but have not added to filter_published yet
+    - An unrelated tool whose command line has the same shape, such as `cargo run --tag`
+level: medium

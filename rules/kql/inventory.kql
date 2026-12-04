@@ -2,7 +2,8 @@
 // Microsoft Defender XDR advanced hunting.
 //
 // STATUS: written against the documented advanced hunting schema, NOT tested
-// against a live tenant.
+// against a live tenant; validated in the Kusto emulator (CI, scripts/validate-kql.sh)
+// against synthetic fixtures.
 //
 // Lists every tag id seen in the lookback window with the devices and accounts
 // it ran on and when. The owner name is not visible to EDR (it lives in the
@@ -21,10 +22,15 @@ let OwnerKeys = datatable(OwnerKeyId: string, Owner: string) [
     "000000000000", "example owner (replace me)"
 ];
 let Launchers = dynamic(["agent-tag", "agent-tag.exe"]);
+// a launch claim on a command line, as the reconciler reads it: "run" or "wrap", then --tag or
+// -tag (the v1 rules' has " run " would not do: the Kusto emulator shows that it matches any
+// space-delimited run, launch or not, as in 'agent-tag verify run --json', and misses a run at
+// the end of the line)
+let ClaimShape = @"(^|\s)(run|wrap)\s(.*\s)?-{1,2}tag(\s|=)";
 let TagIdRegex = @"agt_[0-9a-f]{12}_[0-9a-f]{12}|agt2_[0-9a-f]{32}_[0-9a-f]{16}";
 let Launches = DeviceProcessEvents
     | where Timestamp > ago(lookback)
-    | where FileName in~ (Launchers) and ProcessCommandLine has " run "
+    | where FileName in~ (Launchers) and ProcessCommandLine matches regex ClaimShape
     | extend TagId = extract(TagIdRegex, 0, ProcessCommandLine)
     | project Timestamp, DeviceName, AccountName, TagId;
 let Markers = DeviceFileEvents
@@ -37,9 +43,10 @@ union Launches, Markers
 | where isnotempty(TagId)
 | summarize Launches = count(), FirstSeen = min(Timestamp), LastSeen = max(Timestamp),
     Devices = make_set(DeviceName, 20), Accounts = make_set(AccountName, 20) by TagId
+| extend Devices = array_sort_asc(Devices), Accounts = array_sort_asc(Accounts)
 | extend OwnerKeyId = extract(@"^agt2?_([0-9a-f]{12})", 1, TagId)
 | extend TagFormat = iff(TagId startswith "agt2_", "v2", "v1")
 | join kind=leftouter OwnerKeys on OwnerKeyId
 | extend Owner = coalesce(Owner, "UNKNOWN KEY")
 | project TagId, TagFormat, Owner, OwnerKeyId, Launches, FirstSeen, LastSeen, Devices, Accounts
-| order by LastSeen desc
+| order by LastSeen desc, TagId asc

@@ -1,0 +1,132 @@
+// agent-tag: Defender's local AI agent inventory (AgentsInfo), annotated with the reconciler's verdicts
+// Microsoft Defender XDR advanced hunting. This is a hunting / inventory query, NOT a detection:
+// AgentsInfo has no DeviceId or ReportId, so it cannot be a custom detection rule as it is. Filter
+// on Annotation and join DeviceName to DeviceInfo if you want an alert. It exists in two variants,
+// the files agentsinfo-owners.externaldata.kql (reads the verdict lookup from a CSV URL with
+// externaldata) and agentsinfo-owners.watchlist.kql (reads a Microsoft Sentinel watchlist). Only
+// the block between "VERDICT SOURCE BEGIN" and "VERDICT SOURCE END" differs.
+//
+// STATUS: written against the documented advanced hunting schema, NOT tested against a live
+// tenant; validated in the Kusto emulator (CI, scripts/validate-kql.sh) against synthetic fixtures.
+// The AgentsInfo columns were read from Microsoft Learn on 2026-12-04 (see "Schema" below).
+//
+// Cadence: hunting, run on demand or as a scheduled report. It joins three tables and reads externaldata.
+//
+// What it does: Defender for Endpoint discovers the local AI agents on onboarded devices and writes
+// one profile per agent, device and account to AgentsInfo (Platform "LocalAgents"). This query
+// takes the newest profile of each agent that is not Deleted or Uninstalled and adds what
+// agent-tag knows. The link is built in three steps:
+//   1. lookup.csv (verdicts) -> DeviceProcessEvents on device, process id and start time gives
+//      the account and the image of each verified, claim-invalid or untagged process;
+//   2. the image (or the package on an interpreter's command line) is mapped to the name Defender
+//      gives the agent (DefenderName below);
+//   3. that is joined to AgentsInfo on the device, the account and the name.
+// Annotation says what the agent processes of this profile turned out to be, worst first:
+//   claim-invalid, untagged, unreconciled (a process the lookup does not know), other-owner,
+//   verified, or no-matching-process (no catalog agent process of this name, device and account
+//   in the window).
+// Owners and TagIds list the owners and tag ids of the verified and other-owner processes.
+//
+// Schema (Learn "AgentsInfo table" and "Discover local AI agents", 2026-12-04). The Learn pages
+// disagree on the name column: the table reference lists AgentName, the local agents pages and
+// the support matrix say Name. The query reads whichever exists (column_ifexists). Local agent
+// data: AgentId, the name, Version, LifecycleStatus, RawAgentInfo.localAgentMetadata with vendor,
+// relatedProcess, trustedProcess and autoApprove (strings "true"/"false"), deviceName,
+// aadDeviceId, accountName, accountDomain, accountSid, localMcps.
+// Names for the catalog agents (support matrix, Windows and macOS): Claude Code, Codex CLI, Gemini
+// CLI, GitHub Copilot CLI, Antigravity CLI, OpenCode. Cursor's agent CLI is not listed there as a
+// CLI: Defender calls the editor "Cursor", and this query maps cursor-agent to "Cursor"; check it.
+//
+// What it cannot do:
+// - A profile is one agent per user and device, not per launch. A user who ran the agent through
+//   'agent-tag run' on Monday and bare on Tuesday has one profile, and its ProcessVerdicts list both.
+//   Look at agent-not-verified for the single processes.
+// - The join is by name, not by id: the device is compared as the first label of the host name
+//   (AgentsInfo's deviceName may or may not be a FQDN), the account without domain and without
+//   UPN suffix, both in lower case. Two devices that differ only after the first dot, or two
+//   accounts that differ only in the domain, are not told apart.
+// - Agents Defender knows but the catalog does not (Cursor IDE, Windsurf, Cline, ...) have no
+//   catalog process, so they always get no-matching-process. Catalog agents that Defender does not
+//   list (OpenCode on some platforms) never match a profile.
+// - AgentsInfo is a snapshot of Defender's discovery, not a launch record.
+//
+// REPLACE: lookback, and the lookup URL below.
+let lookback = 7d;
+// EXTEND HERE: process names of agents (keep in sync with catalog/agents.json)
+let KnownAgents = dynamic([
+    "claude", "claude.exe", "codex", "codex.exe", "gemini", "gemini.exe",
+    "copilot", "copilot.exe", "agy", "agy.exe", "opencode", "opencode.exe",
+    "opencode2", "opencode2.exe", "cursor-agent", "cursor-agent.exe"
+]);
+// EXTEND HERE: package names that identify an agent when it runs under an interpreter
+let AgentCmdMarkers = dynamic([
+    "@anthropic-ai/claude-code", "@openai/codex", "@google/gemini-cli",
+    "@github/copilot", "opencode-ai", "@opencode/cli", "cursor-agent"
+]);
+// EXTEND HERE: interpreters that run an agent package
+let Interpreters = dynamic(["node", "node.exe", "bun", "bun.exe", "python", "python.exe", "python3",
+    "python3.exe", "deno", "deno.exe"]);
+let HostKey = (h: string) { tolower(tostring(split(h, ".")[0])) };
+let AccountKey = (a: string) { tolower(tostring(split(tostring(split(a, "\\")[-1]), "@")[0])) };
+// VERDICT SOURCE BEGIN
+// REPLACE: the alias of the watchlist that holds lookup.csv (SearchKey: device). Sentinel returns
+// every watchlist column as text, so each one is converted to the type externaldata gives it.
+let Verdicts = _GetWatchlist('agent-tag-verdicts')
+    | project device = tostring(device), pid = tolong(pid), start = todatetime(start),
+        verdict = tostring(verdict), reason = tostring(reason), tag_id = tostring(tag_id),
+        owner = tostring(owner), agent = tostring(agent), purpose = tostring(purpose),
+        mine = tobool(mine);
+// VERDICT SOURCE END
+let AgentRuns = DeviceProcessEvents
+    | where Timestamp > ago(lookback)
+    | where ActionType == "ProcessCreated"
+    // package markers have slashes, a Windows command line has backslashes: match a normalized copy
+    | extend CmdNorm = replace_string(ProcessCommandLine, "\\", "/")
+    | where FileName in~ (KnownAgents)
+        or (FileName in~ (Interpreters) and CmdNorm has_any (AgentCmdMarkers))
+    // EXTEND HERE: catalog agent -> the Name Defender gives it in AgentsInfo
+    | extend DefenderName = case(
+        FileName in~ ("claude", "claude.exe") or CmdNorm has "@anthropic-ai/claude-code", "Claude Code",
+        FileName in~ ("codex", "codex.exe") or CmdNorm has "@openai/codex", "Codex CLI",
+        FileName in~ ("gemini", "gemini.exe") or CmdNorm has "@google/gemini-cli", "Gemini CLI",
+        FileName in~ ("copilot", "copilot.exe") or CmdNorm has "@github/copilot", "GitHub Copilot CLI",
+        FileName in~ ("agy", "agy.exe"), "Antigravity CLI",
+        FileName in~ ("opencode", "opencode.exe", "opencode2", "opencode2.exe")
+            or CmdNorm has_any ("opencode-ai", "@opencode/cli"), "OpenCode",
+        FileName in~ ("cursor-agent", "cursor-agent.exe") or CmdNorm has "cursor-agent", "Cursor",
+        "")
+    | where isnotempty(DefenderName)
+    | extend DeviceKey = tolower(DeviceName)
+    | join kind=leftouter (
+        Verdicts
+        | project DeviceKey = tolower(device), ProcessId = pid, ProcessCreationTime = start,
+            Verdict = verdict, TagId = tag_id, Owner = owner
+      ) on DeviceKey, ProcessId, ProcessCreationTime
+    | extend Verdict = iff(isempty(Verdict), "unreconciled", Verdict)
+    | summarize Processes = count(), ProcessVerdicts = make_set(Verdict),
+        Owners = make_set_if(Owner, Verdict in ("verified", "other-owner") and isnotempty(Owner)),
+        TagIds = make_set_if(TagId, Verdict in ("verified", "other-owner") and isnotempty(TagId))
+        by DefenderName, DeviceShort = HostKey(DeviceName), AccountShort = AccountKey(AccountName)
+    | extend ProcessVerdicts = array_sort_asc(ProcessVerdicts), Owners = array_sort_asc(Owners),
+        TagIds = array_sort_asc(TagIds);
+AgentsInfo
+| where Platform == "LocalAgents"
+| extend AgentLabel = coalesce(tostring(column_ifexists("Name", "")), tostring(column_ifexists("AgentName", "")))
+| summarize arg_max(Timestamp, AgentLabel, Version, LifecycleStatus, RawAgentInfo) by AgentId
+| where LifecycleStatus !in~ ("Deleted", "Uninstalled")
+| extend Local = RawAgentInfo.localAgentMetadata
+| extend Vendor = tostring(Local.vendor), Process = tostring(Local.relatedProcess),
+    Device = tostring(Local.deviceName), Account = tostring(Local.accountName),
+    AutoApprove = tostring(Local.autoApprove), TrustedProcess = tostring(Local.trustedProcess)
+| extend DeviceShort = HostKey(Device), AccountShort = AccountKey(Account)
+| join kind=leftouter AgentRuns on $left.AgentLabel == $right.DefenderName, DeviceShort, AccountShort
+| extend Annotation = case(
+    isnull(Processes), "no-matching-process",
+    set_has_element(ProcessVerdicts, "claim-invalid"), "claim-invalid",
+    set_has_element(ProcessVerdicts, "untagged"), "untagged",
+    set_has_element(ProcessVerdicts, "unreconciled"), "unreconciled",
+    set_has_element(ProcessVerdicts, "other-owner"), "other-owner",
+    "verified")
+| project Timestamp, AgentId, AgentName = AgentLabel, Vendor, Version, LifecycleStatus, Device, Account,
+    Process, AutoApprove, TrustedProcess, Annotation, Processes, ProcessVerdicts, Owners, TagIds
+| order by Device asc, AgentName asc, Account asc, AgentId asc

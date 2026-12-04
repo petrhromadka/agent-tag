@@ -12,12 +12,15 @@ endpoint tools record: on the launcher's command line, as the agent's parent
 process, in a marker file and in a local launch log. Agents that something else starts (an IDE
 extension, a desktop app, a terminal) get their tag from their own session-start hook instead,
 through `agent-tag attach`. Detection rules for Microsoft Defender,
-Sigma and CrowdStrike Falcon flag known agents that run without a tag and inventory the ones
-that do. `agent-tag reconcile` then checks those claims offline: it reads the process telemetry
-your EDR exported and tells, per agent process, whether it is verifiably yours, another trusted
-owner's, a claim that does not hold, or untagged. Without an EDR, `agent-tag scan` and
-`agent-tag watch` reach the same verdicts from the process table of the machine they run on, and
-an osquery pack and Wazuh rules carry them to fleets that run those.
+Sigma (with a Sysmon configuration), CrowdStrike Falcon and Elastic flag known agents that run
+without a tag, launchers that are not your builds, revoked tags and unknown processes that talk to
+model APIs, and inventory the tagged ones. `agent-tag reconcile` then checks those claims
+offline: it reads the process telemetry your EDR exported and tells, per agent process, whether it
+is verifiably yours, another trusted owner's, a claim that does not hold, or untagged; Defender
+rules join those verdicts back onto the EDR's own events and onto its inventory of AI agents.
+Without an EDR, `agent-tag scan` and `agent-tag watch` reach the same verdicts from the process
+table of the machine they run on, and an osquery pack and Wazuh rules carry them to fleets that
+run those.
 
 - Single static Go binary for Linux, Windows and macOS. Depends only on the Go standard library
   and `golang.org/x/sys`.
@@ -31,7 +34,9 @@ an osquery pack and Wazuh rules carry them to fleets that run those.
 
 > **Status: early.** The CLI is tested on all three operating systems in CI. The detection rules
 > and the telemetry readers of `reconcile` are **not tested against live EDR tenants**; see
-> [rules/](rules/) and [docs/reconcile.md](docs/reconcile.md). The agent hook integrations of
+> [rules/](rules/) and [docs/reconcile.md](docs/reconcile.md). CI runs every KQL rule in a Kusto
+> emulator on synthetic Defender tables and the Sigma rules on real Sysmon events of a Windows
+> runner; the Falcon and Elastic content is only checked to parse. The agent hook integrations of
 > `attach` and `integrate` are **not tested against live agents**; see
 > [docs/attach.md](docs/attach.md). The osquery pack and the Wazuh rules run in CI against
 > `osqueryi` and `wazuh-logtest`, but **not on a live osquery fleet or Wazuh deployment**; see
@@ -129,7 +134,7 @@ running anything with `agent-tag verify --exe <program> <tag>`.
 | `attach [--tag <id>] [--agent <kind>] [--fail-closed]` | Run from an agent's session-start hook: find the agent among the processes above, verify the tag against it, record the attachment. Silent on stdout; exit 0 also on failure unless fail-closed (exit 2). |
 | `integrate <agent> --tag <id> [--managed] [--fail-closed] [--os ...] [--bin <path>] [--out <dir>]` | Print or write the hook (or wrapper) configuration for `claude-code`, `codex`, `gemini-cli`, `copilot-cli`, `cursor` or `opencode`, and what that agent can enforce. |
 | `list [--tags] [--json] [--prune]` | Running tagged agents from marker files, each checked against the live process (`running`, `unverified`, `stale`, or `attached` for an agent `attach` tagged), or issued tags with status. `--tags` also lists tags from verified cached registries (column `SOURCE`, JSON `source`: `store` or the registry source). A marker also counts as `running` when its launcher hash is in the verified registry index of the marker's own key. `--prune` removes stale markers. |
-| `list --revoked [--json\|--cdb]` | The revoked tag ids of every revocation list this machine verifies. `--cdb` writes them as a Wazuh CDB list (`<tag id>:revoked`). |
+| `list --revoked [--format text\|json\|cdb\|csv\|falcon\|elastic]` | The revoked tag ids of every revocation list this machine verifies, as a table, JSON, a Wazuh CDB list, a CSV for Defender `externaldata` and SIEM lookups, Falcon Custom IOA regexes or Elastic `_bulk` lines for an indicator index. `--json` and `--cdb` still work. |
 | `scan [--json] [--events <file>] [--me <kid>]... [--launcher <file or sha256:hex>]... [--catalog <file>]` | Verify the agents running on this machine from its process table, with reconcile's verdicts, and list them with the processes they started. See [Scan and watch](#without-an-edr-scan-and-watch). |
 | `watch [--interval 10s] [scan options]` | Scan every interval and append `agent-start`, `agent-change` and `agent-stop` records to the launch log. |
 | `trust [--org] <file.pub>` | Trust another owner's public key, so their tags verify here (not under a machine policy). `--org` trusts the key to sign org trust bundles instead. |
@@ -382,25 +387,40 @@ Full details are in [docs/spec.md](docs/spec.md).
 
 ## Detection rules
 
-[rules/](rules/) has the same three checks for three EDR platforms. All are **untested against
-live tenants**: they follow the documented schemas and the Sigma files pass `sigma check`, but
-nobody has run them on a real Defender or Falcon deployment yet. Treat them as a starting point
-and run them as hunting queries first.
+[rules/](rules/) holds two kinds of rules. **Claim rules** read what a process shows: a tag id on a
+command line, a marker file name, an image name or hash, a DNS name. A tag id is not signed and
+EDR cannot verify signatures, so a match is a claim to investigate, not proof of ownership.
+**Verdict rules** join the lookup table of [`agent-tag reconcile`](#reconcile-verify-what-edr-recorded)
+back onto the EDR's process events, so the alert carries a verified result instead of a claim.
+None of them has run against a live tenant; [docs/detection.md](docs/detection.md) explains how to
+deploy them, and [rules/README.md](rules/README.md) lists every rule with its cadence and how CI
+validates it.
 
-| Check | Microsoft Defender (KQL) | Sigma | CrowdStrike Falcon |
-| --- | --- | --- | --- |
-| Known agent running without an agent-tag launcher | [`kql/untagged-agent.kql`](rules/kql/untagged-agent.kql) | [`sigma/untagged-ai-agent.yml`](rules/sigma/untagged-ai-agent.yml) | [`crowdstrike/untagged-agent.txt`](rules/crowdstrike/untagged-agent.txt) |
-| Launch that claims an owner key that is not yours | [`kql/foreign-tag.kql`](rules/kql/foreign-tag.kql) | [`sigma/foreign-agent-tag.yml`](rules/sigma/foreign-agent-tag.yml) | [`crowdstrike/foreign-tag.txt`](rules/crowdstrike/foreign-tag.txt) |
-| Inventory of tagged launches by tag id and claimed owner | [`kql/inventory.kql`](rules/kql/inventory.kql) | [`sigma/agent-tag-inventory.yml`](rules/sigma/agent-tag-inventory.yml), [`sigma/agent-tag-marker.yml`](rules/sigma/agent-tag-marker.yml) | [`crowdstrike/inventory.txt`](rules/crowdstrike/inventory.txt) |
+| Check | Microsoft Defender (KQL) | Sigma (Sysmon) | CrowdStrike Falcon | Elastic |
+| --- | --- | --- | --- | --- |
+| Agent whose launch claim failed, or that is untagged, by reconcile's verdict | [`kql/verdicts/claim-invalid`, `agent-not-verified`](rules/kql/verdicts/) | - | - | - |
+| Defender's own AI agent inventory with verified owners | [`kql/verdicts/agentsinfo-owners`](rules/kql/verdicts/) | - | - | - |
+| Launcher that is not a build you publish | [`kql/launcher-hash-not-published.kql`](rules/kql/launcher-hash-not-published.kql) (NRT) | [`sigma/agent-tag-launcher-hash-not-published.yml`](rules/sigma/agent-tag-launcher-hash-not-published.yml) | - | - |
+| Revoked tag id | [`kql/revoked-id.kql`](rules/kql/revoked-id.kql) | [`sigma/agent-tag-revoked-tag-id.yml`](rules/sigma/agent-tag-revoked-tag-id.yml) | [Custom IOA](rules/crowdstrike/revoked-tag-ioa.txt) | [indicator match](rules/elastic/revoked-tag.ndjson) |
+| Unknown process talking to a model API (custom agents) | [`kql/verdicts/llm-egress`](rules/kql/verdicts/) | [`sigma/llm-egress-unknown-process.yml`](rules/sigma/llm-egress-unknown-process.yml) | [`crowdstrike/llm-egress.txt`](rules/crowdstrike/llm-egress.txt) | [ES\|QL](rules/elastic/llm-egress.ndjson) |
+| Known agent running without an agent-tag launcher | [`kql/untagged-agent.kql`](rules/kql/untagged-agent.kql) | [`sigma/untagged-ai-agent-windows.yml`](rules/sigma/untagged-ai-agent-windows.yml), [`-linux`](rules/sigma/untagged-ai-agent-linux.yml), [`-macos`](rules/sigma/untagged-ai-agent-macos.yml) | [`crowdstrike/untagged-agent.txt`](rules/crowdstrike/untagged-agent.txt) | - |
+| Launch that claims an owner key that is not yours | [`kql/foreign-tag.kql`](rules/kql/foreign-tag.kql) | [`sigma/foreign-agent-tag.yml`](rules/sigma/foreign-agent-tag.yml) | [`crowdstrike/foreign-tag.txt`](rules/crowdstrike/foreign-tag.txt) | - |
+| Inventory of tagged launches by tag id and claimed owner | [`kql/inventory.kql`](rules/kql/inventory.kql), [`kql/verdicts/inventory-owners`](rules/kql/verdicts/) | [`sigma/agent-tag-inventory.yml`](rules/sigma/agent-tag-inventory.yml), [`sigma/agent-tag-marker.yml`](rules/sigma/agent-tag-marker.yml) | [`crowdstrike/inventory.txt`](rules/crowdstrike/inventory.txt) | - |
 
-The rules read tag ids from command lines and file names. A tag id is not signed: any process
-can put any tag id, including one with your key id, on its command line. A match is a claim to
-investigate, not proof of ownership.
+What CI proves: every KQL file runs in an Azure Data Explorer (Kusto) emulator on synthetic
+Defender tables that hold every attack case of the reconcile scenario, and returns exactly the
+expected rows; on a Windows runner with Sysmon and
+[`rules/sysmon/agent-tag-sysmon.xml`](rules/sysmon/agent-tag-sysmon.xml), the Sigma rules fire for
+the lab's fake launcher, an untagged agent, a refused launch of a revoked tag and a program that
+resolves a model API host, and stay silent for a genuine `run` or `wrap` launch; every Sigma rule passes `sigma
+check` and converts to Kusto, Splunk and ES|QL. The Falcon and Elastic content is only checked to
+parse. Only the two launcher rules can run near real time in Defender: everything that joins the
+verdicts is a scheduled rule, at best hourly.
 
 The untagged-agent rules look for an agent-tag parent, so they still flag an agent that `attach`
 tagged from its hook: they match one process event at a time and do not look at a process's
-children. Use the `reconcile` verdicts (joined on device, process id and start time) to tell
-attached agents apart.
+children. The verdict rules (`kql/verdicts/agent-not-verified`) tell attached agents apart,
+because reconcile judges the attach below the agent.
 
 For fleets without one of those EDRs, [`osquery/agent-tag.conf`](rules/osquery/agent-tag.conf)
 is an osquery pack (catalog agents with their parents and claimed tag, launchers, processes with
@@ -412,8 +432,9 @@ log, including `watch` verdicts and a rule for tag ids in a CDB list of revoked 
 The agent list covers Claude Code, Codex CLI, Gemini CLI, GitHub Copilot CLI, Antigravity CLI
 (`agy`), OpenCode and the Cursor CLI agent (`cursor-agent`). It is the agent catalog,
 [catalog/agents.json](catalog/agents.json), which `reconcile` reads too; see
-[catalog/README.md](catalog/README.md). Each rule marks its list with `EXTEND HERE`, and
-`go test ./rules` fails when a rule file is missing an agent from the catalog. Process names are
+[catalog/README.md](catalog/README.md). The model API hosts, browsers and editors of the
+LLM-egress rules are in the catalog too. Each rule marks its lists with `EXTEND HERE`, and
+`go test ./rules` fails when a rule file is missing an entry of the catalog. Process names are
 best-effort and should be checked on your fleet. The Cursor editor itself (`Cursor.exe`) and the
 Antigravity editor are not in the list: they are editors, not launched agents, and would flag
 every IDE session.
@@ -450,7 +471,8 @@ revocation judged as of the attach. Each row has `launch` (`run`, `wrap` or `att
 
 `--out` writes `reconcile.json` (the full report, [schema](docs/schema/reconcile.schema.json)),
 `lookup.csv` (`device,pid,start,verdict,reason,tag_id,owner,agent,purpose,mine`, for a watchlist
-or lookup join in your SIEM) and `summary.md`. The export queries are
+or lookup join in your SIEM; the Defender verdict rules in [rules/kql/verdicts](rules/kql/verdicts/)
+read it, see [docs/detection.md](docs/detection.md)) and `summary.md`. The export queries are
 [`rules/kql/reconcile-export.kql`](rules/kql/reconcile-export.kql) and
 [`rules/crowdstrike/reconcile-export.txt`](rules/crowdstrike/reconcile-export.txt); the other
 products' export steps, the verdict rules and what each product does not record are in
@@ -502,7 +524,9 @@ State these plainly to anyone who relies on agent-tag:
    afterwards and off the endpoint, and only as far as the exported telemetry goes (a launch the
    EDR did not record, or recorded without an image hash, cannot be verified), or from
    `agent-tag scan` and `watch` on the endpoint, which trust that endpoint (limit 13). They report;
-   they block nothing, and nothing checks claims inside the EDR itself. The launcher checks the
+   they block nothing, and nothing checks claims inside the EDR itself: the verdict rules bring
+   reconcile's results into Defender, as fresh as the last reconcile run and at best hourly, and
+   the near-real-time launcher rules compare hashes, which is a claim check too. The launcher checks the
    signature before it starts the agent, and `agent-tag list` checks that a marker belongs to a
    live agent-tag launcher.
 2. **Code running as you is indistinguishable from you.** Anything that runs under your account
@@ -529,9 +553,14 @@ State these plainly to anyone who relies on agent-tag:
    and Defender caps file events and can lose marker deletions.
 6. **The detection rules, the export queries and reconcile's telemetry readers have not been run
    against a live tenant.** They follow the vendors' documented schemas and are tested with
-   synthetic exports. The osquery pack runs in CI with `osqueryi` on Linux and macOS (not
-   Windows), and the Wazuh rules with `wazuh-logtest` on sample lines; neither has run on a live
-   fleet.
+   synthetic exports. In CI the KQL rules run in a Kusto emulator on synthetic Defender tables,
+   which proves they parse and return the intended rows but not that Defender's portal accepts
+   them as custom detections (or as near real time) or that a live tenant's tables look like the
+   documentation; the Sigma rules run with Chainsaw on Sysmon events of a Windows runner, not in a
+   SIEM; the Falcon and Elastic content is only checked to parse. The osquery pack runs in CI with
+   `osqueryi` on Linux and macOS (not Windows), and the Wazuh rules with `wazuh-logtest` on sample
+   lines; neither has run on a live fleet. The LLM-egress rules are a heuristic, with false
+   positives (desktop chat apps, one-off CLI tools) and misses (gateways, unlisted hosts).
 7. **Revocation and expiry are checked at launch**, on machines that have your current
    revocation list. Registries distribute the list, but only to machines that run `pull`; a
    machine that does not keeps its old data. Only a machine policy with
@@ -572,14 +601,16 @@ State these plainly to anyone who relies on agent-tag:
   account does not: which of your agents it is and what it is for (release-bot versus
   triage-bot under the same account), owners on shared and service accounts, build servers and
   contractor machines, agents Defender's list does not know, and EDRs other than Defender or no
-  EDR at all. It does not feed or change Defender's inventory.
+  EDR at all. It does not feed or change Defender's inventory; the hunting query
+  [`agentsinfo-owners`](rules/kql/verdicts/) joins reconcile's verified owners onto it by device,
+  account and agent.
 - **Microsoft Entra Agent ID** (generally available since 2026-06-02) gives agents identities in
   your tenant. It is the right tool when agents authenticate to Microsoft resources. It is
   Microsoft specific, needs a tenant, and does not label a process you start from a terminal on
   a laptop.
 - **agent-tag** sits next to both: a signed label you attach at launch, independent of the agent
-  product and of the EDR vendor, with rules for Defender, Sigma and Falcon that query raw
-  telemetry you already have, and `reconcile` to verify exports of it.
+  product and of the EDR vendor, with rules for Defender, Sigma, Falcon and Elastic that query
+  raw telemetry you already have, and `reconcile` to verify exports of it.
 
 Check Microsoft's current documentation for the exact supported agents and platforms; these
 change.
@@ -617,10 +648,21 @@ scripts/check.sh      # gofmt, go vet and all tests; CI runs the same on Linux, 
   from a second home through `--registry`, with a forged launcher, an untagged agent and a later
   revocation. Scan coverage: four stub agents at once (genuine, fake launcher, stolen tag with the
   wrong binary, untagged), `watch` records across a registry pull and restarts, and the osquery
-  pack run with `osqueryi` where it is installed.
-- `rules/`: `go test ./rules` checks every rule against the catalog and the Wazuh samples against
-  the launch log format; `scripts/validate-wazuh.sh` runs the Wazuh rules in a `wazuh-manager`
-  container (CI, Linux).
+  pack run with `osqueryi` where it is installed. Revoked-id coverage: every
+  `list --revoked --format` output from a real revocation.
+- `rules/`: `go test ./rules` checks every rule against the catalog, the Wazuh samples against
+  the launch log format, the JSON content, and that the two variants of each verdict rule differ
+  only in their source. In CI (Linux):
+  - `scripts/validate-kql.sh` runs every KQL rule in the Azure Data Explorer (Kusto) emulator on
+    the synthetic Defender tables of `rules/kql/testdata` and compares the full result with
+    `rules/kql/testdata/expected` (`-update-kql` rewrites them; review the diff);
+  - `scripts/validate-sigma.sh` runs `sigma check` and converts every Sigma rule to Kusto, Splunk
+    and ES|QL with pinned pySigma backends;
+  - `scripts/validate-wazuh.sh` runs the Wazuh rules in a `wazuh-manager` container.
+
+  On Windows, `e2e/sysmon_test.go` runs the scan scenarios under Sysmon with
+  `rules/sysmon/agent-tag-sysmon.xml` and hunts through the exported log with Chainsaw and the
+  Sigma rules (`AGENT_TAG_SYSMON=1`; CI installs Sysmon and Chainsaw).
 - CI also cross-builds static binaries for Linux, macOS and Windows on amd64 and arm64.
 
 ## License

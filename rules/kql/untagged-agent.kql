@@ -4,21 +4,28 @@
 // frequency; schedule it to run every hour or less often.
 //
 // STATUS: written against the documented advanced hunting schema, NOT tested
-// against a live tenant. Run it as a hunting query first and check the results.
+// against a live tenant; validated in the Kusto emulator (CI, scripts/validate-kql.sh)
+// against synthetic fixtures. Run it as a hunting query first and check the results.
 // Defender caps and samples file events, so a missing marker event can make a
 // shim launch (case b below) look untagged.
 //
 // What it does: finds process creations of known agents (or of an interpreter
 // whose command line names an agent package) that were NOT started
-//   (a) directly by `agent-tag run`, or
-//   (b) as a child or grandchild of an `agent-tag run` launcher that wrote its
+//   (a) directly by `agent-tag run` or `agent-tag wrap`, or
+//   (b) as a child or grandchild of such a launcher that wrote its
 //       marker file (<tag id>.<launcher pid>.json in an agent-tag/active folder).
 // Case (b) covers launch chains such as agent-tag -> claude.cmd -> node.
+//
+// Windows paths: a package marker such as "@anthropic-ai/claude-code" is written with a
+// slash, but a Windows command line has a backslash ("...\@anthropic-ai\claude-code\cli.js").
+// A Kusto "has" is a literal match, so the rule matches the markers against a copy of the
+// command line with every backslash turned into a slash (CmdNorm).
 //
 // What it cannot do: EDR cannot verify the Ed25519 signature. A launcher is
 // present only because `agent-tag run` verified the tag before it started the
 // agent. Anyone able to run a binary named agent-tag can imitate that, so treat
-// this as an inventory/attribution signal, not as authentication.
+// this as an inventory/attribution signal, not as authentication. The reconciler's
+// verdicts (rules/kql/verdicts/) are the stronger signal.
 //
 // Custom detection rules need Timestamp, DeviceId and ReportId in the output.
 let lookback = 1d;
@@ -33,8 +40,14 @@ let AgentCmdMarkers = dynamic([
     "@anthropic-ai/claude-code", "@openai/codex", "@google/gemini-cli",
     "@github/copilot", "opencode-ai", "@opencode/cli", "cursor-agent"
 ]);
-let Interpreters = dynamic(["node", "node.exe", "bun", "bun.exe", "python", "python.exe", "python3"]);
+// EXTEND HERE: interpreters that run an agent package
+let Interpreters = dynamic(["node", "node.exe", "bun", "bun.exe", "python", "python.exe", "python3",
+    "python3.exe", "deno", "deno.exe"]);
 let Launchers = dynamic(["agent-tag", "agent-tag.exe"]);
+// a launch claim on a command line, as the reconciler reads it: "run" or "wrap" (both start the
+// agent as their child), then --tag or -tag (not the v1 rules' has " run ", which matches any
+// space-delimited run, launch or not); attach runs below the agent, so it is no parent here
+let ClaimShape = @"(^|\s)(run|wrap)\s(.*\s)?-{1,2}tag(\s|=)";
 let Markers = DeviceFileEvents
     | where Timestamp > ago(lookback + 1h)
     | where ActionType == "FileCreated"
@@ -45,12 +58,13 @@ let Markers = DeviceFileEvents
 DeviceProcessEvents
 | where Timestamp > ago(lookback)
 | where ActionType == "ProcessCreated"
+| extend CmdNorm = replace_string(ProcessCommandLine, "\\", "/")
 | where FileName in~ (KnownAgents)
-    or (FileName in~ (Interpreters) and ProcessCommandLine has_any (AgentCmdMarkers))
+    or (FileName in~ (Interpreters) and CmdNorm has_any (AgentCmdMarkers))
 // sub-processes of an agent are judged through the agent that started them
 | where InitiatingProcessFileName !in~ (KnownAgents)
-// (a) started directly by `agent-tag run`
-| where not(InitiatingProcessFileName in~ (Launchers) and InitiatingProcessCommandLine has " run ")
+// (a) started directly by `agent-tag run` or `agent-tag wrap`
+| where not(InitiatingProcessFileName in~ (Launchers) and InitiatingProcessCommandLine matches regex ClaimShape)
 // (b) parent or grandparent is an agent-tag launcher that wrote a marker
 | join kind=leftanti Markers on DeviceId,
     $left.InitiatingProcessId == $right.LauncherPid,
@@ -61,4 +75,4 @@ DeviceProcessEvents
 | project Timestamp, DeviceId, DeviceName, ReportId, AccountName, FileName, FolderPath,
     ProcessCommandLine, InitiatingProcessFileName, InitiatingProcessCommandLine,
     InitiatingProcessParentFileName
-| order by Timestamp desc
+| order by Timestamp desc, DeviceName asc, ReportId asc

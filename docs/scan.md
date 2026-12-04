@@ -254,6 +254,20 @@ verifies (yours, the pulled registries', the machine policy's); `--cdb` writes o
 `<tag id>:revoked` line each. Regenerate it after each pull, for example from the same scheduled
 job.
 
+The same list feeds the revoked-id content for other products, through `--format`:
+
+| `--format` | Output | Used by |
+| --- | --- | --- |
+| `text` (default) | A table | People |
+| `json` (or `--json`) | JSON | Scripts |
+| `cdb` (or `--cdb`) | `<tag id>:revoked` lines | The Wazuh CDB rule above |
+| `csv` | `tag_id,kid,revoked_at,reason` | The Defender `externaldata` rule and any SIEM lookup ([docs/detection.md](detection.md#revoked-tag-ids)) |
+| `falcon` | One command-line regex per line, at most `--max-pattern` characters (default 2000) | A Falcon Custom IOA rule per line ([rules/crowdstrike/revoked-tag-ioa.txt](../rules/crowdstrike/revoked-tag-ioa.txt)) |
+| `elastic` | `_bulk` request lines for the `agent-tag-revoked` indicator index | The Elastic indicator match rule ([rules/elastic/install.txt](../rules/elastic/install.txt)) |
+
+With no revoked ids, `csv` prints only its header and `falcon` and `elastic` print nothing (an
+empty alternation would match every command line).
+
 ## Validation
 
 What CI checks:

@@ -432,8 +432,11 @@ process id and creation time:
 - an Elastic lookup index;
 - a Wazuh CDB list.
 
-The detection content that consumes it (v8) and the connectors that push it (v9) are on the
-[roadmap](roadmap.md).
+The Defender rules that consume it are in [rules/kql/verdicts](../rules/kql/verdicts/), in an
+`externaldata` and a watchlist variant each; an Elastic ES|QL rule joins it as a lookup index, and
+the Falcon LLM-egress query can match it as a lookup file. [detection.md](detection.md) explains
+how to publish it. Version 8 leaves the upload to you; the connectors that pull the telemetry and
+push the lookup (v9) are on the [roadmap](roadmap.md).
 
 **`summary.md`** (the default on stdout) is for people. It lists:
 

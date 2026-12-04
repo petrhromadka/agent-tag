@@ -1,0 +1,7 @@
+TagId:string,TagFormat:string,Owner:string,OwnerKeyId:string,Launches:long,FirstSeen:datetime,LastSeen:datetime,Devices:dynamic,Accounts:dynamic
+agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001,v2,Platform team,56475aa75463,10,2026-11-25T09:00:00.035Z,2026-12-01T11:40:00.5Z,"[""build-1.example.com"",""build-2.example.com""]","[""builder"",""intruder""]"
+agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000009,v2,Platform team,56475aa75463,1,2026-12-01T11:20:00.035Z,2026-12-01T11:20:00.035Z,"[""build-1.example.com""]","[""builder""]"
+agt_ffeeddccbbaa_00aa11bb22cc,v1,UNKNOWN KEY,ffeeddccbbaa,2,2026-12-01T11:10:00.035Z,2026-12-01T11:10:00.5Z,"[""build-1.example.com""]","[""builder""]"
+agt2_03396219237f75a64f12aeb7f39723ab_0000000000000003,v2,Data team,03396219237f,2,2026-12-01T10:10:00.035Z,2026-12-01T10:10:00.5Z,"[""build-1.example.com""]","[""builder""]"
+agt2_56475aa75463474c0285df5dbf2bcab7_deadbeefdeadbeef,v2,Platform team,56475aa75463,1,2026-12-01T10:07:00.035Z,2026-12-01T10:07:00.035Z,"[""build-1.example.com""]","[""builder""]"
+agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000002,v2,Platform team,56475aa75463,3,2026-11-10T09:00:00.035Z,2026-12-01T10:06:00.5Z,"[""build-1.example.com""]","[""builder""]"
