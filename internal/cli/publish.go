@@ -1,0 +1,315 @@
+package cli
+
+import (
+	"crypto/ed25519"
+	"errors"
+	"fmt"
+	"os"
+	"strings"
+	"time"
+
+	"github.com/petrhromadka/agent-tag/internal/proc"
+	"github.com/petrhromadka/agent-tag/internal/registry"
+	"github.com/petrhromadka/agent-tag/internal/store"
+	"github.com/petrhromadka/agent-tag/internal/tag"
+)
+
+// validity computes the iat, exp and next_update of a document signed now
+// from the --ttl and --next-update flags.
+func validity(now time.Time, ttl, next string) (tag.Validity, error) {
+	life, err := parseTTL(ttl)
+	if err != nil {
+		return tag.Validity{}, fmt.Errorf("--ttl: %v", err)
+	}
+	nu, err := parseTTL(next)
+	if err != nil {
+		return tag.Validity{}, fmt.Errorf("--next-update: %v", err)
+	}
+	if nu > life {
+		return tag.Validity{}, errors.New("--next-update must not be later than --ttl")
+	}
+	return tag.Validity{IssuedAt: now.Unix(), ExpiresAt: now.Add(life).Unix(), NextUpdate: now.Add(nu).Unix()}, nil
+}
+
+func (a *App) publish(args []string) int {
+	fs, home := a.flags("publish")
+	to := fs.String("to", "", "directory to write the registry to, e.g. a directory a web server serves or a git checkout (required)")
+	keyRef := fs.String("key", "", "owner key id, fingerprint or key file (default: the only key in the store)")
+	ttl := fs.String("ttl", "7d", "how long the index is valid; pull refuses it afterwards, so publish again before then")
+	next := fs.String("next-update", "24h", "when you will publish the next index (at most --ttl)")
+	var launchers multi
+	fs.Var(&launchers, "launcher", "an agent-tag build you vouch for as the launcher of your tags: a file or sha256:<hex> (repeatable; not carried over from earlier publications)")
+	pos, code, ok := parse(fs, args)
+	if !ok {
+		return code
+	}
+	if len(pos) != 0 || *to == "" {
+		a.errorf("publish needs --to <dir>")
+		return exitUsage
+	}
+	now := time.Now()
+	val, err := validity(now, *ttl, *next)
+	if err != nil {
+		a.errorf("%v", err)
+		return exitUsage
+	}
+	var hashes []string
+	for _, l := range launchers {
+		h, err := launcherHash(l)
+		if err != nil {
+			a.errorf("--launcher %s: %v", l, err)
+			return exitUsage
+		}
+		hashes = append(hashes, h)
+	}
+	s, ok := a.open(*home)
+	if !ok {
+		return exitInvalid
+	}
+	priv, err := s.LoadPrivate(*keyRef)
+	if err != nil {
+		a.errorf("%v", err)
+		return exitInvalid
+	}
+	pub := priv.Public().(ed25519.PublicKey)
+	short, fp := tag.KeyID(pub), tag.Fingerprint(pub)
+	ex, err := registry.ReadExisting(*to, pub)
+	if err != nil {
+		a.errorf("%v", err)
+		return exitInvalid
+	}
+	m, err := a.material(s, priv, ex, *to)
+	if err != nil {
+		a.errorf("%v", err)
+		return exitInvalid
+	}
+	m.LauncherHashes, m.Validity = hashes, val
+	var floor int64
+	if ex != nil {
+		floor = ex.Index.Seq
+	}
+	if m.Validity.Seq, err = nextSeq(s, registry.KindIndex, fp, floor); err != nil {
+		a.errorf("%v", err)
+		return exitInvalid
+	}
+	x, _, err := registry.Publish(*to, *m)
+	if err != nil {
+		a.errorf("%v", err)
+		return exitInvalid
+	}
+	if err := s.SetPublishedSeq(registry.KindIndex, fp, x.Seq); err != nil {
+		a.errorf("%v", err)
+		return exitInvalid
+	}
+
+	valid, revoked := 0, tag.Revocations{}
+	if m.Revocations != "" {
+		if l, err := tag.ParseRevocationList(m.Revocations, tag.TrustSet{short: pub}); err == nil {
+			revoked = append(revoked, l)
+		}
+	}
+	for _, t := range m.Tags {
+		if now.Unix() >= t.ExpiresAt || revoked.IsRevoked(t.ID) {
+			continue
+		}
+		valid++
+		if len(t.Users) == 0 && len(t.Exe) == 0 {
+			a.errorf("note: %s has no user or executable binding: anyone who can read this registry can launch any program under it on machines that trust key %s", t.ID, short)
+		}
+	}
+	fmt.Fprintf(a.Stdout, "published the registry of key %s to %s\n", short, *to)
+	fmt.Fprintf(a.Stdout, "  index:        seq %d, expires %s, next update %s\n", x.Seq, stampOf(x.ExpiresAt), stampOf(x.NextUpdate))
+	fmt.Fprintf(a.Stdout, "  tags:         %d (%d valid)\n", len(m.Tags), valid)
+	if len(revoked) > 0 {
+		fmt.Fprintf(a.Stdout, "  revocations:  list seq %d, %d revoked\n", revoked[0].Seq, len(revoked[0].Revoked))
+	} else {
+		fmt.Fprintf(a.Stdout, "  revocations:  none\n")
+	}
+	if len(hashes) > 0 {
+		fmt.Fprintf(a.Stdout, "  launchers:    %d\n", len(hashes))
+	}
+	return exitOK
+}
+
+// material gathers what publish writes for the owner key: every tag of the
+// key in the store (expired and revoked ones too, so verifiers can explain
+// them) and its current revocation list. What the registry in dir already
+// holds (ex) is kept: its tags stay published, and a newer revocation list
+// there is taken into the store, so publishing from another machine or a
+// fresh store never drops a tag or un-revokes one.
+func (a *App) material(s *store.Store, priv ed25519.PrivateKey, ex *registry.Existing, dir string) (*registry.Material, error) {
+	pub := priv.Public().(ed25519.PublicKey)
+	short, fp := tag.KeyID(pub), tag.Fingerprint(pub)
+	all, err := s.Tags()
+	if err != nil {
+		return nil, err
+	}
+	m := &registry.Material{Key: priv}
+	have := map[string]bool{}
+	for _, t := range all {
+		if t.KID != fp && t.KID != short {
+			continue
+		}
+		if !t.VerifySignature(pub) {
+			return nil, fmt.Errorf("the stored tag %s does not verify with key %s", t.ID, short)
+		}
+		m.Tags = append(m.Tags, t)
+		have[t.ID] = true
+	}
+	// LoadRevocationList verifies the stored list and refuses a rolled-back
+	// one, so only the current list is published.
+	list, err := s.LoadRevocationList(short, tag.TrustSet{short: pub})
+	if err != nil {
+		return nil, err
+	}
+	if m.Revocations, err = s.RevocationToken(short); err != nil {
+		return nil, err
+	}
+	if ex == nil {
+		return m, nil
+	}
+	for _, t := range ex.Tags {
+		if !have[t.ID] {
+			m.Tags = append(m.Tags, t)
+		}
+	}
+	for _, p := range ex.Skipped {
+		a.errorf("note: %s in %s does not match the index or does not verify; it is left out", p, dir)
+	}
+	if ex.RevSeq > list.Seq {
+		if err := s.SaveRevocationList(short, ex.Revocations); err != nil {
+			return nil, err
+		}
+		if err := s.NoteRevocationSeq(short, ex.RevSeq); err != nil {
+			return nil, err
+		}
+		m.Revocations = ex.Revocations
+		a.errorf("note: the registry in %s has revocation list seq %d, newer than this store's; it is now this store's list too", dir, ex.RevSeq)
+	}
+	return m, nil
+}
+
+// launcherHash turns a --launcher value into a SHA-256: sha256:<hex> as
+// given, otherwise the hash of the file.
+func launcherHash(v string) (string, error) {
+	if h, ok := strings.CutPrefix(v, "sha256:"); ok {
+		h = strings.ToLower(h)
+		if len(h) != 64 || strings.Trim(h, "0123456789abcdef") != "" {
+			return "", errors.New("not a SHA-256 (64 hex characters)")
+		}
+		return h, nil
+	}
+	return proc.FileSHA256(v)
+}
+
+// nextSeq returns the seq of the next document of a kind signed by the key
+// fp: one more than both the highest seq this store published and the seq of
+// the document already at the destination (floor), so a publication from a
+// fresh store never goes backwards.
+func nextSeq(s *store.Store, kind, fp string, floor int64) (int64, error) {
+	seq, err := s.PublishedSeq(kind, fp)
+	if err != nil {
+		return 0, err
+	}
+	return max(seq, floor) + 1, nil
+}
+
+func stampOf(unix int64) string { return time.Unix(unix, 0).UTC().Format(time.RFC3339) }
+
+// bundleSeq returns the seq of the bundle already at path, signed by pub, or
+// 0 when there is none.
+func bundleSeq(path string, pub ed25519.PublicKey) (int64, error) {
+	if path == "" {
+		return 0, nil
+	}
+	data, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	b, err := tag.ParseBundle(string(data), tag.TrustSet{tag.KeyID(pub): pub})
+	if err != nil {
+		return 0, fmt.Errorf("%s: %w (move it away to start over)", path, err)
+	}
+	return b.Seq, nil
+}
+
+func (a *App) bundle(args []string) int {
+	fs, home := a.flags("bundle")
+	keyRef := fs.String("key", "", "org key id, fingerprint or key file that signs the bundle (default: the only key in the store)")
+	name := fs.String("name", "", "organisation name shown to verifiers")
+	ttl := fs.String("ttl", "30d", "how long the bundle is valid; afterwards its owner keys are no longer trusted")
+	next := fs.String("next-update", "7d", "when you will sign the next bundle (at most --ttl)")
+	out := fs.String("out", "", "also write the bundle to this file (for example bundle.jws next to your registries)")
+	var owners, registries multi
+	fs.Var(&owners, "owner", "public key file of an owner whose tags machines should trust (repeatable)")
+	fs.Var(&registries, "registry", "registry to pull: a URL, a path, or a path relative to where the bundle is served (repeatable)")
+	pos, code, ok := parse(fs, args)
+	if !ok {
+		return code
+	}
+	if len(pos) != 0 {
+		a.errorf("bundle takes no arguments; give owner keys with --owner")
+		return exitUsage
+	}
+	now := time.Now()
+	val, err := validity(now, *ttl, *next)
+	if err != nil {
+		a.errorf("%v", err)
+		return exitUsage
+	}
+	var keys []ed25519.PublicKey
+	for _, f := range owners {
+		data, err := os.ReadFile(f)
+		if err == nil {
+			var pub ed25519.PublicKey
+			if pub, err = tag.ParsePublicKey(string(data)); err == nil {
+				keys = append(keys, pub)
+			}
+		}
+		if err != nil {
+			a.errorf("--owner %s: %v", f, err)
+			return exitUsage
+		}
+	}
+	s, ok := a.open(*home)
+	if !ok {
+		return exitInvalid
+	}
+	priv, err := s.LoadPrivate(*keyRef)
+	if err != nil {
+		a.errorf("%v", err)
+		return exitInvalid
+	}
+	pub := priv.Public().(ed25519.PublicKey)
+	fp := tag.Fingerprint(pub)
+	floor, err := bundleSeq(*out, pub)
+	if err == nil {
+		val.Seq, err = nextSeq(s, registry.KindBundle, fp, floor)
+	}
+	if err != nil {
+		a.errorf("%v", err)
+		return exitInvalid
+	}
+	token, err := tag.SignBundle(priv, tag.Bundle{Validity: val, Name: *name, Registries: registries}, keys)
+	if err != nil {
+		a.errorf("%v", err)
+		return exitUsage
+	}
+	if *out != "" {
+		if err := os.WriteFile(*out, []byte(token+"\n"), 0o644); err != nil {
+			a.errorf("%v", err)
+			return exitInvalid
+		}
+	}
+	if err := s.SetPublishedSeq(registry.KindBundle, fp, val.Seq); err != nil {
+		a.errorf("%v", err)
+		return exitInvalid
+	}
+	fmt.Fprintf(a.Stderr, "signed the trust bundle of org key %s: seq %d, %d owner keys, %d registries, expires %s\n",
+		tag.KeyID(pub), val.Seq, len(keys), len(registries), stampOf(val.ExpiresAt))
+	fmt.Fprintln(a.Stdout, token)
+	return exitOK
+}

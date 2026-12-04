@@ -19,6 +19,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/petrhromadka/agent-tag/internal/tag"
 )
@@ -48,6 +49,9 @@ type Policy struct {
 	// LauncherHashes are SHA-256 hashes of agent-tag binaries accepted as
 	// genuine launchers besides the running one.
 	LauncherHashes []string
+	// Registries are the registry and trust bundle sources that
+	// 'agent-tag pull' fetches when it is given none.
+	Registries []string
 }
 
 // RevocationRequirement is the require_revocations rule.
@@ -63,6 +67,7 @@ type file struct {
 		MaxAge string `json:"max_age"`
 	} `json:"require_revocations,omitempty"`
 	LauncherHashes []string `json:"launcher_hashes,omitempty"`
+	Registries     []string `json:"registries,omitempty"`
 }
 
 // Dir returns the policy directory of this machine:
@@ -127,13 +132,53 @@ func Load() (*Policy, error) {
 		}
 		p.LauncherHashes = append(p.LauncherHashes, h)
 	}
+	if len(f.Registries) > maxRegistries {
+		return nil, fmt.Errorf("machine policy %s: more than %d registries", path, maxRegistries)
+	}
+	for _, r := range f.Registries {
+		if !absoluteSource(r) {
+			return nil, fmt.Errorf("machine policy %s: registries entry %q must be an http(s) URL or an absolute path", path, r)
+		}
+		p.Registries = append(p.Registries, r)
+	}
 	return p, nil
 }
 
-// Trust loads the machine trust bundle, the public keys in trusted/.
-func (p *Policy) Trust() (tag.TrustSet, error) {
+const maxRegistries = 256
+
+// absoluteSource reports whether a registries entry is an http or https URL
+// or an absolute path, without control characters.
+func absoluteSource(s string) bool {
+	if s == "" || len(s) > 2048 || strings.IndexFunc(s, unicode.IsControl) >= 0 {
+		return false
+	}
+	l := strings.ToLower(s)
+	return strings.HasPrefix(l, "https://") || strings.HasPrefix(l, "http://") || filepath.IsAbs(s)
+}
+
+// Trust loads the machine's trusted owner keys, the public keys in trusted/.
+func (p *Policy) Trust() (tag.TrustSet, error) { return p.keys("trusted") }
+
+// OrgTrust loads the org keys whose trust bundles this machine accepts, the
+// public keys in org/.
+func (p *Policy) OrgTrust() (tag.TrustSet, error) { return p.keys("org") }
+
+// CacheDir is the machine's cache of pulled registries, written by
+// 'agent-tag pull --machine'.
+func (p *Policy) CacheDir() string { return filepath.Join(p.Dir, "registries") }
+
+// Check fails unless path is administrator-owned and writable by nobody
+// else, as every file the policy uses must be.
+func (p *Policy) Check(path string) error {
+	if err := secure(path); err != nil {
+		return fmt.Errorf("machine policy: %w", err)
+	}
+	return nil
+}
+
+func (p *Policy) keys(sub string) (tag.TrustSet, error) {
 	set := tag.TrustSet{}
-	files, err := p.files("trusted", ".pub")
+	files, err := p.files(sub, ".pub")
 	if err != nil {
 		return nil, err
 	}

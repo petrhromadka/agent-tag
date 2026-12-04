@@ -13,6 +13,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/petrhromadka/agent-tag/internal/safefile"
 	"github.com/petrhromadka/agent-tag/internal/tag"
 )
 
@@ -24,10 +25,16 @@ const EnvHome = "AGENT_TAG_HOME"
 //	keys/<kid>.key  owner private keys (mode 0600)
 //	keys/<kid>.pub  owner public keys
 //	trusted/*.pub   public keys this machine accepts tags from
+//	org/*.pub       org keys this user accepts trust bundles from
 //	tags/<id>.tag   tags issued or imported on this machine
 //	revocations/<kid>.rl  signed revocation lists
+//	registries/     pulled registries and trust bundles (package registry)
 //	state/revocation-seq.json  highest revocation list seq seen per key
+//	state/published-seq.json   highest index and bundle seq published per key
 type Store struct{ Root string }
+
+// ErrTagNotFound reports a tag id that is not in the store.
+var ErrTagNotFound = errors.New("tag not found")
 
 // DefaultRoot returns $AGENT_TAG_HOME or the per-OS user config directory.
 func DefaultRoot() (string, error) {
@@ -55,23 +62,14 @@ func Open(root string) (*Store, error) {
 func (s *Store) dir(name string) string { return filepath.Join(s.Root, name) }
 
 func writeFile(path string, data []byte, mode os.FileMode) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return err
-	}
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".tmp-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(tmp.Name())
-	_ = tmp.Chmod(mode) // best effort: not supported on Windows
-	if _, err := tmp.Write(data); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmp.Name(), path)
+	return safefile.Write(path, data, mode)
+}
+
+// files lists the files with a suffix in a store subdirectory. It reads the
+// directory rather than globbing, so a store path with glob characters (for
+// example "home[1]") cannot silently hide keys or revocation lists.
+func (s *Store) files(sub, suffix string) ([]string, error) {
+	return safefile.List(s.dir(sub), "", suffix)
 }
 
 // SaveKeyPair writes a new key pair and trusts its public key locally.
@@ -97,7 +95,10 @@ func (s *Store) LoadPrivate(ref string) (ed25519.PrivateKey, error) {
 	path := ref
 	switch {
 	case ref == "":
-		matches, _ := filepath.Glob(filepath.Join(s.dir("keys"), "*.key"))
+		matches, err := s.files("keys", ".key")
+		if err != nil {
+			return nil, err
+		}
 		if len(matches) == 0 {
 			return nil, errors.New("no owner key found; run 'agent-tag keygen' first")
 		}
@@ -138,11 +139,30 @@ func isKeyID(s string) bool {
 // Trust loads every trusted public key plus any extra key files. When only
 // is non-empty the stored keys are ignored and just those files are trusted.
 func (s *Store) Trust(only ...string) (tag.TrustSet, error) {
-	set := tag.TrustSet{}
 	files := only
 	if len(only) == 0 {
-		files, _ = filepath.Glob(filepath.Join(s.dir("trusted"), "*.pub"))
+		var err error
+		if files, err = s.files("trusted", ".pub"); err != nil {
+			return nil, err
+		}
 	}
+	return loadKeys(files)
+}
+
+// OrgTrust loads the org keys whose trust bundles this user accepts.
+func (s *Store) OrgTrust() (tag.TrustSet, error) {
+	files, err := s.files("org", ".pub")
+	if err != nil {
+		return nil, err
+	}
+	return loadKeys(files)
+}
+
+// RegistryDir is the user's cache of pulled registries and trust bundles.
+func (s *Store) RegistryDir() string { return s.dir("registries") }
+
+func loadKeys(files []string) (tag.TrustSet, error) {
+	set := tag.TrustSet{}
 	for _, f := range files {
 		data, err := os.ReadFile(f)
 		if err != nil {
@@ -159,18 +179,22 @@ func (s *Store) Trust(only ...string) (tag.TrustSet, error) {
 	return set, nil
 }
 
-// AddTrusted copies the public key in file into the trusted directory.
-func (s *Store) AddTrusted(file string) (string, error) {
+// AddTrusted copies the public key in file into the trusted directory, or
+// with org into the directory of org keys that may sign trust bundles.
+func (s *Store) AddTrusted(file string, org bool) (ed25519.PublicKey, error) {
 	data, err := os.ReadFile(file)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	pub, err := tag.ParsePublicKey(string(data))
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	kid := tag.KeyID(pub)
-	return kid, writeFile(filepath.Join(s.dir("trusted"), kid+".pub"), []byte(tag.EncodePublicKey(pub)), 0o644)
+	dir := s.dir("trusted")
+	if org {
+		dir = s.dir("org")
+	}
+	return pub, writeFile(filepath.Join(dir, tag.KeyID(pub)+".pub"), []byte(tag.EncodePublicKey(pub)), 0o644)
 }
 
 // SaveTag stores a serialized tag under its id, readable only by its owner:
@@ -182,7 +206,10 @@ func (s *Store) SaveTag(t *tag.Tag) error {
 
 // Tags returns every parseable tag in the store, ordered by issue time.
 func (s *Store) Tags() ([]*tag.Tag, error) {
-	files, _ := filepath.Glob(filepath.Join(s.dir("tags"), "*.tag"))
+	files, err := s.files("tags", ".tag")
+	if err != nil {
+		return nil, err
+	}
 	var out []*tag.Tag
 	for _, f := range files {
 		data, err := os.ReadFile(f)
@@ -211,7 +238,7 @@ func (s *Store) Resolve(ref string, stdin io.Reader) (string, error) {
 	case tag.IsID(ref):
 		data, err := os.ReadFile(filepath.Join(s.dir("tags"), ref+".tag"))
 		if err != nil {
-			return "", fmt.Errorf("tag %s not found in %s", ref, s.dir("tags"))
+			return "", fmt.Errorf("%w: %s is not in %s", ErrTagNotFound, ref, s.dir("tags"))
 		}
 		return strings.TrimSpace(string(data)), nil
 	default:
@@ -261,31 +288,53 @@ func (s *Store) SaveRevocationList(kid, token string) error {
 	return writeFile(s.revocationPath(kid), []byte(token+"\n"), 0o644)
 }
 
-// Revocations loads and verifies every stored list plus extra list files. A
-// list that fails verification is an error: revocation checks fail closed. A
-// list from a key that is not in trust is skipped: it can only revoke tags of
-// that key, which are refused anyway.
+// RevocationToken returns the stored serialized list for kid, or "" when the
+// key has none.
+func (s *Store) RevocationToken(kid string) (string, error) {
+	data, err := os.ReadFile(s.revocationPath(kid))
+	if errors.Is(err, os.ErrNotExist) {
+		return "", nil
+	}
+	return strings.TrimSpace(string(data)), err
+}
+
+// RevocationSource is a serialized revocation list that does not come from a
+// file, such as one carried by a pulled registry, named for error messages.
+type RevocationSource struct{ Name, Token string }
+
+// Revocations loads and verifies every stored list plus extra list files and
+// lists from other sources. A list that fails verification is an error:
+// revocation checks fail closed. A list from a key that is not in trust is
+// skipped: it can only revoke tags of that key, which are refused anyway.
 //
 // Per owner key only the list with the highest seq is used, and the highest
 // seq ever used is remembered in the store. When every list available for a
 // key is older than that, or none is left for a trusted key, Revocations
 // fails with ErrRevocationRollback, so an old list cannot be swapped in, nor
 // the list deleted, to un-revoke a tag.
-func (s *Store) Revocations(trust tag.TrustSet, extra ...string) (tag.Revocations, error) {
-	files, _ := filepath.Glob(filepath.Join(s.dir("revocations"), "*.rl"))
+func (s *Store) Revocations(trust tag.TrustSet, extra []string, more ...RevocationSource) (tag.Revocations, error) {
+	files, err := s.files("revocations", ".rl")
+	if err != nil {
+		return nil, err
+	}
 	files = append(files, extra...)
-	newest := map[string]*tag.RevocationList{}
+	sources := make([]RevocationSource, 0, len(files)+len(more))
 	for _, f := range files {
 		data, err := os.ReadFile(f)
 		if err != nil {
 			return nil, fmt.Errorf("read revocation list: %w", err)
 		}
-		l, err := tag.ParseRevocationList(string(data), trust)
+		sources = append(sources, RevocationSource{Name: f, Token: string(data)})
+	}
+	sources = append(sources, more...)
+	newest := map[string]*tag.RevocationList{}
+	for _, src := range sources {
+		l, err := tag.ParseRevocationList(src.Token, trust)
 		if tag.IsUntrusted(err) {
 			continue
 		}
 		if err != nil {
-			return nil, fmt.Errorf("%s: %w", f, err)
+			return nil, fmt.Errorf("%s: %w", src.Name, err)
 		}
 		kid := tag.ShortKeyID(l.KID)
 		if cur, ok := newest[kid]; !ok || l.Seq > cur.Seq {
@@ -332,20 +381,7 @@ var ErrRevocationRollback = fmt.Errorf("%w: rollback", tag.ErrRevocationBad)
 func (s *Store) seenPath() string { return filepath.Join(s.dir("state"), "revocation-seq.json") }
 
 // seenSeqs returns the highest revocation list seq seen per key id.
-func (s *Store) seenSeqs() (map[string]int64, error) {
-	seen := map[string]int64{}
-	data, err := os.ReadFile(s.seenPath())
-	if errors.Is(err, os.ErrNotExist) {
-		return seen, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	if err := json.Unmarshal(data, &seen); err != nil {
-		return nil, fmt.Errorf("%s: %w", s.seenPath(), err)
-	}
-	return seen, nil
-}
+func (s *Store) seenSeqs() (map[string]int64, error) { return readSeqs(s.seenPath()) }
 
 func (s *Store) saveSeenSeqs(seen map[string]int64) error {
 	data, err := json.Marshal(seen)
@@ -353,6 +389,48 @@ func (s *Store) saveSeenSeqs(seen map[string]int64) error {
 		return err
 	}
 	return writeFile(s.seenPath(), append(data, '\n'), 0o600)
+}
+
+// RevocationSeqs returns the highest revocation list seq seen per short key
+// id.
+func (s *Store) RevocationSeqs() (map[string]int64, error) { return s.seenSeqs() }
+
+func (s *Store) publishedPath() string { return filepath.Join(s.dir("state"), "published-seq.json") }
+
+// PublishedSeq returns the highest seq this store has published for a kind of
+// document ("index" or "bundle") signed by the key with fingerprint fp.
+func (s *Store) PublishedSeq(kind, fp string) (int64, error) {
+	seqs, err := readSeqs(s.publishedPath())
+	return seqs[kind+":"+fp], err
+}
+
+// SetPublishedSeq records a published seq.
+func (s *Store) SetPublishedSeq(kind, fp string, seq int64) error {
+	seqs, err := readSeqs(s.publishedPath())
+	if err != nil {
+		return err
+	}
+	seqs[kind+":"+fp] = seq
+	data, err := json.Marshal(seqs)
+	if err != nil {
+		return err
+	}
+	return writeFile(s.publishedPath(), append(data, '\n'), 0o600)
+}
+
+func readSeqs(path string) (map[string]int64, error) {
+	seqs := map[string]int64{}
+	data, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return seqs, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if err := json.Unmarshal(data, &seqs); err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	return seqs, nil
 }
 
 // NoteRevocationSeq records that a list with seq exists for kid, so that

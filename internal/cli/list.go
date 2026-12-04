@@ -5,18 +5,23 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"sort"
 	"text/tabwriter"
 	"time"
 
 	"github.com/petrhromadka/agent-tag/internal/marker"
-	"github.com/petrhromadka/agent-tag/internal/policy"
 	"github.com/petrhromadka/agent-tag/internal/proc"
+	"github.com/petrhromadka/agent-tag/internal/registry"
+	"github.com/petrhromadka/agent-tag/internal/store"
 	"github.com/petrhromadka/agent-tag/internal/tag"
 )
 
 type listedTag struct {
 	tagInfo
 	Status string `json:"status"`
+	// Source is "store" for tags in the store, otherwise the source of the
+	// pulled registry that publishes the tag.
+	Source string `json:"source"`
 }
 
 // Marker states reported by list. Only "running" means the marker was
@@ -73,16 +78,10 @@ func (a *App) list(args []string) int {
 	if selfErr == nil {
 		launchers[self] = true
 	}
-	if pol, err := policy.Load(); err != nil {
-		a.errorf("note: %v", err)
-	} else if pol != nil {
-		for _, h := range pol.LauncherHashes {
-			launchers[h] = true
-		}
-	}
+	vouched := a.launcherHashes(*home, launchers)
 	out := []listedAgent{}
 	for _, e := range entries {
-		state, reason := checkLauncher(e, launchers, selfErr)
+		state, reason := checkLauncher(e, launchers, vouched[tag.ShortKeyID(e.KID)], selfErr)
 		if state == stateStale && *prune {
 			_ = marker.Remove(e.Path)
 			continue
@@ -113,13 +112,54 @@ func (a *App) list(args []string) int {
 	return exitOK
 }
 
+// launcherHashes adds the machine policy's launcher_hashes to launchers and
+// returns, per short key id, the launcher_hashes of that key's pulled
+// registry. Problems only produce notes: list shows markers regardless.
+func (a *App) launcherHashes(home string, launchers map[string]bool) map[string]map[string]bool {
+	vouched := map[string]map[string]bool{}
+	s, err := store.Open(home)
+	if err != nil {
+		return vouched
+	}
+	roots, err := loadRoots(s, nil)
+	if err != nil {
+		a.errorf("note: %v", err)
+		return vouched
+	}
+	if roots.policy != nil {
+		for _, h := range roots.policy.LauncherHashes {
+			launchers[h] = true
+		}
+	}
+	now := time.Now()
+	regs, err := registry.Load(roots.caches(), registry.LoadOptions{Base: roots.base, Orgs: roots.orgs, Now: now, Lenient: true})
+	if err != nil {
+		a.errorf("note: %v", err)
+		return vouched
+	}
+	a.printProblems(regs)
+	for short, r := range regs.Indexes {
+		if r.Expired(now) {
+			continue // an owner that stopped publishing no longer vouches
+		}
+		for _, h := range r.Index.LauncherHashes {
+			if vouched[short] == nil {
+				vouched[short] = map[string]bool{}
+			}
+			vouched[short][h] = true
+		}
+	}
+	return vouched
+}
+
 // checkLauncher decides whether the process a marker names is the agent-tag
 // launcher that wrote it: alive, started when the marker says, and running
-// the same agent-tag binary as this command or one whose SHA-256 the machine
-// policy lists in launcher_hashes. Anything can write a marker file, so a
-// marker that fails these checks is reported as unverified and its owner is
-// only a claim.
-func checkLauncher(e marker.Entry, launchers map[string]bool, selfErr error) (state, reason string) {
+// the same agent-tag binary as this command, one whose SHA-256 the machine
+// policy lists in launcher_hashes, or one that the pulled registry of the
+// marker's own key vouches for (vouched): an owner can vouch for launchers of
+// its own tags only. Anything can write a marker file, so a marker that fails
+// these checks is reported as unverified and its owner is only a claim.
+func checkLauncher(e marker.Entry, launchers, vouched map[string]bool, selfErr error) (state, reason string) {
 	if !e.Alive {
 		return stateStale, "the launcher process has exited"
 	}
@@ -138,15 +178,16 @@ func checkLauncher(e marker.Entry, launchers map[string]bool, selfErr error) (st
 		return stateUnverified, fmt.Sprintf("process %d started at %s, not at %s: it is not the launcher that wrote this marker (pid reused?)",
 			e.LauncherPID, marker.Precise(started), e.LauncherStart)
 	}
-	if len(launchers) == 0 {
+	if len(launchers) == 0 && len(vouched) == 0 {
 		return stateUnverified, fmt.Sprintf("cannot hash this agent-tag binary: %v", selfErr)
 	}
 	h, err := proc.ExeSHA256(e.LauncherPID)
 	if err != nil {
 		return stateUnverified, fmt.Sprintf("cannot read the executable of process %d: %v", e.LauncherPID, err)
 	}
-	if !launchers[h] {
-		return stateUnverified, fmt.Sprintf("process %d is not running this agent-tag binary or one the machine policy accepts", e.LauncherPID)
+	if !launchers[h] && !vouched[h] {
+		return stateUnverified, fmt.Sprintf("process %d is not running this agent-tag binary or one that the machine policy or the registry of key %s accepts",
+			e.LauncherPID, tag.ShortKeyID(e.KID))
 	}
 	return stateRunning, ""
 }
@@ -169,24 +210,50 @@ func (a *App) listTags(home string, asJSON bool) int {
 	host, _ := os.Hostname()
 	now := time.Now()
 	out := []listedTag{}
-	for _, t := range tags {
+	listed := map[string]bool{}
+	add := func(t *tag.Tag, source string) {
+		if listed[t.ID] {
+			return
+		}
+		listed[t.ID] = true
 		status := "valid"
 		if _, err := v.verify(t.Token, host, now); err != nil {
 			status = statusOf(err)
 		}
-		out = append(out, listedTag{tagInfo: *infoOf(t), Status: status})
+		out = append(out, listedTag{tagInfo: *infoOf(t), Status: status, Source: source})
+	}
+	for _, t := range tags {
+		add(t, "store")
+	}
+	shorts := make([]string, 0, len(v.regs.Indexes))
+	for short := range v.regs.Indexes {
+		shorts = append(shorts, short)
+	}
+	sort.Strings(shorts)
+	for _, short := range shorts {
+		r := v.regs.Indexes[short]
+		var pulled []*tag.Tag
+		for _, tok := range r.Tags() {
+			if t, err := tag.Parse(tok); err == nil {
+				pulled = append(pulled, t)
+			}
+		}
+		sort.SliceStable(pulled, func(i, j int) bool { return pulled[i].IssuedAt < pulled[j].IssuedAt })
+		for _, t := range pulled {
+			add(t, r.Source)
+		}
 	}
 	if asJSON {
 		return a.printJSON(out)
 	}
 	if len(out) == 0 {
-		fmt.Fprintf(a.Stderr, "no tags in %s\n", s.Root)
+		fmt.Fprintf(a.Stderr, "no tags in %s and no pulled registries\n", s.Root)
 		return exitOK
 	}
 	w := tabwriter.NewWriter(a.Stdout, 0, 4, 2, ' ', 0)
-	fmt.Fprintln(w, "TAG ID\tOWNER\tAGENT\tEXPIRES\tSTATUS")
+	fmt.Fprintln(w, "TAG ID\tOWNER\tAGENT\tEXPIRES\tSTATUS\tSOURCE")
 	for _, t := range out {
-		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", t.ID, t.Owner, t.Agent, t.Expires, t.Status)
+		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\n", t.ID, t.Owner, t.Agent, t.Expires, t.Status, t.Source)
 	}
 	_ = w.Flush()
 	return exitOK

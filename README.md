@@ -6,15 +6,17 @@ show **whose** each agent claims to be, and so that agents running **without** a
 An agent tag is a small Ed25519-signed statement: *this agent belongs to this owner, for this
 purpose, until this date*, and optionally *only on these hosts, as these accounts, from this
 executable*. The owner is free text: a person, a team, a company, anyone. The
-`agent-tag` CLI issues tags, verifies them, revokes them, and launches any agent command under a
-tag in a way endpoint tools record: on the launcher's command line, as the agent's parent
+`agent-tag` CLI issues tags, verifies them, revokes them, publishes them and the revocations to
+other machines as a static signed registry, and launches any agent command under a tag in a way
+endpoint tools record: on the launcher's command line, as the agent's parent
 process, in a marker file and in a local launch log. Detection rules for Microsoft Defender,
 Sigma and CrowdStrike Falcon flag known agents that run without a tag and inventory the ones
 that do.
 
 - Single static Go binary for Linux, Windows and macOS. Depends only on the Go standard library
   and `golang.org/x/sys`.
-- No server, no telemetry, no network access. Keys, tags and revocation lists are files.
+- No server software, no telemetry. Only `agent-tag pull` uses the network, and only to GET static
+  registry files. Keys, tags, revocation lists and registries are files.
 - Works with any agent, including ones you built yourself, because it wraps the process rather
   than integrating with the agent.
 - Open, versioned format: [docs/spec.md](docs/spec.md).
@@ -74,6 +76,9 @@ agent-tag run --tag agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815 -- cl
 shows on the launcher's command line, which every EDR records. A tag file also works. Passing the
 signed tag itself puts a replayable credential on the command line, so `run` warns about it.
 
+To use your tags and revocations on other machines without copying files by hand, see
+[Registry: publish and pull](#registry-publish-and-pull).
+
 ### Bind a tag to an account and an executable
 
 A tag without bindings works for anyone who holds it. Bindings narrow that down, and `run`
@@ -104,21 +109,102 @@ running anything with `agent-tag verify --exe <program> <tag>`.
 | --- | --- |
 | `keygen` | Create an Ed25519 owner key pair and trust the public key on this machine. Prints the short key id (for EDR rules and file names) and the full fingerprint. |
 | `issue --owner --agent [--kind --purpose --ttl --key --out] [bindings]` | Sign a tag and print it. Stored under its id. `--ttl` takes `90d`, `24h`, ... Bindings: see above. |
-| `verify <id\|file\|token\|->` | Check signature, trusted key, validity window, host and revocation. `--exe <program>` also checks the executable bindings. Exit 0 valid, 1 invalid. `--json` for scripts. |
+| `verify <id\|file\|token\|->` | Check signature, trusted key, validity window, host and revocation. `--exe <program>` also checks the executable bindings. A tag id is looked up in your store, then in the verified cached registry of the key in the id. Exit 0 valid, 1 invalid. `--json` for scripts; it gains `registry`, the source the tag came from. |
 | `revoke <id> [--reason --out]`, `revoke --refresh` | Add the tag to your signed revocation list for that key. `--out` writes the list to a file for distribution. `--refresh` re-signs the list unchanged, for machines that require a recent list. |
-| `run --tag <ref> [--export-token] [--header-env NAME] -- <command...>` | Verify, check bindings, write the marker file and the launch log, start the command with the tag id in its environment, remove the marker when it exits. Exit code is the agent's; 125 means the launcher refused or failed. |
-| `list [--tags] [--json] [--prune]` | Running tagged agents from marker files, each checked against the live process (`running`, `unverified` or `stale`), or issued tags with status. `--prune` removes stale markers. |
-| `trust <file.pub>` | Trust another owner's public key, so their tags verify here (not under a machine policy). |
+| `run --tag <ref> [--export-token] [--header-env NAME] -- <command...>` | Verify, check bindings, write the marker file and the launch log, start the command with the tag id in its environment, remove the marker when it exits. A tag id is resolved as for `verify`. Exit code is the agent's; 125 means the launcher refused or failed. |
+| `list [--tags] [--json] [--prune]` | Running tagged agents from marker files, each checked against the live process (`running`, `unverified` or `stale`), or issued tags with status. `--tags` also lists tags from verified cached registries (column `SOURCE`, JSON `source`: `store` or the registry source). A marker also counts as `running` when its launcher hash is in the verified registry index of the marker's own key. `--prune` removes stale markers. |
+| `trust [--org] <file.pub>` | Trust another owner's public key, so their tags verify here (not under a machine policy). `--org` trusts the key to sign org trust bundles instead. |
+| `publish --to <dir> [--key <ref>] [--ttl 7d] [--next-update 24h] [--launcher <file or sha256:hex>]...` | Write your registry (public key, tags, revocation list, signed index) into a directory. See [Registry](#registry-publish-and-pull). |
+| `pull [--machine] [<source>...]` | Fetch, verify and cache registries and org trust bundles. Without sources, it pulls the sources it already knows. `--machine` writes the machine cache. |
+| `bundle --key <ref> --owner <file.pub>... [--registry <source>]... [--name <org>] [--ttl 30d] [--next-update 7d] [--out <file>]` | Sign an org trust bundle that lists owner keys and registries. |
 
 State lives in `$AGENT_TAG_HOME` (default: your user config directory, `agent-tag/`):
-`keys/`, `trusted/`, `tags/`, `revocations/`, `state/`. To use someone else's tags,
-`agent-tag trust` their public key. To distribute revocations, copy the `.rl` file (or use
-`--revocations <file>` on `verify` and `run`). Each machine remembers the newest revocation list
-it has seen per key and refuses an older one, so an old list cannot be swapped in to un-revoke a
-tag.
+`keys/`, `trusted/`, `org/`, `tags/`, `revocations/`, `registries/` (the pull cache) and `state/`
+(including `published-seq.json`). To use someone else's tags, `agent-tag trust` their public key
+or pull a registry from them. To distribute revocations, publish them in your registry and let
+other machines pull. Copying the `.rl` file (or `--revocations <file>` on `verify` and `run`)
+still works. Each machine remembers the newest revocation list it has seen per key and refuses an
+older one, so an old list cannot be swapped in to un-revoke a tag.
 
 Tags issued by earlier versions (`agt_...` ids, `agt1.` tokens) keep verifying. They have no
 bindings; re-issue them to use bindings, and a machine policy can refuse them.
+
+## Registry: publish and pull
+
+A registry is a directory of your public material: your public key, your tags, your revocation
+list and a signed `index.jws` that lists every file with its SHA-256. It is plain static files.
+Serve it with any static HTTPS server, a file share or a git repository; agent-tag has no server
+and no git client.
+
+Owner side:
+
+```sh
+agent-tag publish --to ./registry
+```
+
+Put `./registry` where others can read it. Publish again after you issue or revoke tags. Each
+publication is signed with a higher sequence number and an expiry (`--ttl`, default 7 days), and
+`--next-update` says when the next one is due. A publication keeps the tags already in the
+directory, and its revocation list when that one is newer than your store's (your store then takes
+it over), so publishing from a second machine never drops a tag or un-revokes one.
+
+Other machine:
+
+```sh
+agent-tag trust alice.pub                  # the owner's public key, obtained out of band
+agent-tag pull https://example.com/alice/registry
+agent-tag verify agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815
+agent-tag run --tag agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815 -- claude
+```
+
+The registry also serves the owner's public key as `keys/<key id>.pub`. Before you trust it,
+compare the fingerprint that `trust` prints with the one the owner gave you: the registry's
+signature only proves that the registry and the key belong together.
+
+`verify` and `run` find the tag by its id in the cached registry, so the signed tag never has to
+be copied to the machine. A source ending in `.jws` names the document itself; anything else is a
+registry directory. Only `http://`, `https://` and local paths are supported. `pull` refuses, and
+caches nothing for, a source whose signature is wrong, whose signer is not trusted, that has
+expired, that is older than one already seen, whose files do not match their hashes, or that is
+larger than the limits (64 KiB per tag, 64 MiB per registry). Over plain `http://` it says so:
+anyone on the path can read the tags.
+
+Revocation: `agent-tag revoke <id>`, then `agent-tag publish --to ./registry`; after the next
+`pull` on another machine, `run` refuses the tag there. That machine learns nothing until it
+pulls, so schedule it. With no arguments `agent-tag pull` fetches every source it already knows,
+which suits cron, a systemd timer or the Windows Task Scheduler (a scheduled pull and a manual one
+wait for each other):
+
+```sh
+agent-tag pull      # for example hourly
+```
+
+A published tag is public. Anyone who can read the registry can run the genuine launcher under an
+unbound tag on a machine that trusts your key. Bind tags (`--this-user`, `--exe-file`, `--signer`,
+`--host`) before you publish them; `publish` warns about every valid tag with neither a user nor an
+executable binding.
+
+### Org trust bundle
+
+To avoid copying every owner's key to every machine, an organisation key can sign a bundle that
+lists the owner keys to trust and the registries to pull:
+
+```sh
+agent-tag bundle --key <org key> --owner alice.pub --owner bob.pub \
+    --registry https://example.com/alice/registry --name "Example Org" --out bundle.jws
+agent-tag trust --org org.pub               # on each machine: trust the org key
+agent-tag pull https://example.com/bundle.jws
+```
+
+Bundles are pulled first; their owners become trusted and their registries are pulled in the same
+run. A registry path in a bundle may be relative to where the bundle is served, so one static site
+or git repository can hold the bundle and all registries. A bundle served over HTTP can only point
+at URLs, never at local files, and a bundle lists registries only, not other bundles. Sign a new
+bundle to add or remove an owner: only the newest bundle of an org key counts, so a removed owner
+stops being trusted as soon as a machine pulls the new bundle. A bundle expires like an index
+(`--ttl`, default 30 days), and an expired bundle trusts nobody, so a machine that stops pulling
+loses the owners at the latest then. Under a machine policy the org keys are those in the
+policy's `org/` directory.
 
 ## Machine policy
 
@@ -133,20 +219,29 @@ administrators can write:
 | Windows | `C:\ProgramData\agent-tag` (the ProgramData known folder) |
 
 ```
-policy.json          {"v": 1, "min_version": 2, "require_revocations": {"max_age": "7d"}}
+policy.json          {"v": 1, "min_version": 2, "require_revocations": {"max_age": "7d"},
+                      "registries": ["https://example.com/alice/registry"]}
 trusted/*.pub        the owner public keys this machine accepts
+org/*.pub            org keys whose trust bundles this machine accepts
 revocations/*.rl     revocation lists you distribute
+registries/          machine cache, written by `agent-tag pull --machine`
 ```
 
-When `policy.json` exists, only `trusted/` counts: keys users trusted and `--pub` are ignored.
-`min_version: 2` refuses tags of the old format. `require_revocations` refuses a tag unless a
-revocation list of its key signed within `max_age` is present (owners re-sign with `revoke
---refresh`), so a machine that stops receiving lists fails closed. `launcher_hashes` lists the
-SHA-256 of other agent-tag builds that `list` should accept as genuine launchers. The directory
-and its files must be owned by root (Windows: SYSTEM or Administrators) and writable by nobody
-else; otherwise `verify` and `run` refuse to work rather than ignore a tampered policy. On
+When `policy.json` exists, only `trusted/` and the owners of bundles signed by a key in `org/`
+count: keys users trusted, the user's `org/` and `--pub` are ignored. `min_version: 2` refuses
+tags of the old format. `require_revocations` refuses a tag unless a revocation list of its key
+signed within `max_age` is present (owners re-sign with `revoke --refresh`), so a machine that
+stops receiving lists fails closed. A fresh, unexpired registry index of the key that carries the
+same list also makes it current, so an owner who keeps publishing keeps machines current; this
+reuses `max_age` instead of adding a second setting. `registries` lists the sources that
+`agent-tag pull` without arguments fetches. Run `agent-tag pull --machine` as administrator on a
+schedule: it writes the verified data to `registries/` in the policy directory, which every
+user's `verify` and `run` read, so users do not have to pull themselves. `launcher_hashes` lists
+the SHA-256 of other agent-tag builds that `list` should accept as genuine launchers. The
+directory and its files must be owned by root (Windows: SYSTEM or Administrators) and writable by
+nobody else; otherwise `verify` and `run` refuse to work rather than ignore a tampered policy. On
 Windows, remove the inherited `Users` write permission from the new folder. The location cannot
-be changed through the environment. Details: [docs/spec.md](docs/spec.md), section 9.
+be changed through the environment. Details: [docs/spec.md](docs/spec.md), sections 9 to 11.
 
 ## What EDR sees
 
@@ -261,9 +356,13 @@ State these plainly to anyone who relies on agent-tag:
    and Defender caps file events and can lose marker deletions.
 6. **The detection rules have not been run against a live tenant.**
 7. **Revocation and expiry are checked at launch**, on machines that have your current
-   revocation list. A running agent is not stopped.
+   revocation list. Registries distribute the list, but only to machines that run `pull`; a
+   machine that does not keeps its old data. Only a machine policy with
+   `require_revocations.max_age` turns stale data into a refusal. A running agent is not stopped.
 8. **Privacy.** Tags carry owner and purpose, readable by EDR administrators, by anyone you give
-   the tag to and, if you send the header, by every endpoint that receives it.
+   the tag to and, if you send the header, by every endpoint that receives it. Everyone who can
+   read a registry sees owner, agent, purpose and bindings of every tag in it, including expired
+   and revoked ones, and over plain `http://` so does the network path.
 9. **Key ids on a command line are claims, not authentication.** The verifier signs and looks up
    the full 128 bit fingerprint, but a tag id on a command line is copied by whoever writes it.
 10. **Bindings are checked at launch, by path.** Someone who can write the agent's executable can
@@ -271,6 +370,12 @@ State these plainly to anyone who relies on agent-tag:
     write. `--signer` compares the publisher name of a signature the OS accepts. On Windows that
     includes root certificates the user added, and revocation is not checked; on macOS the chain
     must end at Apple's root.
+11. **Published tags are public material.** Whoever can read your registry can run the genuine
+    launcher under an unbound tag on any machine that trusts your key. Bindings are what limit a
+    published tag.
+12. **The user cache can be rolled back by the user.** A process running as you can swap the
+    pulled registry for an older one that is still valid. The bound is the index expiry and, under
+    a machine policy, `max_age`; the machine cache is administrator-owned.
 
 ## How this relates to Defender and Entra Agent ID
 
@@ -305,6 +410,7 @@ scripts/check.sh      # gofmt, go vet and all tests; CI runs the same on Linux, 
 - `internal/binding`, `internal/codesign`: binding checks, and code signatures as Windows
   (WinVerifyTrust) and macOS (`codesign`) verify them.
 - `internal/policy`: the machine policy and its administrator-ownership checks.
+- `internal/registry`: the publish layout, fetching from URLs and paths, and the pull cache.
 - `internal/store`, `internal/marker`, `internal/launchlog`, `internal/cli`: state directory,
   marker files, launch log, commands.
 - `internal/proc`: process facts (creation time, executable and its hash, script interpreter,
@@ -312,6 +418,9 @@ scripts/check.sh      # gofmt, go vet and all tests; CI runs the same on Linux, 
 - `e2e/`: drives the real binary through keygen, issue, run (marker and launch log visible),
   verify, revoke, refused runs, forged and stale markers, revocation rollback, executable,
   account and signer bindings, and machine policies (built with a test-only policy directory).
+  Registry coverage: publish, serve over HTTP, pull into a second home, verify and run by id,
+  a revocation reaching the second home, tampered, older and expired indexes rejected, trust
+  bundles, and a machine policy with `registries`.
 - CI also cross-builds static binaries for Linux, macOS and Windows on amd64 and arm64.
 
 ## License
