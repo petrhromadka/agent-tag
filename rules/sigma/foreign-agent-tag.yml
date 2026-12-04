@@ -1,0 +1,31 @@
+title: AI Agent Launched Under a Foreign agent-tag Owner Key
+id: 33cf6a4c-a6da-4ee3-b036-f88d84e8af34
+status: experimental
+description: |
+    `agent-tag run` was started with a tag id whose owner key id is not one of yours. A tag id
+    is `agt_<owner key id>_<random>`, so the owner key is readable from the command line.
+    Replace the placeholder key id in filter_own_keys with the key ids from `agent-tag keygen`
+    (one `'agt_<key id>_'` entry per key you own). Until you do, every launch is reported.
+    The key id is a claim, not proof: EDR cannot verify the signature.
+    Not tested against a live EDR or SIEM.
+references:
+    - https://github.com/petrhromadka/agent-tag
+author: agent-tag contributors
+date: 2026-12-04
+logsource:
+    category: process_creation
+detection:
+    selection:
+        Image|endswith:
+            - '/agent-tag'
+            - '\agent-tag.exe'
+        CommandLine|contains: ' run '
+        CommandLine|re: 'agt_[0-9a-f]{12}_[0-9a-f]{12}'
+    # REPLACE: one entry per owner key id you control
+    filter_own_keys:
+        CommandLine|contains:
+            - 'agt_000000000000_'
+    condition: selection and not filter_own_keys
+falsepositives:
+    - Tags issued by a partner or teammate whose key you have not added to filter_own_keys yet
+level: medium

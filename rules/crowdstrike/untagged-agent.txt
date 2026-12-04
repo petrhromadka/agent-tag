@@ -1,0 +1,50 @@
+// agent-tag: known AI agent process started without an agent-tag launcher
+// CrowdStrike Falcon, Event Search (Splunk-style query language) over ProcessRollup2.
+//
+// STATUS: NOT tested against a live Falcon tenant. Field names (ParentBaseFileName,
+// TargetProcessId_decimal, ParentProcessId_decimal, CommandLine, FileName, aid) follow
+// the commonly documented ProcessRollup2 event; check them against your environment.
+// If you use Next-Gen SIEM / LogScale (CQL) instead, translate the same logic.
+//
+// Direct-parent check only. If agents start through a shim (for example claude.cmd -> node)
+// the direct parent is the shim; use the second query below, which also looks at the
+// grandparent, and expect it to be heavier.
+//
+// Limit: EDR cannot verify the Ed25519 signature. A launcher proves only that `agent-tag run`
+// verified the tag before starting the agent.
+
+// ---- Query 1: direct parent -------------------------------------------------------
+// EXTEND HERE: agent process names (keep in sync with rules/agents.json)
+event_simpleName=ProcessRollup2
+    (FileName IN ("claude", "claude.exe", "codex", "codex.exe", "gemini", "gemini.exe",
+                  "copilot", "copilot.exe", "antigravity", "antigravity.exe", "agy", "agy.exe",
+                  "opencode", "opencode.exe", "cursor-agent", "cursor-agent.exe")
+     OR (FileName IN ("node", "node.exe", "bun", "bun.exe")
+         AND (CommandLine="*@anthropic-ai/claude-code*" OR CommandLine="*@openai/codex*"
+              OR CommandLine="*@google/gemini-cli*" OR CommandLine="*@github/copilot*"
+              OR CommandLine="*opencode-ai*" OR CommandLine="*cursor-agent*")))
+| search NOT ParentBaseFileName IN ("agent-tag", "agent-tag.exe", "claude", "claude.exe",
+                                    "codex", "codex.exe", "gemini", "gemini.exe", "copilot",
+                                    "copilot.exe", "antigravity", "antigravity.exe", "agy",
+                                    "agy.exe", "opencode", "opencode.exe", "cursor-agent",
+                                    "cursor-agent.exe")
+| table _time, ComputerName, aid, UserName, FileName, CommandLine, ParentBaseFileName
+| sort - _time
+
+// ---- Query 2: direct parent or grandparent is an `agent-tag run` launcher ---------
+// Joins each agent start to its parent process, then to that parent's parent.
+// Keeps agents where neither is agent-tag. Subsearch limits apply: run it on a short time range.
+//
+// event_simpleName=ProcessRollup2
+//     (FileName IN ("claude", "claude.exe", "codex", "codex.exe", "gemini", "gemini.exe",
+//                   "copilot", "copilot.exe", "antigravity", "antigravity.exe", "agy", "agy.exe",
+//                   "opencode", "opencode.exe", "cursor-agent", "cursor-agent.exe"))
+// | rename ParentBaseFileName as ParentName
+// | join type=left aid, ParentProcessId_decimal
+//     [ search event_simpleName=ProcessRollup2
+//       | rename TargetProcessId_decimal as ParentProcessId_decimal,
+//                ParentBaseFileName as GrandparentName
+//       | fields aid, ParentProcessId_decimal, GrandparentName ]
+// | search NOT ParentName IN ("agent-tag", "agent-tag.exe")
+//     AND NOT GrandparentName IN ("agent-tag", "agent-tag.exe")
+// | table _time, ComputerName, aid, FileName, CommandLine, ParentName, GrandparentName

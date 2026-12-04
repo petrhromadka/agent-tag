@@ -1,0 +1,38 @@
+// agent-tag: agent launched under a tag from an owner key that is not yours
+// Microsoft Defender XDR advanced hunting.
+//
+// STATUS: written against the documented advanced hunting schema, NOT tested
+// against a live tenant.
+//
+// A tag id is "agt_<owner key id>_<random>". This query lists every tag id seen
+// on a launcher command line or in a marker file name whose owner key id is not
+// in MyOwnerKeys. That is how you spot someone else's agents on your devices.
+//
+// Limit: the key id in a tag id is a claim, not proof. EDR cannot check the
+// signature, so an attacker who knows your key id could copy it into a fake id.
+// Combine with the untagged-agent query and with signature checks on the host
+// (`agent-tag verify`) when the distinction matters.
+let lookback = 7d;
+// REPLACE: the key ids printed by `agent-tag keygen` for every key you own.
+// The placeholder below matches nothing, so until you replace it every tag is "foreign".
+let MyOwnerKeys = dynamic(["000000000000"]);
+let Launchers = dynamic(["agent-tag", "agent-tag.exe"]);
+let TagIdRegex = @"agt_[0-9a-f]{12}_[0-9a-f]{12}";
+let FromCommandLine = DeviceProcessEvents
+    | where Timestamp > ago(lookback)
+    | where FileName in~ (Launchers) and ProcessCommandLine has " run "
+    | extend TagId = extract(TagIdRegex, 0, ProcessCommandLine)
+    | project Timestamp, DeviceId, DeviceName, ReportId, TagId, Source = "launcher-commandline",
+        Detail = ProcessCommandLine, AccountName;
+let FromMarker = DeviceFileEvents
+    | where Timestamp > ago(lookback)
+    | where ActionType == "FileCreated" and InitiatingProcessFileName in~ (Launchers)
+    | where FolderPath has_any (@"agent-tag\active", "agent-tag/active")
+    | extend TagId = extract(TagIdRegex, 0, FileName)
+    | project Timestamp, DeviceId, DeviceName, ReportId, TagId, Source = "marker-file",
+        Detail = FolderPath, AccountName = InitiatingProcessAccountName;
+union FromCommandLine, FromMarker
+| where isnotempty(TagId)
+| extend OwnerKeyId = substring(TagId, 4, 12)
+| where OwnerKeyId !in (MyOwnerKeys)
+| order by Timestamp desc

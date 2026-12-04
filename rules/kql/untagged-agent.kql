@@ -1,0 +1,60 @@
+// agent-tag: known AI agent process started without an agent-tag launcher
+// Microsoft Defender XDR advanced hunting (also usable as a custom detection rule).
+//
+// STATUS: written against the documented advanced hunting schema, NOT tested
+// against a live tenant. Run it as a hunting query first and check the results.
+//
+// What it does: finds process creations of known agents (or of an interpreter
+// whose command line names an agent package) that were NOT started
+//   (a) directly by `agent-tag run`, or
+//   (b) as a child or grandchild of an `agent-tag run` launcher that wrote its
+//       marker file (<tag id>.<launcher pid>.json in an agent-tag/active folder).
+// Case (b) covers launch chains such as agent-tag -> claude.cmd -> node.
+//
+// What it cannot do: EDR cannot verify the Ed25519 signature. A launcher is
+// present only because `agent-tag run` verified the tag before it started the
+// agent. Anyone able to run a binary named agent-tag can imitate that, so treat
+// this as an inventory/attribution signal, not as authentication.
+//
+// Custom detection rules need Timestamp, DeviceId and ReportId in the output.
+let lookback = 1d;
+// EXTEND HERE: process names of agents (keep in sync with rules/agents.json)
+let KnownAgents = dynamic([
+    "claude", "claude.exe", "codex", "codex.exe", "gemini", "gemini.exe",
+    "copilot", "copilot.exe", "antigravity", "antigravity.exe", "agy", "agy.exe",
+    "opencode", "opencode.exe", "cursor-agent", "cursor-agent.exe"
+]);
+// EXTEND HERE: package names that identify an agent when it runs under an interpreter
+let AgentCmdMarkers = dynamic([
+    "@anthropic-ai/claude-code", "@openai/codex", "@google/gemini-cli",
+    "@github/copilot", "opencode-ai", "cursor-agent"
+]);
+let Interpreters = dynamic(["node", "node.exe", "bun", "bun.exe", "python", "python.exe", "python3"]);
+let Launchers = dynamic(["agent-tag", "agent-tag.exe"]);
+let Markers = DeviceFileEvents
+    | where Timestamp > ago(lookback + 1h)
+    | where ActionType == "FileCreated"
+    | where InitiatingProcessFileName in~ (Launchers)
+    | where FolderPath has_any (@"agent-tag\active", "agent-tag/active")
+    | where FileName matches regex @"^agt_[0-9a-f]{12}_[0-9a-f]{12}\.[0-9]+\.json$"
+    | project DeviceId, LauncherPid = InitiatingProcessId, LauncherStart = InitiatingProcessCreationTime;
+DeviceProcessEvents
+| where Timestamp > ago(lookback)
+| where ActionType == "ProcessCreated"
+| where FileName in~ (KnownAgents)
+    or (FileName in~ (Interpreters) and ProcessCommandLine has_any (AgentCmdMarkers))
+// sub-processes of an agent are judged through the agent that started them
+| where InitiatingProcessFileName !in~ (KnownAgents)
+// (a) started directly by `agent-tag run`
+| where not(InitiatingProcessFileName in~ (Launchers) and InitiatingProcessCommandLine has " run ")
+// (b) parent or grandparent is an agent-tag launcher that wrote a marker
+| join kind=leftanti Markers on DeviceId,
+    $left.InitiatingProcessId == $right.LauncherPid,
+    $left.InitiatingProcessCreationTime == $right.LauncherStart
+| join kind=leftanti Markers on DeviceId,
+    $left.InitiatingProcessParentId == $right.LauncherPid,
+    $left.InitiatingProcessParentCreationTime == $right.LauncherStart
+| project Timestamp, DeviceId, DeviceName, ReportId, AccountName, FileName, FolderPath,
+    ProcessCommandLine, InitiatingProcessFileName, InitiatingProcessCommandLine,
+    InitiatingProcessParentFileName
+| order by Timestamp desc

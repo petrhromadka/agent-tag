@@ -1,0 +1,17 @@
+// agent-tag: inventory of tagged agents by tag id and owner
+// CrowdStrike Falcon, Event Search (Splunk-style query language) over ProcessRollup2.
+//
+// STATUS: NOT tested against a live Falcon tenant.
+//
+// One row per tag id seen on an `agent-tag run` command line: owner key id, hosts and
+// time range. The owner name is not visible to EDR, so map owner key ids to owners in the
+// case() below (one line per key you or your team issue tags with).
+event_simpleName=ProcessRollup2 FileName IN ("agent-tag", "agent-tag.exe") CommandLine="* run *"
+| rex field=CommandLine "(?<TagId>agt_[0-9a-f]{12}_[0-9a-f]{12})"
+| where isnotnull(TagId)
+| eval OwnerKeyId=substr(TagId, 5, 12)
+| eval Owner=case(OwnerKeyId="000000000000", "example owner (replace me)", true(), "UNKNOWN KEY")
+| stats count AS Launches, min(_time) AS FirstSeen, max(_time) AS LastSeen,
+        values(ComputerName) AS Hosts, values(UserName) AS Users BY TagId, OwnerKeyId, Owner
+| convert ctime(FirstSeen) ctime(LastSeen)
+| sort - Launches

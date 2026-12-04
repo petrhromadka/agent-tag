@@ -1,0 +1,29 @@
+# Detection rules
+
+Queries that use what `agent-tag run` leaves behind (launcher command line, marker file) to find
+AI agents running without a tag, tags from owner keys that are not yours, and an inventory of
+tagged agents. See the main [README](../README.md) for the overview.
+
+**Status: not tested against live EDR tenants.** Every rule says so in its header. The Sigma files
+pass `sigma check` (sigma-cli); the KQL and Falcon queries follow the documented schemas but have
+not been run on real data. Run them as hunting queries first and expect to adjust field names.
+
+| Directory | Platform | Notes |
+| --- | --- | --- |
+| `kql/` | Microsoft Defender XDR advanced hunting | The untagged-agent query also checks the grandparent through the marker file, so launch chains such as `agent-tag` -> `claude.cmd` -> `node` are covered. |
+| `sigma/` | Sigma, convert for your SIEM/EDR | Direct parent only (Sigma `process_creation` has no grandparent). |
+| `crowdstrike/` | CrowdStrike Falcon Event Search | Direct parent in the main query; an optional grandparent join is included as a comment. |
+
+## Extending the agent list
+
+1. Add the agent to [`agents.json`](agents.json): its process names and, if it runs under
+   `node`, `bun` or similar, the package name that appears on its command line.
+2. Add the same names to the three `untagged-agent` rules, at the spots marked `EXTEND HERE`.
+3. Run `go test ./rules`. It fails when a rule file is missing a name from `agents.json`.
+
+## Before you use the owner rules
+
+- Replace the placeholder key id `000000000000` with the key ids printed by `agent-tag keygen`.
+  Until you do, every tag counts as foreign.
+- EDR cannot verify signatures. A rule match shows a launcher or file name that *claims* a tag.
+  See "Security considerations" in [docs/spec.md](../docs/spec.md).
