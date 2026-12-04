@@ -28,7 +28,25 @@ jobs:
         run: go vet ./...
       - name: build
         run: go build ./...
+      # osquery 5.24.1 (2026-10-29) for the osquery pack test (e2e TestOsqueryPack); the SHA-256
+      # values are the digests GitHub publishes for the release assets.
+      - name: install osquery (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          curl --retry 3 --retry-all-errors -fsSL -o "$RUNNER_TEMP/osquery.deb" https://pkg.osquery.io/deb/osquery_5.24.1-1.linux_amd64.deb
+          echo "c6a37aec1156712cce0fafeb01a3697a2b73a1863a2b39fc3473b07600aea68d  $RUNNER_TEMP/osquery.deb" | sha256sum -c -
+          sudo dpkg -i "$RUNNER_TEMP/osquery.deb"
+          osqueryi --version
+      - name: install osquery (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          curl --retry 3 --retry-all-errors -fsSL -o "$RUNNER_TEMP/osquery.pkg" https://pkg.osquery.io/darwin/osquery-5.24.1.pkg
+          echo "950cc119f68c4d292f3e9407171205633e7174e13fc14ab593f48c75d907bd4f  $RUNNER_TEMP/osquery.pkg" | shasum -a 256 -c -
+          sudo installer -pkg "$RUNNER_TEMP/osquery.pkg" -target /
+          osqueryi --version
       - name: test
+        env:
+          AGENT_TAG_REQUIRE_OSQUERY: ${{ runner.os != 'Windows' && '1' || '' }}
         run: go test -count=1 ./...
       - name: validate generated integration configs
         if: runner.os == 'Linux'
@@ -36,6 +54,17 @@ jobs:
       - name: benchmark (reconcile 1M events in under a minute)
         if: runner.os == 'Linux'
         run: go test -run '^$' -bench BenchmarkReconcile1M -benchtime 1x -benchmem ./internal/reconcile
+
+  wazuh:
+    name: wazuh rules (wazuh-logtest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: validate the Wazuh rules in a wazuh-manager container
+        run: scripts/validate-wazuh.sh
 
   cross-build:
     name: build (${{ matrix.goos }}/${{ matrix.goarch }})

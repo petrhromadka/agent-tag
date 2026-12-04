@@ -1,0 +1,116 @@
+<!--
+  agent-tag: Wazuh rules for the agent-tag launch log (launches.jsonl).
+
+  STATUS: validated in CI with wazuh-logtest in a wazuh/wazuh-manager 4.14.11 container on sample
+  launch log lines (scripts/validate-wazuh.sh); NOT tested on a live Wazuh deployment.
+
+  Install on the Wazuh manager: copy this file to /var/ossec/etc/rules/, write the revoked tag ids
+  as a CDB list to /var/ossec/etc/lists/agent-tag-revoked (the 'agent-tag list' command writes it,
+  see docs/scan.md), add <list>etc/lists/agent-tag-revoked</list> to the <ruleset> section of
+  ossec.conf and restart the manager. On each endpoint, collect the launch log with log_format json.
+
+  Wazuh's built-in JSON decoder decodes every line; no decoder of its own is needed (and none could
+  take precedence over the built-in one for lines that start with {").
+
+  What the records are: 'start', 'stop', 'refused' and 'attach' are written by the agent-tag launcher
+  about itself (self-reported: anything that runs as the user can write such a line). 'agent-start',
+  'agent-change' and 'agent-stop' are written by 'agent-tag watch', which verifies the running agents
+  from the process table; their 'verdict' is checked against the signed tags, but on the endpoint, by
+  the endpoint's own agent-tag. Rule ids 100800-100829.
+-->
+<group name="agent_tag,">
+
+  <rule id="100800" level="0">
+    <decoded_as>json</decoded_as>
+    <field name="v">^1$</field>
+    <field name="event" type="pcre2">^(start|stop|refused|attach|agent-start|agent-change|agent-stop)$</field>
+    <field name="time" type="pcre2">^\d{4}-\d\d-\d\dT</field>
+    <description>agent-tag launch log record</description>
+  </rule>
+
+  <!-- Revoked tag ids. Defined first and at the highest level, so that it wins over the rules below. -->
+  <rule id="100820" level="12">
+    <if_sid>100800</if_sid>
+    <field name="event" type="pcre2">^(start|refused|attach|agent-start|agent-change)$</field>
+    <list field="tag_id" lookup="match_key">etc/lists/agent-tag-revoked</list>
+    <description>agent-tag: $(event) of the revoked tag $(tag_id) on $(host)</description>
+    <group>agent_tag_revoked,</group>
+  </rule>
+
+  <!-- Launcher records (self-reported). -->
+  <rule id="100801" level="3">
+    <if_sid>100800</if_sid>
+    <field name="event" type="pcre2">^start$</field>
+    <description>agent-tag: $(agent) launched under tag $(tag_id) of $(owner) on $(host) (launch $(launch), self-reported)</description>
+    <group>agent_tag_launch,</group>
+  </rule>
+
+  <rule id="100802" level="2">
+    <if_sid>100800</if_sid>
+    <field name="event" type="pcre2">^stop$</field>
+    <description>agent-tag: the agent of tag $(tag_id) on $(host) exited with $(exit_code)</description>
+    <group>agent_tag_launch,</group>
+  </rule>
+
+  <rule id="100803" level="3">
+    <if_sid>100800</if_sid>
+    <field name="event" type="pcre2">^attach$</field>
+    <description>agent-tag: tag $(tag_id) of $(owner) attached to $(launch) pid $(agent_pid) on $(host) (self-reported)</description>
+    <group>agent_tag_launch,</group>
+  </rule>
+
+  <rule id="100804" level="7">
+    <if_sid>100800</if_sid>
+    <field name="event" type="pcre2">^refused$</field>
+    <description>agent-tag: refused $(launch) under tag $(tag_id) on $(host): $(reason)</description>
+    <group>agent_tag_refused,</group>
+  </rule>
+
+  <rule id="100805" level="10">
+    <if_sid>100804</if_sid>
+    <field name="reason" type="pcre2">\b(revoked|expired)\b</field>
+    <description>agent-tag: refused $(launch) under the revoked or expired tag $(tag_id) on $(host): $(reason)</description>
+    <group>agent_tag_refused,</group>
+  </rule>
+
+  <!-- Verdicts of 'agent-tag watch'. -->
+  <rule id="100810" level="3">
+    <if_sid>100800</if_sid>
+    <field name="event" type="pcre2">^agent-(start|change)$</field>
+    <field name="verdict" type="pcre2">^verified$</field>
+    <description>agent-tag watch: $(catalog_agent) pid $(agent_pid) on $(host) runs under the verified tag $(tag_id) of $(owner)</description>
+    <group>agent_tag_verdict,</group>
+  </rule>
+
+  <rule id="100811" level="5">
+    <if_sid>100800</if_sid>
+    <field name="event" type="pcre2">^agent-(start|change)$</field>
+    <field name="verdict" type="pcre2">^other-owner$</field>
+    <description>agent-tag watch: $(catalog_agent) pid $(agent_pid) on $(host) runs under tag $(tag_id) of another owner, $(owner)</description>
+    <group>agent_tag_verdict,</group>
+  </rule>
+
+  <rule id="100812" level="10">
+    <if_sid>100800</if_sid>
+    <field name="event" type="pcre2">^agent-(start|change)$</field>
+    <field name="verdict" type="pcre2">^claim-invalid$</field>
+    <description>agent-tag watch: pid $(agent_pid) on $(host) claims tag $(tag_id), and the claim does not hold: $(reason)</description>
+    <group>agent_tag_verdict,</group>
+  </rule>
+
+  <rule id="100813" level="6">
+    <if_sid>100800</if_sid>
+    <field name="event" type="pcre2">^agent-(start|change)$</field>
+    <field name="verdict" type="pcre2">^untagged$</field>
+    <description>agent-tag watch: $(catalog_agent) pid $(agent_pid) on $(host) runs without a tag</description>
+    <group>agent_tag_verdict,</group>
+  </rule>
+
+  <rule id="100814" level="2">
+    <if_sid>100800</if_sid>
+    <field name="event" type="pcre2">^agent-stop$</field>
+    <description>agent-tag watch: pid $(agent_pid) on $(host) is gone ($(verdict))</description>
+    <group>agent_tag_verdict,</group>
+  </rule>
+
+</group>
