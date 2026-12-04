@@ -1,0 +1,32 @@
+# agent-tag reconcile
+
+| Input | Format | Events |
+| --- | --- | --- |
+| es_process_events.json | osquery | 26 |
+
+26 events, 25 processes on 1 devices. **8 agents**: 1 verified (1 mine), 1 other owner, 5 claim invalid, 1 untagged.
+
+Verified means the launcher is a known agent-tag build, the tag's signature verifies with a trusted key, the tag was valid and not revoked when the process started, and the process matches the tag's bindings, all checked against what the telemetry recorded. It cannot tell a process from code that runs as the same account on the same device.
+
+## Claims that do not hold
+
+| Device | PID | Started | Process | Reason | Tag | Owner of the tag | Detail |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| build-1.example.com | 2002 | 2026-12-01T10:02:00Z | claude | launcher-not-genuine | `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001` | Platform team | the launcher /usr/local/bin/agent-tag (sha256 ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff) is not a known agent-tag build |
+| build-1.example.com | 3002 | 2026-12-01T10:03:00Z | claude | binding-mismatch:exe | `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001` | Platform team | the launched process runs /Users/builder/.local/bin/claude (sha256:e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1; invalid signature); the tag allows sha256:c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1 |
+| build-1.example.com | 4002 | 2026-12-01T10:04:00Z | claude | binding-mismatch:user | `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001` | Platform team | the launched process runs as intruder / 1002; the tag allows sid:S-1-5-21-1000-1000-1000-1001; uid:1001; user:EXAMPLE\builder |
+| build-1.example.com | 6002 | 2026-12-01T10:06:00Z | claude | revoked | `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000002` | Platform team | the tag was revoked at 2026-11-20T00:00:00Z, before the launched process started at 2026-12-01T10:06:00Z |
+| build-1.example.com | 7002 | 2026-12-01T10:07:00Z | claude | unknown-tag | `agt2_56475aa75463474c0285df5dbf2bcab7_deadbeefdeadbeef` |  | tag agt2_56475aa75463474c0285df5dbf2bcab7_deadbeefdeadbeef is in no trusted registry or store the reconciler read |
+
+## Untagged agents
+
+| Device | PID | Started | Process | Agent | Account | Detail |
+| --- | --- | --- | --- | --- | --- | --- |
+| build-1.example.com | 8002 | 2026-12-01T10:08:00Z | node | Claude Code | builder / 1001 | Claude Code (by interpreter command line) with no agent-tag launcher among its recorded ancestors |
+
+## Verified agents
+
+| Device | PID | Started | Process | Verdict | Tag | Owner | Agent | Purpose |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| build-1.example.com | 1002 | 2026-12-01T10:01:00Z | claude | verified (mine) | `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001` | Platform team | release-bot | release automation |
+| build-1.example.com | 10002 | 2026-12-01T10:10:00Z | codex | other-owner | `agt2_03396219237f75a64f12aeb7f39723ab_0000000000000003` | Data team | etl-bot | nightly ETL fixes |

@@ -1,0 +1,5 @@
+device,pid,start,verdict,reason,tag_id,owner,agent,purpose,mine
+build-1.example.com,8001,2026-12-01T10:08:00Z,untagged,,,,,,false
+build-1.example.com,8002,2026-12-01T10:08:00.25Z,untagged,,,,,,false
+build-1.example.com,10001,2026-12-01T10:10:00Z,other-owner,,agt2_03396219237f75a64f12aeb7f39723ab_0000000000000003,Data team,etl-bot,nightly ETL fixes,false
+build-1.example.com,10002,2026-12-01T10:10:00.25Z,other-owner,,agt2_03396219237f75a64f12aeb7f39723ab_0000000000000003,Data team,etl-bot,nightly ETL fixes,false

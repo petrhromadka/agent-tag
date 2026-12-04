@@ -1,0 +1,243 @@
+// Package catalog is the agent catalog: the AI agent processes that
+// 'agent-tag reconcile' recognizes in process telemetry and that the
+// detection rules in rules/ look for. The catalog itself is agents.json in
+// this directory, embedded in the binary; reconcile --catalog reads another
+// file of the same format.
+package catalog
+
+import (
+	"bytes"
+	_ "embed"
+	"encoding/json"
+	"fmt"
+	"os"
+	"strings"
+)
+
+//go:embed agents.json
+var embedded []byte
+
+// Version is the catalog format version.
+const Version = 2
+
+// Catalog is a parsed agent catalog.
+type Catalog struct {
+	V       int     `json:"v"`
+	Comment string  `json:"_comment,omitempty"`
+	Agents  []Agent `json:"agents"`
+	// Launchers are the image names of agent-tag launchers, for rules.
+	Launchers []string `json:"launchers"`
+	// Interpreters run agents that are scripts (node, bun, python): such a
+	// process is an agent when its command line has a cmdline marker.
+	Interpreters []string `json:"interpreters"`
+	// ScriptHosts run the shim scripts package managers install (cmd.exe
+	// for claude.cmd): such a process is an agent when its command line
+	// names a shim.
+	ScriptHosts []string `json:"script_hosts"`
+
+	byName  map[string]*Agent
+	interp  map[string]bool
+	hosts   map[string]bool
+	markers []marker
+	shims   []marker
+}
+
+// Agent is one known agent product.
+type Agent struct {
+	// Kind is the value a tag's kind member uses for this agent.
+	Kind string `json:"kind"`
+	Name string `json:"name"`
+	// ProcessNames are image file names of the agent's own binary.
+	ProcessNames []string `json:"process_names"`
+	// CmdlineMarkers identify the agent on an interpreter's command line,
+	// such as its npm package name.
+	CmdlineMarkers []string `json:"cmdline_markers"`
+	// Shims are the file names of the scripts that package managers
+	// install to start the agent (claude.cmd starts node with the package).
+	Shims []string `json:"shims"`
+	// Signers are the vendor's code signing identities.
+	Signers []Signer `json:"signers"`
+	// LLMDomains are the model API domains the agent calls by default.
+	LLMDomains []string `json:"llm_domains"`
+	// Sources say where the facts come from.
+	Sources []string `json:"sources,omitempty"`
+}
+
+// Signer is a code signing identity of an agent's vendor.
+type Signer struct {
+	// OS is "windows" or "macos".
+	OS string `json:"os"`
+	// Publisher is the Authenticode subject common name on Windows, the
+	// Developer ID certificate name on macOS.
+	Publisher string `json:"publisher,omitempty"`
+	// TeamID is the Apple team identifier.
+	TeamID string `json:"team_id,omitempty"`
+	// Source says where the fact comes from.
+	Source string `json:"source,omitempty"`
+}
+
+type marker struct {
+	text  string // lower case, forward slashes
+	agent *Agent
+}
+
+// Default returns the embedded catalog.
+func Default() *Catalog {
+	c, err := Parse(embedded)
+	if err != nil {
+		panic("embedded agent catalog: " + err.Error())
+	}
+	return c
+}
+
+// Load reads a catalog file.
+func Load(path string) (*Catalog, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	c, err := Parse(data)
+	if err != nil {
+		return nil, fmt.Errorf("agent catalog %s: %w", path, err)
+	}
+	return c, nil
+}
+
+// Parse decodes and checks a catalog. Unknown members are an error, so a
+// typo never silently drops an agent.
+func Parse(data []byte) (*Catalog, error) {
+	var c Catalog
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&c); err != nil {
+		return nil, err
+	}
+	if c.V != Version {
+		return nil, fmt.Errorf("unsupported catalog version %d (want %d)", c.V, Version)
+	}
+	c.byName = map[string]*Agent{}
+	c.interp = setOf(c.Interpreters)
+	c.hosts = setOf(c.ScriptHosts)
+	kinds := map[string]bool{}
+	for i := range c.Agents {
+		a := &c.Agents[i]
+		if a.Kind == "" || a.Name == "" {
+			return nil, fmt.Errorf("agent %d: kind and name are required", i+1)
+		}
+		if kinds[a.Kind] {
+			return nil, fmt.Errorf("agent kind %q is listed twice", a.Kind)
+		}
+		kinds[a.Kind] = true
+		for _, n := range a.ProcessNames {
+			key := strings.ToLower(n)
+			if other := c.byName[key]; other != nil {
+				return nil, fmt.Errorf("process name %q is listed for both %s and %s", n, other.Name, a.Name)
+			}
+			c.byName[key] = a
+		}
+		for _, m := range a.CmdlineMarkers {
+			c.markers = append(c.markers, marker{text: normalize(m), agent: a})
+		}
+		for _, s := range a.Shims {
+			c.shims = append(c.shims, marker{text: normalize(s), agent: a})
+		}
+		for _, s := range a.Signers {
+			if s.OS != "windows" && s.OS != "macos" {
+				return nil, fmt.Errorf("agent %s: signer os must be windows or macos, not %q", a.Name, s.OS)
+			}
+			if s.Publisher == "" && s.TeamID == "" {
+				return nil, fmt.Errorf("agent %s: a signer needs a publisher or a team_id", a.Name)
+			}
+		}
+	}
+	return &c, nil
+}
+
+func setOf(names []string) map[string]bool {
+	m := map[string]bool{}
+	for _, n := range names {
+		m[strings.ToLower(n)] = true
+	}
+	return m
+}
+
+// normalize lowers a command line and turns backslashes into slashes, so
+// that "@anthropic-ai\claude-code" on a Windows command line matches the
+// marker "@anthropic-ai/claude-code".
+func normalize(s string) string {
+	return strings.ReplaceAll(strings.ToLower(s), `\`, "/")
+}
+
+// Ways a process can match the catalog.
+const (
+	ViaName         = "process name"
+	ViaOriginalName = "original file name"
+	ViaCommandLine  = "interpreter command line"
+	ViaShim         = "shim script"
+)
+
+// Match reports which catalog agent a process is, if any: by its image name
+// or the original file name of its image, by an interpreter's command line
+// naming the agent's package, or by a script host running the agent's shim.
+// via says which.
+func (c *Catalog) Match(name, originalName, commandLine string) (a *Agent, via string) {
+	lname := strings.ToLower(name)
+	if a := c.byName[lname]; a != nil {
+		return a, ViaName
+	}
+	if originalName != "" {
+		if a := c.byName[strings.ToLower(originalName)]; a != nil {
+			return a, ViaOriginalName
+		}
+	}
+	if commandLine == "" {
+		return nil, ""
+	}
+	switch {
+	case c.interp[lname]:
+		cl := normalize(commandLine)
+		for _, m := range c.markers {
+			if strings.Contains(cl, m.text) {
+				return m.agent, ViaCommandLine
+			}
+		}
+	case c.hosts[lname]:
+		cl := normalize(commandLine)
+		for _, m := range c.shims {
+			if hasFileToken(cl, m.text) {
+				return m.agent, ViaShim
+			}
+		}
+	}
+	return nil, ""
+}
+
+// Kind returns the agent with the given kind, or nil.
+func (c *Catalog) Kind(kind string) *Agent {
+	for i := range c.Agents {
+		if c.Agents[i].Kind == kind {
+			return &c.Agents[i]
+		}
+	}
+	return nil
+}
+
+// hasFileToken reports whether cl names the file name as a whole path
+// element: preceded by the start, a separator, a quote or a space, and
+// followed by the end, a quote or a space.
+func hasFileToken(cl, name string) bool {
+	for i := 0; ; {
+		j := strings.Index(cl[i:], name)
+		if j < 0 {
+			return false
+		}
+		j += i
+		end := j + len(name)
+		before := j == 0 || strings.ContainsRune(`/ "'`, rune(cl[j-1]))
+		after := end == len(cl) || strings.ContainsRune(` "'`, rune(cl[end]))
+		if before && after {
+			return true
+		}
+		i = j + 1
+	}
+}

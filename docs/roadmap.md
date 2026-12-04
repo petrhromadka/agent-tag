@@ -30,8 +30,8 @@ Linux, macOS and Windows.
 | --- | --- | --- |
 | v2 | Honest baseline (done) | Signed tag leaking through the marker and environment; `list` trusting forged markers; revocation rollback; overclaiming docs |
 | v3 | Tag format 2: bound policy tags, machine policy, 128-bit key ids, JWS form (done) | Stolen tags usable with any binary, account or trust store; 48-bit key id collisions |
-| v4 | Registry and revocation distribution (this change) | Revocations that never reach other machines; trust spread by copying key files |
-| v5 | Reconciler: verification where EDR cannot do it | EDR showing unverified claims; forged launchers; replayed tags |
+| v4 | Registry and revocation distribution (done) | Revocations that never reach other machines; trust spread by copying key files |
+| v5 | Reconciler: verification where EDR cannot do it (this change) | EDR showing unverified claims; forged launchers; replayed tags |
 | v6 | Attach mode, IDE wrapper, OpenTelemetry | Agents not started through `run` (IDE extensions, managed agents) |
 | v7 | Local tracker plus osquery and Wazuh content | People and machines without an EDR |
 | v8 | Detection content v2 and real-telemetry CI | Rules that trust key-id substrings; rules never run on real telemetry; unknown custom agents |
@@ -94,10 +94,25 @@ Linux, macOS and Windows.
 ### v5: Reconciler
 
 - `agent-tag reconcile` reads process telemetry exported from Defender, Sysmon, osquery, Elastic
-  and Falcon, plus the launch log, builds process trees, and decides per agent process:
-  `verified` (mine or another trusted owner's), `claim-invalid` with the reason (launcher not
-  genuine, unknown tag, bad signature, expired, revoked, binding mismatch) or `untagged`.
-- Outputs JSON, a CSV lookup table for EDRs and a summary.
+  and Falcon, plus the launch log, through a normalized process event with a documented JSON
+  schema. It builds process trees, and decides per agent process: `verified` (mine),
+  `other-owner`, `claim-invalid` with the reason (launcher not genuine, unknown tag, bad
+  signature, expired, not yet valid, revoked, binding mismatch on host, user, executable or
+  launch mode) or `untagged`. Descendants such as MCP servers inherit their agent's verdict.
+- A launcher is genuine only when the telemetry recorded its image hash in the owner's
+  `launcher_hashes`, the machine policy or `--launcher`, or a valid signature of an accepted
+  publisher. The launch log is self-reported, so it is a join key and never evidence. Validity
+  and revocation are judged as of the process start.
+- The agent catalog v2 (`catalog/agents.json`, replacing `rules/agents.json`) adds original file
+  names, shims, interpreter markers, vendor signers and LLM API domains. The detection rules
+  are checked against it.
+- Outputs: JSON (schema version 1), a CSV lookup table for EDRs and a Markdown summary, byte for
+  byte deterministic. Export queries for Defender and Falcon ship in `rules/`.
+- Golden tests per input format over one shared scenario, an end-to-end test of a real launch,
+  and a CI benchmark of a million events.
+- Deviations from the first plan: `other-owner` is a verdict of its own, and `not-yet-valid` is a
+  reason of its own. The adapters are tested with synthetic exports written from vendor
+  documentation; none has seen live tenant data. That is part of v8.
 
 ### v6: Attach mode
 

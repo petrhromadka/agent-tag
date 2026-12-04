@@ -1,0 +1,20 @@
+device,pid,start,verdict,reason,tag_id,owner,agent,purpose,mine
+build-1.example.com,1001,2026-12-01T10:01:00Z,verified,,agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001,Platform team,release-bot,release automation,true
+build-1.example.com,1002,2026-12-01T10:01:00.25Z,verified,,agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001,Platform team,release-bot,release automation,true
+build-1.example.com,1003,2026-12-01T10:01:01.25Z,verified,,agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001,Platform team,release-bot,release automation,true
+build-1.example.com,2001,2026-12-01T10:02:00Z,claim-invalid,launcher-not-genuine,agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001,Platform team,release-bot,release automation,false
+build-1.example.com,2002,2026-12-01T10:02:00.25Z,claim-invalid,launcher-not-genuine,agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001,Platform team,release-bot,release automation,false
+build-1.example.com,3001,2026-12-01T10:03:00Z,claim-invalid,binding-mismatch:exe,agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001,Platform team,release-bot,release automation,false
+build-1.example.com,3002,2026-12-01T10:03:00.25Z,claim-invalid,binding-mismatch:exe,agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001,Platform team,release-bot,release automation,false
+build-1.example.com,4001,2026-12-01T10:04:00Z,claim-invalid,binding-mismatch:user,agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001,Platform team,release-bot,release automation,false
+build-1.example.com,4002,2026-12-01T10:04:00.25Z,claim-invalid,binding-mismatch:user,agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001,Platform team,release-bot,release automation,false
+build-1.example.com,6001,2026-12-01T10:06:00Z,claim-invalid,revoked,agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000002,Platform team,triage-bot,issue triage,false
+build-1.example.com,6002,2026-12-01T10:06:00.25Z,claim-invalid,revoked,agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000002,Platform team,triage-bot,issue triage,false
+build-1.example.com,7001,2026-12-01T10:07:00Z,claim-invalid,unknown-tag,agt2_56475aa75463474c0285df5dbf2bcab7_deadbeefdeadbeef,,,,false
+build-1.example.com,7002,2026-12-01T10:07:00.25Z,claim-invalid,unknown-tag,agt2_56475aa75463474c0285df5dbf2bcab7_deadbeefdeadbeef,,,,false
+build-1.example.com,8001,2026-12-01T10:08:00Z,untagged,,,,,,false
+build-1.example.com,8002,2026-12-01T10:08:00.25Z,untagged,,,,,,false
+build-1.example.com,10001,2026-12-01T10:10:00Z,other-owner,,agt2_03396219237f75a64f12aeb7f39723ab_0000000000000003,Data team,etl-bot,nightly ETL fixes,false
+build-1.example.com,10002,2026-12-01T10:10:00.25Z,other-owner,,agt2_03396219237f75a64f12aeb7f39723ab_0000000000000003,Data team,etl-bot,nightly ETL fixes,false
+build-2.example.com,5001,2026-12-01T10:05:00Z,claim-invalid,binding-mismatch:host,agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001,Platform team,release-bot,release automation,false
+build-2.example.com,5002,2026-12-01T10:05:00.25Z,claim-invalid,binding-mismatch:host,agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001,Platform team,release-bot,release automation,false

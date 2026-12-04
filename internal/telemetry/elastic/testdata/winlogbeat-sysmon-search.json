@@ -1,0 +1,2738 @@
+{
+  "took": 14,
+  "timed_out": false,
+  "_shards": {
+    "total": 3,
+    "successful": 3,
+    "skipped": 0,
+    "failed": 0
+  },
+  "hits": {
+    "total": {
+      "value": 21,
+      "relation": "eq"
+    },
+    "max_score": null,
+    "hits": [
+      {
+        "_index": ".ds-winlogbeat-8.19.4-2026.12.01-000001",
+        "_id": "af1739dfc9d30e8e260e",
+        "_score": null,
+        "_source": {
+          "@timestamp": "2026-12-01T10:01:00.000Z",
+          "agent": {
+            "type": "winlogbeat",
+            "version": "8.19.4",
+            "name": "build-1.example.com",
+            "hostname": "build-1.example.com",
+            "id": "6f0c4054-0000-4000-8000-000000000000"
+          },
+          "ecs": {
+            "version": "8.11.0"
+          },
+          "host": {
+            "name": "build-1.example.com",
+            "hostname": "build-1",
+            "id": "2beebb8e-e5f0-46ca-8635-97ba7bb8ccca",
+            "os": {
+              "family": "windows",
+              "name": "Windows Server 2022 Datacenter",
+              "type": "windows",
+              "platform": "windows"
+            }
+          },
+          "winlog": {
+            "api": "wineventlog",
+            "channel": "Microsoft-Windows-Sysmon/Operational",
+            "computer_name": "build-1.example.com",
+            "event_id": "1",
+            "opcode": "Info",
+            "provider_guid": "{5770385F-C22A-43E0-BF4C-06F5698FFBD9}",
+            "provider_name": "Microsoft-Windows-Sysmon",
+            "record_id": 482100,
+            "task": "Process Create (rule: ProcessCreate)",
+            "user": {
+              "domain": "NT AUTHORITY",
+              "identifier": "S-1-5-18",
+              "name": "SYSTEM",
+              "type": "User"
+            },
+            "version": 5,
+            "event_data": {
+              "Company": "Example",
+              "Description": "agent-tag.exe",
+              "FileVersion": "1.0.0.0",
+              "Hashes": "SHA1=1111111111111111111111111111111111111111,MD5=AD2E47F420F791BCB1CE4496F22F0256,SHA256=1111111111111111111111111111111111111111111111111111111111111111,IMPHASH=B63E6C5371B2A9C532B6809E191AB8F4",
+              "IntegrityLevel": "High",
+              "LogonGuid": "{c87a8ca60f0891b79d192fa86f019916}",
+              "LogonId": "0x1a2b3c",
+              "OriginalFileName": "agent-tag.exe",
+              "Product": "agent-tag.exe",
+              "TerminalSessionId": "2",
+              "User": "EXAMPLE\\builder",
+              "UtcTime": "2026-12-01 10:01:00.000"
+            }
+          },
+          "log": {
+            "level": "information"
+          },
+          "event": {
+            "category": [
+              "process"
+            ],
+            "type": [
+              "start"
+            ],
+            "action": "Process creation",
+            "code": "1",
+            "kind": "event",
+            "module": "sysmon",
+            "provider": "Microsoft-Windows-Sysmon",
+            "created": "2026-12-01T10:01:00.021Z"
+          },
+          "process": {
+            "pid": 1001,
+            "entity_id": "{cd900fa1-bf74-add5-d7a6-efbf3fc1ea83}",
+            "executable": "C:\\Program Files\\agent-tag\\agent-tag.exe",
+            "name": "agent-tag.exe",
+            "command_line": "\"C:\\Program Files\\agent-tag\\agent-tag.exe\" run --tag agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001 -- claude",
+            "args": [
+              "C:\\Program Files\\agent-tag\\agent-tag.exe",
+              "run",
+              "--tag",
+              "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001",
+              "--",
+              "claude"
+            ],
+            "working_directory": "C:\\Users\\builder\\src\\release-bot\\",
+            "pe": {
+              "original_file_name": "agent-tag.exe",
+              "company": "Example",
+              "description": "agent-tag.exe",
+              "file_version": "1.0.0.0",
+              "product": "agent-tag.exe"
+            },
+            "hash": {
+              "sha1": "1111111111111111111111111111111111111111",
+              "md5": "ad2e47f420f791bcb1ce4496f22f0256",
+              "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+              "imphash": "b63e6c5371b2a9c532b6809e191ab8f4"
+            },
+            "parent": {
+              "pid": 1000,
+              "entity_id": "{92bda922-98c0-514c-ef06-c9108adb639a}",
+              "executable": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+              "name": "powershell.exe",
+              "command_line": "\"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoLogo",
+              "args": [
+                "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+                "-NoLogo"
+              ]
+            }
+          },
+          "user": {
+            "domain": "EXAMPLE",
+            "name": "builder"
+          },
+          "related": {
+            "hash": [
+              "1111111111111111111111111111111111111111",
+              "ad2e47f420f791bcb1ce4496f22f0256",
+              "1111111111111111111111111111111111111111111111111111111111111111"
+            ],
+            "user": [
+              "builder"
+            ]
+          }
+        },
+        "sort": [
+          1796119260000
+        ]
+      },
+      {
+        "_index": ".ds-winlogbeat-8.19.4-2026.12.01-000001",
+        "_id": "20fdc2f968cc5c945117",
+        "_score": null,
+        "_source": {
+          "@timestamp": "2026-12-01T10:01:00.250Z",
+          "agent": {
+            "type": "winlogbeat",
+            "version": "8.19.4",
+            "name": "build-1.example.com",
+            "hostname": "build-1.example.com",
+            "id": "6f0c4054-0000-4000-8000-000000000000"
+          },
+          "ecs": {
+            "version": "8.11.0"
+          },
+          "host": {
+            "name": "build-1.example.com",
+            "hostname": "build-1",
+            "id": "2beebb8e-e5f0-46ca-8635-97ba7bb8ccca",
+            "os": {
+              "family": "windows",
+              "name": "Windows Server 2022 Datacenter",
+              "type": "windows",
+              "platform": "windows"
+            }
+          },
+          "winlog": {
+            "api": "wineventlog",
+            "channel": "Microsoft-Windows-Sysmon/Operational",
+            "computer_name": "build-1.example.com",
+            "event_id": "1",
+            "opcode": "Info",
+            "provider_guid": "{5770385F-C22A-43E0-BF4C-06F5698FFBD9}",
+            "provider_name": "Microsoft-Windows-Sysmon",
+            "record_id": 482103,
+            "task": "Process Create (rule: ProcessCreate)",
+            "user": {
+              "domain": "NT AUTHORITY",
+              "identifier": "S-1-5-18",
+              "name": "SYSTEM",
+              "type": "User"
+            },
+            "version": 5,
+            "event_data": {
+              "Company": "Example",
+              "Description": "claude.exe",
+              "FileVersion": "1.0.0.0",
+              "Hashes": "SHA1=C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1,MD5=ED77EF102C660C791EE22680E0370338,SHA256=C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1,IMPHASH=7354CE9ACF4324584CE5AAF06B5D699A",
+              "IntegrityLevel": "High",
+              "LogonGuid": "{c87a8ca60f0891b79d192fa86f019916}",
+              "LogonId": "0x1a2b3c",
+              "OriginalFileName": "claude.exe",
+              "Product": "claude.exe",
+              "TerminalSessionId": "2",
+              "User": "EXAMPLE\\builder",
+              "UtcTime": "2026-12-01 10:01:00.250"
+            }
+          },
+          "log": {
+            "level": "information"
+          },
+          "event": {
+            "category": [
+              "process"
+            ],
+            "type": [
+              "start"
+            ],
+            "action": "Process creation",
+            "code": "1",
+            "kind": "event",
+            "module": "sysmon",
+            "provider": "Microsoft-Windows-Sysmon",
+            "created": "2026-12-01T10:01:00.271Z"
+          },
+          "process": {
+            "pid": 1002,
+            "entity_id": "{e619717f-d99b-b1e5-6ad5-1998ce08b62d}",
+            "executable": "C:\\Users\\builder\\AppData\\Local\\Programs\\claude\\claude.exe",
+            "name": "claude.exe",
+            "command_line": "claude",
+            "args": [
+              "claude"
+            ],
+            "working_directory": "C:\\Users\\builder\\src\\release-bot\\",
+            "pe": {
+              "original_file_name": "claude.exe",
+              "company": "Example",
+              "description": "claude.exe",
+              "file_version": "1.0.0.0",
+              "product": "claude.exe"
+            },
+            "hash": {
+              "sha1": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+              "md5": "ed77ef102c660c791ee22680e0370338",
+              "sha256": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+              "imphash": "7354ce9acf4324584ce5aaf06b5d699a"
+            },
+            "parent": {
+              "pid": 1001,
+              "entity_id": "{cd900fa1-bf74-add5-d7a6-efbf3fc1ea83}",
+              "executable": "C:\\Program Files\\agent-tag\\agent-tag.exe",
+              "name": "agent-tag.exe",
+              "command_line": "\"C:\\Program Files\\agent-tag\\agent-tag.exe\" run --tag agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001 -- claude",
+              "args": [
+                "C:\\Program Files\\agent-tag\\agent-tag.exe",
+                "run",
+                "--tag",
+                "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001",
+                "--",
+                "claude"
+              ]
+            }
+          },
+          "user": {
+            "domain": "EXAMPLE",
+            "name": "builder"
+          },
+          "related": {
+            "hash": [
+              "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+              "ed77ef102c660c791ee22680e0370338",
+              "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1"
+            ],
+            "user": [
+              "builder"
+            ]
+          }
+        },
+        "sort": [
+          1796119260250
+        ]
+      },
+      {
+        "_index": ".ds-winlogbeat-8.19.4-2026.12.01-000001",
+        "_id": "90eabb64d5c69c5e0fe7",
+        "_score": null,
+        "_source": {
+          "@timestamp": "2026-12-01T10:01:01.250Z",
+          "agent": {
+            "type": "winlogbeat",
+            "version": "8.19.4",
+            "name": "build-1.example.com",
+            "hostname": "build-1.example.com",
+            "id": "6f0c4054-0000-4000-8000-000000000000"
+          },
+          "ecs": {
+            "version": "8.11.0"
+          },
+          "host": {
+            "name": "build-1.example.com",
+            "hostname": "build-1",
+            "id": "2beebb8e-e5f0-46ca-8635-97ba7bb8ccca",
+            "os": {
+              "family": "windows",
+              "name": "Windows Server 2022 Datacenter",
+              "type": "windows",
+              "platform": "windows"
+            }
+          },
+          "winlog": {
+            "api": "wineventlog",
+            "channel": "Microsoft-Windows-Sysmon/Operational",
+            "computer_name": "build-1.example.com",
+            "event_id": "1",
+            "opcode": "Info",
+            "provider_guid": "{5770385F-C22A-43E0-BF4C-06F5698FFBD9}",
+            "provider_name": "Microsoft-Windows-Sysmon",
+            "record_id": 482106,
+            "task": "Process Create (rule: ProcessCreate)",
+            "user": {
+              "domain": "NT AUTHORITY",
+              "identifier": "S-1-5-18",
+              "name": "SYSTEM",
+              "type": "User"
+            },
+            "version": 5,
+            "event_data": {
+              "Company": "Example",
+              "Description": "node.exe",
+              "FileVersion": "1.0.0.0",
+              "Hashes": "SHA1=4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E,MD5=60D3AE38851128C0C0CCCDBFCF284F13,SHA256=4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E,IMPHASH=A5EC6331F200624C8939F4B59B6679CF",
+              "IntegrityLevel": "High",
+              "LogonGuid": "{c87a8ca60f0891b79d192fa86f019916}",
+              "LogonId": "0x1a2b3c",
+              "OriginalFileName": "node.exe",
+              "Product": "node.exe",
+              "TerminalSessionId": "2",
+              "User": "EXAMPLE\\builder",
+              "UtcTime": "2026-12-01 10:01:01.250"
+            }
+          },
+          "log": {
+            "level": "information"
+          },
+          "event": {
+            "category": [
+              "process"
+            ],
+            "type": [
+              "start"
+            ],
+            "action": "Process creation",
+            "code": "1",
+            "kind": "event",
+            "module": "sysmon",
+            "provider": "Microsoft-Windows-Sysmon",
+            "created": "2026-12-01T10:01:01.271Z"
+          },
+          "process": {
+            "pid": 1003,
+            "entity_id": "{f9de1939-e843-c84e-5e38-486723c9aa2e}",
+            "executable": "C:\\Program Files\\nodejs\\node.exe",
+            "name": "node.exe",
+            "command_line": "\"C:\\Program Files\\nodejs\\node.exe\" C:\\mcp\\github-server\\index.js",
+            "args": [
+              "C:\\Program Files\\nodejs\\node.exe",
+              "C:\\mcp\\github-server\\index.js"
+            ],
+            "working_directory": "C:\\Users\\builder\\src\\release-bot\\",
+            "pe": {
+              "original_file_name": "node.exe",
+              "company": "Example",
+              "description": "node.exe",
+              "file_version": "1.0.0.0",
+              "product": "node.exe"
+            },
+            "hash": {
+              "sha1": "4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e",
+              "md5": "60d3ae38851128c0c0cccdbfcf284f13",
+              "sha256": "4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e",
+              "imphash": "a5ec6331f200624c8939f4b59b6679cf"
+            },
+            "parent": {
+              "pid": 1002,
+              "entity_id": "{e619717f-d99b-b1e5-6ad5-1998ce08b62d}",
+              "executable": "C:\\Users\\builder\\AppData\\Local\\Programs\\claude\\claude.exe",
+              "name": "claude.exe",
+              "command_line": "claude",
+              "args": [
+                "claude"
+              ]
+            }
+          },
+          "user": {
+            "domain": "EXAMPLE",
+            "name": "builder"
+          },
+          "related": {
+            "hash": [
+              "4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e",
+              "60d3ae38851128c0c0cccdbfcf284f13",
+              "4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e"
+            ],
+            "user": [
+              "builder"
+            ]
+          }
+        },
+        "sort": [
+          1796119261250
+        ]
+      },
+      {
+        "_index": ".ds-winlogbeat-8.19.4-2026.12.01-000001",
+        "_id": "aa7ccac494d7c9814698",
+        "_score": null,
+        "_source": {
+          "@timestamp": "2026-12-01T10:01:01.700Z",
+          "agent": {
+            "type": "winlogbeat",
+            "version": "8.19.4",
+            "name": "build-1.example.com",
+            "hostname": "build-1.example.com",
+            "id": "6f0c4054-0000-4000-8000-000000000000"
+          },
+          "ecs": {
+            "version": "8.11.0"
+          },
+          "host": {
+            "name": "build-1.example.com",
+            "hostname": "build-1",
+            "id": "2beebb8e-e5f0-46ca-8635-97ba7bb8ccca",
+            "os": {
+              "family": "windows",
+              "name": "Windows Server 2022 Datacenter",
+              "type": "windows",
+              "platform": "windows"
+            }
+          },
+          "winlog": {
+            "api": "wineventlog",
+            "channel": "Microsoft-Windows-Sysmon/Operational",
+            "computer_name": "build-1.example.com",
+            "event_id": "3",
+            "opcode": "Info",
+            "provider_guid": "{5770385F-C22A-43E0-BF4C-06F5698FFBD9}",
+            "provider_name": "Microsoft-Windows-Sysmon",
+            "record_id": 482109,
+            "task": "Network connection detected (rule: NetworkConnect)",
+            "user": {
+              "domain": "NT AUTHORITY",
+              "identifier": "S-1-5-18",
+              "name": "SYSTEM",
+              "type": "User"
+            },
+            "version": 5
+          },
+          "log": {
+            "level": "information"
+          },
+          "event": {
+            "category": [
+              "network"
+            ],
+            "type": [
+              "connection",
+              "start",
+              "protocol"
+            ],
+            "action": "Network connection",
+            "code": "3",
+            "kind": "event",
+            "module": "sysmon",
+            "provider": "Microsoft-Windows-Sysmon"
+          },
+          "process": {
+            "pid": 1002,
+            "entity_id": "{e619717f-d99b-b1e5-6ad5-1998ce08b62d}",
+            "executable": "C:\\Users\\builder\\AppData\\Local\\Programs\\claude\\claude.exe",
+            "name": "claude.exe"
+          },
+          "destination": {
+            "ip": "127.0.0.1",
+            "port": 39817
+          },
+          "source": {
+            "ip": "127.0.0.1",
+            "port": 52244
+          },
+          "network": {
+            "direction": "egress",
+            "transport": "tcp",
+            "type": "ipv4"
+          },
+          "user": {
+            "domain": "EXAMPLE",
+            "name": "builder"
+          }
+        },
+        "sort": [
+          1796119261700
+        ]
+      },
+      {
+        "_index": ".ds-winlogbeat-8.19.4-2026.12.01-000001",
+        "_id": "10b68d0dffb4f9eaafe2",
+        "_score": null,
+        "_source": {
+          "@timestamp": "2026-12-01T10:01:41.250Z",
+          "agent": {
+            "type": "winlogbeat",
+            "version": "8.19.4",
+            "name": "build-1.example.com",
+            "hostname": "build-1.example.com",
+            "id": "6f0c4054-0000-4000-8000-000000000000"
+          },
+          "ecs": {
+            "version": "8.11.0"
+          },
+          "host": {
+            "name": "build-1.example.com",
+            "hostname": "build-1",
+            "id": "2beebb8e-e5f0-46ca-8635-97ba7bb8ccca",
+            "os": {
+              "family": "windows",
+              "name": "Windows Server 2022 Datacenter",
+              "type": "windows",
+              "platform": "windows"
+            }
+          },
+          "winlog": {
+            "api": "wineventlog",
+            "channel": "Microsoft-Windows-Sysmon/Operational",
+            "computer_name": "build-1.example.com",
+            "event_id": "5",
+            "opcode": "Info",
+            "provider_guid": "{5770385F-C22A-43E0-BF4C-06F5698FFBD9}",
+            "provider_name": "Microsoft-Windows-Sysmon",
+            "record_id": 482112,
+            "task": "Process terminated (rule: ProcessTerminate)",
+            "user": {
+              "domain": "NT AUTHORITY",
+              "identifier": "S-1-5-18",
+              "name": "SYSTEM",
+              "type": "User"
+            },
+            "version": 5
+          },
+          "log": {
+            "level": "information"
+          },
+          "event": {
+            "category": [
+              "process"
+            ],
+            "type": [
+              "end"
+            ],
+            "action": "Process terminated",
+            "code": "5",
+            "kind": "event",
+            "module": "sysmon",
+            "provider": "Microsoft-Windows-Sysmon"
+          },
+          "process": {
+            "pid": 1003,
+            "entity_id": "{f9de1939-e843-c84e-5e38-486723c9aa2e}",
+            "executable": "C:\\Program Files\\nodejs\\node.exe",
+            "name": "node.exe"
+          },
+          "user": {
+            "domain": "NT AUTHORITY",
+            "name": "SYSTEM"
+          }
+        },
+        "sort": [
+          1796119301250
+        ]
+      },
+      {
+        "_index": ".ds-winlogbeat-8.19.4-2026.12.01-000001",
+        "_id": "296bd431ca97b472e08b",
+        "_score": null,
+        "_source": {
+          "@timestamp": "2026-12-01T10:02:00.000Z",
+          "agent": {
+            "type": "winlogbeat",
+            "version": "8.19.4",
+            "name": "build-1.example.com",
+            "hostname": "build-1.example.com",
+            "id": "6f0c4054-0000-4000-8000-000000000000"
+          },
+          "ecs": {
+            "version": "8.11.0"
+          },
+          "host": {
+            "name": "build-1.example.com",
+            "hostname": "build-1",
+            "id": "2beebb8e-e5f0-46ca-8635-97ba7bb8ccca",
+            "os": {
+              "family": "windows",
+              "name": "Windows Server 2022 Datacenter",
+              "type": "windows",
+              "platform": "windows"
+            }
+          },
+          "winlog": {
+            "api": "wineventlog",
+            "channel": "Microsoft-Windows-Sysmon/Operational",
+            "computer_name": "build-1.example.com",
+            "event_id": "1",
+            "opcode": "Info",
+            "provider_guid": "{5770385F-C22A-43E0-BF4C-06F5698FFBD9}",
+            "provider_name": "Microsoft-Windows-Sysmon",
+            "record_id": 482115,
+            "task": "Process Create (rule: ProcessCreate)",
+            "user": {
+              "domain": "NT AUTHORITY",
+              "identifier": "S-1-5-18",
+              "name": "SYSTEM",
+              "type": "User"
+            },
+            "version": 5,
+            "event_data": {
+              "Company": "Example",
+              "Description": "agent-tag.exe",
+              "FileVersion": "1.0.0.0",
+              "Hashes": "SHA1=FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF,MD5=6C1AB1C1DC1C344E4679BF443BEA3093,SHA256=FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF,IMPHASH=B63E6C5371B2A9C532B6809E191AB8F4",
+              "IntegrityLevel": "High",
+              "LogonGuid": "{c87a8ca60f0891b79d192fa86f019916}",
+              "LogonId": "0x1a2b3c",
+              "OriginalFileName": "agent-tag.exe",
+              "Product": "agent-tag.exe",
+              "TerminalSessionId": "2",
+              "User": "EXAMPLE\\builder",
+              "UtcTime": "2026-12-01 10:02:00.000"
+            }
+          },
+          "log": {
+            "level": "information"
+          },
+          "event": {
+            "category": [
+              "process"
+            ],
+            "type": [
+              "start"
+            ],
+            "action": "Process creation",
+            "code": "1",
+            "kind": "event",
+            "module": "sysmon",
+            "provider": "Microsoft-Windows-Sysmon",
+            "created": "2026-12-01T10:02:00.021Z"
+          },
+          "process": {
+            "pid": 2001,
+            "entity_id": "{d356cfb2-5451-a66a-c146-1faec13f3e20}",
+            "executable": "C:\\Program Files\\agent-tag\\agent-tag.exe",
+            "name": "agent-tag.exe",
+            "command_line": "\"C:\\Program Files\\agent-tag\\agent-tag.exe\" run --tag agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001 -- claude",
+            "args": [
+              "C:\\Program Files\\agent-tag\\agent-tag.exe",
+              "run",
+              "--tag",
+              "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001",
+              "--",
+              "claude"
+            ],
+            "working_directory": "C:\\Users\\builder\\src\\release-bot\\",
+            "pe": {
+              "original_file_name": "agent-tag.exe",
+              "company": "Example",
+              "description": "agent-tag.exe",
+              "file_version": "1.0.0.0",
+              "product": "agent-tag.exe"
+            },
+            "hash": {
+              "sha1": "ffffffffffffffffffffffffffffffffffffffff",
+              "md5": "6c1ab1c1dc1c344e4679bf443bea3093",
+              "sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+              "imphash": "b63e6c5371b2a9c532b6809e191ab8f4"
+            },
+            "parent": {
+              "pid": 2000,
+              "entity_id": "{e07681bf-bee6-c0b1-6197-7eec02061146}",
+              "executable": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+              "name": "powershell.exe",
+              "command_line": "\"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoLogo",
+              "args": [
+                "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+                "-NoLogo"
+              ]
+            }
+          },
+          "user": {
+            "domain": "EXAMPLE",
+            "name": "builder"
+          },
+          "related": {
+            "hash": [
+              "ffffffffffffffffffffffffffffffffffffffff",
+              "6c1ab1c1dc1c344e4679bf443bea3093",
+              "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+            ],
+            "user": [
+              "builder"
+            ]
+          }
+        },
+        "sort": [
+          1796119320000
+        ]
+      },
+      {
+        "_index": ".ds-winlogbeat-8.19.4-2026.12.01-000001",
+        "_id": "8072381646146f2f9e23",
+        "_score": null,
+        "_source": {
+          "@timestamp": "2026-12-01T10:02:00.250Z",
+          "agent": {
+            "type": "winlogbeat",
+            "version": "8.19.4",
+            "name": "build-1.example.com",
+            "hostname": "build-1.example.com",
+            "id": "6f0c4054-0000-4000-8000-000000000000"
+          },
+          "ecs": {
+            "version": "8.11.0"
+          },
+          "host": {
+            "name": "build-1.example.com",
+            "hostname": "build-1",
+            "id": "2beebb8e-e5f0-46ca-8635-97ba7bb8ccca",
+            "os": {
+              "family": "windows",
+              "name": "Windows Server 2022 Datacenter",
+              "type": "windows",
+              "platform": "windows"
+            }
+          },
+          "winlog": {
+            "api": "wineventlog",
+            "channel": "Microsoft-Windows-Sysmon/Operational",
+            "computer_name": "build-1.example.com",
+            "event_id": "1",
+            "opcode": "Info",
+            "provider_guid": "{5770385F-C22A-43E0-BF4C-06F5698FFBD9}",
+            "provider_name": "Microsoft-Windows-Sysmon",
+            "record_id": 482118,
+            "task": "Process Create (rule: ProcessCreate)",
+            "user": {
+              "domain": "NT AUTHORITY",
+              "identifier": "S-1-5-18",
+              "name": "SYSTEM",
+              "type": "User"
+            },
+            "version": 5,
+            "event_data": {
+              "Company": "Example",
+              "Description": "claude.exe",
+              "FileVersion": "1.0.0.0",
+              "Hashes": "SHA1=C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1,MD5=ED77EF102C660C791EE22680E0370338,SHA256=C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1,IMPHASH=7354CE9ACF4324584CE5AAF06B5D699A",
+              "IntegrityLevel": "High",
+              "LogonGuid": "{c87a8ca60f0891b79d192fa86f019916}",
+              "LogonId": "0x1a2b3c",
+              "OriginalFileName": "claude.exe",
+              "Product": "claude.exe",
+              "TerminalSessionId": "2",
+              "User": "EXAMPLE\\builder",
+              "UtcTime": "2026-12-01 10:02:00.250"
+            }
+          },
+          "log": {
+            "level": "information"
+          },
+          "event": {
+            "category": [
+              "process"
+            ],
+            "type": [
+              "start"
+            ],
+            "action": "Process creation",
+            "code": "1",
+            "kind": "event",
+            "module": "sysmon",
+            "provider": "Microsoft-Windows-Sysmon",
+            "created": "2026-12-01T10:02:00.271Z"
+          },
+          "process": {
+            "pid": 2002,
+            "entity_id": "{ea87b0f6-4ff0-01f6-e982-70949d7832b8}",
+            "executable": "C:\\Users\\builder\\AppData\\Local\\Programs\\claude\\claude.exe",
+            "name": "claude.exe",
+            "command_line": "claude",
+            "args": [
+              "claude"
+            ],
+            "working_directory": "C:\\Users\\builder\\src\\release-bot\\",
+            "pe": {
+              "original_file_name": "claude.exe",
+              "company": "Example",
+              "description": "claude.exe",
+              "file_version": "1.0.0.0",
+              "product": "claude.exe"
+            },
+            "hash": {
+              "sha1": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+              "md5": "ed77ef102c660c791ee22680e0370338",
+              "sha256": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+              "imphash": "7354ce9acf4324584ce5aaf06b5d699a"
+            },
+            "parent": {
+              "pid": 2001,
+              "entity_id": "{d356cfb2-5451-a66a-c146-1faec13f3e20}",
+              "executable": "C:\\Program Files\\agent-tag\\agent-tag.exe",
+              "name": "agent-tag.exe",
+              "command_line": "\"C:\\Program Files\\agent-tag\\agent-tag.exe\" run --tag agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001 -- claude",
+              "args": [
+                "C:\\Program Files\\agent-tag\\agent-tag.exe",
+                "run",
+                "--tag",
+                "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001",
+                "--",
+                "claude"
+              ]
+            }
+          },
+          "user": {
+            "domain": "EXAMPLE",
+            "name": "builder"
+          },
+          "related": {
+            "hash": [
+              "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+              "ed77ef102c660c791ee22680e0370338",
+              "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1"
+            ],
+            "user": [
+              "builder"
+            ]
+          }
+        },
+        "sort": [
+          1796119320250
+        ]
+      },
+      {
+        "_index": ".ds-winlogbeat-8.19.4-2026.12.01-000001",
+        "_id": "ea1885304ed2abbbc907",
+        "_score": null,
+        "_source": {
+          "@timestamp": "2026-12-01T10:03:00.000Z",
+          "agent": {
+            "type": "winlogbeat",
+            "version": "8.19.4",
+            "name": "build-1.example.com",
+            "hostname": "build-1.example.com",
+            "id": "6f0c4054-0000-4000-8000-000000000000"
+          },
+          "ecs": {
+            "version": "8.11.0"
+          },
+          "host": {
+            "name": "build-1.example.com",
+            "hostname": "build-1",
+            "id": "2beebb8e-e5f0-46ca-8635-97ba7bb8ccca",
+            "os": {
+              "family": "windows",
+              "name": "Windows Server 2022 Datacenter",
+              "type": "windows",
+              "platform": "windows"
+            }
+          },
+          "winlog": {
+            "api": "wineventlog",
+            "channel": "Microsoft-Windows-Sysmon/Operational",
+            "computer_name": "build-1.example.com",
+            "event_id": "1",
+            "opcode": "Info",
+            "provider_guid": "{5770385F-C22A-43E0-BF4C-06F5698FFBD9}",
+            "provider_name": "Microsoft-Windows-Sysmon",
+            "record_id": 482121,
+            "task": "Process Create (rule: ProcessCreate)",
+            "user": {
+              "domain": "NT AUTHORITY",
+              "identifier": "S-1-5-18",
+              "name": "SYSTEM",
+              "type": "User"
+            },
+            "version": 5,
+            "event_data": {
+              "Company": "Example",
+              "Description": "agent-tag.exe",
+              "FileVersion": "1.0.0.0",
+              "Hashes": "SHA1=2222222222222222222222222222222222222222,MD5=611213A871C13F52E26488EABB473D03,SHA256=2222222222222222222222222222222222222222222222222222222222222222,IMPHASH=B63E6C5371B2A9C532B6809E191AB8F4",
+              "IntegrityLevel": "High",
+              "LogonGuid": "{c87a8ca60f0891b79d192fa86f019916}",
+              "LogonId": "0x1a2b3c",
+              "OriginalFileName": "agent-tag.exe",
+              "Product": "agent-tag.exe",
+              "TerminalSessionId": "2",
+              "User": "EXAMPLE\\builder",
+              "UtcTime": "2026-12-01 10:03:00.000"
+            }
+          },
+          "log": {
+            "level": "information"
+          },
+          "event": {
+            "category": [
+              "process"
+            ],
+            "type": [
+              "start"
+            ],
+            "action": "Process creation",
+            "code": "1",
+            "kind": "event",
+            "module": "sysmon",
+            "provider": "Microsoft-Windows-Sysmon",
+            "created": "2026-12-01T10:03:00.021Z"
+          },
+          "process": {
+            "pid": 3001,
+            "entity_id": "{a2d64225-5347-d428-8806-cfb734618a20}",
+            "executable": "C:\\Program Files\\agent-tag\\agent-tag.exe",
+            "name": "agent-tag.exe",
+            "command_line": "\"C:\\Program Files\\agent-tag\\agent-tag.exe\" run --tag agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001 -- claude",
+            "args": [
+              "C:\\Program Files\\agent-tag\\agent-tag.exe",
+              "run",
+              "--tag",
+              "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001",
+              "--",
+              "claude"
+            ],
+            "working_directory": "C:\\Users\\builder\\src\\release-bot\\",
+            "pe": {
+              "original_file_name": "agent-tag.exe",
+              "company": "Example",
+              "description": "agent-tag.exe",
+              "file_version": "1.0.0.0",
+              "product": "agent-tag.exe"
+            },
+            "hash": {
+              "sha1": "2222222222222222222222222222222222222222",
+              "md5": "611213a871c13f52e26488eabb473d03",
+              "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+              "imphash": "b63e6c5371b2a9c532b6809e191ab8f4"
+            },
+            "parent": {
+              "pid": 3000,
+              "entity_id": "{255c2501-01a6-3fba-094a-fdb2e24877de}",
+              "executable": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+              "name": "powershell.exe",
+              "command_line": "\"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoLogo",
+              "args": [
+                "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+                "-NoLogo"
+              ]
+            }
+          },
+          "user": {
+            "domain": "EXAMPLE",
+            "name": "builder"
+          },
+          "related": {
+            "hash": [
+              "2222222222222222222222222222222222222222",
+              "611213a871c13f52e26488eabb473d03",
+              "2222222222222222222222222222222222222222222222222222222222222222"
+            ],
+            "user": [
+              "builder"
+            ]
+          }
+        },
+        "sort": [
+          1796119380000
+        ]
+      },
+      {
+        "_index": ".ds-winlogbeat-8.19.4-2026.12.01-000001",
+        "_id": "58d4d1983b0e1f96828b",
+        "_score": null,
+        "_source": {
+          "@timestamp": "2026-12-01T10:03:00.250Z",
+          "agent": {
+            "type": "winlogbeat",
+            "version": "8.19.4",
+            "name": "build-1.example.com",
+            "hostname": "build-1.example.com",
+            "id": "6f0c4054-0000-4000-8000-000000000000"
+          },
+          "ecs": {
+            "version": "8.11.0"
+          },
+          "host": {
+            "name": "build-1.example.com",
+            "hostname": "build-1",
+            "id": "2beebb8e-e5f0-46ca-8635-97ba7bb8ccca",
+            "os": {
+              "family": "windows",
+              "name": "Windows Server 2022 Datacenter",
+              "type": "windows",
+              "platform": "windows"
+            }
+          },
+          "winlog": {
+            "api": "wineventlog",
+            "channel": "Microsoft-Windows-Sysmon/Operational",
+            "computer_name": "build-1.example.com",
+            "event_id": "1",
+            "opcode": "Info",
+            "provider_guid": "{5770385F-C22A-43E0-BF4C-06F5698FFBD9}",
+            "provider_name": "Microsoft-Windows-Sysmon",
+            "record_id": 482124,
+            "task": "Process Create (rule: ProcessCreate)",
+            "user": {
+              "domain": "NT AUTHORITY",
+              "identifier": "S-1-5-18",
+              "name": "SYSTEM",
+              "type": "User"
+            },
+            "version": 5,
+            "event_data": {
+              "Company": "Example",
+              "Description": "claude.exe",
+              "FileVersion": "1.0.0.0",
+              "Hashes": "SHA1=E1E1E1E1E1E1E1E1E1E1E1E1E1E1E1E1E1E1E1E1,MD5=85244A491FE7E60E4010116DBA65AEF6,SHA256=E1E1E1E1E1E1E1E1E1E1E1E1E1E1E1E1E1E1E1E1E1E1E1E1E1E1E1E1E1E1E1E1,IMPHASH=7354CE9ACF4324584CE5AAF06B5D699A",
+              "IntegrityLevel": "High",
+              "LogonGuid": "{c87a8ca60f0891b79d192fa86f019916}",
+              "LogonId": "0x1a2b3c",
+              "OriginalFileName": "claude.exe",
+              "Product": "claude.exe",
+              "TerminalSessionId": "2",
+              "User": "EXAMPLE\\builder",
+              "UtcTime": "2026-12-01 10:03:00.250"
+            }
+          },
+          "log": {
+            "level": "information"
+          },
+          "event": {
+            "category": [
+              "process"
+            ],
+            "type": [
+              "start"
+            ],
+            "action": "Process creation",
+            "code": "1",
+            "kind": "event",
+            "module": "sysmon",
+            "provider": "Microsoft-Windows-Sysmon",
+            "created": "2026-12-01T10:03:00.271Z"
+          },
+          "process": {
+            "pid": 3002,
+            "entity_id": "{c9eb3a27-9449-c1f3-0be7-ccc502659877}",
+            "executable": "C:\\Users\\builder\\AppData\\Local\\Programs\\claude\\claude.exe",
+            "name": "claude.exe",
+            "command_line": "claude",
+            "args": [
+              "claude"
+            ],
+            "working_directory": "C:\\Users\\builder\\src\\release-bot\\",
+            "pe": {
+              "original_file_name": "claude.exe",
+              "company": "Example",
+              "description": "claude.exe",
+              "file_version": "1.0.0.0",
+              "product": "claude.exe"
+            },
+            "hash": {
+              "sha1": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
+              "md5": "85244a491fe7e60e4010116dba65aef6",
+              "sha256": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
+              "imphash": "7354ce9acf4324584ce5aaf06b5d699a"
+            },
+            "parent": {
+              "pid": 3001,
+              "entity_id": "{a2d64225-5347-d428-8806-cfb734618a20}",
+              "executable": "C:\\Program Files\\agent-tag\\agent-tag.exe",
+              "name": "agent-tag.exe",
+              "command_line": "\"C:\\Program Files\\agent-tag\\agent-tag.exe\" run --tag agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001 -- claude",
+              "args": [
+                "C:\\Program Files\\agent-tag\\agent-tag.exe",
+                "run",
+                "--tag",
+                "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001",
+                "--",
+                "claude"
+              ]
+            }
+          },
+          "user": {
+            "domain": "EXAMPLE",
+            "name": "builder"
+          },
+          "related": {
+            "hash": [
+              "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
+              "85244a491fe7e60e4010116dba65aef6",
+              "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1"
+            ],
+            "user": [
+              "builder"
+            ]
+          }
+        },
+        "sort": [
+          1796119380250
+        ]
+      },
+      {
+        "_index": ".ds-winlogbeat-8.19.4-2026.12.01-000001",
+        "_id": "f3c5ea2cb558b1b839a4",
+        "_score": null,
+        "_source": {
+          "@timestamp": "2026-12-01T10:04:00.000Z",
+          "agent": {
+            "type": "winlogbeat",
+            "version": "8.19.4",
+            "name": "build-1.example.com",
+            "hostname": "build-1.example.com",
+            "id": "6f0c4054-0000-4000-8000-000000000000"
+          },
+          "ecs": {
+            "version": "8.11.0"
+          },
+          "host": {
+            "name": "build-1.example.com",
+            "hostname": "build-1",
+            "id": "2beebb8e-e5f0-46ca-8635-97ba7bb8ccca",
+            "os": {
+              "family": "windows",
+              "name": "Windows Server 2022 Datacenter",
+              "type": "windows",
+              "platform": "windows"
+            }
+          },
+          "winlog": {
+            "api": "wineventlog",
+            "channel": "Microsoft-Windows-Sysmon/Operational",
+            "computer_name": "build-1.example.com",
+            "event_id": "1",
+            "opcode": "Info",
+            "provider_guid": "{5770385F-C22A-43E0-BF4C-06F5698FFBD9}",
+            "provider_name": "Microsoft-Windows-Sysmon",
+            "record_id": 482127,
+            "task": "Process Create (rule: ProcessCreate)",
+            "user": {
+              "domain": "NT AUTHORITY",
+              "identifier": "S-1-5-18",
+              "name": "SYSTEM",
+              "type": "User"
+            },
+            "version": 5,
+            "event_data": {
+              "Company": "Example",
+              "Description": "agent-tag.exe",
+              "FileVersion": "1.0.0.0",
+              "Hashes": "SHA1=2222222222222222222222222222222222222222,MD5=611213A871C13F52E26488EABB473D03,SHA256=2222222222222222222222222222222222222222222222222222222222222222,IMPHASH=B63E6C5371B2A9C532B6809E191AB8F4",
+              "IntegrityLevel": "High",
+              "LogonGuid": "{e0c554ca949c29c35f7d24ba2310bdf8}",
+              "LogonId": "0x1a2b3c",
+              "OriginalFileName": "agent-tag.exe",
+              "Product": "agent-tag.exe",
+              "TerminalSessionId": "2",
+              "User": "EXAMPLE\\intruder",
+              "UtcTime": "2026-12-01 10:04:00.000"
+            }
+          },
+          "log": {
+            "level": "information"
+          },
+          "event": {
+            "category": [
+              "process"
+            ],
+            "type": [
+              "start"
+            ],
+            "action": "Process creation",
+            "code": "1",
+            "kind": "event",
+            "module": "sysmon",
+            "provider": "Microsoft-Windows-Sysmon",
+            "created": "2026-12-01T10:04:00.021Z"
+          },
+          "process": {
+            "pid": 4001,
+            "entity_id": "{5801ebb1-f222-857c-9335-d79c7c9fdd7c}",
+            "executable": "C:\\Program Files\\agent-tag\\agent-tag.exe",
+            "name": "agent-tag.exe",
+            "command_line": "\"C:\\Program Files\\agent-tag\\agent-tag.exe\" run --tag agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001 -- claude",
+            "args": [
+              "C:\\Program Files\\agent-tag\\agent-tag.exe",
+              "run",
+              "--tag",
+              "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001",
+              "--",
+              "claude"
+            ],
+            "working_directory": "C:\\Users\\builder\\src\\release-bot\\",
+            "pe": {
+              "original_file_name": "agent-tag.exe",
+              "company": "Example",
+              "description": "agent-tag.exe",
+              "file_version": "1.0.0.0",
+              "product": "agent-tag.exe"
+            },
+            "hash": {
+              "sha1": "2222222222222222222222222222222222222222",
+              "md5": "611213a871c13f52e26488eabb473d03",
+              "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+              "imphash": "b63e6c5371b2a9c532b6809e191ab8f4"
+            },
+            "parent": {
+              "pid": 4000,
+              "entity_id": "{e2671e9f-3e13-670d-96df-2afc303bcd6b}",
+              "executable": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+              "name": "powershell.exe",
+              "command_line": "\"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoLogo",
+              "args": [
+                "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+                "-NoLogo"
+              ]
+            }
+          },
+          "user": {
+            "domain": "EXAMPLE",
+            "name": "intruder"
+          },
+          "related": {
+            "hash": [
+              "2222222222222222222222222222222222222222",
+              "611213a871c13f52e26488eabb473d03",
+              "2222222222222222222222222222222222222222222222222222222222222222"
+            ],
+            "user": [
+              "intruder"
+            ]
+          }
+        },
+        "sort": [
+          1796119440000
+        ]
+      },
+      {
+        "_index": ".ds-winlogbeat-8.19.4-2026.12.01-000001",
+        "_id": "63ade38cf7644fb1ad06",
+        "_score": null,
+        "_source": {
+          "@timestamp": "2026-12-01T10:04:00.250Z",
+          "agent": {
+            "type": "winlogbeat",
+            "version": "8.19.4",
+            "name": "build-1.example.com",
+            "hostname": "build-1.example.com",
+            "id": "6f0c4054-0000-4000-8000-000000000000"
+          },
+          "ecs": {
+            "version": "8.11.0"
+          },
+          "host": {
+            "name": "build-1.example.com",
+            "hostname": "build-1",
+            "id": "2beebb8e-e5f0-46ca-8635-97ba7bb8ccca",
+            "os": {
+              "family": "windows",
+              "name": "Windows Server 2022 Datacenter",
+              "type": "windows",
+              "platform": "windows"
+            }
+          },
+          "winlog": {
+            "api": "wineventlog",
+            "channel": "Microsoft-Windows-Sysmon/Operational",
+            "computer_name": "build-1.example.com",
+            "event_id": "1",
+            "opcode": "Info",
+            "provider_guid": "{5770385F-C22A-43E0-BF4C-06F5698FFBD9}",
+            "provider_name": "Microsoft-Windows-Sysmon",
+            "record_id": 482130,
+            "task": "Process Create (rule: ProcessCreate)",
+            "user": {
+              "domain": "NT AUTHORITY",
+              "identifier": "S-1-5-18",
+              "name": "SYSTEM",
+              "type": "User"
+            },
+            "version": 5,
+            "event_data": {
+              "Company": "Example",
+              "Description": "claude.exe",
+              "FileVersion": "1.0.0.0",
+              "Hashes": "SHA1=C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1,MD5=ED77EF102C660C791EE22680E0370338,SHA256=C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1,IMPHASH=7354CE9ACF4324584CE5AAF06B5D699A",
+              "IntegrityLevel": "High",
+              "LogonGuid": "{e0c554ca949c29c35f7d24ba2310bdf8}",
+              "LogonId": "0x1a2b3c",
+              "OriginalFileName": "claude.exe",
+              "Product": "claude.exe",
+              "TerminalSessionId": "2",
+              "User": "EXAMPLE\\intruder",
+              "UtcTime": "2026-12-01 10:04:00.250"
+            }
+          },
+          "log": {
+            "level": "information"
+          },
+          "event": {
+            "category": [
+              "process"
+            ],
+            "type": [
+              "start"
+            ],
+            "action": "Process creation",
+            "code": "1",
+            "kind": "event",
+            "module": "sysmon",
+            "provider": "Microsoft-Windows-Sysmon",
+            "created": "2026-12-01T10:04:00.271Z"
+          },
+          "process": {
+            "pid": 4002,
+            "entity_id": "{ccc57a02-dd26-312f-6d1f-e68498165692}",
+            "executable": "C:\\Users\\builder\\AppData\\Local\\Programs\\claude\\claude.exe",
+            "name": "claude.exe",
+            "command_line": "claude",
+            "args": [
+              "claude"
+            ],
+            "working_directory": "C:\\Users\\builder\\src\\release-bot\\",
+            "pe": {
+              "original_file_name": "claude.exe",
+              "company": "Example",
+              "description": "claude.exe",
+              "file_version": "1.0.0.0",
+              "product": "claude.exe"
+            },
+            "hash": {
+              "sha1": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+              "md5": "ed77ef102c660c791ee22680e0370338",
+              "sha256": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+              "imphash": "7354ce9acf4324584ce5aaf06b5d699a"
+            },
+            "parent": {
+              "pid": 4001,
+              "entity_id": "{5801ebb1-f222-857c-9335-d79c7c9fdd7c}",
+              "executable": "C:\\Program Files\\agent-tag\\agent-tag.exe",
+              "name": "agent-tag.exe",
+              "command_line": "\"C:\\Program Files\\agent-tag\\agent-tag.exe\" run --tag agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001 -- claude",
+              "args": [
+                "C:\\Program Files\\agent-tag\\agent-tag.exe",
+                "run",
+                "--tag",
+                "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001",
+                "--",
+                "claude"
+              ]
+            }
+          },
+          "user": {
+            "domain": "EXAMPLE",
+            "name": "intruder"
+          },
+          "related": {
+            "hash": [
+              "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+              "ed77ef102c660c791ee22680e0370338",
+              "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1"
+            ],
+            "user": [
+              "intruder"
+            ]
+          }
+        },
+        "sort": [
+          1796119440250
+        ]
+      },
+      {
+        "_index": ".ds-winlogbeat-8.19.4-2026.12.01-000001",
+        "_id": "bb8faccd6bb2beed61e0",
+        "_score": null,
+        "_source": {
+          "@timestamp": "2026-12-01T10:05:00.000Z",
+          "agent": {
+            "type": "winlogbeat",
+            "version": "8.19.4",
+            "name": "build-2.example.com",
+            "hostname": "build-2.example.com",
+            "id": "bc050f66-0000-4000-8000-000000000000"
+          },
+          "ecs": {
+            "version": "8.11.0"
+          },
+          "host": {
+            "name": "build-2.example.com",
+            "hostname": "build-2",
+            "id": "7c1d03aa-91f4-4b6e-8a52-0d3e6b2f9c18",
+            "os": {
+              "family": "windows",
+              "name": "Windows Server 2022 Datacenter",
+              "type": "windows",
+              "platform": "windows"
+            }
+          },
+          "winlog": {
+            "api": "wineventlog",
+            "channel": "Microsoft-Windows-Sysmon/Operational",
+            "computer_name": "build-2.example.com",
+            "event_id": "1",
+            "opcode": "Info",
+            "provider_guid": "{5770385F-C22A-43E0-BF4C-06F5698FFBD9}",
+            "provider_name": "Microsoft-Windows-Sysmon",
+            "record_id": 482133,
+            "task": "Process Create (rule: ProcessCreate)",
+            "user": {
+              "domain": "NT AUTHORITY",
+              "identifier": "S-1-5-18",
+              "name": "SYSTEM",
+              "type": "User"
+            },
+            "version": 5,
+            "event_data": {
+              "Company": "Example",
+              "Description": "agent-tag.exe",
+              "FileVersion": "1.0.0.0",
+              "Hashes": "SHA1=1111111111111111111111111111111111111111,MD5=AD2E47F420F791BCB1CE4496F22F0256,SHA256=1111111111111111111111111111111111111111111111111111111111111111,IMPHASH=B63E6C5371B2A9C532B6809E191AB8F4",
+              "IntegrityLevel": "High",
+              "LogonGuid": "{c87a8ca60f0891b79d192fa86f019916}",
+              "LogonId": "0x1a2b3c",
+              "OriginalFileName": "agent-tag.exe",
+              "Product": "agent-tag.exe",
+              "TerminalSessionId": "2",
+              "User": "EXAMPLE\\builder",
+              "UtcTime": "2026-12-01 10:05:00.000"
+            }
+          },
+          "log": {
+            "level": "information"
+          },
+          "event": {
+            "category": [
+              "process"
+            ],
+            "type": [
+              "start"
+            ],
+            "action": "Process creation",
+            "code": "1",
+            "kind": "event",
+            "module": "sysmon",
+            "provider": "Microsoft-Windows-Sysmon",
+            "created": "2026-12-01T10:05:00.021Z"
+          },
+          "process": {
+            "pid": 5001,
+            "entity_id": "{2e6e150a-7263-8e24-ba40-a1fcdc64bff3}",
+            "executable": "C:\\Program Files\\agent-tag\\agent-tag.exe",
+            "name": "agent-tag.exe",
+            "command_line": "\"C:\\Program Files\\agent-tag\\agent-tag.exe\" run --tag agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001 -- claude",
+            "args": [
+              "C:\\Program Files\\agent-tag\\agent-tag.exe",
+              "run",
+              "--tag",
+              "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001",
+              "--",
+              "claude"
+            ],
+            "working_directory": "C:\\Users\\builder\\src\\release-bot\\",
+            "pe": {
+              "original_file_name": "agent-tag.exe",
+              "company": "Example",
+              "description": "agent-tag.exe",
+              "file_version": "1.0.0.0",
+              "product": "agent-tag.exe"
+            },
+            "hash": {
+              "sha1": "1111111111111111111111111111111111111111",
+              "md5": "ad2e47f420f791bcb1ce4496f22f0256",
+              "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+              "imphash": "b63e6c5371b2a9c532b6809e191ab8f4"
+            },
+            "parent": {
+              "pid": 5000,
+              "entity_id": "{1d13d9d5-a61d-4bec-1e91-c150d2309762}",
+              "executable": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+              "name": "powershell.exe",
+              "command_line": "\"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoLogo",
+              "args": [
+                "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+                "-NoLogo"
+              ]
+            }
+          },
+          "user": {
+            "domain": "EXAMPLE",
+            "name": "builder"
+          },
+          "related": {
+            "hash": [
+              "1111111111111111111111111111111111111111",
+              "ad2e47f420f791bcb1ce4496f22f0256",
+              "1111111111111111111111111111111111111111111111111111111111111111"
+            ],
+            "user": [
+              "builder"
+            ]
+          }
+        },
+        "sort": [
+          1796119500000
+        ]
+      },
+      {
+        "_index": ".ds-winlogbeat-8.19.4-2026.12.01-000001",
+        "_id": "04f598573115fc6c4718",
+        "_score": null,
+        "_source": {
+          "@timestamp": "2026-12-01T10:05:00.250Z",
+          "agent": {
+            "type": "winlogbeat",
+            "version": "8.19.4",
+            "name": "build-2.example.com",
+            "hostname": "build-2.example.com",
+            "id": "bc050f66-0000-4000-8000-000000000000"
+          },
+          "ecs": {
+            "version": "8.11.0"
+          },
+          "host": {
+            "name": "build-2.example.com",
+            "hostname": "build-2",
+            "id": "7c1d03aa-91f4-4b6e-8a52-0d3e6b2f9c18",
+            "os": {
+              "family": "windows",
+              "name": "Windows Server 2022 Datacenter",
+              "type": "windows",
+              "platform": "windows"
+            }
+          },
+          "winlog": {
+            "api": "wineventlog",
+            "channel": "Microsoft-Windows-Sysmon/Operational",
+            "computer_name": "build-2.example.com",
+            "event_id": "1",
+            "opcode": "Info",
+            "provider_guid": "{5770385F-C22A-43E0-BF4C-06F5698FFBD9}",
+            "provider_name": "Microsoft-Windows-Sysmon",
+            "record_id": 482136,
+            "task": "Process Create (rule: ProcessCreate)",
+            "user": {
+              "domain": "NT AUTHORITY",
+              "identifier": "S-1-5-18",
+              "name": "SYSTEM",
+              "type": "User"
+            },
+            "version": 5,
+            "event_data": {
+              "Company": "Example",
+              "Description": "claude.exe",
+              "FileVersion": "1.0.0.0",
+              "Hashes": "SHA1=C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1,MD5=ED77EF102C660C791EE22680E0370338,SHA256=C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1,IMPHASH=7354CE9ACF4324584CE5AAF06B5D699A",
+              "IntegrityLevel": "High",
+              "LogonGuid": "{c87a8ca60f0891b79d192fa86f019916}",
+              "LogonId": "0x1a2b3c",
+              "OriginalFileName": "claude.exe",
+              "Product": "claude.exe",
+              "TerminalSessionId": "2",
+              "User": "EXAMPLE\\builder",
+              "UtcTime": "2026-12-01 10:05:00.250"
+            }
+          },
+          "log": {
+            "level": "information"
+          },
+          "event": {
+            "category": [
+              "process"
+            ],
+            "type": [
+              "start"
+            ],
+            "action": "Process creation",
+            "code": "1",
+            "kind": "event",
+            "module": "sysmon",
+            "provider": "Microsoft-Windows-Sysmon",
+            "created": "2026-12-01T10:05:00.271Z"
+          },
+          "process": {
+            "pid": 5002,
+            "entity_id": "{3b18a27e-565a-001d-fd64-a0c3276fe957}",
+            "executable": "C:\\Users\\builder\\AppData\\Local\\Programs\\claude\\claude.exe",
+            "name": "claude.exe",
+            "command_line": "claude",
+            "args": [
+              "claude"
+            ],
+            "working_directory": "C:\\Users\\builder\\src\\release-bot\\",
+            "pe": {
+              "original_file_name": "claude.exe",
+              "company": "Example",
+              "description": "claude.exe",
+              "file_version": "1.0.0.0",
+              "product": "claude.exe"
+            },
+            "hash": {
+              "sha1": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+              "md5": "ed77ef102c660c791ee22680e0370338",
+              "sha256": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+              "imphash": "7354ce9acf4324584ce5aaf06b5d699a"
+            },
+            "parent": {
+              "pid": 5001,
+              "entity_id": "{2e6e150a-7263-8e24-ba40-a1fcdc64bff3}",
+              "executable": "C:\\Program Files\\agent-tag\\agent-tag.exe",
+              "name": "agent-tag.exe",
+              "command_line": "\"C:\\Program Files\\agent-tag\\agent-tag.exe\" run --tag agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001 -- claude",
+              "args": [
+                "C:\\Program Files\\agent-tag\\agent-tag.exe",
+                "run",
+                "--tag",
+                "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001",
+                "--",
+                "claude"
+              ]
+            }
+          },
+          "user": {
+            "domain": "EXAMPLE",
+            "name": "builder"
+          },
+          "related": {
+            "hash": [
+              "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+              "ed77ef102c660c791ee22680e0370338",
+              "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1"
+            ],
+            "user": [
+              "builder"
+            ]
+          }
+        },
+        "sort": [
+          1796119500250
+        ]
+      },
+      {
+        "_index": ".ds-winlogbeat-8.19.4-2026.12.01-000001",
+        "_id": "5acf71b2e7cb82b148d6",
+        "_score": null,
+        "_source": {
+          "@timestamp": "2026-12-01T10:06:00.000Z",
+          "agent": {
+            "type": "winlogbeat",
+            "version": "8.19.4",
+            "name": "build-1.example.com",
+            "hostname": "build-1.example.com",
+            "id": "6f0c4054-0000-4000-8000-000000000000"
+          },
+          "ecs": {
+            "version": "8.11.0"
+          },
+          "host": {
+            "name": "build-1.example.com",
+            "hostname": "build-1",
+            "id": "2beebb8e-e5f0-46ca-8635-97ba7bb8ccca",
+            "os": {
+              "family": "windows",
+              "name": "Windows Server 2022 Datacenter",
+              "type": "windows",
+              "platform": "windows"
+            }
+          },
+          "winlog": {
+            "api": "wineventlog",
+            "channel": "Microsoft-Windows-Sysmon/Operational",
+            "computer_name": "build-1.example.com",
+            "event_id": "1",
+            "opcode": "Info",
+            "provider_guid": "{5770385F-C22A-43E0-BF4C-06F5698FFBD9}",
+            "provider_name": "Microsoft-Windows-Sysmon",
+            "record_id": 482139,
+            "task": "Process Create (rule: ProcessCreate)",
+            "user": {
+              "domain": "NT AUTHORITY",
+              "identifier": "S-1-5-18",
+              "name": "SYSTEM",
+              "type": "User"
+            },
+            "version": 5,
+            "event_data": {
+              "Company": "Example",
+              "Description": "agent-tag.exe",
+              "FileVersion": "1.0.0.0",
+              "Hashes": "SHA1=1111111111111111111111111111111111111111,MD5=AD2E47F420F791BCB1CE4496F22F0256,SHA256=1111111111111111111111111111111111111111111111111111111111111111,IMPHASH=B63E6C5371B2A9C532B6809E191AB8F4",
+              "IntegrityLevel": "High",
+              "LogonGuid": "{c87a8ca60f0891b79d192fa86f019916}",
+              "LogonId": "0x1a2b3c",
+              "OriginalFileName": "agent-tag.exe",
+              "Product": "agent-tag.exe",
+              "TerminalSessionId": "2",
+              "User": "EXAMPLE\\builder",
+              "UtcTime": "2026-12-01 10:06:00.000"
+            }
+          },
+          "log": {
+            "level": "information"
+          },
+          "event": {
+            "category": [
+              "process"
+            ],
+            "type": [
+              "start"
+            ],
+            "action": "Process creation",
+            "code": "1",
+            "kind": "event",
+            "module": "sysmon",
+            "provider": "Microsoft-Windows-Sysmon",
+            "created": "2026-12-01T10:06:00.021Z"
+          },
+          "process": {
+            "pid": 6001,
+            "entity_id": "{63b10a5a-974d-ec4d-272f-90aedda6aafe}",
+            "executable": "C:\\Program Files\\agent-tag\\agent-tag.exe",
+            "name": "agent-tag.exe",
+            "command_line": "\"C:\\Program Files\\agent-tag\\agent-tag.exe\" run --tag agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000002 -- claude",
+            "args": [
+              "C:\\Program Files\\agent-tag\\agent-tag.exe",
+              "run",
+              "--tag",
+              "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000002",
+              "--",
+              "claude"
+            ],
+            "working_directory": "C:\\Users\\builder\\src\\release-bot\\",
+            "pe": {
+              "original_file_name": "agent-tag.exe",
+              "company": "Example",
+              "description": "agent-tag.exe",
+              "file_version": "1.0.0.0",
+              "product": "agent-tag.exe"
+            },
+            "hash": {
+              "sha1": "1111111111111111111111111111111111111111",
+              "md5": "ad2e47f420f791bcb1ce4496f22f0256",
+              "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+              "imphash": "b63e6c5371b2a9c532b6809e191ab8f4"
+            },
+            "parent": {
+              "pid": 6000,
+              "entity_id": "{aaab29a5-bfa5-7e3d-0ac6-91c02473e3f4}",
+              "executable": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+              "name": "powershell.exe",
+              "command_line": "\"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoLogo",
+              "args": [
+                "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+                "-NoLogo"
+              ]
+            }
+          },
+          "user": {
+            "domain": "EXAMPLE",
+            "name": "builder"
+          },
+          "related": {
+            "hash": [
+              "1111111111111111111111111111111111111111",
+              "ad2e47f420f791bcb1ce4496f22f0256",
+              "1111111111111111111111111111111111111111111111111111111111111111"
+            ],
+            "user": [
+              "builder"
+            ]
+          }
+        },
+        "sort": [
+          1796119560000
+        ]
+      },
+      {
+        "_index": ".ds-winlogbeat-8.19.4-2026.12.01-000001",
+        "_id": "eedd6b278eeaf12d728e",
+        "_score": null,
+        "_source": {
+          "@timestamp": "2026-12-01T10:06:00.250Z",
+          "agent": {
+            "type": "winlogbeat",
+            "version": "8.19.4",
+            "name": "build-1.example.com",
+            "hostname": "build-1.example.com",
+            "id": "6f0c4054-0000-4000-8000-000000000000"
+          },
+          "ecs": {
+            "version": "8.11.0"
+          },
+          "host": {
+            "name": "build-1.example.com",
+            "hostname": "build-1",
+            "id": "2beebb8e-e5f0-46ca-8635-97ba7bb8ccca",
+            "os": {
+              "family": "windows",
+              "name": "Windows Server 2022 Datacenter",
+              "type": "windows",
+              "platform": "windows"
+            }
+          },
+          "winlog": {
+            "api": "wineventlog",
+            "channel": "Microsoft-Windows-Sysmon/Operational",
+            "computer_name": "build-1.example.com",
+            "event_id": "1",
+            "opcode": "Info",
+            "provider_guid": "{5770385F-C22A-43E0-BF4C-06F5698FFBD9}",
+            "provider_name": "Microsoft-Windows-Sysmon",
+            "record_id": 482142,
+            "task": "Process Create (rule: ProcessCreate)",
+            "user": {
+              "domain": "NT AUTHORITY",
+              "identifier": "S-1-5-18",
+              "name": "SYSTEM",
+              "type": "User"
+            },
+            "version": 5,
+            "event_data": {
+              "Company": "Example",
+              "Description": "claude.exe",
+              "FileVersion": "1.0.0.0",
+              "Hashes": "SHA1=C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1,MD5=ED77EF102C660C791EE22680E0370338,SHA256=C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1,IMPHASH=7354CE9ACF4324584CE5AAF06B5D699A",
+              "IntegrityLevel": "High",
+              "LogonGuid": "{c87a8ca60f0891b79d192fa86f019916}",
+              "LogonId": "0x1a2b3c",
+              "OriginalFileName": "claude.exe",
+              "Product": "claude.exe",
+              "TerminalSessionId": "2",
+              "User": "EXAMPLE\\builder",
+              "UtcTime": "2026-12-01 10:06:00.250"
+            }
+          },
+          "log": {
+            "level": "information"
+          },
+          "event": {
+            "category": [
+              "process"
+            ],
+            "type": [
+              "start"
+            ],
+            "action": "Process creation",
+            "code": "1",
+            "kind": "event",
+            "module": "sysmon",
+            "provider": "Microsoft-Windows-Sysmon",
+            "created": "2026-12-01T10:06:00.271Z"
+          },
+          "process": {
+            "pid": 6002,
+            "entity_id": "{60e5a556-1a10-c167-3b9f-58b72fcb08ba}",
+            "executable": "C:\\Users\\builder\\AppData\\Local\\Programs\\claude\\claude.exe",
+            "name": "claude.exe",
+            "command_line": "claude",
+            "args": [
+              "claude"
+            ],
+            "working_directory": "C:\\Users\\builder\\src\\release-bot\\",
+            "pe": {
+              "original_file_name": "claude.exe",
+              "company": "Example",
+              "description": "claude.exe",
+              "file_version": "1.0.0.0",
+              "product": "claude.exe"
+            },
+            "hash": {
+              "sha1": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+              "md5": "ed77ef102c660c791ee22680e0370338",
+              "sha256": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+              "imphash": "7354ce9acf4324584ce5aaf06b5d699a"
+            },
+            "parent": {
+              "pid": 6001,
+              "entity_id": "{63b10a5a-974d-ec4d-272f-90aedda6aafe}",
+              "executable": "C:\\Program Files\\agent-tag\\agent-tag.exe",
+              "name": "agent-tag.exe",
+              "command_line": "\"C:\\Program Files\\agent-tag\\agent-tag.exe\" run --tag agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000002 -- claude",
+              "args": [
+                "C:\\Program Files\\agent-tag\\agent-tag.exe",
+                "run",
+                "--tag",
+                "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000002",
+                "--",
+                "claude"
+              ]
+            }
+          },
+          "user": {
+            "domain": "EXAMPLE",
+            "name": "builder"
+          },
+          "related": {
+            "hash": [
+              "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+              "ed77ef102c660c791ee22680e0370338",
+              "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1"
+            ],
+            "user": [
+              "builder"
+            ]
+          }
+        },
+        "sort": [
+          1796119560250
+        ]
+      },
+      {
+        "_index": ".ds-winlogbeat-8.19.4-2026.12.01-000001",
+        "_id": "470e445d2db09bdd31d7",
+        "_score": null,
+        "_source": {
+          "@timestamp": "2026-12-01T10:07:00.000Z",
+          "agent": {
+            "type": "winlogbeat",
+            "version": "8.19.4",
+            "name": "build-1.example.com",
+            "hostname": "build-1.example.com",
+            "id": "6f0c4054-0000-4000-8000-000000000000"
+          },
+          "ecs": {
+            "version": "8.11.0"
+          },
+          "host": {
+            "name": "build-1.example.com",
+            "hostname": "build-1",
+            "id": "2beebb8e-e5f0-46ca-8635-97ba7bb8ccca",
+            "os": {
+              "family": "windows",
+              "name": "Windows Server 2022 Datacenter",
+              "type": "windows",
+              "platform": "windows"
+            }
+          },
+          "winlog": {
+            "api": "wineventlog",
+            "channel": "Microsoft-Windows-Sysmon/Operational",
+            "computer_name": "build-1.example.com",
+            "event_id": "1",
+            "opcode": "Info",
+            "provider_guid": "{5770385F-C22A-43E0-BF4C-06F5698FFBD9}",
+            "provider_name": "Microsoft-Windows-Sysmon",
+            "record_id": 482145,
+            "task": "Process Create (rule: ProcessCreate)",
+            "user": {
+              "domain": "NT AUTHORITY",
+              "identifier": "S-1-5-18",
+              "name": "SYSTEM",
+              "type": "User"
+            },
+            "version": 5,
+            "event_data": {
+              "Company": "Example",
+              "Description": "agent-tag.exe",
+              "FileVersion": "1.0.0.0",
+              "Hashes": "SHA1=1111111111111111111111111111111111111111,MD5=AD2E47F420F791BCB1CE4496F22F0256,SHA256=1111111111111111111111111111111111111111111111111111111111111111,IMPHASH=B63E6C5371B2A9C532B6809E191AB8F4",
+              "IntegrityLevel": "High",
+              "LogonGuid": "{c87a8ca60f0891b79d192fa86f019916}",
+              "LogonId": "0x1a2b3c",
+              "OriginalFileName": "agent-tag.exe",
+              "Product": "agent-tag.exe",
+              "TerminalSessionId": "2",
+              "User": "EXAMPLE\\builder",
+              "UtcTime": "2026-12-01 10:07:00.000"
+            }
+          },
+          "log": {
+            "level": "information"
+          },
+          "event": {
+            "category": [
+              "process"
+            ],
+            "type": [
+              "start"
+            ],
+            "action": "Process creation",
+            "code": "1",
+            "kind": "event",
+            "module": "sysmon",
+            "provider": "Microsoft-Windows-Sysmon",
+            "created": "2026-12-01T10:07:00.021Z"
+          },
+          "process": {
+            "pid": 7001,
+            "entity_id": "{1cadd12d-152c-24f7-57ef-265ded1f94d6}",
+            "executable": "C:\\Program Files\\agent-tag\\agent-tag.exe",
+            "name": "agent-tag.exe",
+            "command_line": "\"C:\\Program Files\\agent-tag\\agent-tag.exe\" run --tag agt2_56475aa75463474c0285df5dbf2bcab7_deadbeefdeadbeef -- claude",
+            "args": [
+              "C:\\Program Files\\agent-tag\\agent-tag.exe",
+              "run",
+              "--tag",
+              "agt2_56475aa75463474c0285df5dbf2bcab7_deadbeefdeadbeef",
+              "--",
+              "claude"
+            ],
+            "working_directory": "C:\\Users\\builder\\src\\release-bot\\",
+            "pe": {
+              "original_file_name": "agent-tag.exe",
+              "company": "Example",
+              "description": "agent-tag.exe",
+              "file_version": "1.0.0.0",
+              "product": "agent-tag.exe"
+            },
+            "hash": {
+              "sha1": "1111111111111111111111111111111111111111",
+              "md5": "ad2e47f420f791bcb1ce4496f22f0256",
+              "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+              "imphash": "b63e6c5371b2a9c532b6809e191ab8f4"
+            },
+            "parent": {
+              "pid": 7000,
+              "entity_id": "{e93033a2-f206-dd41-7255-2bb5640fe2a9}",
+              "executable": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+              "name": "powershell.exe",
+              "command_line": "\"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoLogo",
+              "args": [
+                "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+                "-NoLogo"
+              ]
+            }
+          },
+          "user": {
+            "domain": "EXAMPLE",
+            "name": "builder"
+          },
+          "related": {
+            "hash": [
+              "1111111111111111111111111111111111111111",
+              "ad2e47f420f791bcb1ce4496f22f0256",
+              "1111111111111111111111111111111111111111111111111111111111111111"
+            ],
+            "user": [
+              "builder"
+            ]
+          }
+        },
+        "sort": [
+          1796119620000
+        ]
+      },
+      {
+        "_index": ".ds-winlogbeat-8.19.4-2026.12.01-000001",
+        "_id": "1771db9ab2b2f97c596a",
+        "_score": null,
+        "_source": {
+          "@timestamp": "2026-12-01T10:07:00.250Z",
+          "agent": {
+            "type": "winlogbeat",
+            "version": "8.19.4",
+            "name": "build-1.example.com",
+            "hostname": "build-1.example.com",
+            "id": "6f0c4054-0000-4000-8000-000000000000"
+          },
+          "ecs": {
+            "version": "8.11.0"
+          },
+          "host": {
+            "name": "build-1.example.com",
+            "hostname": "build-1",
+            "id": "2beebb8e-e5f0-46ca-8635-97ba7bb8ccca",
+            "os": {
+              "family": "windows",
+              "name": "Windows Server 2022 Datacenter",
+              "type": "windows",
+              "platform": "windows"
+            }
+          },
+          "winlog": {
+            "api": "wineventlog",
+            "channel": "Microsoft-Windows-Sysmon/Operational",
+            "computer_name": "build-1.example.com",
+            "event_id": "1",
+            "opcode": "Info",
+            "provider_guid": "{5770385F-C22A-43E0-BF4C-06F5698FFBD9}",
+            "provider_name": "Microsoft-Windows-Sysmon",
+            "record_id": 482148,
+            "task": "Process Create (rule: ProcessCreate)",
+            "user": {
+              "domain": "NT AUTHORITY",
+              "identifier": "S-1-5-18",
+              "name": "SYSTEM",
+              "type": "User"
+            },
+            "version": 5,
+            "event_data": {
+              "Company": "Example",
+              "Description": "claude.exe",
+              "FileVersion": "1.0.0.0",
+              "Hashes": "SHA1=C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1,MD5=ED77EF102C660C791EE22680E0370338,SHA256=C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1,IMPHASH=7354CE9ACF4324584CE5AAF06B5D699A",
+              "IntegrityLevel": "High",
+              "LogonGuid": "{c87a8ca60f0891b79d192fa86f019916}",
+              "LogonId": "0x1a2b3c",
+              "OriginalFileName": "claude.exe",
+              "Product": "claude.exe",
+              "TerminalSessionId": "2",
+              "User": "EXAMPLE\\builder",
+              "UtcTime": "2026-12-01 10:07:00.250"
+            }
+          },
+          "log": {
+            "level": "information"
+          },
+          "event": {
+            "category": [
+              "process"
+            ],
+            "type": [
+              "start"
+            ],
+            "action": "Process creation",
+            "code": "1",
+            "kind": "event",
+            "module": "sysmon",
+            "provider": "Microsoft-Windows-Sysmon",
+            "created": "2026-12-01T10:07:00.271Z"
+          },
+          "process": {
+            "pid": 7002,
+            "entity_id": "{404ef2a4-fee2-cc87-f277-1c468cf6a93b}",
+            "executable": "C:\\Users\\builder\\AppData\\Local\\Programs\\claude\\claude.exe",
+            "name": "claude.exe",
+            "command_line": "claude",
+            "args": [
+              "claude"
+            ],
+            "working_directory": "C:\\Users\\builder\\src\\release-bot\\",
+            "pe": {
+              "original_file_name": "claude.exe",
+              "company": "Example",
+              "description": "claude.exe",
+              "file_version": "1.0.0.0",
+              "product": "claude.exe"
+            },
+            "hash": {
+              "sha1": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+              "md5": "ed77ef102c660c791ee22680e0370338",
+              "sha256": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+              "imphash": "7354ce9acf4324584ce5aaf06b5d699a"
+            },
+            "parent": {
+              "pid": 7001,
+              "entity_id": "{1cadd12d-152c-24f7-57ef-265ded1f94d6}",
+              "executable": "C:\\Program Files\\agent-tag\\agent-tag.exe",
+              "name": "agent-tag.exe",
+              "command_line": "\"C:\\Program Files\\agent-tag\\agent-tag.exe\" run --tag agt2_56475aa75463474c0285df5dbf2bcab7_deadbeefdeadbeef -- claude",
+              "args": [
+                "C:\\Program Files\\agent-tag\\agent-tag.exe",
+                "run",
+                "--tag",
+                "agt2_56475aa75463474c0285df5dbf2bcab7_deadbeefdeadbeef",
+                "--",
+                "claude"
+              ]
+            }
+          },
+          "user": {
+            "domain": "EXAMPLE",
+            "name": "builder"
+          },
+          "related": {
+            "hash": [
+              "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+              "ed77ef102c660c791ee22680e0370338",
+              "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1"
+            ],
+            "user": [
+              "builder"
+            ]
+          }
+        },
+        "sort": [
+          1796119620250
+        ]
+      },
+      {
+        "_index": ".ds-winlogbeat-8.19.4-2026.12.01-000001",
+        "_id": "fa80787ae22e52da4beb",
+        "_score": null,
+        "_source": {
+          "@timestamp": "2026-12-01T10:08:00.000Z",
+          "agent": {
+            "type": "winlogbeat",
+            "version": "8.19.4",
+            "name": "build-1.example.com",
+            "hostname": "build-1.example.com",
+            "id": "6f0c4054-0000-4000-8000-000000000000"
+          },
+          "ecs": {
+            "version": "8.11.0"
+          },
+          "host": {
+            "name": "build-1.example.com",
+            "hostname": "build-1",
+            "id": "2beebb8e-e5f0-46ca-8635-97ba7bb8ccca",
+            "os": {
+              "family": "windows",
+              "name": "Windows Server 2022 Datacenter",
+              "type": "windows",
+              "platform": "windows"
+            }
+          },
+          "winlog": {
+            "api": "wineventlog",
+            "channel": "Microsoft-Windows-Sysmon/Operational",
+            "computer_name": "build-1.example.com",
+            "event_id": "1",
+            "opcode": "Info",
+            "provider_guid": "{5770385F-C22A-43E0-BF4C-06F5698FFBD9}",
+            "provider_name": "Microsoft-Windows-Sysmon",
+            "record_id": 482151,
+            "task": "Process Create (rule: ProcessCreate)",
+            "user": {
+              "domain": "NT AUTHORITY",
+              "identifier": "S-1-5-18",
+              "name": "SYSTEM",
+              "type": "User"
+            },
+            "version": 5,
+            "event_data": {
+              "Company": "Example",
+              "Description": "cmd.exe",
+              "FileVersion": "1.0.0.0",
+              "Hashes": "SHA1=3E3E3E3E3E3E3E3E3E3E3E3E3E3E3E3E3E3E3E3E,MD5=973D7BC3909AD4CC32DA9D4FCCA680B4,SHA256=3E3E3E3E3E3E3E3E3E3E3E3E3E3E3E3E3E3E3E3E3E3E3E3E3E3E3E3E3E3E3E3E,IMPHASH=A46CD7D9337AFC25A221B58EF1C9970F",
+              "IntegrityLevel": "High",
+              "LogonGuid": "{c87a8ca60f0891b79d192fa86f019916}",
+              "LogonId": "0x1a2b3c",
+              "OriginalFileName": "Cmd.Exe",
+              "Product": "cmd.exe",
+              "TerminalSessionId": "2",
+              "User": "EXAMPLE\\builder",
+              "UtcTime": "2026-12-01 10:08:00.000"
+            }
+          },
+          "log": {
+            "level": "information"
+          },
+          "event": {
+            "category": [
+              "process"
+            ],
+            "type": [
+              "start"
+            ],
+            "action": "Process creation",
+            "code": "1",
+            "kind": "event",
+            "module": "sysmon",
+            "provider": "Microsoft-Windows-Sysmon",
+            "created": "2026-12-01T10:08:00.021Z"
+          },
+          "process": {
+            "pid": 8001,
+            "entity_id": "{9a2435a1-2c52-6744-c569-cfd64afdec21}",
+            "executable": "C:\\Windows\\System32\\cmd.exe",
+            "name": "cmd.exe",
+            "command_line": "cmd.exe /d /s /c \"\"C:\\Users\\builder\\AppData\\Roaming\\npm\\claude.cmd\" \"",
+            "args": [
+              "cmd.exe",
+              "/d",
+              "/s",
+              "/c",
+              "\"C:\\Users\\builder\\AppData\\Roaming\\npm\\claude.cmd\" "
+            ],
+            "working_directory": "C:\\Users\\builder\\src\\docs-bot\\",
+            "pe": {
+              "original_file_name": "Cmd.Exe",
+              "company": "Example",
+              "description": "cmd.exe",
+              "file_version": "1.0.0.0",
+              "product": "cmd.exe"
+            },
+            "hash": {
+              "sha1": "3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e",
+              "md5": "973d7bc3909ad4cc32da9d4fcca680b4",
+              "sha256": "3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e",
+              "imphash": "a46cd7d9337afc25a221b58ef1c9970f"
+            },
+            "parent": {
+              "pid": 8000,
+              "entity_id": "{4a139c19-2458-6ffc-06bb-f79bd97e9a82}",
+              "executable": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+              "name": "powershell.exe",
+              "command_line": "\"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoLogo",
+              "args": [
+                "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+                "-NoLogo"
+              ]
+            }
+          },
+          "user": {
+            "domain": "EXAMPLE",
+            "name": "builder"
+          },
+          "related": {
+            "hash": [
+              "3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e",
+              "973d7bc3909ad4cc32da9d4fcca680b4",
+              "3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e"
+            ],
+            "user": [
+              "builder"
+            ]
+          }
+        },
+        "sort": [
+          1796119680000
+        ]
+      },
+      {
+        "_index": ".ds-winlogbeat-8.19.4-2026.12.01-000001",
+        "_id": "2e1d76b2938bee3ba0ff",
+        "_score": null,
+        "_source": {
+          "@timestamp": "2026-12-01T10:08:00.250Z",
+          "agent": {
+            "type": "winlogbeat",
+            "version": "8.19.4",
+            "name": "build-1.example.com",
+            "hostname": "build-1.example.com",
+            "id": "6f0c4054-0000-4000-8000-000000000000"
+          },
+          "ecs": {
+            "version": "8.11.0"
+          },
+          "host": {
+            "name": "build-1.example.com",
+            "hostname": "build-1",
+            "id": "2beebb8e-e5f0-46ca-8635-97ba7bb8ccca",
+            "os": {
+              "family": "windows",
+              "name": "Windows Server 2022 Datacenter",
+              "type": "windows",
+              "platform": "windows"
+            }
+          },
+          "winlog": {
+            "api": "wineventlog",
+            "channel": "Microsoft-Windows-Sysmon/Operational",
+            "computer_name": "build-1.example.com",
+            "event_id": "1",
+            "opcode": "Info",
+            "provider_guid": "{5770385F-C22A-43E0-BF4C-06F5698FFBD9}",
+            "provider_name": "Microsoft-Windows-Sysmon",
+            "record_id": 482154,
+            "task": "Process Create (rule: ProcessCreate)",
+            "user": {
+              "domain": "NT AUTHORITY",
+              "identifier": "S-1-5-18",
+              "name": "SYSTEM",
+              "type": "User"
+            },
+            "version": 5,
+            "event_data": {
+              "Company": "Example",
+              "Description": "node.exe",
+              "FileVersion": "1.0.0.0",
+              "Hashes": "SHA1=4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E,MD5=60D3AE38851128C0C0CCCDBFCF284F13,SHA256=4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E,IMPHASH=A5EC6331F200624C8939F4B59B6679CF",
+              "IntegrityLevel": "High",
+              "LogonGuid": "{c87a8ca60f0891b79d192fa86f019916}",
+              "LogonId": "0x1a2b3c",
+              "OriginalFileName": "node.exe",
+              "Product": "node.exe",
+              "TerminalSessionId": "2",
+              "User": "EXAMPLE\\builder",
+              "UtcTime": "2026-12-01 10:08:00.250"
+            }
+          },
+          "log": {
+            "level": "information"
+          },
+          "event": {
+            "category": [
+              "process"
+            ],
+            "type": [
+              "start"
+            ],
+            "action": "Process creation",
+            "code": "1",
+            "kind": "event",
+            "module": "sysmon",
+            "provider": "Microsoft-Windows-Sysmon",
+            "created": "2026-12-01T10:08:00.271Z"
+          },
+          "process": {
+            "pid": 8002,
+            "entity_id": "{5df492a1-5a39-4404-f1b6-caa87e928f9c}",
+            "executable": "C:\\Program Files\\nodejs\\node.exe",
+            "name": "node.exe",
+            "command_line": "\"C:\\Program Files\\nodejs\\node.exe\"  \"C:\\Users\\builder\\AppData\\Roaming\\npm\\node_modules\\@anthropic-ai\\claude-code\\cli.js\"",
+            "args": [
+              "C:\\Program Files\\nodejs\\node.exe",
+              "C:\\Users\\builder\\AppData\\Roaming\\npm\\node_modules\\@anthropic-ai\\claude-code\\cli.js"
+            ],
+            "working_directory": "C:\\Users\\builder\\src\\docs-bot\\",
+            "pe": {
+              "original_file_name": "node.exe",
+              "company": "Example",
+              "description": "node.exe",
+              "file_version": "1.0.0.0",
+              "product": "node.exe"
+            },
+            "hash": {
+              "sha1": "4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e",
+              "md5": "60d3ae38851128c0c0cccdbfcf284f13",
+              "sha256": "4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e",
+              "imphash": "a5ec6331f200624c8939f4b59b6679cf"
+            },
+            "parent": {
+              "pid": 8001,
+              "entity_id": "{9a2435a1-2c52-6744-c569-cfd64afdec21}",
+              "executable": "C:\\Windows\\System32\\cmd.exe",
+              "name": "cmd.exe",
+              "command_line": "cmd.exe /d /s /c \"\"C:\\Users\\builder\\AppData\\Roaming\\npm\\claude.cmd\" \"",
+              "args": [
+                "cmd.exe",
+                "/d",
+                "/s",
+                "/c",
+                "\"C:\\Users\\builder\\AppData\\Roaming\\npm\\claude.cmd\" "
+              ]
+            }
+          },
+          "user": {
+            "domain": "EXAMPLE",
+            "name": "builder"
+          },
+          "related": {
+            "hash": [
+              "4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e",
+              "60d3ae38851128c0c0cccdbfcf284f13",
+              "4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e"
+            ],
+            "user": [
+              "builder"
+            ]
+          }
+        },
+        "sort": [
+          1796119680250
+        ]
+      },
+      {
+        "_index": ".ds-winlogbeat-8.19.4-2026.12.01-000001",
+        "_id": "05ed65bc2e28bb1c0d3f",
+        "_score": null,
+        "_source": {
+          "@timestamp": "2026-12-01T10:10:00.000Z",
+          "agent": {
+            "type": "winlogbeat",
+            "version": "8.19.4",
+            "name": "build-1.example.com",
+            "hostname": "build-1.example.com",
+            "id": "6f0c4054-0000-4000-8000-000000000000"
+          },
+          "ecs": {
+            "version": "8.11.0"
+          },
+          "host": {
+            "name": "build-1.example.com",
+            "hostname": "build-1",
+            "id": "2beebb8e-e5f0-46ca-8635-97ba7bb8ccca",
+            "os": {
+              "family": "windows",
+              "name": "Windows Server 2022 Datacenter",
+              "type": "windows",
+              "platform": "windows"
+            }
+          },
+          "winlog": {
+            "api": "wineventlog",
+            "channel": "Microsoft-Windows-Sysmon/Operational",
+            "computer_name": "build-1.example.com",
+            "event_id": "1",
+            "opcode": "Info",
+            "provider_guid": "{5770385F-C22A-43E0-BF4C-06F5698FFBD9}",
+            "provider_name": "Microsoft-Windows-Sysmon",
+            "record_id": 482157,
+            "task": "Process Create (rule: ProcessCreate)",
+            "user": {
+              "domain": "NT AUTHORITY",
+              "identifier": "S-1-5-18",
+              "name": "SYSTEM",
+              "type": "User"
+            },
+            "version": 5,
+            "event_data": {
+              "Company": "Example",
+              "Description": "agent-tag.exe",
+              "FileVersion": "1.0.0.0",
+              "Hashes": "SHA1=1111111111111111111111111111111111111111,MD5=AD2E47F420F791BCB1CE4496F22F0256,SHA256=1111111111111111111111111111111111111111111111111111111111111111,IMPHASH=B63E6C5371B2A9C532B6809E191AB8F4",
+              "IntegrityLevel": "High",
+              "LogonGuid": "{c87a8ca60f0891b79d192fa86f019916}",
+              "LogonId": "0x1a2b3c",
+              "OriginalFileName": "agent-tag.exe",
+              "Product": "agent-tag.exe",
+              "TerminalSessionId": "2",
+              "User": "EXAMPLE\\builder",
+              "UtcTime": "2026-12-01 10:10:00.000"
+            }
+          },
+          "log": {
+            "level": "information"
+          },
+          "event": {
+            "category": [
+              "process"
+            ],
+            "type": [
+              "start"
+            ],
+            "action": "Process creation",
+            "code": "1",
+            "kind": "event",
+            "module": "sysmon",
+            "provider": "Microsoft-Windows-Sysmon",
+            "created": "2026-12-01T10:10:00.021Z"
+          },
+          "process": {
+            "pid": 10001,
+            "entity_id": "{1f255a52-c3a0-0919-1e27-732a2c0e3d09}",
+            "executable": "C:\\Program Files\\agent-tag\\agent-tag.exe",
+            "name": "agent-tag.exe",
+            "command_line": "\"C:\\Program Files\\agent-tag\\agent-tag.exe\" run --tag agt2_03396219237f75a64f12aeb7f39723ab_0000000000000003 -- codex",
+            "args": [
+              "C:\\Program Files\\agent-tag\\agent-tag.exe",
+              "run",
+              "--tag",
+              "agt2_03396219237f75a64f12aeb7f39723ab_0000000000000003",
+              "--",
+              "codex"
+            ],
+            "working_directory": "C:\\Users\\builder\\src\\release-bot\\",
+            "pe": {
+              "original_file_name": "agent-tag.exe",
+              "company": "Example",
+              "description": "agent-tag.exe",
+              "file_version": "1.0.0.0",
+              "product": "agent-tag.exe"
+            },
+            "hash": {
+              "sha1": "1111111111111111111111111111111111111111",
+              "md5": "ad2e47f420f791bcb1ce4496f22f0256",
+              "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+              "imphash": "b63e6c5371b2a9c532b6809e191ab8f4"
+            },
+            "parent": {
+              "pid": 10000,
+              "entity_id": "{28c45a9e-3f24-763f-abb9-2fc47d988e73}",
+              "executable": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+              "name": "powershell.exe",
+              "command_line": "\"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoLogo",
+              "args": [
+                "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+                "-NoLogo"
+              ]
+            }
+          },
+          "user": {
+            "domain": "EXAMPLE",
+            "name": "builder"
+          },
+          "related": {
+            "hash": [
+              "1111111111111111111111111111111111111111",
+              "ad2e47f420f791bcb1ce4496f22f0256",
+              "1111111111111111111111111111111111111111111111111111111111111111"
+            ],
+            "user": [
+              "builder"
+            ]
+          }
+        },
+        "sort": [
+          1796119800000
+        ]
+      },
+      {
+        "_index": ".ds-winlogbeat-8.19.4-2026.12.01-000001",
+        "_id": "46a5fe348a3695b241fd",
+        "_score": null,
+        "_source": {
+          "@timestamp": "2026-12-01T10:10:00.250Z",
+          "agent": {
+            "type": "winlogbeat",
+            "version": "8.19.4",
+            "name": "build-1.example.com",
+            "hostname": "build-1.example.com",
+            "id": "6f0c4054-0000-4000-8000-000000000000"
+          },
+          "ecs": {
+            "version": "8.11.0"
+          },
+          "host": {
+            "name": "build-1.example.com",
+            "hostname": "build-1",
+            "id": "2beebb8e-e5f0-46ca-8635-97ba7bb8ccca",
+            "os": {
+              "family": "windows",
+              "name": "Windows Server 2022 Datacenter",
+              "type": "windows",
+              "platform": "windows"
+            }
+          },
+          "winlog": {
+            "api": "wineventlog",
+            "channel": "Microsoft-Windows-Sysmon/Operational",
+            "computer_name": "build-1.example.com",
+            "event_id": "1",
+            "opcode": "Info",
+            "provider_guid": "{5770385F-C22A-43E0-BF4C-06F5698FFBD9}",
+            "provider_name": "Microsoft-Windows-Sysmon",
+            "record_id": 482160,
+            "task": "Process Create (rule: ProcessCreate)",
+            "user": {
+              "domain": "NT AUTHORITY",
+              "identifier": "S-1-5-18",
+              "name": "SYSTEM",
+              "type": "User"
+            },
+            "version": 5,
+            "event_data": {
+              "Company": "Example",
+              "Description": "codex.exe",
+              "FileVersion": "1.0.0.0",
+              "Hashes": "SHA1=C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0,MD5=218808C9A8A95805D1BAFF7AE734A0FD,SHA256=C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0,IMPHASH=4DAB06FD05BF086F96443E845A6CD809",
+              "IntegrityLevel": "High",
+              "LogonGuid": "{c87a8ca60f0891b79d192fa86f019916}",
+              "LogonId": "0x1a2b3c",
+              "OriginalFileName": "codex.exe",
+              "Product": "codex.exe",
+              "TerminalSessionId": "2",
+              "User": "EXAMPLE\\builder",
+              "UtcTime": "2026-12-01 10:10:00.250"
+            }
+          },
+          "log": {
+            "level": "information"
+          },
+          "event": {
+            "category": [
+              "process"
+            ],
+            "type": [
+              "start"
+            ],
+            "action": "Process creation",
+            "code": "1",
+            "kind": "event",
+            "module": "sysmon",
+            "provider": "Microsoft-Windows-Sysmon",
+            "created": "2026-12-01T10:10:00.271Z"
+          },
+          "process": {
+            "pid": 10002,
+            "entity_id": "{0b3967aa-6715-2669-7edb-76a53851c49b}",
+            "executable": "C:\\Program Files\\codex\\codex.exe",
+            "name": "codex.exe",
+            "command_line": "codex exec \"fix the nightly job\"",
+            "args": [
+              "codex",
+              "exec",
+              "fix the nightly job"
+            ],
+            "working_directory": "C:\\Users\\builder\\src\\etl\\",
+            "pe": {
+              "original_file_name": "codex.exe",
+              "company": "Example",
+              "description": "codex.exe",
+              "file_version": "1.0.0.0",
+              "product": "codex.exe"
+            },
+            "hash": {
+              "sha1": "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0",
+              "md5": "218808c9a8a95805d1baff7ae734a0fd",
+              "sha256": "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0",
+              "imphash": "4dab06fd05bf086f96443e845a6cd809"
+            },
+            "parent": {
+              "pid": 10001,
+              "entity_id": "{1f255a52-c3a0-0919-1e27-732a2c0e3d09}",
+              "executable": "C:\\Program Files\\agent-tag\\agent-tag.exe",
+              "name": "agent-tag.exe",
+              "command_line": "\"C:\\Program Files\\agent-tag\\agent-tag.exe\" run --tag agt2_03396219237f75a64f12aeb7f39723ab_0000000000000003 -- codex",
+              "args": [
+                "C:\\Program Files\\agent-tag\\agent-tag.exe",
+                "run",
+                "--tag",
+                "agt2_03396219237f75a64f12aeb7f39723ab_0000000000000003",
+                "--",
+                "codex"
+              ]
+            }
+          },
+          "user": {
+            "domain": "EXAMPLE",
+            "name": "builder"
+          },
+          "related": {
+            "hash": [
+              "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0",
+              "218808c9a8a95805d1baff7ae734a0fd",
+              "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0"
+            ],
+            "user": [
+              "builder"
+            ]
+          }
+        },
+        "sort": [
+          1796119800250
+        ]
+      }
+    ]
+  }
+}

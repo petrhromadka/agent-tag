@@ -1,0 +1,8 @@
+# Test fixtures and golden files are compared byte for byte on every OS, so
+# they keep LF line endings on Windows checkouts too.
+**/testdata/** text eol=lf
+# These exports are kept byte for byte as the products write them (CRLF, a
+# byte order mark), so the readers' handling of both stays tested.
+internal/telemetry/defender/testdata/export.csv -text
+internal/telemetry/falcon/testdata/falcon-events.csv -text
+internal/telemetry/sysmon/testdata/sysmon-events.xml -text

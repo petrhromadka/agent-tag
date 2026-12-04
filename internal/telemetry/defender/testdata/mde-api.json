@@ -1,0 +1,458 @@
+{
+    "Schema": [
+        {
+            "Name": "Timestamp",
+            "Type": "DateTime"
+        },
+        {
+            "Name": "DeviceId",
+            "Type": "String"
+        },
+        {
+            "Name": "DeviceName",
+            "Type": "String"
+        },
+        {
+            "Name": "ActionType",
+            "Type": "String"
+        },
+        {
+            "Name": "FileName",
+            "Type": "String"
+        },
+        {
+            "Name": "FolderPath",
+            "Type": "String"
+        },
+        {
+            "Name": "SHA1",
+            "Type": "String"
+        },
+        {
+            "Name": "SHA256",
+            "Type": "String"
+        },
+        {
+            "Name": "MD5",
+            "Type": "String"
+        },
+        {
+            "Name": "FileSize",
+            "Type": "Long"
+        },
+        {
+            "Name": "ProcessVersionInfoCompanyName",
+            "Type": "String"
+        },
+        {
+            "Name": "ProcessVersionInfoOriginalFileName",
+            "Type": "String"
+        },
+        {
+            "Name": "ProcessId",
+            "Type": "Long"
+        },
+        {
+            "Name": "ProcessCommandLine",
+            "Type": "String"
+        },
+        {
+            "Name": "ProcessIntegrityLevel",
+            "Type": "String"
+        },
+        {
+            "Name": "ProcessTokenElevation",
+            "Type": "String"
+        },
+        {
+            "Name": "ProcessCreationTime",
+            "Type": "DateTime"
+        },
+        {
+            "Name": "AccountDomain",
+            "Type": "String"
+        },
+        {
+            "Name": "AccountName",
+            "Type": "String"
+        },
+        {
+            "Name": "AccountSid",
+            "Type": "String"
+        },
+        {
+            "Name": "AccountUpn",
+            "Type": "String"
+        },
+        {
+            "Name": "LogonId",
+            "Type": "Long"
+        },
+        {
+            "Name": "InitiatingProcessAccountDomain",
+            "Type": "String"
+        },
+        {
+            "Name": "InitiatingProcessAccountName",
+            "Type": "String"
+        },
+        {
+            "Name": "InitiatingProcessAccountSid",
+            "Type": "String"
+        },
+        {
+            "Name": "InitiatingProcessAccountUpn",
+            "Type": "String"
+        },
+        {
+            "Name": "InitiatingProcessIntegrityLevel",
+            "Type": "String"
+        },
+        {
+            "Name": "InitiatingProcessSHA1",
+            "Type": "String"
+        },
+        {
+            "Name": "InitiatingProcessSHA256",
+            "Type": "String"
+        },
+        {
+            "Name": "InitiatingProcessMD5",
+            "Type": "String"
+        },
+        {
+            "Name": "InitiatingProcessFileName",
+            "Type": "String"
+        },
+        {
+            "Name": "InitiatingProcessVersionInfoOriginalFileName",
+            "Type": "String"
+        },
+        {
+            "Name": "InitiatingProcessId",
+            "Type": "Long"
+        },
+        {
+            "Name": "InitiatingProcessCommandLine",
+            "Type": "String"
+        },
+        {
+            "Name": "InitiatingProcessCreationTime",
+            "Type": "DateTime"
+        },
+        {
+            "Name": "InitiatingProcessFolderPath",
+            "Type": "String"
+        },
+        {
+            "Name": "InitiatingProcessParentId",
+            "Type": "Long"
+        },
+        {
+            "Name": "InitiatingProcessParentFileName",
+            "Type": "String"
+        },
+        {
+            "Name": "InitiatingProcessParentCreationTime",
+            "Type": "DateTime"
+        },
+        {
+            "Name": "InitiatingProcessSignerType",
+            "Type": "String"
+        },
+        {
+            "Name": "InitiatingProcessSignatureStatus",
+            "Type": "String"
+        },
+        {
+            "Name": "ReportId",
+            "Type": "Long"
+        },
+        {
+            "Name": "AppGuardContainerId",
+            "Type": "String"
+        },
+        {
+            "Name": "AdditionalFields",
+            "Type": "String"
+        }
+    ],
+    "Results": [
+        {
+            "Timestamp": "2026-12-01T10:05:00.0350000Z",
+            "DeviceId": "9d8c7b6a5f4e3d2c1b0a99887766554433221100",
+            "DeviceName": "build-2.example.com",
+            "ActionType": "ProcessCreated",
+            "FileName": "agent-tag.exe",
+            "FolderPath": "C:\\Program Files\\agent-tag\\agent-tag.exe",
+            "SHA1": "1111111111111111111111111111111111111111",
+            "SHA256": "",
+            "MD5": "b63e6c5371b2a9c532b6809e191ab8f4",
+            "FileSize": 79080,
+            "ProcessVersionInfoCompanyName": "",
+            "ProcessVersionInfoOriginalFileName": "agent-tag.exe",
+            "ProcessId": 5001,
+            "ProcessCommandLine": "\"C:\\Program Files\\agent-tag\\agent-tag.exe\" run --tag agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001 -- claude",
+            "ProcessIntegrityLevel": "Medium",
+            "ProcessTokenElevation": "TokenElevationTypeLimited",
+            "ProcessCreationTime": "2026-12-01T10:05:00Z",
+            "AccountDomain": "EXAMPLE",
+            "AccountName": "builder",
+            "AccountSid": "S-1-5-21-1000-1000-1000-1001",
+            "AccountUpn": "builder@example.com",
+            "LogonId": 999007,
+            "InitiatingProcessAccountDomain": "EXAMPLE",
+            "InitiatingProcessAccountName": "builder",
+            "InitiatingProcessAccountSid": "S-1-5-21-1000-1000-1000-1001",
+            "InitiatingProcessAccountUpn": "builder@example.com",
+            "InitiatingProcessIntegrityLevel": "Medium",
+            "InitiatingProcessSHA1": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+            "InitiatingProcessSHA256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+            "InitiatingProcessMD5": "00e65aa87285501fa9625096081ba2d9",
+            "InitiatingProcessFileName": "powershell.exe",
+            "InitiatingProcessVersionInfoOriginalFileName": "PowerShell.EXE",
+            "InitiatingProcessId": 5000,
+            "InitiatingProcessCommandLine": "\"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoLogo",
+            "InitiatingProcessCreationTime": "2026-12-01T10:04:50Z",
+            "InitiatingProcessFolderPath": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "InitiatingProcessParentId": 4120,
+            "InitiatingProcessParentFileName": "explorer.exe",
+            "InitiatingProcessParentCreationTime": "2026-12-01T08:15:30.1230000Z",
+            "InitiatingProcessSignerType": "Unknown",
+            "InitiatingProcessSignatureStatus": "Valid",
+            "ReportId": 18400,
+            "AppGuardContainerId": "",
+            "AdditionalFields": ""
+        },
+        {
+            "Timestamp": "2026-12-01T10:05:00.2850000Z",
+            "DeviceId": "9d8c7b6a5f4e3d2c1b0a99887766554433221100",
+            "DeviceName": "build-2.example.com",
+            "ActionType": "ProcessCreated",
+            "FileName": "claude.exe",
+            "FolderPath": "C:\\Users\\builder\\.local\\bin\\claude.exe",
+            "SHA1": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+            "SHA256": "",
+            "MD5": "e05d4bf44e87422efc6d0b5b84b54ff8",
+            "FileSize": 77126,
+            "ProcessVersionInfoCompanyName": "",
+            "ProcessVersionInfoOriginalFileName": "claude.exe",
+            "ProcessId": 5002,
+            "ProcessCommandLine": "\"C:\\Users\\builder\\.local\\bin\\claude.exe\"",
+            "ProcessIntegrityLevel": "Medium",
+            "ProcessTokenElevation": "TokenElevationTypeLimited",
+            "ProcessCreationTime": "2026-12-01T10:05:00.2500000Z",
+            "AccountDomain": "EXAMPLE",
+            "AccountName": "builder",
+            "AccountSid": "S-1-5-21-1000-1000-1000-1001",
+            "AccountUpn": "builder@example.com",
+            "LogonId": 999007,
+            "InitiatingProcessAccountDomain": "EXAMPLE",
+            "InitiatingProcessAccountName": "builder",
+            "InitiatingProcessAccountSid": "S-1-5-21-1000-1000-1000-1001",
+            "InitiatingProcessAccountUpn": "builder@example.com",
+            "InitiatingProcessIntegrityLevel": "Medium",
+            "InitiatingProcessSHA1": "1111111111111111111111111111111111111111",
+            "InitiatingProcessSHA256": "",
+            "InitiatingProcessMD5": "b63e6c5371b2a9c532b6809e191ab8f4",
+            "InitiatingProcessFileName": "agent-tag.exe",
+            "InitiatingProcessVersionInfoOriginalFileName": "agent-tag.exe",
+            "InitiatingProcessId": 5001,
+            "InitiatingProcessCommandLine": "\"C:\\Program Files\\agent-tag\\agent-tag.exe\" run --tag agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001 -- claude",
+            "InitiatingProcessCreationTime": "2026-12-01T10:05:00Z",
+            "InitiatingProcessFolderPath": "C:\\Program Files\\agent-tag\\agent-tag.exe",
+            "InitiatingProcessParentId": 5000,
+            "InitiatingProcessParentFileName": "powershell.exe",
+            "InitiatingProcessParentCreationTime": "2026-12-01T10:04:50Z",
+            "InitiatingProcessSignerType": "Unknown",
+            "InitiatingProcessSignatureStatus": "Valid",
+            "ReportId": 18407,
+            "AppGuardContainerId": "",
+            "AdditionalFields": ""
+        },
+        {
+            "Timestamp": "2026-12-01T10:06:00.0350000Z",
+            "DeviceId": "7b0c9a2d3f4e5a6b7c8d9e0f1a2b3c4d5e6f7a8b",
+            "DeviceName": "build-1.example.com",
+            "ActionType": "ProcessCreated",
+            "FileName": "agent-tag.exe",
+            "FolderPath": "C:\\Program Files\\agent-tag\\agent-tag.exe",
+            "SHA1": "1111111111111111111111111111111111111111",
+            "SHA256": "",
+            "MD5": "b63e6c5371b2a9c532b6809e191ab8f4",
+            "FileSize": 79080,
+            "ProcessVersionInfoCompanyName": "",
+            "ProcessVersionInfoOriginalFileName": "agent-tag.exe",
+            "ProcessId": 6001,
+            "ProcessCommandLine": "\"C:\\Program Files\\agent-tag\\agent-tag.exe\" run --tag agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000002 -- claude",
+            "ProcessIntegrityLevel": "Medium",
+            "ProcessTokenElevation": "TokenElevationTypeLimited",
+            "ProcessCreationTime": "2026-12-01T10:06:00Z",
+            "AccountDomain": "EXAMPLE",
+            "AccountName": "builder",
+            "AccountSid": "S-1-5-21-1000-1000-1000-1001",
+            "AccountUpn": "builder@example.com",
+            "LogonId": 999007,
+            "InitiatingProcessAccountDomain": "EXAMPLE",
+            "InitiatingProcessAccountName": "builder",
+            "InitiatingProcessAccountSid": "S-1-5-21-1000-1000-1000-1001",
+            "InitiatingProcessAccountUpn": "builder@example.com",
+            "InitiatingProcessIntegrityLevel": "Medium",
+            "InitiatingProcessSHA1": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+            "InitiatingProcessSHA256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+            "InitiatingProcessMD5": "1db84dd95752eb70c6507e740a4beb77",
+            "InitiatingProcessFileName": "explorer.exe",
+            "InitiatingProcessVersionInfoOriginalFileName": "EXPLORER.EXE",
+            "InitiatingProcessId": 6000,
+            "InitiatingProcessCommandLine": "C:\\Windows\\Explorer.EXE",
+            "InitiatingProcessCreationTime": "2026-12-01T10:05:50Z",
+            "InitiatingProcessFolderPath": "C:\\Windows\\explorer.exe",
+            "InitiatingProcessParentId": 3980,
+            "InitiatingProcessParentFileName": "userinit.exe",
+            "InitiatingProcessParentCreationTime": "2026-12-01T08:15:29Z",
+            "InitiatingProcessSignerType": "Unknown",
+            "InitiatingProcessSignatureStatus": "Valid",
+            "ReportId": 18414,
+            "AppGuardContainerId": "",
+            "AdditionalFields": ""
+        },
+        {
+            "Timestamp": "2026-12-01T10:06:00.2850000Z",
+            "DeviceId": "7b0c9a2d3f4e5a6b7c8d9e0f1a2b3c4d5e6f7a8b",
+            "DeviceName": "build-1.example.com",
+            "ActionType": "ProcessCreated",
+            "FileName": "claude.exe",
+            "FolderPath": "C:\\Users\\builder\\.local\\bin\\claude.exe",
+            "SHA1": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+            "SHA256": "",
+            "MD5": "e05d4bf44e87422efc6d0b5b84b54ff8",
+            "FileSize": 77126,
+            "ProcessVersionInfoCompanyName": "",
+            "ProcessVersionInfoOriginalFileName": "claude.exe",
+            "ProcessId": 6002,
+            "ProcessCommandLine": "\"C:\\Users\\builder\\.local\\bin\\claude.exe\"",
+            "ProcessIntegrityLevel": "Medium",
+            "ProcessTokenElevation": "TokenElevationTypeLimited",
+            "ProcessCreationTime": "2026-12-01T10:06:00.2500000Z",
+            "AccountDomain": "EXAMPLE",
+            "AccountName": "builder",
+            "AccountSid": "S-1-5-21-1000-1000-1000-1001",
+            "AccountUpn": "builder@example.com",
+            "LogonId": 999007,
+            "InitiatingProcessAccountDomain": "EXAMPLE",
+            "InitiatingProcessAccountName": "builder",
+            "InitiatingProcessAccountSid": "S-1-5-21-1000-1000-1000-1001",
+            "InitiatingProcessAccountUpn": "builder@example.com",
+            "InitiatingProcessIntegrityLevel": "Medium",
+            "InitiatingProcessSHA1": "1111111111111111111111111111111111111111",
+            "InitiatingProcessSHA256": "",
+            "InitiatingProcessMD5": "b63e6c5371b2a9c532b6809e191ab8f4",
+            "InitiatingProcessFileName": "agent-tag.exe",
+            "InitiatingProcessVersionInfoOriginalFileName": "agent-tag.exe",
+            "InitiatingProcessId": 6001,
+            "InitiatingProcessCommandLine": "\"C:\\Program Files\\agent-tag\\agent-tag.exe\" run --tag agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000002 -- claude",
+            "InitiatingProcessCreationTime": "2026-12-01T10:06:00Z",
+            "InitiatingProcessFolderPath": "C:\\Program Files\\agent-tag\\agent-tag.exe",
+            "InitiatingProcessParentId": 6000,
+            "InitiatingProcessParentFileName": "explorer.exe",
+            "InitiatingProcessParentCreationTime": "2026-12-01T10:05:50Z",
+            "InitiatingProcessSignerType": "Unknown",
+            "InitiatingProcessSignatureStatus": "Valid",
+            "ReportId": 18421,
+            "AppGuardContainerId": "",
+            "AdditionalFields": ""
+        },
+        {
+            "Timestamp": "2026-12-01T10:07:00.0350000Z",
+            "DeviceId": "7b0c9a2d3f4e5a6b7c8d9e0f1a2b3c4d5e6f7a8b",
+            "DeviceName": "build-1.example.com",
+            "ActionType": "ProcessCreated",
+            "FileName": "agent-tag.exe",
+            "FolderPath": "C:\\Program Files\\agent-tag\\agent-tag.exe",
+            "SHA1": "1111111111111111111111111111111111111111",
+            "SHA256": "",
+            "MD5": "b63e6c5371b2a9c532b6809e191ab8f4",
+            "FileSize": 79080,
+            "ProcessVersionInfoCompanyName": "",
+            "ProcessVersionInfoOriginalFileName": "agent-tag.exe",
+            "ProcessId": 7001,
+            "ProcessCommandLine": "\"C:\\Program Files\\agent-tag\\agent-tag.exe\" run --tag agt2_56475aa75463474c0285df5dbf2bcab7_deadbeefdeadbeef -- claude",
+            "ProcessIntegrityLevel": "Medium",
+            "ProcessTokenElevation": "TokenElevationTypeLimited",
+            "ProcessCreationTime": "2026-12-01T10:07:00Z",
+            "AccountDomain": "EXAMPLE",
+            "AccountName": "builder",
+            "AccountSid": "S-1-5-21-1000-1000-1000-1001",
+            "AccountUpn": "builder@example.com",
+            "LogonId": 999007,
+            "InitiatingProcessAccountDomain": "EXAMPLE",
+            "InitiatingProcessAccountName": "builder",
+            "InitiatingProcessAccountSid": "S-1-5-21-1000-1000-1000-1001",
+            "InitiatingProcessAccountUpn": "builder@example.com",
+            "InitiatingProcessIntegrityLevel": "Medium",
+            "InitiatingProcessSHA1": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+            "InitiatingProcessSHA256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+            "InitiatingProcessMD5": "00e65aa87285501fa9625096081ba2d9",
+            "InitiatingProcessFileName": "powershell.exe",
+            "InitiatingProcessVersionInfoOriginalFileName": "PowerShell.EXE",
+            "InitiatingProcessId": 7000,
+            "InitiatingProcessCommandLine": "\"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoLogo",
+            "InitiatingProcessCreationTime": "2026-12-01T10:06:50Z",
+            "InitiatingProcessFolderPath": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "InitiatingProcessParentId": 4120,
+            "InitiatingProcessParentFileName": "explorer.exe",
+            "InitiatingProcessParentCreationTime": "2026-12-01T08:15:30.1230000Z",
+            "InitiatingProcessSignerType": "Unknown",
+            "InitiatingProcessSignatureStatus": "Valid",
+            "ReportId": 18428,
+            "AppGuardContainerId": "",
+            "AdditionalFields": ""
+        },
+        {
+            "Timestamp": "2026-12-01T10:07:00.2850000Z",
+            "DeviceId": "7b0c9a2d3f4e5a6b7c8d9e0f1a2b3c4d5e6f7a8b",
+            "DeviceName": "build-1.example.com",
+            "ActionType": "ProcessCreated",
+            "FileName": "claude.exe",
+            "FolderPath": "C:\\Users\\builder\\.local\\bin\\claude.exe",
+            "SHA1": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+            "SHA256": "",
+            "MD5": "e05d4bf44e87422efc6d0b5b84b54ff8",
+            "FileSize": 77126,
+            "ProcessVersionInfoCompanyName": "",
+            "ProcessVersionInfoOriginalFileName": "claude.exe",
+            "ProcessId": 7002,
+            "ProcessCommandLine": "\"C:\\Users\\builder\\.local\\bin\\claude.exe\"",
+            "ProcessIntegrityLevel": "Medium",
+            "ProcessTokenElevation": "TokenElevationTypeLimited",
+            "ProcessCreationTime": "2026-12-01T10:07:00.2500000Z",
+            "AccountDomain": "EXAMPLE",
+            "AccountName": "builder",
+            "AccountSid": "S-1-5-21-1000-1000-1000-1001",
+            "AccountUpn": "builder@example.com",
+            "LogonId": 999007,
+            "InitiatingProcessAccountDomain": "EXAMPLE",
+            "InitiatingProcessAccountName": "builder",
+            "InitiatingProcessAccountSid": "S-1-5-21-1000-1000-1000-1001",
+            "InitiatingProcessAccountUpn": "builder@example.com",
+            "InitiatingProcessIntegrityLevel": "Medium",
+            "InitiatingProcessSHA1": "1111111111111111111111111111111111111111",
+            "InitiatingProcessSHA256": "",
+            "InitiatingProcessMD5": "b63e6c5371b2a9c532b6809e191ab8f4",
+            "InitiatingProcessFileName": "agent-tag.exe",
+            "InitiatingProcessVersionInfoOriginalFileName": "agent-tag.exe",
+            "InitiatingProcessId": 7001,
+            "InitiatingProcessCommandLine": "\"C:\\Program Files\\agent-tag\\agent-tag.exe\" run --tag agt2_56475aa75463474c0285df5dbf2bcab7_deadbeefdeadbeef -- claude",
+            "InitiatingProcessCreationTime": "2026-12-01T10:07:00Z",
+            "InitiatingProcessFolderPath": "C:\\Program Files\\agent-tag\\agent-tag.exe",
+            "InitiatingProcessParentId": 7000,
+            "InitiatingProcessParentFileName": "powershell.exe",
+            "InitiatingProcessParentCreationTime": "2026-12-01T10:06:50Z",
+            "InitiatingProcessSignerType": "Unknown",
+            "InitiatingProcessSignatureStatus": "Valid",
+            "ReportId": 18435,
+            "AppGuardContainerId": "",
+            "AdditionalFields": ""
+        }
+    ]
+}

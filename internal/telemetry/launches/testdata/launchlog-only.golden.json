@@ -1,0 +1,587 @@
+{
+  "v": 1,
+  "inputs": [
+    {
+      "format": "launchlog",
+      "file": "launches.jsonl",
+      "events": 17
+    }
+  ],
+  "counts": {
+    "events": 17,
+    "processes": 17,
+    "devices": 2,
+    "agents": 8,
+    "verified": 0,
+    "mine": 0,
+    "other_owner": 0,
+    "claim_invalid": 8,
+    "untagged": 0,
+    "launchers_without_agent": 1
+  },
+  "processes": [
+    {
+      "device": "build-1",
+      "pid": 1001,
+      "start": "2026-12-01T10:01:00Z",
+      "role": "launcher",
+      "verdict": "claim-invalid",
+      "reason": "launcher-not-genuine",
+      "detail": "no telemetry records the launcher process; only the launch log claims it",
+      "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001",
+      "kid": "56475aa75463474c0285df5dbf2bcab7",
+      "owner": "Platform team",
+      "agent": "release-bot",
+      "kind": "claude-code",
+      "purpose": "release automation",
+      "mine": false,
+      "claims_my_key": true,
+      "tag_source": "registry",
+      "links": {
+        "entra_agent_id": "00000000-0000-0000-0000-00000000c0de"
+      },
+      "account": {
+        "id": "1001",
+        "name": "builder"
+      },
+      "launch_id": "01010101010101010101010101010101",
+      "agent_process": {
+        "pid": 1002,
+        "start": "2026-12-01T10:01:00.25Z",
+        "name": "claude"
+      },
+      "sources": [
+        "launchlog"
+      ]
+    },
+    {
+      "device": "build-1",
+      "pid": 1002,
+      "start": "2026-12-01T10:01:00.25Z",
+      "role": "agent",
+      "verdict": "claim-invalid",
+      "reason": "launcher-not-genuine",
+      "detail": "no telemetry records the launcher process; only the launch log claims it",
+      "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001",
+      "kid": "56475aa75463474c0285df5dbf2bcab7",
+      "owner": "Platform team",
+      "agent": "release-bot",
+      "kind": "claude-code",
+      "purpose": "release automation",
+      "mine": false,
+      "claims_my_key": true,
+      "tag_source": "registry",
+      "links": {
+        "entra_agent_id": "00000000-0000-0000-0000-00000000c0de"
+      },
+      "name": "claude",
+      "image": "/home/builder/.local/bin/claude",
+      "sha256": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+      "account": {
+        "id": "1001",
+        "name": "builder"
+      },
+      "catalog_agent": "Claude Code",
+      "launch_id": "01010101010101010101010101010101",
+      "launcher": {
+        "pid": 1001,
+        "start": "2026-12-01T10:01:00Z"
+      },
+      "sources": [
+        "launchlog"
+      ]
+    },
+    {
+      "device": "build-1",
+      "pid": 2001,
+      "start": "2026-12-01T10:02:00Z",
+      "role": "launcher",
+      "verdict": "claim-invalid",
+      "reason": "launcher-not-genuine",
+      "detail": "no telemetry records the launcher process; only the launch log claims it",
+      "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001",
+      "kid": "56475aa75463474c0285df5dbf2bcab7",
+      "owner": "Platform team",
+      "agent": "release-bot",
+      "kind": "claude-code",
+      "purpose": "release automation",
+      "mine": false,
+      "claims_my_key": true,
+      "tag_source": "registry",
+      "links": {
+        "entra_agent_id": "00000000-0000-0000-0000-00000000c0de"
+      },
+      "account": {
+        "id": "1001",
+        "name": "builder"
+      },
+      "launch_id": "02020202020202020202020202020202",
+      "agent_process": {
+        "pid": 2002,
+        "start": "2026-12-01T10:02:00.25Z",
+        "name": "claude"
+      },
+      "sources": [
+        "launchlog"
+      ]
+    },
+    {
+      "device": "build-1",
+      "pid": 2002,
+      "start": "2026-12-01T10:02:00.25Z",
+      "role": "agent",
+      "verdict": "claim-invalid",
+      "reason": "launcher-not-genuine",
+      "detail": "no telemetry records the launcher process; only the launch log claims it",
+      "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001",
+      "kid": "56475aa75463474c0285df5dbf2bcab7",
+      "owner": "Platform team",
+      "agent": "release-bot",
+      "kind": "claude-code",
+      "purpose": "release automation",
+      "mine": false,
+      "claims_my_key": true,
+      "tag_source": "registry",
+      "links": {
+        "entra_agent_id": "00000000-0000-0000-0000-00000000c0de"
+      },
+      "name": "claude",
+      "image": "/home/builder/.local/bin/claude",
+      "sha256": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+      "account": {
+        "id": "1001",
+        "name": "builder"
+      },
+      "catalog_agent": "Claude Code",
+      "launch_id": "02020202020202020202020202020202",
+      "launcher": {
+        "pid": 2001,
+        "start": "2026-12-01T10:02:00Z"
+      },
+      "sources": [
+        "launchlog"
+      ]
+    },
+    {
+      "device": "build-1",
+      "pid": 3001,
+      "start": "2026-12-01T10:03:00Z",
+      "role": "launcher",
+      "verdict": "claim-invalid",
+      "reason": "launcher-not-genuine",
+      "detail": "no telemetry records the launcher process; only the launch log claims it",
+      "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001",
+      "kid": "56475aa75463474c0285df5dbf2bcab7",
+      "owner": "Platform team",
+      "agent": "release-bot",
+      "kind": "claude-code",
+      "purpose": "release automation",
+      "mine": false,
+      "claims_my_key": true,
+      "tag_source": "registry",
+      "links": {
+        "entra_agent_id": "00000000-0000-0000-0000-00000000c0de"
+      },
+      "account": {
+        "id": "1001",
+        "name": "builder"
+      },
+      "launch_id": "03030303030303030303030303030303",
+      "agent_process": {
+        "pid": 3002,
+        "start": "2026-12-01T10:03:00.25Z",
+        "name": "claude"
+      },
+      "sources": [
+        "launchlog"
+      ]
+    },
+    {
+      "device": "build-1",
+      "pid": 3002,
+      "start": "2026-12-01T10:03:00.25Z",
+      "role": "agent",
+      "verdict": "claim-invalid",
+      "reason": "launcher-not-genuine",
+      "detail": "no telemetry records the launcher process; only the launch log claims it",
+      "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001",
+      "kid": "56475aa75463474c0285df5dbf2bcab7",
+      "owner": "Platform team",
+      "agent": "release-bot",
+      "kind": "claude-code",
+      "purpose": "release automation",
+      "mine": false,
+      "claims_my_key": true,
+      "tag_source": "registry",
+      "links": {
+        "entra_agent_id": "00000000-0000-0000-0000-00000000c0de"
+      },
+      "name": "claude",
+      "image": "/tmp/.x/claude",
+      "sha256": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
+      "account": {
+        "id": "1001",
+        "name": "builder"
+      },
+      "catalog_agent": "Claude Code",
+      "launch_id": "03030303030303030303030303030303",
+      "launcher": {
+        "pid": 3001,
+        "start": "2026-12-01T10:03:00Z"
+      },
+      "sources": [
+        "launchlog"
+      ]
+    },
+    {
+      "device": "build-1",
+      "pid": 4001,
+      "start": "2026-12-01T10:04:00Z",
+      "role": "launcher",
+      "verdict": "claim-invalid",
+      "reason": "launcher-not-genuine",
+      "detail": "no telemetry records the launcher process; only the launch log claims it",
+      "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001",
+      "kid": "56475aa75463474c0285df5dbf2bcab7",
+      "owner": "Platform team",
+      "agent": "release-bot",
+      "kind": "claude-code",
+      "purpose": "release automation",
+      "mine": false,
+      "claims_my_key": true,
+      "tag_source": "registry",
+      "links": {
+        "entra_agent_id": "00000000-0000-0000-0000-00000000c0de"
+      },
+      "account": {
+        "id": "1002",
+        "name": "intruder"
+      },
+      "launch_id": "04040404040404040404040404040404",
+      "agent_process": {
+        "pid": 4002,
+        "start": "2026-12-01T10:04:00.25Z",
+        "name": "claude"
+      },
+      "sources": [
+        "launchlog"
+      ]
+    },
+    {
+      "device": "build-1",
+      "pid": 4002,
+      "start": "2026-12-01T10:04:00.25Z",
+      "role": "agent",
+      "verdict": "claim-invalid",
+      "reason": "launcher-not-genuine",
+      "detail": "no telemetry records the launcher process; only the launch log claims it",
+      "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001",
+      "kid": "56475aa75463474c0285df5dbf2bcab7",
+      "owner": "Platform team",
+      "agent": "release-bot",
+      "kind": "claude-code",
+      "purpose": "release automation",
+      "mine": false,
+      "claims_my_key": true,
+      "tag_source": "registry",
+      "links": {
+        "entra_agent_id": "00000000-0000-0000-0000-00000000c0de"
+      },
+      "name": "claude",
+      "image": "/home/builder/.local/bin/claude",
+      "sha256": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+      "account": {
+        "id": "1002",
+        "name": "intruder"
+      },
+      "catalog_agent": "Claude Code",
+      "launch_id": "04040404040404040404040404040404",
+      "launcher": {
+        "pid": 4001,
+        "start": "2026-12-01T10:04:00Z"
+      },
+      "sources": [
+        "launchlog"
+      ]
+    },
+    {
+      "device": "build-1",
+      "pid": 6001,
+      "start": "2026-12-01T10:06:00Z",
+      "role": "launcher",
+      "verdict": "claim-invalid",
+      "reason": "launcher-not-genuine",
+      "detail": "no telemetry records the launcher process; only the launch log claims it",
+      "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000002",
+      "kid": "56475aa75463474c0285df5dbf2bcab7",
+      "owner": "Platform team",
+      "agent": "triage-bot",
+      "kind": "claude-code",
+      "purpose": "issue triage",
+      "mine": false,
+      "claims_my_key": true,
+      "tag_source": "registry",
+      "account": {
+        "id": "1001",
+        "name": "builder"
+      },
+      "launch_id": "06060606060606060606060606060606",
+      "agent_process": {
+        "pid": 6002,
+        "start": "2026-12-01T10:06:00.25Z",
+        "name": "claude"
+      },
+      "sources": [
+        "launchlog"
+      ]
+    },
+    {
+      "device": "build-1",
+      "pid": 6002,
+      "start": "2026-12-01T10:06:00.25Z",
+      "role": "agent",
+      "verdict": "claim-invalid",
+      "reason": "launcher-not-genuine",
+      "detail": "no telemetry records the launcher process; only the launch log claims it",
+      "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000002",
+      "kid": "56475aa75463474c0285df5dbf2bcab7",
+      "owner": "Platform team",
+      "agent": "triage-bot",
+      "kind": "claude-code",
+      "purpose": "issue triage",
+      "mine": false,
+      "claims_my_key": true,
+      "tag_source": "registry",
+      "name": "claude",
+      "image": "/home/builder/.local/bin/claude",
+      "sha256": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+      "account": {
+        "id": "1001",
+        "name": "builder"
+      },
+      "catalog_agent": "Claude Code",
+      "launch_id": "06060606060606060606060606060606",
+      "launcher": {
+        "pid": 6001,
+        "start": "2026-12-01T10:06:00Z"
+      },
+      "sources": [
+        "launchlog"
+      ]
+    },
+    {
+      "device": "build-1",
+      "pid": 7001,
+      "start": "2026-12-01T10:07:00Z",
+      "role": "launcher",
+      "verdict": "claim-invalid",
+      "reason": "launcher-not-genuine",
+      "detail": "no telemetry records the launcher process; only the launch log claims it",
+      "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_deadbeefdeadbeef",
+      "kid": "56475aa75463474c0285df5dbf2bcab7",
+      "mine": false,
+      "claims_my_key": true,
+      "account": {
+        "id": "1001",
+        "name": "builder"
+      },
+      "launch_id": "07070707070707070707070707070707",
+      "agent_process": {
+        "pid": 7002,
+        "start": "2026-12-01T10:07:00.25Z",
+        "name": "claude"
+      },
+      "sources": [
+        "launchlog"
+      ]
+    },
+    {
+      "device": "build-1",
+      "pid": 7002,
+      "start": "2026-12-01T10:07:00.25Z",
+      "role": "agent",
+      "verdict": "claim-invalid",
+      "reason": "launcher-not-genuine",
+      "detail": "no telemetry records the launcher process; only the launch log claims it",
+      "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_deadbeefdeadbeef",
+      "kid": "56475aa75463474c0285df5dbf2bcab7",
+      "mine": false,
+      "claims_my_key": true,
+      "name": "claude",
+      "image": "/home/builder/.local/bin/claude",
+      "sha256": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+      "account": {
+        "id": "1001",
+        "name": "builder"
+      },
+      "catalog_agent": "Claude Code",
+      "launch_id": "07070707070707070707070707070707",
+      "launcher": {
+        "pid": 7001,
+        "start": "2026-12-01T10:07:00Z"
+      },
+      "sources": [
+        "launchlog"
+      ]
+    },
+    {
+      "device": "build-1",
+      "pid": 10001,
+      "start": "2026-12-01T10:10:00Z",
+      "role": "launcher",
+      "verdict": "claim-invalid",
+      "reason": "launcher-not-genuine",
+      "detail": "no telemetry records the launcher process; only the launch log claims it",
+      "tag_id": "agt2_03396219237f75a64f12aeb7f39723ab_0000000000000003",
+      "kid": "03396219237f75a64f12aeb7f39723ab",
+      "owner": "Data team",
+      "agent": "etl-bot",
+      "kind": "codex",
+      "purpose": "nightly ETL fixes",
+      "mine": false,
+      "tag_source": "registry",
+      "account": {
+        "id": "1001",
+        "name": "builder"
+      },
+      "launch_id": "0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+      "agent_process": {
+        "pid": 10002,
+        "start": "2026-12-01T10:10:00.25Z",
+        "name": "codex"
+      },
+      "sources": [
+        "launchlog"
+      ]
+    },
+    {
+      "device": "build-1",
+      "pid": 10002,
+      "start": "2026-12-01T10:10:00.25Z",
+      "role": "agent",
+      "verdict": "claim-invalid",
+      "reason": "launcher-not-genuine",
+      "detail": "no telemetry records the launcher process; only the launch log claims it",
+      "tag_id": "agt2_03396219237f75a64f12aeb7f39723ab_0000000000000003",
+      "kid": "03396219237f75a64f12aeb7f39723ab",
+      "owner": "Data team",
+      "agent": "etl-bot",
+      "kind": "codex",
+      "purpose": "nightly ETL fixes",
+      "mine": false,
+      "tag_source": "registry",
+      "name": "codex",
+      "image": "/usr/local/bin/codex",
+      "sha256": "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0",
+      "account": {
+        "id": "1001",
+        "name": "builder"
+      },
+      "catalog_agent": "Codex CLI",
+      "launch_id": "0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+      "launcher": {
+        "pid": 10001,
+        "start": "2026-12-01T10:10:00Z"
+      },
+      "sources": [
+        "launchlog"
+      ]
+    },
+    {
+      "device": "build-1",
+      "pid": 20001,
+      "start": "2026-12-01T10:20:00Z",
+      "role": "launcher",
+      "verdict": "claim-invalid",
+      "reason": "launcher-not-genuine",
+      "detail": "no telemetry records the launcher process; only the launch log claims it",
+      "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000002",
+      "kid": "56475aa75463474c0285df5dbf2bcab7",
+      "owner": "Platform team",
+      "agent": "triage-bot",
+      "kind": "claude-code",
+      "purpose": "issue triage",
+      "mine": false,
+      "claims_my_key": true,
+      "tag_source": "registry",
+      "account": {
+        "id": "1001",
+        "name": "builder"
+      },
+      "sources": [
+        "launchlog"
+      ]
+    },
+    {
+      "device": "build-2",
+      "pid": 5001,
+      "start": "2026-12-01T10:05:00Z",
+      "role": "launcher",
+      "verdict": "claim-invalid",
+      "reason": "launcher-not-genuine",
+      "detail": "no telemetry records the launcher process; only the launch log claims it",
+      "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001",
+      "kid": "56475aa75463474c0285df5dbf2bcab7",
+      "owner": "Platform team",
+      "agent": "release-bot",
+      "kind": "claude-code",
+      "purpose": "release automation",
+      "mine": false,
+      "claims_my_key": true,
+      "tag_source": "registry",
+      "links": {
+        "entra_agent_id": "00000000-0000-0000-0000-00000000c0de"
+      },
+      "account": {
+        "id": "1001",
+        "name": "builder"
+      },
+      "launch_id": "05050505050505050505050505050505",
+      "agent_process": {
+        "pid": 5002,
+        "start": "2026-12-01T10:05:00.25Z",
+        "name": "claude"
+      },
+      "sources": [
+        "launchlog"
+      ]
+    },
+    {
+      "device": "build-2",
+      "pid": 5002,
+      "start": "2026-12-01T10:05:00.25Z",
+      "role": "agent",
+      "verdict": "claim-invalid",
+      "reason": "launcher-not-genuine",
+      "detail": "no telemetry records the launcher process; only the launch log claims it",
+      "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001",
+      "kid": "56475aa75463474c0285df5dbf2bcab7",
+      "owner": "Platform team",
+      "agent": "release-bot",
+      "kind": "claude-code",
+      "purpose": "release automation",
+      "mine": false,
+      "claims_my_key": true,
+      "tag_source": "registry",
+      "links": {
+        "entra_agent_id": "00000000-0000-0000-0000-00000000c0de"
+      },
+      "name": "claude",
+      "image": "/home/builder/.local/bin/claude",
+      "sha256": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+      "account": {
+        "id": "1001",
+        "name": "builder"
+      },
+      "catalog_agent": "Claude Code",
+      "launch_id": "05050505050505050505050505050505",
+      "launcher": {
+        "pid": 5001,
+        "start": "2026-12-01T10:05:00Z"
+      },
+      "sources": [
+        "launchlog"
+      ]
+    }
+  ]
+}

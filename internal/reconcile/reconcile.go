@@ -1,0 +1,348 @@
+// Package reconcile is the offline verifier: it joins process telemetry an
+// EDR recorded with the owners' signed tags and decides, for every agent
+// process, whether its claim to a tag holds. EDR query languages cannot
+// verify signatures; this is where that happens, off the endpoint, against
+// facts the process could not forge: its image hash and signer, its parent,
+// its account, its device and its start time. See docs/reconcile.md.
+package reconcile
+
+import (
+	"strings"
+	"time"
+
+	"github.com/petrhromadka/agent-tag/catalog"
+	"github.com/petrhromadka/agent-tag/internal/proc"
+	"github.com/petrhromadka/agent-tag/internal/tag"
+	"github.com/petrhromadka/agent-tag/internal/telemetry"
+)
+
+// SchemaVersion is the version of the JSON and CSV outputs.
+const SchemaVersion = 1
+
+// Verdicts.
+const (
+	Verified     = "verified"      // a valid claim to a tag of a key in the caller's set (or any, without one)
+	OtherOwner   = "other-owner"   // a valid claim to a tag of a trusted key outside the caller's set
+	ClaimInvalid = "claim-invalid" // a claim that fails; Reason says why
+	Untagged     = "untagged"      // a catalog agent with no launcher among its ancestors
+)
+
+// Reasons of a claim-invalid verdict.
+const (
+	ReasonLauncher     = "launcher-not-genuine"
+	ReasonUnknownTag   = "unknown-tag"
+	ReasonBadSignature = "bad-signature"
+	ReasonExpired      = "expired"
+	ReasonNotYetValid  = "not-yet-valid"
+	ReasonRevoked      = "revoked"
+	ReasonBinding      = "binding-mismatch:" // + host, user, exe or launch
+)
+
+// Roles of a process in its group.
+const (
+	RoleLauncher   = "launcher"   // the process that claims the tag
+	RoleAgent      = "agent"      // the launched process, or an untagged agent
+	RoleDescendant = "descendant" // a process the agent started, directly or not
+)
+
+// Config is what claims are verified against.
+type Config struct {
+	// Trust holds the owner keys whose tags verify.
+	Trust tag.TrustSet
+	// Tag resolves a tag id to the signed tag and names where it came from.
+	Tag func(id string) (token, source string, ok bool)
+	// Revocations are the verified revocation lists, the newest per key.
+	Revocations tag.Revocations
+	// Launchers says which launcher images are genuine agent-tag builds.
+	Launchers Launchers
+	// HashAliases maps a SHA-1 to the SHA-256 of the same file, for
+	// telemetry that records only SHA-1 (Defender, usually).
+	HashAliases map[string]string
+	// Me holds the key ids (fingerprints or short ids) whose valid tags are
+	// "verified"; valid tags of other trusted keys are "other-owner". Empty:
+	// every valid tag is "verified".
+	Me []string
+	// Catalog recognizes agent processes; nil means catalog.Default().
+	Catalog *catalog.Catalog
+	// Tolerance is how far two records of one process's start time may
+	// differ; zero means proc.StartTolerance (2 seconds).
+	Tolerance time.Duration
+	// Now is the current time, for notes about tags that expired after a
+	// launch; zero means time.Now().
+	Now time.Time
+}
+
+// Launchers are the genuine agent-tag launcher builds.
+type Launchers struct {
+	// SHA256 hashes of launchers accepted for every key (the machine
+	// policy's launcher_hashes, --launcher).
+	SHA256 map[string]bool
+	// SHA1 of launcher files given to reconcile, for SHA-1-only telemetry.
+	SHA1 map[string]bool
+	// ByKey holds, per short key id, the launcher_hashes of that key's
+	// verified registry: an owner vouches for launchers of its own tags.
+	ByKey map[string]map[string]bool
+	// Signers are publishers whose valid code signature makes a launcher
+	// genuine (for signed release builds).
+	Signers []string
+}
+
+// Input describes one input of a run, for the report.
+type Input struct {
+	Format string `json:"format"`
+	File   string `json:"file"`
+	Events int    `json:"events"`
+}
+
+// Report is the result of a reconciliation.
+type Report struct {
+	V         int      `json:"v"`
+	Inputs    []Input  `json:"inputs"`
+	Counts    Counts   `json:"counts"`
+	Processes []Row    `json:"processes"`
+	Problems  []string `json:"problems,omitempty"`
+	agents    []*Row   // agent rows, for the summary
+	launchers []*Row   // launcher rows without a recorded agent
+}
+
+// Counts summarizes the agents found. Descendants and launchers are not
+// counted, so each launched or untagged agent counts once.
+type Counts struct {
+	Events       int `json:"events"`
+	Processes    int `json:"processes"`
+	Devices      int `json:"devices"`
+	Agents       int `json:"agents"`
+	Verified     int `json:"verified"`
+	Mine         int `json:"mine"`
+	OtherOwner   int `json:"other_owner"`
+	ClaimInvalid int `json:"claim_invalid"`
+	Untagged     int `json:"untagged"`
+	// LaunchersWithoutAgent counts launchers whose launched process is not
+	// in the telemetry.
+	LaunchersWithoutAgent int `json:"launchers_without_agent,omitempty"`
+}
+
+// Row is the verdict for one process.
+type Row struct {
+	Device  string `json:"device"`
+	PID     int    `json:"pid"`
+	Start   string `json:"start"`
+	Role    string `json:"role"`
+	Verdict string `json:"verdict"`
+	Reason  string `json:"reason,omitempty"`
+	Detail  string `json:"detail,omitempty"`
+
+	TagID   string `json:"tag_id,omitempty"`
+	KID     string `json:"kid,omitempty"`
+	Owner   string `json:"owner,omitempty"`
+	Agent   string `json:"agent,omitempty"`
+	Kind    string `json:"kind,omitempty"`
+	Purpose string `json:"purpose,omitempty"`
+	Mine    bool   `json:"mine"`
+	// ClaimsMyKey is set when the claimed tag id names a key in the
+	// caller's set, whether or not the claim holds: an invalid claim to one
+	// of your keys is someone posing as your agent.
+	ClaimsMyKey bool              `json:"claims_my_key,omitempty"`
+	TagSource   string            `json:"tag_source,omitempty"`
+	Links       map[string]string `json:"links,omitempty"`
+
+	Name         string             `json:"name,omitempty"`
+	Image        string             `json:"image,omitempty"`
+	SHA256       string             `json:"sha256,omitempty"`
+	Signer       string             `json:"signer,omitempty"`
+	Account      *telemetry.Account `json:"account,omitempty"`
+	CatalogAgent string             `json:"catalog_agent,omitempty"`
+	LaunchID     string             `json:"launch_id,omitempty"`
+	Launcher     *ProcRef           `json:"launcher,omitempty"`
+	AgentProcess *ProcRef           `json:"agent_process,omitempty"`
+	Sources      []string           `json:"sources"`
+	Notes        []string           `json:"notes,omitempty"`
+}
+
+// ProcRef names another process of the same device.
+type ProcRef struct {
+	PID   int    `json:"pid"`
+	Start string `json:"start,omitempty"`
+	Name  string `json:"name,omitempty"`
+}
+
+// Reconciler collects events and decides verdicts.
+type Reconciler struct {
+	cfg      Config
+	cat      *catalog.Catalog
+	tree     *tree
+	inputs   []Input
+	problems []string
+	events   int
+	me       map[string]bool
+	revoked  map[string]int64
+	tags     map[string]*resolved
+}
+
+// New returns a Reconciler for cfg.
+func New(cfg Config) *Reconciler {
+	if cfg.Tolerance == 0 {
+		cfg.Tolerance = proc.StartTolerance
+	}
+	r := &Reconciler{cfg: cfg, cat: cfg.Catalog, tree: newTree(cfg.Tolerance), me: map[string]bool{},
+		revoked: map[string]int64{}, tags: map[string]*resolved{}}
+	if r.cat == nil {
+		r.cat = catalog.Default()
+	}
+	for _, k := range cfg.Me {
+		r.me[tag.ShortKeyID(strings.ToLower(k))] = true
+	}
+	for _, l := range cfg.Revocations {
+		for _, e := range l.Revoked {
+			if at, ok := r.revoked[e.ID]; !ok || e.At < at {
+				r.revoked[e.ID] = e.At
+			}
+		}
+	}
+	return r
+}
+
+// AddInput registers an input and returns the function that adds its
+// events. device is the device of events that do not name one. Events that
+// cannot be placed in a process tree are listed as problems, not errors.
+func (r *Reconciler) AddInput(format, file, device string) func(telemetry.ProcessEvent) error {
+	r.inputs = append(r.inputs, Input{Format: format, File: file})
+	idx := len(r.inputs) - 1
+	return func(e telemetry.ProcessEvent) error {
+		if e.Device == "" {
+			e.Device = device
+		}
+		e.Normalize()
+		if err := e.Validate(); err != nil {
+			r.Problem("%s %s: skipped an event (pid %d): %v", format, file, e.PID, err)
+			return nil
+		}
+		r.inputs[idx].Events++
+		r.events++
+		r.tree.add(&e, idx)
+		return nil
+	}
+}
+
+// maxProblems caps the problems a report lists.
+const maxProblems = 1000
+
+// Problem records something the report should mention.
+func (r *Reconciler) Problem(format string, args ...any) {
+	if len(r.problems) < maxProblems {
+		r.problems = append(r.problems, sprintf(format, args...))
+	} else if len(r.problems) == maxProblems {
+		r.problems = append(r.problems, "more problems were not listed")
+	}
+}
+
+// Finish builds the process trees and decides every verdict.
+func (r *Reconciler) Finish() *Report {
+	r.tree.unifyDevices()
+	nodes := r.tree.link()
+	for _, n := range nodes {
+		r.assign(n)
+	}
+	rep := &Report{V: SchemaVersion, Inputs: r.inputs, Problems: r.problems}
+	rep.Counts.Events = r.events
+	rep.Counts.Processes = len(nodes)
+	rep.Counts.Devices = len(r.tree.devices)
+	// nodes are ordered by device, start time and process id.
+	for _, n := range nodes {
+		if n.group == nil {
+			continue
+		}
+		r.decide(n.group)
+		rep.Processes = append(rep.Processes, r.row(n))
+	}
+	for i := range rep.Processes {
+		row := &rep.Processes[i]
+		switch {
+		case row.Role == RoleAgent:
+			rep.agents = append(rep.agents, row)
+			rep.Counts.Agents++
+			switch row.Verdict {
+			case Verified:
+				rep.Counts.Verified++
+				if row.Mine {
+					rep.Counts.Mine++
+				}
+			case OtherOwner:
+				rep.Counts.OtherOwner++
+			case ClaimInvalid:
+				rep.Counts.ClaimInvalid++
+			case Untagged:
+				rep.Counts.Untagged++
+			}
+		case row.Role == RoleLauncher && row.AgentProcess == nil:
+			rep.launchers = append(rep.launchers, row)
+			rep.Counts.LaunchersWithoutAgent++
+		}
+	}
+	return rep
+}
+
+func formatStart(n *node) string { return telemetry.FormatTime(n.start) }
+
+func refOf(n *node) *ProcRef {
+	if n == nil {
+		return nil
+	}
+	return &ProcRef{PID: n.pid, Start: formatStart(n), Name: n.name()}
+}
+
+func (n *node) name() string {
+	if n.img.name != "" {
+		return n.img.name
+	}
+	return n.selfImg.name
+}
+
+// row renders a node's verdict.
+func (r *Reconciler) row(n *node) Row {
+	g := n.group
+	v := g.verdict
+	row := Row{
+		Device: n.device, PID: n.pid, Start: formatStart(n), Role: n.role,
+		Verdict: v.verdict, Reason: v.reason, Detail: v.detail,
+		TagID: v.tagID, Mine: v.mine, ClaimsMyKey: v.claimsMine, TagSource: v.source,
+		Name: n.name(), Sources: n.sources, LaunchID: n.launchID,
+	}
+	if v.tag != nil {
+		t := v.tag
+		row.KID, row.Owner, row.Agent, row.Kind, row.Purpose, row.Links = t.KID, t.Owner, t.Agent, t.Kind, t.Purpose, t.Links
+	} else if v.tagID != "" {
+		row.KID, _ = tag.KeyIDFromTagID(v.tagID)
+	}
+	im := n.img
+	if !n.observed {
+		im = n.selfImg
+	}
+	row.Image, row.SHA256 = im.path, im.sha256
+	if row.SHA256 == "" && im.sha1 != "" {
+		row.SHA256 = r.cfg.HashAliases[im.sha1]
+	}
+	if im.sig != nil && im.sig.Status == telemetry.SigValid {
+		row.Signer = im.sig.Publisher
+	}
+	if n.account != (telemetry.Account{}) {
+		acc := n.account
+		row.Account = &acc
+	}
+	if a, _ := r.cat.Match(im.name, im.original, im.cmdline); a != nil {
+		row.CatalogAgent = a.Name
+	}
+	if g.launcher != nil && n != g.launcher {
+		row.Launcher = refOf(g.launcher)
+	}
+	if g.agent != nil && n != g.agent {
+		row.AgentProcess = refOf(g.agent)
+	}
+	if n.role == RoleAgent || n.role == RoleLauncher {
+		row.Notes = v.notes
+	}
+	if row.LaunchID == "" && g.launcher != nil {
+		row.LaunchID = g.launcher.launchID
+	}
+	return row
+}

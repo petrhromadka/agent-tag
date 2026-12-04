@@ -47,6 +47,7 @@ Commands:
   publish   write your public key, tags and revocations as a registry
   pull      fetch and verify registries and trust bundles
   bundle    sign an org trust bundle: owner keys to trust, registries to pull
+  reconcile verify the agent launches in exported EDR process telemetry
   version   print the version
 
 State lives in $AGENT_TAG_HOME (default: your user config dir, agent-tag/).
@@ -81,6 +82,8 @@ func (a *App) Run(args []string) int {
 		return a.pull(rest)
 	case "bundle":
 		return a.bundle(rest)
+	case "reconcile":
+		return a.reconcile(rest)
 	case "version", "--version", "-version":
 		fmt.Fprintln(a.Stdout, "agent-tag", a.Version)
 		return exitOK

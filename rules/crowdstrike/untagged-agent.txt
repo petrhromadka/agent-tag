@@ -14,19 +14,20 @@
 // verified the tag before starting the agent.
 
 // ---- Query 1: direct parent -------------------------------------------------------
-// EXTEND HERE: agent process names (keep in sync with rules/agents.json)
+// EXTEND HERE: agent process names (keep in sync with catalog/agents.json)
 event_simpleName=ProcessRollup2
     (FileName IN ("claude", "claude.exe", "codex", "codex.exe", "gemini", "gemini.exe",
-                  "copilot", "copilot.exe", "antigravity", "antigravity.exe", "agy", "agy.exe",
-                  "opencode", "opencode.exe", "cursor-agent", "cursor-agent.exe")
+                  "copilot", "copilot.exe", "agy", "agy.exe", "opencode", "opencode.exe",
+                  "opencode2", "opencode2.exe", "cursor-agent", "cursor-agent.exe")
      OR (FileName IN ("node", "node.exe", "bun", "bun.exe")
          AND (CommandLine="*@anthropic-ai/claude-code*" OR CommandLine="*@openai/codex*"
               OR CommandLine="*@google/gemini-cli*" OR CommandLine="*@github/copilot*"
-              OR CommandLine="*opencode-ai*" OR CommandLine="*cursor-agent*")))
+              OR CommandLine="*opencode-ai*" OR CommandLine="*@opencode/cli*"
+              OR CommandLine="*cursor-agent*")))
 | search NOT ParentBaseFileName IN ("agent-tag", "agent-tag.exe", "claude", "claude.exe",
                                     "codex", "codex.exe", "gemini", "gemini.exe", "copilot",
-                                    "copilot.exe", "antigravity", "antigravity.exe", "agy",
-                                    "agy.exe", "opencode", "opencode.exe", "cursor-agent",
+                                    "copilot.exe", "agy", "agy.exe", "opencode", "opencode.exe",
+                                    "opencode2", "opencode2.exe", "cursor-agent",
                                     "cursor-agent.exe")
 | table _time, ComputerName, aid, UserName, FileName, CommandLine, ParentBaseFileName
 | sort - _time
@@ -37,8 +38,8 @@ event_simpleName=ProcessRollup2
 //
 // event_simpleName=ProcessRollup2
 //     (FileName IN ("claude", "claude.exe", "codex", "codex.exe", "gemini", "gemini.exe",
-//                   "copilot", "copilot.exe", "antigravity", "antigravity.exe", "agy", "agy.exe",
-//                   "opencode", "opencode.exe", "cursor-agent", "cursor-agent.exe"))
+//                   "copilot", "copilot.exe", "agy", "agy.exe", "opencode", "opencode.exe",
+//                   "opencode2", "opencode2.exe", "cursor-agent", "cursor-agent.exe"))
 // | rename ParentBaseFileName as ParentName
 // | join type=left aid, ParentProcessId_decimal
 //     [ search event_simpleName=ProcessRollup2
