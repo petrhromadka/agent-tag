@@ -1,0 +1,17 @@
+//go:build !linux && !darwin && !windows
+
+package proc
+
+import (
+	"errors"
+	"time"
+)
+
+// StartTime is not implemented on this operating system.
+func StartTime(pid int) (time.Time, error) { return time.Time{}, errors.ErrUnsupported }
+
+// ExePath is not implemented on this operating system.
+func ExePath(pid int) (string, error) { return "", errors.ErrUnsupported }
+
+// ExeSHA256 is not implemented on this operating system.
+func ExeSHA256(pid int) (string, error) { return "", errors.ErrUnsupported }

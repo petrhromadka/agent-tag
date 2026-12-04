@@ -6,7 +6,9 @@ description: |
     for as long as the tagged agent runs. File creation and deletion of that name is an EDR
     visible start/stop signal for the agent and carries the tag id (and so the owner key id)
     even when the tag was passed as a file or token. The marker content has the owner name but
-    EDR file events usually do not record content.
+    EDR file events usually do not record content. Any process can create a file with such a
+    name, so the tag id in it is a claim; `agent-tag list` on the device checks markers against
+    the live launcher process.
     Not tested against a live EDR or SIEM.
 references:
     - https://github.com/petrhromadka/agent-tag

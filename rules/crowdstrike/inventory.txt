@@ -1,4 +1,4 @@
-// agent-tag: inventory of tagged agents by tag id and owner
+// agent-tag: inventory of tagged launches by tag id and claimed owner
 // CrowdStrike Falcon, Event Search (Splunk-style query language) over ProcessRollup2.
 //
 // STATUS: NOT tested against a live Falcon tenant.

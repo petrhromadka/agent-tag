@@ -1,8 +1,12 @@
 // agent-tag: known AI agent process started without an agent-tag launcher
-// Microsoft Defender XDR advanced hunting (also usable as a custom detection rule).
+// Microsoft Defender XDR advanced hunting (also usable as a scheduled custom
+// detection rule). It uses joins, so it cannot run with the Continuous (NRT)
+// frequency; schedule it to run every hour or less often.
 //
 // STATUS: written against the documented advanced hunting schema, NOT tested
 // against a live tenant. Run it as a hunting query first and check the results.
+// Defender caps and samples file events, so a missing marker event can make a
+// shim launch (case b below) look untagged.
 //
 // What it does: finds process creations of known agents (or of an interpreter
 // whose command line names an agent package) that were NOT started

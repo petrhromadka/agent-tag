@@ -13,28 +13,41 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/petrhromadka/agent-tag/internal/proc"
 )
 
 // EnvDir overrides the marker directory.
 const EnvDir = "AGENT_TAG_MARKER_DIR"
 
+// Version is the marker format written by this launcher. Version 1 carried
+// the full signed tag; version 2 drops it (it is a replayable credential)
+// and adds launch metadata that can be checked against the live process.
+const Version = 2
+
 // Marker is the JSON content of a marker file. The file name is
 // "<tag id>.<launcher pid>.json".
 type Marker struct {
-	V           int      `json:"v"`
-	TagID       string   `json:"tag_id"`
-	KID         string   `json:"kid"`
-	Owner       string   `json:"owner"`
-	Agent       string   `json:"agent"`
-	Kind        string   `json:"kind,omitempty"`
-	Purpose     string   `json:"purpose,omitempty"`
-	Command     string   `json:"command"`
-	Host        string   `json:"host"`
-	LauncherPID int      `json:"launcher_pid"`
-	Started     string   `json:"started"`
-	Expires     string   `json:"expires"`
-	Token       string   `json:"token"`
-	Hosts       []string `json:"hosts,omitempty"`
+	V        int      `json:"v"`
+	TagID    string   `json:"tag_id"`
+	KID      string   `json:"kid"`
+	Owner    string   `json:"owner"`
+	Agent    string   `json:"agent"`
+	Kind     string   `json:"kind,omitempty"`
+	Purpose  string   `json:"purpose,omitempty"`
+	Hosts    []string `json:"hosts,omitempty"`
+	LaunchID string   `json:"launch_id"`
+	// Command is the base name of the launched executable (no arguments,
+	// which may hold secrets); ExePath and ExeSHA256 identify the file.
+	Command       string    `json:"command"`
+	ExePath       string    `json:"exe_path"`
+	ExeSHA256     string    `json:"exe_sha256"`
+	Host          string    `json:"host"`
+	User          proc.User `json:"user"`
+	LauncherPID   int       `json:"launcher_pid"`
+	LauncherStart string    `json:"launcher_start"`
+	Started       string    `json:"started"`
+	Expires       string    `json:"expires"`
 
 	Path string `json:"-"`
 }
@@ -80,18 +93,28 @@ func FileName(tagID string, launcherPID int) string {
 	return tagID + "." + strconv.Itoa(launcherPID) + ".json"
 }
 
-// Write creates the marker file in dir and returns its path.
+// Write creates the marker file in dir and returns its path. The file is
+// readable only by its owner (mode 0600 on Unix; %LOCALAPPDATA% is already
+// per-user on Windows), and a new directory is created with mode 0700.
 func Write(dir string, m Marker) (string, error) {
-	m.V = 1
+	m.V = Version
 	data, err := json.MarshalIndent(m, "", "  ")
 	if err != nil {
 		return "", err
 	}
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", err
 	}
 	path := filepath.Join(dir, FileName(m.TagID, m.LauncherPID))
-	return path, os.WriteFile(path, append(data, '\n'), 0o644)
+	if err := os.WriteFile(path, append(data, '\n'), 0o600); err != nil {
+		return "", err
+	}
+	// WriteFile keeps the mode of a file that already existed (a stale
+	// marker from a reused pid).
+	if err := os.Chmod(path, 0o600); err != nil {
+		return "", err
+	}
+	return path, nil
 }
 
 // Remove deletes a marker file. A missing file is not an error.
@@ -102,7 +125,10 @@ func Remove(path string) error {
 	return nil
 }
 
-// Entry is a marker found on disk together with its liveness.
+// Entry is a marker found on disk together with the liveness of the process
+// it names. Alive says nothing about whether that process really is the
+// launcher that wrote the marker: anything can write a marker file. Callers
+// check that with proc.StartTime and proc.ExeSHA256.
 type Entry struct {
 	Marker
 	Alive bool
@@ -111,6 +137,7 @@ type Entry struct {
 // Scan reads all markers in dir, ordered by start time. Unreadable or foreign
 // files are skipped. A marker whose launcher process is gone is reported with
 // Alive false (the launcher crashed or was killed before it could clean up).
+// Version 1 markers are read too; they lack the launch metadata.
 func Scan(dir string) ([]Entry, error) {
 	files, err := os.ReadDir(dir)
 	if errors.Is(err, os.ErrNotExist) {
@@ -134,7 +161,7 @@ func Scan(dir string) ([]Entry, error) {
 			continue
 		}
 		m.Path = path
-		out = append(out, Entry{Marker: m, Alive: processAlive(m.LauncherPID)})
+		out = append(out, Entry{Marker: m, Alive: proc.Alive(m.LauncherPID)})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Started < out[j].Started })
 	return out, nil
@@ -147,3 +174,7 @@ func (m Marker) Describe() string {
 
 // Now formats a time the way markers store it.
 func Now(t time.Time) string { return t.UTC().Format(time.RFC3339) }
+
+// Precise formats a process creation time with sub-second precision, so it
+// can be joined with the creation time an EDR records for the same process.
+func Precise(t time.Time) string { return t.UTC().Format(time.RFC3339Nano) }

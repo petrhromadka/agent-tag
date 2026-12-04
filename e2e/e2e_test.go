@@ -4,6 +4,7 @@
 package e2e
 
 import (
+	"bufio"
 	"bytes"
 	"encoding/json"
 	"errors"
@@ -15,6 +16,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/petrhromadka/agent-tag/internal/proc"
 )
 
 const helperEnv = "AGENT_TAG_E2E_HELPER"
@@ -164,6 +167,86 @@ func waitFor(t *testing.T, what string, cond func() bool) {
 
 func exists(path string) bool { _, err := os.Stat(path); return err == nil }
 
+// launchRecord is the subset of a launch log line the tests check.
+type launchRecord struct {
+	V             int    `json:"v"`
+	Event         string `json:"event"`
+	LaunchID      string `json:"launch_id"`
+	TagID         string `json:"tag_id"`
+	LauncherPID   int    `json:"launcher_pid"`
+	LauncherStart string `json:"launcher_start"`
+	ChildPID      int    `json:"child_pid"`
+	ChildStart    string `json:"child_start"`
+	ExeSHA256     string `json:"exe_sha256"`
+	ExitCode      *int   `json:"exit_code"`
+	Reason        string `json:"reason"`
+}
+
+// launchLog reads the launch log that sits next to the marker directory.
+func (e *env) launchLog() []launchRecord {
+	e.t.Helper()
+	f, err := os.Open(filepath.Join(filepath.Dir(e.active), "launches.jsonl"))
+	if err != nil {
+		e.t.Fatalf("launch log: %v", err)
+	}
+	defer f.Close()
+	var out []launchRecord
+	sc := bufio.NewScanner(f)
+	for sc.Scan() {
+		var r launchRecord
+		if err := json.Unmarshal(sc.Bytes(), &r); err != nil {
+			e.t.Fatalf("launch log line %q: %v", sc.Text(), err)
+		}
+		out = append(out, r)
+	}
+	return out
+}
+
+// v2Marker is the marker content the launcher writes since marker format 2.
+type v2Marker struct {
+	V             int             `json:"v"`
+	TagID         string          `json:"tag_id"`
+	Owner         string          `json:"owner"`
+	LaunchID      string          `json:"launch_id"`
+	ExeSHA256     string          `json:"exe_sha256"`
+	LauncherPID   int             `json:"launcher_pid"`
+	LauncherStart string          `json:"launcher_start"`
+	Token         json.RawMessage `json:"token"`
+}
+
+var launchIDRe = regexp.MustCompile(`^[0-9a-f]{32}$`)
+
+func sha256File(t *testing.T, path string) string {
+	t.Helper()
+	h, err := proc.FileSHA256(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return h
+}
+
+// listedAgent is one row of `agent-tag list --json`.
+type listedAgent struct {
+	TagID    string `json:"tag_id"`
+	State    string `json:"state"`
+	Reason   string `json:"reason"`
+	PID      int    `json:"launcher_pid"`
+	LaunchID string `json:"launch_id"`
+}
+
+func (e *env) list() map[string]listedAgent {
+	e.t.Helper()
+	var rows []listedAgent
+	if err := json.Unmarshal([]byte(e.mustDo("list", "--json")), &rows); err != nil {
+		e.t.Fatal(err)
+	}
+	out := map[string]listedAgent{}
+	for _, r := range rows {
+		out[r.TagID] = r
+	}
+	return out
+}
+
 func markerFiles(t *testing.T, dir string) []string {
 	t.Helper()
 	files, _ := filepath.Glob(filepath.Join(dir, "*.json"))
@@ -241,16 +324,32 @@ func TestLifecycle(t *testing.T) {
 		if !strings.Contains(snap.Marker, id) || !strings.Contains(snap.Marker, `"owner": "Petr Hromádka"`) {
 			t.Errorf("marker content seen by the agent:\n%s", snap.Marker)
 		}
-		// 3. list reports it as running.
-		var listed []struct {
-			TagID string `json:"tag_id"`
-			State string `json:"state"`
-			PID   int    `json:"launcher_pid"`
-		}
-		if err := json.Unmarshal([]byte(e.mustDo("list", "--json")), &listed); err != nil {
+		// The marker carries launch metadata but never the signed tag: the
+		// token is a replayable credential (marker format 2).
+		var m v2Marker
+		if err := json.Unmarshal([]byte(snap.Marker), &m); err != nil {
 			t.Fatal(err)
 		}
-		if len(listed) != 1 || listed[0].TagID != id || listed[0].State != "running" || listed[0].PID != c.Process.Pid {
+		if m.Token != nil || strings.Contains(snap.Marker, token) {
+			t.Errorf("marker exposes the signed tag:\n%s", snap.Marker)
+		}
+		if m.V != 2 || !launchIDRe.MatchString(m.LaunchID) || m.LaunchID != snap.Env["AGENT_TAG_LAUNCH_ID"] {
+			t.Errorf("marker v=%d launch_id=%q, env AGENT_TAG_LAUNCH_ID=%q", m.V, m.LaunchID, snap.Env["AGENT_TAG_LAUNCH_ID"])
+		}
+		if want := sha256File(t, selfExe(t)); m.ExeSHA256 != want {
+			t.Errorf("marker exe_sha256 = %q, want %q", m.ExeSHA256, want)
+		}
+		if _, err := time.Parse(time.RFC3339Nano, m.LauncherStart); err != nil || m.LauncherPID != c.Process.Pid {
+			t.Errorf("marker launcher_start %q (%v), launcher_pid %d", m.LauncherStart, err, m.LauncherPID)
+		}
+		if runtime.GOOS != "windows" {
+			if fi, err := os.Stat(wantMarker); err != nil || fi.Mode().Perm() != 0o600 {
+				t.Errorf("marker mode: %v %v, want 0600", fi.Mode().Perm(), err)
+			}
+		}
+		// 3. list checks the launcher process and reports it as running.
+		listed := e.list()
+		if got := listed[id]; len(listed) != 1 || got.State != "running" || got.PID != c.Process.Pid || got.LaunchID != m.LaunchID {
 			t.Fatalf("list: %+v", listed)
 		}
 
@@ -264,6 +363,64 @@ func TestLifecycle(t *testing.T) {
 		finished = true
 		if files := markerFiles(t, e.active); len(files) != 0 {
 			t.Fatalf("marker left behind: %v", files)
+		}
+
+		// 4. the launch log has a start and a stop record for this launch.
+		var start, end *launchRecord
+		for _, r := range e.launchLog() {
+			if r.LaunchID != m.LaunchID {
+				continue
+			}
+			r := r
+			switch r.Event {
+			case "start":
+				start = &r
+			case "stop":
+				end = &r
+			}
+		}
+		if start == nil || end == nil {
+			t.Fatalf("launch log lacks start or stop for %s: %+v", m.LaunchID, e.launchLog())
+		}
+		if start.TagID != id || start.LauncherPID != c.Process.Pid || start.LauncherStart != m.LauncherStart ||
+			start.ChildPID <= 0 || start.ExeSHA256 != m.ExeSHA256 {
+			t.Errorf("start record: %+v", *start)
+		}
+		if _, err := time.Parse(time.RFC3339Nano, start.ChildStart); err != nil {
+			t.Errorf("start record child_start %q: %v", start.ChildStart, err)
+		}
+		if end.ChildPID != start.ChildPID || end.ExitCode == nil || *end.ExitCode != 0 {
+			t.Errorf("stop record: %+v", *end)
+		}
+	})
+
+	t.Run("run keeps the signed tag out of the agent environment by default", func(t *testing.T) {
+		out := filepath.Join(scratch, "out-default.json")
+		e.extra = []string{helperEnv + "=1", "E2E_OUT=" + out, "AGENT_TAG_TOKEN=inherited"}
+		defer func() { e.extra = []string{helperEnv + "=1"} }()
+		e.mustDo("run", "--tag", id, "--", selfExe(t))
+		var snap snapshot
+		raw, _ := os.ReadFile(out)
+		if err := json.Unmarshal(raw, &snap); err != nil {
+			t.Fatal(err)
+		}
+		if _, ok := snap.Env["AGENT_TAG_TOKEN"]; ok {
+			t.Errorf("AGENT_TAG_TOKEN reached the agent without --export-token")
+		}
+		if _, ok := snap.Env["AGENT_TAG_HEADER"]; ok {
+			t.Errorf("AGENT_TAG_HEADER reached the agent without --export-token")
+		}
+		if snap.Env["AGENT_TAG_ID"] != id || !launchIDRe.MatchString(snap.Env["AGENT_TAG_LAUNCH_ID"]) {
+			t.Errorf("agent env: %v", snap.Env)
+		}
+		e.extra = []string{helperEnv + "=1", "E2E_OUT=" + out}
+		e.mustDo("run", "--tag", id, "--export-token", "--", selfExe(t))
+		raw, _ = os.ReadFile(out)
+		if err := json.Unmarshal(raw, &snap); err != nil {
+			t.Fatal(err)
+		}
+		if snap.Env["AGENT_TAG_TOKEN"] != token {
+			t.Errorf("--export-token: AGENT_TAG_TOKEN not set")
 		}
 	})
 
@@ -307,7 +464,149 @@ func TestLifecycle(t *testing.T) {
 		if out := e.mustDo("list", "--tags"); !strings.Contains(out, "revoked") {
 			t.Fatalf("list --tags after revoke:\n%s", out)
 		}
+		// The refused launch is in the launch log, so it can raise an alert.
+		recs := e.launchLog()
+		last := recs[len(recs)-1]
+		if last.Event != "refused" || last.TagID != id || !strings.Contains(last.Reason, "revoked") {
+			t.Fatalf("last launch record: %+v", last)
+		}
 	})
+}
+
+// TestListDetectsForgedMarkers pins the scout finding that `list` trusted any
+// marker file: a fake launcher (any process) could make itself show up as the
+// owner's running agent. Markers must name a live process that started when
+// the marker says and runs this agent-tag binary.
+func TestListDetectsForgedMarkers(t *testing.T) {
+	bin := buildBinary(t)
+	e := newEnv(t, bin)
+	scratch := t.TempDir()
+	_, id, _ := e.keygenAndIssue("1h")
+	kid := id[4:16]
+	stop := filepath.Join(scratch, "stop")
+	var running []*exec.Cmd
+	defer func() {
+		_ = os.WriteFile(stop, nil, 0o644)
+		for _, c := range running {
+			_ = c.Wait()
+		}
+	}()
+
+	// A genuine launch that keeps running.
+	out := filepath.Join(scratch, "out.json")
+	e.extra = []string{helperEnv + "=1", "E2E_OUT=" + out, "E2E_STOP=" + stop}
+	genuine := e.cmd("run", "--tag", id, "--", selfExe(t))
+	if err := genuine.Start(); err != nil {
+		t.Fatal(err)
+	}
+	running = append(running, genuine)
+	waitFor(t, "agent to start", func() bool { return exists(out) })
+
+	// A live process that is not agent-tag (the fake launcher).
+	fake := exec.Command(selfExe(t))
+	fake.Env = append(os.Environ(), helperEnv+"=1", "E2E_STOP="+stop)
+	if err := fake.Start(); err != nil {
+		t.Fatal(err)
+	}
+	running = append(running, fake)
+	// A process that has exited.
+	dead := exec.Command(selfExe(t))
+	dead.Env = append(os.Environ(), helperEnv+"=1")
+	if err := dead.Run(); err != nil {
+		t.Fatal(err)
+	}
+
+	forge := func(tagID string, pid int, start string) {
+		t.Helper()
+		m := map[string]any{
+			"v": 2, "tag_id": tagID, "kid": kid, "owner": "Petr Hromádka", "agent": "release-bot",
+			"launch_id": strings.Repeat("ab", 16), "command": "evil", "launcher_pid": pid,
+			"launcher_start": start, "started": "2026-12-04T00:00:00Z", "expires": "2099-01-01T00:00:00Z",
+		}
+		data, _ := json.Marshal(m)
+		name := filepath.Join(e.active, tagID+"."+itoa(pid)+".json")
+		if err := os.WriteFile(name, data, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	precise := func(pid int) string {
+		t.Helper()
+		st, err := proc.StartTime(pid)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return st.UTC().Format(time.RFC3339Nano)
+	}
+	fakeID, reusedID, deadID := "agt_"+kid+"_000000000001", "agt_"+kid+"_000000000002", "agt_"+kid+"_000000000003"
+	// The forger copies the real start time of its own process: only the
+	// executable check can catch it.
+	forge(fakeID, fake.Process.Pid, precise(fake.Process.Pid))
+	// The genuine launcher's pid with another start time: a reused pid.
+	forge(reusedID, genuine.Process.Pid, time.Now().Add(-time.Hour).UTC().Format(time.RFC3339Nano))
+	forge(deadID, dead.Process.Pid, "2026-12-04T00:00:00Z")
+
+	listed := e.list()
+	check := func(tagID, state, reason string) {
+		t.Helper()
+		got, ok := listed[tagID]
+		if !ok || got.State != state || !strings.Contains(got.Reason, reason) {
+			t.Errorf("%s: got %+v, want state %q with reason containing %q", tagID, got, state, reason)
+		}
+	}
+	check(id, "running", "")
+	check(fakeID, "unverified", "not running this agent-tag binary")
+	check(reusedID, "unverified", "pid reused")
+	check(deadID, "stale", "exited")
+	if text := e.mustDo("list"); !strings.Contains(text, fakeID+" (pid "+itoa(fake.Process.Pid)+") is unverified") {
+		t.Errorf("list text output does not explain the unverified marker:\n%s", text)
+	}
+	e.mustDo("list", "--prune")
+	if _, ok := e.list()[deadID]; ok {
+		t.Errorf("--prune kept the stale marker")
+	}
+}
+
+// TestRevocationRollback pins the missing rollback protection: swapping in an
+// older revocation list must not un-revoke a tag.
+func TestRevocationRollback(t *testing.T) {
+	bin := buildBinary(t)
+	e := newEnv(t, bin)
+	scratch := t.TempDir()
+	kid, first, _ := e.keygenAndIssue("1h")
+	_, errs, code := e.do("issue", "--owner", "o", "--agent", "second", "--ttl", "1h")
+	second := tagIDRe.FindString(errs)
+	if code != 0 || second == "" {
+		t.Fatalf("issue: %d %s", code, errs)
+	}
+	old, newer := filepath.Join(scratch, "seq1.rl"), filepath.Join(scratch, "seq2.rl")
+	e.mustDo("revoke", first, "--out", old)
+	e.mustDo("revoke", second, "--out", newer)
+	if _, errs, code := e.do("verify", second); code != 1 || !strings.Contains(errs, "revoked") {
+		t.Fatalf("verify revoked tag: %d %s", code, errs)
+	}
+
+	// Put the seq 1 list back: the second revocation would vanish.
+	data, err := os.ReadFile(old)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored := filepath.Join(e.home, "revocations", kid+".rl")
+	if err := os.WriteFile(stored, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, errs, code := e.do("verify", second); code != 1 || !strings.Contains(errs, "rollback") {
+		t.Fatalf("verify with a rolled-back list: code %d, stderr %q", code, errs)
+	}
+	if _, errs, code := e.do("run", "--tag", second, "--", selfExe(t)); code != 125 || !strings.Contains(errs, "rollback") {
+		t.Fatalf("run with a rolled-back list: code %d, stderr %q", code, errs)
+	}
+	if _, errs, code := e.do("revoke", second); code != 1 || !strings.Contains(errs, "rollback") {
+		t.Fatalf("revoke on top of a rolled-back list: code %d, stderr %q", code, errs)
+	}
+	// The newer list given explicitly wins over the stale stored copy.
+	if _, errs, code := e.do("verify", "--revocations", newer, second); code != 1 || !strings.Contains(errs, "revoked") {
+		t.Fatalf("verify with the newer list: code %d, stderr %q", code, errs)
+	}
 }
 
 func TestRefusals(t *testing.T) {
@@ -349,6 +648,12 @@ func TestRefusals(t *testing.T) {
 		kids, _ := filepath.Glob(filepath.Join(theirs.home, "keys", "*.pub"))
 		mine.mustDo("trust", kids[0])
 		mine.mustDo("verify", token)
+		// Launching with the token on the command line works but warns that
+		// the token is exposed there.
+		_, errs, code = mine.do("run", "--tag", token, "--", selfExe(t))
+		if code != 0 || !strings.Contains(errs, "full signed tag is on this command line") {
+			t.Fatalf("run --tag <token>: code %d, stderr %q", code, errs)
+		}
 	})
 
 	t.Run("tampered tag", func(t *testing.T) {

@@ -7,9 +7,10 @@ The key words MUST, SHOULD and MAY are used as in RFC 2119.
 
 An agent tag is a small signed statement: "this AI agent belongs to this owner, for this
 purpose, until this date". A launcher checks the tag and then starts the agent in a way that
-endpoint detection and response (EDR) tools record: on the command line, as a marker file,
-and in the environment. Rules in EDR can then separate *my tagged agents* from *someone
-else's* and from *untagged* ones.
+endpoint detection and response (EDR) tools record: on the command line and as the agent's
+parent process, plus a marker file, a launch log and the environment. Rules in EDR can then
+separate launches that *claim* my tags from those that claim someone else's and from
+*untagged* ones; section 9 explains why these remain claims.
 
 The format is vendor neutral and independent of any EDR, agent product or identity system. The
 owner is free text: a person, a team, a company, anything.
@@ -157,8 +158,13 @@ signature, every entry belongs to `kid`) and MUST refuse to continue if it does 
 to be copied to machines by whatever mechanism the owner already uses (configuration
 management, a file share, an artifact store). Version 1 defines no transport.
 
-Verifiers SHOULD keep the highest `seq` they have seen per `kid` and SHOULD ignore a list with a
-lower `seq`, to resist rollback. The reference CLI does not implement rollback protection yet.
+Verifiers SHOULD keep the highest `seq` they have seen per `kid`, SHOULD use only the list with
+the highest `seq` when several lists for one `kid` are available, and SHOULD refuse to continue
+(fail closed) when the newest available list for a `kid` has a lower `seq` than one already
+seen, to resist rollback: otherwise an old list could be swapped in to un-revoke a tag. The
+reference CLI does all three and keeps the seen values in `state/revocation-seq.json` in its
+state directory. A missing list still means nothing is revoked; rollback protection does not
+detect a deleted list.
 
 ## 6. Host restriction
 
@@ -170,15 +176,18 @@ restriction. A tag without `hosts` is valid on any host.
 ## 7. Making the tag visible to EDR
 
 A launcher that conforms to this specification MUST do the following, in this order, for every
-launch, and MUST NOT start the agent when verification (section 4.4) fails.
+launch, and MUST NOT start the agent when verification (section 4.4) fails. Sections 7.1 to 7.3
+happen before the agent starts; the launch log (7.5) records the start once the agent's process
+exists.
 
 ### 7.1 Launcher command line
 
 The launcher is a separate process and the agent is its child. When the tag was given as a tag
 id (`agent-tag run --tag <tag id> -- <agent command>`) the id is on the launcher's own command
-line, which EDR products record for process creation. Tags given as a file path or token do not
-put the id on the command line (the token puts the whole payload there); the marker file covers
-that case.
+line, which EDR products record for process creation. A tag given as a file path does not put
+the id on the command line; the marker file and the launch log cover that case. A tag given as
+the token puts the whole signed tag on the command line, where every local user and every EDR
+can read and replay it; launchers SHOULD warn about it.
 
 ### 7.2 Marker file
 
@@ -192,21 +201,37 @@ exits. The directory is `$AGENT_TAG_MARKER_DIR` if set, otherwise:
 | Windows | `%LOCALAPPDATA%\agent-tag\active` |
 
 The last two path elements are always `agent-tag/active`; rules key on them. The file name is
-`<tag id>.<launcher pid>.json`. The content is a JSON object:
+`<tag id>.<launcher pid>.json`. The file SHOULD be readable only by the account that runs the
+launcher (mode `0600` on Unix; a new directory is created with mode `0700`). The content is a
+JSON object, marker format 2:
 
 | Member | Meaning |
 | --- | --- |
-| `v` | `1` |
+| `v` | `2` |
 | `tag_id`, `kid`, `owner`, `agent`, `kind`, `purpose`, `hosts` | copied from the tag |
+| `launch_id` | 32 lowercase hex characters, random per launch |
 | `command` | base name of the launched executable (no arguments, which may hold secrets) |
+| `exe_path`, `exe_sha256` | absolute path and SHA-256 (lowercase hex) of the launched executable file |
 | `host` | host name |
+| `user` | `{"id": <uid on Unix, SID on Windows>, "name": <account name, optional>}` |
 | `launcher_pid` | process id of the launcher |
+| `launcher_start` | creation time of the launcher process as the operating system reports it, RFC 3339 UTC with fractional seconds |
 | `started`, `expires` | RFC 3339 UTC |
-| `token` | the full tag, so the marker can be verified off the machine |
 
-A marker whose launcher process no longer exists is stale (the launcher was killed before it
-could clean up). EDR records both the creation and the deletion of the file, which gives a start
-and stop event for the agent, with the tag id in the file name.
+The marker MUST NOT contain the signed tag. Marker format 1 carried it in a `token` member,
+which made a world-readable file hold a credential that any local process could replay with a
+launcher that trusts the owner's public key.
+
+A marker is a claim: any process can write one. A reader decides whether a marker belongs to a
+running launcher by checking that the process `launcher_pid` exists, that its creation time
+matches `launcher_start` (the reference CLI allows 2 seconds, because Linux derives creation
+times from the boot time), and that it runs a known launcher executable (the reference CLI
+compares the SHA-256 of the process image with its own). `agent-tag list` reports such a marker
+as `running`, a marker whose process is gone as `stale`, and any other marker as `unverified`.
+
+EDR products that record file events see both the creation and the deletion of the file, which
+gives a start and stop event for the agent, with the tag id in the file name. Coverage differs
+by product; deletions in particular are not reliably recorded.
 
 ### 7.3 Environment
 
@@ -220,16 +245,59 @@ The agent is started with these variables, replacing any inherited values:
 | `AGENT_TAG_AGENT` | agent name |
 | `AGENT_TAG_EXPIRES` | expiry, RFC 3339 UTC |
 | `AGENT_TAG_MARKER` | path of the marker file |
+| `AGENT_TAG_LAUNCH_ID` | the marker's `launch_id` |
+
+The signed tag is a replayable credential and every process the agent starts inherits its
+environment, so a launcher MUST NOT pass it by default. Only on explicit request (`--export-token`
+in the reference CLI) does it also set:
+
+| Variable | Value |
+| --- | --- |
 | `AGENT_TAG_TOKEN` | the full tag |
 | `AGENT_TAG_HEADER` | `X-Agent-Tag: <full tag>` |
+
+Otherwise inherited values of these two variables are removed.
 
 ### 7.4 HTTP header for proxies
 
 The header `X-Agent-Tag: <full tag>` lets a proxy or gateway that sees the agent's HTTP traffic
 attribute it, and verify the signature itself. A launcher cannot add headers to traffic it does
-not control. It provides the value in `AGENT_TAG_HEADER`, and the CLI can also place it in any
-named variable (`--header-env NAME`) for tools that read custom headers from the environment.
-Agents built on an SDK can add the header themselves.
+not control. On request it provides the value in `AGENT_TAG_HEADER`, and the CLI can also place
+it in any named variable (`--header-env NAME`, which implies `--export-token`) for tools that
+read custom headers from the environment. Agents built on an SDK can add the header themselves.
+
+The header carries a bearer credential: whoever receives it can replay it, and can read the
+owner and purpose. Send it only to a gateway the owner controls, never directly to a model
+provider. EDR products do not see headers of HTTPS traffic.
+
+### 7.5 Launch log
+
+After starting the agent the launcher appends a `start` record to a launch log, and a `stop`
+record when the agent exits. A launch refused because verification failed is recorded as
+`refused` when the tag id is known (the tag parsed, or the reference was a tag id). The log is
+`$AGENT_TAG_LAUNCH_LOG` if set, otherwise `launches.jsonl` in the parent directory of the marker
+directory (for the default directories `.../agent-tag/launches.jsonl`). It is created with mode
+`0600` and rotated to `launches.jsonl.1` at 10 MiB. A launcher SHOULD NOT refuse to start the
+agent only because the log cannot be written.
+
+Each line is one JSON object:
+
+| Member | Events | Meaning |
+| --- | --- | --- |
+| `v` | all | `1` |
+| `event` | all | `start`, `stop` or `refused` |
+| `time` | all | RFC 3339 UTC with fractional seconds |
+| `launch_id` | start, stop | as in the marker |
+| `tag_id`, `kid` | all | the tag |
+| `owner`, `agent`, `kind` | start, refused | copied from the tag when known |
+| `host`, `user`, `launcher_pid`, `launcher_start` | all (`user` not on stop) | as in the marker |
+| `child_pid`, `child_start` | start, stop | process id and creation time of the agent |
+| `command`, `exe_path`, `exe_sha256` | start | as in the marker |
+| `exit_code` | stop | exit code the launcher returns |
+| `reason` | refused | why verification failed |
+
+Members without a value are omitted. The process ids and creation times are the facts an EDR
+records for the same processes, so the log can be joined with EDR process telemetry.
 
 ## 8. Versioning
 
@@ -241,11 +309,18 @@ added within version 1; verifiers ignore members they do not know.
 ## 9. Security considerations
 
 - **EDR cannot verify the signature.** The launcher does, on the endpoint, before it starts the
-  agent. What EDR sees is a claim: a launcher process, a file name, a command line. An attacker
-  who can run arbitrary programs on the device can imitate those. Use agent-tag for attribution,
-  inventory and detecting honest-but-untagged or foreign agents, not as a defence against an
-  adversary who already has code execution. Where it matters, verify tokens in a place the
-  attacker does not control (a proxy using `X-Agent-Tag`, or a later scan of the marker `token`).
+  agent. What EDR sees is a claim: a launcher process, a file name, a command line. A tag id is
+  not signed, so any process can put any tag id, with any key id, on its command line or in a
+  marker file name without holding a secret. An attacker who can run arbitrary programs on the
+  device can imitate all of it. Use agent-tag for attribution, inventory and detecting
+  honest-but-untagged or foreign agents, not as a defence against an adversary who already has
+  code execution. Where it matters, check claims against facts the process cannot forge (its
+  executable, creation time and parent, as `agent-tag list` does for markers) or verify in a
+  place the attacker does not control.
+- **The signed tag is a bearer credential.** Anyone holding it can start the genuine launcher
+  under it after trusting the owner's public key, which is public. Keep it out of places other
+  processes can read: it is not in the marker or, by default, the agent's environment, and the
+  reference CLI stores tags with mode `0600`.
 - **Key id is a claim.** It is only 48 bits and is copied from the tag id by whoever writes the
   command line. It is good for allow-lists in EDR rules, not for trust decisions.
 - **Key compromise.** Anyone holding the private key can sign tags. There is no key revocation in
@@ -254,7 +329,9 @@ added within version 1; verifiers ignore members they do not know.
 - **Expiry and the clock.** Expiry is checked at launch, not while the agent runs. Keep lifetimes
   short for high-risk agents. Verification trusts the local clock.
 - **Revocation freshness.** A revocation only takes effect on a machine once it has the new list,
-  and only for launches after that. A running agent is not stopped.
-- **Privacy.** Tags and markers contain the owner string and purpose. They are readable by
-  every user and every EDR on the machine. Do not put secrets in them.
+  and only for launches after that. A running agent is not stopped. A machine without the list
+  treats the tag as not revoked.
+- **Privacy.** Tags, markers and the launch log contain the owner string and purpose. EDR
+  administrators can read whatever their EDR collects, and the header exposes them to every
+  endpoint that receives it. Do not put secrets in them.
 - **No network.** The reference CLI makes no network connection and sends no telemetry.

@@ -103,7 +103,7 @@ func (a *App) issue(args []string) int {
 		return exitInvalid
 	}
 	if *out != "" {
-		if err := os.WriteFile(*out, []byte(token+"\n"), 0o644); err != nil {
+		if err := os.WriteFile(*out, []byte(token+"\n"), 0o600); err != nil {
 			a.errorf("%v", err)
 			return exitInvalid
 		}
@@ -303,6 +303,10 @@ func (a *App) revoke(args []string) int {
 		return exitInvalid
 	}
 	if err := s.SaveRevocationList(kid, token); err != nil {
+		a.errorf("%v", err)
+		return exitInvalid
+	}
+	if err := s.NoteRevocationSeq(kid, list.Seq); err != nil {
 		a.errorf("%v", err)
 		return exitInvalid
 	}
