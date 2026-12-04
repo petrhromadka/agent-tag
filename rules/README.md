@@ -15,12 +15,29 @@ not been run on real data. Run them as hunting queries first and expect to adjus
 | `sigma/` | Sigma, convert for your SIEM/EDR | Direct parent only (Sigma `process_creation` has no grandparent). |
 | `crowdstrike/` | CrowdStrike Falcon Event Search | Direct parent in the main query; an optional grandparent join is included as a comment. |
 
+## Export queries for reconcile
+
+Two files are not detections but exports for [`agent-tag reconcile`](../docs/reconcile.md), which
+verifies the launch claims these rules can only find. They raise no alert.
+
+| File | Exports |
+| --- | --- |
+| [`kql/reconcile-export.kql`](kql/reconcile-export.kql) | Defender `DeviceProcessEvents` of agents, launchers, launch claims and their children, with the code signers from `DeviceFileCertificateInfo`. Read as `--input defender:<file>`. |
+| [`crowdstrike/reconcile-export.txt`](crowdstrike/reconcile-export.txt) | Falcon `ProcessRollup2` and `SyntheticProcessRollup2` of the chosen hosts, in LogScale and legacy Event Search syntax. Read as `--input falcon:<file>`. |
+
+Sysmon, osquery and Elastic need no query file; their export steps are in
+[docs/reconcile.md](../docs/reconcile.md).
+
 ## Extending the agent list
 
-1. Add the agent to [`agents.json`](agents.json): its process names and, if it runs under
-   `node`, `bun` or similar, the package name that appears on its command line.
-2. Add the same names to the three `untagged-agent` rules, at the spots marked `EXTEND HERE`.
-3. Run `go test ./rules`. It fails when a rule file is missing a name from `agents.json`.
+The agent list is the agent catalog, [`catalog/agents.json`](../catalog/agents.json), which
+`reconcile` uses too; see [catalog/README.md](../catalog/README.md).
+
+1. Add the agent to the catalog: its process names and, if it runs under `node`, `bun` or
+   similar, the package name that appears on its command line.
+2. Add the same names to the three `untagged-agent` rules and to `kql/reconcile-export.kql`, at
+   the spots marked `EXTEND HERE`.
+3. Run `go test ./rules`. It fails when a rule file is missing a name from the catalog.
 
 ## Before you use the owner rules
 

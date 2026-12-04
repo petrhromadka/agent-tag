@@ -1,0 +1,555 @@
+{
+  "v": 1,
+  "inputs": [
+    {
+      "format": "osquery",
+      "file": "es_process_events.json",
+      "events": 26
+    }
+  ],
+  "counts": {
+    "events": 26,
+    "processes": 25,
+    "devices": 1,
+    "agents": 8,
+    "verified": 1,
+    "mine": 1,
+    "other_owner": 1,
+    "claim_invalid": 5,
+    "untagged": 1
+  },
+  "processes": [
+    {
+      "device": "build-1.example.com",
+      "pid": 1001,
+      "start": "2026-12-01T10:01:00Z",
+      "role": "launcher",
+      "verdict": "verified",
+      "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001",
+      "kid": "56475aa75463474c0285df5dbf2bcab7",
+      "owner": "Platform team",
+      "agent": "release-bot",
+      "kind": "claude-code",
+      "purpose": "release automation",
+      "mine": true,
+      "claims_my_key": true,
+      "tag_source": "registry",
+      "links": {
+        "entra_agent_id": "00000000-0000-0000-0000-00000000c0de"
+      },
+      "name": "agent-tag",
+      "image": "/usr/local/bin/agent-tag",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "account": {
+        "id": "1001",
+        "name": "builder"
+      },
+      "agent_process": {
+        "pid": 1002,
+        "start": "2026-12-01T10:01:00Z",
+        "name": "claude"
+      },
+      "sources": [
+        "osquery"
+      ]
+    },
+    {
+      "device": "build-1.example.com",
+      "pid": 1002,
+      "start": "2026-12-01T10:01:00Z",
+      "role": "agent",
+      "verdict": "verified",
+      "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001",
+      "kid": "56475aa75463474c0285df5dbf2bcab7",
+      "owner": "Platform team",
+      "agent": "release-bot",
+      "kind": "claude-code",
+      "purpose": "release automation",
+      "mine": true,
+      "claims_my_key": true,
+      "tag_source": "registry",
+      "links": {
+        "entra_agent_id": "00000000-0000-0000-0000-00000000c0de"
+      },
+      "name": "claude",
+      "image": "/Users/builder/.local/bin/claude",
+      "sha256": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+      "account": {
+        "id": "1001",
+        "name": "builder"
+      },
+      "catalog_agent": "Claude Code",
+      "launcher": {
+        "pid": 1001,
+        "start": "2026-12-01T10:01:00Z",
+        "name": "agent-tag"
+      },
+      "sources": [
+        "osquery"
+      ]
+    },
+    {
+      "device": "build-1.example.com",
+      "pid": 1003,
+      "start": "2026-12-01T10:01:01Z",
+      "role": "descendant",
+      "verdict": "verified",
+      "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001",
+      "kid": "56475aa75463474c0285df5dbf2bcab7",
+      "owner": "Platform team",
+      "agent": "release-bot",
+      "kind": "claude-code",
+      "purpose": "release automation",
+      "mine": true,
+      "claims_my_key": true,
+      "tag_source": "registry",
+      "links": {
+        "entra_agent_id": "00000000-0000-0000-0000-00000000c0de"
+      },
+      "name": "node",
+      "image": "/opt/homebrew/bin/node",
+      "sha256": "4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e",
+      "account": {
+        "id": "1001",
+        "name": "builder"
+      },
+      "launcher": {
+        "pid": 1001,
+        "start": "2026-12-01T10:01:00Z",
+        "name": "agent-tag"
+      },
+      "agent_process": {
+        "pid": 1002,
+        "start": "2026-12-01T10:01:00Z",
+        "name": "claude"
+      },
+      "sources": [
+        "osquery"
+      ]
+    },
+    {
+      "device": "build-1.example.com",
+      "pid": 2001,
+      "start": "2026-12-01T10:02:00Z",
+      "role": "launcher",
+      "verdict": "claim-invalid",
+      "reason": "launcher-not-genuine",
+      "detail": "the launcher /usr/local/bin/agent-tag (sha256 ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff) is not a known agent-tag build",
+      "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001",
+      "kid": "56475aa75463474c0285df5dbf2bcab7",
+      "owner": "Platform team",
+      "agent": "release-bot",
+      "kind": "claude-code",
+      "purpose": "release automation",
+      "mine": false,
+      "claims_my_key": true,
+      "tag_source": "registry",
+      "links": {
+        "entra_agent_id": "00000000-0000-0000-0000-00000000c0de"
+      },
+      "name": "agent-tag",
+      "image": "/usr/local/bin/agent-tag",
+      "sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "account": {
+        "id": "1001",
+        "name": "builder"
+      },
+      "agent_process": {
+        "pid": 2002,
+        "start": "2026-12-01T10:02:00Z",
+        "name": "claude"
+      },
+      "sources": [
+        "osquery"
+      ]
+    },
+    {
+      "device": "build-1.example.com",
+      "pid": 2002,
+      "start": "2026-12-01T10:02:00Z",
+      "role": "agent",
+      "verdict": "claim-invalid",
+      "reason": "launcher-not-genuine",
+      "detail": "the launcher /usr/local/bin/agent-tag (sha256 ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff) is not a known agent-tag build",
+      "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001",
+      "kid": "56475aa75463474c0285df5dbf2bcab7",
+      "owner": "Platform team",
+      "agent": "release-bot",
+      "kind": "claude-code",
+      "purpose": "release automation",
+      "mine": false,
+      "claims_my_key": true,
+      "tag_source": "registry",
+      "links": {
+        "entra_agent_id": "00000000-0000-0000-0000-00000000c0de"
+      },
+      "name": "claude",
+      "image": "/Users/builder/.local/bin/claude",
+      "sha256": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+      "account": {
+        "id": "1001",
+        "name": "builder"
+      },
+      "catalog_agent": "Claude Code",
+      "launcher": {
+        "pid": 2001,
+        "start": "2026-12-01T10:02:00Z",
+        "name": "agent-tag"
+      },
+      "sources": [
+        "osquery"
+      ]
+    },
+    {
+      "device": "build-1.example.com",
+      "pid": 3001,
+      "start": "2026-12-01T10:03:00Z",
+      "role": "launcher",
+      "verdict": "claim-invalid",
+      "reason": "binding-mismatch:exe",
+      "detail": "the launched process runs /Users/builder/.local/bin/claude (sha256:e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1; invalid signature); the tag allows sha256:c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+      "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001",
+      "kid": "56475aa75463474c0285df5dbf2bcab7",
+      "owner": "Platform team",
+      "agent": "release-bot",
+      "kind": "claude-code",
+      "purpose": "release automation",
+      "mine": false,
+      "claims_my_key": true,
+      "tag_source": "registry",
+      "links": {
+        "entra_agent_id": "00000000-0000-0000-0000-00000000c0de"
+      },
+      "name": "agent-tag",
+      "image": "/usr/local/bin/agent-tag",
+      "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+      "account": {
+        "id": "1001",
+        "name": "builder"
+      },
+      "agent_process": {
+        "pid": 3002,
+        "start": "2026-12-01T10:03:00Z",
+        "name": "claude"
+      },
+      "sources": [
+        "osquery"
+      ]
+    },
+    {
+      "device": "build-1.example.com",
+      "pid": 3002,
+      "start": "2026-12-01T10:03:00Z",
+      "role": "agent",
+      "verdict": "claim-invalid",
+      "reason": "binding-mismatch:exe",
+      "detail": "the launched process runs /Users/builder/.local/bin/claude (sha256:e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1; invalid signature); the tag allows sha256:c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+      "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001",
+      "kid": "56475aa75463474c0285df5dbf2bcab7",
+      "owner": "Platform team",
+      "agent": "release-bot",
+      "kind": "claude-code",
+      "purpose": "release automation",
+      "mine": false,
+      "claims_my_key": true,
+      "tag_source": "registry",
+      "links": {
+        "entra_agent_id": "00000000-0000-0000-0000-00000000c0de"
+      },
+      "name": "claude",
+      "image": "/Users/builder/.local/bin/claude",
+      "sha256": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
+      "account": {
+        "id": "1001",
+        "name": "builder"
+      },
+      "catalog_agent": "Claude Code",
+      "launcher": {
+        "pid": 3001,
+        "start": "2026-12-01T10:03:00Z",
+        "name": "agent-tag"
+      },
+      "sources": [
+        "osquery"
+      ]
+    },
+    {
+      "device": "build-1.example.com",
+      "pid": 4001,
+      "start": "2026-12-01T10:04:00Z",
+      "role": "launcher",
+      "verdict": "claim-invalid",
+      "reason": "binding-mismatch:user",
+      "detail": "the launched process runs as intruder / 1002; the tag allows sid:S-1-5-21-1000-1000-1000-1001; uid:1001; user:EXAMPLE\\builder",
+      "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001",
+      "kid": "56475aa75463474c0285df5dbf2bcab7",
+      "owner": "Platform team",
+      "agent": "release-bot",
+      "kind": "claude-code",
+      "purpose": "release automation",
+      "mine": false,
+      "claims_my_key": true,
+      "tag_source": "registry",
+      "links": {
+        "entra_agent_id": "00000000-0000-0000-0000-00000000c0de"
+      },
+      "name": "agent-tag",
+      "image": "/usr/local/bin/agent-tag",
+      "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+      "account": {
+        "id": "1002",
+        "name": "intruder"
+      },
+      "agent_process": {
+        "pid": 4002,
+        "start": "2026-12-01T10:04:00Z",
+        "name": "claude"
+      },
+      "sources": [
+        "osquery"
+      ]
+    },
+    {
+      "device": "build-1.example.com",
+      "pid": 4002,
+      "start": "2026-12-01T10:04:00Z",
+      "role": "agent",
+      "verdict": "claim-invalid",
+      "reason": "binding-mismatch:user",
+      "detail": "the launched process runs as intruder / 1002; the tag allows sid:S-1-5-21-1000-1000-1000-1001; uid:1001; user:EXAMPLE\\builder",
+      "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001",
+      "kid": "56475aa75463474c0285df5dbf2bcab7",
+      "owner": "Platform team",
+      "agent": "release-bot",
+      "kind": "claude-code",
+      "purpose": "release automation",
+      "mine": false,
+      "claims_my_key": true,
+      "tag_source": "registry",
+      "links": {
+        "entra_agent_id": "00000000-0000-0000-0000-00000000c0de"
+      },
+      "name": "claude",
+      "image": "/Users/builder/.local/bin/claude",
+      "sha256": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+      "account": {
+        "id": "1002",
+        "name": "intruder"
+      },
+      "catalog_agent": "Claude Code",
+      "launcher": {
+        "pid": 4001,
+        "start": "2026-12-01T10:04:00Z",
+        "name": "agent-tag"
+      },
+      "sources": [
+        "osquery"
+      ]
+    },
+    {
+      "device": "build-1.example.com",
+      "pid": 6001,
+      "start": "2026-12-01T10:06:00Z",
+      "role": "launcher",
+      "verdict": "claim-invalid",
+      "reason": "revoked",
+      "detail": "the tag was revoked at 2026-11-20T00:00:00Z, before the launched process started at 2026-12-01T10:06:00Z",
+      "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000002",
+      "kid": "56475aa75463474c0285df5dbf2bcab7",
+      "owner": "Platform team",
+      "agent": "triage-bot",
+      "kind": "claude-code",
+      "purpose": "issue triage",
+      "mine": false,
+      "claims_my_key": true,
+      "tag_source": "registry",
+      "name": "agent-tag",
+      "image": "/usr/local/bin/agent-tag",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "account": {
+        "id": "1001",
+        "name": "builder"
+      },
+      "agent_process": {
+        "pid": 6002,
+        "start": "2026-12-01T10:06:00Z",
+        "name": "claude"
+      },
+      "sources": [
+        "osquery"
+      ]
+    },
+    {
+      "device": "build-1.example.com",
+      "pid": 6002,
+      "start": "2026-12-01T10:06:00Z",
+      "role": "agent",
+      "verdict": "claim-invalid",
+      "reason": "revoked",
+      "detail": "the tag was revoked at 2026-11-20T00:00:00Z, before the launched process started at 2026-12-01T10:06:00Z",
+      "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000002",
+      "kid": "56475aa75463474c0285df5dbf2bcab7",
+      "owner": "Platform team",
+      "agent": "triage-bot",
+      "kind": "claude-code",
+      "purpose": "issue triage",
+      "mine": false,
+      "claims_my_key": true,
+      "tag_source": "registry",
+      "name": "claude",
+      "image": "/Users/builder/.local/bin/claude",
+      "sha256": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+      "account": {
+        "id": "1001",
+        "name": "builder"
+      },
+      "catalog_agent": "Claude Code",
+      "launcher": {
+        "pid": 6001,
+        "start": "2026-12-01T10:06:00Z",
+        "name": "agent-tag"
+      },
+      "sources": [
+        "osquery"
+      ]
+    },
+    {
+      "device": "build-1.example.com",
+      "pid": 7001,
+      "start": "2026-12-01T10:07:00Z",
+      "role": "launcher",
+      "verdict": "claim-invalid",
+      "reason": "unknown-tag",
+      "detail": "tag agt2_56475aa75463474c0285df5dbf2bcab7_deadbeefdeadbeef is in no trusted registry or store the reconciler read",
+      "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_deadbeefdeadbeef",
+      "kid": "56475aa75463474c0285df5dbf2bcab7",
+      "mine": false,
+      "claims_my_key": true,
+      "name": "agent-tag",
+      "image": "/usr/local/bin/agent-tag",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "account": {
+        "id": "1001",
+        "name": "builder"
+      },
+      "agent_process": {
+        "pid": 7002,
+        "start": "2026-12-01T10:07:00Z",
+        "name": "claude"
+      },
+      "sources": [
+        "osquery"
+      ]
+    },
+    {
+      "device": "build-1.example.com",
+      "pid": 7002,
+      "start": "2026-12-01T10:07:00Z",
+      "role": "agent",
+      "verdict": "claim-invalid",
+      "reason": "unknown-tag",
+      "detail": "tag agt2_56475aa75463474c0285df5dbf2bcab7_deadbeefdeadbeef is in no trusted registry or store the reconciler read",
+      "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_deadbeefdeadbeef",
+      "kid": "56475aa75463474c0285df5dbf2bcab7",
+      "mine": false,
+      "claims_my_key": true,
+      "name": "claude",
+      "image": "/Users/builder/.local/bin/claude",
+      "sha256": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+      "account": {
+        "id": "1001",
+        "name": "builder"
+      },
+      "catalog_agent": "Claude Code",
+      "launcher": {
+        "pid": 7001,
+        "start": "2026-12-01T10:07:00Z",
+        "name": "agent-tag"
+      },
+      "sources": [
+        "osquery"
+      ]
+    },
+    {
+      "device": "build-1.example.com",
+      "pid": 8002,
+      "start": "2026-12-01T10:08:00Z",
+      "role": "agent",
+      "verdict": "untagged",
+      "detail": "Claude Code (by interpreter command line) with no agent-tag launcher among its recorded ancestors",
+      "mine": false,
+      "name": "node",
+      "image": "/opt/homebrew/bin/node",
+      "sha256": "4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e",
+      "account": {
+        "id": "1001",
+        "name": "builder"
+      },
+      "catalog_agent": "Claude Code",
+      "sources": [
+        "osquery"
+      ]
+    },
+    {
+      "device": "build-1.example.com",
+      "pid": 10001,
+      "start": "2026-12-01T10:10:00Z",
+      "role": "launcher",
+      "verdict": "other-owner",
+      "tag_id": "agt2_03396219237f75a64f12aeb7f39723ab_0000000000000003",
+      "kid": "03396219237f75a64f12aeb7f39723ab",
+      "owner": "Data team",
+      "agent": "etl-bot",
+      "kind": "codex",
+      "purpose": "nightly ETL fixes",
+      "mine": false,
+      "tag_source": "registry",
+      "name": "agent-tag",
+      "image": "/usr/local/bin/agent-tag",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "account": {
+        "id": "1001",
+        "name": "builder"
+      },
+      "agent_process": {
+        "pid": 10002,
+        "start": "2026-12-01T10:10:00Z",
+        "name": "codex"
+      },
+      "sources": [
+        "osquery"
+      ]
+    },
+    {
+      "device": "build-1.example.com",
+      "pid": 10002,
+      "start": "2026-12-01T10:10:00Z",
+      "role": "agent",
+      "verdict": "other-owner",
+      "tag_id": "agt2_03396219237f75a64f12aeb7f39723ab_0000000000000003",
+      "kid": "03396219237f75a64f12aeb7f39723ab",
+      "owner": "Data team",
+      "agent": "etl-bot",
+      "kind": "codex",
+      "purpose": "nightly ETL fixes",
+      "mine": false,
+      "tag_source": "registry",
+      "name": "codex",
+      "image": "/opt/homebrew/bin/codex",
+      "sha256": "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0",
+      "account": {
+        "id": "1001",
+        "name": "builder"
+      },
+      "catalog_agent": "Codex CLI",
+      "launcher": {
+        "pid": 10001,
+        "start": "2026-12-01T10:10:00Z",
+        "name": "agent-tag"
+      },
+      "sources": [
+        "osquery"
+      ]
+    }
+  ]
+}

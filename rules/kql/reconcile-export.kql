@@ -1,0 +1,114 @@
+// agent-tag: export of agent process creations for 'agent-tag reconcile --input defender:<file>'
+// Microsoft Defender XDR advanced hunting. This is a hunting/export query, NOT a
+// detection: it raises no alert and must not be used as a custom detection rule.
+//
+// STATUS: written against the documented advanced hunting schema (read 2026-12-04),
+// NOT tested against a live tenant. Run it in the portal first, check that rows come
+// back and that the signer columns are filled, then export it.
+//
+// What it does: lists ProcessCreated records of AI agents, of the agent-tag launcher,
+// of any process whose command line has the shape of a launch claim ("run ... --tag
+// <tag>", whatever the image is called: a fake launcher need not be named agent-tag)
+// and of the processes those start (a record whose initiating process, or whose
+// initiating process's parent, is an agent or a launcher), and adds the code signer
+// of the created process and of the initiating process. Each record also names the
+// initiating process and its parent (pid, start time, image, hashes, command line,
+// account), which is all the reconciler needs to rebuild the launch chain
+// shell -> agent-tag -> agent -> child; a descendant two levels below the agent is
+// not exported.
+//
+// Extra columns (DeviceProcessEvents has no signature column for the created process,
+// and InitiatingProcessSignatureStatus does not name the signer; both come from
+// DeviceFileCertificateInfo, joined on SHA1, newest record per hash):
+//   ProcessSigned                      bool    the created process's image is signed (IsSigned)
+//   ProcessSignatureTrusted            bool    WinVerifyTrust trusts it (IsTrusted)
+//   ProcessSigner                      string  Signer of the certificate
+//   InitiatingProcessSigned            bool    the same for the initiating process's image
+//   InitiatingProcessSignatureTrusted  bool
+//   InitiatingProcessSigner            string
+// The reconciler reads signed and trusted as signature "valid", signed and not
+// trusted as "invalid", not signed as "unsigned". Empty (the join found no record:
+// Defender verifies certificates only now and then, or the SHA1 is empty) means
+// "not recorded", never "unsigned".
+//
+// Limits (advanced hunting, read 2026-12-04): 100,000 rows per query, 10 minutes of
+// run time, 64 MB of results in the portal; 30 days of data, or 90 with an eligible
+// licence. The Defender for Endpoint API is tighter: 50 MB and 200 seconds per
+// request, and quotas per tenant. If you get 100,000
+// rows, or the portal says the results are partial, the export is cut off: shorten
+// the window.
+//
+// Paging by time window: all times are UTC. Set windowEnd to the end of the slice
+// and lookback to its length, run, export, then move windowEnd back by lookback and
+// run again, e.g. windowEnd = datetime(2026-12-02T00:00:00Z), lookback = 1d, then
+// windowEnd = datetime(2026-12-01T00:00:00Z). Slices do not overlap (Timestamp >=
+// start, < end), and the reconciler merges several files of one device. A launch
+// is judged from records that must be in the same input as its agent, so use slices
+// of at least a few hours and give all slices to one reconcile run.
+//
+// Export the result to a file: in the portal choose Export (it writes an Excel
+// workbook: save the sheet as CSV UTF-8, and check that the datetime columns keep
+// the ISO 8601 form) or run the query through the API (Microsoft Graph
+// security/runHuntingQuery or the Defender for Endpoint API) and save the JSON
+// response. The reader accepts both; give the file to 'agent-tag reconcile' as
+// input format "defender".
+let lookback = 1d;
+let windowEnd = now();
+let windowStart = windowEnd - lookback;
+// EXTEND HERE: process names of agents (keep in sync with catalog/agents.json)
+let KnownAgents = dynamic([
+    "claude", "claude.exe", "codex", "codex.exe", "gemini", "gemini.exe",
+    "copilot", "copilot.exe", "agy", "agy.exe", "opencode", "opencode.exe",
+    "opencode2", "opencode2.exe", "cursor-agent", "cursor-agent.exe"
+]);
+// EXTEND HERE: package names that identify an agent when it runs under an interpreter
+let AgentCmdMarkers = dynamic([
+    "@anthropic-ai/claude-code", "@openai/codex", "@google/gemini-cli",
+    "@github/copilot", "opencode-ai", "@opencode/cli", "cursor-agent"
+]);
+// EXTEND HERE: npm shims that start an agent through cmd.exe (claude.cmd -> node cli.js)
+let AgentShims = dynamic([
+    "claude.cmd", "codex.cmd", "gemini.cmd", "copilot.cmd", "opencode.cmd", "opencode2.cmd"
+]);
+let Interpreters = dynamic(["node", "node.exe", "bun", "bun.exe", "python", "python.exe", "python3",
+    "python3.exe", "deno", "deno.exe"]);
+let Launchers = dynamic(["agent-tag", "agent-tag.exe"]);
+// a launch claim on a command line, as the reconciler reads it: "run", then --tag or -tag
+let ClaimShape = @"(^|\s)run\s(.*\s)?-{1,2}tag(\s|=)";
+// the newest certificate record of each SHA1; one row per hash keeps the joins from multiplying rows
+let Certificates = DeviceFileCertificateInfo
+    | where isnotempty(SHA1)
+    | summarize arg_max(Timestamp, IsSigned, IsTrusted, Signer) by SHA1
+    | project SHA1, IsSigned, IsTrusted, Signer;
+DeviceProcessEvents
+| where Timestamp >= windowStart and Timestamp < windowEnd
+| where ActionType == "ProcessCreated"
+| where FileName in~ (Launchers) or FileName in~ (KnownAgents)
+    or (FileName in~ (Interpreters) and ProcessCommandLine has_any (AgentCmdMarkers))
+    or ProcessCommandLine has_any (AgentShims)
+    or (ProcessCommandLine contains "tag" and ProcessCommandLine matches regex ClaimShape)
+    or InitiatingProcessFileName in~ (Launchers) or InitiatingProcessFileName in~ (KnownAgents)
+    or (InitiatingProcessCommandLine contains "tag" and InitiatingProcessCommandLine matches regex ClaimShape)
+    or InitiatingProcessParentFileName in~ (Launchers) or InitiatingProcessParentFileName in~ (KnownAgents)
+| join kind=leftouter (
+    Certificates
+    | project SHA1, ProcessSigned = IsSigned, ProcessSignatureTrusted = IsTrusted, ProcessSigner = Signer
+  ) on SHA1
+| join kind=leftouter (
+    Certificates
+    | project InitiatingProcessSHA1 = SHA1, InitiatingProcessSigned = IsSigned,
+        InitiatingProcessSignatureTrusted = IsTrusted, InitiatingProcessSigner = Signer
+  ) on InitiatingProcessSHA1
+| project Timestamp, DeviceId, DeviceName, ActionType, ReportId,
+    FileName, FolderPath, SHA1, SHA256, ProcessVersionInfoOriginalFileName,
+    ProcessId, ProcessCommandLine, ProcessCreationTime,
+    AccountDomain, AccountName, AccountSid, AccountUpn,
+    ProcessSigned, ProcessSignatureTrusted, ProcessSigner,
+    InitiatingProcessFileName, InitiatingProcessFolderPath, InitiatingProcessSHA1, InitiatingProcessSHA256,
+    InitiatingProcessVersionInfoOriginalFileName, InitiatingProcessId, InitiatingProcessCommandLine,
+    InitiatingProcessCreationTime,
+    InitiatingProcessAccountDomain, InitiatingProcessAccountName, InitiatingProcessAccountSid, InitiatingProcessAccountUpn,
+    InitiatingProcessParentId, InitiatingProcessParentFileName, InitiatingProcessParentCreationTime,
+    InitiatingProcessSignatureStatus, InitiatingProcessSignerType,
+    InitiatingProcessSigned, InitiatingProcessSignatureTrusted, InitiatingProcessSigner
+| order by Timestamp asc

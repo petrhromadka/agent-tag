@@ -10,7 +10,8 @@ purpose, until this date, and may only run like this". A launcher checks the tag
 starts the agent in a way that endpoint detection and response (EDR) tools record: on the
 command line and as the agent's parent process, plus a marker file, a launch log and the
 environment. Rules in EDR can then separate launches that *claim* my tags from those that claim
-someone else's and from *untagged* ones; section 12 explains why these remain claims.
+someone else's and from *untagged* ones; section 12 explains why these remain claims, and section
+13 how a reconciler checks them afterwards against the telemetry.
 
 The format is vendor neutral and independent of any EDR, agent product or identity system. The
 owner is free text: a person, a team, a company, anything. Format version 2 adds bindings
@@ -724,9 +725,11 @@ of section 5 apply unchanged. Freshness under a machine policy is in section 9.
 ### 10.7 Launcher hashes
 
 `launcher_hashes` in an index lists launcher builds that the owner vouches for. A verifier uses
-them only for markers of that same key: `agent-tag list` counts a marker as `running` when the
-hash of the launcher image is in the verified index of the marker's own key (section 7.2). An
-owner cannot vouch for a launcher on behalf of a tag of another key. An expired index vouches for
+them only for markers and launches of that same key: `agent-tag list` counts a marker as
+`running` when the hash of the launcher image is in the verified index of the marker's own key
+(section 7.2), and a reconciler counts a launcher as genuine when its observed image hash is in
+the verified index of the claimed tag's key (section 13.3). An owner cannot vouch for a launcher
+on behalf of a tag of another key. An expired index vouches for
 nothing, so an owner who stops publishing stops vouching. The list is not carried over between
 publications: each index states the full set.
 
@@ -842,7 +845,7 @@ eyJhbGciOiJFZERTQSIsInR5cCI6ImFnZW50LXRhZy1idW5kbGUrand0Iiwia2lkIjoiMjRmNmVkNmFj
   honest-but-untagged or foreign agents, not as a defence against an adversary who already has
   code execution. Where it matters, check claims against facts the process cannot forge (its
   executable, creation time and parent, as `agent-tag list` does for markers) or verify in a
-  place the attacker does not control.
+  place the attacker does not control, as a reconciler does with EDR telemetry (section 13).
 - **The signed tag is a bearer credential.** Anyone holding it can start the genuine launcher
   under it after trusting the owner's public key, which is public. Keep it out of places other
   processes can read: it is not in the marker or, by default, the agent's environment, and the
@@ -888,5 +891,129 @@ eyJhbGciOiJFZERTQSIsInR5cCI6ImFnZW50LXRhZy1idW5kbGUrand0Iiwia2lkIjoiMjRmNmVkNmFj
 - **Privacy of registries.** Everyone who can read a registry sees the owner, agent, purpose and
   bindings of every published tag, including expired and revoked ones. Over plain `http://` the
   network path sees them too. Do not publish what you would not show them.
-- **Network use.** Only `agent-tag pull` uses the network. It sends HTTP GET requests for registry
-  and bundle files and nothing else; there is no telemetry. Every other command works offline.
+- **Network use.** Only `agent-tag pull` and `agent-tag reconcile --registry` use the network.
+  They send HTTP GET requests for registry and bundle files and nothing else; there is no
+  telemetry. Every other command works offline.
+- **Reconciliation is as good as the telemetry** (section 13). It checks claims against facts the
+  operating system recorded, so it catches forged launchers and stolen tags used with the wrong
+  binary, account or host. It cannot tell the owner from other code that runs as the bound
+  account on the bound device and starts the bound executable through the genuine launcher. It
+  cannot verify a launch the telemetry did not record, or recorded without an image hash or
+  signer. It reports after the fact and blocks nothing.
+
+## 13. Reconciliation
+
+A reconciler verifies launch claims away from the endpoint, against process telemetry that an EDR
+or another sensor recorded from the operating system. `agent-tag reconcile` implements this
+section. Its user guide, with the export steps per product, is [reconcile.md](reconcile.md).
+
+### 13.1 Process events
+
+Every input is converted to normalized process events, described by the JSON schema
+[schema/process-event.schema.json](schema/process-event.schema.json). The `events` input format
+reads that form directly, one object per line. An event describes one process. It has:
+
+- the device;
+- the process id and start time, or the telemetry's own unique process id (`entity_id`);
+- the parent, by process id and start time, or by `parent_entity_id`;
+- the image path, name and original file name, its SHA-256 and SHA-1, and its code signature;
+- the command line and the account.
+
+A fact the telemetry does not record is omitted, never guessed. An omitted signature means "not
+recorded", not "unsigned".
+
+Events of the same process are merged. They have the same device and `entity_id`, or the same
+device and process id with start times at most 2 seconds apart. A device recorded by a short name
+is merged with the one fully qualified name in the input that begins with that name and a dot.
+When the input has several such names, the short name stays apart. A parent is found by
+`parent_entity_id`, then by process id and start time. When the parent's start time is not
+recorded, the parent is the latest process with that id on the device that started before the
+child.
+
+Facts come in two kinds:
+
+- **Observed** facts were recorded by the operating system or the EDR.
+- **Self-reported** facts (`self_reported: true`) were written by the launcher itself. The launch
+  log of section 7.5 is self-reported.
+
+Anything that runs as the user can write self-reported facts, so they MUST NOT make a launcher
+genuine and MUST NOT satisfy a binding. When both kinds describe the same process, observed facts
+win.
+
+### 13.2 Launches and agents
+
+A **launcher** is a process whose command line has an argument `run` that is not the first
+argument, followed before any `--` argument by `--tag <ref>`, `-tag <ref>`, `--tag=<ref>` or
+`-tag=<ref>`. The image name does not matter. A process that a launch log record names as the
+launcher is a launcher too. The process a launcher starts is the launch's **agent**. A genuine
+launcher starts one; when the telemetry shows several, each is an agent of the launch and is
+verified on its own.
+
+An **untagged agent** is a process, outside any launch, that the agent catalog
+([catalog/README.md](../catalog/README.md)) recognizes. It is recognized:
+
+- by its image name, or by the original file name in its version resource;
+- as an interpreter whose command line names an agent's package (`node .../@openai/codex/...`);
+- as a script host that runs an agent's shim (`cmd.exe /c claude.cmd`).
+
+Every other process belongs to the nearest launcher or untagged agent above it and inherits its
+verdict. The nearest launcher wins, so a launch inside another launch is judged on its own.
+
+The claimed tag is the `<ref>` of the command line. When `<ref>` is a signed tag, its id is the
+tag's. When `<ref>` names a tag file, the id comes from the launch log record of the same
+launcher process.
+
+### 13.3 Verification
+
+A launch is checked in this order. The first check that fails gives the verdict `claim-invalid`
+with the reason in brackets.
+
+1. **The launcher is genuine** (`launcher-not-genuine`). The observed image hash of the launcher
+   is one of:
+   - a hash in the machine policy's `launcher_hashes` (section 9);
+   - a hash in the `launcher_hashes` of the verified, unexpired index of the claimed tag's own key
+     (section 10.7);
+   - a build the reconciler was given.
+
+   Or the launcher has an observed valid code signature of a publisher the reconciler was given.
+   A launcher known only from self-reported facts is not genuine.
+2. **The tag is known** (`unknown-tag`). The tag id resolves as in section 10.6, to a tag signed by
+   a trusted key.
+3. **The signature verifies** (`bad-signature`), as in section 4.4.
+4. **The tag was valid when the agent started** (`expired`, `not-yet-valid`). The checks of section
+   4.4 apply as of the agent's start time, or the launcher's when the agent is not recorded.
+   They apply with 5 minutes of clock skew for the issue time.
+5. **The tag was not revoked before the agent started** (`revoked`). The newest revocation list per
+   key is used, with the rules of section 5. A revocation whose time is at or before the start
+   time, in whole seconds, fails the launch. A later revocation, or a tag that has expired since,
+   gives a note and not a failure.
+6. **The bindings hold against observed facts** (`binding-mismatch:host`, `:user`, `:exe`,
+   `:launch`), as in section 6:
+   - Hosts are compared with the device. When either name is unqualified, its first label is
+     compared with the first label of the other.
+   - Users are compared with the account of the agent, or of the launcher when the agent has none.
+   - Executables are compared with the agent's image: SHA-256, SHA-1 through a known SHA-1 to
+     SHA-256 mapping, signer and team id.
+   - The launch modes must include `run`.
+
+   A binding kind whose fact is not observed does not match. One exception applies to scripts:
+   the self-reported script SHA-256 of a launch log record counts for an executable binding when
+   the observed image SHA-256 of the agent equals the image SHA-256 of that same record.
+
+A launch that passes every check is `verified` when the tag's key is one of the reconciler's own
+keys, or when it has none. Otherwise it is `other-owner`. An untagged agent is `untagged`.
+
+### 13.4 Output
+
+The JSON output, schema version 1, is described by
+[schema/reconcile.schema.json](schema/reconcile.schema.json). It has:
+
+- one entry per process of a launch or an untagged agent, with its role (`launcher`, `agent`,
+  `descendant`), verdict, reason and the tag's owner, agent, purpose and links;
+- the counts;
+- the input records that could not be used.
+
+It holds no command lines. The lookup CSV has the header
+`device,pid,start,verdict,reason,tag_id,owner,agent,purpose,mine`, one row per process, for
+joins with EDR process events on device, process id and start time. All outputs are
+deterministic: the same inputs and configuration give the same bytes.

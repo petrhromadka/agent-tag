@@ -1,0 +1,468 @@
+package reconcile
+
+import (
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/petrhromadka/agent-tag/catalog"
+	"github.com/petrhromadka/agent-tag/internal/binding"
+	"github.com/petrhromadka/agent-tag/internal/codesign"
+	"github.com/petrhromadka/agent-tag/internal/proc"
+	"github.com/petrhromadka/agent-tag/internal/tag"
+	"github.com/petrhromadka/agent-tag/internal/telemetry"
+)
+
+var sprintf = fmt.Sprintf
+
+// maxClockSkew is how long before its iat a tag is accepted, as in
+// verification at launch.
+const maxClockSkew = 5 * time.Minute
+
+// group is the processes one verdict covers: a launch (the launcher, the
+// process it started and that process's descendants) or an untagged agent
+// and its descendants.
+type group struct {
+	launcher *node
+	agent    *node
+	claim    claim
+	catalog  *catalog.Agent
+	via      string
+	verdict  verdict
+	done     bool
+}
+
+type verdict struct {
+	verdict, reason, detail string
+	tagID                   string
+	tag                     *tag.Tag // set once the signature verified
+	source                  string
+	mine, claimsMine        bool
+	notes                   []string
+}
+
+// assign places n in a group: a launcher starts a launch, the process a
+// launcher starts is that launch's agent, a catalog agent outside any
+// launch is an untagged agent, and every other process belongs to the group
+// of its parent. The nearest launcher above a process wins.
+func (r *Reconciler) assign(n *node) {
+	var chain []*node
+	for m := n; m != nil && m.state == 0; m = m.parent {
+		m.state = 1
+		chain = append(chain, m)
+	}
+	for i := len(chain) - 1; i >= 0; i-- {
+		r.assignOne(chain[i])
+		chain[i].state = 2
+	}
+}
+
+func (r *Reconciler) assignOne(m *node) {
+	p := m.parent
+	if p != nil && p.state != 2 {
+		p = nil // a cycle in the recorded parents: cut it here
+	}
+	if c, ok := claimOf(m); ok {
+		m.group, m.role = &group{launcher: m, claim: c}, RoleLauncher
+		return
+	}
+	if p != nil && p.group != nil {
+		pg := p.group
+		switch {
+		case p.role == RoleLauncher && pg.agent == nil:
+			pg.agent, m.group, m.role = m, pg, RoleAgent
+		case p.role == RoleLauncher:
+			m.group, m.role = &group{launcher: p, agent: m, claim: pg.claim}, RoleAgent
+		default:
+			m.group, m.role = pg, RoleDescendant
+		}
+		return
+	}
+	if !m.observed {
+		return
+	}
+	if a, via := r.cat.Match(m.img.name, m.img.original, m.img.cmdline); a != nil {
+		m.group, m.role = &group{agent: m, catalog: a, via: via}, RoleAgent
+	}
+}
+
+// decide computes a group's verdict once.
+func (r *Reconciler) decide(g *group) {
+	if g.done {
+		return
+	}
+	g.done = true
+	if g.launcher == nil {
+		g.verdict = r.untagged(g)
+		return
+	}
+	g.verdict = r.verifyLaunch(g)
+}
+
+func (r *Reconciler) untagged(g *group) verdict {
+	n := g.agent
+	detail := sprintf("%s (by %s) with no agent-tag launcher among its recorded ancestors", g.catalog.Name, g.via)
+	if n.parent == nil && (n.ppid > 0 || n.parentEnt != "") {
+		detail += sprintf("; its parent process (pid %d) is not in the telemetry", n.ppid)
+	}
+	return verdict{verdict: Untagged, detail: detail}
+}
+
+func invalid(v verdict, reason, format string, args ...any) verdict {
+	v.verdict, v.reason, v.detail = ClaimInvalid, reason, sprintf(format, args...)
+	return v
+}
+
+// verifyLaunch checks a launch claim in order: a genuine launcher, a known
+// tag, its signature, its validity and revocation at the time the process
+// started, then the tag's bindings against what the telemetry recorded.
+// The first failure decides the reason.
+func (r *Reconciler) verifyLaunch(g *group) verdict {
+	L, C := g.launcher, g.agent
+	c := g.claim
+	v := verdict{tagID: c.id, notes: append([]string(nil), c.notes...)}
+	if kid := c.kid(); kid != "" && r.me[tag.ShortKeyID(kid)] {
+		v.claimsMine = true
+	}
+	// The tag is looked up first, so that every verdict shows whose tag a
+	// launch claims; the order of the checks below decides the reason.
+	var res *resolved
+	token, source := c.token, "command line"
+	if token == "" && c.id != "" {
+		var ok bool
+		token, source, ok = r.resolve(c.id)
+		if !ok {
+			token = ""
+		}
+	}
+	if token != "" {
+		if res = r.check(token); res.tag != nil {
+			v.tag, v.tagID, v.source = res.tag, res.tag.ID, source
+		}
+	}
+	if ok, why := r.genuine(L, c); !ok {
+		return invalid(v, ReasonLauncher, "%s", why)
+	}
+	switch {
+	case c.id == "" && c.token == "":
+		return invalid(v, ReasonUnknownTag, "the launcher names the tag file %q and no launch log record names the tag id", c.ref)
+	case res == nil:
+		return invalid(v, ReasonUnknownTag, "tag %s is in no trusted registry or store the reconciler read", c.id)
+	case res.err != "":
+		return invalid(v, res.reason, "%s", res.err)
+	}
+	t := res.tag
+	at, atWhat := startOf(L, C)
+	if at.IsZero() {
+		return invalid(v, ReasonExpired, "the telemetry records no start time for the launch, so the tag's validity cannot be checked")
+	}
+	if at.Unix() >= t.ExpiresAt {
+		return invalid(v, ReasonExpired, "the tag expired at %s, before %s started at %s", fmtUnix(t.ExpiresAt), atWhat, telemetry.FormatTime(at))
+	}
+	if at.Add(maxClockSkew).Unix() < t.IssuedAt {
+		return invalid(v, ReasonNotYetValid, "the tag was issued at %s, after %s started at %s", fmtUnix(t.IssuedAt), atWhat, telemetry.FormatTime(at))
+	}
+	if revokedAt, ok := r.revoked[t.ID]; ok {
+		if revokedAt <= at.Unix() {
+			return invalid(v, ReasonRevoked, "the tag was revoked at %s, before %s started at %s", fmtUnix(revokedAt), atWhat, telemetry.FormatTime(at))
+		}
+		v.notes = append(v.notes, sprintf("the tag was revoked at %s, after this launch", fmtUnix(revokedAt)))
+	}
+	now := r.cfg.Now
+	if now.IsZero() {
+		now = time.Now()
+	}
+	if t.ExpiresAt <= now.Unix() {
+		v.notes = append(v.notes, sprintf("the tag has expired since, at %s", fmtUnix(t.ExpiresAt)))
+	}
+	if kind, why := r.bindings(t, L, C); kind != "" {
+		return invalid(v, ReasonBinding+kind, "%s", why)
+	}
+	if len(r.me) == 0 || r.me[tag.ShortKeyID(t.KID)] {
+		v.verdict, v.mine = Verified, len(r.me) > 0
+	} else {
+		v.verdict = OtherOwner
+	}
+	if C != nil && t.Kind != "" {
+		if a, _ := r.cat.Match(C.img.name, C.img.original, C.img.cmdline); a != nil && a.Kind != t.Kind {
+			v.notes = append(v.notes, sprintf("the tag is for kind %q, the launched process is %s (%s)", t.Kind, a.Name, a.Kind))
+		}
+	}
+	return v
+}
+
+func fmtUnix(s int64) string { return time.Unix(s, 0).UTC().Format(time.RFC3339) }
+
+// startOf returns when the launched process started, or the launcher when
+// the launched process is not recorded.
+func startOf(L, C *node) (time.Time, string) {
+	for _, n := range []*node{C, L} {
+		if n == nil {
+			continue
+		}
+		what := "the launched process"
+		if n == L {
+			what = "the launcher"
+		}
+		if !n.start.IsZero() {
+			return n.start, what
+		}
+		if !n.seen.IsZero() {
+			return n.seen, what
+		}
+	}
+	return time.Time{}, ""
+}
+
+// genuine decides whether the launcher process runs a genuine agent-tag
+// build, from what the telemetry recorded about its image: its SHA-256 (or
+// SHA-1) in the known launcher hashes, or a valid signature of an accepted
+// publisher. What the launch log says about the launcher does not count.
+func (r *Reconciler) genuine(L *node, c claim) (bool, string) {
+	if !L.observed {
+		return false, "no telemetry records the launcher process; only the launch log claims it"
+	}
+	im := L.img
+	l := r.cfg.Launchers
+	sha := im.sha256
+	if sha == "" && im.sha1 != "" {
+		sha = r.cfg.HashAliases[im.sha1]
+	}
+	if sha != "" && (l.SHA256[sha] || l.ByKey[tag.ShortKeyID(c.kid())][sha]) {
+		return true, ""
+	}
+	if im.sha1 != "" && l.SHA1[im.sha1] {
+		return true, ""
+	}
+	if im.sig != nil && im.sig.Status == telemetry.SigValid && im.sig.Publisher != "" {
+		for _, s := range l.Signers {
+			if strings.EqualFold(s, im.sig.Publisher) {
+				return true, ""
+			}
+		}
+	}
+	name := im.path
+	if name == "" {
+		name = im.name
+	}
+	if name == "" {
+		name = "(image not recorded)"
+	}
+	switch {
+	case im.sha256 == "" && im.sha1 == "" && im.sig == nil:
+		return false, sprintf("the telemetry records neither the image hash nor the code signature of the launcher %s, so it cannot be identified as an agent-tag build", name)
+	case im.sha256 != "":
+		return false, sprintf("the launcher %s (sha256 %s) is not a known agent-tag build", name, im.sha256)
+	case im.sha1 != "":
+		return false, sprintf("the launcher %s (sha1 %s) is not a known agent-tag build", name, im.sha1)
+	}
+	return false, sprintf("the launcher %s is signed by %q, which is not an accepted launcher publisher", name, im.sig.Publisher)
+}
+
+// resolve finds the signed tag for an id.
+func (r *Reconciler) resolve(id string) (token, source string, ok bool) {
+	if r.cfg.Tag == nil {
+		return "", "", false
+	}
+	return r.cfg.Tag(id)
+}
+
+type resolved struct {
+	tag    *tag.Tag
+	reason string
+	err    string
+}
+
+// check parses a signed tag and verifies its signature against the trusted
+// keys, once per token.
+func (r *Reconciler) check(token string) *resolved {
+	if res := r.tags[token]; res != nil {
+		return res
+	}
+	res := &resolved{}
+	r.tags[token] = res
+	t, err := tag.Parse(token)
+	if err != nil {
+		res.reason, res.err = ReasonBadSignature, sprintf("the signed tag is malformed: %v", err)
+		return res
+	}
+	pub, ok := r.cfg.Trust.Lookup(t.KID)
+	if !ok {
+		res.reason, res.err = ReasonUnknownTag, sprintf("tag %s is signed by key %s, which the reconciler does not trust", t.ID, tag.ShortKeyID(t.KID))
+		return res
+	}
+	if !t.VerifySignature(pub) {
+		res.reason, res.err = ReasonBadSignature, sprintf("the signature of tag %s does not verify with key %s", t.ID, tag.ShortKeyID(t.KID))
+		return res
+	}
+	res.tag = t
+	return res
+}
+
+// bindings checks the tag's bindings against the facts the telemetry
+// recorded and returns the kind of the first one not satisfied. A fact the
+// telemetry does not record cannot satisfy a binding.
+func (r *Reconciler) bindings(t *tag.Tag, L, C *node) (kind, why string) {
+	if len(t.Hosts) > 0 && !hostAllowed(t.Hosts, L.device) {
+		return "host", sprintf("the launch ran on %s; the tag allows %s", L.device, strings.Join(t.Hosts, "; "))
+	}
+	if len(t.Users) > 0 {
+		acc, from := C.observedAccount(), C
+		if acc == nil {
+			acc, from = L.observedAccount(), L
+		}
+		if acc == nil {
+			return "user", sprintf("the telemetry records no account for the launch; the tag allows %s", strings.Join(t.Users, "; "))
+		}
+		u := proc.User{ID: acc.ID, Name: acc.Name, UPN: acc.UPN}
+		if !matchAny(t.Users, func(e string) bool { return binding.UserMatches(e, u) }) {
+			return "user", sprintf("the %s runs as %s; the tag allows %s", from.what(L), describeAccount(acc), strings.Join(t.Users, "; "))
+		}
+	}
+	if C == nil {
+		return "", ""
+	}
+	if len(t.Exe) > 0 {
+		x, why := r.exeOf(C)
+		if x == nil {
+			return "exe", why + "; the tag allows " + strings.Join(t.Exe, "; ")
+		}
+		if !matchAny(t.Exe, func(e string) bool { return binding.ExeMatches(e, x) }) {
+			return "exe", sprintf("the launched process runs %s; the tag allows %s", describeExe(C, x), strings.Join(t.Exe, "; "))
+		}
+	}
+	if len(t.Launch) > 0 && !matchAny(t.Launch, func(e string) bool { return e == binding.LaunchRun }) {
+		return "launch", sprintf("the process was started by 'agent-tag run'; the tag allows %s", strings.Join(t.Launch, "; "))
+	}
+	return "", ""
+}
+
+func (n *node) what(L *node) string {
+	if n == L {
+		return "launcher"
+	}
+	return "launched process"
+}
+
+func matchAny(entries []string, f func(string) bool) bool {
+	for _, e := range entries {
+		if f(e) {
+			return true
+		}
+	}
+	return false
+}
+
+func (n *node) observedAccount() *telemetry.Account {
+	if n == nil || n.accSelf || n.account == (telemetry.Account{}) {
+		return nil
+	}
+	return &n.account
+}
+
+func describeAccount(a *telemetry.Account) string {
+	parts := []string{}
+	if a.Name != "" {
+		parts = append(parts, a.Name)
+	}
+	if a.ID != "" {
+		parts = append(parts, a.ID)
+	}
+	if a.UPN != "" {
+		parts = append(parts, a.UPN)
+	}
+	return strings.Join(parts, " / ")
+}
+
+// exeOf turns the recorded image of the launched process into the facts an
+// exe binding is checked against. The launch log's script hash counts only
+// when the observed image hash equals the image hash the launch log
+// recorded with it: EDR telemetry records the interpreter, never the script.
+func (r *Reconciler) exeOf(C *node) (*binding.Exe, string) {
+	if !C.observed {
+		return nil, "no telemetry records the launched process, only the launch log"
+	}
+	im := C.img
+	sha := im.sha256
+	if sha == "" && im.sha1 != "" {
+		sha = r.cfg.HashAliases[im.sha1]
+	}
+	if sha == "" && im.sig == nil {
+		return nil, sprintf("the telemetry records neither the image hash nor the code signature of the launched process %s", im.name)
+	}
+	x := &binding.Exe{Path: im.path, SHA256: sha, SignErr: binding.ErrSignatureNotRead}
+	if im.sig != nil {
+		x.SignErr = nil
+		x.Sign = codesign.Info{
+			Signed: im.sig.Status != telemetry.SigUnsigned, Valid: im.sig.Status == telemetry.SigValid,
+			Signer: im.sig.Publisher, TeamID: im.sig.TeamID,
+		}
+	}
+	if C.scriptSHA256 != "" && sha != "" && C.selfImg.sha256 == sha {
+		x.ScriptPath, x.ScriptSHA256 = C.scriptPath, C.scriptSHA256
+	}
+	return x, ""
+}
+
+func describeExe(C *node, x *binding.Exe) string {
+	name := C.img.path
+	if name == "" {
+		name = C.img.name
+	}
+	parts := []string{}
+	if x.SHA256 != "" {
+		parts = append(parts, "sha256:"+x.SHA256)
+	}
+	if x.ScriptSHA256 != "" {
+		parts = append(parts, "script sha256:"+x.ScriptSHA256)
+	}
+	switch {
+	case x.SignErr != nil:
+		parts = append(parts, "signature not recorded")
+	case !x.Sign.Signed:
+		parts = append(parts, "unsigned")
+	case !x.Sign.Valid:
+		parts = append(parts, "invalid signature")
+	default:
+		if x.Sign.Signer != "" {
+			parts = append(parts, "signer:"+x.Sign.Signer)
+		}
+		if x.Sign.TeamID != "" {
+			parts = append(parts, "team:"+x.Sign.TeamID)
+		}
+	}
+	return name + " (" + strings.Join(parts, "; ") + ")"
+}
+
+// hostAllowed matches the device the telemetry recorded against a tag's
+// hosts. EDRs record either the short or the fully qualified name, and the
+// launcher on Windows sees the short one, so a name without a dot on either
+// side is compared with the first label of the other.
+func hostAllowed(hosts []string, device string) bool {
+	if device == "" {
+		return false
+	}
+	if tag.HostAllowed(hosts, device) {
+		return true
+	}
+	d := strings.ToLower(strings.TrimSuffix(device, "."))
+	for _, h := range hosts {
+		h = strings.ToLower(strings.TrimSuffix(h, "."))
+		if strings.HasPrefix(h, "*.") {
+			continue
+		}
+		if !strings.Contains(d, ".") || !strings.Contains(h, ".") {
+			if firstLabel(d) == firstLabel(h) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func firstLabel(s string) string {
+	if i := strings.IndexByte(s, '.'); i >= 0 {
+		return s[:i]
+	}
+	return s
+}

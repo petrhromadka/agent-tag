@@ -2,7 +2,7 @@ title: AI Agent Process Started Without agent-tag Launcher
 id: ce602285-54a3-45ca-b807-3b6caac11d7e
 status: experimental
 description: |
-    A known AI coding agent (Claude Code, Codex CLI, Gemini CLI, Copilot CLI, Antigravity,
+    A known AI coding agent (Claude Code, Codex CLI, Gemini CLI, Copilot CLI, Antigravity CLI,
     OpenCode, Cursor CLI agent) started without `agent-tag run` as its direct parent. Such an
     agent is either untagged or someone else's.
     Sigma process_creation only sees the direct parent. If your agents start through a
@@ -19,7 +19,7 @@ logsource:
     product: windows
     # also valid for product: linux and product: macos with the Image forms below
 detection:
-    # EXTEND HERE: one entry per agent process name (keep in sync with rules/agents.json)
+    # EXTEND HERE: one entry per agent process name (keep in sync with catalog/agents.json)
     selection_agent:
         Image|endswith:
             - '/claude'
@@ -30,12 +30,12 @@ detection:
             - '\gemini.exe'
             - '/copilot'
             - '\copilot.exe'
-            - '/antigravity'
-            - '\antigravity.exe'
             - '/agy'
             - '\agy.exe'
             - '/opencode'
             - '\opencode.exe'
+            - '/opencode2'
+            - '\opencode2.exe'
             - '/cursor-agent'
             - '\cursor-agent.exe'
     # EXTEND HERE: package names of agents that run under an interpreter
@@ -51,6 +51,7 @@ detection:
             - '@google/gemini-cli'
             - '@github/copilot'
             - 'opencode-ai'
+            - '@opencode/cli'
             - 'cursor-agent'
     filter_agent_tag_launcher:
         ParentImage|endswith:
@@ -67,12 +68,12 @@ detection:
             - '\gemini.exe'
             - '/copilot'
             - '\copilot.exe'
-            - '/antigravity'
-            - '\antigravity.exe'
             - '/agy'
             - '\agy.exe'
             - '/opencode'
             - '\opencode.exe'
+            - '/opencode2'
+            - '\opencode2.exe'
             - '/cursor-agent'
             - '\cursor-agent.exe'
     condition: (selection_agent or selection_interpreter) and not 1 of filter_*

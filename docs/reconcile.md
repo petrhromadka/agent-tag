@@ -1,0 +1,450 @@
+# Reconcile: verify what your EDR recorded
+
+An EDR records the agent-tag launcher's command line, so a detection rule can read the tag id on
+it. It cannot check the tag's signature, so whatever a rule finds there is a claim. `agent-tag
+reconcile` is where the claim is checked: off the endpoint, by the owner, against facts the EDR
+recorded from the operating system and a process cannot forge about itself. Those facts are the
+image hash or code signer of the launcher and of the agent, the parent chain, the account, the
+device and the start time.
+
+It reads process telemetry exported from Microsoft Defender, Sysmon, CrowdStrike Falcon, osquery or
+Elastic, plus agent-tag's own launch log. It rebuilds the process trees and decides one verdict
+per agent process, and it writes the verdicts as JSON, as a CSV lookup table for your EDR, and as
+a Markdown summary.
+
+Reconcile reads files and needs no network. It fetches only the registries you name with
+`--registry`. It runs on any of the three operating systems, whatever the telemetry came from.
+
+## Quick start
+
+On the owner's machine, publish the registry and vouch for your agent-tag build. Reconcile accepts
+a launcher only if its image hash is a build that you, or the machine policy, vouch for:
+
+```sh
+agent-tag publish --to ./registry --launcher "$(command -v agent-tag)"
+```
+
+Export process telemetry. For Defender, run [`rules/kql/reconcile-export.kql`](../rules/kql/reconcile-export.kql)
+in advanced hunting and export the result. Then reconcile:
+
+```sh
+agent-tag reconcile --registry https://example.com/alice/registry \
+    --input defender:processes.csv --input launchlog:launches.jsonl --out verdicts/
+# 12 agents: 9 verified (7 mine), 1 other owner, 1 claim invalid, 1 untagged
+# wrote reconcile.json, lookup.csv and summary.md in verdicts/
+```
+
+Without `--out`, reconcile prints the summary, or `--format json` or `--format csv`, to stdout.
+
+## Verdicts
+
+Each agent process gets one verdict, and every process it starts inherits it: tools, MCP servers
+and package scripts.
+
+| Verdict | Meaning |
+| --- | --- |
+| `verified` | The launch is valid, and the tag's key is yours (`mine: true`). Without a key set of your own, every valid launch is `verified`. |
+| `other-owner` | The launch is valid, but the tag belongs to another owner you trust. |
+| `claim-invalid` | The process claims a tag, and the claim fails. `reason` says why. |
+| `untagged` | A known agent (see the [catalog](../catalog/README.md)) with no agent-tag launcher among its recorded ancestors. |
+
+Reasons for `claim-invalid`, in the order they are checked. The first one that fails is reported:
+
+| Reason | The check that failed |
+| --- | --- |
+| `launcher-not-genuine` | The process that claims the tag does not run a known agent-tag build. The EDR recorded neither its image hash in the known builds nor a valid signature of an accepted publisher. This is lab attack A: a fake `agent-tag` binary, or any process that writes `run --tag <id>` on its command line. |
+| `unknown-tag` | The tag id is in no registry or store that reconcile read, or the tag is signed by a key you do not trust. |
+| `bad-signature` | A signed tag on the command line is malformed or its signature does not verify. |
+| `expired`, `not-yet-valid` | The tag was not valid when the process started. |
+| `revoked` | The tag was revoked before the process started. A revocation after the start is a note, not a failure. Revocation times have a resolution of one second, and a revocation within the second the process started counts as before it. |
+| `binding-mismatch:host` | The EDR's device name is not among the tag's `hosts`. |
+| `binding-mismatch:user` | The account the EDR recorded is not among the tag's `users`. |
+| `binding-mismatch:exe` | The image the EDR recorded for the launched process does not match the tag's `exe`. This is lab attack B: a stolen tag with the wrong binary. |
+| `binding-mismatch:launch` | The tag's `launch` modes do not include `run`. |
+
+Every verdict that found the tag shows its owner, agent and purpose, the failing ones included.
+`claims_my_key` marks a launch that claims one of your keys, whether or not the claim holds: an
+invalid claim to your key is someone posing as your agent.
+
+## How a verdict is decided
+
+1. **Process trees.** Events are merged into processes by device, process id and start time
+   (within 2 seconds, because sources round differently), or by the telemetry's own process id
+   (Sysmon `ProcessGuid`, Elastic `process.entity_id`, Falcon `TargetProcessId`). A parent is found
+   by its entity id, or by process id and start time. Without a recorded parent start time, the
+   parent is the latest process with that id that started before the child. Several inputs about
+   the same machines join into one tree. A device recorded by its short name (the launch log,
+   Falcon) joins the one fully qualified name in the input that starts with it.
+2. **Who is who.** A *launcher* is any process whose command line has the shape `... run ... --tag
+   <tag>` (also `-tag` and `--tag=`), whatever its image is called, or that a launch log record
+   names as the launcher. The process a launcher starts is the *agent* of the launch. A process
+   that the catalog recognizes, outside any launch, is an *untagged agent*. It is recognized by
+   its image name, the original file name of a renamed Windows binary, an interpreter whose command
+   line names the agent's package (`node .../@anthropic-ai/claude-code/cli.js`), or `cmd.exe`
+   running the agent's npm shim (`claude.cmd`). Every other process belongs to the launch or agent
+   above it. The nearest launcher wins, so an agent that starts `agent-tag run` for another tag
+   starts a launch of its own.
+3. **The tag.** It comes from the launcher's command line: a tag id, or the signed tag itself,
+   which reconcile warns about. When the command line names a tag file, the id comes from the
+   launch log. A tag id is resolved like `verify` does: in your store, then in the pulled
+   registries and the ones given with `--registry`. Revocation lists come from the same places,
+   plus `--revocations` and the machine policy. The newest list per key is used, and reconcile
+   refuses a list older than one this machine has seen. It does not record the lists it reads,
+   so a registry given for one run does not change what later commands require.
+4. **Genuine launcher.** The launcher's image SHA-256 must be one of these:
+   - a hash in the machine policy's `launcher_hashes`;
+   - a hash in the `launcher_hashes` of the claimed key's own registry (an owner vouches for
+     launchers of its own tags only, and an expired registry vouches for nothing);
+   - a file or hash given with `--launcher`.
+
+   Telemetry that records only a SHA-1 matches a build given as `--launcher <file>`, or a build
+   named with `--hash-file <file>`, which maps its SHA-1 to its SHA-256. A launcher also counts
+   with a valid code signature of a publisher given with `--launcher-signer`, for signed release
+   builds. agent-tag publishes no signed builds today.
+5. **Validity at the start.** Expiry, issue time and revocation are evaluated as of the process
+   start time, not as of today. Reconciling last month's telemetry gives last month's answer, with
+   a note when the tag has expired or been revoked since.
+6. **Bindings against EDR facts.** The tag's `hosts` are matched against the device the EDR
+   recorded. A short name on either side is compared with the first label of the other, because
+   the launcher on Windows and some EDRs see only the short name. `users` are matched against the
+   account of the launched process, or of the launcher when the launched process has none. `exe`
+   is matched against the launched process's image: its SHA-256, or the SHA-1 alias from
+   `--launcher` or `--hash-file`, its signer and its Apple team id. A fact that the telemetry
+   does not record never satisfies a binding. For example, Sysmon records the account name but no
+   SID, so a tag bound only with `sid:` fails there; bind such tags with `user:` too.
+
+**The launch log is a claim too.** The launcher writes `launches.jsonl` about itself, and anything
+running as the user can append to it. Reconcile uses it only as a join key: the tag id of a
+tag-file launch, the launch id, and a launch the EDR export missed. Facts in it never make a
+launcher genuine and never satisfy a binding. A launch known only from the launch log is
+`launcher-not-genuine`. There is one narrow exception. EDRs record the interpreter of a script
+agent, never the script. So a script hash from the launch log counts for an `exe` binding when the
+image hash the EDR recorded equals the image hash in the same log record.
+
+## Inputs
+
+Give each file as `--input <format>:<file>` (`-` reads stdin). Give as many as you have: several
+products, several time slices, and the launch logs of the endpoints. Records that are not process
+creations are skipped, and records that cannot be placed are listed under "Input problems".
+Every adapter was written from the vendor's documented schema and tested with synthetic fixtures
+(`internal/telemetry/<format>/testdata`). **None has been tested against data from a live tenant
+yet.**
+
+| Format | Product and export | Notes |
+| --- | --- | --- |
+| `defender` | Microsoft Defender XDR advanced hunting, `DeviceProcessEvents` | See below |
+| `sysmon` | Sysmon event 1 from the `Microsoft-Windows-Sysmon/Operational` log | See below |
+| `falcon` | CrowdStrike Falcon `ProcessRollup2` / `SyntheticProcessRollup2` | See below |
+| `osquery` | osquery `process_events` (Linux) and `es_process_events` (macOS) | See below |
+| `elastic` | Elastic Common Schema process events (Elastic Defend and others) | See below |
+| `launchlog` | agent-tag's `launches.jsonl` (spec section 7.5) | Self-reported; see above |
+| `events` | The normalized event format, one JSON object per line | [Schema](schema/process-event.schema.json). Write your own converter for any other product. |
+
+### Microsoft Defender XDR (`defender`)
+
+1. Run [`rules/kql/reconcile-export.kql`](../rules/kql/reconcile-export.kql) in advanced hunting.
+   It is a hunting query, not a detection. Set `lookback` and `windowEnd` (UTC).
+   - It lists process creations of known agents, of launchers, of any process with a launch
+     claim on its command line, and of the processes those start.
+   - It joins `DeviceFileCertificateInfo` on SHA-1 to add the code signer of each process and of
+     its parent.
+2. Advanced hunting returns at most 100,000 rows, and keeps 30 days of data (90 with an eligible
+   licence). Page by time window, then give all slices to one run.
+3. Save the result:
+   - The portal's Export writes an Excel workbook. Save the sheet as CSV (UTF-8), with the
+     datetime columns in ISO 8601.
+   - Or run the query through Microsoft Graph `security/runHuntingQuery` or the Defender for
+     Endpoint API and save the JSON response.
+
+The reader takes CSV with a header row, the Graph response (`schema`/`results`), the older API
+response (`Schema`/`Results`), and a JSON array or one row object per line.
+
+What Defender does not record:
+
+- **SHA-256 is "usually not populated"**; Defender has SHA-1. A launcher counts by SHA-1 when it
+  was given as `--launcher <file>`. An `exe` binding by SHA-256 matches through a SHA-1 alias from
+  `--launcher` or `--hash-file`.
+- **No signature columns for the created process.** The export query adds them from
+  `DeviceFileCertificateInfo`. A hash without a certificate record is "signature not recorded",
+  never "unsigned".
+- **The grandparent is known by process id, name and start time only.**
+
+Sources (read 2026-12-04):
+
+- [DeviceProcessEvents](https://learn.microsoft.com/en-us/defender-xdr/advanced-hunting-deviceprocessevents-table)
+- [DeviceFileCertificateInfo](https://learn.microsoft.com/en-us/defender-xdr/advanced-hunting-devicefilecertificateinfo-table)
+- [limits](https://learn.microsoft.com/en-us/defender-xdr/advanced-hunting-overview)
+- [Graph runHuntingQuery](https://learn.microsoft.com/en-us/graph/api/security-security-runhuntingquery)
+
+### Sysmon (`sysmon`)
+
+Export event 1 as XML on the Windows host:
+
+```powershell
+wevtutil qe Microsoft-Windows-Sysmon/Operational /q:"*[System[(EventID=1)]]" /f:xml /e:Events |
+  Out-File -Encoding utf8 sysmon-events.xml
+```
+
+Or export it as JSON lines from a saved `.evtx` file with
+[evtx_dump](https://github.com/omerbenamram/evtx), on any platform:
+`evtx_dump -o jsonl Microsoft-Windows-Sysmon%4Operational.evtx > sysmon.jsonl`.
+
+The reader takes UTF-8 and UTF-16, with or without an `<Events>` root, and evtx_dump's `json`,
+`jsonl` and `--separate-json-attributes` output. The parent is joined by `ParentProcessGuid`.
+
+What Sysmon does not record:
+
+- **No SID**, only `User` (`DOMAIN\name`). Bind tags with `user:` as well as `sid:` if Sysmon is
+  your evidence.
+- **No code signature in event 1.** Configure `HashAlgorithms` with `SHA256`.
+- **No parent start time.** The `ProcessGuid` join makes up for it.
+- **Old events roll out.** The event log wraps, and your Sysmon configuration decides what is
+  logged.
+
+Sources (read 2026-12-04):
+
+- [Sysmon](https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon)
+- [evtx](https://github.com/omerbenamram/evtx) 0.12.2
+- the event 1 field list of schema 4.90 at [logtriage.app](https://logtriage.app/reference/sysmon-events/1/) (third party)
+
+### CrowdStrike Falcon (`falcon`)
+
+Run [`rules/crowdstrike/reconcile-export.txt`](../rules/crowdstrike/reconcile-export.txt). It has a
+LogScale / Next-Gen SIEM version and a legacy Event Search version, and it is an export query, not
+a detection.
+
+- Export all process records of the hosts for the window, not only agent-looking ones. The tree
+  needs the shell, the launcher and the children.
+- Save the result as CSV, a JSON array or NDJSON.
+- `ComputerName` must be a column. Falcon Data Replicator files lack it, and the query shows how to
+  add it from `aid_master_main.csv`.
+
+What Falcon does not record in these events:
+
+- **The parent is known by id and file name only**, unless the parent's own record is in the
+  export.
+- **`UserName` has no domain.** `sid:` and `uid:` bindings verify, `user:DOMAIN\name` does not.
+- **No code signature.** Hashes are compared.
+- **Images are kernel paths** (`\Device\HarddiskVolume3\...`). The hash and the file name are what
+  matter.
+
+Sources (read 2026-12-04):
+
+- the ProcessRollup2 field list at [logtriage.app](https://logtriage.app/reference/crowdstrike-events/processrollup2/)
+  (third party, citing Panther's schema and CrowdStrike's community queries)
+- [CrowdStrike logscale-community-content](https://github.com/CrowdStrike/logscale-community-content)
+
+CrowdStrike's own event dictionary is behind the console login and was not read.
+
+### osquery (`osquery`)
+
+Reads `process_events` (Linux, from the Audit subsystem) and `es_process_events` (macOS 10.15 and
+newer, from EndpointSecurity). Enable the event tables first:
+
+- On Linux, run as root with `--disable_events=false --disable_audit=false --audit_allow_config=true`,
+  and stop `auditd`.
+- On macOS, use `--disable_events=false --disable_endpointsecurity=false`, and give `osqueryd`
+  Full Disk Access.
+
+Neither table has a hash. The queries join the `hash` table, which hashes the file when the query
+runs. Linux, with `osqueryi`:
+
+```sh
+osqueryi --json "
+SELECT pe.time, pe.pid, pe.parent, pe.uid, pe.auid, u.username, pe.path, pe.cmdline, pe.cwd,
+       h.sha256, h.sha1
+FROM process_events pe
+LEFT JOIN hash h ON h.path = pe.path
+LEFT JOIN users u ON u.uid = pe.uid
+WHERE pe.time > strftime('%s','now') - 86400;" > build-1.json
+agent-tag reconcile --input osquery:build-1.json --device build-1.example.com ...
+```
+
+macOS: select from `es_process_events` with the same columns, plus `pe.event_type`,
+`pe.original_parent`, `pe.username`, `pe.signing_id`, `pe.team_id`, `pe.cdhash` and
+`pe.codesigning_flags`, with `WHERE pe.event_type = 'exec'`. Always select
+`codesigning_flags`, because without it the signature is not recorded.
+
+`osqueryi` output names no host, so pass `--device`, one host per file. `osqueryd` can also run the
+same query from a pack on a short interval. The reconciler reads its results log as written:
+
+- the event, batch (`diffResults`) and snapshot formats;
+- string or numeric values;
+- the device from `hostIdentifier`, or from a `hostname` decoration when the host identifier is
+  a UUID.
+
+What osquery does not record:
+
+- **No hash at exec time.** The `hash` join hashes the file when the query runs. A binary that was
+  replaced or removed before that gets the wrong hash or none. Without a hash, a launcher cannot
+  be genuine, so run the query soon after the events.
+- **Whole seconds, exec not fork.** `time` is the time of the exec. Rows of one pid and parent at
+  most 2 seconds apart are one process, which keeps the first time and the last image (`env`
+  then `node` is `node`).
+- **Accounts are uids** on Linux, with names from the `users` join, so `sid:` bindings cannot match.
+- **No validity column for macOS signatures.**
+  - Without `NOT_VALID` in `codesigning_flags`, a signature counts as valid, with its team id.
+    That is only the kernel's `CS_VALID`: ad hoc signatures pass, and notarization and revocation
+    are not checked.
+  - The table has no signer name, so `--launcher-signer` cannot match osquery data.
+- **The parent is known by pid only.** A parent that started before the export window is missing.
+  `cmdline` is argv joined by spaces, without quoting.
+
+Sources (read 2026-12-04), all in [osquery/osquery](https://github.com/osquery/osquery):
+
+- the table specs `process_events`, `es_process_events` and `hash`;
+- `es_utils.cpp` for the code signing flags;
+- the wiki pages on logging, osqueryi, process auditing and CLI flags.
+
+### Elastic (`elastic`)
+
+Reads process start events in the Elastic Common Schema: Elastic Defend on Windows, Linux and
+macOS, Winlogbeat with the Sysmon module, and any source that writes `event.category: process`
+with `event.type: start`. Query them and save the hits, fetching only the fields the reader uses
+(Defend documents are large):
+
+```
+POST logs-endpoint.events.process-*,winlogbeat-*/_search
+{
+  "size": 10000,
+  "sort": [{"@timestamp": "asc"}],
+  "_source": ["@timestamp", "event.category", "event.type", "event.action",
+              "host.name", "host.hostname", "host.id",
+              "process.pid", "process.entity_id", "process.start", "process.executable", "process.name",
+              "process.command_line", "process.args", "process.hash.sha256", "process.hash.sha1",
+              "process.pe.original_file_name", "process.code_signature",
+              "process.user", "user.id", "user.name", "user.domain",
+              "process.parent.pid", "process.parent.entity_id", "process.parent.start",
+              "process.parent.executable", "process.parent.name", "process.parent.command_line",
+              "process.parent.args", "process.parent.hash", "process.parent.code_signature",
+              "process.parent.user"],
+  "query": {"bool": {"filter": [
+    {"term": {"event.category": "process"}},
+    {"term": {"event.type": "start"}},
+    {"range": {"@timestamp": {"gte": "now-1d"}}}
+  ]}}
+}
+```
+
+Save the response as it is, or one hit per line (`jq -c '.hits.hits[]'`), and read it as
+`--input elastic:<file>`. Beyond 10,000 hits, page with a point in time and `search_after`.
+
+The reader takes these forms, and they may be mixed in one file:
+
+- nested or flattened documents;
+- search hits;
+- `_search` and `_msearch` responses;
+- JSON arrays.
+
+It does not read ES|QL tables. Each start event also describes its parent, so the parent is known
+even when its own record is missing.
+
+What the products record:
+
+- **Elastic Defend on Windows** has no `process.start` and no parent start. The event's
+  `@timestamp` stands in, and the parent is linked by `process.parent.entity_id`.
+- **Elastic Defend on Linux** has no code signatures. Its `fork` and `exec` records share the
+  entity id, and the exec's image wins. The vendor documentation does not list their
+  `event.type`. Check that your sensors write `start` with a terms aggregation on `event.action`
+  and `event.type`.
+- **Winlogbeat with Sysmon** has no SID and no start times (see Sysmon above).
+- **Signatures.** Defend writes `trusted`, not `valid`. `trusted: true` counts as valid, which is
+  the product's own claim. `exists: false` is unsigned. A signature with neither is "not
+  recorded".
+- `process.ai_agent.*`, Defend's own agent detection, is not read. The verdict is the
+  reconciler's, from the tag.
+
+Sources (read 2026-12-04):
+
+- the ECS field reference (`process`, `code_signature`, `user`, `pe`) in
+  [elastic/ecs](https://github.com/elastic/ecs);
+- the per-platform process event documentation and sample event in
+  [elastic/endpoint-package](https://github.com/elastic/endpoint-package);
+- the Sysmon ingest pipeline of the Winlogbeat module in [elastic/beats](https://github.com/elastic/beats).
+
+## Outputs
+
+**`reconcile.json`** (`--format json`) is the full report, described by its
+[schema](schema/reconcile.schema.json). It holds:
+
+- the inputs and the counts;
+- one entry per process that belongs to a launch or to an untagged agent. Each entry has its
+  role (`launcher`, `agent` or `descendant`), the verdict, reason and detail, and the tag (id, key,
+  owner, agent, kind, purpose, and `links` such as `entra_agent_id`). It also has the image,
+  hash, signer, account, catalog agent, launch id, the launcher and agent process it belongs to,
+  the sources and any notes;
+- the input problems.
+
+The output contains no command lines, because they can hold secrets. Schema version 1.
+
+**`lookup.csv`** (`--format csv`) is the lookup table for EDR joins. It has one row per process,
+with the fixed columns
+
+```
+device,pid,start,verdict,reason,tag_id,owner,agent,purpose,mine
+```
+
+`start` is RFC 3339 UTC, as the EDR recorded it. Join it with the EDR's process events on device,
+process id and creation time:
+
+- a Sentinel watchlist;
+- `externaldata` in a scheduled Defender rule;
+- an Elastic lookup index;
+- a Wazuh CDB list.
+
+The detection content that consumes it (v8) and the connectors that push it (v9) are on the
+[roadmap](roadmap.md).
+
+**`summary.md`** (the default on stdout) is for people. It lists:
+
+- the counts;
+- the claims that do not hold;
+- the untagged agents;
+- the verified agents;
+- launchers without a recorded agent process;
+- notes and input problems.
+
+All three are deterministic: the same inputs give the same bytes on every operating system.
+Reconciling a million events takes seconds; CI checks that it stays under a minute.
+
+## Command reference
+
+```
+agent-tag reconcile --input <format>:<file> [--input ...]
+    [--registry <source>]... [--me <key id>]... [--launcher <file|sha256:hex>]...
+    [--launcher-signer <publisher>]... [--hash-file <file>]... [--catalog <file>]
+    [--device <name>] [--pub <file>]... [--revocations <file>]... [--home <dir>]
+    [--out <dir>] [--format md|json|csv]
+```
+
+| Flag | Meaning |
+| --- | --- |
+| `--input` | Telemetry to read, repeatable. |
+| `--registry` | A registry or trust bundle to read for this run. It is verified exactly like `pull` and not cached. |
+| `--me` | Keys whose valid tags are `verified`; tags of other trusted keys are `other-owner`. The default is the owner keys in your store. |
+| `--launcher` | A genuine agent-tag build: a file (its SHA-256 and SHA-1 count) or `sha256:<hex>`. |
+| `--launcher-signer` | A publisher whose valid code signature makes a launcher genuine. |
+| `--hash-file` | Learn a file's SHA-1, so that SHA-1-only telemetry matches its SHA-256. |
+| `--catalog` | Another agent catalog file. The default is the built-in [`catalog/agents.json`](../catalog/agents.json). |
+| `--device` | The device of events that name none (osqueryi output). |
+| `--pub`, `--revocations`, `--home` | As for `verify`. |
+| `--out` | Write `reconcile.json`, `lookup.csv` and `summary.md` into a directory. |
+| `--format` | What to print on stdout without `--out`. |
+
+Exit status 0 means the reconciliation ran, whatever the verdicts. 1 means an input, registry or
+trust problem, and 2 a usage error.
+
+## Limits
+
+- **Verification is only as good as the telemetry.** A launch that the EDR did not record, an
+  export that misses the launcher, or a missing image hash leaves nothing to verify. Reconcile
+  then reports a failed claim or an untagged agent, never `verified`.
+- **Code running as the bound account on the bound device can run the bound binary under the tag**
+  through the genuine launcher. That launch is `verified`, because it is indistinguishable from
+  the owner's. Reconcile reduces "foreign" to that case.
+- **Detection, not prevention.** Reconcile reports. It stops nothing, and it runs when you run it.
+  Running agents keep running.
+- **The adapters have not seen live tenant data.** Field names and formats follow the vendors'
+  documentation as of 2026-12-04. Check the first run against your own data.
+- **Only processes are judged.** Agents that run inside an editor, in a browser or in the cloud
+  never appear in endpoint process telemetry.

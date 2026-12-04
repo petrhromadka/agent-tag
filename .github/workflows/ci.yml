@@ -30,6 +30,9 @@ jobs:
         run: go build ./...
       - name: test
         run: go test -count=1 ./...
+      - name: benchmark (reconcile 1M events in under a minute)
+        if: runner.os == 'Linux'
+        run: go test -run '^$' -bench BenchmarkReconcile1M -benchtime 1x -benchmem ./internal/reconcile
 
   cross-build:
     name: build (${{ matrix.goos }}/${{ matrix.goarch }})

@@ -1,0 +1,62 @@
+// agent-tag: EXPORT query for 'agent-tag reconcile --input falcon:<file>'. This is not a detection.
+// It selects the process records the offline reconciler reads and alerts on nothing.
+// CrowdStrike Falcon, Advanced event search / Next-Gen SIEM (LogScale query language) over
+// ProcessRollup2 and SyntheticProcessRollup2.
+//
+// STATUS: NOT tested against a live Falcon tenant.
+//
+// Run it over the hosts and the time window you want to verify, then export the result as CSV,
+// JSON or NDJSON, and feed the file to the reconciler:
+//
+//     agent-tag reconcile --input falcon:falcon-export.csv
+//
+// The reconciler rebuilds process trees, so export ALL process records of the hosts for the
+// window, not only the ones that look like agents: the launcher, the shell that started it and
+// the agent's children must be in the file. The window should start a little before the first
+// launch you care about (a few minutes is enough for the shell). Narrow it by host with the
+// ComputerName filter below, never by image name.
+//
+// What the adapter reads (every field must be a column of the export, event_simpleName and
+// ComputerName included; the adapter fails with the record number when ComputerName or
+// TargetProcessId is missing):
+//
+//   event_simpleName   ProcessRollup2 or SyntheticProcessRollup2; any other event is skipped
+//   timestamp          event time, epoch milliseconds (@timestamp or _time is read when there is no timestamp)
+//   aid                sensor id, kept as the device id
+//   ComputerName       the device; Falcon's short name (BUILD-1). Added by Falcon's search, and
+//                      absent from Falcon Data Replicator files
+//   TargetProcessId    Falcon's unique process id: the join key of the whole tree
+//   ParentProcessId    the parent's TargetProcessId
+//   RawProcessId       the operating system's pid
+//   ProcessStartTime   process start, epoch seconds with a fraction
+//   ImageFileName      the image path (\Device\HarddiskVolumeN\... on Windows)
+//   CommandLine        the launcher's command line carries the tag id
+//   SHA256HashData     the launcher and agent hashes are what verification compares
+//   SHA1HashData       recorded on some platforms only; empty is fine
+//   MD5HashData        not read; kept for the analyst
+//   UserSid, UserName  the account (SID on Windows); UserName has no domain
+//   ParentBaseFileName the parent's file name; GrandParentBaseFileName is not read
+//
+// Falcon records no parent pid, no parent command line and no code signature here.
+//
+// Option 1: Advanced event search / Next-Gen SIEM (LogScale query language).
+// Replace the ComputerName filter with your hosts or delete it. Use the tag #event_simpleName.
+(#event_simpleName=ProcessRollup2 OR #event_simpleName=SyntheticProcessRollup2)
+| ComputerName=/^BUILD-/i
+// If ComputerName is empty on your data (raw sensor events in a repository that does not
+// enrich them), uncomment this lookup of the host name by sensor id:
+// | match(file="aid_master_main.csv", field=[aid], column=aid, include=[ComputerName], strict=false)
+| select([@timestamp, aid, ComputerName, #event_simpleName, TargetProcessId, ParentProcessId, RawProcessId,
+          ProcessStartTime, ImageFileName, CommandLine, SHA256HashData, SHA1HashData, MD5HashData,
+          UserSid, UserName, ParentBaseFileName, GrandParentBaseFileName])
+
+// Option 2: legacy Event Search (Splunk-style query language), same fields. Run it instead of
+// the query above, not after it.
+//
+// event_simpleName IN (ProcessRollup2, SyntheticProcessRollup2) ComputerName=BUILD-*
+// | table _time, aid, ComputerName, event_simpleName, TargetProcessId, ParentProcessId, RawProcessId,
+//         ProcessStartTime, ImageFileName, CommandLine, SHA256HashData, SHA1HashData, MD5HashData,
+//         UserSid, UserName, ParentBaseFileName, GrandParentBaseFileName
+//
+// The Splunk-style table writes _time instead of timestamp; the adapter reads _time as a
+// fallback (an ISO 8601 time or epoch seconds).

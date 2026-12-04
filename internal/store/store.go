@@ -149,6 +149,23 @@ func (s *Store) Trust(only ...string) (tag.TrustSet, error) {
 	return loadKeys(files)
 }
 
+// OwnKeys returns the public keys of the owner keys in the store: those
+// whose private key is here too.
+func (s *Store) OwnKeys() (tag.TrustSet, error) {
+	privs, err := s.files("keys", ".key")
+	if err != nil {
+		return nil, err
+	}
+	var pubs []string
+	for _, p := range privs {
+		pub := strings.TrimSuffix(p, ".key") + ".pub"
+		if _, err := os.Stat(pub); err == nil {
+			pubs = append(pubs, pub)
+		}
+	}
+	return loadKeys(pubs)
+}
+
 // OrgTrust loads the org keys whose trust bundles this user accepts.
 func (s *Store) OrgTrust() (tag.TrustSet, error) {
 	files, err := s.files("org", ".pub")
@@ -313,6 +330,17 @@ type RevocationSource struct{ Name, Token string }
 // fails with ErrRevocationRollback, so an old list cannot be swapped in, nor
 // the list deleted, to un-revoke a tag.
 func (s *Store) Revocations(trust tag.TrustSet, extra []string, more ...RevocationSource) (tag.Revocations, error) {
+	return s.revocations(true, trust, extra, more)
+}
+
+// CheckRevocations is Revocations without remembering the seqs it sees: it
+// refuses lists older than the ones already seen here, but records nothing,
+// for commands that read lists from sources the user gave for one run.
+func (s *Store) CheckRevocations(trust tag.TrustSet, extra []string, more ...RevocationSource) (tag.Revocations, error) {
+	return s.revocations(false, trust, extra, more)
+}
+
+func (s *Store) revocations(save bool, trust tag.TrustSet, extra []string, more []RevocationSource) (tag.Revocations, error) {
 	files, err := s.files("revocations", ".rl")
 	if err != nil {
 		return nil, err
@@ -366,7 +394,7 @@ func (s *Store) Revocations(trust tag.TrustSet, extra []string, more ...Revocati
 		}
 		out = append(out, l)
 	}
-	if changed {
+	if changed && save {
 		if err := s.saveSeenSeqs(seen); err != nil {
 			return nil, err
 		}

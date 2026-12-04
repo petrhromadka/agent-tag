@@ -1,0 +1,107 @@
+{
+  "v": 2,
+  "_comment": "Agent catalog: the AI agent processes that 'agent-tag reconcile' and the detection rules look for. See catalog/README.md for every member. To add an agent: add an entry here, add its process names and command-line markers to the three untagged-agent rules and rules/kql/reconcile-export.kql (marked EXTEND HERE), and run 'go test ./rules'. Facts come from the sources listed per agent (read 2026-12-04) and have NOT been checked against live endpoints: confirm them on your own fleet.",
+  "agents": [
+    {
+      "kind": "claude-code",
+      "name": "Claude Code",
+      "process_names": ["claude", "claude.exe"],
+      "cmdline_markers": ["@anthropic-ai/claude-code"],
+      "shims": ["claude.cmd", "claude.ps1"],
+      "signers": [
+        {"os": "windows", "publisher": "Anthropic, PBC", "source": "https://code.claude.com/docs/en/setup"},
+        {"os": "macos", "publisher": "Anthropic PBC", "team_id": "Q6L2SF6YDW", "source": "codesign output in https://github.com/anthropics/claude-code/issues/70647 (2026-06-24)"}
+      ],
+      "llm_domains": ["api.anthropic.com"],
+      "sources": [
+        "https://code.claude.com/docs/en/setup (native installer, npm and brew run the native claude binary; the node command line marker matches older npm installs)",
+        "https://code.claude.com/docs/en/network-config"
+      ]
+    },
+    {
+      "kind": "codex",
+      "name": "Codex CLI",
+      "process_names": ["codex", "codex.exe"],
+      "cmdline_markers": ["@openai/codex"],
+      "shims": ["codex.cmd", "codex.ps1"],
+      "signers": [
+        {"os": "macos", "publisher": "OpenAI OpCo, LLC", "team_id": "2DC432GLL2", "source": "https://github.com/openai/codex/issues/23366 (2026-05-18)"}
+      ],
+      "llm_domains": ["api.openai.com", "chatgpt.com"],
+      "sources": [
+        "https://github.com/openai/codex (npm @openai/codex is a node launcher, codex-cli/bin/codex.js, that starts the native codex binary: two processes)",
+        "codex-rs model provider defaults: https://chatgpt.com/backend-api/codex with a ChatGPT login, https://api.openai.com/v1 with an API key"
+      ]
+    },
+    {
+      "kind": "gemini-cli",
+      "name": "Gemini CLI",
+      "process_names": ["gemini", "gemini.exe"],
+      "cmdline_markers": ["@google/gemini-cli"],
+      "shims": ["gemini.cmd", "gemini.ps1"],
+      "signers": [],
+      "llm_domains": ["cloudcode-pa.googleapis.com", "generativelanguage.googleapis.com"],
+      "sources": [
+        "https://geminicli.com/docs/get-started/installation/ (npm @google/gemini-cli runs node bundle/gemini.js; there is no native binary to sign)",
+        "google-gemini/gemini-cli packages/core/src/code_assist/server.ts (CODE_ASSIST_ENDPOINT)"
+      ]
+    },
+    {
+      "kind": "copilot-cli",
+      "name": "GitHub Copilot CLI",
+      "process_names": ["copilot", "copilot.exe"],
+      "cmdline_markers": ["@github/copilot"],
+      "shims": ["copilot.cmd", "copilot.ps1"],
+      "signers": [],
+      "llm_domains": ["api.githubcopilot.com"],
+      "sources": [
+        "https://github.com/github/copilot-cli (install script, brew, winget, npm @github/copilot with a node loader)",
+        "api.githubcopilot.com and plan-specific *.githubcopilot.com hosts: third-party write-ups only"
+      ]
+    },
+    {
+      "kind": "antigravity",
+      "name": "Antigravity CLI",
+      "process_names": ["agy", "agy.exe"],
+      "cmdline_markers": [],
+      "shims": [],
+      "signers": [
+        {"os": "windows", "publisher": "Google LLC", "source": "Authenticode of agy.exe 1.0.8, https://www.originhq.com/research/a-morning-reversing-antigravity (2026-06-18)"}
+      ],
+      "llm_domains": ["daily-cloudcode-pa.googleapis.com", "cloudcode-pa.googleapis.com", "aicode.googleapis.com", "generativelanguage.googleapis.com"],
+      "sources": [
+        "https://antigravity.google/docs/cli/troubleshooting (agy in ~/.local/bin, %LOCALAPPDATA%\\agy\\bin); the Antigravity IDE is an editor, like Cursor, and is not listed",
+        "Google staff on https://discuss.ai.google.dev (2026-10-31): daily-cloudcode-pa and aicode are the defaults for personal accounts"
+      ]
+    },
+    {
+      "kind": "opencode",
+      "name": "OpenCode",
+      "process_names": ["opencode", "opencode.exe", "opencode2", "opencode2.exe"],
+      "cmdline_markers": ["opencode-ai", "@opencode/cli"],
+      "shims": ["opencode.cmd", "opencode.ps1", "opencode2.cmd", "opencode2.ps1"],
+      "signers": [],
+      "llm_domains": [],
+      "sources": [
+        "https://opencode.ai/docs (v2: @opencode/cli with opencode and opencode2 binaries; v1: npm opencode-ai)",
+        "OpenCode calls whichever model provider is configured, so it has no domains of its own here"
+      ]
+    },
+    {
+      "kind": "cursor-agent",
+      "name": "Cursor CLI agent",
+      "process_names": ["cursor-agent", "cursor-agent.exe"],
+      "cmdline_markers": ["cursor-agent"],
+      "shims": [],
+      "signers": [],
+      "llm_domains": ["api2.cursor.sh", "api5.cursor.sh"],
+      "sources": [
+        "https://cursor.com/docs/cli/installation (install script; the main command is now 'agent', too generic a name to list; cursor-agent is still shipped and runs a bundled node from .../cursor-agent/versions/)",
+        "https://cursor.com/docs/enterprise/network-configuration (Cursor proxies model traffic through api2 and api5.cursor.sh)"
+      ]
+    }
+  ],
+  "launchers": ["agent-tag", "agent-tag.exe"],
+  "interpreters": ["node", "node.exe", "bun", "bun.exe", "python", "python.exe", "python3", "python3.exe", "deno", "deno.exe"],
+  "script_hosts": ["cmd.exe", "powershell.exe", "pwsh.exe", "pwsh"]
+}

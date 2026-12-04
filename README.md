@@ -11,19 +11,23 @@ other machines as a static signed registry, and launches any agent command under
 endpoint tools record: on the launcher's command line, as the agent's parent
 process, in a marker file and in a local launch log. Detection rules for Microsoft Defender,
 Sigma and CrowdStrike Falcon flag known agents that run without a tag and inventory the ones
-that do.
+that do. `agent-tag reconcile` then checks those claims offline: it reads the process telemetry
+your EDR exported and tells, per agent process, whether it is verifiably yours, another trusted
+owner's, a claim that does not hold, or untagged.
 
 - Single static Go binary for Linux, Windows and macOS. Depends only on the Go standard library
   and `golang.org/x/sys`.
-- No server software, no telemetry. Only `agent-tag pull` uses the network, and only to GET static
-  registry files. Keys, tags, revocation lists and registries are files.
+- No server software, no telemetry. Only `agent-tag pull` and `reconcile --registry` use the
+  network, and only to GET static registry files. Keys, tags, revocation lists and registries are
+  files.
 - Works with any agent, including ones you built yourself, because it wraps the process rather
   than integrating with the agent.
 - Open, versioned format: [docs/spec.md](docs/spec.md).
 
 > **Status: early.** The CLI is tested on all three operating systems in CI. The detection rules
-> are **not tested against live EDR tenants**; see [rules/](rules/). No releases are published
-> yet: build from source. What is planned next, and why, is in [docs/roadmap.md](docs/roadmap.md).
+> and the telemetry readers of `reconcile` are **not tested against live EDR tenants**; see
+> [rules/](rules/) and [docs/reconcile.md](docs/reconcile.md). No releases are published yet:
+> build from source. What is planned next, and why, is in [docs/roadmap.md](docs/roadmap.md).
 
 **What a tag is, and what it is not.** A tag is a signed *claim* of ownership that the launcher
 checks before it starts the agent. It is attribution and inventory, not authentication: an EDR
@@ -117,6 +121,7 @@ running anything with `agent-tag verify --exe <program> <tag>`.
 | `publish --to <dir> [--key <ref>] [--ttl 7d] [--next-update 24h] [--launcher <file or sha256:hex>]...` | Write your registry (public key, tags, revocation list, signed index) into a directory. See [Registry](#registry-publish-and-pull). |
 | `pull [--machine] [<source>...]` | Fetch, verify and cache registries and org trust bundles. Without sources, it pulls the sources it already knows. `--machine` writes the machine cache. |
 | `bundle --key <ref> --owner <file.pub>... [--registry <source>]... [--name <org>] [--ttl 30d] [--next-update 7d] [--out <file>]` | Sign an org trust bundle that lists owner keys and registries. |
+| `reconcile --input <format>:<file>... [--registry <source>]... [--me <kid>]... [--launcher <file or sha256:hex>]... [--out <dir>] [--format md\|json\|csv]` | Verify the agent launches in exported EDR process telemetry, offline. See [Reconcile](#reconcile-verify-what-edr-recorded). |
 
 State lives in `$AGENT_TAG_HOME` (default: your user config directory, `agent-tag/`):
 `keys/`, `trusted/`, `org/`, `tags/`, `revocations/`, `registries/` (the pull cache) and `state/`
@@ -319,12 +324,49 @@ The rules read tag ids from command lines and file names. A tag id is not signed
 can put any tag id, including one with your key id, on its command line. A match is a claim to
 investigate, not proof of ownership.
 
-The agent list covers Claude Code, Codex CLI, Gemini CLI, GitHub Copilot CLI, Antigravity,
-OpenCode and the Cursor CLI agent (`cursor-agent`). It is [rules/agents.json](rules/agents.json);
-each rule marks its list with `EXTEND HERE`, and `go test ./rules` fails when a rule file is
-missing an agent from `agents.json`. Process names are best-effort and should be checked on your
-fleet. The Cursor editor itself (`Cursor.exe`) is not in the list: it is an editor, not a
-launched agent, and would flag every IDE session.
+The agent list covers Claude Code, Codex CLI, Gemini CLI, GitHub Copilot CLI, Antigravity CLI
+(`agy`), OpenCode and the Cursor CLI agent (`cursor-agent`). It is the agent catalog,
+[catalog/agents.json](catalog/agents.json), which `reconcile` reads too; see
+[catalog/README.md](catalog/README.md). Each rule marks its list with `EXTEND HERE`, and
+`go test ./rules` fails when a rule file is missing an agent from the catalog. Process names are
+best-effort and should be checked on your fleet. The Cursor editor itself (`Cursor.exe`) and the
+Antigravity editor are not in the list: they are editors, not launched agents, and would flag
+every IDE session.
+
+## Reconcile: verify what EDR recorded
+
+The rules above find claims. `agent-tag reconcile` checks them, off the endpoint, against what the
+EDR recorded from the operating system: the image hash or signer of the launcher and of the
+agent, the parent chain, the account, the device and the start time. It reads exports of
+Microsoft Defender `DeviceProcessEvents`, Sysmon event 1, CrowdStrike Falcon `ProcessRollup2`,
+osquery `process_events` and `es_process_events`, Elastic (ECS) process events, and agent-tag's own
+launch log. It needs no network beyond the registries you name.
+
+```sh
+agent-tag publish --to ./registry --launcher "$(command -v agent-tag)"   # vouch for your launcher build
+agent-tag reconcile --registry https://example.com/alice/registry \
+    --input defender:processes.csv --input launchlog:launches.jsonl --out verdicts/
+# 12 agents: 9 verified (7 mine), 1 other owner, 1 claim invalid, 1 untagged
+```
+
+Each agent process, and every process it starts, gets one verdict:
+
+- `verified`: a valid launch of your tag;
+- `other-owner`: a valid launch of another trusted owner's tag;
+- `claim-invalid`, with a reason: `launcher-not-genuine` (the "launcher" is not a known agent-tag
+  build), `unknown-tag`, `bad-signature`, `expired`, `not-yet-valid`, `revoked` (as of the
+  process start, not today), or `binding-mismatch:host|user|exe|launch`;
+- `untagged`: a known agent with no launcher above it, including through shims such as
+  `claude.cmd -> node`.
+
+`--out` writes `reconcile.json` (the full report, [schema](docs/schema/reconcile.schema.json)),
+`lookup.csv` (`device,pid,start,verdict,reason,tag_id,owner,agent,purpose,mine`, for a watchlist
+or lookup join in your SIEM) and `summary.md`. The export queries are
+[`rules/kql/reconcile-export.kql`](rules/kql/reconcile-export.kql) and
+[`rules/crowdstrike/reconcile-export.txt`](rules/crowdstrike/reconcile-export.txt); the other
+products' export steps, the verdict rules and what each product does not record are in
+[docs/reconcile.md](docs/reconcile.md). The readers follow each vendor's documented schema and are
+tested with synthetic exports only.
 
 Two things to set before the owner rules are useful: replace the placeholder key id
 (`000000000000`) with the 12 character key ids `agent-tag keygen` printed (they match both the old
@@ -336,15 +378,19 @@ Two things to set before the owner rules are useful: replace the placeholder key
 State these plainly to anyone who relies on agent-tag:
 
 1. **EDR cannot verify signatures.** A rule that reads a tag id from a command line or a file name
-   matches a claim. The launcher checks the signature before it starts the agent, and
-   `agent-tag list` checks that a marker belongs to a live agent-tag launcher, but nothing checks
-   the claims inside your EDR yet. An owner-controlled verifier that does is on the
-   [roadmap](docs/roadmap.md).
+   matches a claim. Verified ownership comes only from `agent-tag reconcile`, afterwards and off
+   the endpoint, and only as far as the exported telemetry goes: a launch the EDR did not record,
+   or recorded without an image hash, cannot be verified. Reconcile reports; it blocks nothing,
+   and nothing checks claims inside the EDR itself. The launcher checks the signature before it
+   starts the agent, and `agent-tag list` checks that a marker belongs to a live agent-tag
+   launcher.
 2. **Code running as you is indistinguishable from you.** Anything that runs under your account
    on your machine can start the genuine launcher with your tag, or write its own command line
    and marker. Bindings limit a tag to an account and an executable, and a machine policy stops
    users from trusting their own keys, but neither stops code that already runs as the bound
-   account from launching the bound executable. agent-tag makes honest agents visible and makes
+   account from launching the bound executable. `reconcile` can only establish that a launch used
+   the genuine launcher with the allowed executable, account, device and time window; such a
+   launch is `verified` whoever started it. agent-tag makes honest agents visible and makes
    careless or foreign launches stand out; it does not stop an attacker who already runs code as
    you.
 3. **Only agents started through `agent-tag run` carry a tag.** Agents started by an IDE
@@ -354,11 +400,14 @@ State these plainly to anyone who relies on agent-tag:
    Microsoft Entra Agent ID, bot accounts), SaaS audit logs or an LLM gateway for those.
 5. **Environment variables and HTTPS headers are mostly invisible to EDR** (see the table above),
    and Defender caps file events and can lose marker deletions.
-6. **The detection rules have not been run against a live tenant.**
+6. **The detection rules, the export queries and reconcile's telemetry readers have not been run
+   against a live tenant.** They follow the vendors' documented schemas and are tested with
+   synthetic exports.
 7. **Revocation and expiry are checked at launch**, on machines that have your current
    revocation list. Registries distribute the list, but only to machines that run `pull`; a
    machine that does not keeps its old data. Only a machine policy with
-   `require_revocations.max_age` turns stale data into a refusal. A running agent is not stopped.
+   `require_revocations.max_age` turns stale data into a refusal. A running agent is not stopped;
+   `reconcile` reports launches that started after their tag was revoked or had expired.
 8. **Privacy.** Tags carry owner and purpose, readable by EDR administrators, by anyone you give
    the tag to and, if you send the header, by every endpoint that receives it. Everyone who can
    read a registry sees owner, agent, purpose and bindings of every tag in it, including expired
@@ -395,7 +444,7 @@ State these plainly to anyone who relies on agent-tag:
   a laptop.
 - **agent-tag** sits next to both: a signed label you attach at launch, independent of the agent
   product and of the EDR vendor, with rules for Defender, Sigma and Falcon that query raw
-  telemetry you already have.
+  telemetry you already have, and `reconcile` to verify exports of it.
 
 Check Microsoft's current documentation for the exact supported agents and platforms; these
 change.
@@ -415,12 +464,21 @@ scripts/check.sh      # gofmt, go vet and all tests; CI runs the same on Linux, 
   marker files, launch log, commands.
 - `internal/proc`: process facts (creation time, executable and its hash, script interpreter,
   liveness, account) read from the operating system.
+- `catalog`: the agent catalog (`agents.json`, embedded in the binary) and its matcher.
+- `internal/telemetry`: the normalized process event, and one reader per input format in
+  `internal/telemetry/<format>`, each with synthetic exports and golden outputs in `testdata/`
+  (run a package's tests with `-update` to rewrite them, then review the diff).
+- `internal/reconcile`: process trees, launch claims and verdicts. `scenario/` holds the shared
+  keys, tags and expected verdicts that every reader's fixtures describe. A benchmark
+  reconciles a million events (CI fails it above a minute).
 - `e2e/`: drives the real binary through keygen, issue, run (marker and launch log visible),
   verify, revoke, refused runs, forged and stale markers, revocation rollback, executable,
   account and signer bindings, and machine policies (built with a test-only policy directory).
   Registry coverage: publish, serve over HTTP, pull into a second home, verify and run by id,
   a revocation reaching the second home, tampered, older and expired indexes rejected, trust
-  bundles, and a machine policy with `registries`.
+  bundles, and a machine policy with `registries`. Reconcile coverage: a real launch reconciled
+  from a second home through `--registry`, with a forged launcher, an untagged agent and a later
+  revocation.
 - CI also cross-builds static binaries for Linux, macOS and Windows on amd64 and arm64.
 
 ## License

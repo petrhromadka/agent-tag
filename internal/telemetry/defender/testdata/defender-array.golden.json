@@ -1,0 +1,131 @@
+{
+  "v": 1,
+  "inputs": [
+    {
+      "format": "defender",
+      "file": "array.json",
+      "events": 14
+    }
+  ],
+  "counts": {
+    "events": 14,
+    "processes": 9,
+    "devices": 1,
+    "agents": 2,
+    "verified": 0,
+    "mine": 0,
+    "other_owner": 1,
+    "claim_invalid": 0,
+    "untagged": 1
+  },
+  "processes": [
+    {
+      "device": "build-1.example.com",
+      "pid": 8001,
+      "start": "2026-12-01T10:08:00Z",
+      "role": "agent",
+      "verdict": "untagged",
+      "detail": "Claude Code (by shim script) with no agent-tag launcher among its recorded ancestors",
+      "mine": false,
+      "name": "cmd.exe",
+      "image": "C:\\Windows\\System32\\cmd.exe",
+      "account": {
+        "id": "S-1-5-21-1000-1000-1000-1001",
+        "name": "EXAMPLE\\builder",
+        "upn": "builder@example.com"
+      },
+      "catalog_agent": "Claude Code",
+      "sources": [
+        "defender"
+      ]
+    },
+    {
+      "device": "build-1.example.com",
+      "pid": 8002,
+      "start": "2026-12-01T10:08:00.25Z",
+      "role": "descendant",
+      "verdict": "untagged",
+      "detail": "Claude Code (by shim script) with no agent-tag launcher among its recorded ancestors",
+      "mine": false,
+      "name": "node.exe",
+      "image": "C:\\Program Files\\nodejs\\node.exe",
+      "sha256": "4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e",
+      "account": {
+        "id": "S-1-5-21-1000-1000-1000-1001",
+        "name": "EXAMPLE\\builder",
+        "upn": "builder@example.com"
+      },
+      "catalog_agent": "Claude Code",
+      "agent_process": {
+        "pid": 8001,
+        "start": "2026-12-01T10:08:00Z",
+        "name": "cmd.exe"
+      },
+      "sources": [
+        "defender"
+      ]
+    },
+    {
+      "device": "build-1.example.com",
+      "pid": 10001,
+      "start": "2026-12-01T10:10:00Z",
+      "role": "launcher",
+      "verdict": "other-owner",
+      "tag_id": "agt2_03396219237f75a64f12aeb7f39723ab_0000000000000003",
+      "kid": "03396219237f75a64f12aeb7f39723ab",
+      "owner": "Data team",
+      "agent": "etl-bot",
+      "kind": "codex",
+      "purpose": "nightly ETL fixes",
+      "mine": false,
+      "tag_source": "registry",
+      "name": "agent-tag.exe",
+      "image": "C:\\Program Files\\agent-tag\\agent-tag.exe",
+      "account": {
+        "id": "S-1-5-21-1000-1000-1000-1001",
+        "name": "EXAMPLE\\builder",
+        "upn": "builder@example.com"
+      },
+      "agent_process": {
+        "pid": 10002,
+        "start": "2026-12-01T10:10:00.25Z",
+        "name": "codex.exe"
+      },
+      "sources": [
+        "defender"
+      ]
+    },
+    {
+      "device": "build-1.example.com",
+      "pid": 10002,
+      "start": "2026-12-01T10:10:00.25Z",
+      "role": "agent",
+      "verdict": "other-owner",
+      "tag_id": "agt2_03396219237f75a64f12aeb7f39723ab_0000000000000003",
+      "kid": "03396219237f75a64f12aeb7f39723ab",
+      "owner": "Data team",
+      "agent": "etl-bot",
+      "kind": "codex",
+      "purpose": "nightly ETL fixes",
+      "mine": false,
+      "tag_source": "registry",
+      "name": "codex.exe",
+      "image": "C:\\Users\\builder\\AppData\\Local\\Programs\\codex\\codex.exe",
+      "sha256": "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0",
+      "account": {
+        "id": "S-1-5-21-1000-1000-1000-1001",
+        "name": "EXAMPLE\\builder",
+        "upn": "builder@example.com"
+      },
+      "catalog_agent": "Codex CLI",
+      "launcher": {
+        "pid": 10001,
+        "start": "2026-12-01T10:10:00Z",
+        "name": "agent-tag.exe"
+      },
+      "sources": [
+        "defender"
+      ]
+    }
+  ]
+}

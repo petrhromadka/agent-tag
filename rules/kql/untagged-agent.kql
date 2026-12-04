@@ -22,16 +22,16 @@
 //
 // Custom detection rules need Timestamp, DeviceId and ReportId in the output.
 let lookback = 1d;
-// EXTEND HERE: process names of agents (keep in sync with rules/agents.json)
+// EXTEND HERE: process names of agents (keep in sync with catalog/agents.json)
 let KnownAgents = dynamic([
     "claude", "claude.exe", "codex", "codex.exe", "gemini", "gemini.exe",
-    "copilot", "copilot.exe", "antigravity", "antigravity.exe", "agy", "agy.exe",
-    "opencode", "opencode.exe", "cursor-agent", "cursor-agent.exe"
+    "copilot", "copilot.exe", "agy", "agy.exe", "opencode", "opencode.exe",
+    "opencode2", "opencode2.exe", "cursor-agent", "cursor-agent.exe"
 ]);
 // EXTEND HERE: package names that identify an agent when it runs under an interpreter
 let AgentCmdMarkers = dynamic([
     "@anthropic-ai/claude-code", "@openai/codex", "@google/gemini-cli",
-    "@github/copilot", "opencode-ai", "cursor-agent"
+    "@github/copilot", "opencode-ai", "@opencode/cli", "cursor-agent"
 ]);
 let Interpreters = dynamic(["node", "node.exe", "bun", "bun.exe", "python", "python.exe", "python3"]);
 let Launchers = dynamic(["agent-tag", "agent-tag.exe"]);
