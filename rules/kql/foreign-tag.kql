@@ -2,7 +2,8 @@
 // Microsoft Defender XDR advanced hunting.
 //
 // STATUS: written against the documented advanced hunting schema, NOT tested
-// against a live tenant.
+// against a live tenant; validated in the Kusto emulator (CI, scripts/validate-kql.sh)
+// against synthetic fixtures.
 //
 // A tag id is "agt_<12 hex key id>_<12 hex random>" (v1) or
 // "agt2_<32 hex key fingerprint>_<16 hex random>" (v2). The owner key id is the 12 hex
@@ -25,10 +26,14 @@ let lookback = 7d;
 // The placeholder below matches nothing, so until you replace it every tag is "foreign".
 let MyOwnerKeys = dynamic(["000000000000"]);
 let Launchers = dynamic(["agent-tag", "agent-tag.exe"]);
+// a launch claim on a command line, as the reconciler reads it: "run", then --tag or -tag
+// (a Kusto "has" would not do: it matches whole terms, so " run " is just the term run, and
+// it would also match 'agent-tag verify run' and cannot tell run from a later --tag)
+let ClaimShape = @"(^|\s)run\s(.*\s)?-{1,2}tag(\s|=)";
 let TagIdRegex = @"agt_[0-9a-f]{12}_[0-9a-f]{12}|agt2_[0-9a-f]{32}_[0-9a-f]{16}";
 let FromCommandLine = DeviceProcessEvents
     | where Timestamp > ago(lookback)
-    | where FileName in~ (Launchers) and ProcessCommandLine has " run "
+    | where FileName in~ (Launchers) and ProcessCommandLine matches regex ClaimShape
     | extend TagId = extract(TagIdRegex, 0, ProcessCommandLine)
     | project Timestamp, DeviceId, DeviceName, ReportId, TagId, Source = "launcher-commandline",
         Detail = ProcessCommandLine, AccountName;
@@ -44,4 +49,4 @@ union FromCommandLine, FromMarker
 | extend OwnerKeyId = extract(@"^agt2?_([0-9a-f]{12})", 1, TagId)
 | extend TagFormat = iff(TagId startswith "agt2_", "v2", "v1")
 | where OwnerKeyId !in (MyOwnerKeys)
-| order by Timestamp desc
+| order by Timestamp desc, DeviceName asc, TagId asc, Source asc

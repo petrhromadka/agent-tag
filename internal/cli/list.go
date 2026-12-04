@@ -1,11 +1,14 @@
 package cli
 
 import (
+	"encoding/csv"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
+	"regexp"
 	"sort"
+	"strings"
 	"text/tabwriter"
 	"time"
 
@@ -59,6 +62,8 @@ func (a *App) list(args []string) int {
 	tags := fs.Bool("tags", false, "list issued tags and their status instead of running agents")
 	revoked := fs.Bool("revoked", false, "list the revoked tag ids of every verified revocation list (yours, pulled, the machine policy's) instead of running agents")
 	cdb := fs.Bool("cdb", false, "with --revoked: print the ids as a Wazuh CDB list (one '<tag id>:revoked' line each)")
+	format := fs.String("format", "", "with --revoked: text (the default), json, cdb, csv (Defender externaldata and SIEM lookups: tag_id,kid,revoked_at,reason), falcon (command line regexes for a Falcon Custom IOA rule, one per line) or elastic (bulk request lines for the agent-tag-revoked indicator index)")
+	maxPattern := fs.Int("max-pattern", defaultFalconPattern, "with --format falcon: the longest regex to print, in characters; more ids make more lines")
 	asJSON := fs.Bool("json", false, "print JSON")
 	prune := fs.Bool("prune", false, "remove stale markers left by launchers that died")
 	pos, code, ok := parse(fs, args)
@@ -76,8 +81,28 @@ func (a *App) list(args []string) int {
 	case *cdb && (!*revoked || *asJSON):
 		a.errorf("--cdb needs --revoked and excludes --json")
 		return exitUsage
+	case *format != "" && (!*revoked || *asJSON || *cdb):
+		a.errorf("--format needs --revoked and excludes --json and --cdb")
+		return exitUsage
 	case *revoked:
-		return a.listRevoked(*home, *asJSON, *cdb)
+		f := *format
+		switch {
+		case *asJSON:
+			f = "json"
+		case *cdb:
+			f = "cdb"
+		case f == "":
+			f = "text"
+		}
+		if !revokedFormats[f] {
+			a.errorf("unknown --format %q (want text, json, cdb, csv, falcon or elastic)", f)
+			return exitUsage
+		}
+		if f == "falcon" && *maxPattern < minFalconPattern {
+			a.errorf("--max-pattern must be at least %d", minFalconPattern)
+			return exitUsage
+		}
+		return a.listRevoked(*home, f, *maxPattern)
 	case *tags:
 		return a.listTags(*home, *asJSON)
 	}
@@ -334,10 +359,29 @@ type revokedTag struct {
 	Reason    string `json:"reason,omitempty"`
 }
 
+var revokedFormats = map[string]bool{"text": true, "json": true, "cdb": true, "csv": true, "falcon": true, "elastic": true}
+
+const (
+	// defaultFalconPattern is the longest regex --format falcon prints by
+	// default. CrowdStrike publishes no limit for the pattern of a Custom
+	// IOA field (its regex guidelines are behind the console login), so the
+	// default is conservative; raise it with --max-pattern once you know
+	// your tenant accepts more.
+	defaultFalconPattern = 2000
+	minFalconPattern     = 200
+
+	// elasticRevokedIndex is the index that --format elastic writes
+	// documents for. rules/elastic reads the same name.
+	elasticRevokedIndex = "agent-tag-revoked"
+)
+
 // listRevoked prints the revoked tag ids of the revocation lists this
-// machine verifies tags against: as a table, as JSON, or as a Wazuh CDB
-// list for the rule that flags launch log records of revoked tags.
-func (a *App) listRevoked(home string, asJSON, cdb bool) int {
+// machine verifies tags against: as a table, as JSON, as a Wazuh CDB list
+// for the rule that flags launch log records of revoked tags, as CSV for a
+// Defender externaldata or SIEM lookup, as command line regexes for a
+// Falcon Custom IOA rule, or as bulk request lines for the Elastic
+// indicator index.
+func (a *App) listRevoked(home, format string, maxPattern int) int {
 	s, ok := a.open(home)
 	if !ok {
 		return exitInvalid
@@ -363,16 +407,47 @@ func (a *App) listRevoked(home string, asJSON, cdb bool) int {
 		out = append(out, *r)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
-	switch {
-	case asJSON:
+	switch format {
+	case "json":
 		return a.printJSON(out)
-	case cdb:
+	case "cdb":
 		// Tag ids hold no ':', so they need no quoting as CDB keys.
 		for _, r := range out {
 			fmt.Fprintf(a.Stdout, "%s:revoked\n", r.ID)
 		}
 		return exitOK
-	case len(out) == 0:
+	case "csv":
+		w := csv.NewWriter(a.Stdout)
+		_ = w.Write([]string{"tag_id", "kid", "revoked_at", "reason"})
+		for _, r := range out {
+			_ = w.Write([]string{r.ID, r.KID, r.RevokedAt, oneLine(r.Reason)})
+		}
+		w.Flush()
+		if err := w.Error(); err != nil {
+			a.errorf("%v", err)
+			return exitInvalid
+		}
+		return exitOK
+	case "falcon":
+		ids := make([]string, len(out))
+		for i, r := range out {
+			ids[i] = r.ID
+		}
+		pats := falconPatterns(ids, maxPattern)
+		if len(pats) == 0 {
+			// An empty alternation would match every command line, so
+			// print nothing at all.
+			fmt.Fprintln(a.Stderr, "no revoked tags in the revocation lists this machine has: no regex to print")
+			return exitOK
+		}
+		for _, p := range pats {
+			fmt.Fprintln(a.Stdout, p)
+		}
+		return exitOK
+	case "elastic":
+		return a.printElastic(out)
+	}
+	if len(out) == 0 {
 		fmt.Fprintln(a.Stderr, "no revoked tags in the revocation lists this machine has")
 		return exitOK
 	}
@@ -382,6 +457,104 @@ func (a *App) listRevoked(home string, asJSON, cdb bool) int {
 		fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", r.ID, tag.ShortKeyID(r.KID), r.RevokedAt, oneLine(r.Reason))
 	}
 	_ = w.Flush()
+	return exitOK
+}
+
+// falconPatterns returns regexes for a Falcon Custom IOA command line field,
+// each matching a command line that contains any of the tag ids. Custom IOA
+// field regexes must match the whole value, so each regex is wrapped in
+// ".*" on both sides. The regexes use only literals, groups and alternation,
+// which RE2 (Go), PCRE and Lucene all read the same way. Ids that share a
+// prefix up to the last '_' (the same key) are grouped as prefix(a|b), which
+// keeps the regex short. A regex is at most max characters long, unless one
+// id alone needs more; ids are never split. ids must be sorted.
+func falconPatterns(ids []string, max int) []string {
+	var out []string
+	var cur []string
+	for _, id := range ids {
+		next := append(cur[:len(cur):len(cur)], id)
+		if len(cur) > 0 && len(falconRegex(next)) > max {
+			out = append(out, falconRegex(cur))
+			next = []string{id}
+		}
+		cur = next
+	}
+	if len(cur) > 0 {
+		out = append(out, falconRegex(cur))
+	}
+	return out
+}
+
+func falconRegex(ids []string) string {
+	var order []string
+	tails := map[string][]string{}
+	for _, id := range ids {
+		prefix, tail := "", id
+		if i := strings.LastIndex(id, "_"); i >= 0 {
+			prefix, tail = id[:i+1], id[i+1:]
+		}
+		if _, ok := tails[prefix]; !ok {
+			order = append(order, prefix)
+		}
+		tails[prefix] = append(tails[prefix], regexp.QuoteMeta(tail))
+	}
+	alts := make([]string, 0, len(order))
+	for _, p := range order {
+		t := tails[p]
+		if len(t) == 1 {
+			alts = append(alts, regexp.QuoteMeta(p)+t[0])
+		} else {
+			alts = append(alts, regexp.QuoteMeta(p)+"("+strings.Join(t, "|")+")")
+		}
+	}
+	return ".*(" + strings.Join(alts, "|") + ").*"
+}
+
+// printElastic writes the bulk request lines for the indicator index that
+// the indicator match rule in rules/elastic reads: an action line and a
+// document per revoked tag id, with the tag id as the document id, so
+// running it again overwrites instead of duplicating. Send it to
+// POST _bulk with Content-Type application/x-ndjson. The documents are ECS
+// threat indicators; agent_tag.tag_id and agent_tag.tag_arg are what the
+// rule compares process.args with.
+func (a *App) printElastic(out []revokedTag) int {
+	if len(out) == 0 {
+		fmt.Fprintln(a.Stderr, "no revoked tags in the revocation lists this machine has: no documents to print")
+		return exitOK
+	}
+	enc := json.NewEncoder(a.Stdout)
+	enc.SetEscapeHTML(false)
+	for _, r := range out {
+		action := map[string]any{"index": map[string]any{"_index": elasticRevokedIndex, "_id": r.ID}}
+		at := map[string]any{
+			"tag_id":     r.ID,
+			"tag_arg":    "--tag=" + r.ID,
+			"kid":        r.KID,
+			"revoked_at": r.RevokedAt,
+		}
+		indicator := map[string]any{
+			"type":       "process",
+			"name":       r.ID,
+			"provider":   "agent-tag",
+			"first_seen": r.RevokedAt,
+		}
+		if reason := oneLine(r.Reason); reason != "" {
+			at["reason"] = reason
+			indicator["description"] = reason
+		}
+		doc := map[string]any{
+			"@timestamp": r.RevokedAt,
+			"event":      map[string]any{"kind": "enrichment", "category": []string{"threat"}, "type": []string{"indicator"}, "dataset": "agent_tag.revoked"},
+			"threat":     map[string]any{"indicator": indicator},
+			"agent_tag":  at,
+		}
+		for _, line := range []any{action, doc} {
+			if err := enc.Encode(line); err != nil {
+				a.errorf("%v", err)
+				return exitInvalid
+			}
+		}
+	}
 	return exitOK
 }
 

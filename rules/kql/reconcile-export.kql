@@ -3,8 +3,9 @@
 // detection: it raises no alert and must not be used as a custom detection rule.
 //
 // STATUS: written against the documented advanced hunting schema (read 2026-12-04),
-// NOT tested against a live tenant. Run it in the portal first, check that rows come
-// back and that the signer columns are filled, then export it.
+// NOT tested against a live tenant; validated in the Kusto emulator (CI,
+// scripts/validate-kql.sh) against synthetic fixtures. Run it in the portal first, check
+// that rows come back and that the signer columns are filled, then export it.
 //
 // What it does: lists ProcessCreated records of AI agents, of the agent-tag launcher,
 // of any process whose command line has the shape of a launch claim ("run ... --tag
@@ -83,8 +84,10 @@ let Certificates = DeviceFileCertificateInfo
 DeviceProcessEvents
 | where Timestamp >= windowStart and Timestamp < windowEnd
 | where ActionType == "ProcessCreated"
+// package markers have slashes, a Windows command line has backslashes: match a normalized copy
+| extend CmdNorm = replace_string(ProcessCommandLine, "\\", "/")
 | where FileName in~ (Launchers) or FileName in~ (KnownAgents)
-    or (FileName in~ (Interpreters) and ProcessCommandLine has_any (AgentCmdMarkers))
+    or (FileName in~ (Interpreters) and CmdNorm has_any (AgentCmdMarkers))
     or ProcessCommandLine has_any (AgentShims)
     or (ProcessCommandLine contains "tag" and ProcessCommandLine matches regex ClaimShape)
     or InitiatingProcessFileName in~ (Launchers) or InitiatingProcessFileName in~ (KnownAgents)
@@ -111,4 +114,4 @@ DeviceProcessEvents
     InitiatingProcessParentId, InitiatingProcessParentFileName, InitiatingProcessParentCreationTime,
     InitiatingProcessSignatureStatus, InitiatingProcessSignerType,
     InitiatingProcessSigned, InitiatingProcessSignatureTrusted, InitiatingProcessSigner
-| order by Timestamp asc
+| order by Timestamp asc, DeviceName asc, ReportId asc

@@ -1,0 +1,107 @@
+// agent-tag: process that talks to a model API without a verified launch (custom and unknown agents)
+// Microsoft Defender XDR custom detection rule (scheduled, every hour), a HEURISTIC. It exists in
+// two variants, the files llm-egress.externaldata.kql (reads the verdict lookup from a CSV URL
+// with externaldata) and llm-egress.watchlist.kql (reads a Microsoft Sentinel watchlist). Only the
+// block between "VERDICT SOURCE BEGIN" and "VERDICT SOURCE END" differs.
+//
+// STATUS: written against the documented advanced hunting schema, NOT tested against a live
+// tenant; validated in the Kusto emulator (CI, scripts/validate-kql.sh) against synthetic fixtures.
+//
+// Cadence: scheduled, never Continuous (NRT): it joins two tables and reads externaldata.
+//
+// What it does: finds network connections (DeviceNetworkEvents) to the host of a model API
+// (catalog llm_api_domains) that were made by a process that is neither a browser nor an editor
+// and that has no accepted verdict in lookup.csv (the file 'agent-tag reconcile --format csv'
+// writes). That catches agents the catalog does not know: a script that calls the OpenAI SDK, a
+// home-made agent, an unlisted CLI. It reports one row per process and verdict. The lookup has a
+// row for every descendant of a launch, so an MCP server that a verified agent started is covered
+// by its parent's verdict. The Verdict column is:
+//   claim-invalid / untagged   reconcile judged the process (a catalog agent that failed, or one that is untagged)
+//   no-verdict                 the lookup has no row for the process (not an agent the catalog knows, not
+//                              reconciled, or not a descendant of a verified launch)
+// other-owner is accepted by default (a valid tag of another trusted owner); remove it from
+// AcceptedVerdicts to report it.
+//
+// Reconcile lag: a process younger than ReconcileLag with no verdict is not reported yet, because
+// the lookup may simply not know it. An older process with no verdict is reported.
+//
+// What it cannot do, and noise: this is a heuristic, not proof. It reports every non-browser
+// that calls a model API: curl, a build tool, a legitimate integration, a desktop app that is not
+// in the Editors list. Expect to add the images you accept to Editors or to an exclusion. RemoteUrl is
+// the host the process connected to; a process behind a proxy or a gateway that your own host name
+// hides is invisible; a process that talks to a model API over an IP address, a CDN or a
+// new, unlisted host is not seen. A rule that lists hosts goes stale: keep Hosts in sync with
+// catalog/agents.json. A custom detection raises at most 150 alerts per run.
+//
+// REPLACE: AcceptedVerdicts, ReconcileLag, lookback, and the lookup URL below.
+// EXTEND HERE: model API hosts, Browsers and Editors (keep in sync with catalog/agents.json).
+let lookback = 1d;
+let ReconcileLag = 1h;
+let AcceptedVerdicts = dynamic(["verified", "other-owner"]);
+// EXTEND HERE: browsers (their traffic to a model API is a person using a web chat)
+let Browsers = dynamic([
+    "chrome", "chrome.exe", "Google Chrome", "Google Chrome Helper",
+    "msedge", "msedge.exe", "Microsoft Edge", "Microsoft Edge Helper",
+    "firefox", "firefox-bin", "firefox.exe", "Safari", "com.apple.WebKit.Networking",
+    "brave", "brave.exe", "Brave Browser", "Brave Browser Helper",
+    "opera", "opera.exe", "vivaldi", "vivaldi.exe", "chromium", "chromium-browser"
+]);
+// EXTEND HERE: editors with built-in AI features (their own traffic is not an agent)
+let Editors = dynamic([
+    "code", "Code.exe", "Code Helper", "Code Helper (Plugin)", "Code Helper (Renderer)",
+    "code-insiders", "Code - Insiders.exe",
+    "cursor", "Cursor.exe", "Cursor Helper", "Cursor Helper (Plugin)", "Cursor Helper (Renderer)",
+    "windsurf", "Windsurf.exe", "Windsurf Helper", "Windsurf Helper (Plugin)", "Windsurf Helper (Renderer)",
+    "antigravity", "Antigravity.exe", "Antigravity Helper", "Antigravity Helper (Plugin)",
+    "Antigravity Helper (Renderer)",
+    "zed", "zed.exe",
+    "idea", "idea64.exe", "pycharm", "pycharm64.exe", "webstorm", "webstorm64.exe",
+    "goland", "goland64.exe", "rider", "rider64.exe", "clion", "clion64.exe"
+]);
+// VERDICT SOURCE BEGIN
+// REPLACE: the URL of lookup.csv. The first line of the file is its header.
+let Verdicts = externaldata(device: string, pid: long, start: datetime, verdict: string, reason: string,
+        tag_id: string, owner: string, agent: string, purpose: string, mine: bool)
+    [@"https://REPLACE-ME.example.com/agent-tag/lookup.csv"]
+    with (format="csv", ignoreFirstRecord=true);
+// VERDICT SOURCE END
+DeviceNetworkEvents
+| where Timestamp > ago(lookback)
+| where isnotempty(RemoteUrl)
+// RemoteUrl is a host name or a URL: keep the host, in lower case
+| extend Host = extract(@"^(?:[a-z][a-z0-9+.-]*://)?([^/:?#]+)", 1, tolower(RemoteUrl))
+// EXTEND HERE: model API hosts. A host with a * in the catalog is a prefix and a suffix with at
+// least one character between them (strlen), so "bedrock-runtime.*.amazonaws.com" is
+// startswith "bedrock-runtime." and endswith ".amazonaws.com".
+| where Host in~ (
+        "api.anthropic.com", "api.openai.com", "generativelanguage.googleapis.com",
+        "aiplatform.googleapis.com", "api.mistral.ai", "api.cohere.com", "api.groq.com", "api.x.ai",
+        "api.deepseek.com", "openrouter.ai", "api.together.ai", "api.together.xyz",
+        "api.perplexity.ai", "api.fireworks.ai", "aicode.googleapis.com", "api.githubcopilot.com",
+        "api2.cursor.sh", "api5.cursor.sh", "chatgpt.com", "cloudcode-pa.googleapis.com",
+        "daily-cloudcode-pa.googleapis.com")
+    or (Host endswith "-aiplatform.googleapis.com" and strlen(Host) > 26)
+    or (Host endswith ".openai.azure.com" and strlen(Host) > 17)
+    or (Host endswith ".services.ai.azure.com" and strlen(Host) > 22)
+    or (Host startswith "bedrock-runtime." and Host endswith ".amazonaws.com" and strlen(Host) > 30)
+    or (Host startswith "bedrock-runtime-fips." and Host endswith ".amazonaws.com" and strlen(Host) > 35)
+    or (Host startswith "bedrock-mantle." and Host endswith ".api.aws" and strlen(Host) > 23)
+| where InitiatingProcessFileName !in~ (Browsers) and InitiatingProcessFileName !in~ (Editors)
+| extend DeviceKey = tolower(DeviceName)
+| join kind=leftouter (
+    Verdicts
+    | project DeviceKey = tolower(device), InitiatingProcessId = pid, InitiatingProcessCreationTime = start,
+        Verdict = verdict, Reason = reason, TagId = tag_id, Owner = owner
+  ) on DeviceKey, InitiatingProcessId, InitiatingProcessCreationTime
+| extend Verdict = iff(isempty(Verdict), "no-verdict", Verdict)
+| where Verdict !in (AcceptedVerdicts)
+| where Verdict != "no-verdict" or coalesce(InitiatingProcessCreationTime, Timestamp) < ago(ReconcileLag)
+| summarize (Timestamp, ReportId) = arg_max(Timestamp, ReportId), Connections = count(),
+    FirstSeen = min(Timestamp), Hosts = make_set(Host, 20)
+    by DeviceId, DeviceName, InitiatingProcessFileName, InitiatingProcessId, InitiatingProcessCreationTime,
+    InitiatingProcessCommandLine, InitiatingProcessAccountName, Verdict, Reason, TagId, Owner
+| extend Hosts = array_sort_asc(Hosts)
+| project Timestamp, DeviceId, DeviceName, ReportId, InitiatingProcessFileName, InitiatingProcessId,
+    InitiatingProcessCreationTime, InitiatingProcessCommandLine, InitiatingProcessAccountName,
+    Verdict, Reason, TagId, Owner, Connections, FirstSeen, Hosts
+| order by Timestamp asc, DeviceName asc, InitiatingProcessId asc, ReportId asc

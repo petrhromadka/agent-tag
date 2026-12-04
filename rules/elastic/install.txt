@@ -1,0 +1,86 @@
+agent-tag: Elastic content - how to install it
+
+STATUS: NOT tested against a live tenant. No CI job in v8 runs Elastic content (the Elasticsearch
+container comes in v9); the JSON files are only checked to parse, and to name what `agent-tag list
+--revoked` writes, by go test ./rules. The API calls below follow the Kibana and Elasticsearch docs
+and were never run.
+
+Files
+  revoked-index-template.json   index template for the indicator index agent-tag-revoked
+  revoked-tag.ndjson            indicator match rule for revoked tag ids (one rule)
+  llm-egress.ndjson             ES|QL rules for model API DNS lookups (two rules, both disabled)
+  verdicts-index.json           lookup index agent-tag-verdicts, for the second LLM egress rule
+
+Versions
+  Kibana and Elasticsearch 9.2 or later for the LOOKUP JOIN rule (agent-tag-llm-egress-verdicts);
+  the other rules need an Elastic Stack that has ES|QL rules and indicator match rules (the minimum
+  version was not looked up; the ES|QL rule schema was read from the v9 API docs).
+  Elastic Defend records DNS events with a process on Windows and macOS; on Linux only from 9.3.
+
+1. Revoked tag ids
+
+  a. Template and index (once):
+       PUT _index_template/agent-tag-revoked        body: revoked-index-template.json
+     The template has dynamic false, so a field it does not list is stored but not searchable.
+  b. Fill the index (after every `agent-tag pull`, on a machine that has the lists):
+       agent-tag list --revoked --format elastic \
+         | curl -s -XPOST "$ES/_bulk" -H 'Content-Type: application/x-ndjson' --data-binary @-
+     Each id is the document _id, so running it again overwrites instead of duplicating. The
+     output ends in a newline, which _bulk requires. Check the response for "errors": false.
+     Revocation lists only grow, so no id needs removing; to start clean, delete the index and
+     run the template and the bulk request again. With no revoked id the command prints nothing.
+  c. Import the rule: Kibana > Security > Rules > Detection rules > Import rules, file
+     revoked-tag.ndjson; or
+       curl -X POST "$KIBANA/api/detection_engine/rules/_import?overwrite=true" \
+         -u USER:PASSWORD -H 'kbn-xsrf: true' --form "file=@revoked-tag.ndjson"
+     The rule is imported disabled. Enable it after the index holds documents, and set the
+     `index` list to the process indices you collect (EXTEND HERE in the rule's note).
+
+  What the documents hold (ECS threat indicator, so the rule can use threat_indicator_path):
+    @timestamp, threat.indicator.first_seen   the revocation time, RFC 3339 UTC
+    event.kind enrichment, event.category threat, event.type indicator, event.dataset agent_tag.revoked
+    threat.indicator.type process, .name the tag id, .provider agent-tag, .description the reason (when set)
+    agent_tag.tag_id    the tag id                      (rule entry 1: process.args equals it)
+    agent_tag.tag_arg   "--tag=" and the tag id         (rule entry 2: process.args equals it)
+    agent_tag.kid       the key that issued the tag
+    agent_tag.revoked_at, agent_tag.reason
+
+  The gap: process.args equality needs the id as a whole argument. `--tag <id>` is two arguments
+  and entry 1 matches the second. `--tag=<id>` is one argument and entry 2 matches it. That covers
+  both ways the command line takes the flag (it is why the indicator carries tag_arg). It does not
+  cover a tag given as a token or a file path, or an id inside a longer argument such as a quoted
+  shell string. The Falcon regex (agent-tag list --revoked --format falcon) matches the id anywhere in
+  a command line; an EQL rule `process.command_line regex~ "<that regex>"` would do the same in
+  Elastic, but it needs the regex pasted into the rule and re-pasted after each pull, so it is not
+  shipped.
+
+2. LLM egress (hunting rule, disabled)
+
+  Import llm-egress.ndjson the same way. Enable agent-tag-llm-egress when you want the lead list.
+  It reads logs-endpoint.events.network-* (Elastic Defend). It is one alert per host, user and
+  process, with the model API names it asked for.
+
+3. LLM egress with reconcile verdicts (optional, Elastic Stack 9.2 or later)
+
+  a. Create the lookup index (once):  PUT agent-tag-verdicts   body: verdicts-index.json
+  b. Load the rows of `agent-tag reconcile --format csv` (lookup.csv) as documents with the fields
+     host.name (the device column), process.pid (pid), verdict_start (start), verdict, verdict_reason
+     (reason), tag_id, owner, agent, purpose, mine. v9 connectors will do this; until then convert the
+     CSV yourself and send it through _bulk. Replace the index (or delete by query) between runs: the
+     rows describe one reconcile window.
+  c. Enable agent-tag-llm-egress-verdicts and disable agent-tag-llm-egress (they raise the same
+     alert twice otherwise).
+  LOOKUP JOIN needs index.mode lookup (a single-shard index) and a join field present in both
+  sides. See the rule's note for the join key limits (host name spelling, pid reuse).
+
+Sources (read 2026-12-04)
+  - Kibana API docs v9, create and import rules (elastic.co/docs/api/doc/kibana/v9): rule fields
+    for threat_match (threat_index, threat_query, threat_mapping, threat_indicator_path) and esql;
+    POST /api/detection_engine/rules/_import with a multipart "file", overwrite as a query parameter.
+  - Elasticsearch ES|QL reference, LOOKUP JOIN (elastic.co/docs/reference/query-languages/esql/esql-lookup-join):
+    lookup index mode, "single field generally available since 9.1, list of fields since 9.2".
+  - detection.fyi copy of Elastic's prebuilt rule "Uncommon DNS Request via Bun or Node.js"
+    (2026-09-19): event.category network, event.action lookup_requested, dns.question.name,
+    process.name, min_stack_version 9.3.0 with the comment "DNS for Linux support was introduced in 9.3.0".
+  - kibana issue 248194 and artemes.ai (2026-08-03): non-aggregating ES|QL rules need METADATA _id
+    before 9.4; the rules here aggregate with STATS, so they do not.

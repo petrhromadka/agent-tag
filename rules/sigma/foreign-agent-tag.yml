@@ -9,6 +9,9 @@ description: |
     `agent-tag keygen`. Per key you own, list both `'agt_<key id>_'` (v1) and `'agt2_<key id>'`
     (v2; the short key id is the first 12 hex characters of the fingerprint, so it is a prefix
     of the v2 tag id). Until you do, every launch is reported.
+    The rule has no product on purpose: the logic is the same on every OS and it lists both image
+    forms (`/agent-tag` for Linux and macOS, `\agent-tag.exe` for Windows), so your key ids live in
+    one place, not three.
     A tag id is not signed and EDR cannot verify signatures: any process can put any tag id,
     yours included, on its command line, so a launch filtered out as yours is not proven yours.
     Not tested against a live EDR or SIEM.

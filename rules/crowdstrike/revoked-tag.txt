@@ -1,0 +1,49 @@
+// agent-tag: process launch whose command line carries a REVOKED tag id (hunting query)
+// CrowdStrike Falcon over ProcessRollup2: Option 1 is LogScale / Next-Gen SIEM / Advanced event
+// search (CQL), Option 2 is legacy Event Search (Splunk-style).
+//
+// STATUS: NOT tested against a live Falcon tenant; syntax read from the LogScale function
+// reference (match(), regex()) and not run. Field names follow rules/crowdstrike/reconcile-export.txt.
+//
+// What it finds: process records whose command line holds a tag id that an owner revoked. agent-tag
+// itself refuses a revoked tag on a machine that has the current revocation list, so a hit means
+// one of: the machine lacks the list (not pulled, stale), a launcher that is not agent-tag (a fake
+// or a copy), or an admin command that merely names the id (`agent-tag verify <id>`,
+// `agent-tag revoke <id>`, a grep). Read the CommandLine and the FileName before you act.
+// For prevention on the endpoint use the Custom IOA rule in revoked-tag-ioa.txt.
+//
+// What it cannot find: a tag passed as a token or a file path (the id is then not on the command
+// line); an id that no list you hold names. A tag id is not signed: the id on a command line is a
+// claim, and a hit shows that a revoked id was claimed, nothing more.
+//
+// Where the list comes from: `agent-tag list --revoked --format csv` on a machine that pulls your
+// registries (header tag_id,kid,revoked_at,reason). Re-run and re-upload it after each pull.
+
+// ---- Option 1: LogScale / Next-Gen SIEM, with the revoked ids as a lookup file ---------------
+// REPLACE: upload the CSV from `agent-tag list --revoked --format csv` as a lookup file named
+// agent-tag-revoked.csv (Next-Gen SIEM > Lookup files). Until then the query finds nothing.
+#event_simpleName=ProcessRollup2
+| CommandLine=/agt2?_[0-9a-f]{12,32}_[0-9a-f]{12,16}/
+| regex("(?<TagId>agt2?_[0-9a-f]{12,32}_[0-9a-f]{12,16})", field=CommandLine)
+| match(file="agent-tag-revoked.csv", field=TagId, column=tag_id, include=[kid, revoked_at, reason], strict=true)
+| table([@timestamp, ComputerName, aid, UserName, FileName, ParentBaseFileName, TagId, revoked_at, reason, CommandLine], limit=1000)
+
+// ---- Option 1b: LogScale without a lookup file, with the regex pasted in ----------------------
+// REPLACE: the line(s) of `agent-tag list --revoked --format falcon`. With several lines, run
+// one OR of them. The regex starts and ends in .* because the same line serves the Custom IOA
+// rule; LogScale regexes are not anchored, so the .* is harmless here.
+//
+// #event_simpleName=ProcessRollup2
+// | CommandLine=/.*(agt2_0123456789abcdef0123456789abcdef_(0123456789abcdef|fedcba9876543210)).*/
+// | table([@timestamp, ComputerName, aid, UserName, FileName, ParentBaseFileName, CommandLine], limit=1000)
+
+// ---- Option 2: legacy Event Search ------------------------------------------------------------
+// REPLACE: the quoted ids in the IN list (one per line of `agent-tag list --revoked --cdb`, without
+// ":revoked"). The placeholder matches nothing.
+//
+// event_simpleName=ProcessRollup2 CommandLine="*agt*_*"
+// | rex field=CommandLine "(?<TagId>agt2?_[0-9a-f]{12,32}_[0-9a-f]{12,16})"
+// | where isnotnull(TagId)
+// | search TagId IN ("agt2_00000000000000000000000000000000_0000000000000000")
+// | table _time, ComputerName, aid, UserName, FileName, ParentBaseFileName, TagId, CommandLine
+// | sort - _time

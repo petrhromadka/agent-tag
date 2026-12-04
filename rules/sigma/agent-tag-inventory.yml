@@ -6,6 +6,9 @@ description: |
     `agt_<12 hex key id>_<12 hex random>` or v2 `agt2_<32 hex key fingerprint>_<16 hex random>`)
     is in the command line. Aggregate on the tag id in your SIEM to get "which tagged agents ran
     where, and when". This rule is informational and meant to feed a dashboard, not to alert.
+    The rule has no product on purpose: the logic is the same on every OS and it lists both image
+    forms (`/agent-tag` for Linux and macOS, `\agent-tag.exe` for Windows), so there is one rule
+    to keep up to date, not three.
     Launches that pass the tag as a file path or token do not show the id on the command line;
     use the companion marker rule (agent-tag-marker.yml) for those. The owner key id in a tag id
     is a claim: EDR cannot verify signatures.

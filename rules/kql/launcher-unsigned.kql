@@ -1,0 +1,49 @@
+// agent-tag: agent-tag launcher without a valid code signature (for your own signed builds only)
+// Microsoft Defender XDR custom detection rule, Continuous (NRT) frequency.
+//
+// STATUS: written against the documented advanced hunting schema, NOT tested against a live
+// tenant; validated in the Kusto emulator (CI, scripts/validate-kql.sh) against synthetic fixtures.
+// Whether Defender accepts this text for Continuous (NRT) is not tested either: the portal's
+// "Migrate now" list is the check.
+//
+// ONLY FOR ORGANIZATIONS THAT SIGN THEIR OWN agent-tag BUILDS. The agent-tag project's own releases
+// are NOT code-signed (a project decision), so with them this rule reports every launch. Do not
+// enable it unless you build agent-tag yourself and sign it with your own certificate.
+//
+// HOW TO PASTE: the query is everything below the line "// QUERY STARTS HERE". Paste only that.
+// A Continuous (NRT) rule may not contain any comment, join, union or externaldata and reads one
+// table, so there is no "let" and no comment after the marker.
+//
+// Cadence: NRT: one table (DeviceProcessEvents), no join. Run it as a scheduled rule every hour if
+// your tenant does not offer NRT for it.
+//
+// What it does: DeviceProcessEvents describes the signature of the INITIATING process, not of the
+// created one (InitiatingProcessSignatureStatus, InitiatingProcessSignerType). So the rule reports
+// the processes that an agent-tag image started (the agent a launcher runs, or a child of the
+// launcher) when the signature status of that agent-tag image is known and is not "Valid".
+// An event whose status is empty is not reported: empty means Defender did not record a status,
+// never "unsigned".
+// Microsoft does not document the possible values (checked 2026-12-04). This repository's
+// fixtures use "Valid" and "Unsigned" and there may be other words for a broken or untrusted
+// signature; confirm the values in your tenant. The rule therefore reports every non-empty
+// value except "Valid", so a value that is new to you errs on the side of an alert.
+// InitiatingProcessSignerType (for example "Unknown", or a vendor class) is returned as context
+// and not tested: its values are not documented either.
+//
+// REPLACE: nothing, unless your build is not named agent-tag / agent-tag.exe: edit the name list.
+//
+// What it cannot do:
+// - It cannot check WHO signed. A launcher signed by an attacker's valid certificate has the status
+//   "Valid". Checking the publisher needs DeviceFileCertificateInfo (Signer), which is another table
+//   and a join, so it cannot be NRT; use reconcile --launcher-signer for that.
+// - It cannot see the signature of the launcher's own creation: the launcher is not the
+//   initiating process of that event. launcher-hash-not-published.kql covers the launcher image
+//   by hash.
+// - A launcher that starts nothing (it exits at once) produces no row.
+//
+// QUERY STARTS HERE
+DeviceProcessEvents
+| where ActionType == "ProcessCreated"
+| where InitiatingProcessFileName in~ ("agent-tag", "agent-tag.exe")
+| where isnotempty(InitiatingProcessSignatureStatus) and InitiatingProcessSignatureStatus !~ "Valid"
+| project Timestamp, DeviceId, DeviceName, ReportId, AccountName, FileName, ProcessId, ProcessCommandLine, InitiatingProcessFileName, InitiatingProcessId, InitiatingProcessFolderPath, InitiatingProcessSHA1, InitiatingProcessSignatureStatus, InitiatingProcessSignerType

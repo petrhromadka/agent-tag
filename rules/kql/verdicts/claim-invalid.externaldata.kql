@@ -1,0 +1,54 @@
+// agent-tag: agent launch whose tag claim failed verification (reads the reconciler's verdicts)
+// Microsoft Defender XDR custom detection rule (scheduled, every hour), HIGH severity. It exists
+// in two variants, the files claim-invalid.externaldata.kql (reads the verdict lookup from a CSV
+// URL with externaldata) and claim-invalid.watchlist.kql (reads a Microsoft Sentinel
+// watchlist). Only the block between "VERDICT SOURCE BEGIN" and "VERDICT SOURCE END" differs.
+//
+// STATUS: written against the documented advanced hunting schema, NOT tested against a live
+// tenant; validated in the Kusto emulator (CI, scripts/validate-kql.sh) against synthetic fixtures.
+//
+// Cadence: scheduled, never Continuous (NRT): it joins two tables and reads externaldata.
+//
+// What it does: takes every row of lookup.csv (the file 'agent-tag reconcile --format csv'
+// writes, docs/reconcile.md) whose verdict is claim-invalid and joins it back to the process
+// creation in DeviceProcessEvents for context: account, image, hash, command line, initiating
+// process. The process is the launcher, the agent or one of its descendants (every process of a
+// launch has a row). Reason is the check that failed:
+//   launcher-not-genuine   the launcher is not a published build (a forged launcher)
+//   unknown-tag            the tag id is in no trusted registry
+//   bad-signature          the tag signature does not verify (a made-up tag)
+//   expired, not-yet-valid the tag is outside its validity window
+//   revoked                the tag was revoked (a stolen or retired tag)
+//   binding-mismatch:host|user|exe|launch   a real tag used where it is not bound to run (a stolen tag)
+// Each of these means somebody put a tag on a command line that does not hold, or used a real
+// tag where it must not run: the strongest signal agent-tag produces.
+//
+// What it cannot do: it reports what reconcile found in the telemetry it was given; a launch
+// that was never exported is not in the lookup. It needs the process creation event in
+// Defender (retention: 30 days, or 90): a lookup row without one is dropped by the inner join.
+// A custom detection raises at most 150 alerts per run; one row is one process, so a single
+// forged launch gives two or three rows.
+//
+// REPLACE: lookback, and the lookup URL below.
+let lookback = 7d;
+// VERDICT SOURCE BEGIN
+// REPLACE: the URL of lookup.csv. The first line of the file is its header.
+let Verdicts = externaldata(device: string, pid: long, start: datetime, verdict: string, reason: string,
+        tag_id: string, owner: string, agent: string, purpose: string, mine: bool)
+    [@"https://REPLACE-ME.example.com/agent-tag/lookup.csv"]
+    with (format="csv", ignoreFirstRecord=true);
+// VERDICT SOURCE END
+let Processes = DeviceProcessEvents
+    | where Timestamp > ago(lookback)
+    | where ActionType == "ProcessCreated"
+    | extend DeviceKey = tolower(DeviceName);
+Verdicts
+| where verdict == "claim-invalid"
+| project DeviceKey = tolower(device), ProcessId = pid, ProcessCreationTime = start,
+    Reason = reason, TagId = tag_id, Owner = owner, ClaimedAgent = agent
+| join kind=inner Processes on DeviceKey, ProcessId, ProcessCreationTime
+| project Timestamp, DeviceId, DeviceName, ReportId, Reason, TagId, Owner, ClaimedAgent,
+    AccountDomain, AccountName, FileName, FolderPath, SHA1, SHA256, ProcessId, ProcessCreationTime,
+    ProcessCommandLine, InitiatingProcessFileName, InitiatingProcessId, InitiatingProcessCommandLine,
+    InitiatingProcessParentFileName
+| order by Timestamp asc, DeviceName asc, ProcessId asc, ReportId asc

@@ -46,7 +46,11 @@ func TestRulesListEveryAgent(t *testing.T) {
 
 	kql := read(t, "kql/untagged-agent.kql")
 	export := read(t, "kql/reconcile-export.kql")
-	sigma := read(t, "sigma/untagged-ai-agent.yml")
+	sigmaWindows := read(t, "sigma/untagged-ai-agent-windows.yml")
+	sigmaUnix := map[string]string{
+		"sigma/untagged-ai-agent-linux.yml": read(t, "sigma/untagged-ai-agent-linux.yml"),
+		"sigma/untagged-ai-agent-macos.yml": read(t, "sigma/untagged-ai-agent-macos.yml"),
+	}
 	falcon := read(t, "crowdstrike/untagged-agent.txt")
 	var pack struct {
 		Queries map[string]struct {
@@ -68,19 +72,25 @@ func TestRulesListEveryAgent(t *testing.T) {
 			check("kql/untagged-agent.kql", kql, `"`+name+`"`, a.Name)
 			check("kql/reconcile-export.kql", export, `"`+name+`"`, a.Name)
 			check("crowdstrike/untagged-agent.txt", falcon, `"`+name+`"`, a.Name)
-			sep := "/"
-			base := name
+			// Names ending in .exe belong in the Windows rule, the others in
+			// the Linux and macOS rules.
 			if strings.HasSuffix(name, ".exe") {
-				sep = `\`
+				check("sigma/untagged-ai-agent-windows.yml", sigmaWindows, `'\`+name+"'", a.Name)
+			} else {
+				for file, text := range sigmaUnix {
+					check(file, text, "'/"+name+"'", a.Name)
+				}
 			}
-			check("sigma/untagged-ai-agent.yml", sigma, "'"+sep+base+"'", a.Name)
 			check("osquery/agent-tag.conf agent_tag_agents", osq, "'"+name+"'", a.Name)
 		}
 		for _, m := range a.CmdlineMarkers {
 			check("kql/untagged-agent.kql", kql, `"`+m+`"`, a.Name)
 			check("kql/reconcile-export.kql", export, `"`+m+`"`, a.Name)
 			check("crowdstrike/untagged-agent.txt", falcon, "*"+m+"*", a.Name)
-			check("sigma/untagged-ai-agent.yml", sigma, "'"+m+"'", a.Name)
+			check("sigma/untagged-ai-agent-windows.yml", sigmaWindows, "'"+m+"'", a.Name)
+			for file, text := range sigmaUnix {
+				check(file, text, "'"+m+"'", a.Name)
+			}
 			// In the osquery LIKE patterns _ stands for / and \.
 			check("osquery/agent-tag.conf agent_tag_agents", osq, "'%"+strings.ReplaceAll(m, "/", "_")+"%'", a.Name)
 		}

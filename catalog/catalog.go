@@ -182,6 +182,18 @@ func Parse(data []byte) (*Catalog, error) {
 			return nil, fmt.Errorf("llm_api_domains: %s needs a provider and a source", d.Host)
 		}
 	}
+	// Rules compare these names ignoring case, so "code" and "Code" would be
+	// the same entry twice.
+	names := map[string]string{}
+	for list, values := range map[string][]string{"browsers": c.Browsers, "editors": c.Editors} {
+		for _, n := range values {
+			key := strings.ToLower(n)
+			if other, dup := names[key]; dup {
+				return nil, fmt.Errorf("%s: %q is listed twice, ignoring case (also in %s)", list, n, other)
+			}
+			names[key] = list
+		}
+	}
 	return &c, nil
 }
 

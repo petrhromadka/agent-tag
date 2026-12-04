@@ -1,0 +1,148 @@
+<Sysmon schemaversion="4.90">
+  <!--
+    agent-tag: a minimal Sysmon configuration for the Sigma rules in rules/sigma.
+
+    WHAT IT DOES
+      Event 1   process creation with SHA1 and SHA256 hashes, for agent-tag, the agents of
+                catalog/agents.json and every command line that looks like a launch claim
+                (the word run and a tag flag) or carries a tag id. Needed by the rules
+                untagged-ai-agent-windows, agent-tag-launcher-hash-not-published,
+                agent-tag-revoked-tag-id, agent-tag-inventory and foreign-agent-tag.
+      Event 11  file creation in an agent-tag\active directory (the marker files):
+                agent-tag-marker.
+      Event 26  file deletion in that directory (the "agent stopped" signal). Event 26 logs the
+                delete without archiving the file; Event 23 would copy every deleted marker to
+                C:\Sysmon. No rule reads Event 26 yet; it is there for your dashboards.
+      Event 22  DNS queries for the model API hosts of the catalog: llm-egress-unknown-process.
+
+    HOW TO USE IT
+      This file is meant to be MERGED into your own configuration (for example SwiftOnSecurity
+      sysmon-config or olafhartong sysmon-modular), not to replace it. Sysmon allows several
+      rule groups per event type: copy the RuleGroup blocks below next to yours and keep the
+      HashAlgorithms line (SHA256 is required by the launcher hash rule). Install it alone with
+          Sysmon64.exe -accepteula -i agent-tag-sysmon.xml
+      or update a running Sysmon with
+          Sysmon64.exe -c agent-tag-sysmon.xml
+      Used alone, this file logs only the events above (plus the Sysmon service events, which
+      cannot be filtered).
+
+    TRADE-OFF
+      The filters INCLUDE only what the rules need, to keep the volume small. The price is that
+      this file must follow the catalog: add a new agent's process name, command line marker and
+      shim to the ProcessCreate group, and a new model API host to the DnsQuery group (go test
+      ./rules checks that the file lists every catalog process name, marker, shim and host).
+      Logging every process creation instead (a ProcessCreate onmatch="exclude" group with no
+      rules) needs no upkeep and also shows the parent of every agent, but on a busy
+      workstation it is thousands of events per hour; use it if your config already does.
+      Sysmon has no regular expressions, so the claim filter is deliberately broader than the
+      Sigma rule (the rule decides).
+
+    HONEST STATUS
+      Not tested on a live fleet. CI installs it on a Windows runner and records the events of
+      the four scenarios of the end-to-end tests (e2e/sysmon_test.go); that proves that the
+      config loads and that the events carry the fields the rules read, not that it is right
+      for your environment.
+      schemaversion 4.90 is the schema of Sysmon 15.0 and later and older than the newest; a
+      newer Sysmon accepts older schema versions. Print the one your binary supports with
+          Sysmon64.exe -s
+      If the install fails, lower the number.
+  -->
+  <HashAlgorithms>SHA1,SHA256</HashAlgorithms>
+  <EventFiltering>
+
+    <RuleGroup name="agent-tag process creation" groupRelation="or">
+      <ProcessCreate onmatch="include">
+        <!-- the launcher, genuine or not -->
+        <Image name="agent-tag launcher" condition="end with">\agent-tag.exe</Image>
+        <!-- the shape of a launch claim: run, then a tag flag with one or two dashes (Sysmon cannot do regex) -->
+        <CommandLine name="agent-tag launch claim" condition="contains all">run;-tag</CommandLine>
+        <!-- a tag id (v1 agt_..., v2 agt2_...) on any command line, for the revoked id rule -->
+        <CommandLine name="agent-tag tag id" condition="contains">agt_</CommandLine>
+        <CommandLine name="agent-tag tag id" condition="contains">agt2_</CommandLine>
+        <!-- catalog agents: process names ending in .exe -->
+        <Image name="AI agent" condition="end with">\claude.exe</Image>
+        <Image name="AI agent" condition="end with">\codex.exe</Image>
+        <Image name="AI agent" condition="end with">\gemini.exe</Image>
+        <Image name="AI agent" condition="end with">\copilot.exe</Image>
+        <Image name="AI agent" condition="end with">\agy.exe</Image>
+        <Image name="AI agent" condition="end with">\opencode.exe</Image>
+        <Image name="AI agent" condition="end with">\opencode2.exe</Image>
+        <Image name="AI agent" condition="end with">\cursor-agent.exe</Image>
+        <!-- catalog agents under an interpreter: command line markers, with / and \ -->
+        <CommandLine name="AI agent package" condition="contains">@anthropic-ai/claude-code</CommandLine>
+        <CommandLine name="AI agent package" condition="contains">@anthropic-ai\claude-code</CommandLine>
+        <CommandLine name="AI agent package" condition="contains">@openai/codex</CommandLine>
+        <CommandLine name="AI agent package" condition="contains">@openai\codex</CommandLine>
+        <CommandLine name="AI agent package" condition="contains">@google/gemini-cli</CommandLine>
+        <CommandLine name="AI agent package" condition="contains">@google\gemini-cli</CommandLine>
+        <CommandLine name="AI agent package" condition="contains">@github/copilot</CommandLine>
+        <CommandLine name="AI agent package" condition="contains">@github\copilot</CommandLine>
+        <CommandLine name="AI agent package" condition="contains">opencode-ai</CommandLine>
+        <CommandLine name="AI agent package" condition="contains">@opencode/cli</CommandLine>
+        <CommandLine name="AI agent package" condition="contains">@opencode\cli</CommandLine>
+        <CommandLine name="AI agent package" condition="contains">cursor-agent</CommandLine>
+        <!-- catalog agents behind a shim script (claude.cmd runs node) -->
+        <CommandLine name="AI agent shim" condition="contains">claude.cmd</CommandLine>
+        <CommandLine name="AI agent shim" condition="contains">claude.ps1</CommandLine>
+        <CommandLine name="AI agent shim" condition="contains">codex.cmd</CommandLine>
+        <CommandLine name="AI agent shim" condition="contains">codex.ps1</CommandLine>
+        <CommandLine name="AI agent shim" condition="contains">gemini.cmd</CommandLine>
+        <CommandLine name="AI agent shim" condition="contains">gemini.ps1</CommandLine>
+        <CommandLine name="AI agent shim" condition="contains">copilot.cmd</CommandLine>
+        <CommandLine name="AI agent shim" condition="contains">copilot.ps1</CommandLine>
+        <CommandLine name="AI agent shim" condition="contains">opencode.cmd</CommandLine>
+        <CommandLine name="AI agent shim" condition="contains">opencode.ps1</CommandLine>
+        <CommandLine name="AI agent shim" condition="contains">opencode2.cmd</CommandLine>
+        <CommandLine name="AI agent shim" condition="contains">opencode2.ps1</CommandLine>
+      </ProcessCreate>
+    </RuleGroup>
+
+    <RuleGroup name="agent-tag marker files" groupRelation="or">
+      <!-- Event 11: <tag id>.<launcher pid>.json appears in an agent-tag\active directory -->
+      <FileCreate onmatch="include">
+        <TargetFilename name="agent-tag marker" condition="contains">\agent-tag\active\</TargetFilename>
+      </FileCreate>
+      <!-- Event 26: the marker disappears when the agent stops (the file is not archived) -->
+      <FileDeleteDetected onmatch="include">
+        <TargetFilename name="agent-tag marker" condition="contains">\agent-tag\active\</TargetFilename>
+      </FileDeleteDetected>
+    </RuleGroup>
+
+    <RuleGroup name="agent-tag LLM egress" groupRelation="or">
+      <!-- Event 22: the model API hosts of the catalog (LLMDomains). A host with a * is a
+           prefix, a suffix or both; this filter only has to be wide enough, the Sigma rule
+           matches exactly. Hosts without a *: "is". Hosts *X: "end with" X. Hosts P*S: "begin
+           with" P. -->
+      <DnsQuery onmatch="include">
+        <QueryName condition="is">aicode.googleapis.com</QueryName>
+        <QueryName condition="is">aiplatform.googleapis.com</QueryName>
+        <QueryName condition="is">api.anthropic.com</QueryName>
+        <QueryName condition="is">api.cohere.com</QueryName>
+        <QueryName condition="is">api.deepseek.com</QueryName>
+        <QueryName condition="is">api.fireworks.ai</QueryName>
+        <QueryName condition="is">api.githubcopilot.com</QueryName>
+        <QueryName condition="is">api.groq.com</QueryName>
+        <QueryName condition="is">api.mistral.ai</QueryName>
+        <QueryName condition="is">api.openai.com</QueryName>
+        <QueryName condition="is">api.perplexity.ai</QueryName>
+        <QueryName condition="is">api.together.ai</QueryName>
+        <QueryName condition="is">api.together.xyz</QueryName>
+        <QueryName condition="is">api.x.ai</QueryName>
+        <QueryName condition="is">api2.cursor.sh</QueryName>
+        <QueryName condition="is">api5.cursor.sh</QueryName>
+        <QueryName condition="is">chatgpt.com</QueryName>
+        <QueryName condition="is">cloudcode-pa.googleapis.com</QueryName>
+        <QueryName condition="is">daily-cloudcode-pa.googleapis.com</QueryName>
+        <QueryName condition="is">generativelanguage.googleapis.com</QueryName>
+        <QueryName condition="is">openrouter.ai</QueryName>
+        <QueryName condition="end with">-aiplatform.googleapis.com</QueryName>
+        <QueryName condition="end with">.openai.azure.com</QueryName>
+        <QueryName condition="end with">.services.ai.azure.com</QueryName>
+        <QueryName condition="begin with">bedrock-mantle.</QueryName>
+        <QueryName condition="begin with">bedrock-runtime-fips.</QueryName>
+        <QueryName condition="begin with">bedrock-runtime.</QueryName>
+      </DnsQuery>
+    </RuleGroup>
+
+  </EventFiltering>
+</Sysmon>

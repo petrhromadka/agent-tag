@@ -1,0 +1,73 @@
+title: AI Agent Process Started Without agent-tag Launcher (Linux)
+id: 6350e089-f8e5-4cc0-866c-8fdf69826010
+status: experimental
+description: |
+    A known AI coding agent (Claude Code, Codex CLI, Gemini CLI, Copilot CLI, Antigravity CLI,
+    OpenCode, Cursor CLI agent) started on Linux without `agent-tag run` as its direct parent.
+    Such an agent is either untagged or someone else's. This is the Linux rule of three: the
+    Windows and macOS rules (untagged-ai-agent-windows.yml, untagged-ai-agent-macos.yml) differ
+    only in the image name forms (and Windows has shim scripts).
+    Sigma process_creation only sees the direct parent, and an EDR sees only what the parent
+    claims: a program called agent-tag that is not the real launcher passes this rule. Pair it
+    with `agent-tag reconcile` or `agent-tag scan`, which verify the launch.
+    If an agent starts through a wrapper script, the direct parent is the wrapper, not agent-tag:
+    filter your wrapper parents here or use the Defender KQL rule's grandparent check.
+    Not tested against a live EDR or SIEM. Only the Windows rule runs against recorded events in
+    CI; this one is checked against the agent catalog and converted by sigma-cli.
+references:
+    - https://github.com/petrhromadka/agent-tag
+author: agent-tag contributors
+date: 2026-12-04
+logsource:
+    category: process_creation
+    product: linux
+detection:
+    # EXTEND HERE: one entry per agent process name without .exe (keep in sync with catalog/agents.json)
+    selection_agent:
+        Image|endswith:
+            - '/claude'
+            - '/codex'
+            - '/gemini'
+            - '/copilot'
+            - '/agy'
+            - '/opencode'
+            - '/opencode2'
+            - '/cursor-agent'
+    # EXTEND HERE: package names of agents that run under an interpreter
+    selection_interpreter:
+        Image|endswith:
+            - '/node'
+            - '/bun'
+        CommandLine|contains:
+            - '@anthropic-ai/claude-code'
+            - '@openai/codex'
+            - '@google/gemini-cli'
+            - '@github/copilot'
+            - 'opencode-ai'
+            - '@opencode/cli'
+            - 'cursor-agent'
+    filter_agent_tag_launcher:
+        ParentImage|endswith: '/agent-tag'
+        ParentCommandLine|contains: ' run '
+    # EXTEND HERE: one entry per agent process name without .exe (an agent's own subprocesses)
+    filter_agent_subprocess:
+        ParentImage|endswith:
+            - '/claude'
+            - '/codex'
+            - '/gemini'
+            - '/copilot'
+            - '/agy'
+            - '/opencode'
+            - '/opencode2'
+            - '/cursor-agent'
+    condition: (selection_agent or selection_interpreter) and not 1 of filter_*
+fields:
+    - Image
+    - CommandLine
+    - ParentImage
+    - ParentCommandLine
+    - User
+falsepositives:
+    - Agents started by a person without agent-tag, which is exactly what this rule is for
+    - Agents started through a wrapper script or an IDE extension; see the description
+level: medium

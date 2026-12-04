@@ -66,6 +66,86 @@ jobs:
       - name: validate the Wazuh rules in a wazuh-manager container
         run: scripts/validate-wazuh.sh
 
+  kql:
+    name: KQL rules (Kusto emulator)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      # Starts the Azure Data Explorer emulator (image pinned by digest in the script), loads the
+      # synthetic Defender tables of rules/kql/testdata and checks that every KQL file returns
+      # exactly its expected rows.
+      - name: run every KQL rule in the Kusto emulator
+        run: scripts/validate-kql.sh
+
+  sigma:
+    name: Sigma rules (sigma check, pySigma conversions)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # setup-uv v10.4.2 (2026-12-03); the script pins sigma-cli, pySigma and every backend.
+      - uses: astral-sh/setup-uv@v10.4.2
+      - name: sigma check, then convert every rule to Kusto, Splunk and ES|QL
+        run: scripts/validate-sigma.sh "$RUNNER_TEMP/sigma-conversions"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: sigma-conversions
+          path: ${{ runner.temp }}/sigma-conversions
+
+  sysmon:
+    name: Sigma rules on Sysmon events (Windows, Chainsaw)
+    runs-on: windows-latest
+    env:
+      AGENT_TAG_SYSMON: "1"
+      AGENT_TAG_REQUIRE_SYSMON: "1"
+      AGENT_TAG_SYSMON_ARTIFACTS: ${{ github.workspace }}\sysmon-artifacts
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      # The Sysinternals URL always serves the latest Sysmon, so a fixed hash would break with
+      # every release: the Microsoft Authenticode signature is checked instead.
+      - name: install Sysmon with rules/sysmon/agent-tag-sysmon.xml
+        shell: pwsh
+        run: |
+          $d = Join-Path $env:RUNNER_TEMP 'sysmon'
+          New-Item -ItemType Directory $d | Out-Null
+          Invoke-WebRequest https://download.sysinternals.com/files/Sysmon.zip -OutFile "$d\Sysmon.zip"
+          Expand-Archive "$d\Sysmon.zip" $d
+          $sig = Get-AuthenticodeSignature "$d\Sysmon64.exe"
+          if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') {
+            throw "Sysmon64.exe signature: $($sig.Status) $($sig.SignerCertificate.Subject)"
+          }
+          (Get-Item "$d\Sysmon64.exe").VersionInfo | Format-List FileVersion, ProductVersion
+          & "$d\Sysmon64.exe" -accepteula -i rules\sysmon\agent-tag-sysmon.xml
+          if ($LASTEXITCODE -ne 0) { throw "Sysmon install failed: $LASTEXITCODE" }
+          Get-Service Sysmon64 | Format-List Name, Status
+      # Chainsaw v2.18.1 (2026-11-29); the SHA-256 is the digest GitHub publishes for the asset.
+      - name: install Chainsaw
+        shell: pwsh
+        run: |
+          $d = Join-Path $env:RUNNER_TEMP 'chainsaw'
+          New-Item -ItemType Directory $d | Out-Null
+          $zip = "$d\chainsaw.zip"
+          Invoke-WebRequest https://github.com/WithSecureLabs/chainsaw/releases/download/v2.18.1/chainsaw_x86_64-pc-windows-msvc.zip -OutFile $zip
+          $want = 'edc23cd06374f3fde5d85e7ac19de7db6514f83a8c2cce2d302e7ae17763853c'
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash.ToLower() -ne $want) { throw 'chainsaw checksum mismatch' }
+          Expand-Archive $zip $d
+          "AGENT_TAG_CHAINSAW=$d\chainsaw\chainsaw.exe" >> $env:GITHUB_ENV
+          "AGENT_TAG_CHAINSAW_MAPPING=$d\chainsaw\mappings\sigma-event-logs-all.yml" >> $env:GITHUB_ENV
+      - name: run the scenarios under Sysmon and hunt with the Sigma rules
+        run: go test ./e2e -run '^TestSysmonChainsaw$' -v -count=1
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: sysmon-evtx
+          path: sysmon-artifacts
+          if-no-files-found: ignore
+
   cross-build:
     name: build (${{ matrix.goos }}/${{ matrix.goarch }})
     runs-on: ubuntu-latest

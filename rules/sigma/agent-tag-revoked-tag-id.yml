@@ -1,0 +1,40 @@
+title: Revoked agent-tag Tag Id on a Command Line
+id: 907d7b27-27b4-488a-97af-3d9f92fa8559
+status: experimental
+description: |
+    A process has the id of a revoked tag on its command line: someone launched an agent with a
+    tag that its owner has revoked. A genuine `agent-tag run` refuses such a tag (exit 125), but
+    the refused attempt still shows on the command line, and a fake launcher or an older build
+    that does not check revocation may run it.
+    REPLACE: list the revoked tag ids in selection_revoked, one per line. `agent-tag list --revoked`
+    prints them (`--cdb` prints the Wazuh list form; `--json` is for scripts). Until you replace
+    the placeholder nothing is reported.
+    The rule has no product on purpose: a tag id looks the same on every OS and it is matched in
+    the command line only.
+    What it cannot do: it does not know which tags are revoked until you give it the list, and a
+    token passed as a file or in the environment (`AGENT_TAG_TOKEN`) does not show its id on the
+    command line. It reports a claim: only `agent-tag reconcile` decides whether a launch was valid
+    at the time it started.
+    Not tested against a live EDR or SIEM. CI runs it against Sysmon events of a Windows runner
+    with Chainsaw (e2e/sysmon_test.go), which is not a live fleet.
+references:
+    - https://github.com/petrhromadka/agent-tag
+author: agent-tag contributors
+date: 2026-12-04
+logsource:
+    category: process_creation
+detection:
+    # REPLACE: one revoked tag id per entry (agt_<12 hex>_<12 hex> or agt2_<32 hex>_<16 hex>)
+    # EXTEND HERE: add an id when its tag is revoked
+    selection_revoked:
+        CommandLine|contains:
+            - 'agt2_00000000000000000000000000000000_0000000000000000'
+    condition: selection_revoked
+fields:
+    - Image
+    - CommandLine
+    - ParentImage
+    - User
+falsepositives:
+    - A person looking up or discussing a revoked tag (a shell command that quotes the id, such as `agent-tag verify <id>`)
+level: high

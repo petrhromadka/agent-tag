@@ -1,0 +1,4 @@
+tag_id,kid,revoked_at,reason
+agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000002,56475aa75463,2026-11-20T00:00:00Z,key compromised
+agt_ffeeddccbbaa_00aa11bb22cc,ffeeddccbbaa,2026-11-25T08:30:00Z,
+agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000fff,56475aa75463,2026-11-21T00:00:00Z,never launched

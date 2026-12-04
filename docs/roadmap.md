@@ -33,8 +33,8 @@ Linux, macOS and Windows.
 | v4 | Registry and revocation distribution (done) | Revocations that never reach other machines; trust spread by copying key files |
 | v5 | Reconciler: verification where EDR cannot do it (done) | EDR showing unverified claims; forged launchers; replayed tags |
 | v6 | Attach mode, IDE wrapper, OpenTelemetry (done) | Agents not started through `run` (IDE extensions, managed agents) |
-| v7 | Local tracker plus osquery and Wazuh content (this change) | People and machines without an EDR |
-| v8 | Detection content v2 and real-telemetry CI | Rules that trust key-id substrings; rules never run on real telemetry; unknown custom agents |
+| v7 | Local tracker plus osquery and Wazuh content (done) | People and machines without an EDR |
+| v8 | Detection content v2 and real-telemetry CI (this change) | Rules that trust key-id substrings; rules never run on real telemetry; unknown custom agents |
 | v9 | Connectors: pull telemetry, push verdicts | Verification that stays offline instead of reaching the EDR |
 | v10 | Gateway with per-launch request signatures (RFC 9421) | Replayable header; no enforcement point; agents the endpoint never sees |
 

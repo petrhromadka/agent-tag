@@ -1,0 +1,49 @@
+{
+  "_meta": {
+    "description": "agent-tag: index template for the agent-tag-revoked indicator index that `agent-tag list --revoked --format elastic` writes and the rule in revoked-tag.ndjson reads. STATUS: NOT tested against a live tenant; JSON validated in go test only. Send this file as the body of PUT _index_template/agent-tag-revoked, before the first bulk request (see install.txt)."
+  },
+  "index_patterns": ["agent-tag-revoked"],
+  "priority": 200,
+  "template": {
+    "settings": {
+      "index.number_of_shards": 1,
+      "index.number_of_replicas": 1
+    },
+    "mappings": {
+      "dynamic": "false",
+      "properties": {
+        "@timestamp": { "type": "date" },
+        "event": {
+          "properties": {
+            "kind": { "type": "keyword" },
+            "category": { "type": "keyword" },
+            "type": { "type": "keyword" },
+            "dataset": { "type": "keyword" }
+          }
+        },
+        "threat": {
+          "properties": {
+            "indicator": {
+              "properties": {
+                "type": { "type": "keyword" },
+                "name": { "type": "keyword" },
+                "provider": { "type": "keyword" },
+                "description": { "type": "keyword", "ignore_above": 1024 },
+                "first_seen": { "type": "date" }
+              }
+            }
+          }
+        },
+        "agent_tag": {
+          "properties": {
+            "tag_id": { "type": "keyword" },
+            "tag_arg": { "type": "keyword" },
+            "kid": { "type": "keyword" },
+            "revoked_at": { "type": "date" },
+            "reason": { "type": "keyword", "ignore_above": 1024 }
+          }
+        }
+      }
+    }
+  }
+}

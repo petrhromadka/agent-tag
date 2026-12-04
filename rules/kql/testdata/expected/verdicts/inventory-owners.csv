@@ -1,0 +1,3 @@
+TagId:string,Owner:string,Agent:string,Purpose:string,Mine:bool,Verdict:string,Processes:long,Launchers:long,FirstSeen:datetime,LastSeen:datetime,Devices:dynamic,Accounts:dynamic
+agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001,Platform team,release-bot,release automation,true,verified,3,1,2026-12-01T10:01:00.035Z,2026-12-01T10:01:01.285Z,"[""build-1.example.com""]","[""builder""]"
+agt2_03396219237f75a64f12aeb7f39723ab_0000000000000003,Data team,etl-bot,nightly ETL fixes,false,other-owner,2,1,2026-12-01T10:10:00.035Z,2026-12-01T10:10:00.285Z,"[""build-1.example.com""]","[""builder""]"

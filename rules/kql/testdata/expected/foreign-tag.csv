@@ -1,0 +1,5 @@
+Timestamp:datetime,DeviceId:string,DeviceName:string,ReportId:long,TagId:string,Source:string,Detail:string,AccountName:string,OwnerKeyId:string,TagFormat:string
+2026-12-01T11:10:00.5Z,7b0c9a2d3f4e5a6b7c8d9e0f1a2b3c4d5e6f7a8b,build-1.example.com,21004,agt_ffeeddccbbaa_00aa11bb22cc,marker-file,C:\Users\builder\AppData\Local\agent-tag\active,builder,ffeeddccbbaa,v1
+2026-12-01T11:10:00.035Z,7b0c9a2d3f4e5a6b7c8d9e0f1a2b3c4d5e6f7a8b,build-1.example.com,19007,agt_ffeeddccbbaa_00aa11bb22cc,launcher-commandline,"""C:\Program Files\agent-tag\agent-tag.exe"" run --tag=agt_ffeeddccbbaa_00aa11bb22cc -- codex",builder,ffeeddccbbaa,v1
+2026-12-01T10:10:00.5Z,7b0c9a2d3f4e5a6b7c8d9e0f1a2b3c4d5e6f7a8b,build-1.example.com,21003,agt2_03396219237f75a64f12aeb7f39723ab_0000000000000003,marker-file,C:\Users\builder\AppData\Local\agent-tag\active,builder,03396219237f,v2
+2026-12-01T10:10:00.035Z,7b0c9a2d3f4e5a6b7c8d9e0f1a2b3c4d5e6f7a8b,build-1.example.com,18540,agt2_03396219237f75a64f12aeb7f39723ab_0000000000000003,launcher-commandline,"""C:\Program Files\agent-tag\agent-tag.exe"" run --tag agt2_03396219237f75a64f12aeb7f39723ab_0000000000000003 -- codex",builder,03396219237f,v2

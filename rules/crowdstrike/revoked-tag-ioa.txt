@@ -1,0 +1,97 @@
+agent-tag: CrowdStrike Falcon Custom IOA rule for revoked tag ids - how to create and update it
+
+STATUS: NOT tested against a live Falcon tenant; JSON validated in go test only. Everything below
+was read from the sources named in the last section and never run. Treat each API call as a draft
+to check against your tenant (the Falcon API swagger and the console) before you rely on it.
+
+What it does
+  A Custom IOA rule of type "Process Creation" whose Command Line field matches a command line that
+  holds any revoked tag id. agent-tag already refuses a revoked tag on a machine that has the
+  current revocation list (exit 125). The rule covers the rest: machines that did not pull the list
+  yet, and launchers that are not agent-tag (a fake launcher, a copied binary).
+What it cannot do
+  - It sees only the command line. A tag passed as a token or a file path has no id there.
+  - A tag id is not signed. A match shows that a revoked id was claimed, nothing more. Only
+    `agent-tag reconcile` and `agent-tag scan` verify.
+  - It also matches harmless commands that name the id: `agent-tag verify <id>`,
+    `agent-tag revoke <id>`, a grep, a ticket script. With Detect these are noise you can read;
+    with Kill Process or Block they would stop an admin's own command. See "Action".
+
+1. The regex: `agent-tag list --revoked --format falcon`
+  Run it on a machine that pulls your registries. It prints one regex per line, for example
+    .*(agt2_0123456789abcdef0123456789abcdef_(0123456789abcdef|fedcba9876543210)).*
+  - Each line starts and ends in .* because a Custom IOA field regex has to match the WHOLE value.
+    That the match is whole (not "contains") is what practitioners' rules show (they write
+    .*Tor\sBrowser.* and .*badguydomain\.com.*, and CrowdStrike's CCFA training answers say the same);
+    CrowdStrike's own regex guidelines are behind the console login and were not read. The .* wrap
+    makes the line correct whether or not Falcon anchors.
+  - Dialect: the line holds only literals, ( ), | and .* . That reads the same in RE2 (Go), PCRE and
+    Lucene, so it does not depend on which one Falcon uses (the dialect is not documented publicly).
+    Lookaheads, backreferences, flags and \d-style classes are left out on purpose.
+  - Ids of one key share a prefix up to the last "_" and are grouped as prefix(a|b|c).
+  - Length: the limit of a Custom IOA field pattern is not published. The default cap is
+    2000 characters per line (about 100 ids of one key). A longer list makes several lines. Create one
+    rule per line (the rule names say "1 of N"). If your tenant takes longer patterns, raise it:
+    `--max-pattern 8000`; if it rejects 2000, lower it (minimum 200). `POST /ioarules/entities/rules/validate/v1`
+    checks field values (and a test string) before you create anything.
+  - An empty list prints nothing on stdout and a note on stderr. Do not update the rule then: an
+    empty alternation would match every command line.
+  - Both `--tag <id>` and `--tag=<id>` match, because the regex looks for the id anywhere.
+
+2. Create it through the API (FalconPy custom_ioa.create_rule_group / create_rule are the same calls)
+  Scope: Custom IOA Rules, read and write. One rule group per platform.
+  a. Rule group:  POST /ioarules/entities/rule-groups/v1
+       body: the "rule_group" object of revoked-tag-ioa.json (name, description, platform, comment).
+       platform is "windows", "linux" or "mac". The answer holds the group id and its version.
+  b. Rule:        POST /ioarules/entities/rules/v1
+       body: the "rule" object of revoked-tag-ioa.json, with
+         rulegroup_id   the group id from step a
+         ruletype_id    Process Creation: "1" Windows, "12" Linux, "5" Mac (from the terraform provider)
+         field_values   the six process fields; put the regex line in the CommandLine include value
+                        (both "value" and the "include" entry of "values"; "exclude" stays empty)
+         disposition_id 10 Monitor, 20 Detect, 30 Kill Process (see Action)
+         pattern_severity  "critical", "high", "medium", "low" or "informational"
+  c. Turn it on: PATCH /ioarules/entities/rules/v1 with {"rulegroup_id", "rulegroup_version",
+       "comment", "rule_updates": [{"instance_id", "rulegroup_version", "enabled": true, ...}]};
+       then enable the rule group and assign it to the prevention policy of the hosts. A new
+       rule group is not active until both are done (check the console: Endpoint security >
+       Configure > Custom IOA rule groups, and the policy's "Custom IOA" setting).
+  Repeat step b for every output line of the regex. The Linux and Mac groups need the same rule
+  with their own ruletype_id.
+
+3. Update it after each `agent-tag pull`
+  Regenerate the lines. For each rule, PATCH /ioarules/entities/rules/v1 (FalconPy update_rules)
+  with the rule's instance_id and the new field_values; the rulegroup_version in the body must be
+  the group's current version (read it with GET /ioarules/entities/rule-groups/v1 before each
+  call and expect a version conflict if two people edit). Add rules for new lines, and set enabled
+  to false on rules whose line vanished. Revocation lists only grow, so the old lines stay valid.
+  With terraform use revoked-tag-ioa.tf: paste the lines into var.revoked_patterns and apply.
+
+4. Action
+  The terraform provider knows three actions, with these API disposition ids:
+    Monitor 10   writes an event, no detection
+    Detect 20    raises a detection, no action on the process      <- the default of the files here
+    Kill Process 30   ends the process after it started
+  The console also offers "Block Execution" for process creation, which stops the process before
+  it runs. Its disposition id is not in the provider; read it from a rule you made in the console
+  (GET /ioarules/entities/rules/v1) instead of guessing it.
+  Start with Detect. Move to Kill Process or Block only after you read the matches: with a
+  match on any command line holding the id, a block also stops `agent-tag verify <id>`. To block
+  only launches, narrow the rule: set ImageFilename to .*[\\/]agent-tag(\.exe)? (this no longer
+  catches a launcher renamed by an attacker, which is why Detect on the broad rule stays too).
+
+5. Hunting instead of prevention
+  rules/crowdstrike/revoked-tag.txt finds the same ids in ProcessRollup2 after the fact, without
+  creating anything in the console.
+
+Sources (read 2026-12-04)
+  - terraform-provider-crowdstrike v1.3.1 (released 2026-11-23): docs/resources/ioa_rule_group.md
+    and internal/ioa_rule_group/ioa_rule_group_resource.go at commit bff2fb693d39 (2026-12-01): rule
+    type ids, disposition ids 10/20/30, severities, field names (CommandLine, ImageFilename,
+    ParentImageFilename, GrandparentImageFilename, ...), field_values of type "excludable" with
+    include and exclude values.
+  - FalconPy 4cf8fb342435 (2026-11-10) src/falconpy/custom_ioa.py: create_rule and update_rules bodies.
+  - The validate endpoint POST /ioarules/entities/rules/validate/v1 appears in a third-party generated
+    client (packagist martinmulder/openapi-crowdstrike-falcon-php, 2025-09-06); CrowdStrike's swagger
+    is behind a login that was not read.
+  - Practitioner write-ups on the regex form: stickyricebytes.com (2026-05-15), blog.nextmode.co.jp (2026-01-18).

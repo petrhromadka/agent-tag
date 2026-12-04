@@ -1,0 +1,58 @@
+// agent-tag: launch of a revoked tag id (reads a CSV of revoked ids from a URL)
+// Microsoft Defender XDR custom detection rule (scheduled, every hour).
+//
+// STATUS: written against the documented advanced hunting schema, NOT tested against a live
+// tenant; validated in the Kusto emulator (CI, scripts/validate-kql.sh) against synthetic fixtures.
+//
+// Cadence: scheduled, never Continuous (NRT): it joins, unions and reads externaldata.
+//
+// What it does: reads the revoked tag ids from a CSV that 'agent-tag list --revoked --format csv' prints.
+// The header is exactly
+//   tag_id,kid,revoked_at,reason
+// revoked_at is RFC 3339 UTC and reason may be empty. It matches them against the tag ids that
+// appear (a) on the command line of any process that has the shape of a launch claim ("run" and
+// then --tag or -tag, "wrap" or "attach" likewise), whatever the image is called, and (b) in the
+// name of a marker file (<tag id>.<launcher pid>.json in an agent-tag/active folder) that an
+// agent-tag launcher created. It reports a match only when the event is at or after revoked_at: a
+// launch before the revocation was legitimate.
+//
+// Publish the CSV where Defender's service can read it (an https URL; for a blob, a read-only SAS
+// URL). externaldata needs the URL to be reachable from Microsoft's cloud, so the file must not sit
+// behind your network. Refresh it each time you revoke a tag.
+//
+// What it cannot do: a tag id on a command line is an unsigned claim, so this finds every launch
+// that CLAIMS a revoked id, whoever launched it. A tag file or a signed token on the command line
+// (instead of the id) hides the id from this rule; the reconciler sees those through the launch log,
+// and gives the verdict claim-invalid revoked (claim-invalid.kql). A process whose command line
+// Defender did not record is not matched. A custom detection raises at most 150 alerts per run.
+//
+// REPLACE: the URL of the revoked-ids CSV below, and lookback.
+let lookback = 30d;
+let Revoked = externaldata(tag_id: string, kid: string, revoked_at: datetime, reason: string)
+    [@"https://REPLACE-ME.example.com/agent-tag/revoked.csv"]
+    with (format="csv", ignoreFirstRecord=true);
+let Launchers = dynamic(["agent-tag", "agent-tag.exe"]);
+let TagIdRegex = @"agt_[0-9a-f]{12}_[0-9a-f]{12}|agt2_[0-9a-f]{32}_[0-9a-f]{16}";
+// a launch claim on a command line, as the reconciler reads it: run, wrap or attach, then --tag or -tag
+let ClaimShape = @"(^|\s)(run|wrap|attach)\s(.*\s)?-{1,2}tag(\s|=)";
+let FromCommandLine = DeviceProcessEvents
+    | where Timestamp > ago(lookback)
+    | where ActionType == "ProcessCreated"
+    | where ProcessCommandLine contains "tag" and ProcessCommandLine matches regex ClaimShape
+    | extend TagId = extract(TagIdRegex, 0, ProcessCommandLine)
+    | project Timestamp, DeviceId, DeviceName, ReportId, TagId, Source = "launcher-commandline",
+        Detail = ProcessCommandLine, AccountName;
+let FromMarker = DeviceFileEvents
+    | where Timestamp > ago(lookback)
+    | where ActionType == "FileCreated" and InitiatingProcessFileName in~ (Launchers)
+    | where FolderPath has_any (@"agent-tag\active", "agent-tag/active")
+    | extend TagId = extract(TagIdRegex, 0, FileName)
+    | project Timestamp, DeviceId, DeviceName, ReportId, TagId, Source = "marker-file",
+        Detail = FolderPath, AccountName = InitiatingProcessAccountName;
+union FromCommandLine, FromMarker
+| where isnotempty(TagId)
+| join kind=inner Revoked on $left.TagId == $right.tag_id
+| where Timestamp >= revoked_at
+| project Timestamp, DeviceId, DeviceName, ReportId, TagId, Source, Detail, AccountName,
+    KeyId = kid, RevokedAt = revoked_at, RevokedReason = reason
+| order by Timestamp asc, DeviceName asc, TagId asc, Source asc, ReportId asc

@@ -43,6 +43,22 @@ Top level:
 | `launchers` | Image names of the agent-tag launcher, for the rules. Reconcile identifies launchers by their command line and hash, never by name. |
 | `interpreters` | Runtimes that run agents written as scripts (`node`, `bun`, `python`, `deno`). Such a process is an agent when its command line contains a command-line marker. |
 | `script_hosts` | Hosts of the shim scripts that package managers install (`cmd.exe`, `powershell.exe`, `pwsh`). Such a process is an agent when its command line names a shim as a whole file name. |
+| `llm_api_domains` | Model API hosts of the model providers, which custom agents (SDK scripts) call by default: `host`, `provider`, `source`. The LLM-egress rules flag connections to these hosts and to every agent's `llm_domains`. |
+| `browsers` | Process names of web browsers, including the helper processes that make their connections. The LLM-egress rules leave them alone: a person using a chat website is not an agent. |
+| `editors` | Process names of editors with built-in AI features (VS Code, Cursor, Windsurf, Antigravity, Zed, JetBrains IDEs), including their extension hosts. The LLM-egress rules leave them alone too: editor-embedded agents run inside these processes, out of reach of a per-process tag. |
+
+A model API host is a lower case DNS name that may hold one `*`, which stands for one or more
+characters: `*.openai.azure.com` (any Azure OpenAI resource), `bedrock-runtime.*.amazonaws.com`
+(any region). Rules match such a host by its prefix and suffix.
+
+The hosts come from each provider's API documentation (read 2026-12-04; the source is named per
+host). The browser and editor names come from issue trackers and practitioners' descriptions of
+their own machines, because no EDR vendor documents them; some helper names (Brave, Opera,
+Vivaldi, the Windsurf and VS Code renderer helpers) follow the Chromium and Electron naming rule
+and were not seen in telemetry. Names are compared ignoring case and must be unique that way.
+`Electron`, `node` and `language_server*` are deliberately not listed: they would hide any
+Electron app or script. VS Code's macOS main process was called `Electron` before about version
+1.111 (2026-03), so older installs show up under that name. A renamed binary evades every list.
 
 Per agent:
 
@@ -54,7 +70,7 @@ Per agent:
 | `cmdline_markers` | Text that identifies the agent on an interpreter's command line, usually the npm package name. Matching ignores case and treats `\` as `/`. |
 | `shims` | File names of the scripts that start the agent (`claude.cmd` runs `node` with the package). |
 | `signers` | The vendor's code signing identities: `os` (`windows` or `macos`), `publisher` (the Authenticode subject common name, or the Developer ID certificate name), `team_id` (Apple), `source`. Information for bindings (`issue --signer`) and for v8 content; reconcile does not use them yet. |
-| `llm_domains` | Model API hosts the agent calls by default, for v8 content. Information only. |
+| `llm_domains` | Model API hosts the agent calls by default. The LLM-egress rules list them with the providers' `llm_api_domains`. |
 | `sources` | Where the facts come from. |
 
 Kinds and process names must be unique. Reconcile refuses a catalog with an unknown version or
@@ -66,10 +82,24 @@ member, so a typo never silently drops an agent.
 2. Add its process names and command-line markers to the rules, at the spots marked `EXTEND HERE`:
    - [`rules/kql/untagged-agent.kql`](../rules/kql/untagged-agent.kql)
    - [`rules/kql/reconcile-export.kql`](../rules/kql/reconcile-export.kql)
-   - [`rules/sigma/untagged-ai-agent.yml`](../rules/sigma/untagged-ai-agent.yml)
+   - both variants of [`rules/kql/verdicts/agent-not-verified`](../rules/kql/verdicts/) and of
+     `agentsinfo-owners` (the latter also maps the agent to the name Defender's `AgentsInfo` uses)
+   - the Sigma rule of each OS: [`untagged-ai-agent-windows.yml`](../rules/sigma/untagged-ai-agent-windows.yml)
+     (`.exe` names, shims, markers with `/` and `\`), [`-linux.yml`](../rules/sigma/untagged-ai-agent-linux.yml)
+     and [`-macos.yml`](../rules/sigma/untagged-ai-agent-macos.yml)
+   - [`rules/sysmon/agent-tag-sysmon.xml`](../rules/sysmon/agent-tag-sysmon.xml), so Sysmon logs
+     the agent's process creations
    - [`rules/crowdstrike/untagged-agent.txt`](../rules/crowdstrike/untagged-agent.txt)
    - [`rules/osquery/agent-tag.conf`](../rules/osquery/agent-tag.conf), query `agent_tag_agents`
      (no marker, JSON has no comments): names in `p.name IN (...)`, markers as
      `LIKE '%<marker>%'` with `_` for `/`
-3. Run `go test ./rules ./internal/reconcile`. The first checks the rules against the catalog,
+3. If the agent calls a model API host that is not listed yet, add it to its `llm_domains`, and
+   add the host to the LLM-egress content: both variants of
+   [`rules/kql/verdicts/llm-egress`](../rules/kql/verdicts/),
+   [`rules/sigma/llm-egress-unknown-process.yml`](../rules/sigma/llm-egress-unknown-process.yml),
+   the DNS filter of the Sysmon config,
+   [`rules/crowdstrike/llm-egress.txt`](../rules/crowdstrike/llm-egress.txt) and
+   [`rules/elastic/llm-egress.ndjson`](../rules/elastic/llm-egress.ndjson). The same goes for a
+   new provider host in `llm_api_domains` and for new `browsers` and `editors`.
+4. Run `go test ./rules ./internal/reconcile`. The first checks every rule against the catalog,
    the second loads the embedded catalog.

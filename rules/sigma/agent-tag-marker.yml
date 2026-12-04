@@ -9,6 +9,9 @@ description: |
     EDR file events usually do not record content. Any process can create a file with such a
     name, so the tag id in it is a claim; `agent-tag list` on the device checks markers against
     the live launcher process.
+    The rule has no product on purpose: it lists both path forms (`/agent-tag/active/` and
+    `\agent-tag\active\`) and the file name pattern is the same on every OS. On Windows it needs
+    Sysmon Event 11 for that directory (rules/sysmon/agent-tag-sysmon.xml has the filter).
     Not tested against a live EDR or SIEM.
 references:
     - https://github.com/petrhromadka/agent-tag
