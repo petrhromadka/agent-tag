@@ -35,6 +35,16 @@ const (
 	Attach  = "attach"
 )
 
+// Event types written by 'agent-tag watch', which verifies the agents that
+// run on the machine: an agent process appeared (with its verdict), its
+// verdict changed while it ran, or it is gone. They are observations of a
+// tracker, not launches, and claim no tag.
+const (
+	AgentStart  = "agent-start"
+	AgentChange = "agent-change"
+	AgentStop   = "agent-stop"
+)
+
 // Path returns $AGENT_TAG_LAUNCH_LOG, or launches.jsonl next to the marker
 // directory (".../agent-tag/launches.jsonl" for the default directories).
 func Path(markerDir string) string {
@@ -80,6 +90,16 @@ type Record struct {
 	AgentPID   int    `json:"agent_pid,omitempty"`
 	AgentStart string `json:"agent_start,omitempty"`
 	SessionID  string `json:"session_id,omitempty"`
+
+	// Verdict, Reason, Detail and Mine are the verdict of 'agent-tag watch'
+	// for the agent AgentPID and AgentStart (Reason is also why a refused
+	// launch was refused); Purpose is the tag's, and CatalogAgent names the
+	// agent product the catalog recognizes in the process.
+	Verdict      string `json:"verdict,omitempty"`
+	Detail       string `json:"detail,omitempty"`
+	Mine         bool   `json:"mine,omitempty"`
+	Purpose      string `json:"purpose,omitempty"`
+	CatalogAgent string `json:"catalog_agent,omitempty"`
 }
 
 // Append writes r as one line. The file is created with mode 0600 (and its

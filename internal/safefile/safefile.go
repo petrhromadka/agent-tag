@@ -87,3 +87,26 @@ func Lock(path string, mode os.FileMode) (unlock func(), err error) {
 		f.Close()
 	}, nil
 }
+
+// ErrLocked reports that another process holds a lock TryLock asked for.
+var ErrLocked = errors.New("locked by another process")
+
+// TryLock is Lock without waiting: it fails with ErrLocked while another
+// process holds the lock.
+func TryLock(path string, mode os.FileMode) (unlock func(), err error) {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return nil, err
+	}
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, mode)
+	if err != nil {
+		return nil, err
+	}
+	if err := tryLockFile(f); err != nil {
+		f.Close()
+		return nil, err
+	}
+	return func() {
+		_ = unlockFile(f)
+		f.Close()
+	}, nil
+}

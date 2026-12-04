@@ -16,5 +16,8 @@ func ExePath(pid int) (string, error) { return "", errors.ErrUnsupported }
 // Inspect is not implemented on this operating system.
 func Inspect(pid int) (Info, error) { return Info{}, errors.ErrUnsupported }
 
+// Processes is not implemented on this operating system.
+func Processes() ([]Info, error) { return nil, errors.ErrUnsupported }
+
 // ExeSHA256 is not implemented on this operating system.
 func ExeSHA256(pid int) (string, error) { return "", errors.ErrUnsupported }

@@ -57,6 +57,8 @@ type listedAgent struct {
 func (a *App) list(args []string) int {
 	fs, home := a.flags("list")
 	tags := fs.Bool("tags", false, "list issued tags and their status instead of running agents")
+	revoked := fs.Bool("revoked", false, "list the revoked tag ids of every verified revocation list (yours, pulled, the machine policy's) instead of running agents")
+	cdb := fs.Bool("cdb", false, "with --revoked: print the ids as a Wazuh CDB list (one '<tag id>:revoked' line each)")
 	asJSON := fs.Bool("json", false, "print JSON")
 	prune := fs.Bool("prune", false, "remove stale markers left by launchers that died")
 	pos, code, ok := parse(fs, args)
@@ -67,7 +69,16 @@ func (a *App) list(args []string) int {
 		a.errorf("list takes no arguments")
 		return exitUsage
 	}
-	if *tags {
+	switch {
+	case *tags && *revoked:
+		a.errorf("--tags and --revoked cannot be combined")
+		return exitUsage
+	case *cdb && (!*revoked || *asJSON):
+		a.errorf("--cdb needs --revoked and excludes --json")
+		return exitUsage
+	case *revoked:
+		return a.listRevoked(*home, *asJSON, *cdb)
+	case *tags:
 		return a.listTags(*home, *asJSON)
 	}
 	dir, err := marker.Dir()
@@ -311,6 +322,64 @@ func (a *App) listTags(home string, asJSON bool) int {
 	fmt.Fprintln(w, "TAG ID\tOWNER\tAGENT\tEXPIRES\tSTATUS\tSOURCE")
 	for _, t := range out {
 		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\n", t.ID, t.Owner, t.Agent, t.Expires, t.Status, t.Source)
+	}
+	_ = w.Flush()
+	return exitOK
+}
+
+type revokedTag struct {
+	ID        string `json:"id"`
+	KID       string `json:"kid"`
+	RevokedAt string `json:"revoked_at"`
+	Reason    string `json:"reason,omitempty"`
+}
+
+// listRevoked prints the revoked tag ids of the revocation lists this
+// machine verifies tags against: as a table, as JSON, or as a Wazuh CDB
+// list for the rule that flags launch log records of revoked tags.
+func (a *App) listRevoked(home string, asJSON, cdb bool) int {
+	s, ok := a.open(home)
+	if !ok {
+		return exitInvalid
+	}
+	v, err := a.loadVerifier(s, nil, nil)
+	if err != nil {
+		a.errorf("%v", err)
+		return exitInvalid
+	}
+	byID := map[string]*revokedTag{}
+	at := map[string]int64{}
+	for _, l := range v.revs {
+		for _, e := range l.Revoked {
+			if prev, ok := at[e.ID]; ok && prev <= e.At {
+				continue
+			}
+			at[e.ID] = e.At
+			byID[e.ID] = &revokedTag{ID: e.ID, KID: l.KID, RevokedAt: time.Unix(e.At, 0).UTC().Format(time.RFC3339), Reason: e.Reason}
+		}
+	}
+	out := make([]revokedTag, 0, len(byID))
+	for _, r := range byID {
+		out = append(out, *r)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	switch {
+	case asJSON:
+		return a.printJSON(out)
+	case cdb:
+		// Tag ids hold no ':', so they need no quoting as CDB keys.
+		for _, r := range out {
+			fmt.Fprintf(a.Stdout, "%s:revoked\n", r.ID)
+		}
+		return exitOK
+	case len(out) == 0:
+		fmt.Fprintln(a.Stderr, "no revoked tags in the revocation lists this machine has")
+		return exitOK
+	}
+	w := tabwriter.NewWriter(a.Stdout, 0, 4, 2, ' ', 0)
+	fmt.Fprintln(w, "TAG ID\tKEY\tREVOKED\tREASON")
+	for _, r := range out {
+		fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", r.ID, tag.ShortKeyID(r.KID), r.RevokedAt, oneLine(r.Reason))
 	}
 	_ = w.Flush()
 	return exitOK

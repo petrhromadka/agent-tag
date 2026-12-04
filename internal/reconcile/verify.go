@@ -261,6 +261,9 @@ func startOf(L, C *node) (time.Time, string) {
 // publisher. What the launch log says about the launcher does not count.
 func (r *Reconciler) genuine(L *node, c claim) (bool, string) {
 	if !L.observed {
+		if c.mode == modeAttach {
+			return false, "no telemetry records the attach process; only the launch log claims it (an attach runs for a moment from the agent's hook, so only a sensor that records process starts, such as an EDR, can show it)"
+		}
 		return false, "no telemetry records the launcher process; only the launch log claims it"
 	}
 	im := L.img

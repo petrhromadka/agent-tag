@@ -25,20 +25,34 @@ func StartTime(pid int) (time.Time, error) {
 }
 
 type stat struct {
-	ppid  int
-	start time.Time
+	ppid    int
+	start   time.Time
+	kthread bool
 }
+
+// pfKThread is the flag of a kernel thread in /proc/<pid>/stat (PF_KTHREAD).
+const pfKThread = 0x00200000
 
 // readStat reads the parent id and the creation time of process pid from
 // /proc/<pid>/stat.
 func readStat(pid int) (stat, error) {
+	boot, err := bootTime()
+	if err != nil {
+		return stat{}, err
+	}
+	return readStatAt(pid, boot)
+}
+
+// readStatAt is readStat with the boot time already read.
+func readStatAt(pid int, boot time.Time) (stat, error) {
 	data, err := os.ReadFile(fmt.Sprintf("/proc/%d/stat", pid))
 	if err != nil {
 		return stat{}, err
 	}
 	// The command name (field 2) is in parentheses and may contain spaces
 	// or parentheses, so split after the last ')'. The remaining fields
-	// start at field 3; the parent id is field 4, the start time field 22.
+	// start at field 3; the parent id is field 4, the flags field 9, the
+	// start time field 22.
 	i := bytes.LastIndexByte(data, ')')
 	if i < 0 {
 		return stat{}, errors.New("unexpected /proc stat format")
@@ -55,11 +69,58 @@ func readStat(pid int) (stat, error) {
 	if err != nil {
 		return stat{}, fmt.Errorf("unexpected /proc start time: %w", err)
 	}
+	flags, _ := strconv.ParseUint(fields[6], 10, 64)
+	return stat{ppid: ppid, start: boot.Add(time.Duration(ticks) * (time.Second / userHZ)), kthread: flags&pfKThread != 0}, nil
+}
+
+// Processes returns the processes in /proc, without kernel threads. Every
+// process's creation time can be read; the image path of another account's
+// process only by root.
+func Processes() ([]Info, error) {
+	entries, err := os.ReadDir("/proc")
+	if err != nil {
+		return nil, err
+	}
 	boot, err := bootTime()
 	if err != nil {
-		return stat{}, err
+		return nil, err
 	}
-	return stat{ppid: ppid, start: boot.Add(time.Duration(ticks) * (time.Second / userHZ))}, nil
+	users := userCache{}
+	var out []Info
+	for _, e := range entries {
+		pid, err := strconv.Atoi(e.Name())
+		if err != nil || pid <= 0 {
+			continue
+		}
+		st, err := readStatAt(pid, boot)
+		if err != nil || st.kthread {
+			continue // exited since the directory was read, or a kernel thread
+		}
+		in := Info{PID: pid, PPID: st.ppid, Start: st.start}
+		fill(&in)
+		if uid := realUID(pid); uid != "" {
+			in.User = users.lookup(uid, unixUserName)
+		}
+		out = append(out, in)
+	}
+	return out, nil
+}
+
+// realUID returns the real user id of process pid, from the Uid line of
+// /proc/<pid>/status ("Uid: real effective saved filesystem").
+func realUID(pid int) string {
+	data, err := os.ReadFile(fmt.Sprintf("/proc/%d/status", pid))
+	if err != nil {
+		return ""
+	}
+	for line := range strings.SplitSeq(string(data), "\n") {
+		if v, ok := strings.CutPrefix(line, "Uid:"); ok {
+			if f := strings.Fields(v); len(f) > 0 {
+				return f[0]
+			}
+		}
+	}
+	return ""
 }
 
 // Inspect returns what the operating system says about process pid. The
@@ -71,18 +132,26 @@ func Inspect(pid int) (Info, error) {
 		return Info{}, err
 	}
 	in := Info{PID: pid, PPID: st.ppid, Start: st.start}
+	fill(&in)
+	return in, nil
+}
+
+// fill reads the image path, command line and name of in.PID.
+func fill(in *Info) {
+	pid := in.PID
 	if exe, err := ExePath(pid); err == nil {
 		in.Exe, in.Name = exe, baseName(exe)
 	}
 	if data, err := os.ReadFile(fmt.Sprintf("/proc/%d/cmdline", pid)); err == nil {
-		in.CommandLine = strings.TrimSpace(strings.ReplaceAll(string(bytes.TrimRight(data, "\x00")), "\x00", " "))
+		if data = bytes.TrimRight(data, "\x00"); len(data) > 0 {
+			in.CommandLine = joinArgs(strings.Split(string(data), "\x00"))
+		}
 	}
 	if in.Name == "" {
 		if data, err := os.ReadFile(fmt.Sprintf("/proc/%d/comm", pid)); err == nil {
 			in.Name = strings.TrimSpace(string(data))
 		}
 	}
-	return in, nil
 }
 
 func bootTime() (time.Time, error) {

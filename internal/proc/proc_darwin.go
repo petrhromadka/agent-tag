@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -80,6 +81,34 @@ func Inspect(pid int) (Info, error) {
 	if int(kp.Proc.P_pid) != pid {
 		return Info{}, fmt.Errorf("process %d not found", pid)
 	}
+	return infoOf(kp), nil
+}
+
+// Processes returns every process of the kernel's process table
+// (KERN_PROC_ALL) but the kernel itself. The image path and command line of
+// another account's process can only be read by root.
+func Processes() ([]Info, error) {
+	kps, err := unix.SysctlKinfoProcSlice("kern.proc.all")
+	if err != nil {
+		return nil, err
+	}
+	users := userCache{}
+	out := make([]Info, 0, len(kps))
+	for i := range kps {
+		if kps[i].Proc.P_pid <= 0 {
+			continue // kernel_task
+		}
+		in := infoOf(&kps[i])
+		in.User = users.lookup(strconv.FormatUint(uint64(kps[i].Eproc.Pcred.P_ruid), 10), unixUserName)
+		out = append(out, in)
+	}
+	return out, nil
+}
+
+// infoOf reads what a process table entry and KERN_PROCARGS2 say about a
+// process.
+func infoOf(kp *unix.KinfoProc) Info {
+	pid := int(kp.Proc.P_pid)
 	tv := kp.Proc.P_starttime
 	in := Info{PID: pid, PPID: int(kp.Eproc.Ppid), Start: time.Unix(int64(tv.Sec), int64(tv.Usec)*1000)}
 	comm := kp.Proc.P_comm[:]
@@ -91,9 +120,9 @@ func Inspect(pid int) (Info, error) {
 		if filepath.IsAbs(exe) {
 			in.Exe, in.Name = exe, baseName(exe)
 		}
-		in.CommandLine = strings.Join(args, " ")
+		in.CommandLine = joinArgs(args)
 	}
-	return in, nil
+	return in
 }
 
 // ExeSHA256 returns the SHA-256 of the executable image of process pid.
