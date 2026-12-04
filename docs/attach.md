@@ -258,6 +258,11 @@ process's children, so the untagged-agent rules still flag an attached agent. Re
   Fail-closed for Claude Code and Codex blocks each prompt until an attach succeeds.
 - **Agents inside editors, browsers and clouds** are not processes `attach` can find, except as
   the editor process itself.
+- **`agent-tag scan` cannot verify an attach.** The attach process is gone before any process
+  table snapshot, and the launch log record that names it is self-reported, so scan and watch
+  report an attached agent as `claim-invalid` (`launcher-not-genuine`), saying why. Only
+  telemetry that records process starts, through `reconcile`, verifies it
+  ([scan.md](scan.md#what-scan-cannot-verify)).
 - **Not live-tested.** Hook inputs, configuration paths and enforcement come from vendor
   documentation read on 2026-12-04. Vendors change them often.
 

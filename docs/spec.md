@@ -470,7 +470,7 @@ Each line is one JSON object:
 | Member | Events | Meaning |
 | --- | --- | --- |
 | `v` | all | `1` |
-| `event` | all | `start`, `stop`, `refused` or `attach` |
+| `event` | all | `start`, `stop`, `refused` or `attach`; `agent-start`, `agent-change` or `agent-stop` (written by a tracker, see below) |
 | `time` | all | RFC 3339 UTC with fractional seconds |
 | `launch_id` | start, stop, attach | as in the marker |
 | `tag_id`, `kid` | all | the tag |
@@ -487,6 +487,26 @@ Each line is one JSON object:
 Members without a value are omitted. The process ids and creation times are the facts an EDR
 records for the same processes, so the log can be joined with EDR process telemetry. Readers
 ignore members they do not know; the record version stays `1`.
+
+A **tracker** (`agent-tag watch`) verifies the running agents from the process table (section
+13.5) and appends a record when an agent appears (`agent-start`), when its verdict changes while
+it runs (`agent-change`), and when it is gone (`agent-stop`, with the last verdict). These
+records describe an agent process, not a launch, and claim no tag; a reconciler ignores them.
+Their members:
+
+| Member | Meaning |
+| --- | --- |
+| `host`, `time` | the host, and when the tracker saw the change |
+| `agent_pid`, `agent_start` | the agent process |
+| `exe_path`, `exe_sha256`, `user` | its image and account, as the tracker read them |
+| `catalog_agent` | the agent product the catalog recognizes in it, if any |
+| `verdict`, `reason`, `detail`, `mine` | the verdict of section 13.3, its reason and explanation, and whether the tag is signed by one of the tracker's own keys |
+| `tag_id`, `kid`, `owner`, `agent`, `kind`, `purpose`, `launch`, `launch_id`, `launcher_pid`, `launcher_start` | the launch the verdict is about, when the agent claims a tag: the launcher, or the attach process of an attach |
+
+Only one tracker at a time appends to a log; it holds an exclusive lock on the file
+`<log>.watch-lock` while it runs. A restarted tracker reads its earlier records back, so that it
+does not repeat an `agent-start` for an agent that still runs, and records the `agent-stop` of an
+agent that exited while it was not running.
 
 ### 7.6 Wrap and attach
 
@@ -1136,3 +1156,35 @@ It holds no command lines. The lookup CSV has the header
 `device,pid,start,verdict,reason,tag_id,owner,agent,purpose,mine`, one row per process, for
 joins with EDR process events on device, process id and start time. All outputs are
 deterministic: the same inputs and configuration give the same bytes.
+
+### 13.5 Local scan
+
+`agent-tag scan` and `agent-tag watch` reconcile on the endpoint, with the operating system's
+process table as the telemetry (user guide: [scan.md](scan.md)). A snapshot gives one observed
+process event per process (source `scan`) with:
+
+- the process id, parent process id, start time, image path, command line and account, read from
+  `/proc` on Linux, `sysctl` `KERN_PROC_ALL` and `KERN_PROCARGS2` on macOS, and a Toolhelp32
+  snapshot with `GetProcessTimes`, `QueryFullProcessImageName`, the process environment block and
+  the token's SID on Windows; a process whose start time cannot be read is left out, and so are
+  Linux kernel threads;
+- the image's SHA-256, for the processes a verdict can depend on: processes whose command line
+  claims a tag (13.2), the processes a `run` or `wrap` claim started, up to 16 processes above an
+  `attach` claim, catalog agents, and processes the launch log names. On Linux the image is read
+  through `/proc/<pid>/exe`;
+- the code signature as section 6 reads it, on macOS and Windows, for the same processes.
+
+A command line is the process's arguments joined by spaces, each argument that is empty or holds
+whitespace, a quote or a backslash in double quotes, with `"` written `\"`, so that its argument
+boundaries survive (section 13.2 splits it the same way). Windows records the command line as
+one string, which is used as it is.
+
+The launch log records (7.5) of processes in the snapshot are added as self-reported events, as
+for the `launchlog` input. The reconciler's configuration is the scanning account's: its trusted
+keys or the machine policy, its cached registries and revocation lists, and its own keys as "mine".
+The SHA-256 of the scanning agent-tag binary counts as a genuine launcher, like the machine
+policy's `launcher_hashes` and the hashes of `--launcher`.
+
+An attach process exits within moments, so no snapshot has it, and an attach the launch log
+claims fails as `launcher-not-genuine` (13.3). A `run` or `wrap` launcher stays the agent's
+parent while the agent runs.

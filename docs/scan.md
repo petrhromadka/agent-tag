@@ -1,0 +1,283 @@
+# Scan and watch: verify running agents without an EDR
+
+`agent-tag reconcile` verifies agent launches in telemetry that an EDR exported. Many people and
+machines have no EDR: a developer laptop, a home server, a build machine. `agent-tag scan` gives
+them the same verdicts from the operating system's own process table, and `agent-tag watch`
+keeps doing it and writes every change to the launch log, where log shippers, Wazuh and SIEMs
+pick it up. For machines that run osquery or Wazuh, an [osquery pack](#osquery-pack) and
+[Wazuh rules](#wazuh) ship in [rules/](../rules/).
+
+```sh
+agent-tag scan
+# 4 agents on build-1 at 2026-12-04T10:00:05Z: 1 verified (1 mine), 0 other owner, 2 claim invalid, 1 untagged
+#
+# Mine
+#   claude  pid 4243  started 2026-12-04T10:00:00.11Z  run by pid 4242
+#     tag agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815: Platform team, release-bot (release automation)
+#     account builder (1001)
+#     node  pid 4250
+#       npx  pid 4255
+#
+# Claim invalid
+#   claude  pid 5002  started 2026-12-04T10:01:00.2Z  run by pid 5001
+#     launcher-not-genuine: the launcher /tmp/x/agent-tag (sha256 ffff...) is not a known agent-tag build
+#     tag agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815: Platform team, release-bot (release automation) [claims your key]
+#   evil  pid 6002  started 2026-12-04T10:02:00.3Z  run by pid 6001
+#     binding-mismatch:exe: the launched process runs /tmp/x/evil (sha256:e1e1...; signature not recorded); the tag allows sha256:c1c1...
+#     tag agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815: Platform team, release-bot (release automation) [claims your key]
+#
+# Untagged
+#   claude  pid 7001  started 2026-12-04T10:03:00.4Z
+#     Claude Code (by process name) with no agent-tag launcher among its recorded ancestors
+#     account builder (1001)
+```
+
+Each agent is listed under its verdict with the processes it started below it. `scan --json`
+prints the full report in the format of reconcile's `reconcile.json`
+([schema](schema/reconcile.schema.json)), with one row per process of a launch or an untagged
+agent, so scripts and dashboards read one format.
+
+## How scan decides
+
+Scan takes a snapshot of the process table and turns every process into the normalized process
+event that reconcile reads ([reconcile.md](reconcile.md#inputs)), source `scan`:
+
+| OS | Process table | Image path | Start time | Account | Code signature |
+| --- | --- | --- | --- | --- | --- |
+| Linux | `/proc` (kernel threads left out) | `/proc/<pid>/exe` | `/proc/<pid>/stat` | real uid | none (Linux has none) |
+| macOS | `sysctl` `KERN_PROC_ALL` (`kinfo_proc`) | `KERN_PROCARGS2` | `kinfo_proc` | real uid | `codesign`: signer and team id, valid only when the chain ends at Apple's root |
+| Windows | Toolhelp32 snapshot | `QueryFullProcessImageName` | `GetProcessTimes` | the token's SID | WinVerifyTrust (embedded Authenticode signatures) |
+
+It then runs the snapshot through the reconciler, exactly as reconcile does with an EDR export
+([how a verdict is decided](reconcile.md#how-a-verdict-is-decided)), with what this machine
+trusts: the keys you trust or the machine policy's, the registries you pulled, your revocation
+lists. The verdicts mean the same as reconcile's: `verified` (and `mine` for your own keys),
+`other-owner`, `claim-invalid` with a reason, `untagged`. Every process an agent starts inherits
+the agent's verdict.
+
+Facts scan reads itself instead of taking them from an EDR:
+
+- **Image hashes** of the processes a verdict depends on: processes whose command line claims a
+  tag, the processes a `run` or `wrap` claim started, the processes above an attach claim, the
+  agents the [catalog](../catalog/README.md) recognizes, and the processes the launch log names.
+  On Linux the hash is read through `/proc/<pid>/exe`, the file the process really runs, even
+  when its path was replaced since. Each file is hashed once per scan, and `watch` keeps the hash
+  until the file changes.
+- **Genuine launchers.** A launcher is genuine when its image hash is a build you trust: the
+  agent-tag binary that runs the scan, the machine policy's
+  `launcher_hashes`, the `launcher_hashes` of the claimed key's pulled registry, or a build named
+  with `--launcher` (for example the build that started agents before you upgraded agent-tag).
+- **Command lines** keep their argument boundaries on Linux and macOS (an argument with spaces
+  or quotes is quoted), so that a shell running `sh -c "agent-tag run --tag ..."` is not taken
+  for a launcher itself.
+- **The launch log** (`launches.jsonl` next to the marker directory, or `$AGENT_TAG_LAUNCH_LOG`)
+  is read for the records of processes that still run, as a join key: the tag id of a launch whose
+  command line names a tag file or a default tag, and the agent an attach named. It is
+  self-reported and never makes a launch verified.
+
+Run scan as root (administrator on Windows) to verify every account's agents. As another user it
+still lists their processes, but cannot read their images (Linux, macOS) or, on Windows, often
+not even their start times; such agents cannot be verified, and scan says so.
+
+## What scan cannot verify
+
+- **Attached agents.** `agent-tag attach` runs for a moment from the agent's hook and exits, so
+  no snapshot contains it. An attached agent is therefore `claim-invalid` with reason
+  `launcher-not-genuine` and the detail "no telemetry records the attach process; only the launch
+  log claims it": the attach record in the launch log is self-reported, and anything that runs as
+  you can write one. `agent-tag list` shows the attach as a claim (`attached`). Only a sensor that
+  records process starts (an EDR, Sysmon, osquery `process_events`) can show the attach process,
+  so verify attached agents with [reconcile](reconcile.md). Agents started through `run` or
+  `wrap` keep their launcher as their parent, so scan verifies them.
+- **The machine it runs on.** Scan trusts the kernel it reads and the agent-tag binary it runs as.
+  Anyone with root, or who can replace that binary (a binary in your home directory can be
+  replaced by anything that runs as you), can make it lie. Install agent-tag where only
+  administrators can write and run scan as root for the strongest local check; where the endpoint
+  itself is in question, use an EDR and reconcile.
+- **Same-user code is you**, as everywhere in agent-tag: code that runs as the bound account can
+  run the genuine launcher with the bound executable under your tag, and scan reports it as
+  `verified`.
+- **Agents that are no process on this machine**: agents inside editors and browsers beyond their
+  process, and cloud agents.
+- **Agents the catalog does not know** are not listed unless something launched them under a tag.
+  To add your own, copy [catalog/agents.json](../catalog/agents.json), add them, and pass the copy
+  with `--catalog`, which replaces the built-in catalog.
+
+## Watch
+
+```sh
+agent-tag watch                       # scans every 10 s until stopped (Ctrl-C, SIGTERM)
+agent-tag watch --interval 1m
+```
+
+Watch scans every interval and appends a record to the launch log when an agent appears
+(`agent-start`), when its verdict changes while it runs (`agent-change`, for example after `agent-tag
+pull` brought the tag's registry, or after a session-start hook attached a tag), and when it is
+gone (`agent-stop`, with its last verdict). It prints each record on stdout as one line:
+
+```
+2026-12-04T10:00:05Z agent-start claude (pid 4243): verified, mine, tag agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815 of Platform team
+2026-12-04T10:03:05Z agent-start claude (pid 7001): untagged (Claude Code)
+2026-12-04T11:00:05Z agent-stop claude (pid 4243): verified, mine, tag agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815 of Platform team
+```
+
+A restarted watch reads its earlier records back from the launch log: it does not record an agent
+again that it already recorded and that still runs, and records the stop of an agent that exited
+while it was not running. Only one watch at a time can write a launch log; a second one exits with
+an error. The records name agent processes; they claim no tag, and reconcile's launch log reader
+ignores them.
+
+Watch is meant to run as a service. On Linux, as a systemd user service of the account whose
+agents it watches:
+
+```ini
+# ~/.config/systemd/user/agent-tag-watch.service
+[Unit]
+Description=agent-tag watch
+
+[Service]
+ExecStart=/usr/local/bin/agent-tag watch --interval 30s
+Restart=on-failure
+
+[Install]
+WantedBy=default.target
+```
+
+`systemctl --user enable --now agent-tag-watch`. Use a launchd agent on macOS and a scheduled
+task at log on in Windows the same way.
+
+Run as root (with `AGENT_TAG_LAUNCH_LOG=/var/log/agent-tag/launches.jsonl`, for example), watch
+can verify every account's agents. It then trusts what root trusts: the machine policy, and the
+registries pulled as root or with `agent-tag pull --machine`. It reads only its own launch log, not the accounts'.
+Launches with the tag id on their command line need none. Launches with a tag file or a default
+tag show as `claim-invalid` `unknown-tag`, and attached agents as `untagged`.
+
+### Watch records
+
+The records are launch log lines (spec section 7.5), version 1, with these members:
+
+| Member | Meaning |
+| --- | --- |
+| `event` | `agent-start`, `agent-change` or `agent-stop` |
+| `time` | when watch saw the change |
+| `host` | the host name |
+| `agent_pid`, `agent_start` | the agent process |
+| `exe_path`, `exe_sha256`, `user` | its image and account, as scan read them |
+| `catalog_agent` | the agent product the catalog recognizes in it, if any |
+| `verdict`, `reason`, `detail`, `mine` | the verdict, as in reconcile |
+| `tag_id`, `kid`, `owner`, `agent`, `kind`, `purpose`, `launch` | the claimed tag and launch mode, when there is one |
+| `launcher_pid`, `launcher_start`, `launch_id` | the launcher, or the attach process of an attach |
+
+## A snapshot for reconcile
+
+`scan --events <file>` also writes the snapshot as normalized process events, one per line,
+readable only by you (it holds every process's command line). Reconcile reads it as the `events`
+input format, for example on an analyst's machine with the owners' registries:
+
+```sh
+agent-tag scan --events build-1.ndjson             # on the machine
+agent-tag reconcile --registry https://example.com/alice/registry \
+    --input events:build-1.ndjson --input launchlog:launches.jsonl --out verdicts/
+```
+
+Reconcile then needs to know your agent-tag build: publish your registry with `--launcher`, or
+pass `--launcher`.
+
+## osquery pack
+
+[rules/osquery/agent-tag.conf](../rules/osquery/agent-tag.conf) is an osquery query pack for
+fleets that run osquery. Add it to the `packs` of your osquery configuration:
+
+```json
+{"packs": {"agent-tag": "/etc/osquery/packs/agent-tag.conf"}}
+```
+
+| Query | Platforms | Returns |
+| --- | --- | --- |
+| `agent_tag_agents` | all | AI agent processes of the catalog with image SHA-256, account, parent and grandparent, and `claimed_tag`: the tag id a launcher shows on the parent's or grandparent's command line. Empty for an agent no launcher started. |
+| `agent_tag_launchers` | all | processes that claim a tag as a launcher does (`run`, `wrap` or `attach` and a tag id on the command line), and processes named agent-tag, with their SHA-256 and the tag id |
+| `agent_tag_environment` | Linux, macOS | processes with `AGENT_TAG_ID` in their environment (an agent `run` or `wrap` started and everything it starts), with `AGENT_TAG_LAUNCH_ID` |
+| `agent_tag_markers_linux`, `_darwin`, `_windows` | one each | marker files in the default marker directories, with the tag id and pid from the file name |
+
+Everything the pack returns is a claim: osquery cannot check signatures. A launcher is genuine
+only when its `sha256` is a build you trust; compare it with your `launcher_hashes`, or export
+`process_events` and run [reconcile](reconcile.md#osquery-osquery), which checks it all. osquery
+reads the image, command line and environment of other accounts' processes only as root, which
+is how osqueryd runs. The marker queries cover the default directories only, not a marker
+directory moved with `$XDG_STATE_HOME` or `$AGENT_TAG_MARKER_DIR`.
+
+## Wazuh
+
+[rules/wazuh/agent-tag_rules.xml](../rules/wazuh/agent-tag_rules.xml) holds Wazuh rules for the
+launch log (rule ids 100800 to 100829). Wazuh's built-in JSON decoder decodes the lines, so no
+decoder of its own is needed.
+
+| Rule | Level | Fires on |
+| --- | --- | --- |
+| 100801 | 3 | `start`: a launcher started an agent under a tag (self-reported) |
+| 100802 | 2 | `stop` |
+| 100803 | 3 | `attach` (self-reported) |
+| 100804 | 7 | `refused`: a launcher or attach refused a tag |
+| 100805 | 10 | `refused` because the tag was revoked or expired |
+| 100810 | 3 | watch: an agent runs under a verified tag |
+| 100811 | 5 | watch: an agent runs under another trusted owner's tag |
+| 100812 | 10 | watch: an agent claims a tag and the claim does not hold (`claim-invalid`) |
+| 100813 | 6 | watch: a known agent runs untagged |
+| 100814 | 2 | watch: an agent is gone |
+| 100820 | 12 | any `start`, `refused`, `attach`, `agent-start` or `agent-change` record of a tag id in the CDB list of revoked tags |
+
+On each endpoint, ship the launch log with the Wazuh agent:
+
+```xml
+<localfile>
+  <log_format>json</log_format>
+  <location>/home/*/.local/state/agent-tag/launches.jsonl</location>
+</localfile>
+```
+
+(macOS: `/Users/*/Library/Application Support/agent-tag/launches.jsonl`; Windows:
+`C:\Users\*\AppData\Local\agent-tag\launches.jsonl`; or the `$AGENT_TAG_LAUNCH_LOG` of a watch run
+as a service.) On the manager, install the rules and the list of revoked tag ids, then restart
+it:
+
+```sh
+cp agent-tag_rules.xml /var/ossec/etc/rules/
+agent-tag pull https://example.com/alice/registry   # the owners' registries, with their revocation lists
+agent-tag list --revoked --cdb > /var/ossec/etc/lists/agent-tag-revoked
+chown wazuh:wazuh /var/ossec/etc/rules/agent-tag_rules.xml /var/ossec/etc/lists/agent-tag-revoked
+# ossec.conf, in <ruleset>:  <list>etc/lists/agent-tag-revoked</list>
+systemctl restart wazuh-manager
+```
+
+`agent-tag list --revoked` lists the revoked tag ids of every revocation list this machine
+verifies (yours, the pulled registries', the machine policy's); `--cdb` writes one
+`<tag id>:revoked` line each. Regenerate it after each pull, for example from the same scheduled
+job.
+
+## Validation
+
+What CI checks:
+
+- **scan** (Linux, macOS, Windows; `e2e/scan_test.go`): four stub agents run at once: a genuine
+  `agent-tag run` of the binary the tag is bound to, the lab's fake launcher (a program named
+  agent-tag that verifies nothing) claiming the same tag, the stolen tag launched through an
+  older genuine build that does not enforce bindings (a stub the scan accepts with `--launcher`,
+  standing for a real older build, which agent-tag never had for format 2 tags) running the wrong
+  binary, and an untagged stub named `claude`. `scan --json` reports them as `verified`,
+  `claim-invalid` `launcher-not-genuine`, `claim-invalid` `binding-mismatch:exe` and `untagged`.
+- **watch** (Linux, macOS, Windows; `e2e/watch_test.go`): `agent-start` with `unknown-tag` before
+  the owner's registry is pulled, `agent-change` to `verified` after, `agent-stop`, no duplicate
+  after a restart, stops recorded after a restart, and a second watch refused.
+- **osquery** (Linux and macOS, osquery 5.24.1; `e2e/osquery_test.go`): every query of the pack
+  for the platform runs with `osqueryi --json` while a genuine launch runs. The agents query
+  returns the stub with its claimed tag, its hash and its launcher; the launchers query the
+  launcher with the tag and its hash; on Linux the environment query the stub's `AGENT_TAG_ID`.
+  The Windows marker query has not run on Windows.
+- **Wazuh** (Linux; `scripts/validate-wazuh.sh`): in a `wazuh/wazuh-manager` 4.14.11 container,
+  `wazuh-logtest` decodes every sample line of
+  [rules/wazuh/testdata/logtest.txt](../rules/wazuh/testdata/logtest.txt) with the JSON decoder
+  and fires its rule at its level. A launch of a revoked tag that a real agent-tag refused fires
+  the CDB rule with the list that `agent-tag list --revoked --cdb` wrote. `go test ./rules` checks
+  that the sample lines are launch log records of the current format.
+
+None of this ran on a live osquery fleet or Wazuh deployment.

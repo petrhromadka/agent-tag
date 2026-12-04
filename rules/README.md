@@ -8,12 +8,16 @@ which traces each EDR actually records.
 **Status: not tested against live EDR tenants.** Every rule says so in its header. The Sigma files
 pass `sigma check` (sigma-cli); the KQL and Falcon queries follow the documented schemas but have
 not been run on real data. Run them as hunting queries first and expect to adjust field names.
+The osquery pack and the Wazuh rules run in CI (`osqueryi` 5.24.1 on Linux and macOS,
+`wazuh-logtest` of `wazuh-manager` 4.14.11 on Linux), but not on a live fleet.
 
 | Directory | Platform | Notes |
 | --- | --- | --- |
 | `kql/` | Microsoft Defender XDR advanced hunting | The untagged-agent query also checks the grandparent through the marker file, so launch chains such as `agent-tag` -> `claude.cmd` -> `node` are covered. It uses joins, so as a custom detection it must be scheduled (Continuous/NRT rules cannot join), and Defender's capped file events can drop the marker it joins on. |
 | `sigma/` | Sigma, convert for your SIEM/EDR | Direct parent only (Sigma `process_creation` has no grandparent). |
 | `crowdstrike/` | CrowdStrike Falcon Event Search | Direct parent in the main query; an optional grandparent join is included as a comment. |
+| `osquery/` | osquery query pack (`agent-tag.conf`) | Scheduled snapshots, not events: catalog agents with parent, grandparent, image hash and the tag id a launcher above claims; launchers; `AGENT_TAG_ID` from `process_envs` (Linux, macOS); marker files. Every row is a claim. See [docs/scan.md](../docs/scan.md#osquery-pack). |
+| `wazuh/` | Wazuh rules for the launch log | Decoded by Wazuh's built-in JSON decoder. Rules for `start`, `stop`, `attach`, `refused`, the `agent-start`/`agent-change`/`agent-stop` verdicts of `agent-tag watch`, and tag ids in the CDB list of revoked tags that `agent-tag list --revoked --cdb` writes. Sample lines with their expected rules are in `wazuh/testdata/`. See [docs/scan.md](../docs/scan.md#wazuh). |
 
 ## Export queries for reconcile
 
@@ -36,7 +40,9 @@ The agent list is the agent catalog, [`catalog/agents.json`](../catalog/agents.j
 1. Add the agent to the catalog: its process names and, if it runs under `node`, `bun` or
    similar, the package name that appears on its command line.
 2. Add the same names to the three `untagged-agent` rules and to `kql/reconcile-export.kql`, at
-   the spots marked `EXTEND HERE`.
+   the spots marked `EXTEND HERE`, and to the `agent_tag_agents` query of
+   `osquery/agent-tag.conf` (JSON has no comments): process names in its `p.name IN (...)` list,
+   command-line markers as `LIKE '%<marker>%'` with `_` in place of `/`.
 3. Run `go test ./rules`. It fails when a rule file is missing a name from the catalog.
 
 ## Before you use the owner rules

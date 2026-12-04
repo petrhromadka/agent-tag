@@ -45,8 +45,14 @@ echo "$sample_revoked:revoked" >>"$work/agent-tag-revoked"
 # 2. The manager, with the rules and the list.
 docker run -d --name "$name" "$image" >/dev/null
 ready() {
-  docker exec "$name" /var/ossec/bin/wazuh-control status 2>/dev/null | grep -q "wazuh-analysisd is running" &&
-    docker exec "$name" test -S /var/ossec/queue/sockets/logtest
+  # wazuh-control status exits 1 while any daemon is stopped, and optional ones (wazuh-clusterd,
+  # wazuh-maild, ...) always are, so only its output counts.
+  local status
+  status="$(docker exec "$name" /var/ossec/bin/wazuh-control status 2>&1 || true)"
+  case "$status" in
+    *"wazuh-analysisd is running"*) docker exec "$name" test -S /var/ossec/queue/sockets/logtest ;;
+    *) return 1 ;;
+  esac
 }
 wait_ready() {
   for _ in $(seq 1 100); do
@@ -56,7 +62,9 @@ wait_ready() {
     sleep 3
   done
   echo "validate-wazuh: the manager did not become ready" >&2
-  docker logs "$name" 2>&1 | tail -n 50 >&2
+  docker exec "$name" /var/ossec/bin/wazuh-control status >&2 2>&1 || true
+  docker exec "$name" ls -la /var/ossec/queue/sockets >&2 2>&1 || true
+  docker exec "$name" tail -n 40 /var/ossec/logs/ossec.log >&2 2>&1 || true
   return 1
 }
 wait_ready

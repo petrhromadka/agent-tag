@@ -15,7 +15,9 @@ through `agent-tag attach`. Detection rules for Microsoft Defender,
 Sigma and CrowdStrike Falcon flag known agents that run without a tag and inventory the ones
 that do. `agent-tag reconcile` then checks those claims offline: it reads the process telemetry
 your EDR exported and tells, per agent process, whether it is verifiably yours, another trusted
-owner's, a claim that does not hold, or untagged.
+owner's, a claim that does not hold, or untagged. Without an EDR, `agent-tag scan` and
+`agent-tag watch` reach the same verdicts from the process table of the machine they run on, and
+an osquery pack and Wazuh rules carry them to fleets that run those.
 
 - Single static Go binary for Linux, Windows and macOS. Depends only on the Go standard library
   and `golang.org/x/sys`.
@@ -31,7 +33,9 @@ owner's, a claim that does not hold, or untagged.
 > and the telemetry readers of `reconcile` are **not tested against live EDR tenants**; see
 > [rules/](rules/) and [docs/reconcile.md](docs/reconcile.md). The agent hook integrations of
 > `attach` and `integrate` are **not tested against live agents**; see
-> [docs/attach.md](docs/attach.md). No releases are published yet:
+> [docs/attach.md](docs/attach.md). The osquery pack and the Wazuh rules run in CI against
+> `osqueryi` and `wazuh-logtest`, but **not on a live osquery fleet or Wazuh deployment**; see
+> [docs/scan.md](docs/scan.md). No releases are published yet:
 > build from source. What is planned next, and why, is in [docs/roadmap.md](docs/roadmap.md).
 
 **What a tag is, and what it is not.** A tag is a signed *claim* of ownership that the launcher
@@ -125,6 +129,9 @@ running anything with `agent-tag verify --exe <program> <tag>`.
 | `attach [--tag <id>] [--agent <kind>] [--fail-closed]` | Run from an agent's session-start hook: find the agent among the processes above, verify the tag against it, record the attachment. Silent on stdout; exit 0 also on failure unless fail-closed (exit 2). |
 | `integrate <agent> --tag <id> [--managed] [--fail-closed] [--os ...] [--bin <path>] [--out <dir>]` | Print or write the hook (or wrapper) configuration for `claude-code`, `codex`, `gemini-cli`, `copilot-cli`, `cursor` or `opencode`, and what that agent can enforce. |
 | `list [--tags] [--json] [--prune]` | Running tagged agents from marker files, each checked against the live process (`running`, `unverified`, `stale`, or `attached` for an agent `attach` tagged), or issued tags with status. `--tags` also lists tags from verified cached registries (column `SOURCE`, JSON `source`: `store` or the registry source). A marker also counts as `running` when its launcher hash is in the verified registry index of the marker's own key. `--prune` removes stale markers. |
+| `list --revoked [--json\|--cdb]` | The revoked tag ids of every revocation list this machine verifies. `--cdb` writes them as a Wazuh CDB list (`<tag id>:revoked`). |
+| `scan [--json] [--events <file>] [--me <kid>]... [--launcher <file or sha256:hex>]... [--catalog <file>]` | Verify the agents running on this machine from its process table, with reconcile's verdicts, and list them with the processes they started. See [Scan and watch](#without-an-edr-scan-and-watch). |
+| `watch [--interval 10s] [scan options]` | Scan every interval and append `agent-start`, `agent-change` and `agent-stop` records to the launch log. |
 | `trust [--org] <file.pub>` | Trust another owner's public key, so their tags verify here (not under a machine policy). `--org` trusts the key to sign org trust bundles instead. |
 | `publish --to <dir> [--key <ref>] [--ttl 7d] [--next-update 24h] [--launcher <file or sha256:hex>]...` | Write your registry (public key, tags, revocation list, signed index) into a directory. See [Registry](#registry-publish-and-pull). |
 | `pull [--machine] [<source>...]` | Fetch, verify and cache registries and org trust bundles. Without sources, it pulls the sources it already knows. `--machine` writes the machine cache. |
@@ -341,7 +348,9 @@ depends on the product; this is what vendor documentation and practitioner measu
    JSON line per `start`, `stop` and `refused` launch, with the same metadata plus the agent's
    process id and creation time and its exit code. Ship it with any log collector (Elastic
    Agent, Wazuh, Azure Monitor Agent, Splunk, Fluent Bit). A `refused` line for a revoked or
-   expired tag is worth an alert.
+   expired tag is worth an alert. `agent-tag watch` adds `agent-start`, `agent-change` and
+   `agent-stop` lines with its verdicts; the [Wazuh rules](rules/wazuh/agent-tag_rules.xml) alert
+   on both kinds.
 4. **Environment** of the agent: `AGENT_TAG_ID`, `AGENT_TAG_KID`, `AGENT_TAG_OWNER`,
    `AGENT_TAG_AGENT`, `AGENT_TAG_EXPIRES`, `AGENT_TAG_MARKER` and `AGENT_TAG_LAUNCH_ID`. Most EDRs
    do not record environment variables, so this is for the agent and its tools, not for EDR.
@@ -373,10 +382,10 @@ Full details are in [docs/spec.md](docs/spec.md).
 
 ## Detection rules
 
-[rules/](rules/) has the same three checks for three platforms. All are **untested against live
-tenants**: they follow the documented schemas and the Sigma files pass `sigma check`, but nobody
-has run them on a real Defender or Falcon deployment yet. Treat them as a starting point and run
-them as hunting queries first.
+[rules/](rules/) has the same three checks for three EDR platforms. All are **untested against
+live tenants**: they follow the documented schemas and the Sigma files pass `sigma check`, but
+nobody has run them on a real Defender or Falcon deployment yet. Treat them as a starting point
+and run them as hunting queries first.
 
 | Check | Microsoft Defender (KQL) | Sigma | CrowdStrike Falcon |
 | --- | --- | --- | --- |
@@ -392,6 +401,13 @@ The untagged-agent rules look for an agent-tag parent, so they still flag an age
 tagged from its hook: they match one process event at a time and do not look at a process's
 children. Use the `reconcile` verdicts (joined on device, process id and start time) to tell
 attached agents apart.
+
+For fleets without one of those EDRs, [`osquery/agent-tag.conf`](rules/osquery/agent-tag.conf)
+is an osquery pack (catalog agents with their parents and claimed tag, launchers, processes with
+`AGENT_TAG_ID` in their environment, marker files), and
+[`wazuh/agent-tag_rules.xml`](rules/wazuh/agent-tag_rules.xml) holds Wazuh rules for the launch
+log, including `watch` verdicts and a rule for tag ids in a CDB list of revoked tags. See
+[docs/scan.md](docs/scan.md#osquery-pack).
 
 The agent list covers Claude Code, Codex CLI, Gemini CLI, GitHub Copilot CLI, Antigravity CLI
 (`agy`), OpenCode and the Cursor CLI agent (`cursor-agent`). It is the agent catalog,
@@ -446,17 +462,49 @@ Two things to set before the owner rules are useful: replace the placeholder key
 `agt_` and the new `agt2_` tag ids), and decide how you want to map key ids to owner names
 (`OwnerKeys` in the inventory query).
 
+## Without an EDR: scan and watch
+
+`agent-tag scan` verifies the agents running on this machine. It reads the process table (Linux
+`/proc`, macOS `sysctl`, Windows Toolhelp32), hashes the images of the agents and launchers, reads
+code signatures on macOS and Windows, and runs it all through the reconciler with what this
+machine trusts. The verdicts mean the same as reconcile's:
+
+```sh
+agent-tag scan
+# 3 agents on build-1 at 2026-12-04T10:00:05Z: 1 verified (1 mine), 0 other owner, 1 claim invalid, 1 untagged
+#
+# Mine
+#   claude  pid 4243  started 2026-12-04T10:00:00.11Z  run by pid 4242
+#     tag agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815: Platform team, release-bot (release automation)
+#     account builder (1001)
+#     node  pid 4250
+# ...
+```
+
+`scan --json` prints reconcile's JSON report. `agent-tag watch` scans every 10 seconds (or
+`--interval`) and appends a record to the launch log when an agent starts, when its verdict
+changes, and when it stops, so log shippers, osquery and Wazuh see verdicts as they happen.
+`scan --events <file>` writes the snapshot for `reconcile --input events:<file>`.
+
+Scan verifies what `run` and `wrap` started, but an attached agent shows as `claim-invalid`: the
+attach process ran for a moment from the agent's hook and is gone, and the launch log that names
+it is self-reported. Run scan as root or administrator to verify other accounts' agents. Details,
+the service setup for `watch`, the record format, the osquery pack and the Wazuh rules:
+[docs/scan.md](docs/scan.md).
+
 ## Limits
 
 State these plainly to anyone who relies on agent-tag:
 
 1. **EDR cannot verify signatures.** A rule that reads a tag id from a command line or a file name
-   matches a claim. Verified ownership comes only from `agent-tag reconcile`, afterwards and off
-   the endpoint, and only as far as the exported telemetry goes: a launch the EDR did not record,
-   or recorded without an image hash, cannot be verified. Reconcile reports; it blocks nothing,
-   and nothing checks claims inside the EDR itself. The launcher checks the signature before it
-   starts the agent, and `agent-tag list` checks that a marker belongs to a live agent-tag
-   launcher.
+   matches a claim, and so does every row of the osquery pack and every self-reported launch log
+   record a Wazuh rule matches. Verified ownership comes only from `agent-tag reconcile`,
+   afterwards and off the endpoint, and only as far as the exported telemetry goes (a launch the
+   EDR did not record, or recorded without an image hash, cannot be verified), or from
+   `agent-tag scan` and `watch` on the endpoint, which trust that endpoint (limit 13). They report;
+   they block nothing, and nothing checks claims inside the EDR itself. The launcher checks the
+   signature before it starts the agent, and `agent-tag list` checks that a marker belongs to a
+   live agent-tag launcher.
 2. **Code running as you is indistinguishable from you.** Anything that runs under your account
    on your machine can start the genuine launcher with your tag, or write its own command line
    and marker. Bindings limit a tag to an account and an executable, and a machine policy stops
@@ -481,7 +529,9 @@ State these plainly to anyone who relies on agent-tag:
    and Defender caps file events and can lose marker deletions.
 6. **The detection rules, the export queries and reconcile's telemetry readers have not been run
    against a live tenant.** They follow the vendors' documented schemas and are tested with
-   synthetic exports.
+   synthetic exports. The osquery pack runs in CI with `osqueryi` on Linux and macOS (not
+   Windows), and the Wazuh rules with `wazuh-logtest` on sample lines; neither has run on a live
+   fleet.
 7. **Revocation and expiry are checked at launch**, on machines that have your current
    revocation list. Registries distribute the list, but only to machines that run `pull`; a
    machine that does not keeps its old data. Only a machine policy with
@@ -504,6 +554,12 @@ State these plainly to anyone who relies on agent-tag:
 12. **The user cache can be rolled back by the user.** A process running as you can swap the
     pulled registry for an older one that is still valid. The bound is the index expiry and, under
     a machine policy, `max_age`; the machine cache is administrator-owned.
+13. **`scan` and `watch` trust the machine they run on.** They read the kernel's process table
+    with the agent-tag binary that runs them; root, or anything that can replace that binary,
+    can make them lie. They cannot verify an attached agent (its attach process is gone, and the
+    launch log that names it is self-reported), they see only a moment every interval, and
+    without root or administrator rights they cannot read other accounts' agents. For an
+    endpoint you do not trust, use an EDR and `reconcile`.
 
 ## How this relates to Defender and Entra Agent ID
 
@@ -542,7 +598,9 @@ scripts/check.sh      # gofmt, go vet and all tests; CI runs the same on Linux, 
 - `internal/store`, `internal/marker`, `internal/launchlog`, `internal/cli`: state directory,
   marker files, launch log, commands.
 - `internal/proc`: process facts (creation time, executable and its hash, script interpreter,
-  liveness, account) read from the operating system.
+  liveness, account) and the process table, read from the operating system.
+- `internal/scan`: the process snapshot of `scan` and `watch` as normalized process events, the
+  image hash cache, and the incremental launch log reader.
 - `catalog`: the agent catalog (`agents.json`, embedded in the binary) and its matcher.
 - `internal/telemetry`: the normalized process event, and one reader per input format in
   `internal/telemetry/<format>`, each with synthetic exports and golden outputs in `testdata/`
@@ -557,7 +615,12 @@ scripts/check.sh      # gofmt, go vet and all tests; CI runs the same on Linux, 
   a revocation reaching the second home, tampered, older and expired indexes rejected, trust
   bundles, and a machine policy with `registries`. Reconcile coverage: a real launch reconciled
   from a second home through `--registry`, with a forged launcher, an untagged agent and a later
-  revocation.
+  revocation. Scan coverage: four stub agents at once (genuine, fake launcher, stolen tag with the
+  wrong binary, untagged), `watch` records across a registry pull and restarts, and the osquery
+  pack run with `osqueryi` where it is installed.
+- `rules/`: `go test ./rules` checks every rule against the catalog and the Wazuh samples against
+  the launch log format; `scripts/validate-wazuh.sh` runs the Wazuh rules in a `wazuh-manager`
+  container (CI, Linux).
 - CI also cross-builds static binaries for Linux, macOS and Windows on amd64 and arm64.
 
 ## License

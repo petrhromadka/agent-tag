@@ -4,8 +4,9 @@
 places:
 
 - `agent-tag reconcile` reports a process the catalog recognizes, outside any agent-tag launch, as
-  an `untagged` agent ([docs/reconcile.md](../docs/reconcile.md)). The catalog is embedded in the
-  binary; `reconcile --catalog <file>` reads another file of the same format.
+  an `untagged` agent ([docs/reconcile.md](../docs/reconcile.md)), and so do `agent-tag scan` and
+  `watch` ([docs/scan.md](../docs/scan.md)). The catalog is embedded in the binary;
+  `--catalog <file>` on these commands reads another file of the same format instead.
 - The detection rules in [rules/](../rules/) list the same process names and command-line
   markers. `go test ./rules` fails when a rule file misses one.
 
@@ -67,5 +68,8 @@ member, so a typo never silently drops an agent.
    - [`rules/kql/reconcile-export.kql`](../rules/kql/reconcile-export.kql)
    - [`rules/sigma/untagged-ai-agent.yml`](../rules/sigma/untagged-ai-agent.yml)
    - [`rules/crowdstrike/untagged-agent.txt`](../rules/crowdstrike/untagged-agent.txt)
+   - [`rules/osquery/agent-tag.conf`](../rules/osquery/agent-tag.conf), query `agent_tag_agents`
+     (no marker, JSON has no comments): names in `p.name IN (...)`, markers as
+     `LIKE '%<marker>%'` with `_` for `/`
 3. Run `go test ./rules ./internal/reconcile`. The first checks the rules against the catalog,
    the second loads the embedded catalog.
