@@ -183,9 +183,9 @@ Linux, macOS and Windows.
     and the launch log that names it is self-reported. They are `claim-invalid`
     (`launcher-not-genuine`) with a detail that says so; reconcile with an EDR verifies them.
   - The osquery Windows marker query has not run in CI (osquery is installed on Linux and macOS
-    only), and macOS does not assert the environment query, which needs more rights than a CI
-    user has to read another process's environment, if it works at all without root. Nothing ran
-    on a live osquery fleet or Wazuh deployment.
+    only). The environment query is asserted on Linux only, as the acceptance criterion asks;
+    whether osquery reads another process's environment on macOS without root is not
+    established. Nothing ran on a live osquery fleet or Wazuh deployment.
 
 ### v8: Detection content v2
 
