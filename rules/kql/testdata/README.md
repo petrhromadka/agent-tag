@@ -43,10 +43,14 @@ return the same rows and share one expected file.
 Nothing else than the following, each in one place of `rules/kql_test.go`:
 
 - **The lookup URLs.** `https://REPLACE-ME.example.com/agent-tag/lookup.csv` and `.../revoked.csv` are
-  replaced by a Go http server on the runner that serves the fixture files, reached from the
-  container as `host.docker.internal`. If the emulator cannot read an http URL (the log says
-  `EXTERNALDATA FALLBACK`), every `externaldata(...)[url]` is replaced by a `datatable` of the same
-  rows instead. `AGENT_TAG_KUSTO_EXTERNALDATA=http` makes the fallback an error.
+  replaced by a Go https server on the runner that serves the fixture files, reached from the
+  container as `host.docker.internal`. The emulator speaks only TLS to external URLs (plain http
+  fails with "TLS error"), so `scripts/validate-kql.sh` makes a throwaway CA and a certificate for
+  `host.docker.internal` and adds the CA to the container's trust store; `externaldata` then reads
+  the fixtures for real, and the script requires that (`AGENT_TAG_KUSTO_EXTERNALDATA=https`). Without
+  it (`=datatable`, or no openssl) every `externaldata(...)[url]` is replaced by a `datatable` of the
+  same rows, and each rule's real `externaldata` text is still run once to prove that it parses and
+  binds (the log says `EXTERNALDATA FALLBACK`).
 - **REPLACE placeholders** that match nothing (`kqlTestValues`): the owner key of `foreign-tag.kql`
   and `inventory.kql`, and the launcher hashes of `launcher-hash-not-published.kql`, are set to the
   scenario's values. Without them every tag is foreign and every launcher unpublished.

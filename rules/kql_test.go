@@ -41,6 +41,10 @@ import (
 
 var updateKQL = flag.Bool("update-kql", false, "rewrite rules/kql/testdata/expected from the Kusto emulator's results")
 
+// kqlUsesExternalData finds the externaldata operator in a query line that is not a comment (the
+// word also appears in rule headers).
+var kqlUsesExternalData = regexp.MustCompile(`(?m)^[^/\n]*\bexternaldata\s*\(`)
+
 const (
 	// kqlNow is the fixed value of now() in every rule run, so that ago() and the lookback windows
 	// are the same on every run. The fixtures are of 2026-12-01.
@@ -773,6 +777,11 @@ func TestKustoEmulator(t *testing.T) {
 	}
 	t.Logf("now() is fixed to %s with the %s form", kqlNow, c.nowMode)
 
+	// 2b. Settle the v1 rules' `has " run "` (report V2) in the engine itself: the padded needle,
+	// the bare term and the claim-shape regex the rules use now, on the command lines that tell
+	// them apart.
+	t.Run("has-run-semantics", func(t *testing.T) { kqlSettleHasRun(t, c) })
+
 	// 3. externaldata over http: a fixture server on the runner. The container needs a route to
 	// the runner (scripts/validate-kql.sh adds host.docker.internal) and the cluster's callout policy
 	// must allow external_data calls.
@@ -825,7 +834,7 @@ func TestKustoEmulator(t *testing.T) {
 			realQ = strings.ReplaceAll(realQ, kqlRevokedURL, base+"/revoked.csv")
 			if mode == "datatable" {
 				q = kqlDatatableFor(t, q, map[string]string{kqlLookupURL: kqlLookupFile, kqlRevokedURL: kqlRevoked})
-				if strings.Contains(realQ, "externaldata") {
+				if kqlUsesExternalData.MatchString(realQ) {
 					// The rows come from a datatable, so prove that the shipped text parses and binds:
 					// the only error allowed from the real externaldata is a run-time one.
 					_, perr := c.query(realQ)
@@ -840,8 +849,8 @@ func TestKustoEmulator(t *testing.T) {
 				}
 			} else {
 				q = realQ
-				if strings.Contains(q, "externaldata") {
-					t.Logf("%s: parse-and-bind proven by running the real externaldata over %s", rule, mode)
+				if kqlUsesExternalData.MatchString(q) {
+					t.Logf("%s: runs its real externaldata over %s", rule, mode)
 				}
 			}
 			if kqlNRT[rule] {
@@ -1156,6 +1165,56 @@ func TestKQLNRTRulesFollowTheNRTRestrictions(t *testing.T) {
 	for _, want := range []string{"both hashes", "empty", "wrap", "attach"} {
 		if !strings.Contains(hash, want) {
 			t.Errorf("kql/launcher-hash-not-published.kql: the header must explain %q", want)
+		}
+	}
+}
+
+// kqlSettleHasRun runs the three ways of finding `agent-tag run` on a command line in the engine
+// and checks what the rules rely on: the claim-shape regex finds exactly the launches, and the
+// padded `has " run "` of the v1 rules behaves like the bare term `has "run"`, which also matches
+// `verify --tag <id> run` and cannot tell a launch from a later --tag. The full table is logged.
+func kqlSettleHasRun(t *testing.T, c *kustoClient) {
+	cases := []struct {
+		cmd                 string
+		padded, term, claim bool
+	}{
+		{`agent-tag run --tag agt2_x`, true, true, true},
+		{`"C:\Program Files\agent-tag\agent-tag.exe" run --tag=agt_x`, true, true, true},
+		{`agent-tag run -- claude --tag x`, true, true, true},
+		{`agent-tag rerun --tag agt2_x`, false, false, false},
+		{`agent-tag runner --tag agt2_x`, false, false, false},
+		{`agent-tag verify --tag agt2_x run`, true, true, false},
+		{`agent-tag verify run`, true, true, false},
+	}
+	var rows []string
+	for _, k := range cases {
+		rows = append(rows, kqlLiteral("string", k.cmd))
+	}
+	q := "datatable(Cmd: string) [" + strings.Join(rows, ", ") + "]\n" +
+		`| extend Padded = Cmd has " run ", Term = Cmd has "run", Claim = Cmd matches regex @"(^|\s)run\s(.*\s)?-{1,2}tag(\s|=)"`
+	res, err := c.query(q)
+	if err != nil {
+		t.Fatalf("has-run query: %v", err)
+	}
+	if len(res.Rows) != len(cases) {
+		t.Fatalf("has-run query returned %d rows, want %d", len(res.Rows), len(cases))
+	}
+	asBool := func(v any) string {
+		s := kqlCell("bool", v)
+		switch s {
+		case "1":
+			return "true"
+		case "0":
+			return "false"
+		}
+		return s
+	}
+	for i, k := range cases {
+		got := [3]string{asBool(res.Rows[i][1]), asBool(res.Rows[i][2]), asBool(res.Rows[i][3])}
+		want := [3]string{strconv.FormatBool(k.padded), strconv.FormatBool(k.term), strconv.FormatBool(k.claim)}
+		t.Logf("%-62s has \" run \"=%s  has \"run\"=%s  claim regex=%s", k.cmd, got[0], got[1], got[2])
+		if got != want {
+			t.Errorf("%s: got has \" run \"=%s, has \"run\"=%s, claim regex=%s; want %s, %s, %s", k.cmd, got[0], got[1], got[2], want[0], want[1], want[2])
 		}
 	}
 }

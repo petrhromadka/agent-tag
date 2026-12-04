@@ -140,6 +140,9 @@ if [ "$have_tls" = 1 ]; then
     fi' >&2 2>&1 || true
   export AGENT_TAG_KUSTO_TLS_CERT="$work/server.pem"
   export AGENT_TAG_KUSTO_TLS_KEY="$work/server.key"
+  # With the CA in place the emulator reads externaldata over https (CI, 2026-12-04), so a fall back
+  # to datatables would hide a regression: require the real path unless the caller chose a mode.
+  export AGENT_TAG_KUSTO_EXTERNALDATA="${AGENT_TAG_KUSTO_EXTERNALDATA:-https}"
 fi
 export AGENT_TAG_KUSTO_URL="$url"
 export AGENT_TAG_REQUIRE_KUSTO=1
