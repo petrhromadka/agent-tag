@@ -1170,9 +1170,10 @@ func TestKQLNRTRulesFollowTheNRTRestrictions(t *testing.T) {
 }
 
 // kqlSettleHasRun runs the three ways of finding `agent-tag run` on a command line in the engine
-// and checks what the rules rely on: the claim-shape regex finds exactly the launches, and the
-// padded `has " run "` of the v1 rules behaves like the bare term `has "run"`, which also matches
-// `verify --tag <id> run` and cannot tell a launch from a later --tag. The full table is logged.
+// and pins what it answers (first run 2026-12-04, engine 1.0.9834.19174). The padded
+// `has " run "` of the v1 rules is not the bare term `has "run"`: it needs a space on both sides,
+// so it misses a run at the end of the line, and it matches any space-delimited run, launch or not
+// (`verify run --json`). The claim-shape regex the rules use finds exactly the launch shape.
 func kqlSettleHasRun(t *testing.T, c *kustoClient) {
 	cases := []struct {
 		cmd                 string
@@ -1183,8 +1184,9 @@ func kqlSettleHasRun(t *testing.T, c *kustoClient) {
 		{`agent-tag run -- claude --tag x`, true, true, true},
 		{`agent-tag rerun --tag agt2_x`, false, false, false},
 		{`agent-tag runner --tag agt2_x`, false, false, false},
-		{`agent-tag verify --tag agt2_x run`, true, true, false},
-		{`agent-tag verify run`, true, true, false},
+		{`agent-tag verify --tag agt2_x run`, false, true, false},
+		{`agent-tag verify run`, false, true, false},
+		{`agent-tag verify run --json`, true, true, false},
 	}
 	var rows []string
 	for _, k := range cases {
@@ -1219,8 +1221,9 @@ func kqlSettleHasRun(t *testing.T, c *kustoClient) {
 	}
 }
 
-// A Kusto "has" matches whole terms, so has " run " is just has "run": it also matches
-// 'agent-tag verify run' and cannot tell run from a later --tag. The rules use the claim-shape regex.
+// A padded has " run " matches any space-delimited run, launch or not ('agent-tag verify run
+// --json'), and misses a run at the end of the line (kqlSettleHasRun shows it in the engine); it
+// cannot tell a launch from another use of the word. The rules use the claim-shape regex.
 func TestKQLRulesDoNotUsePaddedHas(t *testing.T) {
 	for _, rule := range kqlRuleFiles(t) {
 		var code []string

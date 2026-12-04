@@ -64,8 +64,11 @@ and dynamic values as compact JSON. Everything else is compared as the emulator 
 
 ## The cases the expected files pin down
 
-- `has " run "`: a Kusto `has` matches whole terms, so the padded needle is just the term `run`. The
-  rules use the claim-shape regex `(^|\s)run\s(.*\s)?-{1,2}tag(\s|=)` instead. `rerun` (12003) and
+- `has " run "`: the subtest `has-run-semantics` runs it in the engine next to `has "run"` and the
+  claim-shape regex. The padded needle needs a space on both sides: it matches any space-delimited
+  `run`, launch or not (`agent-tag verify run --json`), and misses a `run` at the end of the line,
+  which the bare term matches. The rules use the claim-shape regex
+  `(^|\s)run\s(.*\s)?-{1,2}tag(\s|=)` instead. `rerun` (12003) and
   `verify --tag ... run` (12004) must not be read as launches by `foreign-tag.kql`, `inventory.kql`
   and `revoked-id.kql`; `run --tag=<v1 id>` (12005) must be.
 - Package markers such as `@anthropic-ai/claude-code` have slashes, a Windows command line has

@@ -45,7 +45,7 @@ let Interpreters = dynamic(["node", "node.exe", "bun", "bun.exe", "python", "pyt
     "python3.exe", "deno", "deno.exe"]);
 let Launchers = dynamic(["agent-tag", "agent-tag.exe"]);
 // a launch claim on a command line, as the reconciler reads it: "run", then --tag or -tag
-// (not a Kusto "has": that matches whole terms, so " run " is just the term run)
+// (not the v1 rules' has " run ", which matches any space-delimited run, launch or not)
 let ClaimShape = @"(^|\s)run\s(.*\s)?-{1,2}tag(\s|=)";
 let Markers = DeviceFileEvents
     | where Timestamp > ago(lookback + 1h)
