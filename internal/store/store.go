@@ -4,6 +4,7 @@ package store
 
 import (
 	"crypto/ed25519"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -25,6 +26,7 @@ const EnvHome = "AGENT_TAG_HOME"
 //	trusted/*.pub   public keys this machine accepts tags from
 //	tags/<id>.tag   tags issued or imported on this machine
 //	revocations/<kid>.rl  signed revocation lists
+//	state/revocation-seq.json  highest revocation list seq seen per key
 type Store struct{ Root string }
 
 // DefaultRoot returns $AGENT_TAG_HOME or the per-OS user config directory.
@@ -162,9 +164,11 @@ func (s *Store) AddTrusted(file string) (string, error) {
 	return kid, writeFile(filepath.Join(s.dir("trusted"), kid+".pub"), []byte(tag.EncodePublicKey(pub)), 0o644)
 }
 
-// SaveTag stores a serialized tag under its id.
+// SaveTag stores a serialized tag under its id, readable only by its owner:
+// whoever holds the token can launch under it with a launcher that trusts
+// the owner key.
 func (s *Store) SaveTag(t *tag.Tag) error {
-	return writeFile(filepath.Join(s.dir("tags"), t.ID+".tag"), []byte(t.Token+"\n"), 0o644)
+	return writeFile(filepath.Join(s.dir("tags"), t.ID+".tag"), []byte(t.Token+"\n"), 0o600)
 }
 
 // Tags returns every parseable tag in the store, ordered by issue time.
@@ -215,16 +219,29 @@ func (s *Store) revocationPath(kid string) string {
 }
 
 // LoadRevocationList reads and verifies the stored list for kid. A missing
-// file yields an empty list at sequence 0.
+// file yields an empty list at sequence 0. A list older than one already seen
+// is refused with ErrRevocationRollback.
 func (s *Store) LoadRevocationList(kid string, trust tag.TrustSet) (*tag.RevocationList, error) {
+	l := &tag.RevocationList{V: tag.Version, KID: kid}
 	data, err := os.ReadFile(s.revocationPath(kid))
-	if errors.Is(err, os.ErrNotExist) {
-		return &tag.RevocationList{V: tag.Version, KID: kid}, nil
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+	case err != nil:
+		return nil, err
+	default:
+		if l, err = tag.ParseRevocationList(string(data), trust); err != nil {
+			return nil, err
+		}
 	}
+	seen, err := s.seenSeqs()
 	if err != nil {
 		return nil, err
 	}
-	return tag.ParseRevocationList(string(data), trust)
+	if l.Seq < seen[kid] {
+		return nil, fmt.Errorf("%w: the stored revocation list for key %s has seq %d, but seq %d was already seen here",
+			ErrRevocationRollback, kid, l.Seq, seen[kid])
+	}
+	return l, nil
 }
 
 // SaveRevocationList stores a serialized list for kid.
@@ -234,10 +251,15 @@ func (s *Store) SaveRevocationList(kid, token string) error {
 
 // Revocations loads and verifies every stored list plus extra list files. A
 // list that fails verification is an error: revocation checks fail closed.
+//
+// Per owner key only the list with the highest seq is used, and the highest
+// seq ever used is remembered in the store. When every list available for a
+// key is older than that, Revocations fails with ErrRevocationRollback, so an
+// old list cannot be swapped in to un-revoke a tag.
 func (s *Store) Revocations(trust tag.TrustSet, extra ...string) (tag.Revocations, error) {
 	files, _ := filepath.Glob(filepath.Join(s.dir("revocations"), "*.rl"))
 	files = append(files, extra...)
-	var out tag.Revocations
+	newest := map[string]*tag.RevocationList{}
 	for _, f := range files {
 		data, err := os.ReadFile(f)
 		if err != nil {
@@ -247,7 +269,75 @@ func (s *Store) Revocations(trust tag.TrustSet, extra ...string) (tag.Revocation
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", f, err)
 		}
+		if cur, ok := newest[l.KID]; !ok || l.Seq > cur.Seq {
+			newest[l.KID] = l
+		}
+	}
+	seen, err := s.seenSeqs()
+	if err != nil {
+		return nil, err
+	}
+	changed := false
+	out := make(tag.Revocations, 0, len(newest))
+	for kid, l := range newest {
+		if l.Seq < seen[kid] {
+			return nil, fmt.Errorf("%w: the newest revocation list for key %s has seq %d, but seq %d was already seen here",
+				ErrRevocationRollback, kid, l.Seq, seen[kid])
+		}
+		if l.Seq > seen[kid] {
+			seen[kid] = l.Seq
+			changed = true
+		}
 		out = append(out, l)
 	}
+	if changed {
+		if err := s.saveSeenSeqs(seen); err != nil {
+			return nil, err
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].KID < out[j].KID })
 	return out, nil
+}
+
+// ErrRevocationRollback reports a revocation list older than one already seen.
+var ErrRevocationRollback = fmt.Errorf("%w: rollback", tag.ErrRevocationBad)
+
+func (s *Store) seenPath() string { return filepath.Join(s.dir("state"), "revocation-seq.json") }
+
+// seenSeqs returns the highest revocation list seq seen per key id.
+func (s *Store) seenSeqs() (map[string]int64, error) {
+	seen := map[string]int64{}
+	data, err := os.ReadFile(s.seenPath())
+	if errors.Is(err, os.ErrNotExist) {
+		return seen, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if err := json.Unmarshal(data, &seen); err != nil {
+		return nil, fmt.Errorf("%s: %w", s.seenPath(), err)
+	}
+	return seen, nil
+}
+
+func (s *Store) saveSeenSeqs(seen map[string]int64) error {
+	data, err := json.Marshal(seen)
+	if err != nil {
+		return err
+	}
+	return writeFile(s.seenPath(), append(data, '\n'), 0o600)
+}
+
+// NoteRevocationSeq records that a list with seq exists for kid, so that
+// older lists are refused from now on.
+func (s *Store) NoteRevocationSeq(kid string, seq int64) error {
+	seen, err := s.seenSeqs()
+	if err != nil {
+		return err
+	}
+	if seq <= seen[kid] {
+		return nil
+	}
+	seen[kid] = seq
+	return s.saveSeenSeqs(seen)
 }

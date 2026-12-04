@@ -1,13 +1,14 @@
 //go:build !windows
 
-package marker
+package proc
 
 import (
 	"errors"
 	"syscall"
 )
 
-func processAlive(pid int) bool {
+// Alive reports whether process pid exists.
+func Alive(pid int) bool {
 	if pid <= 0 {
 		return false
 	}

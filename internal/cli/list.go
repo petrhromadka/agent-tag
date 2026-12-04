@@ -6,8 +6,10 @@ import (
 	"fmt"
 	"os"
 	"text/tabwriter"
+	"time"
 
 	"github.com/petrhromadka/agent-tag/internal/marker"
+	"github.com/petrhromadka/agent-tag/internal/proc"
 	"github.com/petrhromadka/agent-tag/internal/tag"
 )
 
@@ -16,15 +18,26 @@ type listedTag struct {
 	Status string `json:"status"`
 }
 
+// Marker states reported by list. Only "running" means the marker was
+// written by a live agent-tag launcher; the owner and agent of the others are
+// whatever the file claims.
+const (
+	stateRunning    = "running"
+	stateStale      = "stale"
+	stateUnverified = "unverified"
+)
+
 type listedAgent struct {
 	TagID       string `json:"tag_id"`
 	KID         string `json:"kid"`
 	Owner       string `json:"owner"`
 	Agent       string `json:"agent"`
 	Command     string `json:"command"`
+	LaunchID    string `json:"launch_id,omitempty"`
 	LauncherPID int    `json:"launcher_pid"`
 	Started     string `json:"started"`
 	State       string `json:"state"`
+	Reason      string `json:"reason,omitempty"`
 	Marker      string `json:"marker"`
 }
 
@@ -54,19 +67,17 @@ func (a *App) list(args []string) int {
 		a.errorf("%v", err)
 		return exitInvalid
 	}
+	self, selfErr := proc.ExeSHA256(os.Getpid())
 	out := []listedAgent{}
 	for _, e := range entries {
-		state := "running"
-		if !e.Alive {
-			state = "stale"
-			if *prune {
-				_ = marker.Remove(e.Path)
-				continue
-			}
+		state, reason := checkLauncher(e, self, selfErr)
+		if state == stateStale && *prune {
+			_ = marker.Remove(e.Path)
+			continue
 		}
 		out = append(out, listedAgent{
-			TagID: e.TagID, KID: e.KID, Owner: e.Owner, Agent: e.Agent, Command: e.Command,
-			LauncherPID: e.LauncherPID, Started: e.Started, State: state, Marker: e.Path,
+			TagID: e.TagID, KID: e.KID, Owner: e.Owner, Agent: e.Agent, Command: e.Command, LaunchID: e.LaunchID,
+			LauncherPID: e.LauncherPID, Started: e.Started, State: state, Reason: reason, Marker: e.Path,
 		})
 	}
 	if *asJSON {
@@ -82,7 +93,49 @@ func (a *App) list(args []string) int {
 		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%d\t%s\t%s\n", e.TagID, e.Owner, e.Agent, e.Command, e.LauncherPID, e.Started, e.State)
 	}
 	_ = w.Flush()
+	for _, e := range out {
+		if e.Reason != "" {
+			fmt.Fprintf(a.Stdout, "%s (pid %d) is %s: %s\n", e.TagID, e.LauncherPID, e.State, e.Reason)
+		}
+	}
 	return exitOK
+}
+
+// checkLauncher decides whether the process a marker names is the agent-tag
+// launcher that wrote it: alive, started when the marker says, and running
+// the same agent-tag binary as this command. Anything can write a marker
+// file, so a marker that fails these checks is reported as unverified and its
+// owner is only a claim.
+func checkLauncher(e marker.Entry, self string, selfErr error) (state, reason string) {
+	if !e.Alive {
+		return stateStale, "the launcher process has exited"
+	}
+	if e.LauncherStart == "" {
+		return stateUnverified, "the marker has no launch metadata (written by an older or a foreign launcher)"
+	}
+	recorded, err := time.Parse(time.RFC3339Nano, e.LauncherStart)
+	if err != nil {
+		return stateUnverified, "the marker's launcher_start is not a valid time"
+	}
+	started, err := proc.StartTime(e.LauncherPID)
+	if err != nil {
+		return stateUnverified, fmt.Sprintf("cannot read the start time of process %d: %v", e.LauncherPID, err)
+	}
+	if !proc.SameStart(started, recorded) {
+		return stateUnverified, fmt.Sprintf("process %d started at %s, not at %s: it is not the launcher that wrote this marker (pid reused?)",
+			e.LauncherPID, marker.Precise(started), e.LauncherStart)
+	}
+	if selfErr != nil {
+		return stateUnverified, fmt.Sprintf("cannot hash this agent-tag binary: %v", selfErr)
+	}
+	h, err := proc.ExeSHA256(e.LauncherPID)
+	if err != nil {
+		return stateUnverified, fmt.Sprintf("cannot read the executable of process %d: %v", e.LauncherPID, err)
+	}
+	if h != self {
+		return stateUnverified, fmt.Sprintf("process %d is not running this agent-tag binary", e.LauncherPID)
+	}
+	return stateRunning, ""
 }
 
 func (a *App) listTags(home string, asJSON bool) int {

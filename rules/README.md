@@ -1,8 +1,9 @@
 # Detection rules
 
 Queries that use what `agent-tag run` leaves behind (launcher command line, marker file) to find
-AI agents running without a tag, tags from owner keys that are not yours, and an inventory of
-tagged agents. See the main [README](../README.md) for the overview.
+AI agents running without a tag, launches that claim owner keys that are not yours, and an
+inventory of tagged launches. See the main [README](../README.md) for the overview, including
+which traces each EDR actually records.
 
 **Status: not tested against live EDR tenants.** Every rule says so in its header. The Sigma files
 pass `sigma check` (sigma-cli); the KQL and Falcon queries follow the documented schemas but have
@@ -10,7 +11,7 @@ not been run on real data. Run them as hunting queries first and expect to adjus
 
 | Directory | Platform | Notes |
 | --- | --- | --- |
-| `kql/` | Microsoft Defender XDR advanced hunting | The untagged-agent query also checks the grandparent through the marker file, so launch chains such as `agent-tag` -> `claude.cmd` -> `node` are covered. |
+| `kql/` | Microsoft Defender XDR advanced hunting | The untagged-agent query also checks the grandparent through the marker file, so launch chains such as `agent-tag` -> `claude.cmd` -> `node` are covered. It uses joins, so as a custom detection it must be scheduled (Continuous/NRT rules cannot join), and Defender's capped file events can drop the marker it joins on. |
 | `sigma/` | Sigma, convert for your SIEM/EDR | Direct parent only (Sigma `process_creation` has no grandparent). |
 | `crowdstrike/` | CrowdStrike Falcon Event Search | Direct parent in the main query; an optional grandparent join is included as a comment. |
 
@@ -25,5 +26,7 @@ not been run on real data. Run them as hunting queries first and expect to adjus
 
 - Replace the placeholder key id `000000000000` with the key ids printed by `agent-tag keygen`.
   Until you do, every tag counts as foreign.
-- EDR cannot verify signatures. A rule match shows a launcher or file name that *claims* a tag.
-  See "Security considerations" in [docs/spec.md](../docs/spec.md).
+- EDR cannot verify signatures, and a tag id is not signed: any process can put any tag id,
+  with your key id or another, on its command line or in a file name. A rule match shows a
+  launcher or file name that *claims* a tag, and filtering out your key ids does not prove those
+  launches are yours. See "Security considerations" in [docs/spec.md](../docs/spec.md).

@@ -1,4 +1,5 @@
-// agent-tag: agent launched under a tag from an owner key that is not yours
+// agent-tag: agent launch that claims an owner key that is not yours
+// (a tag id is not signed and EDR cannot check signatures: the key id is a claim)
 // CrowdStrike Falcon, Event Search (Splunk-style query language) over ProcessRollup2.
 //
 // STATUS: NOT tested against a live Falcon tenant.

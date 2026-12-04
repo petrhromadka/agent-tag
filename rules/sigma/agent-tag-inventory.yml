@@ -6,7 +6,8 @@ description: |
     is in the command line. Aggregate on the tag id in your SIEM to get "which tagged agents ran
     where, and when". This rule is informational and meant to feed a dashboard, not to alert.
     Launches that pass the tag as a file path or token do not show the id on the command line;
-    use the companion marker rule (agent-tag-marker.yml) for those.
+    use the companion marker rule (agent-tag-marker.yml) for those. The owner key id in a tag id
+    is a claim: EDR cannot verify signatures.
     Not tested against a live EDR or SIEM.
 references:
     - https://github.com/petrhromadka/agent-tag

@@ -1,4 +1,4 @@
-// agent-tag: inventory of tagged agents by tag id and owner
+// agent-tag: inventory of tagged launches by tag id and claimed owner
 // Microsoft Defender XDR advanced hunting.
 //
 // STATUS: written against the documented advanced hunting schema, NOT tested
@@ -7,7 +7,8 @@
 // Lists every tag id seen in the lookback window with the devices and accounts
 // it ran on and when. The owner name is not visible to EDR (it lives in the
 // marker file content and the signed tag), so map owner key ids to owners in
-// OwnerKeys below: one row per key you or your team issue tags with.
+// OwnerKeys below: one row per key you or your team issue tags with. The key id
+// in a tag id is a claim: EDR cannot check the signature.
 let lookback = 30d;
 // REPLACE: key id (from `agent-tag keygen`) -> owner label
 let OwnerKeys = datatable(OwnerKeyId: string, Owner: string) [

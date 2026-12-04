@@ -1,0 +1,128 @@
+# Roadmap
+
+agent-tag's first version makes honestly launched agents visible with a claimed owner: the tag
+id on the launcher's command line is recorded by every EDR. It does not yet let anyone tell
+*my* agents from *foreign* ones in a way that survives a process that lies: a tag id is not
+signed, EDR cannot check signatures, and only agents started through `agent-tag run` carry a
+tag. This roadmap closes those gaps in order. Each step is one change that keeps CI green on
+Linux, macOS and Windows.
+
+## The design it works towards
+
+- **The tag is a signed policy, not a badge the process shows.** Anything a process shows, it can
+  copy. A tag says: *owner O claims agents that run binary B, as account U, on device D,
+  launched this way, until T.*
+- **Recognition is a join against facts the process cannot forge.** An EDR records the process
+  image and its hash or signer, its parent, its account, its device and its creation time from
+  the kernel. A verifier the owner controls joins those facts with the tag policy and checks the
+  signatures, and pushes the verdicts back into the EDR as a lookup table.
+- **Markers, logs and ids are join keys, never credentials.** The signed tag stays out of places
+  other processes can read.
+- **A network gateway is the second place verification can happen**, with per-request signatures
+  that cannot be replayed, for agents that call model APIs through it.
+- **The honest limit stays:** code running as your account on your device can run your allowed
+  agent under your tag. The design reduces "foreign" to that case and makes everything else
+  detectable.
+
+## Steps
+
+| Step | Theme | Closes |
+| --- | --- | --- |
+| v2 | Honest baseline (this change) | Signed tag leaking through the marker and environment; `list` trusting forged markers; revocation rollback; overclaiming docs |
+| v3 | Tag format 2: bound policy tags, machine policy, 128-bit key ids, JWS form | Stolen tags usable with any binary, account or trust store; 48-bit key id collisions |
+| v4 | Registry and revocation distribution | Revocations that never reach other machines; trust spread by copying key files |
+| v5 | Reconciler: verification where EDR cannot do it | EDR showing unverified claims; forged launchers; replayed tags |
+| v6 | Attach mode, IDE wrapper, OpenTelemetry | Agents not started through `run` (IDE extensions, managed agents) |
+| v7 | Local tracker plus osquery and Wazuh content | People and machines without an EDR |
+| v8 | Detection content v2 and real-telemetry CI | Rules that trust key-id substrings; rules never run on real telemetry; unknown custom agents |
+| v9 | Connectors: pull telemetry, push verdicts | Verification that stays offline instead of reaching the EDR |
+| v10 | Gateway with per-launch request signatures (RFC 9421) | Replayable header; no enforcement point; agents the endpoint never sees |
+
+### v2: Honest baseline
+
+- The marker no longer contains the signed tag. It is mode `0600` and carries launch metadata: a
+  random `launch_id`, the launcher's process creation time, the launched executable's path and
+  SHA-256, and the account.
+- The signed tag reaches the agent's environment only with `--export-token` (implied by
+  `--header-env`, which now warns that the header is a replayable credential).
+- A launch log (`launches.jsonl`) records `start`, `stop` and `refused` launches with process ids
+  and creation times that join with EDR process events.
+- `agent-tag list` shows a marker as `running` only when its process is alive, started when the
+  marker says, and runs this agent-tag binary; otherwise `unverified` or `stale`, with the reason.
+- Each machine remembers the newest revocation list per key and refuses older ones.
+- README and spec state what each EDR actually records and what agent-tag does not prove.
+
+### v3: Tag format 2
+
+- A token format based on compact JWS (EdDSA) with a 128-bit key fingerprint, so any JWS library
+  can verify it and key ids cannot be ground to collide. Version 1 tags keep verifying unless
+  policy forbids them.
+- Optional bindings, enforced by the launcher and later by the reconciler: allowed accounts,
+  executables (hash, Authenticode publisher or Apple team id), hosts and launch modes, plus links
+  to other identity systems (Microsoft Entra Agent ID, SPIFFE ID, OIDC subject).
+- A machine policy in an administrator-owned directory: a trust bundle that replaces per-user
+  trust and `--pub`, fail-closed revocation freshness, allowed owners, pinned launcher hashes and
+  default tags.
+
+### v4: Registry
+
+- A static, signed registry (served over HTTPS, from a directory or from git) of owner keys,
+  issued tags, revocation lists and launcher hashes, with freshness and rollback protection.
+- `publish` and `pull`; verification by tag id without the signed tag present on the machine.
+
+### v5: Reconciler
+
+- `agent-tag reconcile` reads process telemetry exported from Defender, Sysmon, osquery, Elastic
+  and Falcon, plus the launch log, builds process trees, and decides per agent process:
+  `verified` (mine or another trusted owner's), `claim-invalid` with the reason (launcher not
+  genuine, unknown tag, bad signature, expired, revoked, binding mismatch) or `untagged`.
+- Outputs JSON, a CSV lookup table for EDRs and a summary.
+
+### v6: Attach mode
+
+- `agent-tag attach`, run from the agents' own hooks, binds running agents that were not started
+  through `run` to a tag. Claude Code (`allowManagedHooksOnly`) and Codex
+  (`allow_managed_hooks_only`) can enforce such hooks through managed settings.
+- `agent-tag wrap` for IDE wrapper settings such as Claude Code's `claudeProcessWrapper`.
+- `agent-tag integrate <agent>` prints the configuration, and the launcher sets
+  `OTEL_RESOURCE_ATTRIBUTES` so agents' own telemetry carries the tag id.
+
+### v7: Local tracker
+
+- `agent-tag scan` and `watch` verify running agents from the operating system's own process
+  table, without an EDR. An osquery pack and Wazuh rules ship alongside.
+
+### v8: Detection content v2
+
+- Rules that join reconciler verdicts and annotate Defender's own AI agent inventory with owners,
+  near-real-time rules for non-genuine launchers, revoked-tag lists, and a heuristic for
+  processes that talk to model APIs without a verified tag.
+- CI runs the KQL in a Kusto emulator and the Sigma rules against real Sysmon events.
+
+### v9: Connectors
+
+- Pull telemetry from Defender, Elastic, Wazuh and Falcon APIs; push verdicts back as a Sentinel
+  watchlist, an `externaldata` CSV, an Elastic lookup index, a Wazuh CDB list or a Falcon lookup
+  file.
+
+### v10: Gateway
+
+- A per-launch key, certified through a device delegation from the owner key, signs each model
+  API request through a local sidecar (RFC 9421 HTTP Message Signatures). A gateway verifies the
+  chain, rejects replays, logs attribution and strips the proof before the request reaches the
+  model provider.
+
+## Not planned
+
+- A privileged attestation daemon with TPM-held keys: the EDR is already the privileged
+  observer.
+- Code-signed or published release binaries: until there are releases, the reconciler and the
+  rules pin the launcher binaries you build yourself by hash.
+- Tagging cloud and SaaS agents through EDR: they never run on your endpoints. Identity
+  systems, audit logs and the gateway cover them.
+
+Where a standard already covers part of the problem, agent-tag maps to it instead of competing:
+Defender's local AI agent inventory for discovery, Entra Agent ID and SPIFFE for workload
+identity, RFC 9421, WIMSE and Web Bot Auth for request signatures, the OpenTelemetry GenAI
+conventions for telemetry, Sigma for detection logic, and the Agent Passport draft for the
+owner-binding vocabulary.

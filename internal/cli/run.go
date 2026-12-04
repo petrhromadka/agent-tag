@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"flag"
 	"fmt"
@@ -13,17 +15,21 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/petrhromadka/agent-tag/internal/launchlog"
 	"github.com/petrhromadka/agent-tag/internal/marker"
+	"github.com/petrhromadka/agent-tag/internal/proc"
 	"github.com/petrhromadka/agent-tag/internal/tag"
 )
 
 // HeaderName is the HTTP header that carries the tag for proxies.
 const HeaderName = "X-Agent-Tag"
 
-// injected environment variable names; any inherited value is replaced.
+// injected environment variable names; any inherited value is replaced or,
+// for the token variables when the token is not exported, removed.
 var envNames = []string{
 	"AGENT_TAG_ID", "AGENT_TAG_KID", "AGENT_TAG_OWNER", "AGENT_TAG_AGENT",
-	"AGENT_TAG_EXPIRES", "AGENT_TAG_MARKER", "AGENT_TAG_TOKEN", "AGENT_TAG_HEADER",
+	"AGENT_TAG_EXPIRES", "AGENT_TAG_MARKER", "AGENT_TAG_LAUNCH_ID",
+	"AGENT_TAG_TOKEN", "AGENT_TAG_HEADER",
 }
 
 func (a *App) run(args []string) int {
@@ -36,7 +42,8 @@ func (a *App) run(args []string) int {
 	var pub, revs repeated
 	fs.Var(&pub, "pub", "trust only this public key file instead of the store's trusted keys (repeatable)")
 	fs.Var(&revs, "revocations", "also read this revocation list file (repeatable)")
-	headerEnv := fs.String("header-env", "", "also set this environment variable to \""+HeaderName+": <token>\" for tools that read custom headers from the environment")
+	exportToken := fs.Bool("export-token", false, "also give the agent the full signed tag in AGENT_TAG_TOKEN and AGENT_TAG_HEADER (a replayable credential)")
+	headerEnv := fs.String("header-env", "", "also set this environment variable to \""+HeaderName+": <token>\" for tools that read custom headers from the environment (implies --export-token)")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return exitOK
@@ -53,12 +60,21 @@ func (a *App) run(args []string) int {
 		return exitLauncher
 	}
 	host, _ := os.Hostname()
+	user := proc.CurrentUser()
+	launcherStart, err := proc.StartTime(os.Getpid())
+	if err != nil {
+		a.errorf("note: cannot read this process's start time (%v); 'agent-tag list' will show the agent as unverified", err)
+	}
 	t, err := a.verifyRef(s, *ref, pub, revs, host)
 	if err != nil {
+		a.logRefused(*ref, t, host, user, launcherStart, err)
 		a.errorf("refusing to run: %v", err)
 		return exitLauncher
 	}
-	if !tag.IDPattern.MatchString(*ref) {
+	switch {
+	case strings.HasPrefix(strings.TrimSpace(*ref), tag.TokenPrefix+"."):
+		a.errorf("note: the full signed tag is on this command line, where other local users and EDR can read and replay it; pass --tag %s instead", t.ID)
+	case !tag.IDPattern.MatchString(*ref):
 		a.errorf("note: the tag id is not on this command line, so EDR command-line telemetry will not show it; pass --tag %s to include it", t.ID)
 	}
 	bin, err := exec.LookPath(cmdArgs[0])
@@ -69,32 +85,51 @@ func (a *App) run(args []string) int {
 		}
 		return exitNoExec
 	}
+	exePath, err := filepath.Abs(bin)
+	if err != nil {
+		exePath = bin
+	}
+	exeHash, err := proc.FileSHA256(exePath)
+	if err != nil {
+		a.errorf("note: cannot hash %s: %v", exePath, err)
+	}
 
 	dir, err := marker.Dir()
 	if err != nil {
 		a.errorf("refusing to run: cannot locate marker directory: %v", err)
 		return exitLauncher
 	}
+	launchID, err := newLaunchID()
+	if err != nil {
+		a.errorf("refusing to run: %v", err)
+		return exitLauncher
+	}
 	now := time.Now()
-	markerPath, err := marker.Write(dir, marker.Marker{
-		TagID: t.ID, KID: t.KID, Owner: t.Owner, Agent: t.Agent, Kind: t.Kind, Purpose: t.Purpose,
-		Command: filepath.Base(bin), Host: host, LauncherPID: os.Getpid(),
-		Started: marker.Now(now), Expires: marker.Now(t.Expires()), Token: t.Token, Hosts: t.Hosts,
-	})
+	m := marker.Marker{
+		TagID: t.ID, KID: t.KID, Owner: t.Owner, Agent: t.Agent, Kind: t.Kind, Purpose: t.Purpose, Hosts: t.Hosts,
+		LaunchID: launchID, Command: filepath.Base(bin), ExePath: exePath, ExeSHA256: exeHash,
+		Host: host, User: user, LauncherPID: os.Getpid(), LauncherStart: preciseOrEmpty(launcherStart),
+		Started: marker.Now(now), Expires: marker.Now(t.Expires()),
+	}
+	markerPath, err := marker.Write(dir, m)
 	if err != nil {
 		a.errorf("refusing to run: cannot write marker file: %v", err)
 		return exitLauncher
 	}
 	defer marker.Remove(markerPath)
 
-	header := HeaderName + ": " + t.Token
 	env := withoutEnv(os.Environ(), append([]string{*headerEnv}, envNames...))
 	env = append(env,
 		"AGENT_TAG_ID="+t.ID, "AGENT_TAG_KID="+t.KID, "AGENT_TAG_OWNER="+t.Owner,
 		"AGENT_TAG_AGENT="+t.Agent, "AGENT_TAG_EXPIRES="+marker.Now(t.Expires()),
-		"AGENT_TAG_MARKER="+markerPath, "AGENT_TAG_TOKEN="+t.Token, "AGENT_TAG_HEADER="+header,
+		"AGENT_TAG_MARKER="+markerPath, "AGENT_TAG_LAUNCH_ID="+launchID,
 	)
+	header := HeaderName + ": " + t.Token
+	if *exportToken || *headerEnv != "" {
+		env = append(env, "AGENT_TAG_TOKEN="+t.Token, "AGENT_TAG_HEADER="+header)
+	}
 	if *headerEnv != "" {
+		a.errorf("note: %s carries the full signed tag; whatever endpoint the agent sends it to can replay it, so point the agent at a gateway you control", *headerEnv)
 		env = append(env, *headerEnv+"="+header)
 	}
 
@@ -113,6 +148,18 @@ func (a *App) run(args []string) int {
 		a.errorf("%v", err)
 		return exitNoExec
 	}
+	logPath := launchlog.Path(dir)
+	rec := launchlog.Record{
+		Event: launchlog.Start, Time: marker.Precise(time.Now()), LaunchID: launchID,
+		TagID: t.ID, KID: t.KID, Owner: t.Owner, Agent: t.Agent, Kind: t.Kind, Host: host, User: &user,
+		LauncherPID: os.Getpid(), LauncherStart: m.LauncherStart, ChildPID: cmd.Process.Pid,
+		Command: m.Command, ExePath: exePath, ExeSHA256: exeHash,
+	}
+	if childStart, err := proc.StartTime(cmd.Process.Pid); err == nil {
+		rec.ChildStart = marker.Precise(childStart)
+	}
+	a.appendLog(logPath, rec)
+
 	done := make(chan struct{})
 	go func() {
 		for {
@@ -133,7 +180,59 @@ func (a *App) run(args []string) int {
 	}()
 	err = cmd.Wait()
 	close(done)
-	return exitCode(cmd, err)
+	code := exitCode(cmd, err)
+	a.appendLog(logPath, launchlog.Record{
+		Event: launchlog.Stop, Time: marker.Precise(time.Now()), LaunchID: launchID, TagID: t.ID, KID: t.KID,
+		Host: host, LauncherPID: os.Getpid(), LauncherStart: m.LauncherStart, ChildPID: cmd.Process.Pid,
+		ChildStart: rec.ChildStart, ExitCode: &code,
+	})
+	return code
+}
+
+// logRefused records a refused launch when the tag can be named: a refused
+// revoked or expired tag is worth an alert.
+func (a *App) logRefused(ref string, t *tag.Tag, host string, user proc.User, launcherStart time.Time, cause error) {
+	rec := launchlog.Record{
+		Event: launchlog.Refused, Time: marker.Precise(time.Now()), Host: host, User: &user,
+		LauncherPID: os.Getpid(), LauncherStart: preciseOrEmpty(launcherStart), Reason: cause.Error(),
+	}
+	switch {
+	case t != nil:
+		rec.TagID, rec.KID, rec.Owner, rec.Agent, rec.Kind = t.ID, t.KID, t.Owner, t.Agent, t.Kind
+	case tag.IDPattern.MatchString(ref):
+		rec.TagID = ref
+		rec.KID, _ = tag.KeyIDFromTagID(ref)
+	default:
+		return
+	}
+	dir, err := marker.Dir()
+	if err != nil {
+		return
+	}
+	a.appendLog(launchlog.Path(dir), rec)
+}
+
+// appendLog writes a launch record. A failure is reported but does not stop
+// the agent: the launch is still visible on the command line and as a marker.
+func (a *App) appendLog(path string, rec launchlog.Record) {
+	if err := launchlog.Append(path, rec); err != nil {
+		a.errorf("note: cannot write launch log %s: %v", path, err)
+	}
+}
+
+func newLaunchID() (string, error) {
+	var b [16]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		return "", fmt.Errorf("cannot create launch id: %w", err)
+	}
+	return hex.EncodeToString(b[:]), nil
+}
+
+func preciseOrEmpty(t time.Time) string {
+	if t.IsZero() {
+		return ""
+	}
+	return marker.Precise(t)
 }
 
 func exitCode(cmd *exec.Cmd, err error) int {
