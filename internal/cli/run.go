@@ -291,7 +291,8 @@ func (a *App) launch(mode string, args []string) int {
 func otelAttrs(t *tag.Tag, launchID string) []otelenv.Attr {
 	return []otelenv.Attr{
 		{Key: otelenv.KeyID, Value: t.ID}, {Key: otelenv.KeyKID, Value: t.KID},
-		{Key: otelenv.KeyLaunchID, Value: launchID}, {Key: otelenv.KeyAgentName, Value: t.Agent},
+		{Key: otelenv.KeyLaunchID, Value: launchID}, {Key: otelenv.KeyAgentID, Value: t.ID},
+		{Key: otelenv.KeyAgentName, Value: t.Agent},
 	}
 }
 

@@ -328,7 +328,9 @@ version 5 or earlier knows only `run`.
 `links` maps a name to the id of the same agent in another system, for example
 `entra_agent_id`, `spiffe_id`, `oidc_sub` or `otel_agent_id`. Names match
 `^[a-z][a-z0-9_.-]{0,63}$`; values are 1-500 characters. Links are signed information for
-correlation; verifiers do not check them.
+correlation; verifiers do not check them against the other system. The reference CLI recognizes
+`spiffe_id`, `entra_agent_id`, `entra_blueprint_id` and `entra_tenant_id` and checks the shape of
+their values (section 15.2).
 
 ### 6.6 Enforcement
 
@@ -453,10 +455,14 @@ A launcher SHOULD also merge the tag into `OTEL_RESOURCE_ATTRIBUTES` (the refere
 | `agent_tag.id` | tag id |
 | `agent_tag.kid` | the tag's `kid` |
 | `agent_tag.launch_id` | the marker's `launch_id` |
+| `gen_ai.agent.id` | tag id: the stable identifier of the agent (OpenTelemetry GenAI semantic conventions) |
 | `gen_ai.agent.name` | agent name (OpenTelemetry GenAI semantic conventions) |
 
 Pairs already in the variable are kept, in their order, except `agent_tag.*` pairs, which belong
-to an outer launch and are replaced. A `gen_ai.agent.name` already present wins. Keys and values
+to an outer launch and are replaced. A `gen_ai.agent.id` or `gen_ai.agent.name` already present
+wins. The GenAI conventions define these two keys for agent spans (stability "development",
+registry of `open-telemetry/semantic-conventions-genai`, read 2026-12-05); the launcher sets them as
+resource attributes so that every span, metric and log of the agent carries them. Keys and values
 are percent-encoded except for the RFC 3986 unreserved characters (the OpenTelemetry resource SDK
 specification requires it for `,` and `=`). Empty values are left out.
 
@@ -1650,7 +1656,8 @@ implementation of 14.4 also reproduces the Ed25519 test case of RFC 9421 Appendi
   `web-bot-auth`), in sending no `expires`, in requiring a `nonce`, and in how the key is found:
   Web Bot Auth publishes a key directory that the `Signature-Agent` field points to, while
   agent-tag carries the key in the signed launch certificate. An agent-tag proof is therefore
-  not a Web Bot Auth signature.
+  not a Web Bot Auth signature. What an owner publishes in Web Bot Auth's form is the keys that
+  certify launch keys: the key directory of section 15.5.
 - **WIMSE workload-to-workload HTTP signatures** (draft-ietf-wimse-http-signature). That profile
   must not use `keyid` or `alg` (the key and algorithm come from the workload identity token),
   does not use `@target-uri`, requires `expires` and the `wimse-aud` parameter, and has its own
@@ -1659,11 +1666,261 @@ implementation of 14.4 also reproduces the Ed25519 test case of RFC 9421 Appendi
   the launch certificate plays the role of the workload identity token (a short-lived JWS signed
   by a trusted issuer that carries the workload's public key in `cnf.jwk`), and the per-launch
   key is the workload key.
-- **Agent Passport** (draft-le-agent-passport-01) binds an agent's public key to its accountable
+- **Agent Passport** (draft-le-agent-passport-03) binds an agent's public key to its accountable
   controller and to a digest of its build, with EdDSA JWTs and RFC 9421 signed requests. It is the
   closest match in meaning: the tag and the launch certificate play the roles of the controller
   statement and of the key binding, with the same signature algorithm and `typ`-separated JWS.
-  agent-tag does not implement its claim set.
+  Section 15.3 maps a tag and a launch onto its claim set, and `agent-tag export` renders and
+  checks it. The request profile of the draft (`Agent-Passport` header, `"@authority"` covered,
+  `expires`, `tag` `agent-passport`) is not what the sidecar sends; section 14.4 stays the launch proof.
 
-The drafts named here were current in November 2026 (Web Bot Auth -01, WIMSE -09, Agent Passport
--01); they may change.
+The drafts named here may change. Web Bot Auth (draft-ietf-webbotauth-httpsig-protocol-01) and Agent
+Passport (-03) were read on 2026-12-05, WIMSE (-09) in November 2026.
+
+## 15. Standards interop
+
+This section maps agent-tag onto three standards efforts that name the same problem: who is
+accountable for this agent. It adds no new format to the tag. Everything here is derived from a tag
+or from the public keys of its owner, and none of it has run against a relying party: the drafts
+have no deployed verifiers yet. The reference CLI is checked against the test vectors below and,
+for the digest and thumbprint arithmetic, against independent computations (OpenSSL and Python).
+
+### 15.1 Status of what is mapped
+
+| Standard | Read | Used for |
+| --- | --- | --- |
+| Agent Passport, draft-le-agent-passport-03 (individual submission, expires 2027-06-08) | 2026-12-05 | claim set, section 15.3 |
+| Web Bot Auth key directory, draft-ietf-webbotauth-httpsig-protocol-01, section 5.5 and appendix B | 2026-12-05 | key directory, sections 15.5 and 15.6 |
+| SPIFFE ID specification; Microsoft Entra Agent ID (agent identity: a service principal subtype, with a blueprint) | 2026-12-05 | links, section 15.2 |
+| OpenTelemetry GenAI semantic conventions, `open-telemetry/semantic-conventions-genai` (stability "development") | 2026-12-05 | resource attributes, section 7.3 |
+| JSON Canonicalization Scheme, RFC 8785; JWK thumbprint, RFC 7638 and RFC 8037; Content-Digest, RFC 9530 | | digests and key ids |
+
+### 15.2 Identity links
+
+The tag's `links` member (section 6.5) carries the agent's ids in other identity systems. These
+names are recognized:
+
+| Link | Value | Checked |
+| --- | --- | --- |
+| `spiffe_id` | a workload SPIFFE ID, `spiffe://<trust domain>/<path>` | trust domain of lowercase letters, digits, `.`, `-` and `_`; no port, user info, query or fragment; at least one path segment; segments non-empty, not `.` or `..`, of letters, digits, `.`, `-` and `_`; at most 2048 bytes |
+| `entra_agent_id` | the object id of the agent's Microsoft Entra agent identity | a GUID in 8-4-4-4-12 form |
+| `entra_blueprint_id` | the object id of the agent identity blueprint it was created from | a GUID |
+| `entra_tenant_id` | the id of the Entra tenant | a GUID |
+
+The check is of shape only. The owner signed the link; nobody asked SPIRE or Entra whether the id
+exists or belongs to this agent, and a verifier MUST NOT treat a link as proof of the other
+system's identity. `agent-tag issue --spiffe-id` and `--entra-agent-id` write the two main links
+and refuse a value of the wrong shape. `verify`, `scan` and `reconcile` show them (the first
+two as `spiffe:` and `entra:` lines, `reconcile --format md` as the section "Linked identities")
+and mark a value of the wrong shape "not valid". They are shown for verified agents only: the
+links of a claim that does not hold are the claimer's words.
+
+### 15.3 Agent Passport claim set
+
+`agent-tag export passport` renders a tag, and optionally one launch of it, as the claim set of an
+Agent Passport, and `--sign` signs it with the owner key as the draft's JWT: header
+`{"alg":"EdDSA","typ":"agent-passport+jwt","kid":"<fingerprint of the owner key>"}`. The mapping:
+
+| Claim | Value |
+| --- | --- |
+| `iss` | `--issuer`: the HTTPS URL of the issuer, without query or fragment |
+| `sub` | the JWK thumbprint URI (RFC 9278) of the holder key: `urn:ietf:params:oauth:jwk-thumbprint:sha-256:<thumbprint>` |
+| `cnf` | `{"jwk": {"kty":"OKP","crv":"Ed25519","x":...}}` of the holder key: `--holder`, by default the owner key (personal mode of section 14.2). The per-launch key is not used: it lives in the sidecar's memory only |
+| `agent_controller` | `--controller`: an HTTPS origin, no path |
+| `agent_build.model` | `--model`: `vendor/model-id`. agent-tag does not know the model, so it is required |
+| `agent_build.config` | digest of the configuration object (below) |
+| `agent_build.tools` | `--tool <id>[=sha256:<hex> or a file]`: the id and, optionally, the digest of the tool attestation |
+| `agent_build.code` | with `--launch <launch id>`: the SHA-256 of the executable recorded in the launch log, as a Digest Object |
+| `agent_aliases` | `agent-tag:<tag id>`, then the `spiffe_id` link as it is, then `entra-agent-id:<guid>` in lowercase. Links of the wrong shape are left out. The draft defines no alias syntax, and aliases are informational |
+| `iat`, `exp`, `jti` | now; now plus `--ttl` (default 1 hour, at most 24 hours, the draft's limit) but not after the tag's `exp`; a random 128-bit value |
+| `status` | not written: agent-tag has no Token Status List. The draft recommends one |
+| `agent_tag` | agent-tag's own claim, which a relying party ignores: `tag_id`, `kid`, `owner`, `agent`, `kind` and, with `--launch`, `launch_id`, `host` and `launch` (the launch mode). It joins a passport to the tag, the launch log and EDR telemetry |
+
+A Digest Object is `{"alg":"sha-256","val":"<base64url without padding>"}`.
+
+The configuration object is the policy of the tag: its `agent`, `owner`, `kind`, `purpose`,
+`hosts`, `users`, `exe` and `launch` members, without those that are empty and without `id`, `iat`,
+`exp`, `kid` and `links`, which differ between two issues of the same policy. `agent_build.config`
+is the SHA-256 of its JCS form (RFC 8785). With `--config <file>` the digest is that of the
+agent framework's own configuration object instead; the draft says it SHOULD include the system
+instructions, the tool allow-list and the agent's own policy, which agent-tag cannot see. A
+canonicalizer MUST refuse numbers that are not integers up to 2^53-1 instead of guessing the
+ECMAScript number format; the reference one does.
+
+The build digest of the draft (section 4.3 there) is the SHA-256 of the JCS form of `agent_build`.
+
+#### Worked example
+
+The tag of section 4.5, the owner key of section 4.5, a holder key with seed `404142...5f` (the
+bytes 0x40 through 0x5f), issuer `https://issuer.example.com`, controller `https://example.com`,
+model `examplevendor/model-2026-09`, one tool `io.github.example/ledger-mcp`, a launch
+`0123456789abcdef0123456789abcdef` on `build-1.example.com` in launch mode `run` of an executable
+with SHA-256 `ab` x 32, now `1800000100`, one hour, and the `jti` `vector-jti-0001`.
+
+Holder key thumbprint (RFC 7638 over `{"crv":"Ed25519","kty":"OKP","x":"JUO5L_EJVRFHatyDadtt3JM2ZaEZeN2hQE7hBmypVZ0"}`):
+
+```
+WeVHjIQTOLKu-P74oC-WL-MNn_sLM5CvrzuMjDFC3-s
+```
+
+JCS form of the tag's configuration object, and its SHA-256 as base64url:
+
+```
+{"agent":"release-bot","exe":["signer:Anthropic, PBC","sha256:abababababababababababababababababababababababababababababababab"],"hosts":["build-1.example.com"],"kind":"claude-code","launch":["run"],"owner":"Example Team","purpose":"cut releases","users":["uid:1000"]}
+EbEuMtyPApD_CjcWDLKpzSJIdIp7gxJZcxo0V3FECuQ
+```
+
+Build digest (SHA-256 of the JCS form of `agent_build`, base64url):
+
+```
+4C8vzjwO3ZJaLJOLIAgB7amfQsXtBULO5HNRJYmXs1Q
+```
+
+Claim set, in the member order the reference CLI writes:
+
+```
+{"iss":"https://issuer.example.com","sub":"urn:ietf:params:oauth:jwk-thumbprint:sha-256:WeVHjIQTOLKu-P74oC-WL-MNn_sLM5CvrzuMjDFC3-s","cnf":{"jwk":{"kty":"OKP","crv":"Ed25519","x":"JUO5L_EJVRFHatyDadtt3JM2ZaEZeN2hQE7hBmypVZ0"}},"agent_controller":"https://example.com","agent_build":{"model":"examplevendor/model-2026-09","config":{"alg":"sha-256","val":"EbEuMtyPApD_CjcWDLKpzSJIdIp7gxJZcxo0V3FECuQ"},"tools":[{"id":"io.github.example/ledger-mcp"}],"code":{"alg":"sha-256","val":"q6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6s"}},"agent_aliases":["agent-tag:agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef","spiffe://example.com/agents/release-bot"],"iat":1800000100,"exp":1800003700,"jti":"vector-jti-0001","agent_tag":{"tag_id":"agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef","kid":"56475aa75463474c0285df5dbf2bcab7","owner":"Example Team","agent":"release-bot","kind":"claude-code","launch_id":"0123456789abcdef0123456789abcdef","host":"build-1.example.com","launch":"run"}}
+```
+
+Passport, signed with the owner key:
+
+```
+eyJhbGciOiJFZERTQSIsInR5cCI6ImFnZW50LXBhc3Nwb3J0K2p3dCIsImtpZCI6IjU2NDc1YWE3NTQ2MzQ3NGMwMjg1ZGY1ZGJmMmJjYWI3In0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLmNvbSIsInN1YiI6InVybjppZXRmOnBhcmFtczpvYXV0aDpqd2stdGh1bWJwcmludDpzaGEtMjU2OldlVkhqSVFUT0xLdS1QNzRvQy1XTC1NTm5fc0xNNUN2cnp1TWpERkMzLXMiLCJjbmYiOnsiandrIjp7Imt0eSI6Ik9LUCIsImNydiI6IkVkMjU1MTkiLCJ4IjoiSlVPNUxfRUpWUkZIYXR5RGFkdHQzSk0yWmFFWmVOMmhRRTdoQm15cFZaMCJ9fSwiYWdlbnRfY29udHJvbGxlciI6Imh0dHBzOi8vZXhhbXBsZS5jb20iLCJhZ2VudF9idWlsZCI6eyJtb2RlbCI6ImV4YW1wbGV2ZW5kb3IvbW9kZWwtMjAyNi0wOSIsImNvbmZpZyI6eyJhbGciOiJzaGEtMjU2IiwidmFsIjoiRWJFdU10eVBBcERfQ2pjV0RMS3B6U0pJZElwN2d4SlpjeG8wVjNGRUN1USJ9LCJ0b29scyI6W3siaWQiOiJpby5naXRodWIuZXhhbXBsZS9sZWRnZXItbWNwIn1dLCJjb2RlIjp7ImFsZyI6InNoYS0yNTYiLCJ2YWwiOiJxNnVycTZ1cnE2dXJxNnVycTZ1cnE2dXJxNnVycTZ1cnE2dXJxNnVycTZzIn19LCJhZ2VudF9hbGlhc2VzIjpbImFnZW50LXRhZzphZ3QyXzU2NDc1YWE3NTQ2MzQ3NGMwMjg1ZGY1ZGJmMmJjYWI3XzAxMjM0NTY3ODlhYmNkZWYiLCJzcGlmZmU6Ly9leGFtcGxlLmNvbS9hZ2VudHMvcmVsZWFzZS1ib3QiXSwiaWF0IjoxODAwMDAwMTAwLCJleHAiOjE4MDAwMDM3MDAsImp0aSI6InZlY3Rvci1qdGktMDAwMSIsImFnZW50X3RhZyI6eyJ0YWdfaWQiOiJhZ3QyXzU2NDc1YWE3NTQ2MzQ3NGMwMjg1ZGY1ZGJmMmJjYWI3XzAxMjM0NTY3ODlhYmNkZWYiLCJraWQiOiI1NjQ3NWFhNzU0NjM0NzRjMDI4NWRmNWRiZjJiY2FiNyIsIm93bmVyIjoiRXhhbXBsZSBUZWFtIiwiYWdlbnQiOiJyZWxlYXNlLWJvdCIsImtpbmQiOiJjbGF1ZGUtY29kZSIsImxhdW5jaF9pZCI6IjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2Nzg5YWJjZGVmIiwiaG9zdCI6ImJ1aWxkLTEuZXhhbXBsZS5jb20iLCJsYXVuY2giOiJydW4ifX0.-06_iWeTS7A69GwlYKLmqr3OTBUvNWVvGtKPFDcexBAMWjN9avodSacj2DiCK1QQf88b1NK1t602vlSsP899DQ
+```
+
+This vector is checked by `TestSpecVector` in `internal/passport`.
+
+### 15.4 Verifying a passport back
+
+`agent-tag export verify <passport>` takes a passport or an unsigned claim set (a file, `-` or the
+token) and runs the draft's validation steps (section 4.6 there) that need no network, then joins
+the passport to this machine's trust. Each check is `ok`, `fail` or `skip`; the command exits 1
+when one fails, and a skipped check is not a pass.
+
+| Check | What it does |
+| --- | --- |
+| `header` | `typ` is `agent-passport+jwt`, `alg` is `EdDSA`, a `kid` is present, no `crit` |
+| `signature` | the `kid` is a key this machine trusts (keys, machine policy, pulled registries) and verifies the signature; an unsigned claim set fails |
+| `claims` | `iss`, `sub`, `cnf`, `agent_controller`, `agent_build`, `iat`, `exp` and `jti` are present |
+| `lifetime` | `exp` after `iat`, at most 24 hours apart, not expired, `iat` at most 60 seconds ahead |
+| `holder-key` | `cnf.jwk` is an Ed25519 key, and its thumbprint equals `sub` |
+| `issuer` | `iss` is an HTTPS URL, `agent_controller` an HTTPS origin |
+| `build` | no `agent_build` member other than `model`, `config`, `tools` and `code` (the draft requires rejecting others), `model` is `vendor/model-id`, digests are well formed |
+| `controller` | with `--controller-doc <file>` (the controller's `/.well-known/agent-controller` document, saved): `iss` equals `agent_controller` or is in its `issuers`. Without it the check is skipped: it needs the network |
+| `tag` | when an `agent-tag:` alias names a tag: it verifies on this machine and is not revoked; the passport is signed by the tag's key; it does not outlive the tag; every `spiffe_id` and `entra_agent_id` link of the tag is an alias |
+| `config` | the digest equals the digest of the tag's own policy; otherwise skipped, since it covers a configuration agent-tag cannot see |
+| `status` | always skipped: there is no status list to fetch offline |
+
+The issuer metadata of the draft (`/.well-known/agent-passport-issuer`) is not fetched; trust is the
+machine's, not the web's. The `kid` is the owner key's fingerprint, the same as in its registry's
+`jwks.json`.
+
+### 15.5 Key directory
+
+`agent-tag publish` writes, next to the registry files, a key directory in the form of Web Bot
+Auth's: `.well-known/http-message-signatures-directory` in the directory it publishes to. Served
+at `https://<host>/.well-known/http-message-signatures-directory` with the media type
+`application/http-message-signatures-directory+json`, it is the document a Web Bot Auth verifier
+fetches from a `Signature-Agent` URL, and a gateway can fetch it to learn which keys certify launch
+keys (section 14.3) without a registry client. It is a JWK Set (RFC 7517) of Ed25519 keys, written
+as one line of JSON and a newline. Each key has:
+
+| Member | Value |
+| --- | --- |
+| `kty`, `crv`, `x` | `OKP`, `Ed25519`, the key |
+| `kid` | the RFC 7638 thumbprint of the key. Web Bot Auth requires it of a directory at the well-known URI, so that a verifier selects by `keyid` and can check the labelling |
+| `use`, `alg` | `sig`, `EdDSA` |
+| `nbf`, `exp` | for a device key: the delegation's `iat` and `exp` (Unix seconds). The owner key has none |
+| `agent_tag_kid` | the key's fingerprint (section 3), the `kid` of launch certificates, delegations and tags |
+| `agent_tag_role` | `owner`: signs tags, delegations and, in personal mode, launch certificates. `device`: signs launch certificates under a delegation |
+| `agent_tag_delegation` | for a device key: the delegation id |
+
+The first entry is the owner key; device keys follow, ordered by delegation id. A device key is
+listed for every delegation the owner signed (`agent-tag delegate` keeps a copy in the owner's
+store) that is not expired and not revoked by the owner's revocation list; publishing again
+removes the key of a revoked or expired delegation. The directory is public material: it names no
+host and no tag. Unknown members are ignored by verifiers, and a verifier MUST drop an entry
+whose `nbf` is in the future or whose `exp` has passed, MUST refuse an entry whose `kid` is not
+its thumbprint, and MUST refuse a key set with a private member (`d`).
+
+The directory is deliberately not listed in the signed index (section 10.2): a path with a leading
+dot is not an index path, and the index is what `pull` verifies. A gateway that discovers keys from
+the directory trusts TLS to the host it fetched it from, as Web Bot Auth does;
+one that needs the owner's signature on the keys uses the registry. Removing a key from the
+directory deactivates it only when verifiers' cached copies expire (Web Bot Auth 5.5.2), so
+revocation (section 5) stays the mechanism that is checked at launch; the directory is discovery.
+A static host that serves the registry from a subdirectory serves the directory there, not at the
+host's well-known URI; the `Signature-Agent` URL may name that path, but only the well-known URI
+binds a key to a domain (Web Bot Auth section 4.5). Jekyll-based hosts (GitHub Pages) skip
+dot-directories unless the site has a `.nojekyll` file.
+
+### 15.6 Possession proof
+
+Web Bot Auth recommends that a directory response carry an HTTP Message Signature per key that
+proves possession and covers the authority, so that a copy served from another host is
+recognizable (its appendix B). A static registry cannot sign per response, so
+`agent-tag publish --authority <host[:port]>` signs the directory once, for the one host it will
+be served from, and writes `.well-known/http-message-signatures-directory.headers`: the four header
+lines a server sends with the file (`Content-Type`, `Content-Digest`, `Signature-Input`,
+`Signature`), in the `Name: value` form, to copy into a web server's configuration or a hosting
+service's headers file. Per appendix B:
+
+- covered components `"@authority";req` and `"content-digest"` (RFC 9530, SHA-256 of the body);
+- parameters `created` (the index's `iat`), `expires` (the index's `exp`), `keyid` (the thumbprint
+  of the signing key), `alg` `ed25519` and `tag` `http-message-signatures-directory`;
+- one signature, label `sig1`, by the owner key. Device keys are not the publisher's to sign
+  with, so they have no proof ("SHOULD" in the draft, one signature per key).
+
+The proof expires with the index; publishing again refreshes it, and publishing without
+`--authority` deletes the headers file, because its digest would no longer match. The headers
+file must be published together with the directory or not at all.
+
+A verifier recomputes the signature base from the authority it connected to, the `Content-Digest`
+it checked against the body and the `@signature-params`, and verifies with the key the `keyid`
+names. It MUST refuse a `created` in the future or an `expires` that has passed.
+
+#### Worked example
+
+The owner key of section 4.5, a device key with seed `606162...7f`, the delegation
+`agd_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef` valid from 1800000000 to 1802592000, and a
+proof created at 1800000000 for seven days for `agents.example.com`. Thumbprints (RFC 7638):
+owner `1IG2tMH7J2wbJZnOf8LJzQitKf7LMvoAElsuDMVM54Y`, device `HlHgCcjrhbeyw80VMef51yPwhyRqjiwLdwSLRqo7hSI`.
+
+Directory (one line):
+
+```
+{"keys":[{"kty":"OKP","crv":"Ed25519","x":"A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg","kid":"1IG2tMH7J2wbJZnOf8LJzQitKf7LMvoAElsuDMVM54Y","use":"sig","alg":"EdDSA","agent_tag_kid":"56475aa75463474c0285df5dbf2bcab7","agent_tag_role":"owner"},{"kty":"OKP","crv":"Ed25519","x":"F0VTtFbd38aQjsqxwQH-arIeK6oGF3lbfUOmNIKZP9U","kid":"HlHgCcjrhbeyw80VMef51yPwhyRqjiwLdwSLRqo7hSI","use":"sig","alg":"EdDSA","nbf":1800000000,"exp":1802592000,"agent_tag_kid":"68894d58f18f2c34d49eb2f4b110e042","agent_tag_role":"device","agent_tag_delegation":"agd_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef"}]}
+```
+
+Signature base (the lines end without a trailing newline):
+
+```
+"@authority";req: agents.example.com
+"content-digest": sha-256=:VvfwZzaFRhqF7ByLEGV6K6AqZegN4bobaFUY9ICvEro=:
+"@signature-params": ("@authority";req "content-digest");created=1800000000;expires=1800604800;keyid="1IG2tMH7J2wbJZnOf8LJzQitKf7LMvoAElsuDMVM54Y";alg="ed25519";tag="http-message-signatures-directory"
+```
+
+Headers:
+
+```
+Content-Type: application/http-message-signatures-directory+json
+Content-Digest: sha-256=:VvfwZzaFRhqF7ByLEGV6K6AqZegN4bobaFUY9ICvEro=:
+Signature-Input: sig1=("@authority";req "content-digest");created=1800000000;expires=1800604800;keyid="1IG2tMH7J2wbJZnOf8LJzQitKf7LMvoAElsuDMVM54Y";alg="ed25519";tag="http-message-signatures-directory"
+Signature: sig1=:ZsSbetMU6ztIaUIn/4juMpWpEnbwcovFgYxsx5FhvW55qTqbi8oRd8y9Fe+i6XzIBIuLUJOfHTLMx1TnMN/KAg==:
+```
+
+This vector is checked by `TestDirectorySpecVector` in `internal/registry`. The signature has not
+been checked with an independent RFC 9421 library (the response form with `;req` needs a request
+context that the Python library used for section 14.8 does not take).
+
+### 15.7 What this does not do
+
+- No passport is accepted by anything: there is no relying party in this repository that consumes
+  the draft's `Agent-Passport` header, and the sidecar does not send it (section 14.9).
+- A passport is not stronger than the tag. Its `agent_build` claims, the model and the tool
+  digests, are the exporting person's statement; agent-tag cannot see what model an agent runs.
+  What agent-tag adds is the owner's signature over it and the joins of `agent_tag`.
+- Links are not verified against SPIRE or Entra. A SPIRE workload-attestor bridge (the report's
+  "Beyond v10") would be the mechanism that checks the SPIFFE ID.
+- The directory is discovery over TLS, not a trust anchor, and the possession proof covers the
+  owner key only.

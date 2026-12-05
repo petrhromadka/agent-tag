@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/petrhromadka/agent-tag/catalog"
+	"github.com/petrhromadka/agent-tag/internal/identity"
 	"github.com/petrhromadka/agent-tag/internal/proc"
 	"github.com/petrhromadka/agent-tag/internal/tag"
 	"github.com/petrhromadka/agent-tag/internal/telemetry"
@@ -164,6 +165,23 @@ type Row struct {
 	AgentProcess *ProcRef           `json:"agent_process,omitempty"`
 	Sources      []string           `json:"sources"`
 	Notes        []string           `json:"notes,omitempty"`
+}
+
+// Identities returns the SPIFFE and Microsoft Entra ids the agent's tag
+// links, for a verified agent only: the links of a claim that does not hold
+// are the claimer's words, so they are not shown as the agent's identity.
+// Only the shape of the ids is checked (see package identity).
+func (r *Row) Identities() []identity.Link {
+	if r.Role != RoleAgent || (r.Verdict != Verified && r.Verdict != OtherOwner) {
+		return nil
+	}
+	var out []identity.Link
+	for _, l := range identity.FromLinks(r.Links) {
+		if l.Name == identity.LinkSPIFFE || l.Name == identity.LinkEntraAgent {
+			out = append(out, l)
+		}
+	}
+	return out
 }
 
 // ProcRef names another process of the same device.

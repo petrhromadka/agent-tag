@@ -71,6 +71,7 @@ Commands:
   device     create this device's key and install delegations for it
   delegate   let a device key certify launches of your tags (for run --proxy)
   gateway    verify signed model API requests and forward them (observe or require)
+  export     render a tag as an Agent Passport claim set, or verify a passport
   reconcile  verify the agent launches in EDR process telemetry; --from and --push
              pull it from EDR and SIEM APIs and push the verdicts back
   doctor     check this machine's setup: keys, trust, registry freshness, hooks, launch log, clock
@@ -127,6 +128,8 @@ func (a *App) Run(args []string) int {
 		return a.delegate(rest)
 	case "gateway":
 		return a.gateway(rest)
+	case "export":
+		return a.export(rest)
 	case "reconcile":
 		return a.reconcile(rest)
 	case "doctor":

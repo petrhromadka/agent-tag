@@ -36,6 +36,8 @@ func (s style) state(word string) string {
 	switch word {
 	case "valid", "running", "attached", "verified", "pass", "ok", "trusted", "current":
 		return s.green(word)
+	case "skip":
+		return s.dim(word)
 	case "unverified", "stale", "warn", "untagged", "not-yet-valid", "other-owner":
 		return s.yellow(word)
 	case "expired", "revoked", "invalid", "claim-invalid", "fail", "untrusted":

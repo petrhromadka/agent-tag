@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/petrhromadka/agent-tag/internal/safefile"
 	"github.com/petrhromadka/agent-tag/internal/tag"
@@ -22,6 +23,12 @@ type Material struct {
 	Revocations    string     // the key's serialized revocation list, or ""
 	LauncherHashes []string
 	Validity       tag.Validity
+	// Devices are the device keys of the owner's valid delegations. They go
+	// into the key directory next to the owner key.
+	Devices []DirKey
+	// Authority, when set, makes Publish sign the key directory for that
+	// host (spec 15.4) for as long as the index is valid.
+	Authority string
 }
 
 // Paths of the files a registry holds for a key (spec section 10.2).
@@ -67,10 +74,34 @@ func Publish(dir string, m Material) (*tag.Index, string, error) {
 	if err != nil {
 		return nil, "", err
 	}
+	// The key directory is not part of the index (spec 15.1): the index lists
+	// what 'pull' fetches, the directory is for verifiers that know a URL.
+	directory, err := BuildDirectory(append([]DirKey{{Key: pub, Role: RoleOwner}}, m.Devices...))
+	if err != nil {
+		return nil, "", err
+	}
+	var proof *DirectoryProof
+	if m.Authority != "" {
+		created := time.Unix(m.Validity.IssuedAt, 0)
+		if proof, err = SignDirectory(m.Key, directory, m.Authority, created, time.Duration(m.Validity.ExpiresAt-m.Validity.IssuedAt)*time.Second); err != nil {
+			return nil, "", err
+		}
+	}
 	for p, data := range files {
 		if err := writeFile(filepath.Join(dir, filepath.FromSlash(p)), data, 0o644); err != nil {
 			return nil, "", err
 		}
+	}
+	if err := writeFile(filepath.Join(dir, filepath.FromSlash(DirectoryPath)), directory, 0o644); err != nil {
+		return nil, "", err
+	}
+	headers := filepath.Join(dir, filepath.FromSlash(DirectoryHeaders))
+	if proof != nil {
+		if err := writeFile(headers, []byte(proof.Headers()), 0o644); err != nil {
+			return nil, "", err
+		}
+	} else if err := os.Remove(headers); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return nil, "", err // a proof of an older directory would no longer match
 	}
 	if err := writeFile(filepath.Join(dir, IndexFile), []byte(token+"\n"), 0o644); err != nil {
 		return nil, "", err

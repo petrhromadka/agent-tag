@@ -6,11 +6,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"sort"
 	"strings"
 	"time"
 
 	"github.com/petrhromadka/agent-tag/internal/binding"
+	"github.com/petrhromadka/agent-tag/internal/identity"
 	"github.com/petrhromadka/agent-tag/internal/policy"
 	"github.com/petrhromadka/agent-tag/internal/proc"
 	"github.com/petrhromadka/agent-tag/internal/store"
@@ -83,7 +83,9 @@ func (a *App) issue(args []string) int {
 	fs.Var(&exeFiles, "exe-file", "allow only this executable or script file, by its SHA-256 (repeatable)")
 	fs.Var(&signers, "signer", "allow only executables with a valid code signature of this publisher, same as --exe signer:<publisher> (repeatable)")
 	fs.Var(&launch, "launch", "allow only these launch modes: run (agent-tag run), wrap, gateway, attach or attach:<kind> (repeatable)")
-	fs.Var(&links, "link", "record an id of this agent in another system as name=value, e.g. entra_agent_id=<id> (repeatable)")
+	fs.Var(&links, "link", "record an id of this agent in another system as name=value, e.g. oidc_sub=<id> (repeatable)")
+	spiffeID := fs.String("spiffe-id", "", "link the agent's SPIFFE ID, spiffe://<trust domain>/<path> (same as --link spiffe_id=...)")
+	entraID := fs.String("entra-agent-id", "", "link the agent's Microsoft Entra Agent ID, the object id of its agent identity (same as --link entra_agent_id=...)")
 	pos, code, ok := a.parse(fs, args)
 	if !ok {
 		return code
@@ -111,10 +113,22 @@ func (a *App) issue(args []string) int {
 		}
 		exes = append(exes, "sha256:"+h)
 	}
+	if *spiffeID != "" {
+		links = append(links, identity.LinkSPIFFE+"="+*spiffeID)
+	}
+	if *entraID != "" {
+		links = append(links, identity.LinkEntraAgent+"="+*entraID)
+	}
 	linkMap, err := parseLinks(links)
 	if err != nil {
 		a.errorf("%v", err)
 		return exitUsage
+	}
+	for _, l := range identity.FromLinks(linkMap) {
+		if !l.Valid {
+			a.errorf("the link %s is not valid: %s", l.Name, l.Problem)
+			return exitUsage
+		}
 	}
 	s, ok := a.open(*home)
 	if !ok {
@@ -213,6 +227,10 @@ type tagInfo struct {
 	Exe     []string          `json:"exe,omitempty"`
 	Launch  []string          `json:"launch,omitempty"`
 	Links   map[string]string `json:"links,omitempty"`
+	// Identity lists the links that name the agent in SPIFFE or Microsoft
+	// Entra, checked for their shape only: the tag's owner signed them, and
+	// nobody asked SPIRE or Entra.
+	Identity []identity.Link `json:"identity,omitempty"`
 }
 
 // exeInfo is what verify --exe found out about an executable.
@@ -231,7 +249,7 @@ func infoOf(t *tag.Tag) *tagInfo {
 	return &tagInfo{
 		V: t.V, ID: t.ID, KID: t.KID, Owner: t.Owner, Agent: t.Agent, Kind: t.Kind, Purpose: t.Purpose,
 		Issued: t.Issued().Format(time.RFC3339), Expires: t.Expires().Format(time.RFC3339), Hosts: t.Hosts,
-		Users: t.Users, Exe: t.Exe, Launch: t.Launch, Links: t.Links,
+		Users: t.Users, Exe: t.Exe, Launch: t.Launch, Links: t.Links, Identity: identity.FromLinks(t.Links),
 	}
 }
 
@@ -370,12 +388,17 @@ func (a *App) printTag(state string, t *tag.Tag, extra []field) {
 			fields = append(fields, field{l.name, strings.Join(l.entries, "; ")})
 		}
 	}
-	names := make([]string, 0, len(t.Links))
-	for k := range t.Links {
-		names = append(names, k)
+	for _, l := range identity.FromLinks(t.Links) {
+		switch l.Name {
+		case identity.LinkSPIFFE:
+			fields = append(fields, field{"spiffe", l.Text()})
+		case identity.LinkEntraAgent:
+			fields = append(fields, field{"entra", l.Text()})
+		default:
+			fields = append(fields, field{"link", l.Name + "=" + l.Text()})
+		}
 	}
-	sort.Strings(names)
-	for _, k := range names {
+	for _, k := range identity.Other(t.Links) {
 		fields = append(fields, field{"link", k + "=" + t.Links[k]})
 	}
 	fields = append(fields, field{"key id", t.KID}, field{"format", fmt.Sprint(t.V)})

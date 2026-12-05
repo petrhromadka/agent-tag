@@ -62,6 +62,7 @@ on a link or anchor that does not resolve ([Development](development.md#document
 | [Output, `--json`, errors, exit codes](reference/output.md) | Tables and colour (only on a terminal), `--json` on every command that prints data, errors that name a fix, and the exit codes. |
 | [Bindings](reference/bindings.md) | The tag flags that restrict who may run what, where. |
 | [Machine policy](reference/policy.md) | `policy.json` and the administrator-owned directory per operating system. |
+| [Standards interop](standards.md) | Link a tag to SPIFFE and Microsoft Entra Agent ID, export and verify an Agent Passport, OpenTelemetry attributes, and the Web Bot Auth style key directory `publish` writes. |
 | [Specification](spec.md) | The open, versioned format of tags, revocation lists, registries, launch records and launch proofs. |
 | [JSON schemas](schema/) | [`reconcile.schema.json`](schema/reconcile.schema.json) for the reconcile report and [`process-event.schema.json`](schema/process-event.schema.json) for normalized process events. |
 | [Deployment recipes](../deploy/connectors.example.json) | An example connector configuration, a scheduled GitHub Actions workflow, an [Azure Function](../deploy/azure-function/README.md) and a systemd timer for `reconcile --from`. |

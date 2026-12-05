@@ -354,6 +354,13 @@ func (a *App) delegate(args []string) int {
 			return exitInvalid
 		}
 	}
+	mine := tag.TrustSet{}
+	_ = mine.Add(priv.Public().(ed25519.PublicKey))
+	if parsed, err := tag.ParseDelegation(token, mine); err == nil {
+		if err := s.SaveIssuedDelegation(parsed); err != nil {
+			a.errorf("note: cannot keep a copy of the delegation for the key directory: %v", err)
+		}
+	}
 	scope := "every tag of key " + tag.ShortKeyID(kid)
 	if len(tags) > 0 {
 		scope = fmt.Sprintf("%d tag(s)", len(tags))
