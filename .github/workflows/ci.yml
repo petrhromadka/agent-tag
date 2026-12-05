@@ -266,8 +266,14 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-      - name: install.ps1 against a release built from this tree
-        shell: ${{ matrix.shell }}
+      # The shell of a step cannot come from the matrix, so one step per edition.
+      - name: install.ps1 against a release built from this tree (Windows PowerShell 5.1)
+        if: matrix.shell == 'powershell'
+        shell: powershell
+        run: ./scripts/test-install.ps1
+      - name: install.ps1 against a release built from this tree (PowerShell 7)
+        if: matrix.shell == 'pwsh'
+        shell: pwsh
         run: ./scripts/test-install.ps1
 
   # v22: the gateway image builds from this tree, its binary is byte-identical to the release
