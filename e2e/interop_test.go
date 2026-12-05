@@ -131,13 +131,13 @@ func TestPassportExport(t *testing.T) {
 		e.mustDo(append([]string{"export", "passport", id, "--sign", "--out", passportFile}, flags...)...)
 		vout := e.mustDo("export", "verify", passportFile)
 		for _, want := range []string{"passport valid (checked offline)", "ok    signature", "ok    tag", "ok    config", "skip  controller", "skip  status",
-			"alias:       agent-tag:" + id, "alias:       " + spiffeID} {
+			"alias:      agent-tag:" + id, "alias:      " + spiffeID} {
 			if !strings.Contains(vout, want) {
 				t.Errorf("verify lacks %q:\n%s", want, vout)
 			}
 		}
 		// The check lines are one aligned table.
-		if lines := regexp.MustCompile(`(?m)^    (ok|fail|skip)\s+\S+\s+`).FindAllString(vout, -1); len(lines) < 10 {
+		if lines := regexp.MustCompile(`(?m)^  (ok|fail|skip)\s+\S+\s+`).FindAllString(vout, -1); len(lines) < 10 {
 			t.Errorf("check table:\n%s", vout)
 		}
 		doc := filepath.Join(scratch, "controller.json")
@@ -229,7 +229,7 @@ func TestKeyDirectory(t *testing.T) {
 
 	reg := filepath.Join(t.TempDir(), "reg")
 	out := owner.mustDo("publish", "--to", reg, "--authority", "agents.example.com")
-	for _, want := range []string{"directory:    .well-known/http-message-signatures-directory (owner key and 1 device keys)", "proof:        .well-known/http-message-signatures-directory.headers, signed for agents.example.com"} {
+	for _, want := range []string{"directory:   .well-known/http-message-signatures-directory (owner key and 1 device key)", "proof:       .well-known/http-message-signatures-directory.headers, signed for agents.example.com"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("publish output lacks %q:\n%s", want, out)
 		}

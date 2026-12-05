@@ -35,9 +35,9 @@ principal subtype that authenticates through its blueprint). Other links stay av
 appear wherever people read the tag:
 
 ```text
-$ agent-tag verify agt2_42284ffa95cad7ff7cc33b3fff3cd014_d74f335989b9303a
+$ agent-tag verify agt2_c2e47220abbf23de284bb24670d99de8_a56d1e6baeb6f245
 valid
-  id:       agt2_42284ffa95cad7ff7cc33b3fff3cd014_d74f335989b9303a
+  id:       agt2_c2e47220abbf23de284bb24670d99de8_a56d1e6baeb6f245
   owner:    Platform team
   agent:    release-bot (claude-code)
   ...
@@ -85,14 +85,14 @@ agent-tag export passport <tag id> \
 ```
 
 ```text
-signed passport for agt2_42284ffa95cad7ff7cc33b3fff3cd014_d74f335989b9303a (expires 2026-12-05T18:54:32Z)
-  issuer:      https://issuer.example.com
-  controller:  https://example.com
-  holder:      QfRtZks6VNJoUp26Wa6xws7vkPCbwcBE-81BHI_hg1s
-  alias:       agent-tag:agt2_42284ffa95cad7ff7cc33b3fff3cd014_d74f335989b9303a
-  alias:       spiffe://example.org/agent/release-bot
-  alias:       entra-agent-id:6f1c0a52-3d0b-4c7e-9a1e-2b8f4d5c7e10
-  note:        no status claim; agent-tag has no token status list to point to, and the draft recommends one
+signed passport for agt2_c2e47220abbf23de284bb24670d99de8_a56d1e6baeb6f245 (expires 2026-12-05T20:02:32Z)
+  issuer:     https://issuer.example.com
+  controller: https://example.com
+  holder:     wLnUixAhZCkTkPv7xgx91GHtrBxQh6-X7449HjTuCaw
+  alias:      agent-tag:agt2_c2e47220abbf23de284bb24670d99de8_a56d1e6baeb6f245
+  alias:      spiffe://example.org/agent/release-bot
+  alias:      entra-agent-id:6f1c0a52-3d0b-4c7e-9a1e-2b8f4d5c7e10
+agent-tag: note: no status claim; agent-tag has no token status list to point to, and the draft recommends one
 ```
 
 The token is on stdout (the summary goes to stderr); without `--sign` stdout is the claim set as
@@ -121,24 +121,27 @@ this machine's trust. It takes a file, `-` for stdin, or the token:
 ```text
 $ agent-tag export verify passport.jwt
 passport valid (checked offline)
-  agent:       release-bot, owner Platform team
-  issuer:      https://issuer.example.com
-  controller:  https://example.com
-  model:       examplevendor/model-2026-09
-  holder:      QfRtZks6VNJoUp26Wa6xws7vkPCbwcBE-81BHI_hg1s
-  ...
-  checks:
-    ok    header      typ agent-passport+jwt, alg EdDSA, kid 42284ffa95cad7ff...
-    ok    signature   EdDSA, signed by trusted key 42284ffa95ca
-    ok    claims      iss, sub, cnf, agent_controller, agent_build, iat, exp and jti are present
-    ok    lifetime    1h, expires 2026-12-05T18:54:32Z
-    ok    holder-key  sub is the thumbprint of cnf.jwk (QfRtZks6VNJoUp26...)
-    ok    issuer      iss https://issuer.example.com, controller https://example.com
-    ok    build       model examplevendor/model-2026-09, build digest sha-256:nN3bA4kbovez6tyP...
-    skip  controller  needs https://example.com/.well-known/agent-controller (save it and pass --controller-doc)
-    ok    tag         agt2_42284ffa95cad7ff7cc33b3fff3cd014_d74f335989b9303a is valid and not revoked (owner "Platform team", agent release-bot)
-    ok    config      the digest is that of the tag's own policy
-    skip  status      no status claim; nothing to check for revocation of the passport itself
+  agent:      release-bot, owner Platform team
+  issuer:     https://issuer.example.com
+  controller: https://example.com
+  model:      examplevendor/model-2026-09
+  holder:     wLnUixAhZCkTkPv7xgx91GHtrBxQh6-X7449HjTuCaw
+  alias:      agent-tag:agt2_c2e47220abbf23de284bb24670d99de8_a56d1e6baeb6f245
+  alias:      spiffe://example.org/agent/release-bot
+  alias:      entra-agent-id:6f1c0a52-3d0b-4c7e-9a1e-2b8f4d5c7e10
+
+Checks
+  ok    header      typ agent-passport+jwt, alg EdDSA, kid c2e47220abbf23de...
+  ok    signature   EdDSA, signed by trusted key c2e47220abbf
+  ok    claims      iss, sub, cnf, agent_controller, agent_build, iat, exp and jti are present
+  ok    lifetime    1h, expires 2026-12-05T20:02:32Z
+  ok    holder-key  sub is the thumbprint of cnf.jwk (wLnUixAhZCkTkPv7...)
+  ok    issuer      iss https://issuer.example.com, controller https://example.com
+  ok    build       model examplevendor/model-2026-09, build digest sha-256:Dj3N5ObCl7sytxOG...
+  skip  controller  needs https://example.com/.well-known/agent-controller (save it and pass --controller-doc)
+  ok    tag         agt2_c2e47220abbf23de284bb24670d99de8_a56d1e6baeb6f245 is valid and not revoked (owner "Platform team", agent release-bot)
+  ok    config      the digest is that of the tag's own policy
+  skip  status      no status claim; nothing to check for revocation of the passport itself
 ```
 
 Exit 0 means no check failed; **a skipped check is not a pass**. The controller check needs the
@@ -160,12 +163,13 @@ agent-tag publish --to ./registry --authority agents.example.com
 ```
 
 ```text
-published the registry of key 459efe9fdcfd to ./registry
-  index:        seq 1, expires 2026-12-12T17:48:48Z, next update 2026-12-06T17:48:48Z
-  tags:         1 (1 valid)
-  revocations:  none
-  directory:    .well-known/http-message-signatures-directory (owner key and 1 device keys)
-  proof:        .well-known/http-message-signatures-directory.headers, signed for agents.example.com
+published the registry of key c2e47220abbf to ./registry
+
+  index:       seq 1, expires 2026-12-12T19:02:32Z, next update 2026-12-06T19:02:32Z
+  tags:        1 (1 valid)
+  revocations: none
+  directory:   .well-known/http-message-signatures-directory (owner key and 1 device key)
+  proof:       .well-known/http-message-signatures-directory.headers, signed for agents.example.com
 ```
 
 - It lists your owner key and the device key of every delegation you signed with

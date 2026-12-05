@@ -147,7 +147,7 @@ func (a *App) publish(args []string) int {
 	if len(hashes) > 0 {
 		fields = append(fields, field{"launchers", fmt.Sprint(len(hashes))})
 	}
-	fields = append(fields, field{"directory", fmt.Sprintf("%s (owner key and %d device keys)", registry.DirectoryPath, len(m.Devices))})
+	fields = append(fields, field{"directory", fmt.Sprintf("%s (owner key and %s)", registry.DirectoryPath, plural(len(m.Devices), "device key"))})
 	if m.Authority != "" {
 		fields = append(fields, field{"proof", fmt.Sprintf("%s, signed for %s", registry.DirectoryHeaders, m.Authority)})
 	}
@@ -383,4 +383,12 @@ func (a *App) bundle(args []string) int {
 		a.errStyle().green("signed"), tag.KeyID(pub), val.Seq, len(keys), len(registries), stampOf(val.ExpiresAt))
 	fmt.Fprintln(a.Stdout, token)
 	return exitOK
+}
+
+// plural renders a count with its noun: "1 device key", "2 device keys".
+func plural(n int, noun string) string {
+	if n == 1 {
+		return fmt.Sprintf("%d %s", n, noun)
+	}
+	return fmt.Sprintf("%d %ss", n, noun)
 }

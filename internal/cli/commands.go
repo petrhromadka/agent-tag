@@ -126,7 +126,11 @@ func (a *App) issue(args []string) int {
 	}
 	for _, l := range identity.FromLinks(linkMap) {
 		if !l.Valid {
-			a.errorf("the link %s is not valid: %s", l.Name, l.Problem)
+			fix := "write a workload id such as spiffe://example.org/agent/release-bot (lowercase trust domain, a path, no port)"
+			if l.Kind == identity.KindEntra {
+				fix = "pass the object id of the Entra agent identity, a GUID such as 6f1c0a52-3d0b-4c7e-9a1e-2b8f4d5c7e10 (Entra admin center or Microsoft Graph)"
+			}
+			a.failf(fix, "the link %s is not valid: %s", l.Name, l.Problem)
 			return exitUsage
 		}
 	}
