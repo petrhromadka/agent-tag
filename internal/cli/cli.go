@@ -39,6 +39,11 @@ type App struct {
 	doctorNow      func() time.Time
 	doctorHome     string
 	doctorLookPath func(string) (string, error)
+
+	// Build is provenance for the version command, such as "commit 1a2b3c4, 2026-12-05, go1.27.3
+	// linux/amd64". Empty for development builds. It is not part of Version, which also goes into
+	// User-Agent headers.
+	Build string
 }
 
 const usage = `agent-tag - sign, verify and launch AI agents under an owner tag that EDR can see
@@ -145,9 +150,17 @@ func (a *App) version(args []string) int {
 		return code
 	}
 	if *asJSON {
-		return a.printJSON(map[string]string{"version": a.Version})
+		info := map[string]string{"version": a.Version}
+		if a.Build != "" {
+			info["build"] = a.Build
+		}
+		return a.printJSON(info)
 	}
-	fmt.Fprintln(a.Stdout, "agent-tag", a.Version)
+	if a.Build != "" {
+		fmt.Fprintf(a.Stdout, "agent-tag %s (%s)\n", a.Version, a.Build)
+	} else {
+		fmt.Fprintln(a.Stdout, "agent-tag", a.Version)
+	}
 	return exitOK
 }
 

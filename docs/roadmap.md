@@ -41,6 +41,8 @@ Linux, macOS and Windows.
 | v12 | Docs reorganisation and a link check in CI (done) | Reference material buried in one file; broken and stale links nobody noticed |
 | v13 | CLI output: tables, colour on a terminal, `--json` everywhere, errors with fixes, exit codes (done) | Output that only the author could read; scripts that parse text; errors that name no next step |
 | v14 | `agent-tag doctor` (done) | A setup that fails silently: loose key permissions, stale revocations, missing hooks, a wrong clock |
+| v21 | Reproducible release builds (done) | Binaries nobody else can rebuild or compare; a compiler that differs per machine |
+| v22 | Verified installers, packaging templates, gateway image (done) | Installing means building from source; downloads that nothing checks |
 
 ### v2: Honest baseline
 
@@ -454,12 +456,67 @@ Linux, macOS and Windows.
   integration generator names for that agent; it does not parse the vendor's format and has not
   seen a live installation of any of them.
 
+### v21: Reproducible release builds
+
+- `scripts/build-release.sh` builds the static binaries for Linux, macOS and Windows on amd64 and
+  arm64 (`CGO_ENABLED=0`, `-trimpath`, `-buildvcs=false`, `-buildid=`, `GOAMD64=v1`,
+  `GOARM64=v8.0`) and writes `SHA256SUMS` (the format `sha256sum -c` reads) and `BUILD-INFO` (the
+  version, commit, `SOURCE_DATE_EPOCH`, Go version and flags, so a rebuild can start from it).
+  The version, the commit and the build date (from `SOURCE_DATE_EPOCH`, by default the commit
+  time) are stamped into the binary; `agent-tag version` prints them with the Go version and
+  platform. Development builds still print `agent-tag dev`.
+- `go.mod` pins the toolchain (`toolchain go1.27.3`). The script refuses any other Go, and CI's
+  `setup-go` reads the same line, so a release and its rebuild use one compiler.
+- `scripts/check-reproducible.sh` builds every target twice, the second time from a copy of the
+  tree in another directory with an empty build cache, another time zone, locale and umask, and
+  requires every byte to match. A control build with another `SOURCE_DATE_EPOCH` must differ, so
+  that the comparison cannot pass vacuously. The `reproducible` CI job runs it and keeps the
+  result as a CI artifact (not a release).
+- Deviations from the first plan:
+  - The release assets are bare binaries (`agent-tag-<os>-<arch>[.exe]`), not archives: nothing
+    to make deterministic, and the installers, Homebrew and Scoop all take a file as it is.
+  - `-buildvcs=false`: Go's own VCS stamping would put the dirty state and commit time of the
+    checkout into the binary and make a build from a source tarball differ from one in a clone.
+    The commit is stamped explicitly instead.
+- Not validated: reproducibility was checked between two builds on Linux x86-64 (and in CI), not
+  across operating systems or Go versions; a different toolchain gives different bytes by design.
+
+### v22: Verified installers, packaging templates, gateway image
+
+- `install.sh` (Linux and macOS) and `install.ps1` (Windows PowerShell 5.1 and PowerShell 7)
+  download one release asset and the release's `SHA256SUMS`, and install the binary only when its
+  SHA-256 equals the manifest entry. A mismatch, an asset missing from the manifest, a malformed
+  or ambiguous entry and a missing manifest end with exit status 1 and nothing written; an
+  existing install stays as it was. Plain `http://` is refused except to loopback; `--base-url`
+  (`-BaseUrl`) takes a mirror or a directory. The binary is renamed into place, so a running
+  agent-tag is replaced atomically.
+- `packaging/homebrew/agent-tag.rb.in` and `packaging/scoop/agent-tag.json.in` are templates;
+  `scripts/render-packaging.sh` fills them from a release's `SHA256SUMS` and checks that no
+  placeholder is left and that the output parses (jq, ruby). `packaging/docker/Dockerfile` builds
+  the gateway as a distroless static image that runs as a non-root user, from the same script, so
+  its binary equals the release binary for the same inputs.
+- CI: `install.sh` on Linux and macOS and `install.ps1` in both PowerShell editions run against a
+  release built from the tree (good installs from a directory and over loopback HTTP, and each
+  refusal); the `gateway-image` job builds the image, compares its binary with the release
+  binary and sends an unsigned request to the running container.
+- `docs/install.md` describes the installers, what the check proves, how to rebuild and compare a
+  release, and the steps for a maintainer to cut one. Nothing is published by any script or job.
+- Deviations from the first plan: the formula and the manifest are rendered by a script rather
+  than edited by hand, because each release has six hashes to fill in.
+- Not done: no release, tag, package or image has been published; no tap, bucket or registry
+  repository exists. The formula and the manifest were not run through `brew audit` and
+  `scoop checkver`, and the image build ran only in CI. `install.ps1` was exercised on PowerShell 7
+  for Linux (with a stand-in for the Windows environment) and in CI on Windows, not on a Windows
+  machine by hand. The checksum is fetched from the same place as the binary: it catches
+  corruption and a mismatched mirror, not a compromised release (release signing is still open).
+
 ## Not planned
 
 - A privileged attestation daemon with TPM-held keys: the EDR is already the privileged
   observer.
-- Code-signed or published release binaries: until there are releases, the reconciler and the
-  rules pin the launcher binaries you build yourself by hash.
+- Code-signed release binaries: v21 and v22 make releases reproducible and checksummed, but none
+  is published or signed. Until there is one, the reconciler and the rules pin the launcher
+  binaries you build yourself by hash.
 - Tagging cloud and SaaS agents through EDR: they never run on your endpoints. Identity
   systems, audit logs and the gateway cover them.
 
