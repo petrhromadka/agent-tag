@@ -1,0 +1,4 @@
+$ exit 1
+--- stderr
+agent-tag: invalid: tag revoked: agt2_kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk_rrrrrrrrrrrrrrrr
+  fix: a revoked tag stays revoked: ask the owner for a new one ('agent-tag issue'); 'agent-tag list --revoked' shows the revoked ids

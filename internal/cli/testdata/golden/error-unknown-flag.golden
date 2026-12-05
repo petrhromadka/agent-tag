@@ -1,0 +1,4 @@
+$ exit 2
+--- stderr
+agent-tag: flag provided but not defined: -nope
+  fix: run 'agent-tag verify -h' for the flags and an example

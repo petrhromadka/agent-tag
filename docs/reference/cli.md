@@ -4,10 +4,16 @@ Every `agent-tag` command, with its main flags. Run `agent-tag <command> -h` for
 of a command. The tag fields and `--this-user`, `--signer` and the other bindings are described in
 [Bindings](bindings.md); the machine-wide settings in [Machine policy](policy.md).
 
+Every command that prints data takes `--json`; colour appears only on a terminal and never with
+`NO_COLOR` or `--json`; every error ends with a `fix:` line. The conventions and the exit codes are
+in [Output, `--json`, errors and exit codes](output.md).
+
 ## Commands
 
 | Command | What it does |
 | --- | --- |
+| `doctor [--json] [--strict]` | Check this machine's setup and print a pass/warn/fail checklist with a fix for each problem: keys and their permissions, trust and machine policy, registry and revocation freshness, attach hooks of the agents found here, the launch log, the clock. Exit 1 when a check fails (`--strict`: also on a warning). See [doctor](../doctor.md). |
+| `help [<command>\|exit-codes]`, `version [--json]` | The command list, the flags of one command, the exit code table; the version. |
 | `keygen` | Create an Ed25519 owner key pair and trust the public key on this machine. Prints the short key id (for EDR rules and file names) and the full fingerprint. |
 | `issue --owner --agent [--kind --purpose --ttl --key --out] [bindings]` | Sign a tag and print it. Stored under its id. `--ttl` takes `90d`, `24h`, ... Bindings: see [Bindings](bindings.md). |
 | `verify <id\|file\|token\|->` | Check signature, trusted key, validity window, host and revocation. `--exe <program>` also checks the executable bindings. A tag id is looked up in your store, then in the verified cached registry of the key in the id. Exit 0 valid, 1 invalid. `--json` for scripts; it gains `registry`, the source the tag came from. |

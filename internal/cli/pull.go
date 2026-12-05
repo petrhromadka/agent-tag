@@ -11,7 +11,8 @@ import (
 func (a *App) pull(args []string) int {
 	fs, home := a.flags("pull")
 	machine := fs.Bool("machine", false, "pull into the machine policy's cache, which every user of this machine reads (run as administrator)")
-	pos, code, ok := parse(fs, args)
+	asJSON := a.jsonFlag(fs)
+	pos, code, ok := a.parse(fs, args)
 	if !ok {
 		return code
 	}
@@ -52,7 +53,7 @@ func (a *App) pull(args []string) int {
 			return exitInvalid
 		}
 		if len(sources) == 0 {
-			a.errorf("nothing to pull: give a registry URL or directory, or a trust bundle (.jws)")
+			a.failf("give a registry URL or directory, or a trust bundle (.jws): 'agent-tag pull https://example.com/agent-tag/'; with none given pull refreshes the sources already cached", "nothing to pull: give a registry URL or directory, or a trust bundle (.jws)")
 			return exitUsage
 		}
 	}
@@ -62,6 +63,9 @@ func (a *App) pull(args []string) int {
 		return exitInvalid
 	}
 	failed := 0
+	st := a.outStyle()
+	var rows [][]string
+	var js []pullJSON
 	for _, r := range results {
 		if registry.IsPlainHTTP(r.Source) {
 			a.errorf("note: %s is plain HTTP: the signatures protect the content, but anyone on the network path can read the tags", r.Source)
@@ -69,33 +73,59 @@ func (a *App) pull(args []string) int {
 		if r.Err != nil {
 			failed++
 			a.errorf("pull %s: %v", r.Source, r.Err)
+			js = append(js, pullJSON{Source: r.Source, Status: "failed", Error: r.Err.Error()})
 			continue
 		}
 		state := "pulled"
 		if r.Unchanged {
 			state = "unchanged"
 		}
+		j := pullJSON{Source: r.Source, Status: state, Kind: r.Kind, Key: tag.ShortKeyID(r.KID), Seq: r.Seq, Expires: r.Expires.Format(time.RFC3339)}
+		var what string
 		switch r.Kind {
 		case registry.KindBundle:
 			name := ""
 			if r.Bundle.Name != "" {
 				name = fmt.Sprintf(" %q", r.Bundle.Name)
 			}
-			fmt.Fprintf(a.Stdout, "%s %s: trust bundle%s of org key %s, seq %d, %d owner keys, %d registries, expires %s\n",
-				state, r.Source, name, tag.ShortKeyID(r.KID), r.Seq, len(r.Bundle.OwnerKeys()), len(r.Bundle.Registries), r.Expires.Format(time.RFC3339))
+			j.OwnerKeys, j.Registries = len(r.Bundle.OwnerKeys()), len(r.Bundle.Registries)
+			what = fmt.Sprintf("trust bundle%s of org key %s, seq %d, %d owner keys, %d registries", name, j.Key, r.Seq, j.OwnerKeys, j.Registries)
 		default:
 			rev := "no revocation list"
 			if r.RevSeq > 0 {
 				rev = fmt.Sprintf("revocation list seq %d", r.RevSeq)
 			}
-			fmt.Fprintf(a.Stdout, "%s %s: registry of key %s, seq %d, %d tags, %s, expires %s\n",
-				state, r.Source, tag.ShortKeyID(r.KID), r.Seq, r.Tags, rev, r.Expires.Format(time.RFC3339))
+			j.Tags, j.RevocationSeq = r.Tags, r.RevSeq
+			what = fmt.Sprintf("registry of key %s, seq %d, %d tags, %s", j.Key, r.Seq, r.Tags, rev)
 		}
+		js = append(js, j)
+		rows = append(rows, []string{st.green(state), r.Source, what, r.Expires.Format(time.RFC3339)})
+	}
+	switch {
+	case *asJSON:
+		a.printJSON(js)
+	case len(rows) > 0:
+		writeTable(a.Stdout, st, []column{{"RESULT", false}, {"SOURCE", false}, {"CONTENT", false}, {"EXPIRES", false}}, rows)
 	}
 	if failed > 0 {
 		return exitInvalid
 	}
 	return exitOK
+}
+
+// pullJSON is one source of pull's --json output.
+type pullJSON struct {
+	Source        string `json:"source"`
+	Status        string `json:"status"` // pulled, unchanged or failed
+	Kind          string `json:"kind,omitempty"`
+	Key           string `json:"key,omitempty"`
+	Seq           int64  `json:"seq,omitempty"`
+	Tags          int    `json:"tags,omitempty"`
+	RevocationSeq int64  `json:"revocation_seq,omitempty"`
+	OwnerKeys     int    `json:"owner_keys,omitempty"`
+	Registries    int    `json:"registries,omitempty"`
+	Expires       string `json:"expires,omitempty"`
+	Error         string `json:"error,omitempty"`
 }
 
 // knownSources is what pull fetches without arguments: the machine policy's

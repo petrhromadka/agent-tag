@@ -1,0 +1,4 @@
+$ exit 2
+--- stderr
+agent-tag: revoke needs one tag id or delegation id (agd_...), or --refresh without one
+  fix: name the tag with 'agent-tag revoke <tag id>' (ids: 'agent-tag list --tags'), or re-sign the list with 'agent-tag revoke --refresh'

@@ -25,6 +25,7 @@ on a link or anchor that does not resolve ([Development](development.md#document
 | [Getting started](getting-started.md) | Install, create a key, issue a tag, launch an agent under it, list, verify and revoke. |
 | [What EDR sees](edr-traces.md) | The traces a launch leaves (command line, parent, marker file, launch log, environment) and which EDR records which. |
 | [Limits and test status](limits.md) | What a tag proves and what it does not, plus what has and has not been tested. |
+| [`agent-tag doctor`](doctor.md) | Check keys and their permissions, trust, registry and revocation freshness, attach hooks, the launch log and the clock, with a fix for every problem. |
 
 ## Tag agents
 
@@ -57,6 +58,7 @@ on a link or anchor that does not resolve ([Development](development.md#document
 | Page | What it covers |
 | --- | --- |
 | [CLI reference](reference/cli.md) | Every command with its main flags, and the state directory. |
+| [Output, `--json`, errors, exit codes](reference/output.md) | Tables and colour (only on a terminal), `--json` on every command that prints data, errors that name a fix, and the exit codes. |
 | [Bindings](reference/bindings.md) | The tag flags that restrict who may run what, where. |
 | [Machine policy](reference/policy.md) | `policy.json` and the administrator-owned directory per operating system. |
 | [Specification](spec.md) | The open, versioned format of tags, revocation lists, registries, launch records and launch proofs. |

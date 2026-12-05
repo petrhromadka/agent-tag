@@ -1,0 +1,4 @@
+$ exit 1
+--- stderr
+agent-tag: invalid: tag not found: agt2_kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk_rrrrrrrrrrrrrrrr is not in $TMP/state/tags, nor in a pulled registry of its key (run 'agent-tag pull')
+  fix: check the id with 'agent-tag list --tags', or fetch the owner's registry with 'agent-tag pull <registry URL or directory>'

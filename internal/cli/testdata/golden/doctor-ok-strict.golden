@@ -1,0 +1,28 @@
+$ exit 0
+--- stdout
+agent-tag doctor  v0-test  $GOOS/$GOARCH
+state directory: $TMP/state
+
+Keys
+  pass  state directory           $TMP/state, writable
+  pass  owner key kkkkkkkkkkkk    valid, mode 0600
+
+Trust
+  pass  machine policy            none (no policy.json in /etc/agent-tag): trust is per user
+  pass  trusted keys              1
+
+Registries and revocations
+  pass  registry cache            no registry pulled (only needed to trust other owners' tags)
+  pass  revocations kkkkkkkkkkkk  seq 1, 1 revoked, signed 26h ago
+
+Attach hooks
+  pass  claude-code               attach hook in ~/.claude/settings.json (agent found at /usr/bin/claude)
+
+Launch log
+  pass  launch log                $TMP/launches.jsonl, not written yet (the first launch creates it)
+  pass  markers                   0 in $TMP/markers, none stale
+
+Clock
+  pass  system clock              0000-00-00T00:00:00Z; not before anything this machine recorded (no network time check is made)
+
+all good: 10 passed, 0 warnings, 0 failed

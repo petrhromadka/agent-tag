@@ -4,7 +4,6 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
-	"flag"
 	"fmt"
 	"os"
 	"os/exec"
@@ -71,11 +70,8 @@ func (a *App) launch(mode string, args []string) int {
 	headerEnv := fs.String("header-env", "", "also set this environment variable to \""+HeaderName+": <token>\" for tools that read custom headers from the environment (implies --export-token)")
 	noOTel := fs.Bool("no-otel", false, "do not add the tag to "+otelenv.Var)
 	pf := addProxyFlags(fs)
-	if err := fs.Parse(args); err != nil {
-		if errors.Is(err, flag.ErrHelp) {
-			return exitOK
-		}
-		return exitUsage
+	if code, ok := a.parseFlags(fs, args); !ok {
+		return code
 	}
 	proxy, err := pf.options(fs)
 	if err != nil {

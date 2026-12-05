@@ -1,0 +1,4 @@
+$ exit 2
+--- stderr
+agent-tag: verify needs one tag: an id, a file, '-' for stdin, or the token itself
+  fix: pass a tag id from 'agent-tag list --tags', a tag file, '-' to read stdin, or the token

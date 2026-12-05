@@ -1,0 +1,4 @@
+$ exit 0
+--- stderr
+no tagged agents running (marker directory: $TMP/markers)
+Start one with 'agent-tag run --tag <id> -- <agent>', or find agents that run untagged with 'agent-tag scan'.

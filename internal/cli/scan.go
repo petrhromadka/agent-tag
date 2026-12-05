@@ -205,10 +205,10 @@ func (a *App) scan(args []string) int {
 			"started. Run it as root or administrator to see other accounts' agents.\n\nFlags:\n")
 		fs.PrintDefaults()
 	}
-	asJSON := fs.Bool("json", false, "print the full report as JSON (the format of reconcile.json)")
+	asJSON := a.jsonFlag(fs)
 	eventsOut := fs.String("events", "", "also write the process snapshot as normalized events to this file, for 'reconcile --input events:<file>' (it holds every process's command line)")
 	tf := addTrackerFlags(fs, home)
-	pos, code, ok := parse(fs, args)
+	pos, code, ok := a.parse(fs, args)
 	if !ok {
 		return code
 	}
@@ -241,7 +241,7 @@ func (a *App) scan(args []string) int {
 		}
 		return exitOK
 	}
-	writeScanText(a.Stdout, res, t.device)
+	writeScanText(a.Stdout, a.outStyle(), res, t.device)
 	for _, p := range res.rep.Problems {
 		a.errorf("note: %s", p)
 	}
@@ -286,7 +286,7 @@ var scanSections = []struct {
 
 // writeScanText prints the agents by verdict, each with the processes below
 // it as a tree.
-func writeScanText(w io.Writer, res *scanResult, device string) {
+func writeScanText(w io.Writer, st style, res *scanResult, device string) {
 	rep := res.rep
 	c := rep.Counts
 	fmt.Fprintf(w, "%d agents on %s at %s: %d verified (%d mine), %d other owner, %d claim invalid, %d untagged\n",
@@ -306,7 +306,8 @@ func writeScanText(w io.Writer, res *scanResult, device string) {
 		if len(agents) == 0 {
 			continue
 		}
-		fmt.Fprintf(w, "\n%s\n", s.title)
+		paint := map[string]func(string) string{"Mine": st.green, "Verified": st.green, "Other owner": st.yellow, "Claim invalid": st.red, "Untagged": st.yellow}[s.title]
+		fmt.Fprintf(w, "\n%s\n", st.bold(paint(s.title)))
 		for _, r := range agents {
 			writeScanAgent(w, rep, r, ppid)
 		}
@@ -429,12 +430,13 @@ func (a *App) watch(args []string) int {
 			"Scans the running agents (as 'agent-tag scan') every interval until stopped, and appends a record\n"+
 			"to the launch log when an agent appears (agent-start), when its verdict changes (agent-change)\n"+
 			"and when it is gone (agent-stop), so log shippers, osquery and Wazuh get the verdicts as events.\n"+
-			"It also prints each record on stdout.\n\nFlags:\n")
+			"It also prints each record on stdout, as one JSON object per line with --json.\n\nFlags:\n")
 		fs.PrintDefaults()
 	}
 	interval := fs.Duration("interval", 10*time.Second, "time between scans (at least 1s)")
+	a.jsonFlag(fs)
 	tf := addTrackerFlags(fs, home)
-	pos, code, ok := parse(fs, args)
+	pos, code, ok := a.parse(fs, args)
 	if !ok {
 		return code
 	}
@@ -486,6 +488,11 @@ func (a *App) watch(args []string) int {
 			for _, r := range recs {
 				if err := launchlog.Append(t.log.Path, r); err != nil {
 					a.errorf("cannot write launch log %s: %v", t.log.Path, err)
+				}
+				if a.jsonMode() {
+					line, _ := json.Marshal(r)
+					fmt.Fprintln(a.Stdout, string(line))
+					continue
 				}
 				fmt.Fprintln(a.Stdout, describeWatch(r))
 			}

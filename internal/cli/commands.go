@@ -2,7 +2,6 @@ package cli
 
 import (
 	"crypto/ed25519"
-	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -20,7 +19,8 @@ import (
 
 func (a *App) keygen(args []string) int {
 	fs, home := a.flags("keygen")
-	pos, code, ok := parse(fs, args)
+	asJSON := a.jsonFlag(fs)
+	pos, code, ok := a.parse(fs, args)
 	if !ok {
 		return code
 	}
@@ -42,12 +42,25 @@ func (a *App) keygen(args []string) int {
 		a.errorf("%v", err)
 		return exitInvalid
 	}
-	fmt.Fprintf(a.Stdout, "key id:      %s\n", kid)
-	fmt.Fprintf(a.Stdout, "fingerprint: %s\n", tag.Fingerprint(pub))
-	fmt.Fprintf(a.Stdout, "private key: %s\n", filepath.Join(s.Root, "keys", kid+".key"))
-	fmt.Fprintf(a.Stdout, "public key:  %s\n", filepath.Join(s.Root, "keys", kid+".pub"))
-	fmt.Fprintf(a.Stdout, "\nKeep the private key secret. Share the public key so others can verify your tags\n")
-	fmt.Fprintf(a.Stdout, "('agent-tag trust <file>'), and put the key id in your EDR allow-list.\n")
+	priv0, pub0 := filepath.Join(s.Root, "keys", kid+".key"), filepath.Join(s.Root, "keys", kid+".pub")
+	if *asJSON {
+		return a.printJSON(struct {
+			KeyID       string `json:"key_id"`
+			Fingerprint string `json:"fingerprint"`
+			PrivateKey  string `json:"private_key"`
+			PublicKey   string `json:"public_key"`
+		}{kid, tag.Fingerprint(pub), priv0, pub0})
+	}
+	st := a.outStyle()
+	fmt.Fprintf(a.Stdout, "%s owner key %s\n\n", st.green("created"), st.bold(kid))
+	writeFields(a.Stdout, st, "  ", []field{
+		{"key id", kid},
+		{"fingerprint", tag.Fingerprint(pub)},
+		{"private key", priv0 + st.dim("  (keep it secret)")},
+		{"public key", pub0},
+	})
+	fmt.Fprintf(a.Stdout, "\nShare the public key so others can verify your tags ('agent-tag trust <file>'),\n")
+	fmt.Fprintf(a.Stdout, "and put the key id in your EDR allow-list. Next: agent-tag issue --owner <you> --agent <name>\n")
 	return exitOK
 }
 
@@ -60,6 +73,7 @@ func (a *App) issue(args []string) int {
 	ttl := fs.String("ttl", "90d", "validity, e.g. 90d, 24h")
 	keyRef := fs.String("key", "", "owner key id, fingerprint or key file (default: the only key in the store)")
 	out := fs.String("out", "", "also write the tag to this file")
+	asJSON := a.jsonFlag(fs)
 	var hosts, launch repeated
 	var users, exes, exeFiles, signers, links multi
 	fs.Var(&hosts, "host", "allow only this host name (repeatable, \"*.example.com\" allowed)")
@@ -70,7 +84,7 @@ func (a *App) issue(args []string) int {
 	fs.Var(&signers, "signer", "allow only executables with a valid code signature of this publisher, same as --exe signer:<publisher> (repeatable)")
 	fs.Var(&launch, "launch", "allow only these launch modes: run (agent-tag run), wrap, gateway, attach or attach:<kind> (repeatable)")
 	fs.Var(&links, "link", "record an id of this agent in another system as name=value, e.g. entra_agent_id=<id> (repeatable)")
-	pos, code, ok := parse(fs, args)
+	pos, code, ok := a.parse(fs, args)
 	if !ok {
 		return code
 	}
@@ -142,7 +156,14 @@ func (a *App) issue(args []string) int {
 			return exitInvalid
 		}
 	}
-	fmt.Fprintf(a.Stderr, "issued %s (expires %s)\n", t.ID, t.Expires().Format(time.RFC3339))
+	if *asJSON {
+		return a.printJSON(struct {
+			Token string   `json:"token"`
+			Tag   *tagInfo `json:"tag"`
+		}{token, infoOf(t)})
+	}
+	st := a.errStyle()
+	fmt.Fprintf(a.Stderr, "%s %s (expires %s)\n", st.green("issued"), st.bold(t.ID), t.Expires().Format(time.RFC3339))
 	fmt.Fprintln(a.Stdout, token)
 	return exitOK
 }
@@ -169,6 +190,7 @@ func parseLinks(links []string) (map[string]string, error) {
 type verifyResult struct {
 	Valid    bool     `json:"valid"`
 	Error    string   `json:"error,omitempty"`
+	Fix      string   `json:"fix,omitempty"`
 	Tag      *tagInfo `json:"tag,omitempty"`
 	Exe      *exeInfo `json:"exe,omitempty"`
 	Registry string   `json:"registry,omitempty"`
@@ -220,13 +242,13 @@ func (a *App) verify(args []string) int {
 	fs.Var(&revs, "revocations", "also read this revocation list file (repeatable)")
 	host := fs.String("host", "", "check the tag's host restriction against this host name (default: this machine)")
 	exe := fs.String("exe", "", "also check the tag's executable bindings against this program (a path or a command name)")
-	asJSON := fs.Bool("json", false, "print the result as JSON")
-	pos, code, ok := parse(fs, args)
+	asJSON := a.jsonFlag(fs)
+	pos, code, ok := a.parse(fs, args)
 	if !ok {
 		return code
 	}
 	if len(pos) != 1 {
-		a.errorf("verify needs one tag: an id, a file, '-' for stdin, or the token itself")
+		a.failf("pass a tag id from 'agent-tag list --tags', a tag file, '-' to read stdin, or the token", "verify needs one tag: an id, a file, '-' for stdin, or the token itself")
 		return exitUsage
 	}
 	s, ok := a.open(*home)
@@ -261,25 +283,24 @@ func (a *App) verify(args []string) int {
 		res.Tag = infoOf(t)
 	}
 	if err != nil {
-		res.Error = err.Error()
+		res.Error, res.Fix = err.Error(), a.fixFor(err.Error())
 	}
 	if *asJSON {
-		enc := json.NewEncoder(a.Stdout)
-		enc.SetIndent("", "  ")
-		_ = enc.Encode(res)
+		a.printJSON(res)
 	} else if err != nil {
-		fmt.Fprintf(a.Stderr, "invalid: %v\n", err)
+		a.report("invalid: "+err.Error(), res.Fix)
 	} else {
-		a.printTag("valid", t)
+		var extra []field
 		if res.Exe != nil {
-			fmt.Fprintf(a.Stdout, "  checked:  %s is allowed\n", res.Exe.Path)
+			extra = append(extra, field{"checked", res.Exe.Path + " is allowed"})
 		}
 		if res.Registry != "" {
-			fmt.Fprintf(a.Stdout, "  from:     registry %s\n", res.Registry)
+			extra = append(extra, field{"from", "registry " + res.Registry})
 		}
 		if res.Policy != "" {
-			fmt.Fprintf(a.Stdout, "  trust:    %s\n", res.Policy)
+			extra = append(extra, field{"trust", res.Policy})
 		}
+		a.printTag("valid", t, extra)
 	}
 	if err != nil {
 		return exitInvalid
@@ -326,41 +347,39 @@ func (a *App) verifyRef(s *store.Store, ref string, pub, revs []string, host str
 	return t, v, from, err
 }
 
-func (a *App) printTag(state string, t *tag.Tag) {
-	fmt.Fprintln(a.Stdout, state)
-	fmt.Fprintf(a.Stdout, "  id:       %s\n", t.ID)
-	fmt.Fprintf(a.Stdout, "  owner:    %s\n", t.Owner)
+// printTag prints a verified tag: its state, then the facts of the tag as an
+// aligned block, then extra lines about how it was checked.
+func (a *App) printTag(state string, t *tag.Tag, extra []field) {
+	st := a.outStyle()
+	fmt.Fprintln(a.Stdout, st.bold(st.state(state)))
 	agent := t.Agent
 	if t.Kind != "" {
 		agent += " (" + t.Kind + ")"
 	}
-	fmt.Fprintf(a.Stdout, "  agent:    %s\n", agent)
+	fields := []field{{"id", t.ID}, {"owner", t.Owner}, {"agent", agent}}
 	if t.Purpose != "" {
-		fmt.Fprintf(a.Stdout, "  purpose:  %s\n", t.Purpose)
+		fields = append(fields, field{"purpose", t.Purpose})
 	}
-	fmt.Fprintf(a.Stdout, "  issued:   %s\n", t.Issued().Format(time.RFC3339))
-	fmt.Fprintf(a.Stdout, "  expires:  %s\n", t.Expires().Format(time.RFC3339))
+	fields = append(fields, field{"issued", t.Issued().Format(time.RFC3339)}, field{"expires", t.Expires().Format(time.RFC3339)})
 	lists := []struct {
 		name    string
 		entries []string
 	}{{"hosts", t.Hosts}, {"users", t.Users}, {"exe", t.Exe}, {"launch", t.Launch}}
 	for _, l := range lists {
 		if len(l.entries) > 0 {
-			fmt.Fprintf(a.Stdout, "  %-9s %s\n", l.name+":", strings.Join(l.entries, "; "))
+			fields = append(fields, field{l.name, strings.Join(l.entries, "; ")})
 		}
 	}
-	if len(t.Links) > 0 {
-		names := make([]string, 0, len(t.Links))
-		for k := range t.Links {
-			names = append(names, k)
-		}
-		sort.Strings(names)
-		for _, k := range names {
-			fmt.Fprintf(a.Stdout, "  link:     %s=%s\n", k, t.Links[k])
-		}
+	names := make([]string, 0, len(t.Links))
+	for k := range t.Links {
+		names = append(names, k)
 	}
-	fmt.Fprintf(a.Stdout, "  key id:   %s\n", t.KID)
-	fmt.Fprintf(a.Stdout, "  format:   %d\n", t.V)
+	sort.Strings(names)
+	for _, k := range names {
+		fields = append(fields, field{"link", k + "=" + t.Links[k]})
+	}
+	fields = append(fields, field{"key id", t.KID}, field{"format", fmt.Sprint(t.V)})
+	writeFieldsMin(a.Stdout, st, "  ", 8, append(fields, extra...))
 }
 
 func (a *App) revoke(args []string) int {
@@ -369,12 +388,13 @@ func (a *App) revoke(args []string) int {
 	keyRef := fs.String("key", "", "owner key id, fingerprint or key file (default: the key that issued the tag or delegation)")
 	out := fs.String("out", "", "also write the revocation list to this file, to distribute it")
 	refresh := fs.Bool("refresh", false, "revoke nothing new: re-sign the current list with a new signing time, for verifiers that require a recent list")
-	pos, code, ok := parse(fs, args)
+	asJSON := a.jsonFlag(fs)
+	pos, code, ok := a.parse(fs, args)
 	if !ok {
 		return code
 	}
 	if *refresh != (len(pos) == 0) || len(pos) > 1 {
-		a.errorf("revoke needs one tag id or delegation id (agd_...), or --refresh without one")
+		a.failf("name the tag with 'agent-tag revoke <tag id>' (ids: 'agent-tag list --tags'), or re-sign the list with 'agent-tag revoke --refresh'", "revoke needs one tag id or delegation id (agd_...), or --refresh without one")
 		return exitUsage
 	}
 	s, ok := a.open(*home)
@@ -437,6 +457,9 @@ func (a *App) revoke(args []string) int {
 	now := time.Now().Unix()
 	if id != "" {
 		if list.IsRevoked(id) {
+			if *asJSON {
+				return a.printJSON(revokeResult{ID: id, List: kid, Seq: list.Seq, Total: len(list.Revoked) + len(list.Delegations), AlreadyRevoked: true})
+			}
 			fmt.Fprintf(a.Stderr, "%s is already revoked\n", id)
 			return exitOK
 		}
@@ -468,23 +491,40 @@ func (a *App) revoke(args []string) int {
 			return exitInvalid
 		}
 	}
-	if id == "" {
-		fmt.Fprintf(a.Stdout, "re-signed revocation list %s (seq %d, %d revoked)\n", kid, list.Seq, len(list.Revoked)+len(list.Delegations))
-	} else {
-		fmt.Fprintf(a.Stdout, "revoked %s (list %s, seq %d)\n", id, kid, list.Seq)
+	total := len(list.Revoked) + len(list.Delegations)
+	switch {
+	case *asJSON:
+		return a.printJSON(revokeResult{ID: id, List: kid, Seq: list.Seq, Total: total, Refreshed: id == ""})
+	case id == "":
+		st := a.outStyle()
+		fmt.Fprintf(a.Stdout, "%s revocation list %s (seq %d, %d revoked)\n", st.green("re-signed"), kid, list.Seq, total)
+	default:
+		st := a.outStyle()
+		fmt.Fprintf(a.Stdout, "%s %s (list %s, seq %d)\n", st.red("revoked"), id, kid, list.Seq)
 	}
 	return exitOK
+}
+
+// revokeResult is revoke's --json output.
+type revokeResult struct {
+	ID             string `json:"id,omitempty"`
+	List           string `json:"list"`
+	Seq            int64  `json:"seq"`
+	Total          int    `json:"revoked_total"`
+	Refreshed      bool   `json:"refreshed,omitempty"`
+	AlreadyRevoked bool   `json:"already_revoked,omitempty"`
 }
 
 func (a *App) trust(args []string) int {
 	fs, home := a.flags("trust")
 	org := fs.Bool("org", false, "trust the key to sign org trust bundles (lists of owner keys to trust), not tags")
-	pos, code, ok := parse(fs, args)
+	asJSON := a.jsonFlag(fs)
+	pos, code, ok := a.parse(fs, args)
 	if !ok {
 		return code
 	}
 	if len(pos) != 1 {
-		a.errorf("trust needs one public key file")
+		a.failf("pass the .pub file the owner gave you: 'agent-tag trust <owner.pub>'", "trust needs one public key file")
 		return exitUsage
 	}
 	s, ok := a.open(*home)
@@ -500,12 +540,19 @@ func (a *App) trust(args []string) int {
 	if *org {
 		what, where = "org key", "org"
 	}
-	fmt.Fprintf(a.Stdout, "trusting %s %s (fingerprint %s)\n", what, tag.KeyID(pub), tag.Fingerprint(pub))
-	if *org {
-		fmt.Fprintln(a.Stdout, "Pull its trust bundle with 'agent-tag pull <bundle URL or file>'.")
+	pol, perr := policy.Load()
+	if *asJSON {
+		res := map[string]any{"key_id": tag.KeyID(pub), "fingerprint": tag.Fingerprint(pub), "org": *org, "machine_policy_in_force": pol != nil}
+		a.printJSON(res)
+	} else {
+		st := a.outStyle()
+		fmt.Fprintf(a.Stdout, "%s %s %s (fingerprint %s)\n", st.green("trusting"), what, st.bold(tag.KeyID(pub)), tag.Fingerprint(pub))
+		if *org {
+			fmt.Fprintln(a.Stdout, "Pull its trust bundle with 'agent-tag pull <bundle URL or file>'.")
+		}
 	}
-	if pol, err := policy.Load(); err != nil {
-		a.errorf("note: %v", err)
+	if perr != nil {
+		a.errorf("note: %v", perr)
 	} else if pol != nil {
 		a.errorf("note: the machine policy in %s is in force; on this machine only the keys in its %s directory count, not this one", pol.Dir, where)
 	}

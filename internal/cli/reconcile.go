@@ -4,6 +4,7 @@ import (
 	"crypto/sha1"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -108,7 +109,7 @@ func (a *App) reconcile(args []string) int {
 	catalogFile := fs.String("catalog", "", "agent catalog file (default: the built-in catalog, catalog/agents.json)")
 	device := fs.String("device", "", "device name for events that name none (osqueryi output)")
 	out := fs.String("out", "", "write "+outJSON+", "+outCSV+" and "+outMD+" into this directory")
-	format := fs.String("format", "md", "what to print on stdout without --out: md, json or csv")
+	format := fs.String("format", "md", "what to print on stdout without --out: md, json or csv (--json is --format json)")
 	conns := fs.String("connectors", "", "connector configuration file (default: connectors.json in the state directory)")
 	stateDir := fs.String("state", "", "where --from keeps checkpoints and pulled events (default: connector-state in the state directory)")
 	lookback := fs.String("lookback", "24h", "with --from: how much telemetry history the verdicts cover (e.g. 24h, 7d)")
@@ -116,9 +117,19 @@ func (a *App) reconcile(args []string) int {
 	interval := fs.String("interval", "", "with --from: run again every interval (e.g. 1h) until stopped; without it, run once")
 	since := fs.String("since", "", "with --from: pull exactly the window from this time (RFC 3339), without checkpoints")
 	until := fs.String("until", "", "with --since: the end of the window (RFC 3339; default: now)")
-	pos, code, ok := parse(fs, args)
+	asJSON := a.jsonFlag(fs)
+	pos, code, ok := a.parse(fs, args)
 	if !ok {
 		return code
+	}
+	if *asJSON {
+		formatSet := false
+		fs.Visit(func(f *flag.Flag) { formatSet = formatSet || f.Name == "format" })
+		if formatSet && *format != "json" {
+			a.failf("drop --json, or use --format json", "--json and --format %s exclude each other", *format)
+			return exitUsage
+		}
+		*format = "json"
 	}
 	connectorMode := len(from) > 0 || len(push) > 0
 	if len(pos) != 0 || (len(inputs) == 0 && len(from) == 0) {
@@ -419,6 +430,11 @@ func (j *reconcileJob) write(rep *reconcile.Report, brief bool) error {
 		if err := writeOutput(filepath.Join(j.out, w.name), w.write); err != nil {
 			return err
 		}
+	}
+	if a.jsonMode() {
+		line, _ := json.Marshal(map[string]any{"counts": c, "dir": j.out, "files": []string{outJSON, outCSV, outMD}})
+		fmt.Fprintln(a.Stdout, string(line))
+		return nil
 	}
 	fmt.Fprintln(a.Stdout, counts)
 	fmt.Fprintf(a.Stdout, "wrote %s, %s and %s in %s\n", outJSON, outCSV, outMD, j.out)

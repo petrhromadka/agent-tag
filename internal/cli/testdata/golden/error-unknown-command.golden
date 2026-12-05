@@ -1,0 +1,4 @@
+$ exit 2
+--- stderr
+agent-tag: unknown command "frobnicate"
+  fix: run 'agent-tag help' for the list of commands

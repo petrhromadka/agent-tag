@@ -55,7 +55,7 @@ func (a *App) attach(args []string) int {
 	ref := fs.String("tag", "", "tag to attach: a tag id (default: the machine policy's default_tags for the agent kind and this account)")
 	kind := fs.String("agent", "", "the agent the hook belongs to, as a catalog kind (claude-code, codex, gemini-cli, copilot-cli, opencode, ...) or another name such as cursor (default: the nearest catalog agent)")
 	failClosed := fs.Bool("fail-closed", false, "on failure exit with status 2, which agents that can block the hooked event treat as a block (default: the machine policy's attach_fail_closed)")
-	pos, code, ok := parse(fs, args)
+	pos, code, ok := a.parse(fs, args)
 	if !ok {
 		return code
 	}

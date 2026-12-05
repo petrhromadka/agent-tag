@@ -10,7 +10,6 @@ import (
 	"regexp"
 	"sort"
 	"strings"
-	"text/tabwriter"
 	"time"
 
 	"github.com/petrhromadka/agent-tag/internal/marker"
@@ -65,9 +64,9 @@ func (a *App) list(args []string) int {
 	cdb := fs.Bool("cdb", false, "with --revoked: print the ids as a Wazuh CDB list (one '<tag id>:revoked' line each)")
 	format := fs.String("format", "", "with --revoked: text (the default), json, cdb, csv (Defender externaldata and SIEM lookups: tag_id,kid,revoked_at,reason), falcon (command line regexes for a Falcon Custom IOA rule, one per line) or elastic (bulk request lines for the agent-tag-revoked indicator index)")
 	maxPattern := fs.Int("max-pattern", defaultFalconPattern, "with --format falcon: the longest regex to print, in characters; more ids make more lines")
-	asJSON := fs.Bool("json", false, "print JSON")
+	asJSON := a.jsonFlag(fs)
 	prune := fs.Bool("prune", false, "remove stale markers left by launchers that died")
-	pos, code, ok := parse(fs, args)
+	pos, code, ok := a.parse(fs, args)
 	if !ok {
 		return code
 	}
@@ -154,15 +153,15 @@ func (a *App) list(args []string) int {
 		return a.printJSON(out)
 	}
 	if len(out) == 0 {
-		fmt.Fprintf(a.Stderr, "no tagged agents running (marker directory: %s)\n", dir)
+		fmt.Fprintf(a.Stderr, "no tagged agents running (marker directory: %s)\nStart one with 'agent-tag run --tag <id> -- <agent>', or find agents that run untagged with 'agent-tag scan'.\n", dir)
 		return exitOK
 	}
-	w := tabwriter.NewWriter(a.Stdout, 0, 4, 2, ' ', 0)
-	fmt.Fprintln(w, "TAG ID\tOWNER\tAGENT\tCOMMAND\tLAUNCH\tPID\tSTARTED\tSTATE")
+	st := a.outStyle()
+	rows := make([][]string, 0, len(out))
 	for _, e := range out {
-		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%d\t%s\t%s\n", e.TagID, e.Owner, e.Agent, e.Command, e.Launch, e.pid(), e.Started, e.State)
+		rows = append(rows, []string{e.TagID, e.Owner, e.Agent, e.Command, e.Launch, fmt.Sprint(e.pid()), e.Started, st.state(e.State)})
 	}
-	_ = w.Flush()
+	writeTable(a.Stdout, st, []column{{"TAG ID", false}, {"OWNER", false}, {"AGENT", false}, {"COMMAND", false}, {"LAUNCH", false}, {"PID", true}, {"STARTED", false}, {"STATE", false}}, rows)
 	for _, e := range out {
 		if e.Reason != "" {
 			fmt.Fprintf(a.Stdout, "%s (pid %d) is %s: %s\n", e.TagID, e.pid(), e.State, e.Reason)
@@ -346,15 +345,15 @@ func (a *App) listTags(home string, asJSON bool) int {
 		return a.printJSON(out)
 	}
 	if len(out) == 0 {
-		fmt.Fprintf(a.Stderr, "no tags in %s and no pulled registries\n", s.Root)
+		fmt.Fprintf(a.Stderr, "no tags in %s and no pulled registries\nCreate one with 'agent-tag issue --owner <you> --agent <name>', or fetch a registry with 'agent-tag pull <registry>'.\n", s.Root)
 		return exitOK
 	}
-	w := tabwriter.NewWriter(a.Stdout, 0, 4, 2, ' ', 0)
-	fmt.Fprintln(w, "TAG ID\tOWNER\tAGENT\tEXPIRES\tSTATUS\tSOURCE")
+	st := a.outStyle()
+	rows := make([][]string, 0, len(out))
 	for _, t := range out {
-		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\n", t.ID, t.Owner, t.Agent, t.Expires, t.Status, t.Source)
+		rows = append(rows, []string{t.ID, t.Owner, t.Agent, t.Expires, st.state(t.Status), t.Source})
 	}
-	_ = w.Flush()
+	writeTable(a.Stdout, st, []column{{"TAG ID", false}, {"OWNER", false}, {"AGENT", false}, {"EXPIRES", false}, {"STATUS", false}, {"SOURCE", false}}, rows)
 	return exitOK
 }
 
@@ -457,12 +456,11 @@ func (a *App) listRevoked(home, format string, maxPattern int) int {
 		fmt.Fprintln(a.Stderr, "no revoked tags in the revocation lists this machine has")
 		return exitOK
 	}
-	w := tabwriter.NewWriter(a.Stdout, 0, 4, 2, ' ', 0)
-	fmt.Fprintln(w, "TAG ID\tKEY\tREVOKED\tREASON")
+	rows := make([][]string, 0, len(out))
 	for _, r := range out {
-		fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", r.ID, tag.ShortKeyID(r.KID), r.RevokedAt, oneLine(r.Reason))
+		rows = append(rows, []string{r.ID, tag.ShortKeyID(r.KID), r.RevokedAt, oneLine(r.Reason)})
 	}
-	_ = w.Flush()
+	writeTable(a.Stdout, a.outStyle(), []column{{"TAG ID", false}, {"KEY", false}, {"REVOKED", false}, {"REASON", false}}, rows)
 	return exitOK
 }
 
@@ -583,14 +581,4 @@ func statusOf(err error) string {
 	default:
 		return "invalid"
 	}
-}
-
-func (a *App) printJSON(v any) int {
-	enc := json.NewEncoder(a.Stdout)
-	enc.SetIndent("", "  ")
-	if err := enc.Encode(v); err != nil {
-		a.errorf("%v", err)
-		return exitInvalid
-	}
-	return exitOK
 }
