@@ -414,7 +414,7 @@ func TestJSONFlag(t *testing.T) {
 		{"revoke", "--json", "--refresh"}, {"trust", "--json", filepath.Join(sb.home, "keys", kid+".pub")},
 		{"device", "init", "--json"}, {"device", "--json"}, {"publish", "--json", "--to", filepath.Join(sb.root, "reg2")},
 		{"pull", "--json", reg}, {"doctor", "--json"},
-		{"integrate", "claude-code", "--tag", id, "--bin", "/usr/local/bin/agent-tag", "--json"},
+		{"integrate", "claude-code", "--tag", id, "--os", "linux", "--bin", "/usr/local/bin/agent-tag", "--json"},
 	}
 	for _, args := range cases {
 		r := sb.run(args...)
@@ -466,7 +466,7 @@ func TestExitCodeDocsMatch(t *testing.T) {
 		t.Fatal(err)
 	}
 	const begin, end = "<!-- exit-codes:begin -->\n", "<!-- exit-codes:end -->"
-	text := string(data)
+	text := strings.ReplaceAll(string(data), "\r\n", "\n") // a Windows checkout may convert line endings
 	i, j := strings.Index(text, begin), strings.Index(text, end)
 	if i < 0 || j < i {
 		t.Fatalf("%s lacks the %q ... %q block", path, strings.TrimSpace(begin), end)
