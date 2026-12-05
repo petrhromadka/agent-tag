@@ -3,7 +3,7 @@
 Queries and rules that use what agent-tag leaves behind (launcher command lines, marker files, the
 launch log) and what `agent-tag reconcile` decides, for Microsoft Defender, Sigma, Sysmon,
 CrowdStrike Falcon, Elastic, osquery and Wazuh. [docs/detection.md](../docs/detection.md) explains
-how to deploy them; the main [README](../README.md) says which traces each EDR actually records.
+how to deploy them; [What EDR sees](../docs/edr-traces.md) says which traces each EDR actually records.
 
 Two kinds of rules:
 

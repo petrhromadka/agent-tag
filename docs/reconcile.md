@@ -38,6 +38,11 @@ agent-tag reconcile --registry https://example.com/alice/registry \
 
 Without `--out`, reconcile prints the summary, or `--format json` or `--format csv`, to stdout.
 
+Two things to set before the owner rules are useful: replace the placeholder key id
+(`000000000000`) with the 12 character key ids `agent-tag keygen` printed (they match both the old
+`agt_` and the new `agt2_` tag ids), and decide how you want to map key ids to owner names
+(`OwnerKeys` in the inventory query).
+
 ## Verdicts
 
 Each agent process gets one verdict, and every process it starts inherits it: tools, MCP servers

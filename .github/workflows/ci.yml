@@ -55,6 +55,19 @@ jobs:
         if: runner.os == 'Linux'
         run: go test -run '^$' -bench BenchmarkReconcile1M -benchtime 1x -benchmem ./internal/reconcile
 
+  docs:
+    name: documentation links
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      # Standard library only, no network: every relative link and #anchor of every Markdown file
+      # must resolve (scripts/linkcheck, docs/development.md#documentation).
+      - name: check the links of every Markdown file
+        run: go run ./scripts/linkcheck
+
   wazuh:
     name: wazuh rules (wazuh-logtest)
     runs-on: ubuntu-latest

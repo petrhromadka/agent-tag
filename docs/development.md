@@ -1,0 +1,110 @@
+# Development
+
+## Design constraints
+
+- Single static Go binary for Linux, Windows and macOS. It depends only on the Go standard library
+  and `golang.org/x/sys`.
+- No telemetry, and no server software unless you want the gateway. Only `agent-tag pull` and
+  `reconcile --registry` use the network to GET static registry files, and `reconcile --from` and
+  `--push` talk to the EDR and SIEM APIs you configure, with credentials read from the
+  environment or files. `run --proxy` sends the agent's model API requests to the gateway you
+  name, and `agent-tag gateway` (optional) forwards them to the model provider. Keys, tags,
+  revocation lists and registries are files.
+- It works with any agent, including ones you built yourself, because it wraps the process rather
+  than integrating with the agent. For Claude Code, Codex, Gemini CLI, Copilot CLI, Cursor and
+  OpenCode it can also attach from the agent's hooks ([Attach](attach.md)).
+- The format is open and versioned: [the specification](spec.md).
+
+## Checks
+
+```sh
+scripts/check.sh      # gofmt, go vet, the documentation link check and all tests; CI runs the same on Linux, Windows and macOS
+```
+
+`go run ./scripts/linkcheck` checks every relative link and anchor in the Markdown files of the
+repository (see [Documentation](#documentation) below).
+
+## Code map
+
+- `internal/tag`: the formats, signing, verification and revocation lists (the spec).
+- `internal/binding`, `internal/codesign`: binding checks, and code signatures as Windows
+  (WinVerifyTrust) and macOS (`codesign`) verify them.
+- `internal/policy`: the machine policy and its administrator-ownership checks.
+- `internal/registry`: the publish layout, fetching from URLs and paths, and the pull cache.
+- `internal/httpsig`: RFC 9421 signing and verification with the Ed25519 profile of spec section
+  14.4, and the spec's worked example as a test vector.
+- `internal/sidecar`: the loopback signing proxy of `run --proxy`. `gateway`: the public Go
+  package of the gateway (verifier, reverse proxy, authorization endpoint, log); `docs/integrations/`
+  has the Envoy `ext_authz` configuration and the LiteLLM auth hook.
+- `internal/store`, `internal/marker`, `internal/launchlog`, `internal/cli`: state directory,
+  marker files, launch log, commands.
+- `internal/proc`: process facts (creation time, executable and its hash, script interpreter,
+  liveness, account) and the process table, read from the operating system.
+- `internal/scan`: the process snapshot of `scan` and `watch` as normalized process events, the
+  image hash cache, and the incremental launch log reader.
+- `catalog`: the agent catalog (`agents.json`, embedded in the binary) and its matcher.
+- `internal/telemetry`: the normalized process event, and one reader per input format in
+  `internal/telemetry/<format>`, each with synthetic exports and golden outputs in `testdata/`
+  (run a package's tests with `-update` to rewrite them, then review the diff).
+- `internal/reconcile`: process trees, launch claims and verdicts. `scenario/` holds the shared
+  keys, tags and expected verdicts that every reader's fixtures describe. A benchmark
+  reconciles a million events (CI fails it above a minute).
+- `internal/connector`: the connectors of `reconcile --from` and `--push`. The package holds what
+  they share (configuration, secrets and redaction, the HTTP client with back-off and token
+  refresh, checkpoints and spools, the runner); `internal/connector/<product>` holds one package
+  per product, each with contract tests against `httptest` servers that replay the documented
+  responses (`connectortest` has the shared fakes). `deploy/` has the scheduling recipes and an
+  example configuration that `internal/connector/all` checks builds every connector.
+- `e2e/`: drives the real binary through keygen, issue, run (marker and launch log visible),
+  verify, revoke, refused runs, forged and stale markers, revocation rollback, executable,
+  account and signer bindings, and machine policies (built with a test-only policy directory).
+  Registry coverage: publish, serve over HTTP, pull into a second home, verify and run by id,
+  a revocation reaching the second home, tampered, older and expired indexes rejected, trust
+  bundles, and a machine policy with `registries`. Reconcile coverage: a real launch reconciled
+  from a second home through `--registry`, with a forged launcher, an untagged agent and a later
+  revocation. Scan coverage: four stub agents at once (genuine, fake launcher, stolen tag with the
+  wrong binary, untagged), `watch` records across a registry pull and restarts, and the osquery
+  pack run with `osqueryi` where it is installed. Revoked-id coverage: every
+  `list --revoked --format` output from a real revocation. Connector coverage: no secret reaches
+  any output when the APIs echo credentials in their errors (`connectors_test.go`), and, with
+  `AGENT_TAG_ELASTIC_URL` set, a pull, reconcile and push against a real Elasticsearch ending in
+  a `LOOKUP JOIN` (`elastic_test.go`; CI runs it through `scripts/validate-elastic.sh`).
+- `rules/`: `go test ./rules` checks every rule against the catalog, the Wazuh samples against
+  the launch log format, the JSON content, and that the two variants of each verdict rule differ
+  only in their source. In CI (Linux):
+  - `scripts/validate-kql.sh` runs every KQL rule in the Azure Data Explorer (Kusto) emulator on
+    the synthetic Defender tables of `rules/kql/testdata` and compares the full result with
+    `rules/kql/testdata/expected` (`-update-kql` rewrites them; review the diff);
+  - `scripts/validate-sigma.sh` runs `sigma check` and converts every Sigma rule to Kusto, Splunk
+    and ES|QL with pinned pySigma backends;
+  - `scripts/validate-wazuh.sh` runs the Wazuh rules in a `wazuh-manager` container;
+  - `scripts/validate-elastic.sh` starts a single-node Elasticsearch container and runs
+    `e2e/elastic_test.go` against it;
+  - `scripts/validate-httpsig.sh` is the RFC 9421 interop job: it verifies the signed requests
+    that the sidecar sent to the gateway in an e2e run, and the spec's test vector, with the
+    Python library `http-message-signatures` (`scripts/httpsig_verify.py`), independently of the
+    Go implementation.
+
+  On Windows, `e2e/sysmon_test.go` runs the scan scenarios under Sysmon with
+  `rules/sysmon/agent-tag-sysmon.xml` and hunts through the exported log with Chainsaw and the
+  Sigma rules (`AGENT_TAG_SYSMON=1`; CI installs Sysmon and Chainsaw).
+- CI also cross-builds static binaries for Linux, macOS and Windows on amd64 and arm64.
+
+## Documentation
+
+The [documentation index](README.md) lists every page. The README is a landing page of at most
+about 250 lines: it links to the pages under `docs/` and holds no reference tables of its own, so
+add new material to a page in `docs/` (see [the layout](README.md#how-the-docs-are-organized)) and
+link it from the index.
+
+`scripts/linkcheck` (standard library only, no network) reads every Markdown file of the
+repository and fails when a relative link points at a file that does not exist, with the wrong
+case (GitHub is case-sensitive), or at a `#fragment` that is not a heading of the target page
+(GitHub's anchor rules, including `-1` suffixes for repeated headings). Links to `http(s)` pages
+are not checked, so that CI does not depend on other sites.
+
+```sh
+go run ./scripts/linkcheck          # run from anywhere in the repository
+```
+
+`scripts/check.sh` runs it, and so does the `docs` job of CI.

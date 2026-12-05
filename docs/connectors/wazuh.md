@@ -96,7 +96,7 @@ it (some of the MITRE rules do); the rest is not there. To see every process cre
 
 Launch log records of the shipped rules (levels 3, 3 and 7 for `start`, `attach`, `refused`) are in
 the alerts index. For archives, the endpoint's `localfile` must send the launch log (see the
-[Wazuh rules](scan.md#wazuh)).
+[Wazuh rules](../scan.md#wazuh)).
 
 Device names. The device is `data.win.system.computer` of the Sysmon event (the name Windows gives the
 machine, usually fully qualified, the same as in an EVTX export), and for a launch log record its
