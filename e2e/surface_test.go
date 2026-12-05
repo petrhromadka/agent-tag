@@ -39,7 +39,9 @@ func TestCLISurface(t *testing.T) {
 				return
 			}
 			out, errs, code := e.do(c, "-h")
-			if code != 0 || !strings.Contains(out+errs, "Usage") || !strings.Contains(out+errs, "-home") {
+			// A command that only dispatches to subcommands (export) lists them
+			// and has no flags of its own.
+			if code != 0 || !strings.Contains(out+errs, "Usage") || (c != "export" && !strings.Contains(out+errs, "-home")) {
 				t.Errorf("%s -h: exit %d, want 0 with a usage and the flags\nstdout: %.200s\nstderr: %.300s", c, code, out, errs)
 			}
 			// attach never fails its agent: it exits 0 on bad input by design.
