@@ -1,0 +1,96 @@
+.TH AGENT\-TAG\-RECONCILE 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-reconcile \- verify the agent launches in EDR process telemetry; \-\-from and \-\-push reach EDR and SIEM APIs
+.SH SYNOPSIS
+.B agent\-tag
+reconcile \-\-input <format>:<file> [\-\-input ...] [flags]
+.SH DESCRIPTION
+.PP
+agent\-tag reconcile \-\-from <source> [\-\-from ...] [\-\-push <target> ...] [\-\-interval <duration>] [flags]
+.PP
+Verifies the agent launches that process telemetry shows: which processes run under a valid tag
+of yours or of another trusted owner, which claim a tag they have no right to, and which known
+agents run untagged. \-\-input reads exported files (formats: defender, elastic, events, falcon, launchlog, osquery, sysmon);
+\-\-from pulls from the sources of the connector configuration (EDR and SIEM APIs, osquery
+logs) and \-\-push sends the verdicts to its targets (see docs/connectors.md).
+.SH OPTIONS
+.TP
+\fB\-\-catalog\fR \fIstring\fR
+agent catalog file (default: the built\-in catalog, catalog/agents.json)
+.TP
+\fB\-\-connectors\fR \fIstring\fR
+connector configuration file (default: connectors.json in the state directory)
+.TP
+\fB\-\-device\fR \fIstring\fR
+device name for events that name none (osqueryi output)
+.TP
+\fB\-\-format\fR \fIstring\fR
+what to print on stdout without \-\-out: md, json or csv (\-\-json is \-\-format json) (default md)
+.TP
+\fB\-\-from\fR \fIvalue\fR
+pull telemetry from this source of the connector configuration (repeatable)
+.TP
+\fB\-\-gateway\-log\fR \fIvalue\fR
+join this gateway log (JSON lines of 'agent\-tag gateway \-\-log') with the launches, to show the LLM usage of each (repeatable; '\-' reads stdin)
+.TP
+\fB\-\-hash\-file\fR \fIvalue\fR
+learn the SHA\-1 of this file, so that telemetry that records only SHA\-1 matches its SHA\-256 (repeatable)
+.TP
+\fB\-\-home\fR \fIstring\fR
+state directory (default $AGENT_TAG_HOME or the user config dir)
+.TP
+\fB\-\-input\fR \fIvalue\fR
+telemetry to read, as <format>:<file> ('\-' reads stdin) (repeatable)
+.TP
+\fB\-\-interval\fR \fIstring\fR
+with \-\-from: run again every interval (e.g. 1h) until stopped; without it, run once
+.TP
+\fB\-\-json\fR
+print the result as JSON on stdout (no colour, stable keys); errors then go to stderr as JSON too
+.TP
+\fB\-\-launcher\fR \fIvalue\fR
+accept this agent\-tag build as a genuine launcher: a file or sha256:<hex> (repeatable)
+.TP
+\fB\-\-launcher\-signer\fR \fIvalue\fR
+accept launchers with a valid code signature of this publisher (repeatable)
+.TP
+\fB\-\-lookback\fR \fIstring\fR
+with \-\-from: how much telemetry history the verdicts cover (e.g. 24h, 7d) (default 24h)
+.TP
+\fB\-\-me\fR \fIvalue\fR
+count tags of this key as mine: a fingerprint or short key id (repeatable; default: the owner keys in your store)
+.TP
+\fB\-\-out\fR \fIstring\fR
+write reconcile.json, lookup.csv and summary.md into this directory
+.TP
+\fB\-\-overlap\fR \fIstring\fR
+with \-\-from: pull again this far before the last checkpoint, for records that arrive late (default 15m)
+.TP
+\fB\-\-pub\fR \fIvalue\fR
+trust only this public key file instead of the store's trusted keys (repeatable; not allowed under a machine policy)
+.TP
+\fB\-\-push\fR \fIvalue\fR
+push the verdicts to this target of the connector configuration (repeatable)
+.TP
+\fB\-\-registry\fR \fIvalue\fR
+also read this registry or trust bundle (URL, directory or .jws), verified like 'pull' but not cached (repeatable)
+.TP
+\fB\-\-revocations\fR \fIvalue\fR
+also read this revocation list file (repeatable)
+.TP
+\fB\-\-since\fR \fIstring\fR
+with \-\-from: pull exactly the window from this time (RFC 3339), without checkpoints
+.TP
+\fB\-\-state\fR \fIstring\fR
+where \-\-from keeps checkpoints and pulled events (default: connector\-state in the state directory)
+.TP
+\fB\-\-until\fR \fIstring\fR
+with \-\-since: the end of the window (RFC 3339; default: now)
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag reconcile \-\-input sysmon:events.jsonl
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

@@ -1,0 +1,48 @@
+.TH AGENT\-TAG\-INTEGRATE 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-integrate \- print the hook and wrapper configuration for an agent
+.SH SYNOPSIS
+.B agent\-tag
+integrate <agent> \-\-tag <id> [\-\-managed] [\-\-fail\-closed] [\-\-os linux|darwin|windows] [\-\-bin <path>] [\-\-header] [\-\-out <dir>]
+.SH DESCRIPTION
+.PP
+Agents: claude\-code, codex, gemini\-cli, copilot\-cli, cursor, opencode
+.PP
+Prints the hook configuration that runs 'agent\-tag attach' in the agent's session, and what
+the agent can enforce. The output follows vendor documentation and is not tested live.
+.SH OPTIONS
+.TP
+\fB\-\-bin\fR \fIstring\fR
+absolute path of agent\-tag on the target machines (default: this executable)
+.TP
+\fB\-\-fail\-closed\fR
+make attach fail with status 2 (and where the agent supports it, add a hook that can block)
+.TP
+\fB\-\-header\fR
+Claude Code only: also send the signed tag in a X\-Agent\-Tag header (ANTHROPIC_CUSTOM_HEADERS)
+.TP
+\fB\-\-home\fR \fIstring\fR
+state directory (default $AGENT_TAG_HOME or the user config dir)
+.TP
+\fB\-\-json\fR
+print the result as JSON on stdout (no colour, stable keys); errors then go to stderr as JSON too
+.TP
+\fB\-\-managed\fR
+generate machine\-wide, administrator\-owned configuration instead of per\-user configuration
+.TP
+\fB\-\-os\fR \fIstring\fR
+target operating system: linux, darwin or windows (default: the system agent\-tag runs on)
+.TP
+\fB\-\-out\fR \fIstring\fR
+write the files into this directory instead of printing them
+.TP
+\fB\-\-tag\fR \fIstring\fR
+tag id to attach (required); its key id and agent name are read from the signed tag when it is known
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag integrate claude\-code \-\-tag agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

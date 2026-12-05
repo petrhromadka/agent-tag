@@ -1,8 +1,9 @@
 # CLI reference
 
-Every `agent-tag` command, with its main flags. Run `agent-tag <command> -h` for the complete flags
-of a command. The tag fields and `--this-user`, `--signer` and the other bindings are described in
-[Bindings](bindings.md); the machine-wide settings in [Machine policy](policy.md).
+Every `agent-tag` command, with its main flags. Run `agent-tag help <command>` (or `<command> -h`)
+for the complete flags and an example of a command; the same text is in the man pages in
+[`docs/man/`](../man/). The tag fields and `--this-user`, `--signer` and the other bindings are
+described in [Bindings](bindings.md); the machine-wide settings in [Machine policy](policy.md).
 
 Every command that prints data takes `--json`; colour appears only on a terminal and never with
 `NO_COLOR` or `--json`; every error ends with a `fix:` line. The conventions and the exit codes are
@@ -13,7 +14,8 @@ in [Output, `--json`, errors and exit codes](output.md).
 | Command | What it does |
 | --- | --- |
 | `doctor [--json] [--strict]` | Check this machine's setup and print a pass/warn/fail checklist with a fix for each problem: keys and their permissions, trust and machine policy, registry and revocation freshness, attach hooks of the agents found here, the launch log, the clock. Exit 1 when a check fails (`--strict`: also on a warning). See [doctor](../doctor.md). |
-| `help [<command>\|exit-codes]`, `version [--json]` | The command list, the flags of one command, the exit code table; the version. |
+| `help [<command>\|exit-codes]`, `version [--json]` | The command list, the usage, flags and an example of one command (the same as `<command> -h`, printed to stdout), the exit code table; the version. |
+| `init [--owner] [--agent] [--kind] [--ttl] [--key] [--trust <file.pub>]... [--attach auto\|none\|<agents>] [--yes] [--json]` | First-run setup of this account: owner, key (state directory `0700`, key `0600`), trust, a first tag bound to this account and host, and the hook files for the agent products it finds. Asks in a terminal; `--yes` takes the flags and defaults. Running it again changes nothing already set up. See [Onboarding](../onboarding.md). |
 | `keygen` | Create an Ed25519 owner key pair and trust the public key on this machine. Prints the short key id (for EDR rules and file names) and the full fingerprint. |
 | `issue --owner --agent [--kind --purpose --ttl --key --out --spiffe-id --entra-agent-id --link name=value] [bindings]` | Sign a tag and print it. Stored under its id. `--ttl` takes `90d`, `24h`, ... Bindings: see [Bindings](bindings.md). |
 | `export passport <tag> --issuer URL --controller ORIGIN --model vendor/id [--launch ID] [--holder FILE] [--config FILE] [--tool ID[=sha256:HEX]]... [--ttl 1h] [--sign] [--out FILE]` | Render a tag and one launch as the claim set of an Agent Passport (draft-le-agent-passport-03), unsigned or, with `--sign`, as a JWT signed with the owner key. See [Standards interop](../standards.md). |
@@ -38,6 +40,9 @@ in [Output, `--json`, errors and exit codes](output.md).
 | `bundle --key <ref> --owner <file.pub>... [--registry <source>]... [--name <org>] [--ttl 30d] [--next-update 7d] [--out <file>]` | Sign an org trust bundle that lists owner keys and registries. |
 | `reconcile --input <format>:<file>... [--registry <source>]... [--me <kid>]... [--launcher <file or sha256:hex>]... [--out <dir>] [--format md\|json\|csv]` | Verify the agent launches in exported EDR process telemetry, offline. See [Reconcile](../reconcile.md). |
 | `reconcile --from <source>... [--push <target>]... [--connectors <file>] [--interval 1h \| --since <time>] [reconcile options]` | Pull the telemetry from EDR and SIEM APIs (or osquery logs), reconcile it, and push the verdicts where the rules read them; once, or every interval. See [Connectors](../connectors.md). |
+
+| `completion bash\|zsh\|fish\|powershell` | Print the completion script of a shell: commands, flags, fixed values, tag ids and key ids, files. See [Onboarding](../onboarding.md#shell-completion). |
+| `man [--out <dir>]` | Write the man pages (`agent-tag.1` and one per command); without `--out` print `agent-tag.1`. They are committed in [`docs/man/`](../man/) and kept up to date by `scripts/gen-man.sh`. |
 
 ## State
 

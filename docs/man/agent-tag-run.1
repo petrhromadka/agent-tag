@@ -1,0 +1,58 @@
+.TH AGENT\-TAG\-RUN 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-run \- verify a tag, then launch an agent command under it
+.SH SYNOPSIS
+.B agent\-tag
+run \-\-tag <id|file|token> [flags] \-\- <command> [args...]
+.SH DESCRIPTION
+.PP
+With \-\-proxy <gateway URL>, a loopback signing proxy starts before the agent and the agent's
+ANTHROPIC_BASE_URL, OPENAI_BASE_URL, GOOGLE_GEMINI_BASE_URL and AGENT_TAG_PROXY point at it. It signs
+every request (RFC 9421) with a per\-launch key certified by this device's delegation, or by the owner key
+(personal mode), and sends it to the gateway with the tag. In the agent's arguments, {agent\-tag\-proxy}
+is replaced by the proxy's base URL, e.g. \-\- codex \-c 'openai_base_url={agent\-tag\-proxy}/openai/v1'.
+.SH OPTIONS
+.TP
+\fB\-\-export\-token\fR
+also give the agent the full signed tag in AGENT_TAG_TOKEN and AGENT_TAG_HEADER (a replayable credential)
+.TP
+\fB\-\-header\-env\fR \fIstring\fR
+also set this environment variable to "X\-Agent\-Tag: <token>" for tools that read custom headers from the environment (implies \-\-export\-token)
+.TP
+\fB\-\-home\fR \fIstring\fR
+state directory (default $AGENT_TAG_HOME or the user config dir)
+.TP
+\fB\-\-no\-otel\fR
+do not add the tag to OTEL_RESOURCE_ATTRIBUTES
+.TP
+\fB\-\-proxy\fR \fIstring\fR
+sign the agent's model API requests and send them through this gateway URL (https, or http to a loopback host): starts a loopback signing proxy and points ANTHROPIC_BASE_URL, OPENAI_BASE_URL and GOOGLE_GEMINI_BASE_URL at it
+.TP
+\fB\-\-proxy\-ca\fR \fIstring\fR
+PEM file with extra CA certificates for the gateway, added to the system roots (needs \-\-proxy)
+.TP
+\fB\-\-proxy\-cert\-ttl\fR \fIstring\fR
+lifetime of the launch certificate, 1m to 24h; the proxy renews it while the agent runs (needs \-\-proxy) (default 1h)
+.TP
+\fB\-\-proxy\-listen\fR \fIstring\fR
+loopback address the signing proxy listens on (needs \-\-proxy) (default 127.0.0.1:0)
+.TP
+\fB\-\-proxy\-max\-body\fR \fIstring\fR
+largest request body the signing proxy signs, in bytes or with a KiB/MiB/GiB suffix (needs \-\-proxy) (default 64MiB)
+.TP
+\fB\-\-pub\fR \fIvalue\fR
+trust only this public key file instead of the store's trusted keys (repeatable)
+.TP
+\fB\-\-revocations\fR \fIvalue\fR
+also read this revocation list file (repeatable)
+.TP
+\fB\-\-tag\fR \fIstring\fR
+tag to launch under: a tag id from the store, a tag file, or the token (required)
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag run \-\-tag agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815 \-\- claude
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

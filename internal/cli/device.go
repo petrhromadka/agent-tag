@@ -144,7 +144,7 @@ type delegationJSON struct {
 }
 
 func (a *App) deviceShow(args []string) int {
-	fs, home := a.flags("device")
+	fs, home := a.flags("device show")
 	asJSON := a.jsonFlag(fs)
 	pos, code, ok := a.parse(fs, args)
 	if !ok {

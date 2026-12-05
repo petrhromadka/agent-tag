@@ -1,0 +1,30 @@
+.TH AGENT\-TAG\-PULL 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-pull \- fetch and verify registries and trust bundles
+.SH SYNOPSIS
+.B agent\-tag
+pull <registry or bundle URL or file>...
+.SH DESCRIPTION
+.PP
+Fetch and verify registries and trust bundles.
+.PP
+Fetches registries and trust bundles from URLs, directories or files, checks their signatures,
+sequence numbers and expiry, and caches them for 'verify' and 'run'.
+.SH OPTIONS
+.TP
+\fB\-\-home\fR \fIstring\fR
+state directory (default $AGENT_TAG_HOME or the user config dir)
+.TP
+\fB\-\-json\fR
+print the result as JSON on stdout (no colour, stable keys); errors then go to stderr as JSON too
+.TP
+\fB\-\-machine\fR
+pull into the machine policy's cache, which every user of this machine reads (run as administrator)
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag pull https://example.com/agent\-tag/
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

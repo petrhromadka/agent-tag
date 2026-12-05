@@ -51,7 +51,7 @@ func (a *App) launch(mode string, args []string) int {
 	refHelp := "tag to launch under: a tag id from the store, a tag file, or the token (required)"
 	fs.Usage = func() {
 		fmt.Fprint(a.Stderr, "Usage: agent-tag run --tag <id|file|token> [flags] -- <command> [args...]\n\n"+proxyUsage+"Flags:\n")
-		fs.PrintDefaults()
+		a.endUsage(fs)
 	}
 	if mode == marker.LaunchWrap {
 		refHelp = "tag to launch under: a tag id, a tag file or the token (default: the machine policy's default_tags for the agent and this account)"
@@ -59,7 +59,7 @@ func (a *App) launch(mode string, args []string) int {
 			fmt.Fprint(a.Stderr, "Usage: agent-tag wrap [--tag <id|file|token>] [flags] [--] <agent binary> [args...]\n\n"+
 				"Starts the agent binary with its arguments unchanged, under a tag, the way 'run' does,\n"+
 				"for agent products that call a process wrapper with the binary they would start.\n\n"+proxyUsage+"Flags:\n")
-			fs.PrintDefaults()
+			a.endUsage(fs)
 		}
 	}
 	ref := fs.String("tag", "", refHelp)

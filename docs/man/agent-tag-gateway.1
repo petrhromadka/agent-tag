@@ -1,0 +1,79 @@
+.TH AGENT\-TAG\-GATEWAY 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-gateway \- verify signed model API requests and forward them (observe or require)
+.SH SYNOPSIS
+.B agent\-tag
+gateway [flags]
+.SH DESCRIPTION
+.PP
+Verifies the launch proof of each model API request (the signature that 'agent\-tag run \-\-proxy'
+adds) and forwards the request to its upstream with the proof removed. In observe mode every
+request is forwarded and the verdict is logged; in require mode untagged and invalid requests
+are refused. With \-\-authz it only answers allow or deny, for an Envoy ext_authz http_service
+or a LiteLLM custom auth hook. One JSON line per request goes to \-\-log.
+.SH OPTIONS
+.TP
+\fB\-\-authz\fR
+serve the authorization endpoint instead of proxying: 200 allow, 401/403/503 deny
+.TP
+\fB\-\-authz\-prefix\fR \fIstring\fR
+path prefix the front proxy adds to the original path (Envoy path_prefix); removed before verifying (needs \-\-authz)
+.TP
+\fB\-\-home\fR \fIstring\fR
+state directory (default $AGENT_TAG_HOME or the user config dir)
+.TP
+\fB\-\-listen\fR \fIstring\fR
+address to listen on (default 127.0.0.1:8443)
+.TP
+\fB\-\-log\fR \fIstring\fR
+append the JSONL log to this file (mode 0600); \- is standard output (default \-)
+.TP
+\fB\-\-max\-age\fR \fIduration\fR
+oldest signature accepted (default 5m0s)
+.TP
+\fB\-\-max\-body\fR \fIstring\fR
+largest request body, in bytes or with a KiB/MiB/GiB suffix; larger requests get 413 (default 64MiB)
+.TP
+\fB\-\-max\-nonces\fR \fIint\fR
+capacity of the replay cache; when it is full requests fail with 503 (default 1000000)
+.TP
+\fB\-\-me\fR \fIvalue\fR
+count tags of this key as mine: a fingerprint or short key id (repeatable; default: the owner keys in the store)
+.TP
+\fB\-\-mode\fR \fIstring\fR
+observe: forward everything and log the verdict; require: refuse untagged and invalid requests (default observe)
+.TP
+\fB\-\-pub\fR \fIvalue\fR
+trust only this public key file instead of the store's trusted keys (repeatable)
+.TP
+\fB\-\-public\-url\fR \fIstring\fR
+scheme and host clients sign requests for, such as https://gw.example.com (set it behind a TLS terminator)
+.TP
+\fB\-\-reload\fR \fIduration\fR
+rebuild the trust (keys, registries, revocation lists) this often; 0 loads it once (default 1m0s)
+.TP
+\fB\-\-revocations\fR \fIvalue\fR
+also read this revocation list file (repeatable)
+.TP
+\fB\-\-route\fR \fIvalue\fR
+route requests below a path prefix to an upstream, as /prefix/=https://host (repeatable; default: /anthropic/, /openai/ and /gemini/ to the vendors)
+.TP
+\fB\-\-session\-header\fR \fIvalue\fR
+request field to log as session_id (repeatable; default x\-claude\-code\-session\-id, session\-id, session_id)
+.TP
+\fB\-\-tls\-cert\fR \fIstring\fR
+serve TLS with this certificate chain file (needs \-\-tls\-key)
+.TP
+\fB\-\-tls\-key\fR \fIstring\fR
+private key file of \-\-tls\-cert
+.TP
+\fB\-\-trust\-forwarded\fR
+take the scheme of the signed URL from X\-Forwarded\-Proto when \-\-public\-url is not set (needs \-\-authz)
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag gateway \-\-listen 127.0.0.1:8443 \-\-mode observe
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

@@ -1,0 +1,45 @@
+.TH AGENT\-TAG\-PUBLISH 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-publish \- write your public key, tags and revocations as a registry
+.SH SYNOPSIS
+.B agent\-tag
+publish [flags]
+.SH DESCRIPTION
+.PP
+Write your public key, tags and revocations as a registry.
+.PP
+Writes a static, signed registry (your public key, tags, revocations and launcher hashes) into a
+directory that any web server, file share or git checkout can serve. No server software is needed.
+.SH OPTIONS
+.TP
+\fB\-\-authority\fR \fIstring\fR
+also sign the key directory for this host (host or host:port it will be served from), writing the headers a server sends with it
+.TP
+\fB\-\-home\fR \fIstring\fR
+state directory (default $AGENT_TAG_HOME or the user config dir)
+.TP
+\fB\-\-json\fR
+print the result as JSON on stdout (no colour, stable keys); errors then go to stderr as JSON too
+.TP
+\fB\-\-key\fR \fIstring\fR
+owner key id, fingerprint or key file (default: the only key in the store)
+.TP
+\fB\-\-launcher\fR \fIvalue\fR
+an agent\-tag build you vouch for as the launcher of your tags: a file or sha256:<hex> (repeatable; not carried over from earlier publications)
+.TP
+\fB\-\-next\-update\fR \fIstring\fR
+when you will publish the next index (at most \-\-ttl) (default 24h)
+.TP
+\fB\-\-to\fR \fIstring\fR
+directory to write the registry to, e.g. a directory a web server serves or a git checkout (required)
+.TP
+\fB\-\-ttl\fR \fIstring\fR
+how long the index is valid; pull refuses it afterwards, so publish again before then (default 7d)
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag publish \-\-to ./registry
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

@@ -204,7 +204,7 @@ func (a *App) scan(args []string) int {
 			"without an EDR: which run under a valid tag of yours or of another trusted owner, which claim a\n"+
 			"tag they have no right to, and which known agents run untagged, each with the processes it\n"+
 			"started. Run it as root or administrator to see other accounts' agents.\n\nFlags:\n")
-		fs.PrintDefaults()
+		a.endUsage(fs)
 	}
 	asJSON := a.jsonFlag(fs)
 	eventsOut := fs.String("events", "", "also write the process snapshot as normalized events to this file, for 'reconcile --input events:<file>' (it holds every process's command line)")
@@ -439,7 +439,7 @@ func (a *App) watch(args []string) int {
 			"to the launch log when an agent appears (agent-start), when its verdict changes (agent-change)\n"+
 			"and when it is gone (agent-stop), so log shippers, osquery and Wazuh get the verdicts as events.\n"+
 			"It also prints each record on stdout, as one JSON object per line with --json.\n\nFlags:\n")
-		fs.PrintDefaults()
+		a.endUsage(fs)
 	}
 	interval := fs.Duration("interval", 10*time.Second, "time between scans (at least 1s)")
 	a.jsonFlag(fs)

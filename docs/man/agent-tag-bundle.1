@@ -1,0 +1,48 @@
+.TH AGENT\-TAG\-BUNDLE 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-bundle \- sign an org trust bundle: owner keys to trust, registries to pull
+.SH SYNOPSIS
+.B agent\-tag
+bundle [flags]
+.SH DESCRIPTION
+.PP
+Sign an org trust bundle: owner keys to trust, registries to pull.
+.PP
+Signs an org trust bundle: the owner keys that machines should trust and the registries they should
+pull. Machines that trust your org key then follow the bundle.
+.SH OPTIONS
+.TP
+\fB\-\-home\fR \fIstring\fR
+state directory (default $AGENT_TAG_HOME or the user config dir)
+.TP
+\fB\-\-json\fR
+print the result as JSON on stdout (no colour, stable keys); errors then go to stderr as JSON too
+.TP
+\fB\-\-key\fR \fIstring\fR
+org key id, fingerprint or key file that signs the bundle (default: the only key in the store)
+.TP
+\fB\-\-name\fR \fIstring\fR
+organisation name shown to verifiers
+.TP
+\fB\-\-next\-update\fR \fIstring\fR
+when you will sign the next bundle (at most \-\-ttl) (default 7d)
+.TP
+\fB\-\-out\fR \fIstring\fR
+also write the bundle to this file (for example bundle.jws next to your registries)
+.TP
+\fB\-\-owner\fR \fIvalue\fR
+public key file of an owner whose tags machines should trust (repeatable)
+.TP
+\fB\-\-registry\fR \fIvalue\fR
+registry to pull: a URL, a path, or a path relative to where the bundle is served (repeatable)
+.TP
+\fB\-\-ttl\fR \fIstring\fR
+how long the bundle is valid; afterwards its owner keys are no longer trusted (default 30d)
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag bundle \-\-name acme \-\-owner alice.pub \-\-registry https://example.com/alice/ \-\-out bundle.jws
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

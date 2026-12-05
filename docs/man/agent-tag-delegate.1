@@ -1,0 +1,42 @@
+.TH AGENT\-TAG\-DELEGATE 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-delegate \- let a device key certify launches of your tags (for run \-\-proxy)
+.SH SYNOPSIS
+.B agent\-tag
+delegate [flags]
+.SH DESCRIPTION
+.PP
+Let a device key certify launches of your tags (for run \-\-proxy).
+.SH OPTIONS
+.TP
+\fB\-\-device\fR \fIstring\fR
+the device's public key file, from 'agent\-tag device init' on the device (required)
+.TP
+\fB\-\-home\fR \fIstring\fR
+state directory (default $AGENT_TAG_HOME or the user config dir)
+.TP
+\fB\-\-host\fR \fIvalue\fR
+a host name the device may certify launches on (required, repeatable, "*.example.com" allowed)
+.TP
+\fB\-\-json\fR
+print the result as JSON on stdout (no colour, stable keys); errors then go to stderr as JSON too
+.TP
+\fB\-\-key\fR \fIstring\fR
+owner key id, fingerprint or key file (default: the only key in the store)
+.TP
+\fB\-\-out\fR \fIstring\fR
+also write the delegation to this file
+.TP
+\fB\-\-tag\fR \fIvalue\fR
+a format 2 tag id the device may certify (repeatable; default: every tag of the key)
+.TP
+\fB\-\-ttl\fR \fIstring\fR
+validity, e.g. 30d, 24h (default 30d)
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag delegate \-\-device laptop.pub \-\-host laptop.example.com
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

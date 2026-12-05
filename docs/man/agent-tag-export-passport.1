@@ -1,0 +1,60 @@
+.TH AGENT\-TAG\-EXPORT\-PASSPORT 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-export\-passport \- render a tag, and optionally one launch of it, as an Agent Passport claim set
+.SH SYNOPSIS
+.B agent\-tag
+export passport <tag> \-\-issuer <url> \-\-controller <origin> \-\-model <vendor/model> [flags]
+.SH DESCRIPTION
+.PP
+Render a tag, and optionally one launch of it, as an Agent Passport claim set.
+.SH OPTIONS
+.TP
+\fB\-\-config\fR \fIstring\fR
+JSON file with the agent's configuration object (default: the tag's own policy, see spec 15.2)
+.TP
+\fB\-\-controller\fR \fIstring\fR
+HTTPS origin of the accountable controller, e.g. https://example.com (required)
+.TP
+\fB\-\-holder\fR \fIstring\fR
+public key file of the agent's holder key (default: the owner key, as in personal mode)
+.TP
+\fB\-\-home\fR \fIstring\fR
+state directory (default $AGENT_TAG_HOME or the user config dir)
+.TP
+\fB\-\-issuer\fR \fIstring\fR
+HTTPS URL of the passport issuer, the draft's iss (required)
+.TP
+\fB\-\-json\fR
+print the result as JSON on stdout (no colour, stable keys); errors then go to stderr as JSON too
+.TP
+\fB\-\-key\fR \fIstring\fR
+owner key id, fingerprint or key file (default: the key that signed the tag)
+.TP
+\fB\-\-launch\fR \fIstring\fR
+record this launch (a launch id from the launch log): its executable hash and host
+.TP
+\fB\-\-launch\-log\fR \fIstring\fR
+launch log to read (default: this machine's)
+.TP
+\fB\-\-model\fR \fIstring\fR
+the model the agent runs, as vendor/model\-id (required: agent\-tag does not know it)
+.TP
+\fB\-\-out\fR \fIstring\fR
+also write the result to this file
+.TP
+\fB\-\-sign\fR
+sign the passport with the owner key and print the JWT instead of the claim set
+.TP
+\fB\-\-tool\fR \fIvalue\fR
+a tool of the build: <id> or <id>=sha256:<hex> or <id>=<attestation file> (repeatable)
+.TP
+\fB\-\-ttl\fR \fIstring\fR
+lifetime, at most 24h, cut at the tag's expiry (default 1h)
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag export passport agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815 \-\-issuer https://issuer.example.com \-\-controller https://example.com \-\-model anthropic/claude\-sonnet\-5\-5
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

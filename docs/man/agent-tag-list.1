@@ -1,0 +1,45 @@
+.TH AGENT\-TAG\-LIST 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-list \- show running tagged agents, known tags with \-\-tags, revoked ids with \-\-revoked
+.SH SYNOPSIS
+.B agent\-tag
+list [flags]
+.SH DESCRIPTION
+.PP
+Show running tagged agents, known tags with \-\-tags, revoked ids with \-\-revoked.
+.PP
+Shows the tagged agents that run now, each with its launcher process checked. \-\-tags lists the tags
+you issued and their status, \-\-revoked the revoked ids.
+.SH OPTIONS
+.TP
+\fB\-\-cdb\fR
+with \-\-revoked: print the ids as a Wazuh CDB list (one '<tag id>:revoked' line each)
+.TP
+\fB\-\-format\fR \fIstring\fR
+with \-\-revoked: text (the default), json, cdb, csv (Defender externaldata and SIEM lookups: tag_id,kid,revoked_at,reason), falcon (command line regexes for a Falcon Custom IOA rule, one per line) or elastic (bulk request lines for the agent\-tag\-revoked indicator index)
+.TP
+\fB\-\-home\fR \fIstring\fR
+state directory (default $AGENT_TAG_HOME or the user config dir)
+.TP
+\fB\-\-json\fR
+print the result as JSON on stdout (no colour, stable keys); errors then go to stderr as JSON too
+.TP
+\fB\-\-max\-pattern\fR \fIint\fR
+with \-\-format falcon: the longest regex to print, in characters; more ids make more lines (default 2000)
+.TP
+\fB\-\-prune\fR
+remove stale markers left by launchers that died
+.TP
+\fB\-\-revoked\fR
+list the revoked tag ids of every verified revocation list (yours, pulled, the machine policy's) instead of running agents
+.TP
+\fB\-\-tags\fR
+list issued tags and their status instead of running agents
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag list \-\-tags
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

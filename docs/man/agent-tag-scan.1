@@ -1,0 +1,39 @@
+.TH AGENT\-TAG\-SCAN 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-scan \- verify the agents running on this machine, from its process table
+.SH SYNOPSIS
+.B agent\-tag
+scan [\-\-json] [flags]
+.SH DESCRIPTION
+.PP
+Verifies the agents that run on this machine now, from the operating system's process table,
+without an EDR: which run under a valid tag of yours or of another trusted owner, which claim a
+tag they have no right to, and which known agents run untagged, each with the processes it
+started. Run it as root or administrator to see other accounts' agents.
+.SH OPTIONS
+.TP
+\fB\-\-catalog\fR \fIstring\fR
+agent catalog file (default: the built\-in catalog, catalog/agents.json)
+.TP
+\fB\-\-events\fR \fIstring\fR
+also write the process snapshot as normalized events to this file, for 'reconcile \-\-input events:<file>' (it holds every process's command line)
+.TP
+\fB\-\-home\fR \fIstring\fR
+state directory (default $AGENT_TAG_HOME or the user config dir)
+.TP
+\fB\-\-json\fR
+print the result as JSON on stdout (no colour, stable keys); errors then go to stderr as JSON too
+.TP
+\fB\-\-launcher\fR \fIvalue\fR
+also accept this agent\-tag build as a genuine launcher: a file or sha256:<hex> (repeatable)
+.TP
+\fB\-\-me\fR \fIvalue\fR
+count tags of this key as mine: a fingerprint or short key id (repeatable; default: the owner keys in your store)
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag scan
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

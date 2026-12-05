@@ -19,14 +19,18 @@ import (
 	"github.com/petrhromadka/agent-tag/internal/tag"
 )
 
-const exportUsage = `Usage:
+const exportUsage = `Usage: agent-tag export passport|verify [flags]
+
   agent-tag export passport <tag> --issuer <url> --controller <origin> --model <vendor/model> [flags]
   agent-tag export verify <passport> [flags]
 
 passport renders a tag, and optionally one launch of it, as the claim set of an
 Agent Passport (draft-le-agent-passport-03), unsigned or signed with the owner key.
 verify checks a passport or claim set offline against this machine's trust.
-Run 'agent-tag export <passport|verify> -h' for the flags.
+Run 'agent-tag help export passport' or 'agent-tag help export verify' for the flags.
+
+Example:
+  agent-tag export verify passport.json
 `
 
 func (a *App) export(args []string) int {

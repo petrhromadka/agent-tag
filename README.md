@@ -144,6 +144,8 @@ the EDR sees.
 | Doctor (v14) | `agent-tag doctor` checks keys, trust, registry and revocation freshness, attach hooks, the launch log and the clock, with a fix for each problem. | [Doctor](docs/doctor.md) |
 | Passport and ids (v25) | `export passport` renders a tag and a launch as an Agent Passport claim set and verifies one back; SPIFFE and Entra Agent ID links show in `verify`, `scan` and `reconcile`; `gen_ai.agent.id` in OpenTelemetry. | [Standards interop](docs/standards.md) |
 | Key directory (v26) | `publish` also writes a Web Bot Auth style key directory of the keys that certify launches, optionally signed for its host, with spec text and test vectors. | [Standards interop](docs/standards.md#publish-a-key-directory), [spec 15](docs/spec.md#15-standards-interop) |
+| Onboarding (v19) | `agent-tag init` sets up an account in one command: owner, key with safe permissions, trust, a first tag and agent hooks; also for scripts and CI. | [Onboarding](docs/onboarding.md) |
+| Completion and man pages (v20) | Shell completion for bash, zsh, fish and PowerShell, help with an example for every command, and man pages. | [Onboarding](docs/onboarding.md#shell-completion) |
 | Docs overhaul (v11, v12) | This landing page, the docs index and reorganised pages, and a CI link check. | [Docs index](docs/README.md) |
 | Install and reproducible builds (v21, v22) | Release binaries rebuild byte for byte (CI builds twice and compares); `install.sh` and `install.ps1` verify the download against `SHA256SUMS`; Homebrew and Scoop templates; a distroless gateway image. | [Install](docs/install.md) |
 

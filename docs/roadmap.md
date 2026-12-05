@@ -41,6 +41,8 @@ Linux, macOS and Windows.
 | v12 | Docs reorganisation and a link check in CI (done) | Reference material buried in one file; broken and stale links nobody noticed |
 | v13 | CLI output: tables, colour on a terminal, `--json` everywhere, errors with fixes, exit codes (done) | Output that only the author could read; scripts that parse text; errors that name no next step |
 | v14 | `agent-tag doctor` (done) | A setup that fails silently: loose key permissions, stale revocations, missing hooks, a wrong clock |
+| v19 | Onboarding wizard: `agent-tag init` (done) | A first run of five commands the reader has to find, order and copy; no safe default for key permissions, trust and a first tag |
+| v20 | Shell completion, consistent help, man pages (done) | `-h` text that differs per command and has no example; no completion; no man pages |
 | v21 | Reproducible release builds (done) | Binaries nobody else can rebuild or compare; a compiler that differs per machine |
 | v22 | Verified installers, packaging templates, gateway image (done) | Installing means building from source; downloads that nothing checks |
 | v25 | Standards interop: Agent Passport export and verify, SPIFFE and Entra Agent ID links, OpenTelemetry `gen_ai.agent.id` (done) | A tag that the identity systems around it cannot read, and that says nothing in their vocabulary |
@@ -457,6 +459,58 @@ Linux, macOS and Windows.
 - The hook check recognises a hook by the text `agent-tag` and `attach` in the settings file the
   integration generator names for that agent; it does not parse the vendor's format and has not
   seen a live installation of any of them.
+
+### v19: Onboarding wizard
+
+- `agent-tag init` sets up one account on one machine in five steps (owner, owner key, trust, first
+  tag, agent hooks), each with a one-line explanation, and ends with the exact next commands. In a
+  terminal it asks; with `--yes` it takes flags and defaults and does not read standard input;
+  without a terminal and without `--yes` it exits 2 instead of guessing. `--interactive` reads the
+  answers from standard input, `--json` prints what it did.
+- The state directory and `keys/` are created `0700` before the first key is written, the private
+  key is `0600`, and init prints the mode (on Windows it says the files inherit the profile
+  folder's permissions). The owner key is the only key in the store, the one named by `--key`, or a
+  new one, and is trusted. `--trust` and `--org-trust` add other owners' keys, and a machine policy
+  in force is reported.
+- The first tag is bound to this account and this host (`--any-user`, `--any-host` drop that),
+  verified before init reports it, and found again by the next run: init is idempotent, prints
+  `Already set up, nothing changed.` and rewrites only hook files whose content changed.
+- Agent detection looks for an executable on `PATH` or a configuration directory in the home
+  directory for the six agents of `integrate`. For the ones chosen (`--attach auto|<list>`, or a
+  yes or no each when asked) the generated hook files go into `integrations/<agent>/` of the state
+  directory. init never edits an agent's own settings; it prints where each file belongs.
+- Terminal detection is a real tty check (`x/sys`: termios on Unix, the console mode on Windows),
+  not "is a character device", which `/dev/null` also is.
+- Tests: unit tests for key creation and permissions, idempotence, trust, bindings, hooks and the
+  interactive path; an end-to-end test of the real binary (`init`, `init` again, `verify`, `list`,
+  `run`); the same steps as a shell script in the CI test job on all three operating systems.
+- Deviations from the first plan: "trust setup" is the owner's own key plus `--trust` and
+  `--org-trust`; pulling a registry stays a separate command, because it needs a source init cannot
+  guess. Hook configuration is written next to the state, not merged into the agent's settings,
+  because no vendor documents a safe merge and a wrong one would break the agent's configuration.
+
+### v20: Shell completion, consistent help, man pages
+
+- `agent-tag completion bash|zsh|fish|powershell` prints a script that completes commands,
+  subcommands, every flag with its help text, fixed values, tag ids and key ids (from the store,
+  through the hidden `agent-tag __complete`) and files. The bash script needs no
+  `bash-completion` and runs on bash 3.2.
+- One table (`internal/cli/help.go`) holds the summary, example and optional description of every
+  command. `agent-tag help [command]` and `<command> -h` print a usage line, the description, the
+  flags in an aligned table with double dashes and an example. The completions and the man pages
+  are generated from that table and from the commands' own flag sets, read by running each command
+  with `-h`, so no list of flags is kept twice.
+- `agent-tag man --out <dir>` writes `agent-tag.1` and one page per command; `scripts/gen-man.sh`
+  writes them to `docs/man/` and `--check` verifies them.
+- Guards: the command list and the table must agree; every example must run a command with flags
+  that command has; `docs/man` must equal the generated pages (`TestManPagesAreUpToDate`); the man
+  pages must render with groff without a warning (Linux); the bash completion is exercised with
+  real completion calls; CI loads the zsh, fish and PowerShell scripts into those shells and asks
+  them to complete.
+- Deviations from the first plan: help for explicit `-h` goes to standard error, like every error
+  (the flag package's convention), except `agent-tag help <command>`, which prints to standard
+  output. The zsh completion is checked by loading it (`compinit`), not by driving a completion,
+  which needs a pseudo terminal.
 
 ### v21: Reproducible release builds
 

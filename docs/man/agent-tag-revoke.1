@@ -1,0 +1,39 @@
+.TH AGENT\-TAG\-REVOKE 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-revoke \- revoke a tag or a device delegation you issued
+.SH SYNOPSIS
+.B agent\-tag
+revoke <tag id>...
+.SH DESCRIPTION
+.PP
+Revoke a tag or a device delegation you issued.
+.PP
+Adds tags to your signed revocation list. From then on 'verify' and 'run' refuse them on every
+machine that has the new list; publish it with 'agent\-tag publish'.
+.SH OPTIONS
+.TP
+\fB\-\-home\fR \fIstring\fR
+state directory (default $AGENT_TAG_HOME or the user config dir)
+.TP
+\fB\-\-json\fR
+print the result as JSON on stdout (no colour, stable keys); errors then go to stderr as JSON too
+.TP
+\fB\-\-key\fR \fIstring\fR
+owner key id, fingerprint or key file (default: the key that issued the tag or delegation)
+.TP
+\fB\-\-out\fR \fIstring\fR
+also write the revocation list to this file, to distribute it
+.TP
+\fB\-\-reason\fR \fIstring\fR
+why the tag or delegation is revoked
+.TP
+\fB\-\-refresh\fR
+revoke nothing new: re\-sign the current list with a new signing time, for verifiers that require a recent list
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag revoke agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815 \-\-reason "agent retired"
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

@@ -91,7 +91,7 @@ func (a *App) reconcile(args []string) int {
 			"agents run untagged. --input reads exported files (formats: %s);\n"+
 			"--from pulls from the sources of the connector configuration (EDR and SIEM APIs, osquery\n"+
 			"logs) and --push sends the verdicts to its targets (see docs/connectors.md).\n\nFlags:\n", formatNames())
-		fs.PrintDefaults()
+		a.endUsage(fs)
 	}
 	var inputs, registries, me, launchers, signers, hashFiles, from, push, gateways multi
 	var pub, revs repeated

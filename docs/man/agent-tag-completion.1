@@ -1,0 +1,24 @@
+.TH AGENT\-TAG\-COMPLETION 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-completion \- print the shell completion script
+.SH SYNOPSIS
+.B agent\-tag
+completion bash|zsh|fish|powershell
+.SH DESCRIPTION
+.PP
+Print the shell completion script.
+.PP
+Prints the completion script of a shell. Install it once and start a new shell: bash, zsh, fish and
+powershell complete commands, flags, subcommands, agent names, tag ids and key ids.
+.SH OPTIONS
+.TP
+\fB\-\-home\fR \fIstring\fR
+state directory (default $AGENT_TAG_HOME or the user config dir)
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag completion bash > /etc/bash_completion.d/agent\-tag
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)
