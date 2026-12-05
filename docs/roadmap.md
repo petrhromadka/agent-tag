@@ -43,6 +43,8 @@ Linux, macOS and Windows.
 | v14 | `agent-tag doctor` (done) | A setup that fails silently: loose key permissions, stale revocations, missing hooks, a wrong clock |
 | v15 | Terminal UI: `agent-tag top` (done) | Verdicts only as one-shot text; no live view of the agents on a machine |
 | v16 | `top` log and gateway tab, color themes (done) | Launch log and gateway verdicts out of sight of the live view; no colors that follow NO_COLOR |
+| v17 | Web dashboard: `agent-tag dashboard`, read-only, loopback only, token guarded (done) | Verdicts that exist only as terminal text and files; no view of tags, revocations, the launch log, a reconcile report and a gateway log in one place |
+| v18 | Dashboard views for reconcile reports and gateway logs, themes, phone layout, accessibility (done) | A dashboard that works on one desktop in one theme; reports and logs you can only read as JSON |
 | v19 | Onboarding wizard: `agent-tag init` (done) | A first run of five commands the reader has to find, order and copy; no safe default for key permissions, trust and a first tag |
 | v20 | Shell completion, consistent help, man pages (done) | `-h` text that differs per command and has no example; no completion; no man pages |
 | v21 | Reproducible release builds (done) | Binaries nobody else can rebuild or compare; a compiler that differs per machine |
@@ -515,6 +517,61 @@ Linux, macOS and Windows.
   is an explicit request and wins over `NO_COLOR`, as no-color.org allows. Every verdict has a
   symbol and a word, so no meaning depends on color. `--charset` and the locale choose Unicode or
   ASCII symbols and lines.
+
+### v17: Web dashboard
+
+- `agent-tag dashboard` serves a read-only web page of the machine on `127.0.0.1` (port 0 by default): the
+  agents running now with their verdicts (the scan of `scan`, shared for two seconds between requests),
+  the tags and revocations (`list --tags`, `list --revoked`), the launch log, an overview, and the pages
+  of v18. HTML, CSS and plain JavaScript are embedded in the binary with `go:embed`: one file per page,
+  no framework, no build step, no CDN, no external font.
+- The guard: it refuses a `--listen` address that is not on the loopback interface (exit 2, before a
+  socket opens) unless `--allow-remote` is given together with `--token-file`, checks the address the
+  socket really got, and accepts only requests whose `Host` is its own address (DNS rebinding) and
+  that carry the token: a random 128-bit token in the printed URL, which the first visit turns into an
+  HttpOnly SameSite=Strict cookie before redirecting to a URL without it; `Authorization: Bearer` also
+  works. GET and HEAD only. Every response, errors included, has a Content-Security-Policy of
+  `default-src 'none'` plus this origin for scripts, styles, images and fetches, `nosniff`,
+  `no-referrer`, `frame-ancestors 'none'` and `same-origin` resource and opener policies. The scripts
+  write text with `textContent` only; a test fails on `innerHTML`, inline script or style, `eval` and
+  any external URL in the embedded files.
+- Pages: overview (one status sentence and the next action, verdict counts that link into the agents
+  page, what needs attention, tag health, recent launches), agents (search, verdict filters, sorting,
+  grouping, a plain-language reason for every reconcile reason code, the process tree, markers for
+  agents that appeared, changed or went away since the last scan, windowed rows, keyboard shortcuts,
+  filters in the URL hash), tags and revocations (status with an expiry bar, revocations joined to
+  their tags, the command to renew or revoke shown as text) and the launch log (a start and a stop
+  joined into one launch with its exit code and duration, refusals with the reason, an activity strip,
+  load more).
+- Cheap to run: responses carry strong ETags and `Cache-Control: private, no-cache`, so a refresh of
+  unchanged data is a 304 of a few hundred bytes (an unauthenticated request never gets one); text is
+  gzipped; one scan runs at a time and a slow one is answered from the last result within 30 seconds
+  while it finishes; a failing scan serves the last good one for two minutes, marked stale; polling
+  stops in a hidden tab and backs off on errors.
+- Tests: the guard matrix (every route against every wrong or missing credential, methods, Host
+  forms, fetch metadata, odd paths, listen addresses and token files), payloads with hostile text,
+  the static files, and an end-to-end test of the real binary (`e2e/dashboard_test.go`).
+
+### v18: Reconcile and gateway views, themes, phone, accessibility
+
+- `--report <file>` shows a reconcile report (the JSON of `reconcile --format json`, `--out` or
+  `scan --json`) and `--gateway-log <file>` a gateway log. The files are named only on the command
+  line, are read again when they change, and an unreadable or foreign-schema file shows the error and
+  the command that makes a good one. The Reconcile page leads with findings grouped by reason (agents
+  that claim your own key first), a per-device breakdown, the gateway usage and the gateway findings;
+  the Gateway page adds up the log (let through, refused, errors, bytes), draws requests over time with
+  refusals hatched, and filters requests by decision, verdict, reason and agent.
+- Light and dark follow the operating system. The layout works from 320 pixels: tables become cards
+  under 720 pixels and the filters fold behind one button. Every foreground and background pair of the
+  tokens reaches 4.5:1 (3:1 for borders and rings) in both themes, checked by a script that computes the
+  contrast of the rendered pages; status is a word and a shape, never only a colour.
+  Keyboard: a skip link, visible focus rings, focus moves to the page heading on navigation, shortcuts
+  that stay quiet while typing. Reduced motion, forced colours and print are handled.
+- Review: every page was checked in a real browser at 1280 and 390 pixels in both themes; the
+  screenshots are in [docs/img/dashboard](img/dashboard/) and listed in [Dashboard](dashboard.md).
+- Not done: the dashboard has one shared token and no accounts, it does not terminate TLS, and it never
+  writes (no revoking or issuing from the page). Forced-colours mode was reviewed in the CSS, not run in
+  a browser, and the end-to-end test has not run on macOS and Windows runners before CI.
 
 ### v19: Onboarding wizard
 
