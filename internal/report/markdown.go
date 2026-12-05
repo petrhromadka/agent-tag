@@ -1,0 +1,255 @@
+package report
+
+import (
+	"fmt"
+	"io"
+	"strings"
+	"time"
+)
+
+// WriteMarkdown writes the report as Markdown with the sections of the HTML
+// page, for a ticket, a pull request or a chat message.
+func (r *Report) WriteMarkdown(w io.Writer) error {
+	var b strings.Builder
+	t := r.Totals
+	fmt.Fprintf(&b, "# %s\n\n", mdText(r.Title))
+	fmt.Fprintf(&b, "Generated %s.", r.Generated.Format("2006-01-02 15:04 UTC"))
+	if !r.Timeline.First.IsZero() {
+		fmt.Fprintf(&b, " Launches from %s to %s.", r.Timeline.First.Format("2006-01-02 15:04"), r.Timeline.Last.Format("2006-01-02 15:04 UTC"))
+	}
+	b.WriteString("\n\n")
+	switch {
+	case r.GatewayOnly:
+		b.WriteString("**Gateway logs only:** no process verdicts were given, so there is no per-agent view.\n\n")
+	case t.Total == 0:
+		b.WriteString("**No agents were found in the inputs.**\n\n")
+	case t.Attention() == 0:
+		fmt.Fprintf(&b, "**All %d agent%s on %d host%s run under a valid tag.**\n\n", t.Total, plural(t.Total, "", "s"), r.Devices, plural(r.Devices, "", "s"))
+	default:
+		fmt.Fprintf(&b, "**%d of %d agent%s on %d host%s need%s a look:** %s.\n\n", t.Attention(), t.Total, plural(t.Total, "", "s"), r.Devices, plural(r.Devices, "", "s"), plural(t.Attention(), "s", ""), leadMix(t))
+	}
+
+	if !r.GatewayOnly {
+		b.WriteString("| Verdict | Agents | Meaning |\n| --- | ---: | --- |\n")
+		for _, g := range []Group{GroupInvalid, GroupUntagged, GroupOther, GroupVerified} {
+			fmt.Fprintf(&b, "| %s | %d | %s |\n", g.Name(), t.Count(g), tileNote(g, r))
+		}
+		fmt.Fprintf(&b, "| **Total** | **%d** | on %d host%s |\n\n", t.Total, r.Devices, plural(r.Devices, "", "s"))
+
+		b.WriteString("## Needs attention\n\n")
+		if as := r.Attention(); len(as) == 0 {
+			b.WriteString("Nothing here: no untagged, foreign or invalid agents in these inputs.\n\n")
+		} else {
+			b.WriteString("| Verdict | Agent | Host | Started | Process | Owner of the tag | Detail |\n| --- | --- | --- | --- | --- | --- | --- |\n")
+			for i, a := range as {
+				if i == maxListed {
+					fmt.Fprintf(&b, "\nand %d more: see the JSON the report was built from.\n", len(as)-maxListed)
+					break
+				}
+				row := &a.Row
+				detail := mdText(cardDetail(&a))
+				if row.TagID != "" {
+					detail = strings.TrimSpace(detail + " Tag `" + mdCode(row.TagID) + "`.")
+				}
+				fmt.Fprintf(&b, "| %s | %s | %s | %s | %s (pid %d) | %s | %s |\n",
+					mdText(badgeText(&a)), mdText(AgentLabel(row)), mdText(deviceOr(row.Device)), timeText(row.Start), mdText(nz(row.Name, "unknown")), row.PID, mdText(row.Owner), detail)
+			}
+			b.WriteString("\n")
+		}
+
+	}
+	b.WriteString("## What to do\n\n")
+	for i, a := range r.Actions {
+		fmt.Fprintf(&b, "%d. **%s**", i+1, mdText(a.Title))
+		if a.Detail != "" {
+			fmt.Fprintf(&b, " %s", mdText(a.Detail))
+		}
+		if a.Command != "" {
+			fmt.Fprintf(&b, " Run: `%s`", mdCode(a.Command))
+		}
+		b.WriteString("\n")
+	}
+	b.WriteString("\n")
+
+	if r.GatewayOnly {
+		r.mdTraffic(&b)
+	} else {
+		r.mdEntities(&b, "By owner", "Owner", r.Owners)
+		r.mdEntities(&b, "By host", "Host", r.Hosts)
+		r.mdTimeline(&b)
+		r.mdTraffic(&b)
+		ok := r.OK()
+		fmt.Fprintf(&b, "## Verified agents (%d)\n\n", len(ok))
+		if len(ok) == 0 {
+			b.WriteString("No agent verified.\n\n")
+		} else {
+			b.WriteString("| Started | Agent | Host | Owner | Launch | Purpose |\n| --- | --- | --- | --- | --- | --- |\n")
+			for i, a := range ok {
+				if i == maxListed {
+					fmt.Fprintf(&b, "\nand %d more.\n", len(ok)-maxListed)
+					break
+				}
+				owner := mdText(OwnerLabel(&a.Row))
+				if a.Row.Mine {
+					owner += " (mine)"
+				}
+				fmt.Fprintf(&b, "| %s | %s | %s | %s | %s | %s |\n", timeText(a.Row.Start), mdText(AgentLabel(&a.Row)), mdText(deviceOr(a.Row.Device)), owner, mdText(a.Row.Launch), mdText(a.Row.Purpose))
+			}
+			b.WriteString("\n")
+		}
+
+	}
+	b.WriteString("## Inputs\n\n| File | Kind | Agents | Events |\n| --- | --- | ---: | ---: |\n")
+	for _, s := range r.Sources {
+		agents := fmt.Sprint(s.Agents)
+		if s.Kind == "gateway-log" {
+			agents = ""
+		}
+		fmt.Fprintf(&b, "| `%s` | %s | %s | %d |\n", mdCode(s.Name), s.Kind, agents, s.Events)
+	}
+	b.WriteString("\n")
+	if len(r.Problems) > 0 {
+		b.WriteString("### Input problems\n\n")
+		for i, p := range r.Problems {
+			if i == 50 {
+				fmt.Fprintf(&b, "- and %d more\n", len(r.Problems)-50)
+				break
+			}
+			fmt.Fprintf(&b, "- %s\n", mdText(oneLine(p)))
+		}
+		b.WriteString("\n")
+	}
+	b.WriteString("---\n\n*Verified* means the launcher is a known agent-tag build, the tag's signature verifies with a trusted key, the tag was valid and not revoked when the process started, and the process matches the tag's bindings, all checked against what the operating system or the EDR recorded. It cannot tell a process from other code that runs as the same account on the same device.\n")
+	_, err := io.WriteString(w, b.String())
+	return err
+}
+
+func (r *Report) mdEntities(b *strings.Builder, title, first string, es []Entity) {
+	fmt.Fprintf(b, "## %s\n\n", title)
+	if len(es) == 0 {
+		b.WriteString("No agents.\n\n")
+		return
+	}
+	llm := false
+	for _, e := range es {
+		llm = llm || e.HasLLM
+	}
+	head := "| " + first + " | Agents | Claim invalid | Untagged | Other owner | Verified |"
+	sep := "| --- | ---: | ---: | ---: | ---: | ---: |"
+	if llm {
+		head += " Requests | Rejected |"
+		sep += " ---: | ---: |"
+	}
+	b.WriteString(head + "\n" + sep + "\n")
+	for i, e := range es {
+		if i == maxListed {
+			fmt.Fprintf(b, "\nand %d more.\n", len(es)-maxListed)
+			break
+		}
+		fmt.Fprintf(b, "| %s | %d | %s | %s | %s | %s |", mdText(e.Name), e.Total, dash(e.Invalid), dash(e.Untagged), dash(e.Other), dash(e.Verified))
+		if llm {
+			if e.HasLLM {
+				fmt.Fprintf(b, " %d | %d |", e.Requests, e.Rejected)
+			} else {
+				b.WriteString(" - | - |")
+			}
+		}
+		b.WriteString("\n")
+	}
+	b.WriteString("\n")
+}
+
+func dash(n int) string {
+	if n == 0 {
+		return "-"
+	}
+	return fmt.Sprint(n)
+}
+
+func (r *Report) mdTimeline(b *strings.Builder) {
+	tl := r.Timeline
+	b.WriteString("## Timeline of launches\n\n")
+	if len(tl.Buckets) == 0 {
+		b.WriteString("No launches with a start time in these inputs.\n\n")
+		return
+	}
+	maxN := 0
+	for _, bk := range tl.Buckets {
+		if bk.Total > maxN {
+			maxN = bk.Total
+		}
+	}
+	fmt.Fprintf(b, "Agents started per %s (UTC), by verdict.\n\n| %s | Launches | Chart | Invalid | Untagged | Other | Verified |\n| --- | ---: | --- | ---: | ---: | ---: | ---: |\n", bucketName(tl.Bucket), strings.ToUpper(bucketName(tl.Bucket)[:1])+bucketName(tl.Bucket)[1:])
+	for _, bk := range tl.Buckets {
+		if bk.Total == 0 {
+			continue
+		}
+		bar := strings.Repeat("#", (bk.Total*24+maxN-1)/maxN)
+		fmt.Fprintf(b, "| %s | %d | `%s` | %s | %s | %s | %s |\n", bucketLabel(tl, bk), bk.Total, bar, dash(bk.Invalid), dash(bk.Untagged), dash(bk.Other), dash(bk.Verified))
+	}
+	b.WriteString("\n")
+}
+
+func bucketLabel(tl Timeline, bk Bucket) string {
+	if tl.Bucket >= 24*time.Hour {
+		return bk.Start.Format("2006-01-02")
+	}
+	return bk.Start.Format("2006-01-02 15:04")
+}
+
+func (r *Report) mdTraffic(b *strings.Builder) {
+	t := r.Traffic
+	if t == nil {
+		return
+	}
+	b.WriteString("## Model API traffic\n\n")
+	fmt.Fprintf(b, "%d requests (%d forwarded, %d rejected, %d without a launch id), %s transferred.", t.Requests, t.Forwarded, t.Rejected, t.Untagged, byteText(t.Bytes))
+	if len(t.Verdicts) > 0 {
+		var parts []string
+		for _, k := range sortedKeysInt(t.Verdicts) {
+			parts = append(parts, fmt.Sprintf("%d %s", t.Verdicts[k], mdText(k)))
+		}
+		fmt.Fprintf(b, " Gateway verdicts: %s.", strings.Join(parts, ", "))
+	}
+	b.WriteString("\n\n")
+	if len(t.Owners) > 0 {
+		b.WriteString("| Owner | Requests | Rejected |\n| --- | ---: | ---: |\n")
+		for i, o := range t.Owners {
+			if i == maxListed {
+				break
+			}
+			fmt.Fprintf(b, "| %s | %d | %d |\n", mdText(o.Owner), o.Requests, o.Rejected)
+		}
+		b.WriteString("\n")
+	}
+	if len(t.Findings) > 0 {
+		b.WriteString("Findings:\n\n")
+		for _, f := range t.Findings {
+			fmt.Fprintf(b, "- **%s** `%s`: %s\n", mdText(f.Finding), mdCode(shortID(f.LaunchID)), mdText(sentence(f.Detail)))
+		}
+		b.WriteString("\n")
+	}
+}
+
+// mdText escapes text for a Markdown table cell or paragraph. Telemetry is
+// attacker-influenced (process names, command line details), so it must not
+// be able to open a link, an image, an HTML tag or a new table row.
+func mdText(s string) string {
+	s = strings.Join(strings.Fields(strip(s)), " ")
+	var b strings.Builder
+	for _, r := range s {
+		switch r {
+		case '\\', '`', '*', '_', '[', ']', '|', '<', '>', '!', '#', '~', '&':
+			b.WriteByte('\\')
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
+}
+
+// mdCode makes text safe inside a one-backtick code span within a table.
+func mdCode(s string) string {
+	s = strings.Join(strings.Fields(strip(s)), " ")
+	s = strings.ReplaceAll(s, "`", "'")
+	return strings.ReplaceAll(s, "|", "\\|")
+}
