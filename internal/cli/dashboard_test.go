@@ -272,7 +272,7 @@ func TestDashboardTokenFileRules(t *testing.T) {
 		{"a semicolon", mk("semi", good+";", 0o600), "may only contain"},
 		{"a quote", mk("quote", good+`"`, 0o600), "may only contain"},
 		{"non-ASCII letters", mk("utf8", strings.Repeat("é", 30), 0o600), "may only contain"},
-		{"a NUL byte", mk("nul", good+"\x00", 0o600), "may only contain"},
+		{"a NUL byte", mk("nulbyte", good+"\x00", 0o600), "may only contain"},
 	}
 	if runtime.GOOS != "windows" {
 		cases = append(cases,

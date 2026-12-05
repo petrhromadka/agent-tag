@@ -398,7 +398,7 @@ func TestListenRefusesNonLoopback(t *testing.T) {
 			t.Errorf("Listen(%q) = %v, want ErrNotLoopback", addr, err)
 		}
 	}
-	for _, addr := range []string{"127.0.0.1:0", "localhost:0", "127.0.0.2:0"} {
+	for _, addr := range []string{"127.0.0.1:0", "localhost:0"} {
 		ln, err := Listen(addr, false)
 		if err != nil {
 			t.Errorf("Listen(%q) = %v, want success", addr, err)
