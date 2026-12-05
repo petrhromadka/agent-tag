@@ -23,18 +23,6 @@ const (
 // the gateway.
 func (a *App) fleetReport(args []string) int {
 	fs, home := a.flags("report")
-	fs.Usage = func() {
-		fmt.Fprint(a.Stderr, "Usage: agent-tag report [flags] [file ...]\n\n"+
-			"Turns verdicts into one report: the totals, the untagged and foreign agents first, a table per\n"+
-			"owner and per host, the timeline of launches and a list of what to do. The files are what\n"+
-			"'agent-tag scan --json' and 'agent-tag reconcile --format json' wrote (or reconcile.json from its\n"+
-			"--out directory), and gateway logs ('agent-tag gateway --log'); '-' reads stdin. A reconcile run\n"+
-			"with --gateway-log adds the model API usage of each launch. Without files, the report scans this\n"+
-			"machine.\n\n"+
-			"The HTML report is one file with its own styles and charts: it opens offline, prints cleanly and\n"+
-			"loads nothing from the network. Without --out, --html and --md, the Markdown report goes to stdout.\n\nFlags:\n")
-		fs.PrintDefaults()
-	}
 	out := fs.String("out", "", "write "+outHTML+", "+outRepMD+" and "+outRepJSON+" into this directory")
 	htmlFile := fs.String("html", "", "write the HTML report to this file ('-' for stdout)")
 	mdFile := fs.String("md", "", "write the Markdown report to this file ('-' for stdout)")

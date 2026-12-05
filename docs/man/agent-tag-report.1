@@ -1,0 +1,61 @@
+.TH AGENT\-TAG\-REPORT 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-report \- build the fleet report (HTML, Markdown, JSON) from scan, reconcile and gateway output
+.SH SYNOPSIS
+.B agent\-tag
+report [file ...] [flags]
+.SH DESCRIPTION
+.PP
+Build the fleet report (HTML, Markdown, JSON) from scan, reconcile and gateway output.
+.PP
+Turns verdicts into one report: the totals, the untagged and foreign agents first, a table per owner
+and per host, the timeline of launches and a list of what to do. The files are what 'agent\-tag scan
+\-\-json' and 'agent\-tag reconcile \-\-format json' wrote (or reconcile.json from its \-\-out directory)
+and gateway logs; '\-' reads stdin. Without files the report scans this machine. The HTML report is
+one file with its own styles and charts: it opens offline, prints cleanly and loads nothing from the
+network. Without \-\-out, \-\-html and \-\-md, the Markdown report goes to stdout.
+.SH OPTIONS
+.TP
+\fB\-\-catalog\fR \fIstring\fR
+agent catalog file (default: the built\-in catalog, catalog/agents.json)
+.TP
+\fB\-\-fail\fR
+exit 1 when any agent is untagged, foreign or has an invalid claim
+.TP
+\fB\-\-format\fR \fIstring\fR
+what to print on stdout when no file is named: md, html or json (default md; \-\-json is \-\-format json)
+.TP
+\fB\-\-generated\-at\fR \fIstring\fR
+time shown as the generation time (RFC 3339; default now), for reproducible output
+.TP
+\fB\-\-home\fR \fIstring\fR
+state directory (default $AGENT_TAG_HOME or the user config dir)
+.TP
+\fB\-\-html\fR \fIstring\fR
+write the HTML report to this file ('\-' for stdout)
+.TP
+\fB\-\-json\fR
+print the result as JSON on stdout (no colour, stable keys); errors then go to stderr as JSON too
+.TP
+\fB\-\-launcher\fR \fIvalue\fR
+also accept this agent\-tag build as a genuine launcher: a file or sha256:<hex> (repeatable)
+.TP
+\fB\-\-md\fR \fIstring\fR
+write the Markdown report to this file ('\-' for stdout)
+.TP
+\fB\-\-me\fR \fIvalue\fR
+count tags of this key as mine: a fingerprint or short key id (repeatable; default: the owner keys in your store)
+.TP
+\fB\-\-out\fR \fIstring\fR
+write report.html, report.md and report.json into this directory
+.TP
+\fB\-\-title\fR \fIstring\fR
+title of the report (default Fleet report)
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag report \-\-out fleet/
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)
