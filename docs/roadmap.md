@@ -43,6 +43,8 @@ Linux, macOS and Windows.
 | v14 | `agent-tag doctor` (done) | A setup that fails silently: loose key permissions, stale revocations, missing hooks, a wrong clock |
 | v21 | Reproducible release builds (done) | Binaries nobody else can rebuild or compare; a compiler that differs per machine |
 | v22 | Verified installers, packaging templates, gateway image (done) | Installing means building from source; downloads that nothing checks |
+| v25 | Standards interop: Agent Passport export and verify, SPIFFE and Entra Agent ID links, OpenTelemetry `gen_ai.agent.id` (done) | A tag that the identity systems around it cannot read, and that says nothing in their vocabulary |
+| v26 | Key directory: Web Bot Auth style directory of the keys that certify launches (done) | Gateways and verifiers that know a URL but have no registry client |
 
 ### v2: Honest baseline
 
@@ -509,6 +511,72 @@ Linux, macOS and Windows.
   for Linux (with a stand-in for the Windows environment) and in CI on Windows, not on a Windows
   machine by hand. The checksum is fetched from the same place as the binary: it catches
   corruption and a mismatched mirror, not a compromised release (release signing is still open).
+
+### v25: Passport export and identity links
+
+- `agent-tag export passport <tag>` renders a tag and, with `--launch`, one launch from the launch
+  log as the claim set of an Agent Passport (draft-le-agent-passport-03, read 2026-12-05):
+  `iss`, `sub` and `cnf` for a holder key, `agent_controller`, `agent_build` with the model, the
+  digest of the tag's policy (JCS, RFC 8785) as `config`, tools, and the launched executable's
+  hash as `code`, aliases for the tag id, the SPIFFE ID and the Entra Agent ID, and agent-tag's
+  own `agent_tag` claim. `--sign` signs it with the owner key as an `agent-passport+jwt`.
+  `export verify` checks one offline: the draft's validation steps that need no network, the
+  signature against this machine's trust, and the join to the tag (valid, not revoked, same key,
+  does not outlive it, links match), as a table of `ok`, `fail` and `skip` checks.
+- `issue --spiffe-id` and `--entra-agent-id` write the two links and refuse a value of the wrong
+  shape. `verify` (also in JSON), `scan` and the Markdown report of `reconcile` show them for
+  verified agents, and mark a malformed value.
+- `run`, `wrap` and `integrate` add `gen_ai.agent.id` (the tag id) next to `gen_ai.agent.name` to
+  the OpenTelemetry resource attributes, following the registry of the OpenTelemetry GenAI
+  conventions, which moved to its own repository.
+- Spec section 15 (links, claim mapping, the checks of `export verify`) with a worked example that
+  a Go test checks against the text; [Standards interop](standards.md) for users.
+- Deviations from the first plan:
+  - The model of an agent is not known to agent-tag, so `--model` is required; the controller and
+    the issuer are required for the same reason. A passport has no `status` claim: there is no
+    Token Status List here.
+  - The holder key is the owner key unless `--holder` names one. The per-launch key of the
+    sidecar lives in memory only and is never exported.
+  - The draft's issuer metadata and controller document are not fetched (offline only);
+    `--controller-doc` takes the saved document, and without it the check is `skip`.
+  - The alias syntax (`agent-tag:<id>`, `entra-agent-id:<guid>`) is agent-tag's: the draft says
+    only that aliases are informational. The canonicalizer refuses non-integer numbers instead of
+    implementing ECMAScript number formatting.
+  - `gen_ai.agent.description` and `gen_ai.agent.version` are not set: the purpose of a tag is not
+    something to put in a variable every child process reads.
+- Not validated: no Agent Passport relying party exists to present a passport to, SPIRE and Entra
+  were not asked about the ids, and the digest and thumbprint arithmetic of the vector was
+  recomputed with OpenSSL and Python only.
+
+### v26: Key directory
+
+- `agent-tag publish` also writes `.well-known/http-message-signatures-directory`: a JWK Set of
+  the owner key and of the device keys of the delegations the owner signed that are valid and not
+  revoked, with the RFC 7638 thumbprint as `kid` (what Web Bot Auth requires of a directory at the
+  well-known URI), `nbf` and `exp` for device keys, and the agent-tag fingerprint and role as
+  extra members. Publishing again drops the key of a revoked or expired delegation. `delegate`
+  keeps a copy of what it signs in the owner's store (`issued/`) for that.
+- `publish --authority <host>` signs the directory for that host the way Web Bot Auth appendix B
+  recommends (`"@authority";req` and `"content-digest"`, `created`, `expires`, `keyid`, `tag`
+  `http-message-signatures-directory`) with the owner key, and writes the four header lines a
+  server sends with it. The proof lives as long as the index.
+- Spec sections 15.5 and 15.6 with a worked example (directory, signature base, headers) checked by
+  a Go test against the text; a verifier in `internal/registry` (`ParseDirectory`,
+  `VerifyDirectoryProof`) that the e2e test runs against a real publication with a delegated
+  device.
+- Deviations from the first plan:
+  - The directory is not listed in the signed index: index paths cannot start with a dot, and the
+    index is what `pull` verifies. Trust in the directory is trust in TLS, as in Web Bot Auth.
+  - The possession proof covers the owner key only; a device's private key is not the publisher's
+    to sign with. The draft says one signature per key SHOULD be provided.
+  - The directory lists the keys that certify launch keys, not the per-launch keys: those are
+    ephemeral and arrive in the launch certificate. A Web Bot Auth verifier therefore cannot
+    verify the sidecar's request signatures from the directory alone, and the launch proof is not
+    a Web Bot Auth signature (spec 14.9).
+  - `gateway` does not read the directory yet; it uses the store's trust and registries.
+- Not validated: no Web Bot Auth verifier has read the directory, and the directory signature was
+  not checked with an independent RFC 9421 library (the response form with `;req` needs a request
+  context the Python library of section 14.8 does not take).
 
 ## Not planned
 

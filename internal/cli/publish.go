@@ -38,6 +38,7 @@ func (a *App) publish(args []string) int {
 	ttl := fs.String("ttl", "7d", "how long the index is valid; pull refuses it afterwards, so publish again before then")
 	next := fs.String("next-update", "24h", "when you will publish the next index (at most --ttl)")
 	asJSON := a.jsonFlag(fs)
+	authority := fs.String("authority", "", "also sign the key directory for this host (host or host:port it will be served from), writing the headers a server sends with it")
 	var launchers multi
 	fs.Var(&launchers, "launcher", "an agent-tag build you vouch for as the launcher of your tags: a file or sha256:<hex> (repeatable; not carried over from earlier publications)")
 	pos, code, ok := a.parse(fs, args)
@@ -85,6 +86,17 @@ func (a *App) publish(args []string) int {
 		return exitInvalid
 	}
 	m.LauncherHashes, m.Validity = hashes, val
+	m.Authority = strings.ToLower(*authority)
+	revoked := tag.Revocations{}
+	if m.Revocations != "" {
+		if l, err := tag.ParseRevocationList(m.Revocations, tag.TrustSet{short: pub}); err == nil {
+			revoked = append(revoked, l)
+		}
+	}
+	if m.Devices, err = a.deviceKeys(s, pub, revoked, now); err != nil {
+		a.errorf("%v", err)
+		return exitInvalid
+	}
 	var floor int64
 	if ex != nil {
 		floor = ex.Index.Seq
@@ -103,12 +115,7 @@ func (a *App) publish(args []string) int {
 		return exitInvalid
 	}
 
-	valid, revoked := 0, tag.Revocations{}
-	if m.Revocations != "" {
-		if l, err := tag.ParseRevocationList(m.Revocations, tag.TrustSet{short: pub}); err == nil {
-			revoked = append(revoked, l)
-		}
-	}
+	valid := 0
 	for _, t := range m.Tags {
 		if now.Unix() >= t.ExpiresAt || revoked.IsRevoked(t.ID) {
 			continue
@@ -119,7 +126,8 @@ func (a *App) publish(args []string) int {
 		}
 	}
 	if *asJSON {
-		res := publishJSON{Key: short, To: *to, Seq: x.Seq, Expires: stampOf(x.ExpiresAt), NextUpdate: stampOf(x.NextUpdate), Tags: len(m.Tags), ValidTags: valid, Launchers: len(hashes)}
+		res := publishJSON{Key: short, To: *to, Seq: x.Seq, Expires: stampOf(x.ExpiresAt), NextUpdate: stampOf(x.NextUpdate), Tags: len(m.Tags), ValidTags: valid, Launchers: len(hashes),
+			Directory: registry.DirectoryPath, DeviceKeys: len(m.Devices), DirectoryFor: m.Authority}
 		if len(revoked) > 0 {
 			res.RevocationSeq, res.Revoked = revoked[0].Seq, len(revoked[0].Revoked)
 		}
@@ -139,6 +147,10 @@ func (a *App) publish(args []string) int {
 	if len(hashes) > 0 {
 		fields = append(fields, field{"launchers", fmt.Sprint(len(hashes))})
 	}
+	fields = append(fields, field{"directory", fmt.Sprintf("%s (owner key and %s)", registry.DirectoryPath, plural(len(m.Devices), "device key"))})
+	if m.Authority != "" {
+		fields = append(fields, field{"proof", fmt.Sprintf("%s, signed for %s", registry.DirectoryHeaders, m.Authority)})
+	}
 	writeFields(a.Stdout, st, "  ", fields)
 	return exitOK
 }
@@ -155,6 +167,35 @@ type publishJSON struct {
 	RevocationSeq int64  `json:"revocation_seq,omitempty"`
 	Revoked       int    `json:"revoked"`
 	Launchers     int    `json:"launchers"`
+	Directory     string `json:"directory"`
+	DeviceKeys    int    `json:"device_keys"`
+	DirectoryFor  string `json:"directory_proof_for,omitempty"`
+}
+
+// deviceKeys lists the device keys of the delegations this owner signed that
+// are valid now and not revoked, for the key directory.
+func (a *App) deviceKeys(s *store.Store, pub ed25519.PublicKey, revoked tag.Revocations, now time.Time) ([]registry.DirKey, error) {
+	files, err := s.IssuedDelegations()
+	if err != nil {
+		return nil, err
+	}
+	trust := tag.TrustSet{}
+	if err := trust.Add(pub); err != nil {
+		return nil, err
+	}
+	var out []registry.DirKey
+	for _, f := range files {
+		d, err := tag.ParseDelegation(f.Token, trust)
+		if err != nil {
+			a.errorf("note: %s is left out of the key directory: %v", f.Path, err)
+			continue
+		}
+		if d.CheckTime(now) != nil || revoked.IsRevoked(d.ID) {
+			continue
+		}
+		out = append(out, registry.DirKey{Key: d.DeviceKey(), Role: registry.RoleDevice, Delegation: d.ID, NotBefore: d.IssuedAt, Expires: d.ExpiresAt})
+	}
+	return out, nil
 }
 
 // material gathers what publish writes for the owner key: every tag of the
@@ -342,4 +383,12 @@ func (a *App) bundle(args []string) int {
 		a.errStyle().green("signed"), tag.KeyID(pub), val.Seq, len(keys), len(registries), stampOf(val.ExpiresAt))
 	fmt.Fprintln(a.Stdout, token)
 	return exitOK
+}
+
+// plural renders a count with its noun: "1 device key", "2 device keys".
+func plural(n int, noun string) string {
+	if n == 1 {
+		return fmt.Sprintf("%d %s", n, noun)
+	}
+	return fmt.Sprintf("%d %ss", n, noun)
 }

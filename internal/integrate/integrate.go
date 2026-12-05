@@ -216,6 +216,7 @@ func (o Options) otelValue() string {
 	return otelenv.Merge("", []otelenv.Attr{
 		{Key: otelenv.KeyID, Value: o.TagID},
 		{Key: otelenv.KeyKID, Value: o.KID},
+		{Key: otelenv.KeyAgentID, Value: o.TagID},
 		{Key: otelenv.KeyAgentName, Value: o.AgentName},
 	})
 }

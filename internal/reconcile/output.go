@@ -7,6 +7,8 @@ import (
 	"io"
 	"strconv"
 	"strings"
+
+	"github.com/petrhromadka/agent-tag/internal/identity"
 )
 
 // CSVHeader is the header of the lookup table. Its columns are fixed for
@@ -94,6 +96,28 @@ func (rep *Report) WriteMarkdown(w io.Writer) error {
 	section("Claims that do not hold", ClaimInvalid)
 	section("Untagged agents", Untagged)
 	section("Verified agents", Verified, OtherOwner)
+
+	var linked []*Row
+	for _, r := range rep.agents {
+		if len(r.Identities()) > 0 {
+			linked = append(linked, r)
+		}
+	}
+	if len(linked) > 0 {
+		b.WriteString("\n## Linked identities\n\nThe tag's owner linked these verified agents to ids in other identity systems. Only the shape of an id is checked; nothing asked SPIRE or Microsoft Entra.\n\n")
+		b.WriteString("| Device | PID | Started | Process | Tag | SPIFFE ID | Entra Agent ID |\n| --- | --- | --- | --- | --- | --- | --- |\n")
+		for _, r := range linked {
+			var spiffe, entra string
+			for _, l := range r.Identities() {
+				if l.Kind == identity.KindSPIFFE {
+					spiffe = l.Text()
+				} else {
+					entra = l.Text()
+				}
+			}
+			fmt.Fprintf(&b, "| %s | %d | %s | %s | %s | %s | %s |\n", cell(r.Device), r.PID, r.Start, cell(r.Name), tagCell(r), cell(spiffe), cell(entra))
+		}
+	}
 
 	if len(rep.launchers) > 0 {
 		b.WriteString("\n## Launchers without a recorded agent process\n\n")

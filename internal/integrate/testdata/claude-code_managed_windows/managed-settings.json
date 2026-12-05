@@ -2,7 +2,7 @@
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
   "allowManagedHooksOnly": true,
   "env": {
-    "OTEL_RESOURCE_ATTRIBUTES": "agent_tag.id=agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef,agent_tag.kid=56475aa75463474c0285df5dbf2bcab7,gen_ai.agent.name=claude"
+    "OTEL_RESOURCE_ATTRIBUTES": "agent_tag.id=agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef,agent_tag.kid=56475aa75463474c0285df5dbf2bcab7,gen_ai.agent.id=agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef,gen_ai.agent.name=claude"
   },
   "hooks": {
     "SessionStart": [

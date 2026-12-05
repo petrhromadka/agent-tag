@@ -209,10 +209,11 @@ documented as development-only, so `integrate` does not use it.
 | `agent_tag.id` | the tag id |
 | `agent_tag.kid` | the tag's key fingerprint |
 | `agent_tag.launch_id` | the launch id, as in the marker and the launch log |
-| `gen_ai.agent.name` | the tag's agent name ([OpenTelemetry GenAI conventions](https://opentelemetry.io/docs/specs/semconv/gen-ai/), still pre-stable) |
+| `gen_ai.agent.id` | the tag id, the agent's stable identifier ([OpenTelemetry GenAI conventions](https://github.com/open-telemetry/semantic-conventions-genai), stability "development") |
+| `gen_ai.agent.name` | the tag's agent name (same conventions) |
 
-Attributes already in the variable are kept as they are, in order, and a `gen_ai.agent.name` that
-is already set wins. Inherited `agent_tag.*` attributes are replaced: they belong to an outer
+Attributes already in the variable are kept as they are, in order, and a `gen_ai.agent.id` or
+`gen_ai.agent.name` that is already set wins. Inherited `agent_tag.*` attributes are replaced: they belong to an outer
 launch. Values are percent-encoded outside the RFC 3986 unreserved characters; the specification
 requires it for `,` and `=`. `--no-otel` leaves the variable alone.
 

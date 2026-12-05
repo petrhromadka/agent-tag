@@ -20,12 +20,17 @@ import (
 const Var = "OTEL_RESOURCE_ATTRIBUTES"
 
 // Attribute keys agent-tag sets. The agent_tag.* keys are agent-tag's own
-// namespace; gen_ai.agent.name is the OpenTelemetry GenAI semantic
-// convention for the agent's name.
+// namespace. gen_ai.agent.id and gen_ai.agent.name are the OpenTelemetry
+// GenAI semantic conventions for the agent's stable identifier and its
+// human-readable name (registry of open-telemetry/semantic-conventions-genai,
+// stability "development"). The convention defines them for agent spans;
+// agent-tag sets them as resource attributes, so that every span, metric and
+// log an agent exports carries them.
 const (
 	KeyID        = "agent_tag.id"
 	KeyKID       = "agent_tag.kid"
 	KeyLaunchID  = "agent_tag.launch_id"
+	KeyAgentID   = "gen_ai.agent.id"
 	KeyAgentName = "gen_ai.agent.name"
 )
 

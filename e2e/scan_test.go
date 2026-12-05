@@ -149,7 +149,8 @@ func TestScan(t *testing.T) {
 		t.Fatal(err)
 	}
 	claude := fakeAgent(t, "claude")
-	id, _ := e.issue("--kind", "claude-code", "--purpose", "e2e", "--ttl", "1h", "--this-user", "--exe-file", claude, "--host", host, "--launch", "run")
+	id, _ := e.issue("--kind", "claude-code", "--purpose", "e2e", "--ttl", "1h", "--this-user", "--exe-file", claude, "--host", host, "--launch", "run",
+		"--spiffe-id", spiffeID, "--entra-agent-id", entraID)
 	fake := buildStub(t, "fake", "agent-tag")
 	old := buildStub(t, "old", "agent-tag")
 	evil := buildStub(t, "evil", "evil")
@@ -196,6 +197,13 @@ func TestScan(t *testing.T) {
 	for _, w := range []string{"\nMine\n", "\nClaim invalid\n", "\nUntagged\n", "launcher-not-genuine:", "binding-mismatch:exe:", id} {
 		if !strings.Contains(text, w) {
 			t.Errorf("scan output lacks %q:\n%s", w, text)
+		}
+	}
+	// The ids the tag links show for the verified agent only: the other
+	// three claim the same tag, and their claims do not hold.
+	for _, w := range []string{"    spiffe " + spiffeID + "\n", "    entra  " + entraID + "\n"} {
+		if n := strings.Count(text, w); n != 1 {
+			t.Errorf("scan output has %d lines %q, want 1:\n%s", n, w, text)
 		}
 	}
 }

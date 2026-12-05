@@ -48,6 +48,11 @@ wait for each other):
 agent-tag pull      # for example hourly
 ```
 
+`publish` also writes `.well-known/http-message-signatures-directory`, a JWK Set of your owner key
+and your delegated device keys in the form of a Web Bot Auth key directory, for gateways and other
+verifiers that know a URL rather than a registry ([Standards interop](standards.md#publish-a-key-directory)).
+It is not part of the signed index.
+
 A published tag is public. Anyone who can read the registry can run the genuine launcher under an
 unbound tag on a machine that trusts your key. Bind tags (`--this-user`, `--exe-file`, `--signer`,
 `--host`) before you publish them; `publish` warns about every valid tag with neither a user nor an

@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/petrhromadka/agent-tag/catalog"
+	"github.com/petrhromadka/agent-tag/internal/identity"
 	"github.com/petrhromadka/agent-tag/internal/launchlog"
 	"github.com/petrhromadka/agent-tag/internal/marker"
 	"github.com/petrhromadka/agent-tag/internal/proc"
@@ -340,6 +341,13 @@ func writeScanAgent(w io.Writer, rep *reconcile.Report, r *reconcile.Row, ppid m
 			line += " [claims your key]"
 		}
 		fmt.Fprintln(w, line)
+	}
+	for _, l := range r.Identities() {
+		name := "spiffe"
+		if l.Kind == identity.KindEntra {
+			name = "entra "
+		}
+		fmt.Fprintf(w, "    %s %s\n", name, oneLine(l.Text()))
 	}
 	if r.Account != nil {
 		fmt.Fprintf(w, "    account %s\n", oneLine(accountText(r.Account)))

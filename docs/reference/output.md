@@ -40,6 +40,7 @@ names, no colour and nothing else on stdout.
 | `watch` | one JSON object (a launch log record) per line, as they happen |
 | `publish`, `bundle`, `pull` | what was written or fetched: keys, seq numbers, counts, expiry times |
 | `device`, `device init`, `device install`, `delegate` | the device key, its delegations; the installed or signed delegation |
+| `export passport`, `export verify` | the claim set and, with `--sign`, the `passport` token; the checks of the verification with `valid`, `signed`, the claims and the tag it joined |
 | `integrate` | the generated files with their content, what is enforced, and notes |
 | `doctor` | the checklist ([doctor](../doctor.md#json)) |
 

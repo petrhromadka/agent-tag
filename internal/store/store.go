@@ -32,6 +32,7 @@ const EnvHome = "AGENT_TAG_HOME"
 //	device/device.key  this device's private key for delegations (mode 0600)
 //	device/device.pub  this device's public key, which an owner delegates to
 //	delegations/<id>.jws  device delegations installed on this machine (mode 0600)
+//	issued/<id>.jws  copies of the delegations this owner signed (mode 0600), for the key directory
 //	state/revocation-seq.json  highest revocation list seq seen per key
 //	state/published-seq.json   highest index and bundle seq published per key
 type Store struct{ Root string }
@@ -540,6 +541,32 @@ type DelegationFile struct {
 func (s *Store) SaveDelegation(d *tag.Delegation) (string, error) {
 	path := filepath.Join(s.dir("delegations"), d.ID+".jws")
 	return path, writeFile(path, []byte(d.Token+"\n"), 0o600)
+}
+
+// SaveIssuedDelegation keeps a copy of a delegation this owner signed, under
+// its id, so that 'agent-tag publish' can list the device key in the key
+// directory (spec section 15) for as long as the delegation is valid and not
+// revoked. The copy is as private as an installed delegation.
+func (s *Store) SaveIssuedDelegation(d *tag.Delegation) error {
+	return writeFile(filepath.Join(s.dir("issued"), d.ID+".jws"), []byte(d.Token+"\n"), 0o600)
+}
+
+// IssuedDelegations returns the delegations this owner signed and kept, as
+// stored files ordered by name.
+func (s *Store) IssuedDelegations() ([]DelegationFile, error) {
+	files, err := s.files("issued", ".jws")
+	if err != nil {
+		return nil, err
+	}
+	out := make([]DelegationFile, 0, len(files))
+	for _, f := range files {
+		data, err := os.ReadFile(f)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, DelegationFile{Path: f, Token: strings.TrimSpace(string(data))})
+	}
+	return out, nil
 }
 
 // Delegations returns the delegation files in the store, ordered by name. A

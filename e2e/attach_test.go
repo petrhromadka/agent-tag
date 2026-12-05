@@ -529,7 +529,7 @@ func TestWrap(t *testing.T) {
 		t.Errorf("the agent got %q, want %q", snap.Args, args)
 	}
 	launchID := snap.Env["AGENT_TAG_LAUNCH_ID"]
-	want := "service.name=ci,gen_ai.agent.name=mine,agent_tag.id=" + id + ",agent_tag.kid=" + kid + ",agent_tag.launch_id=" + launchID
+	want := "service.name=ci,gen_ai.agent.name=mine,agent_tag.id=" + id + ",agent_tag.kid=" + kid + ",agent_tag.launch_id=" + launchID + ",gen_ai.agent.id=" + id
 	if got := snap.Env["OTEL_RESOURCE_ATTRIBUTES"]; got != want || snap.Env["AGENT_TAG_ID"] != id {
 		t.Errorf("OTEL_RESOURCE_ATTRIBUTES = %q, want %q", got, want)
 	}
