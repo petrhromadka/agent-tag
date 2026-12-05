@@ -23,6 +23,10 @@ type ProxyConfig struct {
 	// MaxBody caps the request body (DefaultMaxBody when 0); larger requests
 	// get 413.
 	MaxBody int64
+	// Policy, when set and holding a policy, decides which owners, agents
+	// and purposes may use which routes (see Policy). Only requests with a
+	// valid proof are evaluated.
+	Policy *PolicyStore
 	// Log receives one record per request (none when nil).
 	Log Logger
 	// Hostname is the gateway's name in log records (default os.Hostname).
@@ -70,6 +74,7 @@ func NewProxy(cfg ProxyConfig) (*Proxy, error) {
 			return nil, errors.New("gateway: route prefixes must start and end with \"/\": " + r.Prefix)
 		}
 	}
+	b.policy = cfg.Policy
 	p := &Proxy{base: b, routes: sortRoutes(routes), transport: cfg.Transport}
 	if p.transport == nil {
 		p.transport = NewTransport()
@@ -136,6 +141,11 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if p.require && !res.OK() {
 		rec.Decision = DecisionRejected
 		writeRefusal(sw, res)
+		return
+	}
+	if p.applyPolicy(rec, res, r.URL.Path) {
+		rec.Decision = DecisionRejected
+		writePolicyDenied(sw, rec)
 		return
 	}
 	target, err := route.target(rest, r.URL.RawQuery)

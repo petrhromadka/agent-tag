@@ -35,6 +35,14 @@ type LogRecord struct {
 	Detail  string `json:"detail,omitempty"`
 	Mine    *bool  `json:"mine,omitempty"`
 
+	// Policy is "allow" or "deny" when a policy was evaluated (valid proof,
+	// policy configured). PolicyRule is the rule that decided and
+	// PolicyReason the reason of a denial. In observe mode a "deny" is
+	// logged but the request is forwarded.
+	Policy       string `json:"policy,omitempty"`
+	PolicyRule   string `json:"policy_rule,omitempty"`
+	PolicyReason string `json:"policy_reason,omitempty"`
+
 	Method   string `json:"method,omitempty"`
 	Path     string `json:"path,omitempty"`
 	Route    string `json:"route,omitempty"`

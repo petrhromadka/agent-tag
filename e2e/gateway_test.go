@@ -17,6 +17,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -296,13 +297,20 @@ type gwRecord struct {
 	Host       string `json:"host"`
 	Device     string `json:"device"`
 	Delegation string `json:"delegation"`
+
+	Policy       string `json:"policy"`
+	PolicyRule   string `json:"policy_rule"`
+	PolicyReason string `json:"policy_reason"`
 }
 
 // gwProc is a running `agent-tag gateway`.
 type gwProc struct {
-	t   *testing.T
-	url string
-	log string
+	t    *testing.T
+	url  string
+	log  string
+	out  *lineWatcher // standard output and error of the process
+	cmd  *exec.Cmd
+	done chan error // the result of Wait; waitExit puts it back for the cleanup
 }
 
 // startGateway starts the real gateway on 127.0.0.1:0 with /anthropic/
@@ -327,8 +335,9 @@ func startGateway(t *testing.T, e *env, upstreamURL, mode string, extra ...strin
 	})
 	select {
 	case url := <-out.found:
-		return &gwProc{t: t, url: url, log: logPath}
+		return &gwProc{t: t, url: url, log: logPath, out: out, cmd: c, done: done}
 	case err := <-done:
+		done <- err // for the cleanup
 		t.Fatalf("gateway exited: %v\n%s", err, out.String())
 	case <-time.After(30 * time.Second):
 		t.Fatalf("gateway did not start:\n%s", out.String())

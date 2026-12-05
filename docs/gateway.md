@@ -134,7 +134,12 @@ agent-tag gateway [--listen 127.0.0.1:8443] [--mode observe|require] [--route /p
                   [--max-body 64MiB] [--max-nonces N] [--session-header H]... [--me KID]...
                   [--pub F]... [--revocations F]... [--reload 1m] [--authz] [--authz-prefix P]
                   [--trust-forwarded] [--home DIR]
+                  [--policy FILE] [--ops-listen ADDR] [--reload-file FILE]
+                  [--log-max-size SIZE] [--log-keep N] [--drain-delay D] [--shutdown-timeout D]
+                  [--check]
 ```
+
+The last two lines are the operations flags; see [Operations](#operations) and [Policy](#policy).
 
 - **Routes.** `--route /prefix/=https://upstream` maps a path prefix (starts and ends with `/`) to an
   upstream. The longest prefix wins; the prefix is removed and the rest of the path is appended to
@@ -188,8 +193,9 @@ agent-tag gateway [--listen 127.0.0.1:8443] [--mode observe|require] [--route /p
 - **Streaming.** Responses (including server-sent events) are copied through unchanged and flushed
   immediately; the gateway does not decode or buffer them. The proxy never adds `Accept-Encoding`.
   It does not add or forward `X-Forwarded-For` and similar fields to the upstream.
-- **Stopping.** SIGINT or SIGTERM stops the listener and waits up to 10 seconds for requests in
-  flight.
+- **Stopping.** SIGINT or SIGTERM makes `/readyz` answer 503, waits `--drain-delay` (default 0),
+  stops the listener and waits up to `--shutdown-timeout` (default 10 seconds) for requests in
+  flight; a second signal ends the process at once. See [Operations](#operations).
 
 ### What the gateway forwards
 
@@ -216,13 +222,15 @@ logged. Members that are empty are left out.
 | `status` | HTTP status returned to the client |
 | `verdict`, `reason`, `detail`, `mine` | the verification result; `mine` is false for `other-owner` |
 | `method`, `path`, `route`, `upstream`, `remote` | the request; `path` has no query |
+| `policy`, `policy_rule`, `policy_reason` | with a [policy](#policy), for a request with a valid proof: `allow` or `deny`, the id of the rule that decided and the reason of a denial |
 | `tag_id`, `kid`, `owner`, `agent`, `kind`, `purpose` | from the tag, when it parsed (also for failed proofs) |
 | `launch_id`, `launch`, `host`, `device`, `delegation`, `launch_key` | from the launch certificate; `device` is the fingerprint of the key that signed it (the owner key in personal mode) |
 | `session_id` | the first present of `--session-header` (default `x-claude-code-session-id`, `session-id`, `session_id`) |
 | `request_bytes`, `response_bytes`, `duration_ms` | sizes and duration |
 
-For a SIEM: ship the file with your usual forwarder (the gateway keeps the file open; rotate with
-copy-truncate or restart the gateway after moving it). Useful alerts and joins:
+For a SIEM: ship the file with your usual forwarder. The gateway can rotate the file by size itself
+(`--log-max-size`), or you move it away and send SIGHUP (see [Log rotation](#log-rotation)). Useful
+alerts and joins:
 
 - `verdict` = `untagged` in observe mode: an agent or script talks to the model API without a
   launch (the list of such sources is what to fix before `require`);
@@ -231,6 +239,8 @@ copy-truncate or restart the gateway after moving it). Useful alerts and joins:
   another device's) deserve attention; `expired` and `launch-cert-expired` are usually a long
   session on a stopped renewal;
 - `verdict` = `other-owner`: a valid proof from a trusted key that is not yours;
+- `policy` = `deny`, grouped by `owner`, `policy_rule` and `policy_reason`: who runs into the policy
+  (in observe mode these requests were still forwarded: the list to fix before `require`);
 - `launch_id` is the join key with the launch log and, through the launcher process, with EDR telemetry;
   `host` and `device` identify the machine and the key that certified the launch.
 
@@ -306,6 +316,232 @@ style paths, so LiteLLM must serve the routes the agents use under the same path
 `/anthropic` and `/openai` pass-through routes, for example). Only the base URL variables the
 sidecar sets and the paths below them are signed; verify with an observe-mode run first.
 
+## Operations
+
+This is what to run the gateway in production with: probes for the load balancer, metrics for the
+dashboard, reload and shutdown that do not drop requests, and a log that does not fill the disk.
+Everything below uses the standard library only, and none of it needs a flag to work in the
+simple case: `agent-tag gateway` on a loopback address serves the probes and the metrics on its
+own listener.
+
+### Probes and metrics
+
+| Endpoint | Answers |
+| --- | --- |
+| `GET /healthz` | `200 ok` while the process serves requests (liveness). |
+| `GET /readyz` | `200 ready`; `503 not ready: trust not loaded` when the last trust load failed (the gateway refuses proofs as `verifier-unavailable`); `503 not ready: shutting down` while draining. A failed policy reload does not make the gateway unready: it keeps the previous policy. |
+| `GET /metrics` | The Prometheus text format (version 0.0.4). |
+| `POST /reload` | Reloads like SIGHUP. Only on the `--ops-listen` listener, only when that is a loopback address, and only for loopback clients. |
+
+The bodies are plain text without detail from the trust or the policy; the details are in the
+gateway's standard error.
+
+**Where they are served.** By default on the gateway's own listener, next to the routes (a route
+prefix never collides with them). That is fine on a loopback address. On a listener that clients
+reach, `/metrics` is not served, because it names the owners; `/healthz` and `/readyz` are. For
+metrics there, and always with `--authz` (where every path is a check request and the endpoints
+cannot share the listener), give the gateway a listener of its own:
+
+```
+agent-tag gateway --listen :8443 --tls-cert gw.pem --tls-key gw.key --ops-listen 127.0.0.1:9464
+```
+
+The startup lines say where everything is. An ops listener that is not on a loopback address gets a
+warning (its endpoints have no authentication: restrict it by network) and no `/reload`.
+
+**Metrics.**
+
+| Series | Type | Labels | Meaning |
+| --- | --- | --- | --- |
+| `agent_tag_gateway_requests_total` | counter | `verdict`, `owner`, `route`, `decision` | Every request. `verdict` is `verified`, `other-owner`, `claim-invalid`, `untagged`, or `none` for a request refused before verification (no route, body too large). `owner` is set only for a valid proof, never from the claims of a failed one; after 256 distinct owners the rest count as `_other`. `route` is the route prefix, empty without a route. `decision` is as in the log. |
+| `agent_tag_gateway_request_duration_seconds` | histogram | `route` | Arrival of the request to the end of its response, including a streamed answer. Buckets from 10 ms to 5 minutes. |
+| `agent_tag_gateway_verification_failures_total` | counter | `reason` | Failed proofs by reason (`replay`, `expired`, `signature-invalid`, ...), also in observe mode. |
+| `agent_tag_gateway_policy_denials_total` | counter | `rule`, `reason`, `enforced` | Requests the [policy](#policy) denies. `reason` is `deny-rule` or `no-allow-rule`; `enforced` is `false` in observe mode. |
+| `agent_tag_gateway_request_bytes_total`, `agent_tag_gateway_response_bytes_total` | counter | | Body bytes. |
+| `agent_tag_gateway_requests_in_flight` | gauge | | Requests being served now (the probes and the scrape are not counted). |
+| `agent_tag_gateway_reloads_total` | counter | `trigger`, `result` | `trigger` is `signal`, `file`, `http` or `timer`; `result` is `ok` or `error`. |
+| `agent_tag_gateway_trust_loaded` | gauge | | 1 when the last trust load succeeded, 0 when proofs are refused. |
+| `agent_tag_gateway_trust_last_success_timestamp_seconds` | gauge | | Time of the last successful trust load. |
+| `agent_tag_gateway_policy_rules`, `agent_tag_gateway_policy_last_success_timestamp_seconds` | gauge | | Rules of the loaded policy and when it loaded; 0 without one. |
+| `agent_tag_gateway_log_write_errors_total`, `agent_tag_gateway_log_rotations_total` | counter | | Failed log writes and size rotations. |
+| `agent_tag_gateway_info`, `agent_tag_gateway_start_time_seconds` | gauge | `version`, `mode` | Build and start. |
+
+The counters start at zero when the process starts, so use `rate()` and `increase()`.
+
+### Reload
+
+`agent-tag gateway --check ...` loads the trust and the policy, prints what it found and exits
+without listening: run it before you reload. The running gateway reloads when
+
+- it gets **SIGHUP** (`kill -HUP`, systemd `ExecReload`),
+- the **flag file** named by `--reload-file` appears (Windows has no SIGHUP, and the file works
+  everywhere: the gateway deletes it and reloads; `New-Item gateway.reload` is enough), or
+- something sends **`POST /reload`** to a loopback `--ops-listen` address
+  (`curl -X POST http://127.0.0.1:9464/reload`; Windows: `Invoke-WebRequest -Method Post`).
+
+A reload rebuilds the trust (keys, registries, revocation lists), reads the `--policy` file again
+and reopens the `--log` file. In addition the trust is rebuilt every `--reload` (default 1 minute)
+by a timer, without the policy and the log: a policy changes only when you say so. Each reload
+prints one line to standard error:
+
+```
+agent-tag gateway: reload (signal): trust ok, policy ok (1 deny, 3 allow rules), log reopened
+```
+
+If the trust cannot be loaded the gateway refuses proofs as `verifier-unavailable` and `/readyz`
+turns 503, so a load balancer moves away from it, until a later reload succeeds. If the policy
+file is invalid the previous policy stays in force and the line says `policy FAILED (the previous
+policy stays)`; a typo must not open the gateway or take a whole fleet out of rotation.
+`agent_tag_gateway_reloads_total{result="error"}` counts both.
+
+### Shutdown
+
+SIGINT and SIGTERM do not cut requests off. The gateway first reports `503 not ready: shutting
+down`, so a load balancer stops sending new requests; with `--drain-delay 5s` it keeps accepting
+for that long, to give the balancer time to notice (set it to a little more than the health-check
+interval). Then it stops the listeners and waits up to `--shutdown-timeout` (default 10 seconds)
+for requests in flight, long streamed answers included, and prints how many it had. What is
+still open after that is cut off, and the line says how many. A second signal ends the process at
+once.
+
+### Log rotation
+
+`--log-max-size 100MiB --log-keep 7` rotates the file itself: when the next record would pass the
+size, `gateway.jsonl` becomes `gateway.jsonl.1`, `.1` becomes `.2` and so on, the oldest of
+`--log-keep` files is deleted, and a new file (mode 0600) is started. A record is never split or
+dropped. If a rotation fails (on Windows, a log forwarder that holds the file open without allowing
+renames), the record goes to the current file, the error is printed once, and the next record
+tries again. Rotation needs `--log FILE`, not standard output.
+
+To rotate with another tool (logrotate without `copytruncate`), move the file away and send
+SIGHUP (or the flag file): the gateway opens a new file at the old path.
+
+```
+/var/log/agent-tag/gateway.jsonl {
+    daily
+    rotate 14
+    compress
+    postrotate
+        systemctl reload agent-tag-gateway
+    endscript
+}
+```
+
+### Running it
+
+[deploy/systemd/agent-tag-gateway.service](../deploy/systemd/agent-tag-gateway.service) is a
+hardened systemd unit with `ExecReload` and the shutdown settings. In Kubernetes:
+
+```yaml
+livenessProbe:  {httpGet: {path: /healthz, port: 8443, scheme: HTTPS}}
+readinessProbe: {httpGet: {path: /readyz,  port: 8443, scheme: HTTPS}}
+lifecycle:      {preStop: {exec: {command: ["sleep", "5"]}}}   # or --drain-delay 5s
+terminationGracePeriodSeconds: 60                             # more than --shutdown-timeout
+```
+
+and a scrape of the ops listener (`--ops-listen 0.0.0.0:9464` with a NetworkPolicy, since the
+listener has no authentication).
+
+### An example dashboard
+
+Prometheus queries for the panels, and the alerts that matter:
+
+```promql
+# Requests per second by verdict: the share of untagged is what stands between observe and require
+sum by (verdict) (rate(agent_tag_gateway_requests_total[5m]))
+
+# Which owners and routes the traffic comes from
+topk(10, sum by (owner, route) (rate(agent_tag_gateway_requests_total{verdict=~"verified|other-owner"}[1h])))
+
+# 95th percentile latency per route (model calls: seconds, not milliseconds)
+histogram_quantile(0.95, sum by (le, route) (rate(agent_tag_gateway_request_duration_seconds_bucket[5m])))
+
+# Failed proofs by reason, last hour (a jump of replay or signature-invalid deserves a look)
+sort_desc(sum by (reason) (increase(agent_tag_gateway_verification_failures_total[1h])))
+
+# Policy denials by rule; enforced="false" are the ones observe mode let through
+sum by (rule, reason, enforced) (increase(agent_tag_gateway_policy_denials_total[1h]))
+
+# Alerts
+agent_tag_gateway_trust_loaded == 0                                        # refusing proofs
+time() - agent_tag_gateway_trust_last_success_timestamp_seconds > 900      # trust not reloaded for 15 minutes
+increase(agent_tag_gateway_log_write_errors_total[10m]) > 0                # the attribution log has gaps
+sum(rate(agent_tag_gateway_requests_total{verdict="untagged"}[15m])) > 0   # in require mode, someone is trying without a proof
+```
+
+The same questions from the log, for a SIEM or `jq` (the log has what the metrics leave out: the
+launch, the host and the device behind each denial):
+
+```
+# who was denied, by what, in the last day (jq 1.6 or newer)
+jq -r 'select(.policy == "deny" and .time > (now - 86400 | todate)) |
+       [.owner, .agent, .purpose, .policy_rule, .policy_reason, .host] | @tsv' gateway.jsonl | sort | uniq -c | sort -rn
+```
+
+```
+// Microsoft Sentinel, with the log in a custom table AgentTagGateway_CL (string columns get the suffix _s)
+AgentTagGateway_CL
+| where policy_s == "deny" and TimeGenerated > ago(1d)
+| summarize denials = count() by owner_s, policy_rule_s, policy_reason_s, bin(TimeGenerated, 1h)
+| render timechart
+```
+
+## Policy
+
+In `require` mode a valid proof says who sent the request. A policy says what they may do with
+it: which owners, agents and purposes may use which routes. `--policy FILE` reads it (reloaded on
+SIGHUP and the other triggers above):
+
+```json
+{
+  "version": 1,
+  "deny": [
+    {"id": "partners-not-openai", "owners": ["Partner *"], "routes": ["/openai/"],
+     "reason": "partners use the Anthropic route only"}
+  ],
+  "allow": [
+    {"id": "platform", "owners": ["Platform team"], "purposes": ["ci", "review-*"],
+     "routes": ["/anthropic/", "/openai/"]},
+    {"id": "partners", "owners": ["Partner *"], "routes": ["/anthropic/"]},
+    {"id": "gemini-pro", "owner_keys": ["56475aa75463"],
+     "routes": ["/gemini/v1beta/models/gemini-2.5-pro"]}
+  ]
+}
+```
+
+- **Evaluation.** Deny rules come first, in file order: the first match denies. Then, if the policy
+  has allow rules, one of them must match, or the request is denied; without allow rules,
+  everything no deny rule matches is allowed. Requests without a valid proof are not evaluated:
+  require mode has already refused them.
+- **A rule** matches when each member it sets matches; a member it leaves out matches everything. A
+  list matches when one entry does. The members are `owners`, `owner_keys`, `agents`, `kinds`,
+  `purposes` (all from the tag the proof verified) and `routes`. A rule needs at least one of
+  them, an `id` that is unique in the file, and, for a deny rule, optionally a `reason` (shown to
+  the client; default `denied by policy`).
+- **Names.** `owners`, `agents`, `kinds` and `purposes` compare exactly, with `*` standing for any
+  run of characters (`Partner *`). Two trusted owners can use the same display name, so name a
+  key with `owner_keys` (the 32-hex fingerprint or the 12-hex short key id of the owner key,
+  `agent-tag keygen` prints both) when it matters. A tag without a purpose matches only rules that
+  set no `purposes`.
+- **Routes** are prefixes of the request path, so `/anthropic/` is a whole route and
+  `/gemini/v1beta/models/gemini-2.5-pro` is one model of it. Paths with `.` or `..` segments never
+  match (the proxy answers 400; with `--authz`, a policy denies them).
+- **Refusals.** A denied request gets 403 with the error code `agent_tag_policy_denied` and the
+  reason in the message, is not forwarded, and is logged with `decision` `rejected` (`denied` with
+  `--authz`), `verdict` `verified` (the proof was fine) and `policy` `deny` with the rule and the
+  reason. A request that matches no allow rule has no `policy_rule` and the reason `no allow rule
+  matches this owner, agent, purpose and route`.
+- **Observe mode** evaluates the policy and logs the outcome, but forwards the request: run it for a
+  week to see what the policy would refuse, with the `policy = deny` query above, before you
+  switch to `require`.
+- **Validation.** Unknown members, a wrong `version`, a rule without an id or without any matcher
+  and a repeated id are errors, at startup (the gateway does not start), under `--check`, and on a
+  reload (the previous policy stays). Policy files are limited to 1 MiB.
+
+The policy narrows what a verified agent may do; it does not make the proof stronger. It covers
+only traffic that reaches the gateway, and the owner name it matches is the display name the
+owner signed into the tag.
+
 ## Limits
 
 State these to the people who rely on the gateway.
@@ -329,6 +565,13 @@ State these to the people who rely on the gateway.
 - **The nonce cache is per instance and in memory.** A restart empties it: a request captured
   before a restart can be replayed within `--max-age`. Several instances do not share it (see
   Deploying). A full cache fails closed.
+- **A policy is not authentication.** It restricts verified owners and purposes to routes; the
+  agent still chooses which tag it launches with, so a purpose is a declaration by the owner who
+  issued the tag, not something the gateway checks about the process.
+- **The operations endpoints have no authentication.** `/healthz`, `/readyz`, `/metrics` and
+  `POST /reload` trust the network: keep them on a loopback or network-restricted listener
+  (`--ops-listen`). `/metrics` names the owners, which is why it is not served on a client-facing
+  listener by default; `/reload` answers loopback clients only.
 - **Revocation takes a reload.** A revoked tag or delegation is refused after the gateway reloaded
   its trust (`--reload`, default 1 minute) with the owner's new list. Launch certificates expire
   after 1 hour by default, and a certificate of a revoked delegation is refused as soon as the list

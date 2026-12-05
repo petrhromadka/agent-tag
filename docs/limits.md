@@ -126,7 +126,8 @@ published yet: build from source. What is planned next, and why, is in the [road
     (`--max-age`, 5 minutes by default). A full cache fails closed. A revoked tag or delegation is
     refused only after the gateway reloaded the owner's new list (`--reload`, 1 minute by
     default), and an already issued launch certificate otherwise lives up to its expiry (1 hour
-    by default, 24 at most). The log file is not reopened on rotation.
+    by default, 24 at most). The gateway rotates its log by size or reopens it on SIGHUP, but it
+    still loses what its process cannot write: watch `agent_tag_gateway_log_write_errors_total`.
 17. **Gateway deployment details matter.** Behind a TLS terminator the gateway needs
     `--public-url`, or every signature fails to verify. A gateway without TLS on a non-loopback
     address sends proofs and API keys in clear. The gateway and the sidecar are tested against

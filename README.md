@@ -140,6 +140,7 @@ the EDR sees.
 | Detection content (v8) | KQL, Sigma and Sysmon, Falcon, Elastic, osquery and Wazuh rules for untagged agents, foreign and revoked tags, and LLM egress. | [Detection](docs/detection.md), [rules](rules/README.md) |
 | Connectors (v9) | Pull telemetry from Defender, Elastic, Wazuh, Falcon or osquery logs and push verdicts back, on a schedule. | [Connectors](docs/connectors.md) |
 | Gateway (v10) | `run --proxy` signs model API requests (RFC 9421); `agent-tag gateway` verifies them, with Envoy and LiteLLM hooks. | [Gateway](docs/gateway.md) |
+| Gateway operations (v27, v28) | `/healthz`, `/readyz` and Prometheus `/metrics`, reload on SIGHUP, graceful shutdown, per-owner and per-purpose policy in `require` mode, log rotation. | [Gateway operations](docs/gateway.md#operations) |
 | CLI output (v13) | Aligned tables, colour only on a terminal, `--json` on every command that prints data, errors that end with a `fix:` line, documented exit codes. | [Output and exit codes](docs/reference/output.md) |
 | Doctor (v14) | `agent-tag doctor` checks keys, trust, registry and revocation freshness, attach hooks, the launch log and the clock, with a fix for each problem. | [Doctor](docs/doctor.md) |
 | Passport and ids (v25) | `export passport` renders a tag and a launch as an Agent Passport claim set and verifies one back; SPIFFE and Entra Agent ID links show in `verify`, `scan` and `reconcile`; `gen_ai.agent.id` in OpenTelemetry. | [Standards interop](docs/standards.md) |

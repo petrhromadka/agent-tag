@@ -1,0 +1,90 @@
+# agent-tag: the gateway as a service - verifies launch proofs on model API requests, forwards them.
+# A recipe, see docs/gateway.md ("Operations").
+#
+# STATUS: systemd-analyze verify accepts it (it only reports that /usr/local/bin/agent-tag is
+# missing on a machine without it). Not run as a service against live vendor APIs.
+#
+# The certificate and key reach the service through LoadCredential (%d is its credentials directory).
+#
+# Install (as root):
+#   install -m 0755 agent-tag /usr/local/bin/agent-tag
+#   install -d -m 0755 /etc/agent-tag
+#   install -m 0644 policy.json /etc/agent-tag/policy.json          # optional, see docs/gateway.md
+#   install -m 0600 gw.pem /etc/agent-tag/gw.pem                    # TLS certificate chain
+#   install -m 0600 gw.key /etc/agent-tag/gw.key
+#   install -d -m 0755 /etc/agent-tag/keys
+#   install -m 0644 alice.pub /etc/agent-tag/keys/alice.pub         # the owner key the gateway trusts
+#   cp agent-tag-gateway.service /etc/systemd/system/
+#   agent-tag gateway --check --pub /etc/agent-tag/keys/alice.pub --policy /etc/agent-tag/policy.json
+#   systemctl daemon-reload && systemctl enable --now agent-tag-gateway
+#
+# Operate it:
+#   systemctl reload agent-tag-gateway      # SIGHUP: trust, policy and log file, no dropped request
+#   systemctl restart agent-tag-gateway     # drains first (see --drain-delay and TimeoutStopSec)
+#   curl -s http://127.0.0.1:9464/readyz    # 200 ready / 503 not ready
+#   curl -s http://127.0.0.1:9464/metrics   # Prometheus text format
+#   journalctl -u agent-tag-gateway         # reload lines, warnings; the request log is a file
+#
+# Logs: one JSON line per request in /var/log/agent-tag/gateway.jsonl (LogsDirectory), rotated by the
+# gateway at 100 MiB, 7 files kept. Ship the file with your usual forwarder.
+
+[Unit]
+Description=agent-tag gateway: verify launch proofs on model API requests
+Documentation=https://github.com/petrhromadka/agent-tag/blob/main/docs/gateway.md
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=exec
+DynamicUser=yes
+StateDirectory=agent-tag
+StateDirectoryMode=0700
+LogsDirectory=agent-tag
+LogsDirectoryMode=0750
+Environment=AGENT_TAG_HOME=/var/lib/agent-tag
+LoadCredential=gw.pem:/etc/agent-tag/gw.pem
+LoadCredential=gw.key:/etc/agent-tag/gw.key
+# REPLACE the key file. Add --public-url https://gw.example.com behind a TLS terminator. The ops listener (probes, metrics, POST /reload)
+# stays on loopback; scrape it from a local agent or put a reverse proxy with authentication in front.
+ExecStart=/usr/local/bin/agent-tag gateway \
+    --listen :8443 \
+    --tls-cert %d/gw.pem --tls-key %d/gw.key \
+    --mode require \
+    --pub /etc/agent-tag/keys/alice.pub \
+    --policy /etc/agent-tag/policy.json \
+    --ops-listen 127.0.0.1:9464 \
+    --log /var/log/agent-tag/gateway.jsonl --log-max-size 100MiB --log-keep 7 \
+    --drain-delay 5s --shutdown-timeout 60s
+ExecReload=/bin/kill -HUP $MAINPID
+# Stop: SIGTERM, then --drain-delay plus up to --shutdown-timeout for requests in flight.
+TimeoutStopSec=90
+Restart=on-failure
+RestartSec=2s
+
+# Hardening: the gateway needs the network, its state and log directories, and nothing else.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_INET AF_INET6
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0077
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target
