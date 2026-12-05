@@ -1,0 +1,41 @@
+.TH AGENT\-TAG\-CATALOG 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-catalog \- list and search the AI agents agent\-tag knows, and how each can be attached
+.SH SYNOPSIS
+.B agent\-tag
+catalog [list|search <term>...|show <kind>] [flags]
+.SH DESCRIPTION
+.PP
+.nf
+agent\-tag catalog [list] [\-\-class <class>] [\-\-attach] [\-\-json] [\-\-catalog <file>]
+  agent\-tag catalog search <term>... [\-\-json]   agents whose name, process, package, host or path has every term
+  agent\-tag catalog show <kind> [\-\-json]        everything the catalog knows about one agent
+.fi
+.PP
+The catalog is the list of AI agents agent\-tag recognizes in process telemetry and that the
+detection rules look for (catalog/README.md). 'attach' says how the agent can be tagged without
+\&'agent\-tag run': hook, plugin or none, and whether an administrator can enforce it.
+.SH OPTIONS
+.TP
+\fB\-\-attach\fR
+list only agents that 'agent\-tag integrate' can generate a hook or plugin for
+.TP
+\fB\-\-catalog\fR \fIstring\fR
+agent catalog file (default: the built\-in catalog, catalog/agents.json)
+.TP
+\fB\-\-class\fR \fIstring\fR
+list only agents of this class: cli, desktop, editor or extension
+.TP
+\fB\-\-home\fR \fIstring\fR
+state directory (default $AGENT_TAG_HOME or the user config dir)
+.TP
+\fB\-\-json\fR
+print JSON instead of a table
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag catalog show goose
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

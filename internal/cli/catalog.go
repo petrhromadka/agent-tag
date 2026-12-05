@@ -10,7 +10,8 @@ import (
 	"github.com/petrhromadka/agent-tag/internal/integrate"
 )
 
-const catalogUsage = `Usage:
+const catalogUsage = `Usage: agent-tag catalog [list|search <term>...|show <kind>] [flags]
+
   agent-tag catalog [list] [--class <class>] [--attach] [--json] [--catalog <file>]
   agent-tag catalog search <term>... [--json]   agents whose name, process, package, host or path has every term
   agent-tag catalog show <kind> [--json]        everything the catalog knows about one agent
@@ -60,8 +61,8 @@ func describe(ag *catalog.Agent) catalogAgent {
 func (a *App) catalogCmd(args []string) int {
 	fs, _ := a.flags("catalog")
 	fs.Usage = func() {
-		fmt.Fprint(a.Stderr, catalogUsage)
-		fs.PrintDefaults()
+		fmt.Fprint(fs.Output(), catalogUsage)
+		a.endUsage(fs)
 	}
 	asJSON := fs.Bool("json", false, "print JSON instead of a table")
 	file := fs.String("catalog", "", "agent catalog file (default: the built-in catalog, catalog/agents.json)")

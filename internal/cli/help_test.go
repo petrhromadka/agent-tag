@@ -9,6 +9,8 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/petrhromadka/agent-tag/internal/integrate"
 )
 
 // newApp returns an App that records its output.
@@ -189,7 +191,7 @@ func TestBashCompletion(t *testing.T) {
 		{[]string{"agent-tag", "ini"}, "init"},
 		{[]string{"agent-tag", "issue", "--ow"}, "--owner"},
 		{[]string{"agent-tag", "init", "--at"}, "--attach"},
-		{[]string{"agent-tag", "integrate", ""}, "claude-code codex gemini-cli copilot-cli cursor opencode"},
+		{[]string{"agent-tag", "integrate", ""}, strings.Join(integrate.Agents(), " ")},
 		{[]string{"agent-tag", "integrate", "--os", ""}, "linux darwin windows"},
 		{[]string{"agent-tag", "device", ""}, "init install show"},
 		{[]string{"agent-tag", "export", ""}, "passport verify"},
