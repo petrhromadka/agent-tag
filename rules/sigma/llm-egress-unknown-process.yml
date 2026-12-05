@@ -39,17 +39,24 @@ logsource:
     category: dns_query
     product: windows
 detection:
-    # EXTEND HERE: model API hosts without a wildcard (keep in sync with catalog LLMDomains())
+    # model API hosts without a wildcard (generated from catalog/agents.json: go run ./cmd/rulegen)
     selection_host_exact:
         QueryName:
+            # GENERATED BEGIN sigma-llm-hosts-exact: model API hosts without a wildcard (go run ./cmd/rulegen; edit catalog/agents.json)
             - 'aicode.googleapis.com'
             - 'aiplatform.googleapis.com'
+            - 'ampcode.com'
             - 'api.anthropic.com'
+            - 'api.cline.bot'
             - 'api.cohere.com'
+            - 'api.continue.dev'
             - 'api.deepseek.com'
+            - 'api.devin.ai'
+            - 'api.eu.factory.ai'
+            - 'api.factory.ai'
             - 'api.fireworks.ai'
-            - 'api.githubcopilot.com'
             - 'api.groq.com'
+            - 'api.kimi.com'
             - 'api.mistral.ai'
             - 'api.openai.com'
             - 'api.perplexity.ai'
@@ -58,28 +65,49 @@ detection:
             - 'api.x.ai'
             - 'api2.cursor.sh'
             - 'api5.cursor.sh'
+            - 'app.devin.ai'
+            - 'auth.kimi.com'
+            - 'businessaicode.eu.rep.googleapis.com'
+            - 'businessaicode.googleapis.com'
+            - 'businessaicode.us.rep.googleapis.com'
             - 'chatgpt.com'
             - 'cloudcode-pa.googleapis.com'
+            - 'copilot-proxy.githubusercontent.com'
             - 'daily-cloudcode-pa.googleapis.com'
             - 'generativelanguage.googleapis.com'
+            - 'hyper.charm.land'
+            - 'opencode.ai'
             - 'openrouter.ai'
-    # EXTEND HERE: hosts of the form *<suffix> (one or more hosts under a suffix)
+            - 'q.eu-central-1.amazonaws.com'
+            - 'q.us-east-1.amazonaws.com'
+            - 'runtime.eu-central-1.kiro.dev'
+            - 'runtime.us-east-1.kiro.dev'
+            # GENERATED END sigma-llm-hosts-exact
+    # hosts of the form *<suffix> (one or more hosts under a suffix) (generated: go run ./cmd/rulegen)
     selection_host_suffix:
         QueryName|endswith:
+            # GENERATED BEGIN sigma-llm-hosts-suffix: model API hosts of the form *<suffix> (go run ./cmd/rulegen; edit catalog/agents.json)
+            - '-aiplatform.googleapis.com'
+            - '.api5.cursor.sh'
+            - '.codeium.com'
+            - '.githubcopilot.com'
             - '.openai.azure.com'
             - '.services.ai.azure.com'
-            - '-aiplatform.googleapis.com'
-    # EXTEND HERE: hosts of the form <prefix>*<suffix>
+            # GENERATED END sigma-llm-hosts-suffix
+    # hosts of the form <prefix>*<suffix> (generated: go run ./cmd/rulegen)
     selection_host_pattern:
+        # GENERATED BEGIN sigma-llm-hosts-pattern: model API hosts of the form <prefix>*<suffix> (go run ./cmd/rulegen; edit catalog/agents.json)
         - QueryName|startswith: 'bedrock-mantle.'
           QueryName|endswith: '.api.aws'
         - QueryName|startswith: 'bedrock-runtime-fips.'
           QueryName|endswith: '.amazonaws.com'
         - QueryName|startswith: 'bedrock-runtime.'
           QueryName|endswith: '.amazonaws.com'
-    # EXTEND HERE: catalog agents (process names ending in .exe), judged by the other rules
+        # GENERATED END sigma-llm-hosts-pattern
+    # catalog agents (process names ending in .exe), judged by the other rules (generated: go run ./cmd/rulegen)
     filter_catalog_agents:
         Image|endswith:
+            # GENERATED BEGIN sigma-windows-images: agent process names ending in .exe (go run ./cmd/rulegen; edit catalog/agents.json)
             - '\claude.exe'
             - '\codex.exe'
             - '\gemini.exe'
@@ -88,6 +116,18 @@ detection:
             - '\opencode.exe'
             - '\opencode2.exe'
             - '\cursor-agent.exe'
+            - '\goose.exe'
+            - '\crush.exe'
+            - '\amp.exe'
+            - '\cline.exe'
+            - '\continue-binary.exe'
+            - '\kiro-cli.exe'
+            - '\devin.exe'
+            - '\droid.exe'
+            - '\vibe-rs.exe'
+            - '\kimi.exe'
+            - '\kimi-legacy.exe'
+            # GENERATED END sigma-windows-images
     # EXTEND HERE: browsers (catalog browsers ending in .exe; Image is a full path, so match the file name)
     filter_browsers:
         Image|endswith:

@@ -1,0 +1,10 @@
+{
+  "agent-tag": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "\"C:\\Program Files\\agent-tag\\agent-tag.exe\" attach --agent antigravity --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef & echo {}"
+      }
+    ]
+  }
+}

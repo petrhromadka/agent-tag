@@ -1,6 +1,6 @@
 {
   "v": 2,
-  "_comment": "Agent catalog: the AI agent processes that 'agent-tag reconcile' and the detection rules look for. See catalog/README.md for every member. To add an agent: add an entry here, add its process names and command-line markers to the three untagged-agent rules and rules/kql/reconcile-export.kql (marked EXTEND HERE), and run 'go test ./rules'. Facts come from the sources listed per agent (read 2026-12-04) and have NOT been checked against live endpoints: confirm them on your own fleet.",
+  "_comment": "Agent catalog: the AI agent processes that 'agent-tag reconcile' and the detection rules look for, and how each can be attached. See catalog/README.md for every member. To add an agent: add an entry here, add its attach support to internal/integrate/support.go, and run 'go run ./cmd/rulegen' (it rewrites the rules from this file) and 'go test ./...'. Facts come from the sources listed per agent (read 2026-12-04 and 2026-12-05) and have NOT been checked against live endpoints: confirm them on your own fleet.",
   "agents": [
     {
       "kind": "claude-code",
@@ -12,10 +12,21 @@
         {"os": "windows", "publisher": "Anthropic, PBC", "source": "https://code.claude.com/docs/en/setup"},
         {"os": "macos", "publisher": "Anthropic PBC", "team_id": "Q6L2SF6YDW", "source": "codesign output in https://github.com/anthropics/claude-code/issues/70647 (2026-06-24)"}
       ],
+      "executables": [
+        {"os": "linux", "path": "~/.local/bin/claude (symlink to ~/.local/share/claude/versions/<ver>)", "via": "install script", "source": "https://code.claude.com/docs/en/setup"},
+        {"os": "macos", "path": "~/.local/bin/claude (symlink to ~/.local/share/claude/versions/<ver>; helper ~/.local/share/claude/ClaudeCode.app/Contents/MacOS/claude)", "via": "install script", "source": "https://code.claude.com/docs/en/setup"},
+        {"os": "macos", "path": "<brew bin>/claude (cask claude-code, binary \"claude\")", "via": "brew", "source": "https://github.com/Homebrew/homebrew-cask/blob/main/Casks/c/claude-code.rb"},
+        {"os": "windows", "path": "%USERPROFILE%\\.local\\bin\\claude.exe (old copy claude.exe.old.<ts> during update)", "via": "install script", "source": "https://code.claude.com/docs/en/troubleshoot-install"},
+        {"os": "windows", "path": "portable exe, command claude", "via": "winget", "source": "https://github.com/microsoft/winget-pkgs/blob/master/manifests/a/Anthropic/ClaudeCode/2.1.334/Anthropic.ClaudeCode.installer.yaml"},
+        {"os": "windows", "path": "%AppData%\\npm\\claude.cmd, claude.ps1 (native binary linked by postinstall)", "via": "npm", "source": "https://code.claude.com/docs/en/troubleshoot-install"}
+      ],
       "llm_domains": ["api.anthropic.com"],
+      "defender_name": "Claude Code",
       "sources": [
         "https://code.claude.com/docs/en/setup (native installer, npm and brew run the native claude binary; the node command line marker matches older npm installs)",
-        "https://code.claude.com/docs/en/network-config"
+        "https://code.claude.com/docs/en/network-config",
+        "https://code.claude.com/docs/en/troubleshoot-install (Windows %USERPROFILE%\\.local\\bin\\claude.exe; npm now links the native binary, so the node marker only matches old npm installs)",
+        "https://code.claude.com/docs/en/vs-code (claudeCode.claudeProcessWrapper)"
       ]
     },
     {
@@ -27,10 +38,20 @@
       "signers": [
         {"os": "macos", "publisher": "OpenAI OpCo, LLC", "team_id": "2DC432GLL2", "source": "https://github.com/openai/codex/issues/23366 (2026-05-18)"}
       ],
+      "executables": [
+        {"os": "linux", "path": "~/.local/bin/codex (symlink to ~/.codex/packages/standalone/current/bin/codex; also ~/.local/bin/codex-code-mode-host)", "via": "install script", "source": "https://github.com/openai/codex/blob/rust-v0.174.0/scripts/install/install.sh"},
+        {"os": "macos", "path": "~/.local/bin/codex (same layout as linux)", "via": "install script", "source": "https://github.com/openai/codex/blob/rust-v0.174.0/scripts/install/install.sh"},
+        {"os": "macos", "path": "<brew bin>/codex (cask codex, binary bin/codex)", "via": "brew", "source": "https://github.com/Homebrew/homebrew-cask/blob/main/Casks/c/codex.rb"},
+        {"os": "windows", "path": "%LOCALAPPDATA%\\Programs\\OpenAI\\Codex\\bin\\codex.exe (payload %USERPROFILE%\\.codex\\packages\\standalone\\releases\\<ver>-<target>\\bin\\codex.exe)", "via": "install script", "source": "https://github.com/openai/codex/blob/rust-v0.174.0/scripts/install/install.ps1"},
+        {"os": "windows", "path": "%AppData%\\npm\\codex.cmd, codex.ps1 -> @openai/codex-win32-x64/vendor/<triple>/bin/codex.exe", "via": "npm", "source": "https://github.com/openai/codex/blob/rust-v0.174.0/codex-cli/bin/codex.js"}
+      ],
       "llm_domains": ["api.openai.com", "chatgpt.com"],
+      "defender_name": "Codex CLI",
       "sources": [
         "https://github.com/openai/codex (npm @openai/codex is a node launcher, codex-cli/bin/codex.js, that starts the native codex binary: two processes)",
-        "codex-rs model provider defaults: https://chatgpt.com/backend-api/codex with a ChatGPT login, https://api.openai.com/v1 with an API key"
+        "codex-rs model provider defaults: https://chatgpt.com/backend-api/codex with a ChatGPT login, https://api.openai.com/v1 with an API key",
+        "https://github.com/openai/codex/blob/rust-v0.174.0/codex-cli/bin/codex.js (npm launcher execs the native codex on Linux and macOS: one process; on Windows two)",
+        "https://github.com/openai/codex/blob/rust-v0.174.0/scripts/install/install.sh and install.ps1 (install paths; the standalone install adds helper processes codex-code-mode-host and, on Windows, codex-command-runner.exe, which are not listed)"
       ]
     },
     {
@@ -40,10 +61,19 @@
       "cmdline_markers": ["@google/gemini-cli"],
       "shims": ["gemini.cmd", "gemini.ps1"],
       "signers": [],
+      "executables": [
+        {"os": "linux", "path": "{npm prefix}/bin/gemini -> lib/node_modules/@google/gemini-cli/bundle/gemini.js (node process)", "via": "npm", "source": "https://github.com/google-gemini/gemini-cli/blob/main/package.json"},
+        {"os": "macos", "path": "<brew prefix>/bin/gemini -> libexec/bin/gemini (node; formula deprecated 2026-06-18, disabled 2026-12-18)", "via": "brew", "source": "https://github.com/Homebrew/homebrew-core/blob/main/Formula/g/gemini-cli.rb"},
+        {"os": "windows", "path": "%AppData%\\npm\\gemini.cmd, gemini.ps1 (node bundle/gemini.js)", "via": "npm", "source": "https://geminicli.com/docs/get-started/installation/"},
+        {"os": "macos", "path": "gemini (Node SEA, node image renamed; GitHub asset gemini-darwin-<arch>-unsigned.zip)", "via": "github release", "source": "https://github.com/google-gemini/gemini-cli/releases/tag/v0.72.0"}
+      ],
       "llm_domains": ["cloudcode-pa.googleapis.com", "generativelanguage.googleapis.com"],
+      "defender_name": "Gemini CLI",
       "sources": [
-        "https://geminicli.com/docs/get-started/installation/ (npm @google/gemini-cli runs node bundle/gemini.js; there is no native binary to sign)",
-        "google-gemini/gemini-cli packages/core/src/code_assist/server.ts (CODE_ASSIST_ENDPOINT)"
+        "https://geminicli.com/docs/get-started/installation/ (npm @google/gemini-cli runs node bundle/gemini.js; the npm package runs node)",
+        "https://github.com/google-gemini/gemini-cli/blob/main/packages/core/src/code_assist/server.ts (CODE_ASSIST_ENDPOINT)",
+        "https://developers.googleblog.com/an-important-update-transitioning-gemini-cli-to-antigravity-cli/ (Gemini CLI is Code Assist Standard/Enterprise only since 2026-06-18)",
+        "https://github.com/google-gemini/gemini-cli/releases/tag/v0.72.0 (an unsigned standalone Node SEA binary named gemini also exists: process name gemini)"
       ]
     },
     {
@@ -53,10 +83,19 @@
       "cmdline_markers": ["@github/copilot"],
       "shims": ["copilot.cmd", "copilot.ps1"],
       "signers": [],
-      "llm_domains": ["api.githubcopilot.com"],
+      "executables": [
+        {"os": "linux", "path": "~/.local/bin/copilot (non-root) or /usr/local/bin/copilot (root); PREFIX/bin", "via": "install script", "source": "https://github.com/github/copilot-cli/blob/main/install.sh"},
+        {"os": "macos", "path": "~/.local/bin/copilot or <brew bin>/copilot (cask copilot-cli, binary copilot)", "via": "install script / brew", "source": "https://github.com/Homebrew/homebrew-cask/blob/main/Casks/c/copilot-cli.rb"},
+        {"os": "windows", "path": "copilot.exe, portable zip, command copilot (winget launcher symlink)", "via": "winget", "source": "https://github.com/microsoft/winget-pkgs/blob/master/manifests/g/GitHub/Copilot/v1.0.104/GitHub.Copilot.installer.yaml"},
+        {"os": "windows", "path": "copilot-x64.msi / copilot-arm64.msi (install dir not documented)", "via": "msi", "source": "https://github.com/github/copilot-cli/releases/tag/v1.0.121"},
+        {"os": "linux", "path": "{npm prefix}/bin/copilot -> npm-loader.js -> @github/copilot-linux-x64/copilot; Windows %AppData%\\npm\\copilot.cmd, copilot.ps1", "via": "npm", "source": "https://registry.npmjs.org/@github/copilot/latest"}
+      ],
+      "llm_domains": ["*.githubcopilot.com", "copilot-proxy.githubusercontent.com"],
+      "defender_name": "GitHub Copilot CLI",
       "sources": [
         "https://github.com/github/copilot-cli (install script, brew, winget, npm @github/copilot with a node loader)",
-        "api.githubcopilot.com and plan-specific *.githubcopilot.com hosts: third-party write-ups only"
+        "https://docs.github.com/en/copilot/reference/copilot-allowlist-reference (GitHub's own allowlist: *.githubcopilot.com, per-plan variants, copilot-proxy.githubusercontent.com)",
+        "https://registry.npmjs.org/@github/copilot/latest (npm loader in front of the native copilot)"
       ]
     },
     {
@@ -68,10 +107,19 @@
       "signers": [
         {"os": "windows", "publisher": "Google LLC", "source": "Authenticode of agy.exe 1.0.8, https://www.originhq.com/research/a-morning-reversing-antigravity (2026-06-18)"}
       ],
-      "llm_domains": ["daily-cloudcode-pa.googleapis.com", "cloudcode-pa.googleapis.com", "aicode.googleapis.com", "generativelanguage.googleapis.com"],
+      "executables": [
+        {"os": "linux", "path": "~/.local/bin/agy (install --dir to change)", "via": "install script", "source": "https://antigravity.google/cli/install.sh"},
+        {"os": "macos", "path": "~/.local/bin/agy", "via": "install script", "source": "https://antigravity.google/docs/getting-started"},
+        {"os": "macos", "path": "<brew bin>/agy wrapper script -> <Caskroom>/antigravity-cli/<ver>/antigravity (process name antigravity)", "via": "brew", "source": "https://github.com/Homebrew/homebrew-cask/blob/main/Casks/a/antigravity-cli.rb"},
+        {"os": "windows", "path": "%LOCALAPPDATA%\\agy\\bin\\agy.exe", "via": "install script", "source": "https://antigravity.google/cli/install.ps1"}
+      ],
+      "llm_domains": ["daily-cloudcode-pa.googleapis.com", "cloudcode-pa.googleapis.com", "aicode.googleapis.com", "generativelanguage.googleapis.com", "businessaicode.googleapis.com", "businessaicode.us.rep.googleapis.com", "businessaicode.eu.rep.googleapis.com"],
+      "defender_name": "Antigravity CLI",
       "sources": [
         "https://antigravity.google/docs/cli/troubleshooting (agy in ~/.local/bin, %LOCALAPPDATA%\\agy\\bin); the Antigravity IDE is an editor, like Cursor, and is not listed",
-        "Google staff on https://discuss.ai.google.dev (2026-10-31): daily-cloudcode-pa and aicode are the defaults for personal accounts"
+        "Google staff on https://discuss.ai.google.dev (2026-10-31): daily-cloudcode-pa and aicode are the defaults for personal accounts",
+        "https://antigravity.google/docs/enterprise (allowlist for the App, the CLI and the IDEs: businessaicode.googleapis.com and regional variants, cloudcode-pa.googleapis.com)",
+        "https://github.com/Homebrew/homebrew-cask/blob/main/Casks/a/antigravity-cli.rb (a Homebrew install runs a binary named antigravity, which is also the editor's name: not listed, see the editors)"
       ]
     },
     {
@@ -81,10 +129,18 @@
       "cmdline_markers": ["opencode-ai", "@opencode/cli"],
       "shims": ["opencode.cmd", "opencode.ps1", "opencode2.cmd", "opencode2.ps1"],
       "signers": [],
-      "llm_domains": [],
+      "executables": [
+        {"os": "linux", "path": "~/.opencode/bin/opencode (+ opencode2 sh shim that execs opencode)", "via": "install script", "source": "https://opencode.ai/v2/install"},
+        {"os": "macos", "path": "~/.opencode/bin/opencode (+ opencode2 shim)", "via": "install script", "source": "https://github.com/anomalyco/opencode/blob/dev/README.md"},
+        {"os": "linux", "path": "{npm prefix}/bin/opencode and opencode2, both -> bin/opencode.exe native (@opencode/cli); v1 package opencode-ai -> opencode", "via": "npm", "source": "https://registry.npmjs.org/@opencode/cli/latest"},
+        {"os": "windows", "path": "%AppData%\\npm\\opencode.cmd, opencode2.cmd (npm); install script on Windows writes opencode.exe + opencode2.cmd shim in %USERPROFILE%\\.opencode\\bin when run from Git Bash", "via": "npm / script", "source": "https://opencode.ai/v2/install"}
+      ],
+      "llm_domains": ["opencode.ai"],
+      "defender_name": "OpenCode",
       "sources": [
         "https://opencode.ai/docs (v2: @opencode/cli with opencode and opencode2 binaries; v1: npm opencode-ai)",
-        "OpenCode calls whichever model provider is configured, so it has no domains of its own here"
+        "https://opencode.ai/docs/zen (hosted models are served from https://opencode.ai/inference/...)",
+        "https://registry.npmjs.org/@opencode/cli/latest (2.4.5) and https://registry.npmjs.org/opencode-ai/latest (1.19.6)"
       ]
     },
     {
@@ -92,12 +148,316 @@
       "name": "Cursor CLI agent",
       "process_names": ["cursor-agent", "cursor-agent.exe"],
       "cmdline_markers": ["cursor-agent"],
-      "shims": [],
+      "shims": ["cursor-agent.cmd", "cursor-agent.ps1"],
       "signers": [],
-      "llm_domains": ["api2.cursor.sh", "api5.cursor.sh"],
+      "executables": [
+        {"os": "linux", "path": "~/.local/bin/agent and ~/.local/bin/cursor-agent (symlinks to ~/.local/share/cursor-agent/versions/<ver>/cursor-agent)", "via": "install script", "source": "https://cursor.com/install"},
+        {"os": "macos", "path": "~/.local/bin/agent and cursor-agent (same layout)", "via": "install script", "source": "https://cursor.com/install"},
+        {"os": "windows", "path": "%LOCALAPPDATA%\\cursor-agent\\cursor-agent.exe/.cmd/.ps1 and agent.exe/.cmd/.ps1 (versions in %LOCALAPPDATA%\\cursor-agent\\versions\\<ver>)", "via": "install script (powershell)", "source": "https://cursor.com/install?win32=true"},
+        {"os": "linux", "path": "~/.local/bin/grok, agent, agent-host, cursor-agent -> ~/.grok/bin/agent-host (same binary after the Grok unified install)", "via": "grok install script", "source": "https://x.ai/cli/unified/install.sh"},
+        {"os": "windows", "path": "%USERPROFILE%\\.grok\\bin\\agent-host.exe, grok.exe, agent.exe (signed X Corp.)", "via": "grok install script", "source": "https://x.ai/cli/unified/install.ps1"}
+      ],
+      "llm_domains": ["api2.cursor.sh", "api5.cursor.sh", "*.api5.cursor.sh"],
+      "defender_name": "Cursor",
       "sources": [
         "https://cursor.com/docs/cli/installation (install script; the main command is now 'agent', too generic a name to list; cursor-agent is still shipped and runs a bundled node from .../cursor-agent/versions/)",
-        "https://cursor.com/docs/enterprise/network-configuration (Cursor proxies model traffic through api2 and api5.cursor.sh)"
+        "https://cursor.com/docs/enterprise/network-configuration (Cursor proxies model traffic through api2 and api5.cursor.sh)",
+        "https://cursor.com/docs/enterprise/network-configuration (agent.api5.cursor.sh and regional variants)",
+        "https://cursor.com/install?win32=true (Windows: cursor-agent.exe/.cmd/.ps1 in %LOCALAPPDATA%\\cursor-agent)",
+        "https://cursor.com/docs/cli/overview.md (the CLI docs now describe a rebranded Grok Build TUI: not covered)"
+      ]
+    },
+    {
+      "kind": "aider",
+      "name": "Aider",
+      "process_names": [],
+      "cmdline_markers": ["-m aider", "aider-chat/bin/"],
+      "shims": [],
+      "signers": [],
+      "executables": [
+        {"os": "linux", "path": "~/.local/bin/aider", "via": "uv tool install / install.sh / aider-install (symlink to ~/.local/share/uv/tools/aider-chat/bin/aider; measured with UV_TOOL_BIN_DIR)", "source": "https://github.com/astral-sh/uv/blob/main/docs/reference/storage.md"},
+        {"os": "macos", "path": "~/.local/bin/aider", "via": "uv tool install / install.sh / aider-install", "source": "https://github.com/astral-sh/uv/blob/main/docs/reference/storage.md"}
+      ],
+      "llm_domains": [],
+      "sources": [
+        "https://aider.chat/docs/install.html (install methods: install.sh, aider-install, uv, pipx, pip; read 2026-12-05)",
+        "MEASURED local ps on uv-installed aider-chat (2026-12-05): comm=aider, exe=python3.12, args '<venv>/bin/python <bin>/aider ...'",
+        "https://github.com/Aider-AI/aider/blob/main/pyproject.toml (console script aider = aider.main:main; main 2026-05-22)",
+        "https://aider.chat/docs/config/options.html (no hook; --notifications-command, --load; read 2026-12-05)",
+        "https://github.com/Aider-AI/aider/blob/main/aider/analytics.py (no model host of its own; posthog us.i.posthog.com opt-in only)",
+        "https://github.com/Aider-AI/aider (a code search for opentelemetry finds nothing) (2026-12-05)"
+      ]
+    },
+    {
+      "kind": "goose",
+      "name": "Goose",
+      "process_names": ["goose", "goose.exe"],
+      "cmdline_markers": [],
+      "shims": [],
+      "signers": [],
+      "executables": [
+        {"os": "linux", "path": "~/.local/bin/goose", "via": "install script (download_cli.sh, GOOSE_BIN_DIR default)", "source": "https://github.com/aaif-goose/goose/blob/main/download_cli.sh"},
+        {"os": "macos", "path": "~/.local/bin/goose", "via": "install script (download_cli.sh)", "source": "https://github.com/aaif-goose/goose/blob/main/download_cli.sh"},
+        {"os": "windows", "path": "%USERPROFILE%/goose/goose.exe", "via": "install script under Git Bash/MSYS (DEFAULT_BIN_DIR=$USERPROFILE/goose); docs PATH advice says %USERPROFILE%/.local/bin", "source": "https://github.com/aaif-goose/goose/blob/main/download_cli.sh"},
+        {"os": "windows", "path": "%LOCALAPPDATA%/Programs/Goose/", "via": "Desktop setup.exe /S unattended install dir", "source": "https://goose-docs.ai/docs/getting-started/installation"}
+      ],
+      "llm_domains": [],
+      "sources": [
+        "https://github.com/aaif-goose/goose/blob/main/crates/goose-cli/Cargo.toml ([[bin]] name = goose; main read 2026-12-05, releases v1.62.0 2026-12-04)",
+        "https://github.com/aaif-goose/goose/blob/main/ui/desktop/src/gooseServe.ts (Desktop spawns goose/goose.exe with 'serve --platform desktop')",
+        "https://goose-docs.ai/docs/guides/context-engineering/hooks (events, stdin payload, sh -c, 30s default timeout, fail-open; read 2026-12-05)",
+        "https://goose-docs.ai/docs/guides/context-engineering/plugins (plugin locations, disabledPlugins)",
+        "https://github.com/aaif-goose/goose/blob/main/crates/goose/src/hooks/mod.rs (Command::new(\"sh\").arg(\"-c\"), no windows branch)",
+        "https://github.com/aaif-goose/goose/blob/main/crates/goose/src/plugins/discovery.rs (only Project and User scopes; Local>Project>User for disable)",
+        "https://goose-docs.ai/docs/guides/environment-variables (OTEL_RESOURCE_ATTRIBUTES supported)"
+      ]
+    },
+    {
+      "kind": "crush",
+      "name": "Crush",
+      "process_names": ["crush", "crush.exe"],
+      "cmdline_markers": ["@charmland/crush", "run-crush.js"],
+      "shims": [],
+      "signers": [],
+      "executables": [
+        {"os": "linux", "path": "<npm-prefix>/lib/node_modules/@charmland/crush/bin/crush", "via": "npm (node launcher run-crush.js spawns this native binary)", "source": "https://registry.npmjs.org/@charmland/crush/-/crush-0.105.0.tgz (lib.js binDir)"},
+        {"os": "macos", "path": "<npm-prefix>/lib/node_modules/@charmland/crush/bin/crush", "via": "npm", "source": "https://registry.npmjs.org/@charmland/crush/-/crush-0.105.0.tgz (lib.js binDir)"},
+        {"os": "windows", "path": "<npm-prefix>/node_modules/@charmland/crush/bin/crush.exe", "via": "npm", "source": "https://registry.npmjs.org/@charmland/crush/-/crush-0.105.0.tgz (lib.js appends .exe on win32)"}
+      ],
+      "llm_domains": ["hyper.charm.land"],
+      "sources": [
+        "https://github.com/charmbracelet/crush/blob/main/docs/01-installation.md (npm, brew, winget, scoop, apt, yum; read 2026-12-05, v0.105.0 released 2026-12-03)",
+        "https://github.com/charmbracelet/crush/blob/main/internal/agent/hyper/provider.go (defaultBaseURL = https://hyper.charm.land)",
+        "https://github.com/charmbracelet/crush/blob/main/docs/integrations/hooks/02-execution.md (13 events, embedded shell, fail-open timeout)",
+        "https://github.com/charmbracelet/crush/blob/main/docs/integrations/hooks/03-input-output.md (stdin JSON, exit codes)",
+        "https://github.com/charmbracelet/crush/blob/main/docs/configuration/01-index.md (config paths, /etc/crush/crush.json lowest priority, crush --clean, project config trusted)",
+        "https://github.com/charmbracelet/crush/blob/main/internal/config/config_unix.go and config_windows.go (systemConfigPath)",
+        "https://github.com/charmbracelet/crush/blob/main/internal/app/hooks.go (SessionStart fired in CreateSession, source startup/resume)",
+        "https://github.com/charmbracelet/crush (a code search for OTEL_ finds nothing) (2026-12-05)"
+      ]
+    },
+    {
+      "kind": "amp",
+      "name": "Amp",
+      "process_names": ["amp", "amp.exe"],
+      "cmdline_markers": [".amp/bin/amp", "@ampcode/cli", "cli-wrapper.cjs"],
+      "shims": [],
+      "signers": [],
+      "executables": [
+        {"os": "linux", "path": "~/.amp/bin/amp", "via": "install script (AMP_HOME default ~/.amp), symlinked from ~/.local/bin/amp", "source": "https://ampcode.com/install.sh"},
+        {"os": "macos", "path": "~/.amp/bin/amp", "via": "install script, symlinked from ~/.local/bin/amp", "source": "https://ampcode.com/install.sh"},
+        {"os": "windows", "path": "%USERPROFILE%/.amp/bin/amp.exe", "via": "install.ps1 (AMP_HOME default $HOME/.amp)", "source": "https://ampcode.com/install.ps1"},
+        {"os": "linux", "path": "<npm-prefix>/lib/node_modules/@ampcode/cli/bin/amp", "via": "npm (bin/amp.exe is a symlink to bin/amp)", "source": "https://registry.npmjs.org/@ampcode/cli (install.cjs, version 0.0.1796486443-g983160)"}
+      ],
+      "llm_domains": ["ampcode.com"],
+      "sources": [
+        "https://ampcode.com/install.sh (AMP_HOME, BIN_DIR, AMP_URL default https://ampcode.com, static.ampcode.com; read 2026-12-05)",
+        "https://ampcode.com/install.ps1 (Join-Path $HOME .amp, amp.exe)",
+        "https://registry.npmjs.org/@ampcode/cli (0.0.1796486443-g983160 modified 2026-12-05 (bin amp.exe, native optional deps, install.cjs, cli-wrapper.cjs)",
+        "https://ampcode.com/docs/cli (bundled Bun runtime, auto update; read 2026-12-05)",
+        "https://ampcode.com/docs/cli/settings (settings paths; managed-settings.json paths; amp.url/amp.proxy ignored in workspace settings)",
+        "https://ampcode.com/docs/customize/plugins (plugin locations, precedence project>system>personal>workspace, session.start event)"
+      ]
+    },
+    {
+      "kind": "cline",
+      "name": "Cline",
+      "process_names": ["cline", ".cline", "cline.exe"],
+      "cmdline_markers": ["--cline-hub-daemon", "@cline/cli-", "node_modules/cline/bin/cline"],
+      "shims": ["cline.cmd", "cline.ps1"],
+      "signers": [],
+      "executables": [
+        {"os": "linux", "path": "<npm prefix -g>/lib/node_modules/cline/node_modules/@cline/cli-linux-<arch>/bin/cline (hard link cline/bin/.cline); symlink <npm prefix -g>/bin/cline -> node resolver bin/cline", "via": "npm i -g cline (prefix paths are npm convention, package layout from DISTRIBUTION.md)", "source": "https://github.com/cline/cline/blob/main/apps/cli/DISTRIBUTION.md"},
+        {"os": "macos", "path": "<npm prefix -g>/lib/node_modules/cline/node_modules/@cline/cli-darwin-<arch>/bin/cline", "via": "npm i -g cline", "source": "https://github.com/cline/cline/blob/main/apps/cli/DISTRIBUTION.md"},
+        {"os": "windows", "path": "%APPDATA%\\npm\\node_modules\\cline\\node_modules\\@cline\\cli-windows-<arch>\\bin\\cline.exe; shims %APPDATA%\\npm\\cline.cmd", "via": "npm i -g cline (.cmd shim per DISTRIBUTION.md)", "source": "https://github.com/cline/cline/blob/main/apps/cli/DISTRIBUTION.md"}
+      ],
+      "llm_domains": ["api.cline.bot"],
+      "sources": [
+        "https://github.com/cline/cline/blob/main/apps/cli/DISTRIBUTION.md (node resolver spawns compiled bun binary, .cline hardlink; main fa6a345, 2026-12-01)",
+        "https://github.com/cline/cline/blob/main/sdk/packages/shared/src/runtime/cline-environment.ts (apiBaseUrl https://api.cline.bot)",
+        "https://github.com/cline/cline/blob/main/sdk/packages/core/src/hooks/hook-file-config.ts (hook files/events)",
+        "https://github.com/cline/cline/releases/tag/v4.1.28 (latest, 2026-11-26)"
+      ]
+    },
+    {
+      "kind": "continue",
+      "name": "Continue",
+      "process_names": ["continue-binary", "continue-binary.exe"],
+      "cmdline_markers": ["@continuedev/cli/dist/cn.js"],
+      "shims": ["cn.cmd", "cn.ps1"],
+      "signers": [],
+      "executables": [
+        {"os": "linux", "path": "<npm prefix -g>/lib/node_modules/@continuedev/cli/dist/cn.js (symlink <prefix>/bin/cn); runs under node", "via": "npm i -g @continuedev/cli / install.sh (npm convention for prefix)", "source": "https://github.com/continuedev/continue/blob/main/extensions/cli/scripts/install.sh"},
+        {"os": "macos", "path": "<npm prefix -g>/lib/node_modules/@continuedev/cli/dist/cn.js (symlink <prefix>/bin/cn)", "via": "npm i -g @continuedev/cli / install.sh", "source": "https://github.com/continuedev/continue/blob/main/extensions/cli/scripts/install.sh"},
+        {"os": "windows", "path": "%APPDATA%\\npm\\cn.cmd -> node_modules\\@continuedev\\cli\\dist\\cn.js", "via": "install.ps1 (npm install -g)", "source": "https://github.com/continuedev/continue/blob/main/extensions/cli/scripts/install.ps1"}
+      ],
+      "llm_domains": ["api.continue.dev"],
+      "sources": [
+        "https://registry.npmjs.org/@continuedev/cli (latest 1.5.47, 2026-06-18; dist/cn.js has node shebang, no native binary)",
+        "https://github.com/continuedev/continue/blob/main/extensions/cli/AGENTS.md (hooks system documented)",
+        "https://github.com/continuedev/continue/blob/main/extensions/vscode/src/extension/VsCodeExtension.ts (core in-process in the extension host)",
+        "https://github.com/continuedev/continue/blob/main/extensions/intellij/src/main/kotlin/com/github/continuedev/continueintellijextension/utils/Paths.kt (JetBrains sidecar continue-binary)"
+      ]
+    },
+    {
+      "kind": "roo-code",
+      "name": "Roo Code",
+      "class": "extension",
+      "process_names": [],
+      "cmdline_markers": [".roo/cli/bin/roo"],
+      "shims": [],
+      "signers": [],
+      "executables": [
+        {"os": "linux", "path": "~/.roo/cli/bin/roo (node script; symlink ~/.local/bin/roo)", "via": "install script (roo CLI, Node >=20)", "source": "https://github.com/RooCodeInc/Roo-Code/blob/main/apps/cli/install.sh"},
+        {"os": "macos", "path": "~/.roo/cli/bin/roo (node script; symlink ~/.local/bin/roo)", "via": "install script (Apple Silicon only per README)", "source": "https://github.com/RooCodeInc/Roo-Code/blob/main/apps/cli/README.md"},
+        {"os": "linux", "path": "~/.vscode/extensions/rooveterinaryinc.roo-cline-<ver> and zoocodeorganization.zoo-code-<ver>", "via": "extension (VS Code convention)", "source": "https://github.com/Zoo-Code-Org/Zoo-Code/blob/main/src/package.json"}
+      ],
+      "llm_domains": [],
+      "sources": [
+        "https://github.com/RooCodeInc/Roo-Code (archived 2026-05-15, last release v3.54.0)",
+        "https://github.com/Zoo-Code-Org/Zoo-Code/releases (v3.100.0, 2026-12-05; publisher ZooCodeOrganization)",
+        "https://github.com/RooCodeInc/Roo-Code/blob/main/apps/cli/scripts/build.sh (bin/roo is a node script importing lib/index.js, same process)",
+        "https://github.com/RooCodeInc/Roo-Code/blob/main/apps/cli/README.md (CLI default provider openrouter - user-selected, not an own service)"
+      ]
+    },
+    {
+      "kind": "kiro",
+      "name": "Kiro CLI",
+      "process_names": ["kiro-cli", "kiro-cli.exe", "kiro-cli-chat", "kiro-cli-term"],
+      "cmdline_markers": [],
+      "shims": [],
+      "signers": [],
+      "executables": [
+        {"os": "linux", "path": "~/.local/bin/kiro-cli", "via": "install script", "source": "https://kiro.dev/docs/getting-started/installation.md (kiro-cli uninstall removes ~/.local/bin/kiro-cli)"},
+        {"os": "linux", "path": "/usr/local/bin/kiro-cli", "via": "zip install.sh --global", "source": "https://kiro.dev/docs/getting-started/installation.md"},
+        {"os": "macos", "path": "~/.local/bin/kiro-cli", "via": "install script", "source": "https://kiro.dev/docs/getting-started/installation.md"},
+        {"os": "windows", "path": "C:\\Program Files\\Kiro-Cli\\kiro-cli.exe", "via": "msi (irm https://cli.kiro.dev/install.ps1 | iex)", "source": "https://cli.kiro.dev/install.ps1 (installed to C:\\Program Files\\Kiro-Cli\\; .exe name inferred from BinaryName kiro-cli)"}
+      ],
+      "llm_domains": ["runtime.us-east-1.kiro.dev", "runtime.eu-central-1.kiro.dev", "q.us-east-1.amazonaws.com", "q.eu-central-1.amazonaws.com"],
+      "sources": [
+        "https://kiro.dev/docs/cli.md (CLI 3.x is a single kiro-cli binary; live 2026-12-05, manifest version 3.8.2)",
+        "https://prod.download.cli.kiro.dev/stable/latest/manifest.json (v3.8.2 artifacts, 2026-12-05)",
+        "https://kiro.dev/docs/privacy-and-security/firewalls.md (CLI hosts, 2026-12-05)",
+        "https://kiro.dev/docs/hooks.md and https://kiro.dev/docs/cli/v3/hooks-migration.md (V3 hooks, ~/.kiro/hooks, 2026-12-05)",
+        "https://kiro.dev/docs/hooks/types.md (agentSpawn stdin with session_id)",
+        "https://github.com/aws/amazon-q-developer-cli crates/chat-cli/src/cli/chat/cli/hooks.rs (V2 source: bash -c / cmd /C, pushed 2026-08-24)",
+        "https://github.com/kirodotdev/Kiro/issues/12568 (IDE 1.5.11: SessionStart hooks in ~/.kiro/hooks never run on Windows; IDE is a separate product, process Kiro.exe, installer signed Amazon.com, Inc. OU=AWS Kiro per issue 11173)"
+      ]
+    },
+    {
+      "kind": "qwen-code",
+      "name": "Qwen Code",
+      "process_names": [],
+      "cmdline_markers": ["@qwen-code/qwen-code", "qwen-code/lib/cli.js", ".local/lib/qwen-code/", "qwen-code/node/"],
+      "shims": ["qwen.cmd", "qwen.ps1"],
+      "signers": [],
+      "executables": [
+        {"os": "linux", "path": "~/.local/bin/qwen (shim), runtime ~/.local/lib/qwen-code", "via": "standalone install script", "source": "https://github.com/QwenLM/qwen-code/blob/main/scripts/installation/INSTALLATION_GUIDE.md"},
+        {"os": "macos", "path": "~/.local/bin/qwen (shim), runtime ~/.local/lib/qwen-code", "via": "standalone install script", "source": "https://github.com/QwenLM/qwen-code/blob/main/scripts/installation/INSTALLATION_GUIDE.md"},
+        {"os": "windows", "path": "%LOCALAPPDATA%\\qwen-code\\bin\\qwen.cmd, runtime %LOCALAPPDATA%\\qwen-code\\qwen-code", "via": "standalone install .bat/.ps1", "source": "https://github.com/QwenLM/qwen-code/blob/main/scripts/installation/INSTALLATION_GUIDE.md"},
+        {"os": "linux", "path": "$(npm prefix -g)/bin/qwen", "via": "npm install -g @qwen-code/qwen-code (bin qwen -> scripts/cli-entry.js)", "source": "https://github.com/QwenLM/qwen-code/blob/main/package.json"}
+      ],
+      "llm_domains": [],
+      "sources": [
+        "https://github.com/QwenLM/qwen-code/releases (v0.29.4, 2026-12-04)",
+        "https://github.com/QwenLM/qwen-code/blob/main/package.json (name @qwen-code/qwen-code 0.29.4, bin qwen -> scripts/cli-entry.js, node >=22)",
+        "https://github.com/QwenLM/qwen-code/blob/main/scripts/installation/INSTALLATION_GUIDE.md ( standalone archives include a private Node.js runtime (node process running lib/cli.js, no own native binary)",
+        "https://github.com/QwenLM/qwen-code/blob/main/docs/users/configuration/auth.md (no single default host; Qwen OAuth free tier discontinued 2026-04-15 per docs/developers/daemon/13-sdk-daemon-client.md)",
+        "https://github.com/QwenLM/qwen-code/blob/main/docs/users/features/hooks.md (hook schema, exit codes, disableAllHooks, safe-mode)",
+        "https://github.com/QwenLM/qwen-code/blob/main/docs/users/configuration/settings.md (system settings paths)",
+        "https://github.com/QwenLM/qwen-code/blob/main/docs/developers/development/telemetry.md (OTEL_RESOURCE_ATTRIBUTES)"
+      ]
+    },
+    {
+      "kind": "windsurf",
+      "name": "Windsurf (Devin Desktop and Devin CLI)",
+      "class": "desktop",
+      "process_names": ["devin", "devin.exe"],
+      "cmdline_markers": ["extensions/windsurf/devin/bin/devin", ".local/bin/devin"],
+      "shims": [],
+      "signers": [],
+      "executables": [
+        {"os": "linux", "path": "~/.local/bin/devin", "via": "install script (curl https://cli.devin.ai/install.sh)", "source": "https://docs.devin.ai/desktop/devin-desktop-faq.md"},
+        {"os": "linux", "path": "<install>/resources/app/extensions/windsurf/devin/bin/devin and .../extensions/windsurf/bin/language_server_linux_x64; shell cmd ~/.codeium/windsurf/bin/devin-desktop", "via": "tarball or apt/yum package devin-desktop", "source": "https://github.com/NixOS/nixpkgs/blob/master/pkgs/by-name/de/devin-desktop/package.nix"},
+        {"os": "macos", "path": "/Applications/Devin.app; CLI ~/.local/bin/devin", "via": "dmg/zip download; install script or brew --cask devin-cli", "source": "https://docs.devin.ai/desktop/troubleshooting/windsurf-common-issues.md"},
+        {"os": "windows", "path": "Devin.exe (installer path NOT FOUND); CLI %LOCALAPPDATA%\\devin\\bin\\devin.exe", "via": "installer / irm https://static.devin.ai/cli/setup.ps1 | iex", "source": "https://docs.devin.ai/desktop/devin-desktop-faq.md"}
+      ],
+      "llm_domains": ["api.devin.ai", "app.devin.ai", "*.codeium.com"],
+      "sources": [
+        "https://docs.devin.ai/desktop/devin-desktop-faq.md (Windsurf renamed Devin Desktop 2026-06-02; image names, paths, backend hostnames: .windsurf.com, .codeium.com, api.devin.ai, app.devin.ai)",
+        "https://docs.devin.ai/cli/extensibility/hooks/overview.md (hook schema, locations, exit codes; read 2026-12-05)",
+        "https://docs.devin.ai/cli/extensibility/hooks/lifecycle-hooks.md (SessionStart blocks session)",
+        "https://docs.devin.ai/cli/enterprise/system-config.md (system.json paths, no hooks)",
+        "https://docs.devin.ai/desktop/changelog.md (Desktop v3.16.16, 2026-12-03); https://docs.devin.ai/cli/changelog/stable.md (CLI v3000.16.16, 2026-12-03)",
+        "https://github.com/NixOS/nixpkgs/blob/master/pkgs/by-name/de/devin-desktop/package.nix (embedded devin binary and language_server_linux_x64, 2026-09-06)"
+      ]
+    },
+    {
+      "kind": "droid",
+      "name": "Droid",
+      "process_names": ["droid", "droid.exe"],
+      "cmdline_markers": ["node_modules/droid/bin/droid", "@factory/cli-"],
+      "shims": [],
+      "signers": [],
+      "executables": [
+        {"os": "linux", "path": "~/.local/bin/droid", "via": "install script", "source": "https://app.factory.ai/cli (DST=$HOME/.local/bin, v1.28.0, fetched 2026-12-05)"},
+        {"os": "macos", "path": "~/.local/bin/droid", "via": "install script", "source": "https://app.factory.ai/cli"},
+        {"os": "windows", "path": "%USERPROFILE%\\bin\\droid.exe", "via": "irm https://app.factory.ai/cli/windows | iex", "source": "https://app.factory.ai/cli/windows (userBin = USERPROFILE\\bin)"},
+        {"os": "linux", "path": "node_modules/@factory/cli-<platform>/bin/droid (native child of node launcher bin/droid)", "via": "npm install -g droid", "source": "https://registry.npmjs.org/droid (1.28.0: bin/droid and platform.js)"}
+      ],
+      "llm_domains": ["api.factory.ai", "api.eu.factory.ai"],
+      "sources": [
+        "https://app.factory.ai/cli and https://app.factory.ai/cli/windows (v1.28.0, 2026-12-05; Bun-built native binary)",
+        "https://registry.npmjs.org/droid (1.28.0: node launcher spawnSync native binary from @factory/cli-* optional deps)",
+        "https://docs.factory.com/enterprise/network-and-deployment (api.factory.ai handles Factory-routed model requests)",
+        "https://docs.factory.com/harness/hooks (events, stdin, exit codes, shell, levels, hooksDisabled)",
+        "https://docs.factory.com/enterprise/hierarchical-settings-and-org-control (system-managed settings file paths)",
+        "https://docs.factory.com/enterprise/telemetry (OTEL_RESOURCE_ATTRIBUTES)"
+      ]
+    },
+    {
+      "kind": "mistral-vibe",
+      "name": "Mistral Vibe",
+      "process_names": ["vibe-rs", "vibe-rs.exe"],
+      "cmdline_markers": [],
+      "shims": [],
+      "signers": [],
+      "executables": [
+        {"os": "linux", "path": "~/.local/bin/vibe (uv tool bin dir); native child at <uv tool env>/lib/python3.x/site-packages/vibe/_bin/vibe-rs", "via": "install script / uv tool install", "source": "https://github.com/mistralai/mistral-vibe/blob/main/scripts/install.sh and vibe/cli/launcher.py"},
+        {"os": "macos", "path": "~/.local/bin/vibe (uv tool bin dir) or $(brew --prefix)/bin/vibe", "via": "install script / brew", "source": "https://github.com/mistralai/mistral-vibe/blob/main/scripts/install.sh"},
+        {"os": "windows", "path": "uv tool bin dir vibe.exe; native child vibe-rs.exe in site-packages\\vibe\\_bin", "via": "uv tool install --python 3.14 mistral-vibe", "source": "https://github.com/mistralai/mistral-vibe/blob/main/README.md (exact uv dir not quoted by Mistral)"}
+      ],
+      "llm_domains": ["api.mistral.ai"],
+      "sources": [
+        "https://github.com/mistralai/mistral-vibe releases v3.2.1 (2026-12-03); pyproject.toml version 3.2.1",
+        "https://github.com/mistralai/mistral-vibe/blob/main/docs/adr/0016-rust-cli-delivery-surface.md (vibe always runs Rust vibe-rs, thin client over vibe-app-server)",
+        "https://github.com/mistralai/mistral-vibe/blob/main/vibe/cli/launcher.py (os.execvpe vibe-rs on unix, argv[0] preserved as vibe; Windows subprocess)",
+        "vibe/plugins/builtins/vibe/skills/vibe/SKILL.md (hooks.toml locations, wire protocol, provider api_base https://api.mistral.ai/v1, OTel)",
+        "https://github.com/mistralai/mistral-vibe/blob/main/vibe/app_server/_host_hooks.py (session_start sources startup|resume|clear|fork)",
+        "https://github.com/mistralai/mistral-vibe/blob/main/harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_foreign_hooks.py (hook shell)",
+        "https://github.com/mistralai/mistral-vibe/blob/main/vibe/plugins/cli/herdr/ai.mistral.vibe/hooks.toml (shipped session_start example)"
+      ]
+    },
+    {
+      "kind": "kimi-cli",
+      "name": "Kimi Code CLI",
+      "process_names": ["kimi", "kimi.exe", "kimi-legacy", "kimi-legacy.exe"],
+      "cmdline_markers": ["@moonshot-ai/kimi-code", ".kimi-code/bin/kimi", "kimi_cli"],
+      "shims": [],
+      "signers": [],
+      "executables": [
+        {"os": "linux", "path": "~/.kimi-code/bin/kimi", "via": "install script", "source": "https://code.kimi.com/kimi-code/install.sh (KIMI_INSTALL_DIR default $HOME/.kimi-code, fetched 2026-12-05)"},
+        {"os": "macos", "path": "~/.kimi-code/bin/kimi", "via": "install script", "source": "https://code.kimi.com/kimi-code/install.sh"},
+        {"os": "windows", "path": "%USERPROFILE%\\.kimi-code\\bin\\kimi.exe", "via": "irm https://code.kimi.com/kimi-code/install.ps1 | iex", "source": "https://code.kimi.com/kimi-code/install.ps1"},
+        {"os": "linux", "path": "$(npm prefix -g)/bin/kimi -> node dist/main.mjs", "via": "npm install -g @moonshot-ai/kimi-code", "source": "https://registry.npmjs.org/@moonshot-ai/kimi-code (2.9.0: bin kimi -> dist/main.mjs)"}
+      ],
+      "llm_domains": ["api.kimi.com", "auth.kimi.com"],
+      "sources": [
+        "https://github.com/MoonshotAI/kimi-cli (archived, pushed 2026-09-22: legacy Python, use kimi-code)",
+        "https://github.com/MoonshotAI/kimi-code release @moonshot-ai/kimi-code@2.9.0 (2026-12-03); apps/kimi-code/package.json (bin kimi, build:native:sea = Node SEA native binary)",
+        "https://code.kimi.com/kimi-code/install.sh and install.ps1 (paths, kimi-legacy rename, 2026-12-05)",
+        "docs/en/configuration/env-vars.md (KIMI_CODE_BASE_URL default https://api.kimi.com/coding/v1); packages/oauth/src/constants.ts (auth.kimi.com)",
+        "https://github.com/MoonshotAI/kimi-code/blob/main/docs/en/customization/hooks.md and docs/en/configuration/managed-policy.md (kimi-code main, 2026-12-05)"
       ]
     }
   ],
@@ -127,19 +487,66 @@
     {"host": "api.fireworks.ai", "provider": "Fireworks AI", "source": "https://docs.fireworks.ai/getting-started/quickstart"}
   ],
   "browsers": [
-    "chrome", "chrome.exe", "Google Chrome", "Google Chrome Helper",
-    "msedge", "msedge.exe", "Microsoft Edge", "Microsoft Edge Helper",
-    "firefox", "firefox-bin", "firefox.exe", "Safari", "com.apple.WebKit.Networking",
-    "brave", "brave.exe", "Brave Browser", "Brave Browser Helper",
-    "opera", "opera.exe", "vivaldi", "vivaldi.exe", "chromium", "chromium-browser"
+    "chrome",
+    "chrome.exe",
+    "Google Chrome",
+    "Google Chrome Helper",
+    "msedge",
+    "msedge.exe",
+    "Microsoft Edge",
+    "Microsoft Edge Helper",
+    "firefox",
+    "firefox-bin",
+    "firefox.exe",
+    "Safari",
+    "com.apple.WebKit.Networking",
+    "brave",
+    "brave.exe",
+    "Brave Browser",
+    "Brave Browser Helper",
+    "opera",
+    "opera.exe",
+    "vivaldi",
+    "vivaldi.exe",
+    "chromium",
+    "chromium-browser"
   ],
   "editors": [
-    "code", "Code.exe", "Code Helper", "Code Helper (Plugin)", "Code Helper (Renderer)", "code-insiders", "Code - Insiders.exe",
-    "cursor", "Cursor.exe", "Cursor Helper", "Cursor Helper (Plugin)", "Cursor Helper (Renderer)",
-    "windsurf", "Windsurf.exe", "Windsurf Helper", "Windsurf Helper (Plugin)", "Windsurf Helper (Renderer)",
-    "antigravity", "Antigravity.exe", "Antigravity Helper", "Antigravity Helper (Plugin)", "Antigravity Helper (Renderer)",
-    "zed", "zed.exe",
-    "idea", "idea64.exe", "pycharm", "pycharm64.exe", "webstorm", "webstorm64.exe",
-    "goland", "goland64.exe", "rider", "rider64.exe", "clion", "clion64.exe"
+    "code",
+    "Code.exe",
+    "Code Helper",
+    "Code Helper (Plugin)",
+    "Code Helper (Renderer)",
+    "code-insiders",
+    "Code - Insiders.exe",
+    "cursor",
+    "Cursor.exe",
+    "Cursor Helper",
+    "Cursor Helper (Plugin)",
+    "Cursor Helper (Renderer)",
+    "windsurf",
+    "Windsurf.exe",
+    "Windsurf Helper",
+    "Windsurf Helper (Plugin)",
+    "Windsurf Helper (Renderer)",
+    "antigravity",
+    "Antigravity.exe",
+    "Antigravity Helper",
+    "Antigravity Helper (Plugin)",
+    "Antigravity Helper (Renderer)",
+    "zed",
+    "zed.exe",
+    "idea",
+    "idea64.exe",
+    "pycharm",
+    "pycharm64.exe",
+    "webstorm",
+    "webstorm64.exe",
+    "goland",
+    "goland64.exe",
+    "rider",
+    "rider64.exe",
+    "clion",
+    "clion64.exe"
   ]
 }

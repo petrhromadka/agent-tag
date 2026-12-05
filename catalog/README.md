@@ -1,35 +1,65 @@
 # Agent catalog
 
-[`agents.json`](agents.json) lists the AI agent products that agent-tag knows. It is used in two
-places:
+[`agents.json`](agents.json) lists the AI agent products that agent-tag knows: how to recognize each
+one in process telemetry, where it is installed, which model hosts it calls, and how a tag can get
+to it. It is used in three places:
 
 - `agent-tag reconcile` reports a process the catalog recognizes, outside any agent-tag launch, as
   an `untagged` agent ([docs/reconcile.md](../docs/reconcile.md)), and so do `agent-tag scan` and
   `watch` ([docs/scan.md](../docs/scan.md)). The catalog is embedded in the binary;
   `--catalog <file>` on these commands reads another file of the same format instead.
-- The detection rules in [rules/](../rules/) list the same process names and command-line
-  markers. `go test ./rules` fails when a rule file misses one.
+- The detection rules in [rules/](../rules/) list the same process names, command-line markers,
+  shims and model hosts. **They are generated from this file** (`go run ./cmd/rulegen`), and
+  `go test ./rules` fails when a rule file differs from what the generator writes.
+- `agent-tag attach` and `agent-tag integrate` use it to find the agent above a hook
+  ([docs/attach.md](../docs/attach.md)).
 
-The facts come from the vendors' documentation and the sources named per agent, read on
-2026-12-04. They have **not** been checked against live endpoints. Install paths, binary names and
-signers change between releases, so confirm them on your own fleet.
+You read it with `agent-tag catalog` (see [docs/catalog.md](../docs/catalog.md)):
+
+```sh
+agent-tag catalog                      # every agent, with how it can be attached
+agent-tag catalog search python        # the agents with a term in a name, process, package, host or path
+agent-tag catalog show goose           # install paths, hosts, bypasses and sources of one agent
+agent-tag catalog --attach --json      # the agents with a hook, for scripts
+```
+
+The facts come from each project's own documentation and source, read on 2026-12-04 and
+2026-12-05, and the sources are named per agent (and per install path). They have **not** been
+checked against live endpoints, with a few measured exceptions that say so. Install paths, binary
+names and signers change between releases, so confirm them on your own fleet.
 
 ## Agents
 
-| Kind | Agent | Process names | Command-line markers | Shims | Signers |
-| --- | --- | --- | --- | --- | --- |
-| `claude-code` | Claude Code | `claude`, `claude.exe` | `@anthropic-ai/claude-code` | `claude.cmd`, `claude.ps1` | Windows "Anthropic, PBC"; macOS "Anthropic PBC", team `Q6L2SF6YDW` |
-| `codex` | Codex CLI | `codex`, `codex.exe` | `@openai/codex` | `codex.cmd`, `codex.ps1` | macOS "OpenAI OpCo, LLC", team `2DC432GLL2` |
-| `gemini-cli` | Gemini CLI | `gemini`, `gemini.exe` | `@google/gemini-cli` | `gemini.cmd`, `gemini.ps1` | none (a node package) |
-| `copilot-cli` | GitHub Copilot CLI | `copilot`, `copilot.exe` | `@github/copilot` | `copilot.cmd`, `copilot.ps1` | not known |
-| `antigravity` | Antigravity CLI | `agy`, `agy.exe` | none | none | Windows "Google LLC" |
-| `opencode` | OpenCode | `opencode`, `opencode.exe`, `opencode2`, `opencode2.exe` | `opencode-ai`, `@opencode/cli` | `opencode.cmd`, `opencode.ps1`, `opencode2.cmd`, `opencode2.ps1` | not known |
-| `cursor-agent` | Cursor CLI agent | `cursor-agent`, `cursor-agent.exe` | `cursor-agent` | none | not known |
+<!-- GENERATED BEGIN md-agents-table: written from agents.json (go run ./cmd/rulegen) -->
+| Kind | Agent | Class | Process names | Command-line markers | Model hosts of its own | Attach |
+| --- | --- | --- | --- | --- | --- | --- |
+| `claude-code` | Claude Code | cli | `claude`, `claude.exe` | `@anthropic-ai/claude-code` | `api.anthropic.com` | hook, enforced |
+| `codex` | Codex CLI | cli | `codex`, `codex.exe` | `@openai/codex` | `api.openai.com`, `chatgpt.com` | hook, enforced |
+| `gemini-cli` | Gemini CLI | cli | `gemini`, `gemini.exe` | `@google/gemini-cli` | `cloudcode-pa.googleapis.com`, `generativelanguage.googleapis.com` | hook, bypassable |
+| `copilot-cli` | GitHub Copilot CLI | cli | `copilot`, `copilot.exe` | `@github/copilot` | `*.githubcopilot.com`, `copilot-proxy.githubusercontent.com` | hook, enforced |
+| `antigravity` | Antigravity CLI | cli | `agy`, `agy.exe` | - | `daily-cloudcode-pa.googleapis.com`, `cloudcode-pa.googleapis.com`, `aicode.googleapis.com`, `generativelanguage.googleapis.com`, `businessaicode.googleapis.com`, `businessaicode.us.rep.googleapis.com`, `businessaicode.eu.rep.googleapis.com` | hook, bypassable |
+| `opencode` | OpenCode | cli | `opencode`, `opencode.exe`, `opencode2`, `opencode2.exe` | `opencode-ai`, `@opencode/cli` | `opencode.ai` | plugin, enforced |
+| `cursor-agent` | Cursor CLI agent | cli | `cursor-agent`, `cursor-agent.exe` | `cursor-agent` | `api2.cursor.sh`, `api5.cursor.sh`, `*.api5.cursor.sh` | hook, bypassable |
+| `aider` | Aider | cli | - | `-m aider`, `aider-chat/bin/` | - | none (run, wrap) |
+| `goose` | Goose | cli | `goose`, `goose.exe` | - | - | hook, bypassable |
+| `crush` | Crush | cli | `crush`, `crush.exe` | `@charmland/crush`, `run-crush.js` | `hyper.charm.land` | hook, bypassable |
+| `amp` | Amp | cli | `amp`, `amp.exe` | `.amp/bin/amp`, `@ampcode/cli`, `cli-wrapper.cjs` | `ampcode.com` | plugin, bypassable |
+| `cline` | Cline | cli | `cline`, `.cline`, `cline.exe` | `--cline-hub-daemon`, `@cline/cli-`, `node_modules/cline/bin/cline` | `api.cline.bot` | hook, bypassable |
+| `continue` | Continue | cli | `continue-binary`, `continue-binary.exe` | `@continuedev/cli/dist/cn.js` | `api.continue.dev` | none (run, wrap) |
+| `roo-code` | Roo Code | extension | - | `.roo/cli/bin/roo` | - | none (run, wrap) |
+| `kiro` | Kiro CLI | cli | `kiro-cli`, `kiro-cli.exe`, `kiro-cli-chat`, `kiro-cli-term` | - | `runtime.us-east-1.kiro.dev`, `runtime.eu-central-1.kiro.dev`, `q.us-east-1.amazonaws.com`, `q.eu-central-1.amazonaws.com` | hook, bypassable |
+| `qwen-code` | Qwen Code | cli | - | `@qwen-code/qwen-code`, `qwen-code/lib/cli.js`, `.local/lib/qwen-code/`, `qwen-code/node/` | - | hook, bypassable |
+| `windsurf` | Windsurf (Devin Desktop and Devin CLI) | desktop | `devin`, `devin.exe` | `extensions/windsurf/devin/bin/devin`, `.local/bin/devin` | `api.devin.ai`, `app.devin.ai`, `*.codeium.com` | hook, bypassable |
+| `droid` | Droid | cli | `droid`, `droid.exe` | `node_modules/droid/bin/droid`, `@factory/cli-` | `api.factory.ai`, `api.eu.factory.ai` | hook, enforced |
+| `mistral-vibe` | Mistral Vibe | cli | `vibe-rs`, `vibe-rs.exe` | - | `api.mistral.ai` | hook, bypassable |
+| `kimi-cli` | Kimi Code CLI | cli | `kimi`, `kimi.exe`, `kimi-legacy`, `kimi-legacy.exe` | `@moonshot-ai/kimi-code`, `.kimi-code/bin/kimi`, `kimi_cli` | `api.kimi.com`, `auth.kimi.com` | hook, enforced |
+<!-- GENERATED END md-agents-table -->
 
-Editors are not listed: the Cursor editor (`Cursor.exe`), the Antigravity IDE and VS Code are
-editors, not launched agents, and listing them would flag every IDE session. Cursor's newer
-`agent` command is not listed either, because the name is too generic. `cursor-agent` is still
-shipped and is recognized.
+Editors are not listed as agents: the Cursor editor (`Cursor.exe`), the Antigravity IDE, Windsurf's
+editor and VS Code are editors, not launched agents, and listing their process names would flag every
+IDE session. They are in `editors`, which the LLM-egress rules leave alone. Agents that live inside an
+editor (`class` `extension`, like Roo Code) have no process names for the same reason. Cursor's newer
+`agent` command is not listed either, because the name is too generic.
 
 ## Members
 
@@ -51,14 +81,14 @@ A model API host is a lower case DNS name that may hold one `*`, which stands fo
 characters: `*.openai.azure.com` (any Azure OpenAI resource), `bedrock-runtime.*.amazonaws.com`
 (any region). Rules match such a host by its prefix and suffix.
 
-The hosts come from each provider's API documentation (read 2026-12-04; the source is named per
-host). The browser and editor names come from issue trackers and practitioners' descriptions of
-their own machines, because no EDR vendor documents them; some helper names (Brave, Opera,
-Vivaldi, the Windsurf and VS Code renderer helpers) follow the Chromium and Electron naming rule
-and were not seen in telemetry. Names are compared ignoring case and must be unique that way.
-`Electron`, `node` and `language_server*` are deliberately not listed: they would hide any
-Electron app or script. VS Code's macOS main process was called `Electron` before about version
-1.111 (2026-03), so older installs show up under that name. A renamed binary evades every list.
+The hosts come from each provider's API documentation (the source is named per host). The browser and
+editor names come from issue trackers and practitioners' descriptions of their own machines, because
+no EDR vendor documents them; some helper names (Brave, Opera, Vivaldi, the Windsurf and VS Code
+renderer helpers) follow the Chromium and Electron naming rule and were not seen in telemetry. Names
+are compared ignoring case and must be unique that way. `Electron`, `node` and `language_server*` are
+deliberately not listed: they would hide any Electron app or script. VS Code's macOS main process was
+called `Electron` before about version 1.111 (2026-03), so older installs show up under that name. A
+renamed binary evades every list.
 
 Per agent:
 
@@ -66,40 +96,35 @@ Per agent:
 | --- | --- |
 | `kind` | The value a tag's `kind` uses for this agent. Reconcile notes a launch whose tag kind differs from the agent it launched. |
 | `name` | Display name. |
-| `process_names` | Image file names of the agent's own binary. They are also compared with the original file name in a Windows image's version resource, which survives a rename. |
-| `cmdline_markers` | Text that identifies the agent on an interpreter's command line, usually the npm package name. Matching ignores case and treats `\` as `/`. |
+| `class` | `cli` (the default when left out), `desktop`, `editor` or `extension`. An `editor` or an `extension` runs inside an editor and has no process names. |
+| `process_names` | Image file names of the agent's own binary. They are also compared with the original file name in a Windows image's version resource, which survives a rename. An agent that is a script (Aider, Qwen Code) has none: it is found by its command line. |
+| `cmdline_markers` | Text that identifies the agent on an interpreter's command line, usually the npm package name or a path fragment. Matching ignores case and treats `\` as `/`. A marker is a substring, so it carries no leading slash. |
 | `shims` | File names of the scripts that start the agent (`claude.cmd` runs `node` with the package). |
-| `signers` | The vendor's code signing identities: `os` (`windows` or `macos`), `publisher` (the Authenticode subject common name, or the Developer ID certificate name), `team_id` (Apple), `source`. Information for bindings (`issue --signer`); neither reconcile nor the rules use them yet. |
-| `llm_domains` | Model API hosts the agent calls by default. The LLM-egress rules list them with the providers' `llm_api_domains`. |
-| `sources` | Where the facts come from. |
+| `signers` | The vendor's code signing identities: `os` (`windows` or `macos`), `publisher` (the Authenticode subject common name, or the Developer ID certificate name), `team_id` (Apple), `source`. Information for bindings (`issue --signer`); neither reconcile nor the rules use them yet. Only identities that a source states are listed. |
+| `llm_domains` | Model API hosts the agent calls through its own service. The LLM-egress rules list them with the providers' `llm_api_domains`. An agent that calls whichever provider the user configures (Aider, Goose) lists none. |
+| `executables` | Where the agent's program is installed, per OS: `os` (`linux`, `macos` or `windows`), `path` (`~` is the home directory, `%VAR%` a Windows variable, `<npm prefix>` where the package manager decides), `via` (the install method), `source`. |
+| `defender_name` | The name Microsoft Defender's `AgentsInfo` table gives the agent, when it lists it. |
+| `sources` | Where the facts come from: a URL and what it proves. |
 
 Kinds and process names must be unique. Reconcile refuses a catalog with an unknown version or
 member, so a typo never silently drops an agent.
 
+How a tag gets to an agent without `agent-tag run` is not in this file: it is in
+[`internal/integrate/support.go`](../internal/integrate/support.go), next to the code that generates
+each agent's hook configuration, and `go test ./internal/integrate` fails for a catalog agent that
+has no entry there.
+
 ## Adding an agent
 
-1. Add an entry to `agents.json` with its sources.
-2. Add its process names and command-line markers to the rules, at the spots marked `EXTEND HERE`:
-   - [`rules/kql/untagged-agent.kql`](../rules/kql/untagged-agent.kql)
-   - [`rules/kql/reconcile-export.kql`](../rules/kql/reconcile-export.kql)
-   - both variants of [`rules/kql/verdicts/agent-not-verified`](../rules/kql/verdicts/) and of
-     `agentsinfo-owners` (the latter also maps the agent to the name Defender's `AgentsInfo` uses)
-   - the Sigma rule of each OS: [`untagged-ai-agent-windows.yml`](../rules/sigma/untagged-ai-agent-windows.yml)
-     (`.exe` names, shims, markers with `/` and `\`), [`-linux.yml`](../rules/sigma/untagged-ai-agent-linux.yml)
-     and [`-macos.yml`](../rules/sigma/untagged-ai-agent-macos.yml)
-   - [`rules/sysmon/agent-tag-sysmon.xml`](../rules/sysmon/agent-tag-sysmon.xml), so Sysmon logs
-     the agent's process creations
-   - [`rules/crowdstrike/untagged-agent.txt`](../rules/crowdstrike/untagged-agent.txt)
-   - [`rules/osquery/agent-tag.conf`](../rules/osquery/agent-tag.conf), query `agent_tag_agents`
-     (no marker, JSON has no comments): names in `p.name IN (...)`, markers as
-     `LIKE '%<marker>%'` with `_` for `/`
-3. If the agent calls a model API host that is not listed yet, add it to its `llm_domains`, and
-   add the host to the LLM-egress content: both variants of
-   [`rules/kql/verdicts/llm-egress`](../rules/kql/verdicts/),
-   [`rules/sigma/llm-egress-unknown-process.yml`](../rules/sigma/llm-egress-unknown-process.yml),
-   the DNS filter of the Sysmon config,
-   [`rules/crowdstrike/llm-egress.txt`](../rules/crowdstrike/llm-egress.txt) and
-   [`rules/elastic/llm-egress.ndjson`](../rules/elastic/llm-egress.ndjson). The same goes for a
-   new provider host in `llm_api_domains` and for new `browsers` and `editors`.
-4. Run `go test ./rules ./internal/reconcile`. The first checks every rule against the catalog,
-   the second loads the embedded catalog.
+1. Add an entry to `agents.json` with its sources, install paths and model hosts. Use the project's
+   own documentation or source, and say where you read each fact.
+2. Add its attach support to [`internal/integrate/support.go`](../internal/integrate/support.go) in
+   catalog order: a hook or plugin that `agent-tag integrate` generates (then add the plan in
+   `internal/integrate`, a hook input in `e2e/testdata/hooks` and a case in `TestAttachContract`),
+   or `MechNone` with a note.
+3. Run `go run ./cmd/rulegen`. It rewrites every detection rule from the catalog: the KQL queries, the
+   Sigma rules, the Sysmon configuration, the CrowdStrike searches, the osquery pack, the Elastic
+   rules and the tables in this file and in [docs/attach.md](../docs/attach.md).
+4. Run `go test ./catalog ./rules ./internal/... ./e2e`. They check the catalog (every agent sourced,
+   no editor name among the process names), that the rules are what the generator writes, that every
+   agent has attach support, and that a hook of every agent attaches within its time budget.

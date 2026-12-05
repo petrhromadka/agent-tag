@@ -34,7 +34,7 @@
 // catalog/agents.json. A custom detection raises at most 150 alerts per run.
 //
 // REPLACE: AcceptedVerdicts, ReconcileLag, lookback, and the lookup URL below.
-// EXTEND HERE: model API hosts, Browsers and Editors (keep in sync with catalog/agents.json).
+// The model API hosts below are generated from catalog/agents.json (go run ./cmd/rulegen); keep Browsers and Editors in sync with it by hand.
 let lookback = 1d;
 let ReconcileLag = 1h;
 let AcceptedVerdicts = dynamic(["verified", "other-owner"]);
@@ -72,22 +72,32 @@ DeviceNetworkEvents
 | where isnotempty(RemoteUrl)
 // RemoteUrl is a host name or a URL: keep the host, in lower case
 | extend Host = extract(@"^(?:[a-z][a-z0-9+.-]*://)?([^/:?#]+)", 1, tolower(RemoteUrl))
-// EXTEND HERE: model API hosts. A host with a * in the catalog is a prefix and a suffix with at
+// Model API hosts (generated). A host with a * in the catalog is a prefix and a suffix with at
 // least one character between them (strlen), so "bedrock-runtime.*.amazonaws.com" is
 // startswith "bedrock-runtime." and endswith ".amazonaws.com".
+// GENERATED BEGIN kql-llm-hosts: model API hosts of the catalog (go run ./cmd/rulegen; edit catalog/agents.json)
 | where Host in~ (
-        "api.anthropic.com", "api.openai.com", "generativelanguage.googleapis.com",
-        "aiplatform.googleapis.com", "api.mistral.ai", "api.cohere.com", "api.groq.com", "api.x.ai",
-        "api.deepseek.com", "openrouter.ai", "api.together.ai", "api.together.xyz",
-        "api.perplexity.ai", "api.fireworks.ai", "aicode.googleapis.com", "api.githubcopilot.com",
-        "api2.cursor.sh", "api5.cursor.sh", "chatgpt.com", "cloudcode-pa.googleapis.com",
-        "daily-cloudcode-pa.googleapis.com")
+        "aicode.googleapis.com", "aiplatform.googleapis.com", "ampcode.com", "api.anthropic.com",
+        "api.cline.bot", "api.cohere.com", "api.continue.dev", "api.deepseek.com", "api.devin.ai",
+        "api.eu.factory.ai", "api.factory.ai", "api.fireworks.ai", "api.groq.com", "api.kimi.com",
+        "api.mistral.ai", "api.openai.com", "api.perplexity.ai", "api.together.ai",
+        "api.together.xyz", "api.x.ai", "api2.cursor.sh", "api5.cursor.sh", "app.devin.ai",
+        "auth.kimi.com", "businessaicode.eu.rep.googleapis.com", "businessaicode.googleapis.com",
+        "businessaicode.us.rep.googleapis.com", "chatgpt.com", "cloudcode-pa.googleapis.com",
+        "copilot-proxy.githubusercontent.com", "daily-cloudcode-pa.googleapis.com",
+        "generativelanguage.googleapis.com", "hyper.charm.land", "opencode.ai", "openrouter.ai",
+        "q.eu-central-1.amazonaws.com", "q.us-east-1.amazonaws.com", "runtime.eu-central-1.kiro.dev",
+        "runtime.us-east-1.kiro.dev")
     or (Host endswith "-aiplatform.googleapis.com" and strlen(Host) > 26)
+    or (Host endswith ".api5.cursor.sh" and strlen(Host) > 15)
+    or (Host endswith ".codeium.com" and strlen(Host) > 12)
+    or (Host endswith ".githubcopilot.com" and strlen(Host) > 18)
     or (Host endswith ".openai.azure.com" and strlen(Host) > 17)
     or (Host endswith ".services.ai.azure.com" and strlen(Host) > 22)
-    or (Host startswith "bedrock-runtime." and Host endswith ".amazonaws.com" and strlen(Host) > 30)
-    or (Host startswith "bedrock-runtime-fips." and Host endswith ".amazonaws.com" and strlen(Host) > 35)
     or (Host startswith "bedrock-mantle." and Host endswith ".api.aws" and strlen(Host) > 23)
+    or (Host startswith "bedrock-runtime-fips." and Host endswith ".amazonaws.com" and strlen(Host) > 35)
+    or (Host startswith "bedrock-runtime." and Host endswith ".amazonaws.com" and strlen(Host) > 30)
+// GENERATED END kql-llm-hosts
 | where InitiatingProcessFileName !in~ (Browsers) and InitiatingProcessFileName !in~ (Editors)
 | extend DeviceKey = tolower(DeviceName)
 | join kind=leftouter (

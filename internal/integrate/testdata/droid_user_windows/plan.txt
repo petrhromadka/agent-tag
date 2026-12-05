@@ -1,0 +1,25 @@
+== %USERPROFILE%\.factory\hooks.json
+{
+  "SessionStart": [
+    {
+      "hooks": [
+        {
+          "type": "command",
+          "command": "\"C:\\Program Files\\agent-tag\\agent-tag.exe\" attach --agent droid --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+          "timeout": 30
+        }
+      ]
+    }
+  ]
+}
+install: Place it as the user's hooks.json (keyed by event name), or merge the hooks into settings.json.
+
+== Droid: what this enforces
+enforced: no
+Nothing is enforced: this is a user hook file, which the user can edit, which a repository's project settings can switch off (hooksDisabled), and which an organization's allowManagedHooksOnly ignores. For enforcement use --managed. This follows the vendor's documentation as read on 2026-12-05; it has not been tested against a live installation.
+
+notes:
+- Droid runs hook commands with /bin/sh -c on Linux and macOS and through cmd.exe (/d /s /c) on Windows.
+- The droid binary is native; an npm install puts a node launcher in front of it, which is not the agent.
+- Fail-closed is not available: exit status 2 on SessionStart is a non-blocking error.
+- Droid honours OTEL_RESOURCE_ATTRIBUTES for its own telemetry (it needs OTEL_TELEMETRY_ENDPOINT); set it in the environment that starts Droid: agent_tag.id=agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef,agent_tag.kid=56475aa75463474c0285df5dbf2bcab7,gen_ai.agent.name=claude

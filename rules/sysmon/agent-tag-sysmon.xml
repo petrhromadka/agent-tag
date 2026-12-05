@@ -62,6 +62,7 @@
         <CommandLine name="agent-tag tag id" condition="contains">agt_</CommandLine>
         <CommandLine name="agent-tag tag id" condition="contains">agt2_</CommandLine>
         <!-- catalog agents: process names ending in .exe -->
+        <!-- GENERATED BEGIN sysmon-images: agent process names ending in .exe (go run ./cmd/rulegen; edit catalog/agents.json) -->
         <Image name="AI agent" condition="end with">\claude.exe</Image>
         <Image name="AI agent" condition="end with">\codex.exe</Image>
         <Image name="AI agent" condition="end with">\gemini.exe</Image>
@@ -70,7 +71,20 @@
         <Image name="AI agent" condition="end with">\opencode.exe</Image>
         <Image name="AI agent" condition="end with">\opencode2.exe</Image>
         <Image name="AI agent" condition="end with">\cursor-agent.exe</Image>
+        <Image name="AI agent" condition="end with">\goose.exe</Image>
+        <Image name="AI agent" condition="end with">\crush.exe</Image>
+        <Image name="AI agent" condition="end with">\amp.exe</Image>
+        <Image name="AI agent" condition="end with">\cline.exe</Image>
+        <Image name="AI agent" condition="end with">\continue-binary.exe</Image>
+        <Image name="AI agent" condition="end with">\kiro-cli.exe</Image>
+        <Image name="AI agent" condition="end with">\devin.exe</Image>
+        <Image name="AI agent" condition="end with">\droid.exe</Image>
+        <Image name="AI agent" condition="end with">\vibe-rs.exe</Image>
+        <Image name="AI agent" condition="end with">\kimi.exe</Image>
+        <Image name="AI agent" condition="end with">\kimi-legacy.exe</Image>
+        <!-- GENERATED END sysmon-images -->
         <!-- catalog agents under an interpreter: command line markers, with / and \ -->
+        <!-- GENERATED BEGIN sysmon-markers: package names (go run ./cmd/rulegen; edit catalog/agents.json) -->
         <CommandLine name="AI agent package" condition="contains">@anthropic-ai/claude-code</CommandLine>
         <CommandLine name="AI agent package" condition="contains">@anthropic-ai\claude-code</CommandLine>
         <CommandLine name="AI agent package" condition="contains">@openai/codex</CommandLine>
@@ -83,7 +97,50 @@
         <CommandLine name="AI agent package" condition="contains">@opencode/cli</CommandLine>
         <CommandLine name="AI agent package" condition="contains">@opencode\cli</CommandLine>
         <CommandLine name="AI agent package" condition="contains">cursor-agent</CommandLine>
+        <CommandLine name="AI agent package" condition="contains">-m aider</CommandLine>
+        <CommandLine name="AI agent package" condition="contains">aider-chat/bin/</CommandLine>
+        <CommandLine name="AI agent package" condition="contains">aider-chat\bin\</CommandLine>
+        <CommandLine name="AI agent package" condition="contains">@charmland/crush</CommandLine>
+        <CommandLine name="AI agent package" condition="contains">@charmland\crush</CommandLine>
+        <CommandLine name="AI agent package" condition="contains">run-crush.js</CommandLine>
+        <CommandLine name="AI agent package" condition="contains">.amp/bin/amp</CommandLine>
+        <CommandLine name="AI agent package" condition="contains">.amp\bin\amp</CommandLine>
+        <CommandLine name="AI agent package" condition="contains">@ampcode/cli</CommandLine>
+        <CommandLine name="AI agent package" condition="contains">@ampcode\cli</CommandLine>
+        <CommandLine name="AI agent package" condition="contains">cli-wrapper.cjs</CommandLine>
+        <CommandLine name="AI agent package" condition="contains">--cline-hub-daemon</CommandLine>
+        <CommandLine name="AI agent package" condition="contains">@cline/cli-</CommandLine>
+        <CommandLine name="AI agent package" condition="contains">@cline\cli-</CommandLine>
+        <CommandLine name="AI agent package" condition="contains">node_modules/cline/bin/cline</CommandLine>
+        <CommandLine name="AI agent package" condition="contains">node_modules\cline\bin\cline</CommandLine>
+        <CommandLine name="AI agent package" condition="contains">@continuedev/cli/dist/cn.js</CommandLine>
+        <CommandLine name="AI agent package" condition="contains">@continuedev\cli\dist\cn.js</CommandLine>
+        <CommandLine name="AI agent package" condition="contains">.roo/cli/bin/roo</CommandLine>
+        <CommandLine name="AI agent package" condition="contains">.roo\cli\bin\roo</CommandLine>
+        <CommandLine name="AI agent package" condition="contains">@qwen-code/qwen-code</CommandLine>
+        <CommandLine name="AI agent package" condition="contains">@qwen-code\qwen-code</CommandLine>
+        <CommandLine name="AI agent package" condition="contains">qwen-code/lib/cli.js</CommandLine>
+        <CommandLine name="AI agent package" condition="contains">qwen-code\lib\cli.js</CommandLine>
+        <CommandLine name="AI agent package" condition="contains">.local/lib/qwen-code/</CommandLine>
+        <CommandLine name="AI agent package" condition="contains">.local\lib\qwen-code\</CommandLine>
+        <CommandLine name="AI agent package" condition="contains">qwen-code/node/</CommandLine>
+        <CommandLine name="AI agent package" condition="contains">qwen-code\node\</CommandLine>
+        <CommandLine name="AI agent package" condition="contains">extensions/windsurf/devin/bin/devin</CommandLine>
+        <CommandLine name="AI agent package" condition="contains">extensions\windsurf\devin\bin\devin</CommandLine>
+        <CommandLine name="AI agent package" condition="contains">.local/bin/devin</CommandLine>
+        <CommandLine name="AI agent package" condition="contains">.local\bin\devin</CommandLine>
+        <CommandLine name="AI agent package" condition="contains">node_modules/droid/bin/droid</CommandLine>
+        <CommandLine name="AI agent package" condition="contains">node_modules\droid\bin\droid</CommandLine>
+        <CommandLine name="AI agent package" condition="contains">@factory/cli-</CommandLine>
+        <CommandLine name="AI agent package" condition="contains">@factory\cli-</CommandLine>
+        <CommandLine name="AI agent package" condition="contains">@moonshot-ai/kimi-code</CommandLine>
+        <CommandLine name="AI agent package" condition="contains">@moonshot-ai\kimi-code</CommandLine>
+        <CommandLine name="AI agent package" condition="contains">.kimi-code/bin/kimi</CommandLine>
+        <CommandLine name="AI agent package" condition="contains">.kimi-code\bin\kimi</CommandLine>
+        <CommandLine name="AI agent package" condition="contains">kimi_cli</CommandLine>
+        <!-- GENERATED END sysmon-markers -->
         <!-- catalog agents behind a shim script (claude.cmd runs node) -->
+        <!-- GENERATED BEGIN sysmon-shims: shim scripts (go run ./cmd/rulegen; edit catalog/agents.json) -->
         <CommandLine name="AI agent shim" condition="contains">claude.cmd</CommandLine>
         <CommandLine name="AI agent shim" condition="contains">claude.ps1</CommandLine>
         <CommandLine name="AI agent shim" condition="contains">codex.cmd</CommandLine>
@@ -96,6 +153,15 @@
         <CommandLine name="AI agent shim" condition="contains">opencode.ps1</CommandLine>
         <CommandLine name="AI agent shim" condition="contains">opencode2.cmd</CommandLine>
         <CommandLine name="AI agent shim" condition="contains">opencode2.ps1</CommandLine>
+        <CommandLine name="AI agent shim" condition="contains">cursor-agent.cmd</CommandLine>
+        <CommandLine name="AI agent shim" condition="contains">cursor-agent.ps1</CommandLine>
+        <CommandLine name="AI agent shim" condition="contains">cline.cmd</CommandLine>
+        <CommandLine name="AI agent shim" condition="contains">cline.ps1</CommandLine>
+        <CommandLine name="AI agent shim" condition="contains">cn.cmd</CommandLine>
+        <CommandLine name="AI agent shim" condition="contains">cn.ps1</CommandLine>
+        <CommandLine name="AI agent shim" condition="contains">qwen.cmd</CommandLine>
+        <CommandLine name="AI agent shim" condition="contains">qwen.ps1</CommandLine>
+        <!-- GENERATED END sysmon-shims -->
       </ProcessCreate>
     </RuleGroup>
 
@@ -116,14 +182,21 @@
            matches exactly. Hosts without a *: "is". Hosts *X: "end with" X. Hosts P*S: "begin
            with" P. -->
       <DnsQuery onmatch="include">
+        <!-- GENERATED BEGIN sysmon-llm-hosts: model API hosts (go run ./cmd/rulegen; edit catalog/agents.json) -->
         <QueryName condition="is">aicode.googleapis.com</QueryName>
         <QueryName condition="is">aiplatform.googleapis.com</QueryName>
+        <QueryName condition="is">ampcode.com</QueryName>
         <QueryName condition="is">api.anthropic.com</QueryName>
+        <QueryName condition="is">api.cline.bot</QueryName>
         <QueryName condition="is">api.cohere.com</QueryName>
+        <QueryName condition="is">api.continue.dev</QueryName>
         <QueryName condition="is">api.deepseek.com</QueryName>
+        <QueryName condition="is">api.devin.ai</QueryName>
+        <QueryName condition="is">api.eu.factory.ai</QueryName>
+        <QueryName condition="is">api.factory.ai</QueryName>
         <QueryName condition="is">api.fireworks.ai</QueryName>
-        <QueryName condition="is">api.githubcopilot.com</QueryName>
         <QueryName condition="is">api.groq.com</QueryName>
+        <QueryName condition="is">api.kimi.com</QueryName>
         <QueryName condition="is">api.mistral.ai</QueryName>
         <QueryName condition="is">api.openai.com</QueryName>
         <QueryName condition="is">api.perplexity.ai</QueryName>
@@ -132,17 +205,33 @@
         <QueryName condition="is">api.x.ai</QueryName>
         <QueryName condition="is">api2.cursor.sh</QueryName>
         <QueryName condition="is">api5.cursor.sh</QueryName>
+        <QueryName condition="is">app.devin.ai</QueryName>
+        <QueryName condition="is">auth.kimi.com</QueryName>
+        <QueryName condition="is">businessaicode.eu.rep.googleapis.com</QueryName>
+        <QueryName condition="is">businessaicode.googleapis.com</QueryName>
+        <QueryName condition="is">businessaicode.us.rep.googleapis.com</QueryName>
         <QueryName condition="is">chatgpt.com</QueryName>
         <QueryName condition="is">cloudcode-pa.googleapis.com</QueryName>
+        <QueryName condition="is">copilot-proxy.githubusercontent.com</QueryName>
         <QueryName condition="is">daily-cloudcode-pa.googleapis.com</QueryName>
         <QueryName condition="is">generativelanguage.googleapis.com</QueryName>
+        <QueryName condition="is">hyper.charm.land</QueryName>
+        <QueryName condition="is">opencode.ai</QueryName>
         <QueryName condition="is">openrouter.ai</QueryName>
+        <QueryName condition="is">q.eu-central-1.amazonaws.com</QueryName>
+        <QueryName condition="is">q.us-east-1.amazonaws.com</QueryName>
+        <QueryName condition="is">runtime.eu-central-1.kiro.dev</QueryName>
+        <QueryName condition="is">runtime.us-east-1.kiro.dev</QueryName>
         <QueryName condition="end with">-aiplatform.googleapis.com</QueryName>
+        <QueryName condition="end with">.api5.cursor.sh</QueryName>
+        <QueryName condition="end with">.codeium.com</QueryName>
+        <QueryName condition="end with">.githubcopilot.com</QueryName>
         <QueryName condition="end with">.openai.azure.com</QueryName>
         <QueryName condition="end with">.services.ai.azure.com</QueryName>
         <QueryName condition="begin with">bedrock-mantle.</QueryName>
         <QueryName condition="begin with">bedrock-runtime-fips.</QueryName>
         <QueryName condition="begin with">bedrock-runtime.</QueryName>
+        <!-- GENERATED END sysmon-llm-hosts -->
       </DnsQuery>
     </RuleGroup>
 

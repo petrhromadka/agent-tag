@@ -40,24 +40,42 @@
 let lookback = 1d;
 let ReconcileLag = 1h;
 let AcceptedVerdicts = dynamic(["verified", "other-owner"]);
-// EXTEND HERE: process names of agents (keep in sync with catalog/agents.json)
+// GENERATED BEGIN kql-names: process names of agents (go run ./cmd/rulegen; edit catalog/agents.json)
 let KnownAgents = dynamic([
-    "claude", "claude.exe", "codex", "codex.exe", "gemini", "gemini.exe",
-    "copilot", "copilot.exe", "agy", "agy.exe", "opencode", "opencode.exe",
-    "opencode2", "opencode2.exe", "cursor-agent", "cursor-agent.exe"
+    "claude", "claude.exe", "codex", "codex.exe", "gemini", "gemini.exe", "copilot", "copilot.exe",
+    "agy", "agy.exe", "opencode", "opencode.exe", "opencode2", "opencode2.exe", "cursor-agent",
+    "cursor-agent.exe", "goose", "goose.exe", "crush", "crush.exe", "amp", "amp.exe", "cline",
+    ".cline", "cline.exe", "continue-binary", "continue-binary.exe", "kiro-cli", "kiro-cli.exe",
+    "kiro-cli-chat", "kiro-cli-term", "devin", "devin.exe", "droid", "droid.exe", "vibe-rs",
+    "vibe-rs.exe", "kimi", "kimi.exe", "kimi-legacy", "kimi-legacy.exe"
 ]);
-// EXTEND HERE: package names that identify an agent when it runs under an interpreter
+// GENERATED END kql-names
+// GENERATED BEGIN kql-markers: package names that identify an agent under an interpreter (go run ./cmd/rulegen; edit catalog/agents.json)
 let AgentCmdMarkers = dynamic([
-    "@anthropic-ai/claude-code", "@openai/codex", "@google/gemini-cli",
-    "@github/copilot", "opencode-ai", "@opencode/cli", "cursor-agent"
+    "@anthropic-ai/claude-code", "@openai/codex", "@google/gemini-cli", "@github/copilot",
+    "opencode-ai", "@opencode/cli", "cursor-agent", "-m aider", "aider-chat/bin/",
+    "@charmland/crush", "run-crush.js", ".amp/bin/amp", "@ampcode/cli", "cli-wrapper.cjs",
+    "--cline-hub-daemon", "@cline/cli-", "node_modules/cline/bin/cline",
+    "@continuedev/cli/dist/cn.js", ".roo/cli/bin/roo", "@qwen-code/qwen-code",
+    "qwen-code/lib/cli.js", ".local/lib/qwen-code/", "qwen-code/node/",
+    "extensions/windsurf/devin/bin/devin", ".local/bin/devin", "node_modules/droid/bin/droid",
+    "@factory/cli-", "@moonshot-ai/kimi-code", ".kimi-code/bin/kimi", "kimi_cli"
 ]);
-// EXTEND HERE: npm shims that start an agent through cmd.exe (claude.cmd -> node cli.js)
+// GENERATED END kql-markers
+// GENERATED BEGIN kql-shims: shims that start an agent through cmd.exe (claude.cmd -> node cli.js) (go run ./cmd/rulegen; edit catalog/agents.json)
 let AgentShims = dynamic([
-    "claude.cmd", "codex.cmd", "gemini.cmd", "copilot.cmd", "opencode.cmd", "opencode2.cmd"
+    "claude.cmd", "claude.ps1", "codex.cmd", "codex.ps1", "gemini.cmd", "gemini.ps1", "copilot.cmd",
+    "copilot.ps1", "opencode.cmd", "opencode.ps1", "opencode2.cmd", "opencode2.ps1",
+    "cursor-agent.cmd", "cursor-agent.ps1", "cline.cmd", "cline.ps1", "cn.cmd", "cn.ps1", "qwen.cmd",
+    "qwen.ps1"
 ]);
-// EXTEND HERE: interpreters that run an agent package
-let Interpreters = dynamic(["node", "node.exe", "bun", "bun.exe", "python", "python.exe", "python3",
-    "python3.exe", "deno", "deno.exe"]);
+// GENERATED END kql-shims
+// GENERATED BEGIN kql-interpreters: interpreters that run an agent package (go run ./cmd/rulegen; edit catalog/agents.json)
+let Interpreters = dynamic([
+    "node", "node.exe", "bun", "bun.exe", "python", "python.exe", "python3", "python3.exe", "deno",
+    "deno.exe"
+]);
+// GENERATED END kql-interpreters
 // VERDICT SOURCE BEGIN
 // REPLACE: the URL of lookup.csv. The first line of the file is its header.
 let Verdicts = externaldata(device: string, pid: long, start: datetime, verdict: string, reason: string,

@@ -316,9 +316,11 @@ func readHookInput(r io.Reader) string {
 	case <-time.After(hookInputWait):
 		return ""
 	}
-	// Claude Code, Codex, Gemini CLI, Cursor and Copilot CLI (PascalCase
-	// events) write session_id; Copilot CLI (camelCase events) sessionId.
-	for _, k := range []string{"session_id", "sessionId", "sessionID"} {
+	// Most agents (Claude Code, Codex, Gemini CLI, Cursor, Copilot CLI's
+	// PascalCase events, Goose, Crush, Kiro, Qwen Code, Droid, Kimi Code,
+	// Mistral Vibe) write session_id; Copilot CLI's camelCase events
+	// sessionId; Antigravity conversationId; Cline taskId.
+	for _, k := range []string{"session_id", "sessionId", "sessionID", "conversationId", "taskId"} {
 		if v, ok := in[k].(string); ok && v != "" {
 			return cleanSession(v)
 		}

@@ -64,6 +64,7 @@ Commands:
   wrap       the same for an agent product's process wrapper setting
   attach     bind a tag to a running agent, from the agent's own hook
   integrate  print the hook and wrapper configuration for an agent
+  catalog    list and search the AI agents agent-tag knows, and how each can be attached
   list       show running tagged agents, known tags with --tags, revoked ids with --revoked
   scan       verify the agents running on this machine, from its process table
   watch      scan every interval and log agents that appear, change or stop
@@ -122,6 +123,8 @@ func (a *App) Run(args []string) int {
 		return a.attach(rest)
 	case "integrate":
 		return a.integrate(rest)
+	case "catalog":
+		return a.catalogCmd(rest)
 	case "list":
 		return a.list(rest)
 	case "scan":

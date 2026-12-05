@@ -90,12 +90,59 @@ agent binary for a `sha256:` binding, or reading its signature on macOS for a `s
 takes longer; it happens once per agent process, because later hooks reuse the hash from the
 marker.
 
-## Per agent
+## Which agents can be tagged this way
 
 `agent-tag integrate <agent> --tag <id> [--managed] [--fail-closed] [--os linux|darwin|windows]
-[--bin <path>] [--out <dir>]` prints, or writes into `--out`, the files below, each with where it
-goes and what it enforces. `--bin` is the path of agent-tag on the target machines (default: the
-running executable when `--os` is this machine's).
+[--bin <path>] [--out <dir>]` prints, or writes into `--out`, the files for one agent, each with
+where it goes and what it enforces. `--bin` is the path of agent-tag on the target machines
+(default: the running executable when `--os` is this machine's). `agent-tag catalog show <kind>`
+prints the same statement for one agent: its hook, whether it is enforced and every way around it.
+
+Every agent in the [catalog](../catalog/README.md) is in this table, and a test fails for an agent
+that is missing from it. **Enforced** means that, per the vendor's documentation, an
+administrator-owned file forces the hook and a user cannot remove it. **no** means a user, a
+project or the agent itself can switch the hook off, or no machine-wide level exists: an attached
+session is then a claim, not a gate. `--managed` is refused (with the reason) for an agent that has
+no machine-wide place for hooks.
+
+<!-- GENERATED BEGIN md-attach-table: written from internal/integrate/support.go and the catalog (go run ./cmd/rulegen) -->
+| Agent | Hook or plugin | Event | `integrate` | `--managed` | Enforced | Fail-closed |
+| --- | --- | --- | --- | --- | --- | --- |
+| Claude Code | hook | `SessionStart` | `claude-code` | yes | yes, per vendor docs | yes |
+| Codex CLI | hook | `SessionStart` | `codex` | yes | yes, per vendor docs | yes |
+| Gemini CLI | hook | `SessionStart` | `gemini-cli` | yes | **no** | no |
+| GitHub Copilot CLI | hook | `sessionStart` | `copilot-cli` | yes | yes, per vendor docs | no |
+| Antigravity CLI | hook | `SessionStart` | `antigravity` | no | **no** | no |
+| OpenCode | plugin | `session.created` | `opencode` | yes | yes, per vendor docs | no |
+| Cursor CLI agent | hook | `sessionStart` | `cursor` | yes | **no** | no |
+| Aider | none | - | - | - | - | - |
+| Goose | hook | `SessionStart` | `goose` | no | **no** | no |
+| Crush | hook | `SessionStart` | `crush` | yes | **no** | no |
+| Amp | plugin | `session.start` | `amp` | no | **no** | no |
+| Cline | hook | `TaskStart` | `cline` | no | **no** | no |
+| Continue | none | - | - | - | - | - |
+| Roo Code | none | - | - | - | - | - |
+| Kiro CLI | hook | `SessionStart` | `kiro` | no | **no** | yes |
+| Qwen Code | hook | `SessionStart` | `qwen-code` | yes | **no** | no |
+| Windsurf (Devin Desktop and Devin CLI) | hook | `SessionStart` | `windsurf` | no | **no** | yes |
+| Droid | hook | `SessionStart` | `droid` | yes | yes, per vendor docs | no |
+| Mistral Vibe | hook | `session_start` | `mistral-vibe` | no | **no** | no |
+| Kimi Code CLI | hook | `SessionStart` | `kimi-cli` | yes | yes, per vendor docs | no |
+<!-- GENERATED END md-attach-table -->
+
+Agents without a hook or plugin (Aider, Continue, Roo Code, ...) can still be tagged by what starts
+them: `agent-tag run` or `agent-tag wrap` in front of the command (a shell alias, a launcher
+script, an IDE's process wrapper setting), or `scan` and `reconcile`, which report them as
+`untagged`. Such a wrapper is bypassed by running the agent's own binary or script directly, which
+is why a hookless agent can never be enforced from the agent's side.
+
+The agents whose hook an administrator can enforce, per their documentation, are Claude Code,
+Codex, GitHub Copilot CLI, OpenCode, Droid and Kimi Code. Droid and Kimi Code were added in
+version 24 and, like the others, are **not live-tested**. For every other agent a user can remove
+the hook or start the agent in a mode that skips it: the bypasses are listed per agent below and
+in `agent-tag catalog show`.
+
+### Managed configuration in detail (the first agents)
 
 | Agent | What `--managed` generates | Enforced | Fail-closed | OpenTelemetry |
 | --- | --- | --- | --- | --- |
@@ -104,7 +151,7 @@ running executable when `--os` is this machine's).
 | GitHub Copilot CLI (`copilot-cli`) | A policy hook file in `/etc/github-copilot/policy.d/` (Windows `C:\ProgramData\GitHub\Copilot\policy.d\`) | Yes, per vendor docs: policy hooks load first, `disableAllHooks` does not disable them, end users cannot modify them | No: `sessionStart` cannot block and hook timeouts are fail-open | Reported (second-hand) |
 | Gemini CLI (`gemini-cli`) | The system `settings.json` with a `SessionStart` hook | **No**: a user can disable the hook by name in `hooksConfig.disabled`, point `GEMINI_CLI_SYSTEM_SETTINGS_PATH` elsewhere, and hooks do not run in untrusted folders | No: `SessionStart` is advisory | Own telemetry settings |
 | Cursor (`cursor`) | The system `hooks.json` with a `sessionStart` hook | **No**: `sessionStart` is fire-and-forget, users with administrator rights can remove the file, and it is not dispatched in ACP or cloud agents | No | No client-side OpenTelemetry |
-| OpenCode (`opencode`) | A server plugin (`index.ts`, OpenCode 2.x API) and a system `opencode.json` that loads it | **No** (not verified): whether a user can remove a system plugin is not documented | No | Documented, on the background service (`opencode service set env`) |
+| OpenCode (`opencode`) | A server plugin (`index.ts`, OpenCode 2.x API) and a system `opencode.json` that loads it | Yes, per vendor docs: managed settings (`/etc/opencode`, `/Library/Application Support/opencode`, `%ProgramData%\opencode`) have the highest precedence, so users and projects cannot override them. The plugin API it targets is not verified | No | Documented, on the background service (`opencode service set env`) |
 
 Without `--managed` it generates the per-user file (`~/.claude/settings.json`,
 `~/.codex/hooks.json`, `~/.gemini/settings.json`, `~/.copilot/hooks/agent-tag.json`,
@@ -135,6 +182,64 @@ Notes per agent:
 - **OpenCode.** OpenCode has no command hooks. The generated plugin runs `agent-tag attach` on
   `session.created` from inside the OpenCode server process, which `attach` finds as the agent.
   OpenCode 1.x plugins do not run in 2.x; the plugin targets the 2.x API and is not verified.
+  The vendor's configuration page says managed settings have the highest precedence, so users and
+  projects cannot override them; that is why `--managed` counts as enforced.
+
+### The agents added in version 24
+
+Version 23 added their catalog entries and version 24 added the hook generation, read from each
+project's documentation and source on 2026-12-05. Per-user files (`~/.kiro/hooks/agent-tag.json`,
+`~/.qwen/settings.json`, ...) tag the sessions of users who keep them. Where the table above says
+`--managed: no`, `integrate --managed` stops with the reason, because a file in a user's home
+directory is the only place the agent reads: install it per account (for new accounts, from
+`/etc/skel`) with your configuration management.
+
+- **Goose** (`goose`). A plugin: `plugin.json` and `hooks/hooks.json` under
+  `~/.agents/plugins/agent-tag/`. Hooks run with `sh -c` on every OS, so Windows needs `sh` (Git for
+  Windows) or the hook fails open. A `disabledPlugins` setting, a project plugin of the same name or
+  `GOOSE_PATH_ROOT` turns it off. Goose honours `OTEL_RESOURCE_ATTRIBUTES`.
+- **Crush** (`crush`). A `hooks` member in `crush.json` (user: `~/.config/crush/crush.json`; machine:
+  `/etc/crush/crush.json`, Unix only). The system file has the **lowest** priority, `crush --clean`
+  skips every configuration and `CRUSH_GLOBAL_CONFIG` moves it, so even the machine-wide file is
+  bypassable. Hooks run in Crush's embedded POSIX shell on every OS.
+- **Kiro CLI** (`kiro`). `~/.kiro/hooks/agent-tag.json`. Kiro CLI 3 is the single `kiro-cli` binary;
+  the Kiro IDE is another product whose `SessionStart` hooks were reported not to run, so it is not
+  covered. Kiro has no administrator-owned hook level. `--fail-closed` adds the attach on
+  `UserPromptSubmit`, where exit status 2 blocks the prompt (Kiro CLI 3.7 or later).
+- **Qwen Code** (`qwen-code`). A Claude-style `hooks` member in `settings.json` (user, or the system
+  file in `/etc/qwen-code`). Qwen Code has no binary of its own, so the catalog finds it by command
+  line (`@qwen-code/qwen-code`, or its standalone `qwen-code/lib/cli.js`). `--safe-mode`, `--bare`,
+  `disableAllHooks` and `QWEN_CODE_SYSTEM_SETTINGS_PATH` all get around it.
+- **Cline** (`cline`). An executable file named `TaskStart` in `~/.cline/hooks`, for the CLI only
+  (the VS Code extension runs inside the editor's extension host and has no process of its own). The
+  CLI starts the hook detached and never waits for it, hooks are switched off in `--yolo` runs (the
+  default of one-shot and piped runs), and the hook has to print `{}`, which the script does after
+  `attach`.
+- **Amp** (`amp`). A TypeScript plugin, `~/.config/amp/plugins/agent-tag.ts`, that spawns
+  `agent-tag attach` on `session.start`. Amp has no command hooks; the plugin API and the spawn call
+  are not verified against a live Amp, and a project plugin of the same name takes precedence.
+- **Droid** (`droid`). `~/.factory/hooks.json`, or with `--managed` the `hooks` member of the
+  system-managed `settings.json` (`/etc/factory`, `/Library/Application Support/Factory`,
+  `C:\Program Files\Factory`), which the vendor documents as authoritative and not weakenable by
+  users. An organization's `allowManagedHooksOnly` drops user hooks, so use `--managed` there.
+- **Kimi Code** (`kimi-cli`). A `[[hooks]]` table in `config.toml` (user: `~/.kimi-code`; managed:
+  `/etc/kimi/code`, `/Library/Application Support/Kimi/Code`, `C:\Program Files\Kimi\Code`). Managed
+  hooks run before user hooks and users cannot disable them; on Linux and macOS the managed file
+  must be owned by root and not group-writable, or Kimi Code skips it. The archived Python
+  `kimi-cli` (now `kimi-legacy`) reads `~/.kimi/config.toml` and is not covered.
+- **Mistral Vibe** (`mistral-vibe`). `~/.vibe/hooks.toml`. A hook's stdout must be empty or a JSON
+  object, or the hook counts as failed; `attach` writes nothing to stdout. The hook runs under the
+  `vibe-app-server` Python process, a child of `vibe-rs`, which `attach` finds as the agent.
+- **Antigravity CLI** (`antigravity`). `~/.gemini/config/hooks.json`. Hooks answer with a JSON object
+  on stdout, so the command prints `{}` after `attach`. No administrator-owned location, trust gate
+  or lock is documented; hooks in the CLI's `settings.json` are silently not loaded.
+- **Windsurf** (`windsurf`, now Devin Desktop and the Devin CLI). The `hooks` member of
+  `~/.config/devin/config.json`. The agent is the `devin` harness; the editor's own names stay on
+  the catalog's editor list. Exit status 2 on `SessionStart` refuses the session locally, so
+  `--fail-closed` is a gate here: the only agent where a session start itself can be stopped.
+- **Not hookable:** Aider (no hook, no plugin API, no administrator level), Continue (the CLI's hook
+  engine exists, but no released version calls it) and Roo Code (an editor extension without hooks,
+  archived upstream).
 
 ## Machine policy
 
@@ -247,16 +352,20 @@ process's children, so the untagged-agent rules still flag an attached agent. Re
 ## Limits
 
 - **A hook is a claim until it is enforced.** Where the agent cannot enforce its hooks (Gemini
-  CLI, Cursor, VS Code agent mode, OpenCode as far as verified, and every per-user file), a user
-  can remove the hook, and an attached session proves only that the hook ran. Where it can
-  (Claude Code, Codex and Copilot CLI per their documentation), a user still cannot be stopped
-  from running another copy of the agent with a different configuration directory or an older
-  version; reconcile reports such an agent as `untagged`.
+  CLI, Cursor, Antigravity, Goose, Crush, Amp, Cline, Kiro, Qwen Code, Windsurf, Mistral Vibe, VS
+  Code agent mode, and every per-user file), a user can remove the hook, and an attached session
+  proves only that the hook ran. Where it can (Claude Code, Codex, Copilot CLI, OpenCode, Droid and
+  Kimi Code, per their documentation), a user still cannot be stopped from running another copy of
+  the agent with a different configuration directory or an older version; reconcile reports such an
+  agent as `untagged`.
+- **Agents without any hook** (Aider, Continue, Roo Code) cannot be attached at all: only a wrapper
+  in front of them, or `reconcile` reporting them as `untagged`, covers them.
 - **Same-user code is you.** Code running as your account can run `agent-tag attach` itself,
   below your agent, with your tag. Reconcile can only establish that a genuine attach ran below
   the bound agent binary, as the bound account, on the bound host.
-- **Fail-closed blocks prompts, not sessions.** No agent lets a session-start hook stop a session.
-  Fail-closed for Claude Code and Codex blocks each prompt until an attach succeeds.
+- **Fail-closed blocks prompts, not sessions** (with one exception). Fail-closed for Claude Code,
+  Codex and Kiro blocks each prompt until an attach succeeds. Windsurf (Devin) lets exit status 2
+  on `SessionStart` refuse the session itself.
 - **Agents inside editors, browsers and clouds** are not processes `attach` can find, except as
   the editor process itself.
 - **`agent-tag scan` cannot verify an attach.** The attach process is gone before any process
@@ -265,7 +374,8 @@ process's children, so the untagged-agent rules still flag an attached agent. Re
   telemetry that records process starts, through `reconcile`, verifies it
   ([scan.md](scan.md#what-scan-cannot-verify)).
 - **Not live-tested.** Hook inputs, configuration paths and enforcement come from vendor
-  documentation read on 2026-12-04. Vendors change them often.
+  documentation read on 2026-12-04 and, for the agents of version 24, 2026-12-05. Vendors change
+  them often.
 
 ## Validation
 
@@ -275,7 +385,17 @@ What CI checks, on Linux, macOS and Windows unless noted:
   ([e2e/testdata/hooks](../e2e/testdata/hooks/README.md)) is fed to `attach` below a process
   named like the agent, through `sh -c` for the agents that use a shell (Linux and macOS). It
   must exit 0 within 100 ms with empty stdout and stderr, write one `attach` record and marker per
-  session, and `list` must show the agent `attached`, then `stale` once it exits.
+  session, and `list` must show the agent `attached`, then `stale` once it exits. An agent that
+  runs under an interpreter (Qwen Code) is started as `node` with its package path on the command
+  line, so the test also covers the catalog's command line markers.
+- **Catalog and support** (`internal/integrate`): every catalog agent has an attach statement in
+  `support.go`, `--managed` is refused exactly where the agent has no machine-wide level, a plan is
+  `Enforced` exactly where the statement says so, and `--fail-closed` is accepted exactly where it
+  blocks something.
+- **Detection content** (`rules`): the rules are what `go run ./cmd/rulegen` writes from the
+  catalog, so an agent that is in the catalog is in every "known agent without a tag" rule. On the
+  Windows runner `TestSysmonChainsaw` starts one untagged fake of **every** catalog agent that has
+  a `.exe` name and requires the Sigma rule to fire for each.
 - **Refusals**: a tag for another kind, an unknown tag, no agent above the hook; fail-open and
   fail-closed exit statuses; default tags and `attach_fail_closed` from a machine policy.
 - **Reconcile**: a fake agent attaches from its hook; an EDR export built from the recorded facts

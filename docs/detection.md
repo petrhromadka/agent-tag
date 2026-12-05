@@ -57,15 +57,13 @@ log, including `watch` verdicts, a rule for tag ids in a CDB list of revoked tag
 launches whose reconcile verdict the `wazuh-cdb` connector pushed as a CDB list by launch id. See
 [Scan and watch](scan.md#osquery-pack) and [connectors/wazuh.md](connectors/wazuh.md).
 
-The agent list covers Claude Code, Codex CLI, Gemini CLI, GitHub Copilot CLI, Antigravity CLI
-(`agy`), OpenCode and the Cursor CLI agent (`cursor-agent`). It is the agent catalog,
-[catalog/agents.json](../catalog/agents.json), which `reconcile` reads too; see
-[catalog/README.md](../catalog/README.md). The model API hosts, browsers and editors of the
-LLM-egress rules are in the catalog too. Each rule marks its lists with `EXTEND HERE`, and
-`go test ./rules` fails when a rule file is missing an entry of the catalog. Process names are
-best-effort and should be checked on your fleet. The Cursor editor itself (`Cursor.exe`) and the
-Antigravity editor are not in the list: they are editors, not launched agents, and would flag
-every IDE session.
+The agent list is the agent catalog, [catalog/agents.json](../catalog/agents.json) (20 agents; list it
+with `agent-tag catalog`), which `reconcile` reads too; see [catalog/README.md](../catalog/README.md).
+The rules are **generated** from it: `go run ./cmd/rulegen` rewrites the process names, command-line
+markers, shims and model API hosts of every rule, and `go test ./rules` fails when a rule file
+differs. Process names are best-effort and should be checked on your fleet. The editors themselves
+(`Cursor.exe`, the Antigravity and Windsurf editors) are not in the list: they are editors, not
+launched agents, and would flag every IDE session.
 
 ## Verdicts in Microsoft Defender
 

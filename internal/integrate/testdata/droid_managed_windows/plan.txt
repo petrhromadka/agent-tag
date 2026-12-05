@@ -1,0 +1,27 @@
+== C:\Program Files\Factory\settings.json
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"C:\\Program Files\\agent-tag\\agent-tag.exe\" attach --agent droid --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}
+install: Merge the hooks member into the system-managed settings.json (administrator-owned).
+
+== Droid: what this enforces
+enforced: yes, per the vendor's documentation (not live-tested)
+Per the vendor's documentation the system-managed settings file is the authoritative source of organization settings on the machine, users cannot override or weaken it, and organization hooks cannot be removed by lower levels. Only an organization hooksDisabled: true stops them. A copy of the agent that does not read the file, and a failing or slow hook (fail-open), still run untagged. This follows the vendor's documentation as read on 2026-12-05; it has not been tested against a live installation.
+
+notes:
+- Droid runs hook commands with /bin/sh -c on Linux and macOS and through cmd.exe (/d /s /c) on Windows.
+- The droid binary is native; an npm install puts a node launcher in front of it, which is not the agent.
+- Fail-closed is not available: exit status 2 on SessionStart is a non-blocking error.
+- Droid honours OTEL_RESOURCE_ATTRIBUTES for its own telemetry (it needs OTEL_TELEMETRY_ENDPOINT); set it in the environment that starts Droid: agent_tag.id=agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef,agent_tag.kid=56475aa75463474c0285df5dbf2bcab7,gen_ai.agent.name=claude

@@ -22,8 +22,8 @@
 //   - Falcon cannot see the agent-tag verdicts. Without the lookup (Option 1, last block) this lists
 //     verified agents too. Only `agent-tag reconcile` verifies.
 //
-// EXTEND HERE (twice per option: the host list and the browser/editor list). Keep both in sync with
-// catalog/agents.json (go test ./rules checks that every host and every name is present).
+// The host lists are generated from catalog/agents.json (go run ./cmd/rulegen); keep the browser/editor lists in sync with
+// it by hand (go test ./rules checks that every host and every name is present).
 // REPLACE: nothing is required. Narrow it by host with a ComputerName filter if the result is large.
 
 // ---- Option 1: LogScale / Next-Gen SIEM -------------------------------------------------------
@@ -52,14 +52,23 @@ defineTable(name="agent_tag_procs", start=7d,
     include=[aid, TargetProcessId, ComputerName, FileName, ImageFileName, CommandLine, UserName,
              RawProcessId, ProcessStartTime])
 | #event_simpleName=DnsRequest
+// GENERATED BEGIN crowdstrike-llm-hosts: model API hosts (go run ./cmd/rulegen; edit catalog/agents.json)
 | in(DomainName, ignoreCase=true, values=[
-    "*-aiplatform.googleapis.com", "*.openai.azure.com", "*.services.ai.azure.com",
-    "aicode.googleapis.com", "aiplatform.googleapis.com", "api.anthropic.com", "api.cohere.com",
-    "api.deepseek.com", "api.fireworks.ai", "api.githubcopilot.com", "api.groq.com", "api.mistral.ai",
+    "*-aiplatform.googleapis.com", "*.api5.cursor.sh", "*.codeium.com", "*.githubcopilot.com",
+    "*.openai.azure.com", "*.services.ai.azure.com", "aicode.googleapis.com",
+    "aiplatform.googleapis.com", "ampcode.com", "api.anthropic.com", "api.cline.bot",
+    "api.cohere.com", "api.continue.dev", "api.deepseek.com", "api.devin.ai", "api.eu.factory.ai",
+    "api.factory.ai", "api.fireworks.ai", "api.groq.com", "api.kimi.com", "api.mistral.ai",
     "api.openai.com", "api.perplexity.ai", "api.together.ai", "api.together.xyz", "api.x.ai",
-    "api2.cursor.sh", "api5.cursor.sh", "bedrock-mantle.*.api.aws", "bedrock-runtime-fips.*.amazonaws.com",
-    "bedrock-runtime.*.amazonaws.com", "chatgpt.com", "cloudcode-pa.googleapis.com",
-    "daily-cloudcode-pa.googleapis.com", "generativelanguage.googleapis.com", "openrouter.ai"])
+    "api2.cursor.sh", "api5.cursor.sh", "app.devin.ai", "auth.kimi.com", "bedrock-mantle.*.api.aws",
+    "bedrock-runtime-fips.*.amazonaws.com", "bedrock-runtime.*.amazonaws.com",
+    "businessaicode.eu.rep.googleapis.com", "businessaicode.googleapis.com",
+    "businessaicode.us.rep.googleapis.com", "chatgpt.com", "cloudcode-pa.googleapis.com",
+    "copilot-proxy.githubusercontent.com", "daily-cloudcode-pa.googleapis.com",
+    "generativelanguage.googleapis.com", "hyper.charm.land", "opencode.ai", "openrouter.ai",
+    "q.eu-central-1.amazonaws.com", "q.us-east-1.amazonaws.com", "runtime.eu-central-1.kiro.dev",
+    "runtime.us-east-1.kiro.dev"])
+// GENERATED END crowdstrike-llm-hosts
 | match(table=agent_tag_procs, field=[aid, ContextProcessId], column=[aid, TargetProcessId], strict=true)
 // Optional: leave out processes that agent-tag reconcile verified (verdict "verified"; a verified
 // agent's descendants have the same verdict). Falcon cannot see the verdicts, so this needs the
@@ -85,13 +94,24 @@ defineTable(name="agent_tag_procs", start=7d,
 // No lookup of the verdicts here: use Option 1 for that.
 //
 // event_simpleName=DnsRequest
-//     DomainName IN ("*-aiplatform.googleapis.com", "*.openai.azure.com", "*.services.ai.azure.com",
-//         "aicode.googleapis.com", "aiplatform.googleapis.com", "api.anthropic.com", "api.cohere.com",
-//         "api.deepseek.com", "api.fireworks.ai", "api.githubcopilot.com", "api.groq.com", "api.mistral.ai",
-//         "api.openai.com", "api.perplexity.ai", "api.together.ai", "api.together.xyz", "api.x.ai",
-//         "api2.cursor.sh", "api5.cursor.sh", "bedrock-mantle.*.api.aws", "bedrock-runtime-fips.*.amazonaws.com",
-//         "bedrock-runtime.*.amazonaws.com", "chatgpt.com", "cloudcode-pa.googleapis.com",
-//         "daily-cloudcode-pa.googleapis.com", "generativelanguage.googleapis.com", "openrouter.ai")
+// GENERATED BEGIN crowdstrike-llm-hosts-legacy: model API hosts (go run ./cmd/rulegen; edit catalog/agents.json)
+//     DomainName IN ("*-aiplatform.googleapis.com", "*.api5.cursor.sh", "*.codeium.com",
+//                    "*.githubcopilot.com", "*.openai.azure.com", "*.services.ai.azure.com",
+//                    "aicode.googleapis.com", "aiplatform.googleapis.com", "ampcode.com",
+//                    "api.anthropic.com", "api.cline.bot", "api.cohere.com", "api.continue.dev",
+//                    "api.deepseek.com", "api.devin.ai", "api.eu.factory.ai", "api.factory.ai",
+//                    "api.fireworks.ai", "api.groq.com", "api.kimi.com", "api.mistral.ai",
+//                    "api.openai.com", "api.perplexity.ai", "api.together.ai", "api.together.xyz",
+//                    "api.x.ai", "api2.cursor.sh", "api5.cursor.sh", "app.devin.ai", "auth.kimi.com",
+//                    "bedrock-mantle.*.api.aws", "bedrock-runtime-fips.*.amazonaws.com",
+//                    "bedrock-runtime.*.amazonaws.com", "businessaicode.eu.rep.googleapis.com",
+//                    "businessaicode.googleapis.com", "businessaicode.us.rep.googleapis.com",
+//                    "chatgpt.com", "cloudcode-pa.googleapis.com",
+//                    "copilot-proxy.githubusercontent.com", "daily-cloudcode-pa.googleapis.com",
+//                    "generativelanguage.googleapis.com", "hyper.charm.land", "opencode.ai",
+//                    "openrouter.ai", "q.eu-central-1.amazonaws.com", "q.us-east-1.amazonaws.com",
+//                    "runtime.eu-central-1.kiro.dev", "runtime.us-east-1.kiro.dev")
+// GENERATED END crowdstrike-llm-hosts-legacy
 // | rename ContextProcessId_decimal as TargetProcessId_decimal
 // | join type=inner aid, TargetProcessId_decimal
 //     [ search event_simpleName=ProcessRollup2

@@ -68,8 +68,46 @@ type Agent struct {
 	Signers []Signer `json:"signers"`
 	// LLMDomains are the model API domains the agent calls by default.
 	LLMDomains []string `json:"llm_domains"`
+	// Class says what kind of product the agent is: ClassCLI (the default
+	// when empty), ClassDesktop, ClassEditor or ClassExtension. Only a
+	// product with process names of its own is matched in process telemetry;
+	// an editor or an extension that runs inside the editor has none, on
+	// purpose, because the name of an editor would flag every session.
+	Class string `json:"class,omitempty"`
+	// Executables are the documented places the agent's program is
+	// installed, per operating system.
+	Executables []Executable `json:"executables,omitempty"`
+	// DefenderName is the name Microsoft Defender's AgentsInfo table gives
+	// the agent, when Defender lists it.
+	DefenderName string `json:"defender_name,omitempty"`
 	// Sources say where the facts come from.
 	Sources []string `json:"sources,omitempty"`
+}
+
+// Classes of agent products.
+const (
+	// ClassCLI is a command line agent: a program of its own.
+	ClassCLI = "cli"
+	// ClassDesktop is a desktop app of its own.
+	ClassDesktop = "desktop"
+	// ClassEditor is an editor with an agent built in.
+	ClassEditor = "editor"
+	// ClassExtension is an agent that runs inside an editor's extension host.
+	ClassExtension = "extension"
+)
+
+// Executable is a documented install location of an agent's program.
+type Executable struct {
+	// OS is "linux", "macos" or "windows".
+	OS string `json:"os"`
+	// Path is where the program is, as the vendor writes it (~ is the home
+	// directory, %VAR% a Windows variable).
+	Path string `json:"path"`
+	// Via says how it gets there: "install script", "npm", "brew", ...
+	Via string `json:"via,omitempty"`
+	// Source says where the fact comes from, when it is not one of the
+	// agent's sources.
+	Source string `json:"source,omitempty"`
 }
 
 // Signer is a code signing identity of an agent's vendor.
@@ -159,6 +197,19 @@ func Parse(data []byte) (*Catalog, error) {
 		}
 		for _, s := range a.Shims {
 			c.shims = append(c.shims, marker{text: normalize(s), agent: a})
+		}
+		switch a.Class {
+		case "", ClassCLI, ClassDesktop, ClassEditor, ClassExtension:
+		default:
+			return nil, fmt.Errorf("agent %s: class must be cli, desktop, editor or extension, not %q", a.Name, a.Class)
+		}
+		for _, x := range a.Executables {
+			if x.OS != "linux" && x.OS != "macos" && x.OS != "windows" {
+				return nil, fmt.Errorf("agent %s: executable os must be linux, macos or windows, not %q", a.Name, x.OS)
+			}
+			if x.Path == "" {
+				return nil, fmt.Errorf("agent %s: an executable needs a path", a.Name)
+			}
 		}
 		for _, s := range a.Signers {
 			if s.OS != "windows" && s.OS != "macos" {
@@ -320,6 +371,49 @@ func (c *Catalog) IsLauncher(name string) bool {
 		}
 	}
 	return false
+}
+
+// ClassOf returns the agent's class, "cli" when the entry names none.
+func (a *Agent) ClassOf() string {
+	if a.Class == "" {
+		return ClassCLI
+	}
+	return a.Class
+}
+
+// Search returns the agents that match every term, in catalog order. A term
+// matches, ignoring case, when it is part of an agent's kind, name, class,
+// process names, command-line markers, shims, model API hosts or install
+// paths. No terms match every agent.
+func (c *Catalog) Search(terms ...string) []*Agent {
+	var out []*Agent
+	for i := range c.Agents {
+		a := &c.Agents[i]
+		hay := strings.ToLower(strings.Join(a.searchText(), "\n"))
+		ok := true
+		for _, t := range terms {
+			if t = strings.ToLower(strings.TrimSpace(t)); t != "" && !strings.Contains(hay, t) {
+				ok = false
+				break
+			}
+		}
+		if ok {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+func (a *Agent) searchText() []string {
+	text := []string{a.Kind, a.Name, a.ClassOf()}
+	text = append(text, a.ProcessNames...)
+	text = append(text, a.CmdlineMarkers...)
+	text = append(text, a.Shims...)
+	text = append(text, a.LLMDomains...)
+	for _, x := range a.Executables {
+		text = append(text, x.Path)
+	}
+	return text
 }
 
 // Kind returns the agent with the given kind, or nil.

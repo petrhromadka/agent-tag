@@ -23,9 +23,10 @@ logsource:
     category: process_creation
     product: linux
 detection:
-    # EXTEND HERE: one entry per agent process name without .exe (keep in sync with catalog/agents.json)
+    # one entry per agent process name without .exe (generated from catalog/agents.json: go run ./cmd/rulegen)
     selection_agent:
         Image|endswith:
+            # GENERATED BEGIN sigma-unix-images: agent process names without .exe (go run ./cmd/rulegen; edit catalog/agents.json)
             - '/claude'
             - '/codex'
             - '/gemini'
@@ -34,12 +35,28 @@ detection:
             - '/opencode'
             - '/opencode2'
             - '/cursor-agent'
-    # EXTEND HERE: package names of agents that run under an interpreter
+            - '/goose'
+            - '/crush'
+            - '/amp'
+            - '/cline'
+            - '/.cline'
+            - '/continue-binary'
+            - '/kiro-cli'
+            - '/kiro-cli-chat'
+            - '/kiro-cli-term'
+            - '/devin'
+            - '/droid'
+            - '/vibe-rs'
+            - '/kimi'
+            - '/kimi-legacy'
+            # GENERATED END sigma-unix-images
+    # package names of agents that run under an interpreter (generated from catalog/agents.json: go run ./cmd/rulegen)
     selection_interpreter:
         Image|endswith:
             - '/node'
             - '/bun'
         CommandLine|contains:
+            # GENERATED BEGIN sigma-unix-markers: package names of the catalog agents (go run ./cmd/rulegen; edit catalog/agents.json)
             - '@anthropic-ai/claude-code'
             - '@openai/codex'
             - '@google/gemini-cli'
@@ -47,13 +64,38 @@ detection:
             - 'opencode-ai'
             - '@opencode/cli'
             - 'cursor-agent'
+            - '-m aider'
+            - 'aider-chat/bin/'
+            - '@charmland/crush'
+            - 'run-crush.js'
+            - '.amp/bin/amp'
+            - '@ampcode/cli'
+            - 'cli-wrapper.cjs'
+            - '--cline-hub-daemon'
+            - '@cline/cli-'
+            - 'node_modules/cline/bin/cline'
+            - '@continuedev/cli/dist/cn.js'
+            - '.roo/cli/bin/roo'
+            - '@qwen-code/qwen-code'
+            - 'qwen-code/lib/cli.js'
+            - '.local/lib/qwen-code/'
+            - 'qwen-code/node/'
+            - 'extensions/windsurf/devin/bin/devin'
+            - '.local/bin/devin'
+            - 'node_modules/droid/bin/droid'
+            - '@factory/cli-'
+            - '@moonshot-ai/kimi-code'
+            - '.kimi-code/bin/kimi'
+            - 'kimi_cli'
+            # GENERATED END sigma-unix-markers
     filter_agent_tag_launcher:
         ParentImage|endswith: '/agent-tag'
         # a launch claim as reconcile reads it: run or wrap, then --tag or -tag
         ParentCommandLine|re: '(^|\s)(run|wrap)\s(.*\s)?-{1,2}tag(\s|=)'
-    # EXTEND HERE: one entry per agent process name without .exe (an agent's own subprocesses)
+    # one entry per agent process name without .exe (an agent's own subprocesses; generated: go run ./cmd/rulegen)
     filter_agent_subprocess:
         ParentImage|endswith:
+            # GENERATED BEGIN sigma-unix-images: agent process names without .exe (go run ./cmd/rulegen; edit catalog/agents.json)
             - '/claude'
             - '/codex'
             - '/gemini'
@@ -62,6 +104,21 @@ detection:
             - '/opencode'
             - '/opencode2'
             - '/cursor-agent'
+            - '/goose'
+            - '/crush'
+            - '/amp'
+            - '/cline'
+            - '/.cline'
+            - '/continue-binary'
+            - '/kiro-cli'
+            - '/kiro-cli-chat'
+            - '/kiro-cli-term'
+            - '/devin'
+            - '/droid'
+            - '/vibe-rs'
+            - '/kimi'
+            - '/kimi-legacy'
+            # GENERATED END sigma-unix-images
     condition: (selection_agent or selection_interpreter) and not 1 of filter_*
 fields:
     - Image

@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/petrhromadka/agent-tag/catalog"
 )
 
 // sysmonLog is the event log Sysmon writes to.
@@ -157,6 +159,18 @@ func TestSysmonChainsaw(t *testing.T) {
 	stolenCmd := exec.Command(old, "run", "--tag", id, "--", evil)
 	stolen := s.start("stolen", stolenCmd)
 	untagged := s.start("untagged", detached(helper, untaggedAgent))
+	// Every other agent of the catalog that has a Windows image name, started
+	// without a launcher: the untagged rule must fire for each of them, so a
+	// catalog entry that the generated rules miss fails here.
+	catalogUntagged := map[string]int{}
+	for _, a := range catalog.Default().Agents {
+		for _, n := range a.ProcessNames {
+			if strings.HasSuffix(n, ".exe") && !strings.EqualFold(n, "claude.exe") {
+				catalogUntagged[n] = s.start("untagged-"+a.Kind, detached(helper, fakeAgent(t, strings.TrimSuffix(n, ".exe"))))
+				break
+			}
+		}
+	}
 	// wrap, the launch an IDE's process wrapper setting makes: the agent is the
 	// launcher's child, as with run, and is tagged.
 	wrapID, _ := e.issue("--kind", "claude-code", "--purpose", "e2e", "--ttl", "1h", "--launch", "wrap")
@@ -215,6 +229,12 @@ func TestSysmonChainsaw(t *testing.T) {
 		{1, wrapCmd.Process.Pid, "the wrap launcher"}, {1, wrapped, "the wrapped agent"},
 		{1, refusedPID, "the refused launch"},
 		{22, probePID, "the llmprobe DNS query"}, {22, browserPID, "the chrome.exe DNS query"},
+	}
+	for image, pid := range catalogUntagged {
+		expected = append(expected, struct {
+			event, pid int
+			what       string
+		}{1, pid, "the untagged " + image})
 	}
 	deadline := time.Now().Add(90 * time.Second)
 	for _, x := range expected {
@@ -340,6 +360,9 @@ func TestSysmonChainsaw(t *testing.T) {
 	// 3. The stolen tag through the old build: nothing, by design.
 	// 4. The untagged claude.
 	mustFire(untaggedRule, untagged, "claude.exe", "the untagged claude")
+	for image, pid := range catalogUntagged {
+		mustFire(untaggedRule, pid, image, "the untagged "+image+" (a catalog agent)")
+	}
 	mustStaySilent(untaggedRule, genuine, "the genuine agent")
 	mustStaySilent(untaggedRule, wrapped, "the agent of the genuine wrap launch")
 	// 5. The refused launch of a revoked tag.

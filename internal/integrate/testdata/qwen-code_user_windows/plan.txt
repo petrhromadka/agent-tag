@@ -1,0 +1,29 @@
+== %USERPROFILE%\.qwen\settings.json
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "name": "agent-tag",
+            "command": "& 'C:\\Program Files\\agent-tag\\agent-tag.exe' attach --agent qwen-code --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+            "shell": "powershell",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}
+install: Merge it into the existing settings.json.
+
+== Qwen Code: what this enforces
+enforced: no
+Not enforceable. The system settings file overrides user and project settings and its hooks load regardless of folder trust, but a user can start Qwen Code with --safe-mode or --bare (both turn hooks off), point QWEN_CODE_SYSTEM_SETTINGS_PATH at another file, move QWEN_HOME, or set disableAllHooks in the user settings. An attached Qwen Code session is a claim, not a gate. This follows the vendor's documentation as read on 2026-12-05; it has not been tested against a live installation.
+
+notes:
+- Qwen Code has no binary of its own: it is a node process (npm) or a private node running qwen-code/lib/cli.js (standalone install), which the catalog finds by command line.
+- The hook sets "shell" explicitly (bash, or powershell on Windows) because the default shell per OS is not documented.
+- Fail-closed is not available: its SessionStart hook cannot block the session.
+- Qwen Code honours OTEL_RESOURCE_ATTRIBUTES when its telemetry is enabled (telemetry.enabled); set it in the environment that starts Qwen Code: agent_tag.id=agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef,agent_tag.kid=56475aa75463474c0285df5dbf2bcab7,gen_ai.agent.name=claude

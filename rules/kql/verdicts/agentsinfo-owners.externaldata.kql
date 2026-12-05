@@ -52,20 +52,34 @@
 //
 // REPLACE: lookback, and the lookup URL below.
 let lookback = 7d;
-// EXTEND HERE: process names of agents (keep in sync with catalog/agents.json)
+// GENERATED BEGIN kql-names: process names of agents (go run ./cmd/rulegen; edit catalog/agents.json)
 let KnownAgents = dynamic([
-    "claude", "claude.exe", "codex", "codex.exe", "gemini", "gemini.exe",
-    "copilot", "copilot.exe", "agy", "agy.exe", "opencode", "opencode.exe",
-    "opencode2", "opencode2.exe", "cursor-agent", "cursor-agent.exe"
+    "claude", "claude.exe", "codex", "codex.exe", "gemini", "gemini.exe", "copilot", "copilot.exe",
+    "agy", "agy.exe", "opencode", "opencode.exe", "opencode2", "opencode2.exe", "cursor-agent",
+    "cursor-agent.exe", "goose", "goose.exe", "crush", "crush.exe", "amp", "amp.exe", "cline",
+    ".cline", "cline.exe", "continue-binary", "continue-binary.exe", "kiro-cli", "kiro-cli.exe",
+    "kiro-cli-chat", "kiro-cli-term", "devin", "devin.exe", "droid", "droid.exe", "vibe-rs",
+    "vibe-rs.exe", "kimi", "kimi.exe", "kimi-legacy", "kimi-legacy.exe"
 ]);
-// EXTEND HERE: package names that identify an agent when it runs under an interpreter
+// GENERATED END kql-names
+// GENERATED BEGIN kql-markers: package names that identify an agent under an interpreter (go run ./cmd/rulegen; edit catalog/agents.json)
 let AgentCmdMarkers = dynamic([
-    "@anthropic-ai/claude-code", "@openai/codex", "@google/gemini-cli",
-    "@github/copilot", "opencode-ai", "@opencode/cli", "cursor-agent"
+    "@anthropic-ai/claude-code", "@openai/codex", "@google/gemini-cli", "@github/copilot",
+    "opencode-ai", "@opencode/cli", "cursor-agent", "-m aider", "aider-chat/bin/",
+    "@charmland/crush", "run-crush.js", ".amp/bin/amp", "@ampcode/cli", "cli-wrapper.cjs",
+    "--cline-hub-daemon", "@cline/cli-", "node_modules/cline/bin/cline",
+    "@continuedev/cli/dist/cn.js", ".roo/cli/bin/roo", "@qwen-code/qwen-code",
+    "qwen-code/lib/cli.js", ".local/lib/qwen-code/", "qwen-code/node/",
+    "extensions/windsurf/devin/bin/devin", ".local/bin/devin", "node_modules/droid/bin/droid",
+    "@factory/cli-", "@moonshot-ai/kimi-code", ".kimi-code/bin/kimi", "kimi_cli"
 ]);
-// EXTEND HERE: interpreters that run an agent package
-let Interpreters = dynamic(["node", "node.exe", "bun", "bun.exe", "python", "python.exe", "python3",
-    "python3.exe", "deno", "deno.exe"]);
+// GENERATED END kql-markers
+// GENERATED BEGIN kql-interpreters: interpreters that run an agent package (go run ./cmd/rulegen; edit catalog/agents.json)
+let Interpreters = dynamic([
+    "node", "node.exe", "bun", "bun.exe", "python", "python.exe", "python3", "python3.exe", "deno",
+    "deno.exe"
+]);
+// GENERATED END kql-interpreters
 let HostKey = (h: string) { tolower(tostring(split(h, ".")[0])) };
 let AccountKey = (a: string) { tolower(tostring(split(tostring(split(a, "\\")[-1]), "@")[0])) };
 // VERDICT SOURCE BEGIN
@@ -82,16 +96,19 @@ let AgentRuns = DeviceProcessEvents
     | extend CmdNorm = replace_string(ProcessCommandLine, "\\", "/")
     | where FileName in~ (KnownAgents)
         or (FileName in~ (Interpreters) and CmdNorm has_any (AgentCmdMarkers))
-    // EXTEND HERE: catalog agent -> the Name Defender gives it in AgentsInfo
     | extend DefenderName = case(
-        FileName in~ ("claude", "claude.exe") or CmdNorm has "@anthropic-ai/claude-code", "Claude Code",
+        // GENERATED BEGIN kql-defender: the AgentsInfo name of each catalog agent that has one (go run ./cmd/rulegen; edit catalog/agents.json)
+        FileName in~ ("claude", "claude.exe")
+            or CmdNorm has "@anthropic-ai/claude-code", "Claude Code",
         FileName in~ ("codex", "codex.exe") or CmdNorm has "@openai/codex", "Codex CLI",
         FileName in~ ("gemini", "gemini.exe") or CmdNorm has "@google/gemini-cli", "Gemini CLI",
-        FileName in~ ("copilot", "copilot.exe") or CmdNorm has "@github/copilot", "GitHub Copilot CLI",
+        FileName in~ ("copilot", "copilot.exe")
+            or CmdNorm has "@github/copilot", "GitHub Copilot CLI",
         FileName in~ ("agy", "agy.exe"), "Antigravity CLI",
         FileName in~ ("opencode", "opencode.exe", "opencode2", "opencode2.exe")
             or CmdNorm has_any ("opencode-ai", "@opencode/cli"), "OpenCode",
         FileName in~ ("cursor-agent", "cursor-agent.exe") or CmdNorm has "cursor-agent", "Cursor",
+        // GENERATED END kql-defender
         "")
     | where isnotempty(DefenderName)
     | extend DeviceKey = tolower(DeviceName)

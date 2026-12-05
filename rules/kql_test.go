@@ -1033,13 +1033,6 @@ func kqlCatalog(t *testing.T) *catalog.Catalog {
 	return c
 }
 
-// kqlDefenderNames maps a catalog agent kind to the Name Defender gives it in AgentsInfo (the AI
-// agent support matrix on Microsoft Learn, read 2026-12-04).
-var kqlDefenderNames = map[string]string{
-	"claude-code": "Claude Code", "codex": "Codex CLI", "gemini-cli": "Gemini CLI", "copilot-cli": "GitHub Copilot CLI",
-	"antigravity": "Antigravity CLI", "opencode": "OpenCode", "cursor-agent": "Cursor",
-}
-
 func TestKQLListEveryAgent(t *testing.T) {
 	cat := kqlCatalog(t)
 	has := func(file, text, want, what string) {
@@ -1066,13 +1059,10 @@ func TestKQLListEveryAgent(t *testing.T) {
 					}
 				}
 			}
-			if strings.Contains(f, "agentsinfo") {
-				name, ok := kqlDefenderNames[a.Kind]
-				if !ok {
-					t.Errorf("%s: catalog agent %s (%s) has no Defender name in kqlDefenderNames (rules/kql_test.go): find it in the AI agent support matrix", f, a.Name, a.Kind)
-					continue
-				}
-				has(f, text, `"`+name+`"`, a.Name)
+			// An agent that Defender names in AgentsInfo (catalog defender_name)
+			// is joined to its profile; one that Defender does not list is not.
+			if strings.Contains(f, "agentsinfo") && a.DefenderName != "" && (len(a.ProcessNames) > 0 || len(a.CmdlineMarkers) > 0) {
+				has(f, text, `"`+a.DefenderName+`"`, a.Name)
 			}
 		}
 		for _, i := range cat.Interpreters {

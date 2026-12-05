@@ -18,8 +18,10 @@ type goldenCase struct {
 }
 
 // goldenCases lists the configurations the snapshots cover: every agent,
-// managed and not, on Linux and Windows; macOS for Claude Code and Codex;
-// fail-closed for Claude Code and Codex.
+// per user and, where the agent has a machine-wide level, managed, on Linux
+// and Windows; macOS for the agents whose paths differ there (Claude Code,
+// Codex, Qwen Code, Droid, Kimi Code); fail-closed for the agents that have
+// it.
 func goldenCases() []goldenCase {
 	var cases []goldenCase
 	add := func(agent, osName string, managed, failClosed bool) {
@@ -42,14 +44,29 @@ func goldenCases() []goldenCase {
 		cases = append(cases, goldenCase{o, name})
 	}
 	for _, agent := range Agents() {
+		sup, ok := SupportFor(agent)
+		if !ok {
+			continue
+		}
 		for _, managed := range []bool{true, false} {
+			if managed && !sup.Machine {
+				continue
+			}
 			for _, osName := range []string{"linux", "windows"} {
+				if managed && agent == Crush && osName == "windows" {
+					continue // Crush's system-wide crush.json exists on Unix only
+				}
 				add(agent, osName, managed, false)
 			}
-			if agent == ClaudeCode || agent == Codex {
+			switch agent {
+			case ClaudeCode, Codex, QwenCode, Droid, KimiCLI:
 				add(agent, "darwin", managed, false)
+			}
+			if canFailClosed(agent) {
 				add(agent, "linux", managed, true)
-				add(agent, "windows", managed, true)
+				if agent == ClaudeCode || agent == Codex {
+					add(agent, "windows", managed, true)
+				}
 			}
 		}
 	}

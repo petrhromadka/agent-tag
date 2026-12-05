@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "'C:\\Program Files\\agent-tag\\agent-tag.exe' attach --agent goose --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

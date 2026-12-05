@@ -33,8 +33,8 @@ install: Install it as the plugin directory's index.ts (OpenCode 2.x server plug
 install: Merge it into an existing system opencode.json; configured local plugin paths must be directories.
 
 == OpenCode: what this enforces
-enforced: no
-Not verified as enforceable. A plugin listed in the system opencode.json loads for every user, but whether a user can remove it and whether managed configuration can force-load it is unverified. The plugin runs inside the OpenCode server process, which attach finds as the agent. This follows the vendor's documentation as read on 2026-12-04; it has not been tested against a live installation.
+enforced: yes, per the vendor's documentation (not live-tested)
+Per the vendor's configuration documentation, managed settings (the system directories below) have the highest precedence, so users and projects cannot override the values they set, and the system plugins directory loads for every user. What is not verified is the OpenCode 2.x plugin API the generated plugin targets, and that a user without administrator rights cannot take the plugin out by other means. The plugin runs inside the OpenCode process, which attach finds as the agent. This follows the vendor's documentation as read on 2026-12-04; it has not been tested against a live installation.
 
 notes:
 - V1 plugins do not run in OpenCode 2.x; the plugin source targets the V2 API and is not verified against a live OpenCode.

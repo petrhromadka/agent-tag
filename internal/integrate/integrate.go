@@ -26,6 +26,19 @@ const (
 	CopilotCLI = "copilot-cli"
 	Cursor     = "cursor"
 	OpenCode   = "opencode"
+
+	// Added with the catalog of version 23.
+	Goose       = "goose"
+	Crush       = "crush"
+	Kiro        = "kiro"
+	QwenCode    = "qwen-code"
+	Cline       = "cline"
+	Amp         = "amp"
+	Droid       = "droid"
+	KimiCLI     = "kimi-cli"
+	MistralVibe = "mistral-vibe"
+	Antigravity = "antigravity"
+	Windsurf    = "windsurf"
 )
 
 // hookTimeout is the timeout given to every hook, in seconds (Gemini CLI
@@ -68,7 +81,8 @@ type Plan struct {
 
 // Agents returns the supported agent names in a fixed order.
 func Agents() []string {
-	return []string{ClaudeCode, Codex, GeminiCLI, CopilotCLI, Cursor, OpenCode}
+	return []string{ClaudeCode, Codex, GeminiCLI, CopilotCLI, Cursor, OpenCode,
+		Goose, Crush, Kiro, QwenCode, Cline, Amp, Droid, KimiCLI, MistralVibe, Antigravity, Windsurf}
 }
 
 var tagIDRe = regexp.MustCompile(`^agt2?_[0-9a-f]+_[0-9a-f]+$`)
@@ -89,8 +103,30 @@ func Generate(o Options) (*Plan, error) {
 		return copilotPlan(o)
 	case Cursor:
 		return cursorPlan(o)
-	default:
+	case OpenCode:
 		return opencodePlan(o)
+	case Goose:
+		return goosePlan(o)
+	case Crush:
+		return crushPlan(o)
+	case Kiro:
+		return kiroPlan(o)
+	case QwenCode:
+		return qwenPlan(o)
+	case Cline:
+		return clinePlan(o)
+	case Amp:
+		return ampPlan(o)
+	case Droid:
+		return droidPlan(o)
+	case KimiCLI:
+		return kimiPlan(o)
+	case MistralVibe:
+		return vibePlan(o)
+	case Antigravity:
+		return antigravityPlan(o)
+	default:
+		return windsurfPlan(o)
 	}
 }
 
@@ -121,10 +157,21 @@ func (o Options) validate() error {
 			return fmt.Errorf("the header must be a single line")
 		}
 	}
-	if o.FailClosed && o.Agent != ClaudeCode && o.Agent != Codex {
+	if o.FailClosed && !canFailClosed(o.Agent) {
 		return fmt.Errorf("fail-closed is not available for %s: %s", o.Agent, noBlock(o.Agent))
 	}
 	return nil
+}
+
+// canFailClosed reports whether --fail-closed does anything for the agent:
+// Claude Code and Codex block the prompt, Kiro blocks the prompt (3.7 or
+// later), and Windsurf (Devin) refuses the session itself.
+func canFailClosed(agent string) bool {
+	switch agent {
+	case ClaudeCode, Codex, Kiro, Windsurf:
+		return true
+	}
+	return false
 }
 
 // noBlock says why an agent's session-start hook cannot gate the session.
@@ -136,8 +183,22 @@ func noBlock(agent string) string {
 		return "its sessionStart hook cannot block and its hook timeouts are fail-open"
 	case Cursor:
 		return "its sessionStart hook is fire-and-forget and never blocks"
+	case OpenCode, Amp:
+		return "its plugin cannot block the session"
+	case Goose, Crush:
+		return "its SessionStart hook is observe-only and every hook failure is fail-open"
+	case Cline:
+		return "its TaskStart hook runs detached in the CLI and never blocks"
+	case Droid:
+		return "exit status 2 on SessionStart is a non-blocking error"
+	case KimiCLI:
+		return "its SessionStart hook is observation-only"
+	case MistralVibe:
+		return "its session_start hook only adds context and cannot block"
+	case Antigravity:
+		return "its SessionStart hook cannot block and hook errors are ignored"
 	}
-	return "its plugin cannot block the session"
+	return "its SessionStart hook cannot block the session"
 }
 
 func (o Options) validateBin() error {

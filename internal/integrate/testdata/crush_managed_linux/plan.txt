@@ -1,0 +1,20 @@
+== /etc/crush/crush.json
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "command": "'/usr/local/bin/agent-tag' attach --agent crush --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef"
+      }
+    ]
+  }
+}
+install: Merge it into an existing system crush.json.
+
+== Crush: what this enforces
+enforced: no
+Not enforceable. The system crush.json is read at the lowest priority, so a user's or project's configuration overrides it, and crush --clean starts without it. CRUSH_GLOBAL_CONFIG points Crush at another configuration. SessionStart is observe-only. This follows the vendor's documentation as read on 2026-12-05; it has not been tested against a live installation.
+
+notes:
+- Crush runs hook commands in its embedded POSIX shell on every OS, so the command line is quoted for sh; a hook that cannot start fails open.
+- Fail-closed is not available: its SessionStart hook is observe-only and every hook failure is fail-open.
+- Crush does not export OpenTelemetry, so no attributes are set.
