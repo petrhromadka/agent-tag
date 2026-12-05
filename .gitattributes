@@ -1,6 +1,9 @@
 # Test fixtures and golden files are compared byte for byte on every OS, so
 # they keep LF line endings on Windows checkouts too.
 **/testdata/** text eol=lf
+# The spec's launch proof vectors (section 14.8) are checked byte for byte
+# against the document, multi-line signature base included.
+docs/spec.md text eol=lf
 # Detection rules are read line by line by the consistency tests and by the
 # Sysmon test on Windows, and they are content to copy into other products:
 # LF everywhere.
