@@ -1,0 +1,165 @@
+package report
+
+import (
+	"encoding/json"
+	"io"
+	"time"
+)
+
+// SchemaVersion is the "v" member of the JSON form of the report. It changes
+// only when a member is removed or changes meaning.
+const SchemaVersion = 1
+
+type jsonTally struct {
+	Agents       int `json:"agents"`
+	ClaimInvalid int `json:"claim_invalid"`
+	Untagged     int `json:"untagged"`
+	OtherOwner   int `json:"other_owner"`
+	Verified     int `json:"verified"`
+}
+
+func tallyJSON(t Tally) jsonTally {
+	return jsonTally{t.Total, t.Invalid, t.Untagged, t.Other, t.Verified}
+}
+
+type jsonAgent struct {
+	Group   string `json:"group"`
+	Device  string `json:"device"`
+	PID     int    `json:"pid"`
+	Start   string `json:"start"`
+	Process string `json:"process,omitempty"`
+	Agent   string `json:"agent"`
+	Owner   string `json:"owner"`
+	Verdict string `json:"verdict"`
+	Reason  string `json:"reason,omitempty"`
+	Detail  string `json:"detail,omitempty"`
+	TagID   string `json:"tag_id,omitempty"`
+	Launch  string `json:"launch,omitempty"`
+	Mine    bool   `json:"mine"`
+	// ClaimsMyKey marks a claim that names one of the reader's keys.
+	ClaimsMyKey bool `json:"claims_my_key,omitempty"`
+}
+
+type jsonEntity struct {
+	Name string `json:"name"`
+	jsonTally
+	Requests *int     `json:"requests,omitempty"`
+	Rejected *int     `json:"rejected,omitempty"`
+	Others   []string `json:"others"`
+}
+
+type jsonBucket struct {
+	Start    string `json:"start"`
+	Launches int    `json:"launches"`
+	jsonTally
+}
+
+type jsonAction struct {
+	Severity int    `json:"severity"`
+	Count    int    `json:"count"`
+	Title    string `json:"title"`
+	Detail   string `json:"detail,omitempty"`
+	Command  string `json:"command,omitempty"`
+}
+
+type jsonTraffic struct {
+	Requests  int            `json:"requests"`
+	Forwarded int            `json:"forwarded"`
+	Rejected  int            `json:"rejected"`
+	Untagged  int            `json:"untagged"`
+	Bytes     int64          `json:"bytes"`
+	Verdicts  map[string]int `json:"verdicts"`
+	Owners    []OwnerTraffic `json:"owners"`
+	Findings  []jsonFinding  `json:"findings"`
+	FromLog   bool           `json:"from_log"`
+}
+
+type jsonFinding struct {
+	Finding  string `json:"finding"`
+	LaunchID string `json:"launch_id"`
+	Detail   string `json:"detail"`
+}
+
+// WriteJSON writes the report as JSON: the same numbers, agents and actions
+// as the HTML and Markdown, for scripts and dashboards. Agents are listed
+// worst first, owners and hosts in the order of the tables.
+func (r *Report) WriteJSON(w io.Writer) error {
+	doc := struct {
+		V         int          `json:"v"`
+		Title     string       `json:"title"`
+		Generated string       `json:"generated"`
+		Totals    jsonTally    `json:"totals"`
+		Mine      int          `json:"mine"`
+		Hosts     int          `json:"hosts"`
+		Agents    []jsonAgent  `json:"agents"`
+		Owners    []jsonEntity `json:"owners"`
+		HostRows  []jsonEntity `json:"by_host"`
+		Timeline  struct {
+			BucketSeconds int          `json:"bucket_seconds"`
+			Buckets       []jsonBucket `json:"buckets"`
+		} `json:"timeline"`
+		Traffic  *jsonTraffic `json:"traffic,omitempty"`
+		Actions  []jsonAction `json:"actions"`
+		Problems []string     `json:"problems"`
+		Sources  []Source     `json:"sources"`
+	}{V: SchemaVersion, Title: r.Title, Generated: r.Generated.Format(time.RFC3339), Totals: tallyJSON(r.Totals), Mine: r.Mine, Hosts: r.Devices}
+	doc.Agents = []jsonAgent{}
+	for _, a := range r.Agents {
+		row := &a.Row
+		doc.Agents = append(doc.Agents, jsonAgent{
+			Group: a.Group.Name(), Device: row.Device, PID: row.PID, Start: row.Start, Process: strip(row.Name),
+			Agent: strip(AgentLabel(row)), Owner: strip(OwnerLabel(row)), Verdict: row.Verdict, Reason: row.Reason,
+			Detail: oneLine(row.Detail), TagID: row.TagID, Launch: row.Launch, Mine: row.Mine, ClaimsMyKey: row.ClaimsMyKey,
+		})
+	}
+	entities := func(es []Entity) []jsonEntity {
+		out := []jsonEntity{}
+		for _, e := range es {
+			je := jsonEntity{Name: strip(e.Name), jsonTally: tallyJSON(e.Tally), Others: e.Others}
+			if je.Others == nil {
+				je.Others = []string{}
+			}
+			if e.HasLLM {
+				req, rej := e.Requests, e.Rejected
+				je.Requests, je.Rejected = &req, &rej
+			}
+			out = append(out, je)
+		}
+		return out
+	}
+	doc.Owners, doc.HostRows = entities(r.Owners), entities(r.Hosts)
+	doc.Timeline.Buckets = []jsonBucket{}
+	if len(r.Timeline.Buckets) > 0 {
+		doc.Timeline.BucketSeconds = int(r.Timeline.Bucket / time.Second)
+		for _, b := range r.Timeline.Buckets {
+			doc.Timeline.Buckets = append(doc.Timeline.Buckets, jsonBucket{Start: b.Start.Format(time.RFC3339), Launches: b.Total, jsonTally: tallyJSON(b.Tally)})
+		}
+	}
+	if t := r.Traffic; t != nil {
+		jt := &jsonTraffic{Requests: t.Requests, Forwarded: t.Forwarded, Rejected: t.Rejected, Untagged: t.Untagged,
+			Bytes: t.Bytes, Verdicts: t.Verdicts, Owners: t.Owners, FromLog: t.FromLog, Findings: []jsonFinding{}}
+		if jt.Owners == nil {
+			jt.Owners = []OwnerTraffic{}
+		}
+		for _, f := range t.Findings {
+			jt.Findings = append(jt.Findings, jsonFinding{Finding: f.Finding, LaunchID: f.LaunchID, Detail: oneLine(f.Detail)})
+		}
+		doc.Traffic = jt
+	}
+	doc.Actions = []jsonAction{}
+	for _, a := range r.Actions {
+		doc.Actions = append(doc.Actions, jsonAction{Severity: a.Severity, Count: a.Count, Title: a.Title, Detail: a.Detail, Command: a.Command})
+	}
+	doc.Problems = r.Problems
+	if doc.Problems == nil {
+		doc.Problems = []string{}
+	}
+	doc.Sources = r.Sources
+	if doc.Sources == nil {
+		doc.Sources = []Source{}
+	}
+	enc := json.NewEncoder(w)
+	enc.SetIndent("", "  ")
+	enc.SetEscapeHTML(false)
+	return enc.Encode(doc)
+}

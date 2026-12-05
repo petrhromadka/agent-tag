@@ -1,0 +1,429 @@
+package report
+
+import (
+	"bufio"
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"sort"
+	"time"
+
+	"github.com/petrhromadka/agent-tag/gateway"
+	"github.com/petrhromadka/agent-tag/internal/reconcile"
+	"github.com/petrhromadka/agent-tag/internal/scan"
+)
+
+// Input is one file to read: its name for the sources table and its bytes.
+type Input struct {
+	Name string
+	Data []byte
+}
+
+// Options configure Build.
+type Options struct {
+	Title string
+	// Generated is the time shown in the header; zero means now.
+	Generated time.Time
+	// Problems are input problems found while reading the files.
+	Problems []string
+}
+
+// ReadReconcile decodes a reconcile.json (or 'scan --json') document.
+func ReadReconcile(name string, data []byte) (*reconcile.Report, error) {
+	var rep reconcile.Report
+	dec := json.NewDecoder(bytes.NewReader(data))
+	if err := dec.Decode(&rep); err != nil {
+		return nil, fmt.Errorf("%s: not a reconcile report: %v", name, err)
+	}
+	if rep.V != reconcile.SchemaVersion {
+		return nil, fmt.Errorf("%s: not a reconcile report (v is %d, want %d)", name, rep.V, reconcile.SchemaVersion)
+	}
+	return &rep, nil
+}
+
+// ReadGatewayLog decodes the JSON lines of a gateway log. Lines that do not
+// parse are returned as problems, so one torn line does not lose the log.
+func ReadGatewayLog(name string, data []byte) ([]gateway.LogRecord, []string) {
+	var recs []gateway.LogRecord
+	var problems []string
+	sc := bufio.NewScanner(bytes.NewReader(data))
+	sc.Buffer(make([]byte, 0, 64*1024), 16<<20)
+	line := 0
+	for sc.Scan() {
+		line++
+		b := bytes.TrimSpace(sc.Bytes())
+		if len(b) == 0 {
+			continue
+		}
+		var rec gateway.LogRecord
+		if err := json.Unmarshal(b, &rec); err != nil || rec.Decision == "" {
+			if len(problems) < 20 {
+				problems = append(problems, fmt.Sprintf("%s line %d: not a gateway log record", name, line))
+			}
+			continue
+		}
+		recs = append(recs, rec)
+	}
+	if err := sc.Err(); err != nil {
+		problems = append(problems, fmt.Sprintf("%s: %v", name, err))
+	}
+	return recs, problems
+}
+
+// Sniff tells which kind of file data is: "reconcile" for a JSON document
+// with a "processes" member, "gateway-log" for JSON lines with a "decision"
+// member, "" for anything else.
+func Sniff(data []byte) string {
+	b := bytes.TrimSpace(data)
+	if len(b) == 0 || b[0] != '{' {
+		return ""
+	}
+	first := b
+	if i := bytes.IndexByte(b, '\n'); i >= 0 {
+		first = b[:i]
+	}
+	var probe struct {
+		Decision  string          `json:"decision"`
+		Processes json.RawMessage `json:"processes"`
+		Counts    json.RawMessage `json:"counts"`
+	}
+	if json.Unmarshal(first, &probe) == nil && probe.Decision != "" {
+		return "gateway-log"
+	}
+	var doc struct {
+		Processes json.RawMessage `json:"processes"`
+		Counts    json.RawMessage `json:"counts"`
+	}
+	if json.Unmarshal(b, &doc) == nil && (doc.Processes != nil || doc.Counts != nil) {
+		return "reconcile"
+	}
+	return ""
+}
+
+// Build merges the reconcile reports and gateway logs into a Report. reports
+// and logs are matched with names by index.
+func Build(opt Options, reports []*reconcile.Report, reportNames []string, logs [][]gateway.LogRecord, logNames []string) *Report {
+	r := &Report{Title: opt.Title, Generated: opt.Generated.UTC()}
+	for _, p := range opt.Problems {
+		r.Problems = append(r.Problems, strip(p))
+	}
+	if r.Title == "" {
+		r.Title = "Fleet report"
+	}
+	if opt.Generated.IsZero() {
+		r.Generated = time.Now().UTC()
+	}
+
+	rows := map[string]*reconcile.Row{}
+	var llm []reconcile.LLMLaunch
+	seenLaunch := map[string]bool{}
+	seenFinding := map[string]bool{}
+	var findings []reconcile.GatewayFinding
+	var untaggedGW []reconcile.GatewayUntagged
+	launcherOnly := 0
+	for i, rep := range reports {
+		src := Source{Name: reportNames[i], Kind: "reconcile"}
+		for _, in := range rep.Inputs {
+			src.Events += in.Events
+			if in.Format == scan.Source {
+				src.Kind = "scan"
+			}
+		}
+		for j := range rep.Processes {
+			p := rep.Processes[j]
+			if p.Role != reconcile.RoleAgent {
+				continue
+			}
+			src.Agents++
+			k := fmt.Sprintf("%s\x00%d\x00%s", p.Device, p.PID, p.Start)
+			if old, ok := rows[k]; ok && groupOf(old) <= groupOf(&p) {
+				continue
+			}
+			rows[k] = &p
+		}
+		launcherOnly += rep.Counts.LaunchersWithoutAgent
+		for _, p := range rep.Problems {
+			r.Problems = append(r.Problems, strip(p))
+		}
+		if rep.LLM != nil {
+			for _, l := range rep.LLM.Launches {
+				if !seenLaunch[l.LaunchID] {
+					seenLaunch[l.LaunchID] = true
+					llm = append(llm, l)
+				}
+			}
+			untaggedGW = append(untaggedGW, rep.LLM.Untagged...)
+			for _, f := range rep.LLM.Findings {
+				key := f.Finding + "\x00" + f.LaunchID + "\x00" + f.Detail
+				if !seenFinding[key] {
+					seenFinding[key] = true
+					findings = append(findings, f)
+				}
+			}
+		}
+		r.Sources = append(r.Sources, src)
+	}
+	r.LaunchersWithoutAgent = launcherOnly
+	r.GatewayOnly = len(reports) == 0 && len(logs) > 0
+
+	for _, p := range rows {
+		a := Agent{Row: *p, Group: groupOf(p)}
+		r.Agents = append(r.Agents, a)
+		r.Totals.add(a.Group)
+		if p.Mine {
+			r.Mine++
+		}
+	}
+	sort.Slice(r.Agents, func(i, j int) bool {
+		a, b := &r.Agents[i], &r.Agents[j]
+		if a.Group != b.Group {
+			return a.Group < b.Group
+		}
+		if a.Row.Start != b.Row.Start {
+			return a.Row.Start > b.Row.Start
+		}
+		if a.Row.Device != b.Row.Device {
+			return a.Row.Device < b.Row.Device
+		}
+		return a.Row.PID < b.Row.PID
+	})
+	r.Devices = len(r.Hostnames())
+
+	var gwRecords []gateway.LogRecord
+	for i, l := range logs {
+		r.Sources = append(r.Sources, Source{Name: logNames[i], Kind: "gateway-log", Events: len(l)})
+		gwRecords = append(gwRecords, l...)
+	}
+	r.Traffic = buildTraffic(llm, untaggedGW, findings, gwRecords)
+
+	r.Owners = entities(r, func(a *Agent) string { return OwnerLabel(&a.Row) }, func(a *Agent) string { return a.Row.Device })
+	r.Hosts = entities(r, func(a *Agent) string { return a.Row.Device }, func(a *Agent) string { return OwnerLabel(&a.Row) })
+	r.attachTraffic()
+	r.Timeline = buildTimeline(r.Agents, maxBuckets)
+	r.TimelineNarrow = buildTimeline(r.Agents, maxBucketsNarrow)
+	r.Actions = actions(r)
+	return r
+}
+
+// entities groups the agents by key. other names the other axis, listed in
+// Others.
+func entities(r *Report, key, other func(*Agent) string) []Entity {
+	byName := map[string]*Entity{}
+	others := map[string]map[string]bool{}
+	for i := range r.Agents {
+		a := &r.Agents[i]
+		k := key(a)
+		e := byName[k]
+		if e == nil {
+			e = &Entity{Name: k}
+			byName[k] = e
+			others[k] = map[string]bool{}
+		}
+		e.add(a.Group)
+		others[k][other(a)] = true
+	}
+	out := make([]Entity, 0, len(byName))
+	for k, e := range byName {
+		e.Others = sortedKeys(others[k])
+		out = append(out, *e)
+	}
+	// Invalid claims first, then the rest that needs a look, then by size
+	// and name.
+	sort.Slice(out, func(i, j int) bool {
+		a, b := out[i], out[j]
+		if a.Invalid != b.Invalid {
+			return a.Invalid > b.Invalid
+		}
+		if a.Attention() != b.Attention() {
+			return a.Attention() > b.Attention()
+		}
+		if a.Total != b.Total {
+			return a.Total > b.Total
+		}
+		return a.Name < b.Name
+	})
+	return out
+}
+
+// buildTraffic builds the gateway section from the reconciler's LLM blocks
+// and raw gateway logs. Raw logs give the totals when they are present: the
+// reconciler's per-launch counts only cover the launches it could join.
+func buildTraffic(llm []reconcile.LLMLaunch, untagged []reconcile.GatewayUntagged, findings []reconcile.GatewayFinding, recs []gateway.LogRecord) *Traffic {
+	if len(llm) == 0 && len(untagged) == 0 && len(findings) == 0 && len(recs) == 0 {
+		return nil
+	}
+	t := &Traffic{Verdicts: map[string]int{}, Launches: llm, Findings: findings}
+	sort.Slice(t.Launches, func(i, j int) bool {
+		a, b := t.Launches[i], t.Launches[j]
+		if a.Device != b.Device {
+			return a.Device < b.Device
+		}
+		if a.First != b.First {
+			return a.First < b.First
+		}
+		return a.LaunchID < b.LaunchID
+	})
+	owners := map[string]*OwnerTraffic{}
+	own := func(name string) *OwnerTraffic {
+		if name == "" {
+			name = "(untagged)"
+		}
+		o := owners[name]
+		if o == nil {
+			o = &OwnerTraffic{Owner: name}
+			owners[name] = o
+		}
+		return o
+	}
+	if len(recs) > 0 {
+		t.FromLog = true
+		for _, rec := range recs {
+			t.Requests++
+			t.Bytes += rec.RequestBytes + rec.ResponseBytes
+			switch rec.Decision {
+			case gateway.DecisionForwarded, gateway.DecisionAllowed:
+				t.Forwarded++
+			case gateway.DecisionRejected, gateway.DecisionDenied:
+				t.Rejected++
+			}
+			v := rec.Verdict
+			if v == "" {
+				v = "no verdict"
+			}
+			t.Verdicts[v]++
+			if rec.Verdict == gateway.VerdictUntagged || rec.LaunchID == "" {
+				t.Untagged++
+			}
+			o := own(rec.Owner)
+			o.Requests++
+			if rec.Decision == gateway.DecisionRejected || rec.Decision == gateway.DecisionDenied {
+				o.Rejected++
+			}
+		}
+	} else {
+		for _, l := range llm {
+			t.Requests += l.Requests
+			t.Forwarded += l.Forwarded
+			t.Rejected += l.Rejected
+			t.Bytes += l.RequestBytes + l.ResponseBytes
+			for v, n := range l.Verdicts {
+				t.Verdicts[v] += n
+			}
+			o := own(l.Owner)
+			o.Requests += l.Requests
+			o.Rejected += l.Rejected
+		}
+		for _, u := range untagged {
+			t.Requests += u.Requests
+			t.Untagged += u.Requests
+			t.Verdicts[u.Verdict] += u.Requests
+			own("").Requests += u.Requests
+		}
+	}
+	for _, o := range owners {
+		t.Owners = append(t.Owners, *o)
+	}
+	sort.Slice(t.Owners, func(i, j int) bool {
+		a, b := t.Owners[i], t.Owners[j]
+		if a.Requests != b.Requests {
+			return a.Requests > b.Requests
+		}
+		return a.Owner < b.Owner
+	})
+	return t
+}
+
+// attachTraffic adds the per-launch gateway usage to the owner and host
+// rows. Only launches the reconciler joined carry a device, so a report from
+// raw logs alone has traffic per owner (in the gateway section) but not per
+// host.
+func (r *Report) attachTraffic() {
+	if r.Traffic == nil {
+		return
+	}
+	owners := map[string]int{}
+	for i := range r.Owners {
+		owners[r.Owners[i].Name] = i
+	}
+	hosts := map[string]int{}
+	for i := range r.Hosts {
+		hosts[r.Hosts[i].Name] = i
+	}
+	for _, l := range r.Traffic.Launches {
+		name := l.Owner
+		if name == "" {
+			name = "(untagged)"
+		}
+		if i, ok := owners[name]; ok {
+			e := &r.Owners[i]
+			e.Requests += l.Requests
+			e.Rejected += l.Rejected
+			e.HasLLM = true
+		}
+		if i, ok := hosts[l.Device]; ok {
+			e := &r.Hosts[i]
+			e.Requests += l.Requests
+			e.Rejected += l.Rejected
+			e.HasLLM = true
+		}
+	}
+}
+
+// bucketSizes are the widths the timeline chooses from, the narrowest that
+// gives at most maxBuckets bars.
+var bucketSizes = []time.Duration{
+	time.Minute, 5 * time.Minute, 15 * time.Minute, time.Hour, 3 * time.Hour,
+	6 * time.Hour, 12 * time.Hour, 24 * time.Hour, 7 * 24 * time.Hour,
+}
+
+const (
+	maxBuckets       = 36
+	maxBucketsNarrow = 16
+)
+
+func buildTimeline(agents []Agent, limit int) Timeline {
+	var tl Timeline
+	type dated struct {
+		t time.Time
+		g Group
+	}
+	var ds []dated
+	for _, a := range agents {
+		t, ok := ParseTime(a.Row.Start)
+		if !ok {
+			tl.Undated++
+			continue
+		}
+		ds = append(ds, dated{t, a.Group})
+	}
+	if len(ds) == 0 {
+		return tl
+	}
+	tl.First, tl.Last = ds[0].t, ds[0].t
+	for _, d := range ds {
+		if d.t.Before(tl.First) {
+			tl.First = d.t
+		}
+		if d.t.After(tl.Last) {
+			tl.Last = d.t
+		}
+	}
+	span := tl.Last.Sub(tl.First)
+	tl.Bucket = bucketSizes[len(bucketSizes)-1]
+	for _, b := range bucketSizes {
+		if int(span/b)+1 <= limit {
+			tl.Bucket = b
+			break
+		}
+	}
+	start := tl.First.Truncate(tl.Bucket)
+	n := int(tl.Last.Sub(start)/tl.Bucket) + 1
+	tl.Buckets = make([]Bucket, n)
+	for i := range tl.Buckets {
+		tl.Buckets[i].Start = start.Add(time.Duration(i) * tl.Bucket)
+	}
+	for _, d := range ds {
+		tl.Buckets[int(d.t.Sub(start)/tl.Bucket)].add(d.g)
+	}
+	return tl
+}

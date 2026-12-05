@@ -569,3 +569,10 @@ trust problem (or, with connectors, a source or target that failed), and 2 a usa
   documentation as of 2026-12-04. Check the first run against your own data.
 - **Only processes are judged.** Agents that run inside an editor, in a browser or in the cloud
   never appear in endpoint process telemetry.
+
+## A report to hand on
+
+`agent-tag report reconcile.json --out fleet/` reads the `reconcile.json` that `--out` wrote (or
+`--format json`, also with `--gateway-log`) and writes one HTML page and a Markdown file: totals,
+untagged and foreign agents first, owners, hosts, the timeline and what to do. See
+[Fleet report](report.md).

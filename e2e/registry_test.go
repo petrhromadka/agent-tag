@@ -384,10 +384,23 @@ func TestRegistryRejects(t *testing.T) {
 	t.Run("expired index", func(t *testing.T) {
 		f := newRegFixture(t, bin, "--ttl", "2s", "--next-update", "1s")
 		defer f.Close()
-		start := time.Now()
 		u, _ := f.newUser(t)
-		u.mustDo("pull", f.URL)
-		if wait := 2500*time.Millisecond - time.Since(start); wait > 0 {
+		// The first pull has to happen within the 2s the index lives. When a
+		// loaded runner is slower than that, publish again and retry: that is
+		// no verdict on pull, only on the runner.
+		var published time.Time
+		for attempt := 0; ; attempt++ {
+			f.owner.mustDo("publish", "--to", f.dir, "--ttl", "2s", "--next-update", "1s")
+			published = time.Now()
+			_, errs, code := u.do("pull", f.URL)
+			if code == 0 {
+				break
+			}
+			if attempt == 4 || !strings.Contains(errs, "expired") || time.Since(published) < time.Second {
+				t.Fatalf("the first pull: code %d, stderr %q", code, errs)
+			}
+		}
+		if wait := 2500*time.Millisecond - time.Since(published); wait > 0 {
 			time.Sleep(wait)
 		}
 		rejected(t, f, u, "expired")
@@ -602,8 +615,21 @@ func TestMachinePolicyRegistries(t *testing.T) {
 	mustContain(t, "pull stdout", out, "trust bundle", "registry of key "+ownerKid[:12])
 
 	// No revocation list exists, and the owner never revoked anything: the
-	// fresh index vouches for that.
-	u.mustDo("run", "--tag", id, "--", selfExe(t))
+	// fresh index vouches for that. The index is fresh for 6s; when a loaded
+	// runner takes longer between the publication and the run, publish and
+	// pull again instead of failing on the runner.
+	for attempt := 0; ; attempt++ {
+		_, errs, code := u.do("run", "--tag", id, "--", selfExe(t))
+		if code == 0 {
+			break
+		}
+		if attempt == 4 || !strings.Contains(errs, "more than 6s ago") {
+			t.Fatalf("run under the machine policy: code %d, stderr %q", code, errs)
+		}
+		owner.mustDo("publish", "--to", platform)
+		published = time.Now()
+		u.mustDo("pull")
+	}
 	if !exists(agentOut) {
 		t.Fatal("the agent did not start under the machine policy")
 	}

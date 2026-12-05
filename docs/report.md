@@ -1,0 +1,112 @@
+# Fleet report
+
+`agent-tag report` turns verdicts into a report you can open, print and send: one HTML page that
+needs nothing else to display, and a Markdown version for a ticket or a chat message. It answers
+the questions a person asks after a scan or a reconcile run: how many agents are there, which ones
+are not mine, where, whose, since when, and what do I do about it.
+
+```sh
+agent-tag report --out fleet/
+# 28 agents on 1 host: 22 verified, 0 other owner, 6 claim invalid, 0 untagged
+# wrote fleet/report.html
+# wrote fleet/report.md
+# wrote fleet/report.json
+```
+
+Open `fleet/report.html` in any browser, or print it. Without files, `report` scans this machine
+first ([Scan and watch](scan.md)), so the line above is the whole workflow on one laptop.
+
+## What it looks like
+
+The screenshots show a report of a synthetic fleet (75 agents on 5 hosts), taken in Chrome.
+
+![The top of the report on a desktop: summary tiles, the verdict bar and the first agents that need attention](img/report-desktop.png)
+
+![The timeline of launches on a desktop, stacked by verdict](img/report-desktop-timeline.png)
+
+![The report on a 390 pixel phone: tiles, verdict bar and the first agent that needs attention](img/report-phone.png)
+
+## Inputs
+
+The report builds on verdicts that are already decided; it reads no telemetry and checks no
+signatures itself. Give it files, any mix of:
+
+| Input | Where it comes from | What it adds |
+| --- | --- | --- |
+| A reconcile report | `agent-tag scan --json`, `agent-tag reconcile --format json`, or `reconcile.json` in a `reconcile --out` directory | The agents and their verdicts. |
+| The same, with model API usage | `reconcile --gateway-log <log> ...` ([Gateway](gateway.md#the-reconciler-join)) | Requests and rejections per launch, so per owner and per host, and the gateway findings (`unknown-launch`, `host-mismatch`, `no-gateway-traffic`). |
+| A gateway log | `agent-tag gateway --log <file>` | Requests by gateway verdict and per owner, without agents. A log alone gives a traffic-only report. |
+
+```sh
+agent-tag scan --json > laptop.json
+agent-tag reconcile --input defender:processes.csv --input launchlog:launches.jsonl \
+    --gateway-log gateway.jsonl --format json > fleet.json
+agent-tag report laptop.json fleet.json gateway.jsonl --out report/
+```
+
+The kind of each file is detected from its content. Several reconcile reports are merged: the same
+process (device, process id and start time) counts once, with its worst verdict. `-` reads one
+file from stdin, so `agent-tag scan --json | agent-tag report -` works.
+
+## What is in it
+
+The HTML page and the Markdown report have the same sections, in this order:
+
+1. **Summary.** How many agents need a look out of how many, on how many hosts, with the four
+   verdict counts: claim invalid, untagged, other owner, verified.
+2. **Needs attention.** The untagged and foreign agents first: invalid claims (with the reason and
+   the reconciler's explanation, and whether the claim names one of your keys), then untagged
+   agents, then agents under another owner's valid tag. Each shows its host, start time, process,
+   account, launch mode and tag id.
+3. **What to do.** A numbered list written from the verdicts, most urgent first, each with the
+   agents it covers and, where one exists, the command to run: revoke a stolen tag, vouch for a
+   launcher build, pull a registry, tag an untagged agent, switch the gateway to `require`.
+   When nothing is wrong it says so.
+4. **By owner** and **By host.** One row per owner and per host, with a bar of the verdict mix, the
+   four counts and, when the gateway data names them, requests and rejections. Rows with invalid
+   claims come first.
+5. **Timeline of launches.** Agents started per bucket (a minute up to a week, chosen so that
+   there are at most 36 bars; 16 on a phone), stacked by verdict, and the latest launches as a
+   table.
+6. **Model API traffic**, when there is gateway data: requests, forwards, rejections, requests
+   without a launch id, bytes, gateway verdicts per owner and the findings.
+7. **Verified agents**, **Inputs** and **Input problems.**
+
+A long table is cut at 200 rows; the counts above it always include everything.
+
+## The HTML file
+
+The page is one file, built to stay that way:
+
+- Inline CSS and inline SVG charts. No script, no font, no image and no link to another site. A
+  `Content-Security-Policy` in the page (`default-src 'none'`) makes the browser enforce that, so a
+  process name taken from telemetry cannot make the report load anything.
+- Every value that came from telemetry is escaped, and bidirectional text controls are removed.
+- It follows the reader's light or dark setting, works from 320 pixels up (tables turn into rows on
+  a phone, the timeline into fewer wider bars) and has a print stylesheet: white paper, colors
+  kept, cards and rows not split across pages, the navigation hidden.
+- Charts have text twins: every bar has a hover title, the summary counts are numbers, and the
+  latest launches are a table.
+- Colors are never the only signal: each verdict has a name next to its color.
+
+## Flags
+
+| Flag | Meaning |
+| --- | --- |
+| `--out <dir>` | Write `report.html`, `report.md` and `report.json` into the directory. |
+| `--html <file>`, `--md <file>` | Write one of them to a file; `-` is stdout. |
+| `--format md\|html\|json`, `--json` | What to print on stdout when no file is named (default `md`). `--json` is `--format json` and, as on every command, also turns errors into JSON on stderr. The JSON has the numbers, agents, owners, hosts, timeline, traffic and actions of the other two, for scripts and dashboards. |
+| `--title <text>` | The title (default `Fleet report`). |
+| `--generated-at <RFC 3339>` | The time shown as the generation time, for reproducible output. |
+| `--fail` | Exit 1 when any agent is untagged, foreign or invalid, for a CI or cron job that should alert. |
+| `--me`, `--launcher`, `--catalog`, `--home` | Only when no file is given and the report scans this machine: the same flags as [`scan`](scan.md). |
+
+When a report goes to stdout (`--md -`), the summary and file names go to stderr, so a pipe carries
+only the report.
+
+## Reading the verdicts
+
+A report shows the verdicts; it does not add trust to them. *Verified* means what it means in
+[Reconcile](reconcile.md#verdicts), including its limit: it cannot tell a process from other code
+that runs as the same account on the same device. Gateway findings are only as good as the
+gateway logs: a launch the gateway never saw shows as `no-gateway-traffic`, not as an error.

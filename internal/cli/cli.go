@@ -79,6 +79,7 @@ Commands:
   export     render a tag as an Agent Passport claim set, or verify a passport
   reconcile  verify the agent launches in EDR process telemetry; --from and --push
              pull it from EDR and SIEM APIs and push the verdicts back
+  report     build the fleet report (HTML, Markdown, JSON) from scan, reconcile and gateway output
   doctor     check this machine's setup: keys, trust, registry freshness, hooks, launch log, clock
   completion print the completion script of a shell (bash, zsh, fish, powershell)
   man        write the man pages
@@ -154,6 +155,8 @@ func (a *App) Run(args []string) int {
 		return a.reconcile(rest)
 	case "doctor":
 		return a.doctor(rest)
+	case "report":
+		return a.fleetReport(rest)
 	case "version", "--version", "-version":
 		return a.version(rest)
 	case "help", "-h", "--help", "-help":

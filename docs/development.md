@@ -40,6 +40,10 @@ repository (see [Documentation](#documentation) below).
   marker files, launch log, commands.
 - `internal/proc`: process facts (creation time, executable and its hash, script interpreter,
   liveness, account) and the process table, read from the operating system.
+- `internal/report`: `agent-tag report`. `Build` merges reconcile reports and gateway logs into one
+  model (totals, agents worst first, owners, hosts, timeline, traffic, actions); `html.go`,
+  `svg.go` and `css.go` write the self-contained page, `markdown.go` the Markdown. It decides no
+  verdicts.
 - `internal/scan`: the process snapshot of `scan` and `watch` as normalized process events, the
   image hash cache, and the incremental launch log reader.
 - `internal/tui`: the terminal interface of `top`: the model (rows, selection, sort, filter, tabs),
@@ -73,6 +77,9 @@ repository (see [Documentation](#documentation) below).
   any output when the APIs echo credentials in their errors (`connectors_test.go`), and, with
   `AGENT_TAG_ELASTIC_URL` set, a pull, reconcile and push against a real Elasticsearch ending in
   a `LOOKUP JOIN` (`elastic_test.go`; CI runs it through `scripts/validate-elastic.sh`).
+  Fleet coverage (`fleet_test.go`): issue, publish, pull, run, scan, reconcile and report in one
+  scenario, and the report's escaping of hostile telemetry; `surface_test.go` walks every command
+  (usage, unknown flag, documented). CI runs both as a named step on three operating systems.
 - `rules/`: `go test ./rules` checks every rule against the catalog, the Wazuh samples against
   the launch log format, the JSON content, and that the two variants of each verdict rule differ
   only in their source. In CI (Linux):

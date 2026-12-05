@@ -8,12 +8,14 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"runtime"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -34,7 +36,11 @@ func TestMain(m *testing.M) {
 	default:
 		os.Exit(helperAgent())
 	}
-	os.Exit(m.Run())
+	code := m.Run()
+	if sharedBin.dir != "" {
+		_ = os.RemoveAll(sharedBin.dir)
+	}
+	os.Exit(code)
 }
 
 type snapshot struct {
@@ -126,9 +132,41 @@ func (e *env) mustDo(args ...string) string {
 	return out
 }
 
+// sharedBin is the agent-tag binary without build flags, built once per test
+// process: about thirty tests need exactly that binary, and a build takes
+// seconds on a loaded runner. No test changes it.
+var sharedBin struct {
+	once sync.Once
+	dir  string
+	path string
+	err  error
+}
+
+// buildBinary returns an agent-tag binary. Without ldflags it is the shared
+// build; with ldflags it is a private build for the test.
 func buildBinary(t *testing.T, ldflags ...string) string {
 	t.Helper()
-	bin := filepath.Join(t.TempDir(), "agent-tag")
+	if len(ldflags) == 0 {
+		sharedBin.once.Do(func() {
+			sharedBin.dir, sharedBin.err = os.MkdirTemp("", "agent-tag-e2e-bin")
+			if sharedBin.err == nil {
+				sharedBin.path, sharedBin.err = goBuild(sharedBin.dir)
+			}
+		})
+		if sharedBin.err != nil {
+			t.Fatal(sharedBin.err)
+		}
+		return sharedBin.path
+	}
+	bin, err := goBuild(t.TempDir(), ldflags...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return bin
+}
+
+func goBuild(dir string, ldflags ...string) (string, error) {
+	bin := filepath.Join(dir, "agent-tag")
 	if runtime.GOOS == "windows" {
 		bin += ".exe"
 	}
@@ -139,9 +177,9 @@ func buildBinary(t *testing.T, ldflags ...string) string {
 	c := exec.Command("go", append(args, "./cmd/agent-tag")...)
 	c.Dir = ".."
 	if out, err := c.CombinedOutput(); err != nil {
-		t.Fatalf("go build: %v\n%s", err, out)
+		return "", fmt.Errorf("go build: %v\n%s", err, out)
 	}
-	return bin
+	return bin, nil
 }
 
 var (

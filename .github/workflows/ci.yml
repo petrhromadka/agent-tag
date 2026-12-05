@@ -64,6 +64,19 @@ jobs:
       - name: man pages are up to date
         if: runner.os == 'Linux'
         run: scripts/gen-man.sh --check
+      # The whole life of an agent fleet through the real binary on every OS: issue, publish, pull,
+      # run, scan, reconcile and report (e2e/fleet_test.go), plus the walk over every command
+      # (e2e/surface_test.go). The report it builds is attached, to open in a browser.
+      - name: fleet scenario (issue, publish, pull, run, scan, reconcile, report)
+        env:
+          AGENT_TAG_REPORT_DIR: ${{ runner.temp }}/fleet-report
+        run: go test ./e2e -run '^(TestFleetScenario|TestReportEscapesTelemetry|TestCLISurface)$' -v -count=1
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: fleet-report-${{ runner.os }}
+          path: ${{ runner.temp }}/fleet-report
+          if-no-files-found: ignore
       - name: validate generated integration configs
         if: runner.os == 'Linux'
         run: scripts/validate-integrations.sh
