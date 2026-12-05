@@ -28,9 +28,10 @@ logsource:
     category: process_creation
     product: windows
 detection:
-    # EXTEND HERE: one entry per agent process name ending in .exe (keep in sync with catalog/agents.json)
+    # one entry per agent process name ending in .exe (generated from catalog/agents.json: go run ./cmd/rulegen)
     selection_agent:
         Image|endswith:
+            # GENERATED BEGIN sigma-windows-images: agent process names ending in .exe (go run ./cmd/rulegen; edit catalog/agents.json)
             - '\claude.exe'
             - '\codex.exe'
             - '\gemini.exe'
@@ -39,12 +40,25 @@ detection:
             - '\opencode.exe'
             - '\opencode2.exe'
             - '\cursor-agent.exe'
-    # EXTEND HERE: package names of agents that run under an interpreter
+            - '\goose.exe'
+            - '\crush.exe'
+            - '\amp.exe'
+            - '\cline.exe'
+            - '\continue-binary.exe'
+            - '\kiro-cli.exe'
+            - '\devin.exe'
+            - '\droid.exe'
+            - '\vibe-rs.exe'
+            - '\kimi.exe'
+            - '\kimi-legacy.exe'
+            # GENERATED END sigma-windows-images
+    # package names of agents that run under an interpreter (generated from catalog/agents.json: go run ./cmd/rulegen)
     selection_interpreter:
         Image|endswith:
             - '\node.exe'
             - '\bun.exe'
         CommandLine|contains:
+            # GENERATED BEGIN sigma-windows-markers: package names, as written and with Windows separators (go run ./cmd/rulegen; edit catalog/agents.json)
             - '@anthropic-ai/claude-code'
             - '@openai/codex'
             - '@google/gemini-cli'
@@ -52,19 +66,62 @@ detection:
             - 'opencode-ai'
             - '@opencode/cli'
             - 'cursor-agent'
+            - '-m aider'
+            - 'aider-chat/bin/'
+            - '@charmland/crush'
+            - 'run-crush.js'
+            - '.amp/bin/amp'
+            - '@ampcode/cli'
+            - 'cli-wrapper.cjs'
+            - '--cline-hub-daemon'
+            - '@cline/cli-'
+            - 'node_modules/cline/bin/cline'
+            - '@continuedev/cli/dist/cn.js'
+            - '.roo/cli/bin/roo'
+            - '@qwen-code/qwen-code'
+            - 'qwen-code/lib/cli.js'
+            - '.local/lib/qwen-code/'
+            - 'qwen-code/node/'
+            - 'extensions/windsurf/devin/bin/devin'
+            - '.local/bin/devin'
+            - 'node_modules/droid/bin/droid'
+            - '@factory/cli-'
+            - '@moonshot-ai/kimi-code'
+            - '.kimi-code/bin/kimi'
+            - 'kimi_cli'
             # the same package paths with Windows separators (node_modules\@scope\name)
             - '@anthropic-ai\claude-code'
             - '@openai\codex'
             - '@google\gemini-cli'
             - '@github\copilot'
             - '@opencode\cli'
-    # EXTEND HERE: shim scripts that start an agent (catalog shims), run by a script host
+            - 'aider-chat\bin\'
+            - '@charmland\crush'
+            - '.amp\bin\amp'
+            - '@ampcode\cli'
+            - '@cline\cli-'
+            - 'node_modules\cline\bin\cline'
+            - '@continuedev\cli\dist\cn.js'
+            - '.roo\cli\bin\roo'
+            - '@qwen-code\qwen-code'
+            - 'qwen-code\lib\cli.js'
+            - '.local\lib\qwen-code\'
+            - 'qwen-code\node\'
+            - 'extensions\windsurf\devin\bin\devin'
+            - '.local\bin\devin'
+            - 'node_modules\droid\bin\droid'
+            - '@factory\cli-'
+            - '@moonshot-ai\kimi-code'
+            - '.kimi-code\bin\kimi'
+            # GENERATED END sigma-windows-markers
+    # shim scripts that start an agent (catalog shims), run by a script host (generated: go run ./cmd/rulegen)
     selection_shim:
         Image|endswith:
             - '\cmd.exe'
             - '\powershell.exe'
             - '\pwsh.exe'
         CommandLine|contains:
+            # GENERATED BEGIN sigma-windows-shims: shim scripts of the catalog agents (go run ./cmd/rulegen; edit catalog/agents.json)
             - 'claude.cmd'
             - 'claude.ps1'
             - 'codex.cmd'
@@ -77,13 +134,23 @@ detection:
             - 'opencode.ps1'
             - 'opencode2.cmd'
             - 'opencode2.ps1'
+            - 'cursor-agent.cmd'
+            - 'cursor-agent.ps1'
+            - 'cline.cmd'
+            - 'cline.ps1'
+            - 'cn.cmd'
+            - 'cn.ps1'
+            - 'qwen.cmd'
+            - 'qwen.ps1'
+            # GENERATED END sigma-windows-shims
     filter_agent_tag_launcher:
         ParentImage|endswith: '\agent-tag.exe'
         # a launch claim as reconcile reads it: run or wrap, then --tag or -tag
         ParentCommandLine|re: '(^|\s)(run|wrap)\s(.*\s)?-{1,2}tag(\s|=)'
-    # EXTEND HERE: one entry per agent process name ending in .exe (an agent's own subprocesses)
+    # one entry per agent process name ending in .exe (an agent's own subprocesses; generated: go run ./cmd/rulegen)
     filter_agent_subprocess:
         ParentImage|endswith:
+            # GENERATED BEGIN sigma-windows-images: agent process names ending in .exe (go run ./cmd/rulegen; edit catalog/agents.json)
             - '\claude.exe'
             - '\codex.exe'
             - '\gemini.exe'
@@ -92,6 +159,18 @@ detection:
             - '\opencode.exe'
             - '\opencode2.exe'
             - '\cursor-agent.exe'
+            - '\goose.exe'
+            - '\crush.exe'
+            - '\amp.exe'
+            - '\cline.exe'
+            - '\continue-binary.exe'
+            - '\kiro-cli.exe'
+            - '\devin.exe'
+            - '\droid.exe'
+            - '\vibe-rs.exe'
+            - '\kimi.exe'
+            - '\kimi-legacy.exe'
+            # GENERATED END sigma-windows-images
     condition: (selection_agent or selection_interpreter or selection_shim) and not 1 of filter_*
 fields:
     - Image

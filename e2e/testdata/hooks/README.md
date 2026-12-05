@@ -13,5 +13,25 @@ live agent.
 | `cursor.json` | Cursor `sessionStart` | https://cursor.com/docs/hooks | Built from the documented common and `sessionStart` members |
 | `opencode.json` | OpenCode `session.created` | The plugin `agent-tag integrate opencode` generates | What that plugin writes |
 
+Added in version 24, read on 2026-12-05 from each project's own documentation and source (the
+page or file is named in `agent-tag catalog show <kind>`). Several have no documented example, so
+the members are built from the documented fields; the key that carries the session id differs per
+agent, which is why `attach` accepts `session_id`, `sessionId`, `sessionID`, `conversationId` and
+`taskId`.
+
+| File | Agent and event | Session id member |
+| --- | --- | --- |
+| `goose.json` | Goose `SessionStart` | `session_id` |
+| `crush.json` | Crush `SessionStart` | `session_id` |
+| `kiro.json` | Kiro CLI `SessionStart` | `session_id` |
+| `qwen-code.json` | Qwen Code `SessionStart` (run under `node`) | `session_id` |
+| `cline.json` | Cline `TaskStart` (the hook's name in the payload is `agent_start`) | `taskId` |
+| `amp.json` | Amp `session.start`, as the generated plugin passes it | `session_id` |
+| `droid.json` | Droid `SessionStart` | `session_id` |
+| `kimi-cli.json` | Kimi Code `SessionStart` | `session_id` |
+| `mistral-vibe.json` | Mistral Vibe `session_start` (below `vibe-rs`) | `session_id` |
+| `antigravity.json` | Antigravity CLI `SessionStart` | `conversationId` |
+| `windsurf.json` | Windsurf (Devin) `SessionStart` | `session_id` |
+
 `attach` reads only the session id: `session_id`, or `sessionId` for Copilot CLI's camelCase
-events. Everything else must be ignored, including members a later version adds.
+events, or one of the keys above. Everything else must be ignored, including members a later version adds.

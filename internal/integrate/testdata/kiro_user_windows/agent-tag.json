@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "agent-tag-sessionstart",
+      "trigger": "SessionStart",
+      "action": {
+        "type": "command",
+        "command": "\"C:\\Program Files\\agent-tag\\agent-tag.exe\" attach --agent kiro --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef"
+      },
+      "timeout": 30,
+      "enabled": true
+    }
+  ]
+}

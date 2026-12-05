@@ -132,7 +132,7 @@ the EDR sees.
 | Signed tags | Issue, verify and revoke Ed25519 tags (JWS), with 128-bit key ids and an open format. | [Getting started](docs/getting-started.md), [spec](docs/spec.md) |
 | Bindings | Limit a tag to accounts, an exact executable or code signer, hosts and launch modes. | [Bindings](docs/reference/bindings.md) |
 | Launch traces | `run` and `wrap` start any agent as a child of the launcher, with a marker file, a launch log and OpenTelemetry attributes. | [What EDR sees](docs/edr-traces.md) |
-| Attach (v6) | Tag agents that an IDE, a desktop app or a shell starts, from their own session-start hook; hook configuration for six agents. | [Attach](docs/attach.md) |
+| Attach (v6) | Tag agents that an IDE, a desktop app or a shell starts, from their own session-start hook; hook configuration for 17 agents (v24). | [Attach](docs/attach.md) |
 | Registry (v4) | Publish tags and revocations as static signed files, pull them elsewhere, trust an org through a signed bundle. | [Registry](docs/registry.md) |
 | Machine policy | Let an administrator fix whose tags a machine trusts and how fresh revocations must be. | [Machine policy](docs/reference/policy.md) |
 | Reconcile (v5) | Verify launches in exported EDR telemetry (Defender, Sysmon, Falcon, osquery, Elastic) and emit verdicts as JSON, CSV and Markdown. | [Reconcile](docs/reconcile.md) |
@@ -147,6 +147,7 @@ the EDR sees.
 | Key directory (v26) | `publish` also writes a Web Bot Auth style key directory of the keys that certify launches, optionally signed for its host, with spec text and test vectors. | [Standards interop](docs/standards.md#publish-a-key-directory), [spec 15](docs/spec.md#15-standards-interop) |
 | Onboarding (v19) | `agent-tag init` sets up an account in one command: owner, key with safe permissions, trust, a first tag and agent hooks; also for scripts and CI. | [Onboarding](docs/onboarding.md) |
 | Completion and man pages (v20) | Shell completion for bash, zsh, fish and PowerShell, help with an example for every command, and man pages. | [Onboarding](docs/onboarding.md#shell-completion) |
+| Agent catalog (v23) | 20 coding agents with process names, install paths and model hosts, each sourced from the project's own docs; `agent-tag catalog` lists and searches them and says per agent whether its hook can be enforced or bypassed. Detection rules are generated from it. | [Agent catalog](docs/catalog.md) |
 | Docs overhaul (v11, v12) | This landing page, the docs index and reorganised pages, and a CI link check. | [Docs index](docs/README.md) |
 | Install and reproducible builds (v21, v22) | Release binaries rebuild byte for byte (CI builds twice and compares); `install.sh` and `install.ps1` verify the download against `SHA256SUMS`; Homebrew and Scoop templates; a distroless gateway image. | [Install](docs/install.md) |
 

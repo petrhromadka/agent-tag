@@ -1,0 +1,17 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "name": "agent-tag",
+            "command": "'/usr/local/bin/agent-tag' attach --agent qwen-code --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+            "shell": "bash",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -17,7 +17,7 @@ Registries and revocations
   pass  revocation lists  none yet (nothing is revoked)
 
 Attach hooks
-  pass  agents            no supported agent found (looked for claude-code, codex, gemini-cli, copilot-cli, cursor, opencode)
+  pass  agents            no supported agent found (looked for claude-code, codex, gemini-cli, copilot-cli, cursor, opencode, goose, crush, kiro, qwen-code, cline, amp, droid, kimi-cli, mistral-vibe, antigravity, windsurf)
 
 Launch log
   pass  launch log        $TMP/launches.jsonl, not written yet (the first launch creates it)

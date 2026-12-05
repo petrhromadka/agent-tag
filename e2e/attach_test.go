@@ -108,13 +108,21 @@ type runningAgent struct {
 // starts and then keeps running until stopped.
 func (e *env) startAgent(path string, hooks []hookSpec) *runningAgent {
 	e.t.Helper()
+	return e.startAgentArgs(path, nil, hooks)
+}
+
+// startAgentArgs is startAgent for an agent whose command line matters: one
+// that runs under an interpreter, which the catalog finds by a marker in the
+// arguments.
+func (e *env) startAgentArgs(path string, argv []string, hooks []hookSpec) *runningAgent {
+	e.t.Helper()
 	dir := e.t.TempDir()
 	out, stop := filepath.Join(dir, "hooks.json"), filepath.Join(dir, "stop")
 	spec, err := json.Marshal(hooks)
 	if err != nil {
 		e.t.Fatal(err)
 	}
-	c := exec.Command(path)
+	c := exec.Command(path, argv...)
 	c.Env = append(os.Environ(), "AGENT_TAG_HOME="+e.home, "AGENT_TAG_MARKER_DIR="+e.active,
 		helperEnv+"=hook", "E2E_HOOKS="+string(spec), "E2E_OUT="+out, "E2E_STOP="+stop)
 	c.Env = append(c.Env, e.extra...)
@@ -174,7 +182,7 @@ func sessionOf(t *testing.T, input string) string {
 	if err := json.Unmarshal([]byte(input), &in); err != nil {
 		t.Fatal(err)
 	}
-	for _, k := range []string{"session_id", "sessionId"} {
+	for _, k := range []string{"session_id", "sessionId", "conversationId", "taskId"} {
 		if s, ok := in[k].(string); ok {
 			return s
 		}
@@ -201,13 +209,26 @@ func TestAttachContract(t *testing.T) {
 	cases := []struct {
 		agent, process string
 		shell          bool
+		argv           []string // arguments of the agent process, for an agent that runs under an interpreter
 	}{
-		{"claude-code", "claude", false},
-		{"codex", "codex", true},
-		{"gemini-cli", "gemini", true},
-		{"copilot-cli", "copilot", true},
-		{"cursor", "cursor-helper", true}, // the editor's process: not in the catalog
-		{"opencode", "opencode", false},
+		{"claude-code", "claude", false, nil},
+		{"codex", "codex", true, nil},
+		{"gemini-cli", "gemini", true, nil},
+		{"copilot-cli", "copilot", true, nil},
+		{"cursor", "cursor-helper", true, nil}, // the editor's process: not in the catalog
+		{"opencode", "opencode", false, nil},
+		// version 24: the agents that were added with the catalog of version 23
+		{"goose", "goose", true, nil},
+		{"crush", "crush", false, nil}, // Crush runs hooks in its own embedded shell: no shell process
+		{"kiro", "kiro-cli", true, nil},
+		{"qwen-code", "node", true, []string{"/opt/node_modules/@qwen-code/qwen-code/scripts/cli-entry.js"}}, // no binary of its own: found by command line
+		{"cline", "cline", true, nil},
+		{"amp", "amp", false, nil}, // a plugin spawns attach from inside the amp process
+		{"droid", "droid", true, nil},
+		{"kimi-cli", "kimi", true, nil},
+		{"mistral-vibe", "vibe-rs", true, nil},
+		{"antigravity", "agy", true, nil},
+		{"windsurf", "devin", true, nil},
 	}
 	for _, c := range cases {
 		t.Run(c.agent, func(t *testing.T) {
@@ -219,7 +240,7 @@ func TestAttachContract(t *testing.T) {
 				args = []string{"/bin/sh", "-c", posixQuote(bin) + " attach --agent " + c.agent + " --tag " + id}
 			}
 			hooks := []hookSpec{{args, input}, {args, input}, {args, input}}
-			a := e.startAgent(fakeAgent(t, c.process), hooks)
+			a := e.startAgentArgs(fakeAgent(t, c.process), c.argv, hooks)
 			defer a.Stop()
 			fastest := time.Hour
 			for i, r := range a.report.Results {

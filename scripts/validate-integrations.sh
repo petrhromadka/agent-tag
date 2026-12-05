@@ -29,10 +29,29 @@ GOFLAGS="${GOFLAGS:-} -buildvcs=false" go build -C "$root" -o "$work/agent-tag" 
 export AGENT_TAG_HOME="$work/home"
 mkdir -p "$AGENT_TAG_HOME"
 
-agents=(claude-code codex gemini-cli copilot-cli cursor opencode)
+# Agents with an administrator-owned level get --managed; the others have only
+# per-user files, and --managed must be refused for them, with the reason.
+agents=(claude-code codex gemini-cli copilot-cli cursor opencode crush qwen-code droid kimi-cli)
+user_only=(antigravity goose amp cline kiro windsurf mistral-vibe)
 for os in linux windows; do
   for agent in "${agents[@]}"; do
+    # Crush's system-wide file exists on Unix only.
+    if [ "$agent" = crush ] && [ "$os" = windows ]; then
+      continue
+    fi
     "$work/agent-tag" integrate "$agent" --tag "$tag" --managed --os "$os" --out "$work/out/$os/$agent" >/dev/null 2>&1
+  done
+  user_agents=("${user_only[@]}")
+  if [ "$os" = windows ]; then
+    user_agents+=(crush)
+  fi
+  for agent in "${user_agents[@]}"; do
+    "$work/agent-tag" integrate "$agent" --tag "$tag" --os "$os" --out "$work/out/$os/$agent" >/dev/null 2>&1
+    if "$work/agent-tag" integrate "$agent" --tag "$tag" --managed --os "$os" >/dev/null 2>"$work/refusal"; then
+      echo "integrate $agent --managed succeeded, but $agent has no administrator-owned location" >&2
+      exit 1
+    fi
+    grep -q "no administrator-owned location" "$work/refusal" || { echo "integrate $agent --managed: no reason given" >&2; cat "$work/refusal" >&2; exit 1; }
   done
   for agent in claude-code codex; do
     "$work/agent-tag" integrate "$agent" --tag "$tag" --managed --fail-closed --os "$os" --out "$work/out/$os/$agent-fail-closed" >/dev/null 2>&1
@@ -64,6 +83,22 @@ assert any("attach" in c for c in cmds), "no SessionStart hook runs attach"
 PY
 done
 echo "ok: Codex requirements.toml files parse and pin managed hooks"
+
+# (b2) The other TOML files (Kimi Code, Mistral Vibe) parse and hold an attach hook.
+toml_count=0
+while IFS= read -r f; do
+  python3 -I - "$f" <<'PY'
+import sys, tomllib
+
+with open(sys.argv[1], "rb") as fh:
+    doc = tomllib.load(fh)
+hooks = doc.get("hooks", [])
+text = repr(hooks)
+assert "attach" in text, "no hook runs attach"
+PY
+  toml_count=$((toml_count + 1))
+done < <(find "$work/out" \( -path '*/kimi-cli/*.toml' -o -path '*/mistral-vibe/*.toml' \) -type f | sort)
+echo "ok: $toml_count Kimi Code and Mistral Vibe TOML files parse and run attach"
 
 # (a) Claude Code settings against the published schema.
 claude_files=()

@@ -1,0 +1,22 @@
+== ~/.gemini/config/hooks.json
+{
+  "agent-tag": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "'/usr/local/bin/agent-tag' attach --agent antigravity --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef; echo '{}'"
+      }
+    ]
+  }
+}
+install: Merge it into the global hooks.json. Hooks placed in ~/.gemini/antigravity-cli/settings.json are not loaded.
+
+== Antigravity CLI: what this enforces
+enforced: no
+Nothing is enforced: this is a user hook file, which the user can delete or switch off ("enabled": false), and the workspace's .agents/hooks.json is repository-controlled. No administrator-owned hooks location, trust gate or switch to lock hooks is documented. This follows the vendor's documentation as read on 2026-12-05; it has not been tested against a live installation.
+
+notes:
+- Hooks answer with a JSON object on stdout and fail open on any error; the command prints {} after attach, which writes nothing to stdout.
+- The shell that runs hook commands, and the process that spawns them, are not documented; the command is quoted for sh on Linux and macOS and for cmd.exe on Windows (unverified), and attach finds agy among the processes above it.
+- The Antigravity IDE and App share the hook format but are another product: agy is the command line agent.
+- Fail-closed is not available: its SessionStart hook cannot block and hook errors are ignored.

@@ -49,6 +49,8 @@ Linux, macOS and Windows.
 | v26 | Key directory: Web Bot Auth style directory of the keys that certify launches (done) | Gateways and verifiers that know a URL but have no registry client |
 | v27 | Gateway operations: probes, Prometheus metrics, SIGHUP reload, graceful shutdown (done) | A gateway that cannot be load-balanced, scraped, reloaded or stopped without dropping requests |
 | v28 | Gateway policy by owner, purpose and route; log rotation by size; operations guide (done) | A valid proof that is all-or-nothing; a log that fills the disk; no dashboard to start from |
+| v23 | Agent catalog: 20 agents with install paths and sources, `agent-tag catalog` (done) | A catalog of 7 agents; process names and hosts nobody could trace to a source |
+| v24 | Attach coverage for every agent with a hook, rules generated from the catalog (done) | Attach for 6 agents; detection lists that drifted from the catalog; no honest per-agent statement of what can be bypassed |
 
 ### v2: Honest baseline
 
@@ -683,6 +685,42 @@ Linux, macOS and Windows.
   names, so two trusted owners with the same display name need `owner_keys`.
 - Not done: a policy over request content or rate, per-owner quotas, and sharing the nonce cache
   between instances.
+
+### v23: Agent catalog
+
+- `catalog/agents.json` is format 2: Aider, Goose, Crush, Amp, Cline, Continue, Roo Code, Kiro CLI,
+  Qwen Code, Windsurf (Devin), Droid, Mistral Vibe and Kimi Code join the seven agents of v8
+  (Claude Code, Codex, Gemini CLI, Copilot CLI, Antigravity, OpenCode, Cursor CLI). New optional
+  members: `class` (`cli`, `desktop`, `editor`, `extension`), `executables` (install path per OS,
+  how it got there, and the source) and `defender_name`. Every entry cites a project's own
+  documentation, manifest or source for its process names, install paths and model hosts, read on
+  2026-12-04 and 2026-12-05.
+- `agent-tag catalog [list|search|show] [--attach] [--class] [--json]` lists and searches the
+  catalog. See [catalog.md](catalog.md).
+- Not validated, and not done: nothing was checked against a live install of any agent; renamed
+  binaries evade the lists. Aider, Qwen Code and the Continue CLI are scripts and are recognized
+  by command line. Roo Code is an extension with no process of its own.
+
+### v24: Attach coverage
+
+- `agent-tag integrate` generates the hook or plugin for 11 more agents (Goose, Crush, Kiro, Qwen
+  Code, Cline, Amp, Droid, Kimi Code, Mistral Vibe, Antigravity, Windsurf), 17 in all. The one table of
+  what each agent supports, `internal/integrate/support.go`, says per agent whether an
+  administrator can enforce the hook, how a user gets around it, and whether `--fail-closed` blocks
+  anything; `agent-tag catalog show` and [attach.md](attach.md) print it, and a test fails for a
+  catalog agent that has no entry. `--managed` is refused, with the reason, where the agent has no
+  administrator-owned location. Aider, Continue and Roo Code have no hook and are said not to be
+  attachable.
+- OpenCode's managed plan is now marked enforced, because the vendor documents managed settings as
+  the highest-precedence level (it was "not documented").
+- The detection rules are generated from the catalog: `go run ./cmd/rulegen` rewrites the lists
+  of the KQL, Sigma, Sysmon, CrowdStrike, osquery and Elastic content between `GENERATED` markers, and
+  `go test ./rules` fails on drift. The Windows Sysmon job starts an untagged fake of every catalog
+  agent and requires the Sigma rule to fire for each.
+- Not validated, and not done: every hook format comes from vendor documentation, none was run
+  against a live agent, and the Kusto emulator and Sysmon CI jobs did not run for this change
+  locally. Hook formats change often. Amp's plugin API and the Cursor, Kiro IDE and OpenCode 2.x
+  surfaces stay unverified.
 
 ## Not planned
 

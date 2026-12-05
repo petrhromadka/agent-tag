@@ -172,8 +172,10 @@ func opencodePlan(o Options) (*Plan, error) {
 			Content: cfg,
 			Note:    "Merge it into an existing system opencode.json; configured local plugin paths must be directories.",
 		})
-		p.Enforcement = "Not verified as enforceable. A plugin listed in the system opencode.json loads for every user, but whether a user can remove it and whether managed configuration can force-load it is unverified. " +
-			"The plugin runs inside the OpenCode server process, which attach finds as the agent. " + unverified
+		p.Enforced = true
+		p.Enforcement = "Per the vendor's configuration documentation, managed settings (the system directories below) have the highest precedence, so users and projects cannot override the values they set, and the system plugins directory loads for every user. " +
+			"What is not verified is the OpenCode 2.x plugin API the generated plugin targets, and that a user without administrator rights cannot take the plugin out by other means. " +
+			"The plugin runs inside the OpenCode process, which attach finds as the agent. " + unverified
 	} else {
 		p.Enforcement = "Nothing is enforced: this is a user plugin, which the user can remove. Whether OpenCode loads plugins from this directory without listing it under \"plugins\" in the user's opencode.json is unverified. " + unverified
 	}

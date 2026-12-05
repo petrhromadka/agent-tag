@@ -14,21 +14,45 @@
 // verified the tag before starting the agent.
 
 // ---- Query 1: direct parent -------------------------------------------------------
-// EXTEND HERE: agent process names (keep in sync with catalog/agents.json)
+// The agent filter below is generated from catalog/agents.json (go run ./cmd/rulegen); edit the catalog, not the lists.
+// GENERATED BEGIN crowdstrike-query1: the agent filter (go run ./cmd/rulegen; edit catalog/agents.json)
 event_simpleName=ProcessRollup2
-    (FileName IN ("claude", "claude.exe", "codex", "codex.exe", "gemini", "gemini.exe",
-                  "copilot", "copilot.exe", "agy", "agy.exe", "opencode", "opencode.exe",
-                  "opencode2", "opencode2.exe", "cursor-agent", "cursor-agent.exe")
-     OR (FileName IN ("node", "node.exe", "bun", "bun.exe")
+    (FileName IN ("claude", "claude.exe", "codex", "codex.exe", "gemini", "gemini.exe", "copilot",
+                  "copilot.exe", "agy", "agy.exe", "opencode", "opencode.exe", "opencode2",
+                  "opencode2.exe", "cursor-agent", "cursor-agent.exe", "goose", "goose.exe", "crush",
+                  "crush.exe", "amp", "amp.exe", "cline", ".cline", "cline.exe", "continue-binary",
+                  "continue-binary.exe", "kiro-cli", "kiro-cli.exe", "kiro-cli-chat",
+                  "kiro-cli-term", "devin", "devin.exe", "droid", "droid.exe", "vibe-rs",
+                  "vibe-rs.exe", "kimi", "kimi.exe", "kimi-legacy", "kimi-legacy.exe")
+     OR (FileName IN ("node", "node.exe", "bun", "bun.exe", "python", "python.exe", "python3",
+                      "python3.exe", "deno", "deno.exe")
          AND (CommandLine="*@anthropic-ai/claude-code*" OR CommandLine="*@openai/codex*"
               OR CommandLine="*@google/gemini-cli*" OR CommandLine="*@github/copilot*"
               OR CommandLine="*opencode-ai*" OR CommandLine="*@opencode/cli*"
-              OR CommandLine="*cursor-agent*")))
-| search NOT ParentBaseFileName IN ("agent-tag", "agent-tag.exe", "claude", "claude.exe",
-                                    "codex", "codex.exe", "gemini", "gemini.exe", "copilot",
-                                    "copilot.exe", "agy", "agy.exe", "opencode", "opencode.exe",
-                                    "opencode2", "opencode2.exe", "cursor-agent",
-                                    "cursor-agent.exe")
+              OR CommandLine="*cursor-agent*" OR CommandLine="*-m aider*"
+              OR CommandLine="*aider-chat/bin/*" OR CommandLine="*@charmland/crush*"
+              OR CommandLine="*run-crush.js*" OR CommandLine="*.amp/bin/amp*"
+              OR CommandLine="*@ampcode/cli*" OR CommandLine="*cli-wrapper.cjs*"
+              OR CommandLine="*--cline-hub-daemon*" OR CommandLine="*@cline/cli-*"
+              OR CommandLine="*node_modules/cline/bin/cline*"
+              OR CommandLine="*@continuedev/cli/dist/cn.js*" OR CommandLine="*.roo/cli/bin/roo*"
+              OR CommandLine="*@qwen-code/qwen-code*" OR CommandLine="*qwen-code/lib/cli.js*"
+              OR CommandLine="*.local/lib/qwen-code/*" OR CommandLine="*qwen-code/node/*"
+              OR CommandLine="*extensions/windsurf/devin/bin/devin*"
+              OR CommandLine="*.local/bin/devin*" OR CommandLine="*node_modules/droid/bin/droid*"
+              OR CommandLine="*@factory/cli-*" OR CommandLine="*@moonshot-ai/kimi-code*"
+              OR CommandLine="*.kimi-code/bin/kimi*" OR CommandLine="*kimi_cli*")))
+| search NOT ParentBaseFileName IN ("agent-tag", "agent-tag.exe", "claude", "claude.exe", "codex",
+                                    "codex.exe", "gemini", "gemini.exe", "copilot", "copilot.exe",
+                                    "agy", "agy.exe", "opencode", "opencode.exe", "opencode2",
+                                    "opencode2.exe", "cursor-agent", "cursor-agent.exe", "goose",
+                                    "goose.exe", "crush", "crush.exe", "amp", "amp.exe", "cline",
+                                    ".cline", "cline.exe", "continue-binary", "continue-binary.exe",
+                                    "kiro-cli", "kiro-cli.exe", "kiro-cli-chat", "kiro-cli-term",
+                                    "devin", "devin.exe", "droid", "droid.exe", "vibe-rs",
+                                    "vibe-rs.exe", "kimi", "kimi.exe", "kimi-legacy",
+                                    "kimi-legacy.exe")
+// GENERATED END crowdstrike-query1
 | table _time, ComputerName, aid, UserName, FileName, CommandLine, ParentBaseFileName
 | sort - _time
 
@@ -36,10 +60,16 @@ event_simpleName=ProcessRollup2
 // Joins each agent start to its parent process, then to that parent's parent.
 // Keeps agents where neither is agent-tag. Subsearch limits apply: run it on a short time range.
 //
+// GENERATED BEGIN crowdstrike-query2: the agent filter (go run ./cmd/rulegen; edit catalog/agents.json)
 // event_simpleName=ProcessRollup2
-//     (FileName IN ("claude", "claude.exe", "codex", "codex.exe", "gemini", "gemini.exe",
-//                   "copilot", "copilot.exe", "agy", "agy.exe", "opencode", "opencode.exe",
-//                   "opencode2", "opencode2.exe", "cursor-agent", "cursor-agent.exe"))
+//     (FileName IN ("claude", "claude.exe", "codex", "codex.exe", "gemini", "gemini.exe", "copilot",
+//                   "copilot.exe", "agy", "agy.exe", "opencode", "opencode.exe", "opencode2",
+//                   "opencode2.exe", "cursor-agent", "cursor-agent.exe", "goose", "goose.exe",
+//                   "crush", "crush.exe", "amp", "amp.exe", "cline", ".cline", "cline.exe",
+//                   "continue-binary", "continue-binary.exe", "kiro-cli", "kiro-cli.exe",
+//                   "kiro-cli-chat", "kiro-cli-term", "devin", "devin.exe", "droid", "droid.exe",
+//                   "vibe-rs", "vibe-rs.exe", "kimi", "kimi.exe", "kimi-legacy", "kimi-legacy.exe"))
+// GENERATED END crowdstrike-query2
 // | rename ParentBaseFileName as ParentName
 // | join type=left aid, ParentProcessId_decimal
 //     [ search event_simpleName=ProcessRollup2

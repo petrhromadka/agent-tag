@@ -157,7 +157,13 @@ change to them starts the connectors' checkpoints over ([docs/connectors.md](../
 ## Extending the lists
 
 The agent list is the agent catalog, [`catalog/agents.json`](../catalog/agents.json), which
-`reconcile` uses too, and so are the model API hosts, browsers and editors of the LLM-egress rules.
-[catalog/README.md](../catalog/README.md#adding-an-agent) lists every rule file that carries a copy,
-at the spots marked `EXTEND HERE`. `go test ./rules` fails when a rule misses an entry of the
-catalog.
+`reconcile` uses too, and so are the model API hosts of the LLM-egress rules. Those lists are
+**generated**: run `go run ./cmd/rulegen` after you change the catalog, and it rewrites the text
+between the `GENERATED BEGIN` and `GENERATED END` comment lines of every rule file (the KQL queries,
+the Sigma rules, the Sysmon configuration, the CrowdStrike searches) and, because JSON has no
+comments, the agent query of the osquery pack and the host lists of the Elastic rules.
+`go test ./rules` fails when a rule file differs from what the generator writes, and when a rule
+misses an entry of the catalog. The browsers and editors of the LLM-egress rules are still kept in
+sync by hand, at the spots marked `EXTEND HERE`; the other `EXTEND HERE` spots (launcher builds,
+revoked ids) are yours to fill in. [catalog/README.md](../catalog/README.md#adding-an-agent) has the
+steps to add an agent.

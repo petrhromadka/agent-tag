@@ -1,0 +1,9 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "command": "'C:\\Program Files\\agent-tag\\agent-tag.exe' attach --agent crush --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef"
+      }
+    ]
+  }
+}
