@@ -1,0 +1,4 @@
+$ exit 0
+--- stdout
+TAG ID                                                  OWNER          AGENT        EXPIRES               STATUS  SOURCE
+agt2_kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk_rrrrrrrrrrrrrrrr  Petr Hromadka  release-bot  0000-00-00T00:00:00Z  valid   store

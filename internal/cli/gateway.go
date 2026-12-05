@@ -4,8 +4,6 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/tls"
-	"errors"
-	"flag"
 	"fmt"
 	"io"
 	"net"
@@ -54,11 +52,8 @@ func (a *App) gateway(args []string) int {
 	authz := fs.Bool("authz", false, "serve the authorization endpoint instead of proxying: 200 allow, 401/403/503 deny")
 	authzPrefix := fs.String("authz-prefix", "", "path prefix the front proxy adds to the original path (Envoy path_prefix); removed before verifying (needs --authz)")
 	trustForwarded := fs.Bool("trust-forwarded", false, "take the scheme of the signed URL from X-Forwarded-Proto when --public-url is not set (needs --authz)")
-	if err := fs.Parse(args); err != nil {
-		if errors.Is(err, flag.ErrHelp) {
-			return exitOK
-		}
-		return exitUsage
+	if code, ok := a.parseFlags(fs, args); !ok {
+		return code
 	}
 	if fs.NArg() > 0 {
 		a.errorf("gateway: unexpected argument %q", fs.Arg(0))

@@ -37,14 +37,15 @@ func (a *App) publish(args []string) int {
 	keyRef := fs.String("key", "", "owner key id, fingerprint or key file (default: the only key in the store)")
 	ttl := fs.String("ttl", "7d", "how long the index is valid; pull refuses it afterwards, so publish again before then")
 	next := fs.String("next-update", "24h", "when you will publish the next index (at most --ttl)")
+	asJSON := a.jsonFlag(fs)
 	var launchers multi
 	fs.Var(&launchers, "launcher", "an agent-tag build you vouch for as the launcher of your tags: a file or sha256:<hex> (repeatable; not carried over from earlier publications)")
-	pos, code, ok := parse(fs, args)
+	pos, code, ok := a.parse(fs, args)
 	if !ok {
 		return code
 	}
 	if len(pos) != 0 || *to == "" {
-		a.errorf("publish needs --to <dir>")
+		a.failf("name the directory to write: 'agent-tag publish --to ./registry'", "publish needs --to <dir>")
 		return exitUsage
 	}
 	now := time.Now()
@@ -117,18 +118,43 @@ func (a *App) publish(args []string) int {
 			a.errorf("note: %s has no user or executable binding: anyone who can read this registry can launch any program under it on machines that trust key %s", t.ID, short)
 		}
 	}
-	fmt.Fprintf(a.Stdout, "published the registry of key %s to %s\n", short, *to)
-	fmt.Fprintf(a.Stdout, "  index:        seq %d, expires %s, next update %s\n", x.Seq, stampOf(x.ExpiresAt), stampOf(x.NextUpdate))
-	fmt.Fprintf(a.Stdout, "  tags:         %d (%d valid)\n", len(m.Tags), valid)
+	if *asJSON {
+		res := publishJSON{Key: short, To: *to, Seq: x.Seq, Expires: stampOf(x.ExpiresAt), NextUpdate: stampOf(x.NextUpdate), Tags: len(m.Tags), ValidTags: valid, Launchers: len(hashes)}
+		if len(revoked) > 0 {
+			res.RevocationSeq, res.Revoked = revoked[0].Seq, len(revoked[0].Revoked)
+		}
+		return a.printJSON(res)
+	}
+	st := a.outStyle()
+	fmt.Fprintf(a.Stdout, "%s the registry of key %s to %s\n\n", st.green("published"), st.bold(short), *to)
+	rev := "none"
 	if len(revoked) > 0 {
-		fmt.Fprintf(a.Stdout, "  revocations:  list seq %d, %d revoked\n", revoked[0].Seq, len(revoked[0].Revoked))
-	} else {
-		fmt.Fprintf(a.Stdout, "  revocations:  none\n")
+		rev = fmt.Sprintf("list seq %d, %d revoked", revoked[0].Seq, len(revoked[0].Revoked))
+	}
+	fields := []field{
+		{"index", fmt.Sprintf("seq %d, expires %s, next update %s", x.Seq, stampOf(x.ExpiresAt), stampOf(x.NextUpdate))},
+		{"tags", fmt.Sprintf("%d (%d valid)", len(m.Tags), valid)},
+		{"revocations", rev},
 	}
 	if len(hashes) > 0 {
-		fmt.Fprintf(a.Stdout, "  launchers:    %d\n", len(hashes))
+		fields = append(fields, field{"launchers", fmt.Sprint(len(hashes))})
 	}
+	writeFields(a.Stdout, st, "  ", fields)
 	return exitOK
+}
+
+// publishJSON is publish's --json output.
+type publishJSON struct {
+	Key           string `json:"key"`
+	To            string `json:"to"`
+	Seq           int64  `json:"seq"`
+	Expires       string `json:"expires"`
+	NextUpdate    string `json:"next_update"`
+	Tags          int    `json:"tags"`
+	ValidTags     int    `json:"valid_tags"`
+	RevocationSeq int64  `json:"revocation_seq,omitempty"`
+	Revoked       int    `json:"revoked"`
+	Launchers     int    `json:"launchers"`
 }
 
 // material gathers what publish writes for the owner key: every tag of the
@@ -243,15 +269,16 @@ func (a *App) bundle(args []string) int {
 	ttl := fs.String("ttl", "30d", "how long the bundle is valid; afterwards its owner keys are no longer trusted")
 	next := fs.String("next-update", "7d", "when you will sign the next bundle (at most --ttl)")
 	out := fs.String("out", "", "also write the bundle to this file (for example bundle.jws next to your registries)")
+	asJSON := a.jsonFlag(fs)
 	var owners, registries multi
 	fs.Var(&owners, "owner", "public key file of an owner whose tags machines should trust (repeatable)")
 	fs.Var(&registries, "registry", "registry to pull: a URL, a path, or a path relative to where the bundle is served (repeatable)")
-	pos, code, ok := parse(fs, args)
+	pos, code, ok := a.parse(fs, args)
 	if !ok {
 		return code
 	}
 	if len(pos) != 0 {
-		a.errorf("bundle takes no arguments; give owner keys with --owner")
+		a.failf("give the owner keys with --owner <public key file>, for example 'agent-tag bundle --owner alice.pub --owner bob.pub'", "bundle takes no arguments; give owner keys with --owner")
 		return exitUsage
 	}
 	now := time.Now()
@@ -308,8 +335,11 @@ func (a *App) bundle(args []string) int {
 		a.errorf("%v", err)
 		return exitInvalid
 	}
-	fmt.Fprintf(a.Stderr, "signed the trust bundle of org key %s: seq %d, %d owner keys, %d registries, expires %s\n",
-		tag.KeyID(pub), val.Seq, len(keys), len(registries), stampOf(val.ExpiresAt))
+	if *asJSON {
+		return a.printJSON(map[string]any{"token": token, "key": tag.KeyID(pub), "seq": val.Seq, "owner_keys": len(keys), "registries": len(registries), "expires": stampOf(val.ExpiresAt)})
+	}
+	fmt.Fprintf(a.Stderr, "%s the trust bundle of org key %s: seq %d, %d owner keys, %d registries, expires %s\n",
+		a.errStyle().green("signed"), tag.KeyID(pub), val.Seq, len(keys), len(registries), stampOf(val.ExpiresAt))
 	fmt.Fprintln(a.Stdout, token)
 	return exitOK
 }

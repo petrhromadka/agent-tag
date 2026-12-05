@@ -39,6 +39,8 @@ Linux, macOS and Windows.
 | v10 | Gateway with per-launch request signatures (RFC 9421) (done) | Replayable header; no enforcement point; agents the endpoint never sees |
 | v11 | README as a landing page and the docs index (done) | An 874-line README that mixed pitch, reference and limits; no map of the documentation |
 | v12 | Docs reorganisation and a link check in CI (done) | Reference material buried in one file; broken and stale links nobody noticed |
+| v13 | CLI output: tables, colour on a terminal, `--json` everywhere, errors with fixes, exit codes (done) | Output that only the author could read; scripts that parse text; errors that name no next step |
+| v14 | `agent-tag doctor` (done) | A setup that fails silently: loose key permissions, stale revocations, missing hooks, a wrong clock |
 
 ### v2: Honest baseline
 
@@ -406,6 +408,51 @@ Linux, macOS and Windows.
 - Deviations from the first plan: the README quick start installs with `go install` because no
   releases are published; a tag id still has to be copied from the output of `issue`, because a
   command that works unchanged in bash, PowerShell and cmd would need three variants.
+
+### v13: CLI output
+
+- Human output is built from one small layer (`internal/cli/ui.go`): aligned tables with a bold
+  header row, `key: value` blocks with aligned values, and status words coloured green, yellow or
+  red. Colour is used only when the stream is a terminal, `TERM` is not `dumb` and `NO_COLOR` is
+  empty; never with `--json`. Each stream decides on its own (`list | less` stays plain, errors on
+  a terminal are coloured). `AGENT_TAG_COLOR=always|never` is an extra override that `NO_COLOR`
+  beats. Data stays on stdout and unstyled (a token is never painted), progress and errors go to
+  stderr.
+- `--json` is one flag with one meaning on every command that prints data (`version`, `keygen`,
+  `issue`, `verify`, `revoke`, `trust`, `list`, `scan`, `watch`, `reconcile`, `publish`, `bundle`,
+  `pull`, `device`, `delegate`, `integrate`, `doctor`). `run`, `wrap`, `attach` and `gateway` print
+  no data of their own. With `--json` errors are `{"error", "fix"}` on stderr.
+- Every error is the problem on one line and `fix: ...` on the next, from a table of rules
+  (`internal/cli/errors.go`) that matches the error and names the command or setting to change;
+  flag errors point to `agent-tag <command> -h`. A test runs failing commands of every kind and
+  fails when an error has no fix line.
+- The exit codes (0 ok, 1 failed, 2 usage, 125 launch refused, 126, 127) are documented in one
+  place, [Output and exit codes](reference/output.md#exit-codes), printed by
+  `agent-tag help exit-codes`, and a test keeps that page equal to the table in the code.
+- Golden-file tests (`internal/cli/testdata/golden`, rewritten with `go test ./internal/cli -update`)
+  pin the human output of keygen, verify, list, revoke, doctor and the error cases.
+- Deviations: the colour check uses the terminal ioctl (Linux, macOS, BSD) and the console mode
+  (Windows, where virtual terminal processing is switched on) instead of a library, so the module
+  gains no dependency. `-h` still prints to stderr, as before. The golden tests that print file
+  paths and permissions run on Linux only; the formatting tests run everywhere.
+
+### v14: Doctor
+
+- `agent-tag doctor` prints a pass, warn or FAIL checklist in six sections, each warning and
+  failure with a fix: keys and their permissions (a private key readable by group or others
+  fails), the machine policy and the trusted keys and bundles, the age of every pulled registry and
+  revocation list against `require_revocations.max_age`, attach hooks for each supported agent
+  found on the machine (on `PATH` or by its directory in the home directory), whether the launch
+  log and marker directory are writable and free of stale markers, and the clock. Details:
+  [doctor](doctor.md).
+- It changes nothing but a temporary file that proves a directory writable. `--json` prints the
+  same checks; the exit status is 1 when a check fails (`--strict`: also on a warning).
+- The clock check is local: an unset clock (before 2025) or one behind something the machine
+  recorded (a list or registry signed in the future, the launch log's last write) fails. It makes
+  no network request, so a clock that is wrong but consistent passes.
+- The hook check recognises a hook by the text `agent-tag` and `attach` in the settings file the
+  integration generator names for that agent; it does not parse the vendor's format and has not
+  seen a live installation of any of them.
 
 ## Not planned
 

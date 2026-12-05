@@ -1,0 +1,4 @@
+$ exit 0
+--- stdout
+TAG ID                                                  KEY           REVOKED               REASON
+agt2_kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk_rrrrrrrrrrrrrrrr  kkkkkkkkkkkk  0000-00-00T00:00:00Z  test

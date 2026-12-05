@@ -1,0 +1,4 @@
+$ exit 1
+--- stderr
+agent-tag: no owner key found; run 'agent-tag keygen' first
+  fix: create your owner key with 'agent-tag keygen'

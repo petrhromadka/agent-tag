@@ -1,0 +1,29 @@
+$ exit 0
+--- stdout
+agent-tag doctor  v0-test  $GOOS/$GOARCH
+state directory: $TMP/state
+
+Keys
+  pass  state directory           $TMP/state, writable
+  pass  owner key kkkkkkkkkkkk    valid, mode 0600
+
+Trust
+  pass  machine policy            none (no policy.json in /etc/agent-tag): trust is per user
+  pass  trusted keys              1
+
+Registries and revocations
+  pass  registry cache            no registry pulled (only needed to trust other owners' tags)
+  pass  revocations kkkkkkkkkkkk  seq 1, 1 revoked, signed 26h ago
+
+Attach hooks
+  warn  claude-code               found at /usr/bin/claude, but no attach hook: its sessions run untagged
+                                  fix: agent-tag integrate claude-code --tag <tag id>, and merge it into ~/.claude/settings.json (add --managed for the whole machine)
+
+Launch log
+  pass  launch log                $TMP/launches.jsonl, not written yet (the first launch creates it)
+  pass  markers                   0 in $TMP/markers, none stale
+
+Clock
+  pass  system clock              0000-00-00T00:00:00Z; not before anything this machine recorded (no network time check is made)
+
+works, with warnings: 9 passed, 1 warnings, 0 failed

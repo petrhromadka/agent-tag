@@ -145,7 +145,7 @@ func buildBinary(t *testing.T, ldflags ...string) string {
 }
 
 var (
-	keyIDRe = regexp.MustCompile(`key id:\s+([0-9a-f]{12})\nfingerprint:\s+([0-9a-f]{32})\n`)
+	keyIDRe = regexp.MustCompile(`key id:\s+([0-9a-f]{12})\n\s*fingerprint:\s+([0-9a-f]{32})\n`)
 	tagIDRe = regexp.MustCompile(`agt2_[0-9a-f]{32}_[0-9a-f]{16}`)
 )
 

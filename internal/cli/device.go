@@ -2,7 +2,6 @@ package cli
 
 import (
 	"crypto/ed25519"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -87,7 +86,8 @@ func (a *App) device(args []string) int {
 
 func (a *App) deviceInit(args []string) int {
 	fs, home := a.flags("device init")
-	pos, code, ok := parse(fs, args)
+	asJSON := a.jsonFlag(fs)
+	pos, code, ok := a.parse(fs, args)
 	if !ok {
 		return code
 	}
@@ -105,9 +105,12 @@ func (a *App) deviceInit(args []string) int {
 		return exitInvalid
 	}
 	host, _ := os.Hostname()
-	fmt.Fprintf(a.Stdout, "device key:  %s\n", tag.Fingerprint(pub))
-	fmt.Fprintf(a.Stdout, "host:        %s\n", host)
-	fmt.Fprintf(a.Stdout, "public key:  %s\n", s.DevicePath(true))
+	if *asJSON {
+		return a.printJSON(deviceJSON{Device: &deviceKeyJSON{Fingerprint: tag.Fingerprint(pub), PublicKey: s.DevicePath(true)}, Host: host, Delegations: []delegationJSON{}})
+	}
+	st := a.outStyle()
+	fmt.Fprintf(a.Stdout, "%s device key %s\n\n", st.green("created"), st.bold(tag.Fingerprint(pub)))
+	writeFields(a.Stdout, st, "  ", []field{{"device key", tag.Fingerprint(pub)}, {"host", host}, {"public key", s.DevicePath(true)}})
 	fmt.Fprintf(a.Stdout, "\nSend the public key file to the owner of the agent keys. The owner runs\n")
 	fmt.Fprintf(a.Stdout, "  agent-tag delegate --device %s --host %s --out delegation.jws\n", "device.pub", host)
 	fmt.Fprintf(a.Stdout, "and you install the result here with\n  agent-tag device install delegation.jws\n")
@@ -142,13 +145,13 @@ type delegationJSON struct {
 
 func (a *App) deviceShow(args []string) int {
 	fs, home := a.flags("device")
-	asJSON := fs.Bool("json", false, "print the result as JSON")
-	pos, code, ok := parse(fs, args)
+	asJSON := a.jsonFlag(fs)
+	pos, code, ok := a.parse(fs, args)
 	if !ok {
 		return code
 	}
 	if len(pos) != 0 {
-		a.errorf("device: unknown argument %q (commands: init, show, install <file|->)", pos[0])
+		a.failf("use 'agent-tag device init', 'agent-tag device show' or 'agent-tag device install <file>'", "device: unknown argument %q (commands: init, show, install <file|->)", pos[0])
 		return exitUsage
 	}
 	s, ok := a.open(*home)
@@ -189,35 +192,34 @@ func (a *App) deviceShow(args []string) int {
 		res.Delegations = append(res.Delegations, j)
 	}
 	if *asJSON {
-		enc := json.NewEncoder(a.Stdout)
-		enc.SetIndent("", "  ")
-		_ = enc.Encode(res)
-		return exitOK
+		return a.printJSON(res)
 	}
+	st := a.outStyle()
+	var fields []field
 	if res.Device == nil {
-		fmt.Fprintln(a.Stdout, "device key: none (run 'agent-tag device init')")
+		fields = append(fields, field{"device key", "none (run 'agent-tag device init')"})
 	} else {
-		fmt.Fprintf(a.Stdout, "device key: %s\n", res.Device.Fingerprint)
-		fmt.Fprintf(a.Stdout, "public key: %s\n", res.Device.PublicKey)
+		fields = append(fields, field{"device key", res.Device.Fingerprint}, field{"public key", res.Device.PublicKey})
 	}
-	fmt.Fprintf(a.Stdout, "host:       %s\n", host)
+	writeFields(a.Stdout, st, "", append(fields, field{"host", host}))
 	if len(res.Delegations) == 0 {
-		fmt.Fprintln(a.Stdout, "delegations: none (install one with 'agent-tag device install <file>')")
+		fmt.Fprintln(a.Stdout, "\nNo delegations installed (install one with 'agent-tag device install <file>').")
 		return exitOK
 	}
-	fmt.Fprintln(a.Stdout, "delegations:")
+	fmt.Fprintln(a.Stdout)
+	rows := make([][]string, 0, len(res.Delegations))
 	for _, d := range res.Delegations {
 		if d.ID == "" {
-			fmt.Fprintf(a.Stdout, "  %s  %s: %s\n", d.File, d.Status, d.Error)
+			rows = append(rows, []string{d.File, "", "", "", st.state("invalid"), d.Error})
 			continue
 		}
 		tags := "all tags"
 		if !d.AllTags {
 			tags = fmt.Sprintf("%d tag(s): %s", len(d.Tags), joinList(d.Tags))
 		}
-		fmt.Fprintf(a.Stdout, "  %s\n    owner key %s, hosts %s, %s\n    expires %s, %s\n",
-			d.ID, tag.ShortKeyID(d.Owner), joinList(d.Hosts), tags, d.Expires, d.Status)
+		rows = append(rows, []string{d.ID, tag.ShortKeyID(d.Owner), joinList(d.Hosts), tags, st.state(d.Status), d.Expires})
 	}
+	writeTable(a.Stdout, st, []column{{"DELEGATION", false}, {"OWNER KEY", false}, {"HOSTS", false}, {"TAGS", false}, {"STATUS", false}, {"EXPIRES / ERROR", false}}, rows)
 	return exitOK
 }
 
@@ -225,7 +227,8 @@ func joinList(items []string) string { return strings.Join(items, ", ") }
 
 func (a *App) deviceInstall(args []string) int {
 	fs, home := a.flags("device install")
-	pos, code, ok := parse(fs, args)
+	asJSON := a.jsonFlag(fs)
+	pos, code, ok := a.parse(fs, args)
 	if !ok {
 		return code
 	}
@@ -281,7 +284,10 @@ func (a *App) deviceInstall(args []string) int {
 		a.errorf("%v", err)
 		return exitInvalid
 	}
-	fmt.Fprintf(a.Stdout, "installed %s (expires %s)\n  %s\n", d.ID, d.Expires().Format(time.RFC3339), path)
+	if *asJSON {
+		return a.printJSON(map[string]string{"id": d.ID, "expires": d.Expires().Format(time.RFC3339), "file": path})
+	}
+	fmt.Fprintf(a.Stdout, "%s %s (expires %s)\n  %s\n", a.outStyle().green("installed"), d.ID, d.Expires().Format(time.RFC3339), path)
 	return exitOK
 }
 
@@ -292,10 +298,11 @@ func (a *App) delegate(args []string) int {
 	keyRef := fs.String("key", "", "owner key id, fingerprint or key file (default: the only key in the store)")
 	ttl := fs.String("ttl", "30d", "validity, e.g. 30d, 24h")
 	out := fs.String("out", "", "also write the delegation to this file")
+	asJSON := a.jsonFlag(fs)
 	var hosts, tags repeated
 	fs.Var(&hosts, "host", "a host name the device may certify launches on (required, repeatable, \"*.example.com\" allowed)")
 	fs.Var(&tags, "tag", "a format 2 tag id the device may certify (repeatable; default: every tag of the key)")
-	pos, code, ok := parse(fs, args)
+	pos, code, ok := a.parse(fs, args)
 	if !ok {
 		return code
 	}
@@ -351,11 +358,15 @@ func (a *App) delegate(args []string) int {
 	if len(tags) > 0 {
 		scope = fmt.Sprintf("%d tag(s)", len(tags))
 	}
-	fmt.Fprintf(a.Stderr, "delegated %s to device key %s\n  hosts: %s\n  tags:  %s\n  expires %s\n",
-		id, tag.Fingerprint(devPub), joinList(hosts), scope, now.Add(d).UTC().Format(time.RFC3339))
 	if len(tags) == 0 {
 		a.errorf("note: the device may certify launches of every tag of this key, including tags issued later; use --tag to narrow it")
 	}
+	if *asJSON {
+		return a.printJSON(map[string]any{"id": id, "token": token, "device_key": tag.Fingerprint(devPub), "hosts": []string(hosts), "tags": []string(tags), "expires": now.Add(d).UTC().Format(time.RFC3339)})
+	}
+	st := a.errStyle()
+	fmt.Fprintf(a.Stderr, "%s %s to device key %s\n", st.green("delegated"), id, tag.Fingerprint(devPub))
+	writeFields(a.Stderr, st, "  ", []field{{"hosts", joinList(hosts)}, {"tags", scope}, {"expires", now.Add(d).UTC().Format(time.RFC3339)}})
 	fmt.Fprintln(a.Stdout, token)
 	return exitOK
 }

@@ -1,0 +1,10 @@
+$ exit 0
+--- stdout
+valid
+  id:       agt2_kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk_rrrrrrrrrrrrrrrr
+  owner:    Petr Hromadka
+  agent:    release-bot (custom)
+  issued:   0000-00-00T00:00:00Z
+  expires:  0000-00-00T00:00:00Z
+  key id:   kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+  format:   2

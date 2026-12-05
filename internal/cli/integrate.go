@@ -30,7 +30,8 @@ func (a *App) integrate(args []string) int {
 	bin := fs.String("bin", "", "absolute path of agent-tag on the target machines (default: this executable)")
 	header := fs.Bool("header", false, "Claude Code only: also send the signed tag in a "+HeaderName+" header (ANTHROPIC_CUSTOM_HEADERS)")
 	out := fs.String("out", "", "write the files into this directory instead of printing them")
-	pos, code, ok := parse(fs, args)
+	asJSON := a.jsonFlag(fs)
+	pos, code, ok := a.parse(fs, args)
 	if !ok {
 		return code
 	}
@@ -65,6 +66,9 @@ func (a *App) integrate(args []string) int {
 		a.errorf("note: --header puts the full signed tag into the settings file: a replayable credential that every local user who can read the file can use. " +
 			"Claude Code sends the header to whatever ANTHROPIC_BASE_URL points to, so use it only with a gateway you control.")
 	}
+	if *asJSON && *out == "" {
+		return a.printJSON(planJSON(plan))
+	}
 	if *out == "" {
 		fmt.Fprint(a.Stdout, plan.Text())
 		return exitOK
@@ -74,6 +78,28 @@ func (a *App) integrate(args []string) int {
 		secret = token
 	}
 	return a.writePlan(plan, *out, secret)
+}
+
+// planJSON is integrate's --json output: the plan with every file's content.
+func planJSON(p *integrate.Plan) any {
+	type file struct {
+		Name    string `json:"name"`
+		Dest    string `json:"dest"`
+		Content string `json:"content"`
+		Exec    bool   `json:"exec,omitempty"`
+		Note    string `json:"note,omitempty"`
+	}
+	out := struct {
+		Agent       string   `json:"agent"`
+		Enforced    bool     `json:"enforced"`
+		Enforcement string   `json:"enforcement"`
+		Files       []file   `json:"files"`
+		Notes       []string `json:"notes"`
+	}{p.Agent, p.Enforced, p.Enforcement, []file{}, append([]string{}, p.Notes...)}
+	for _, f := range p.Files {
+		out.Files = append(out.Files, file{f.Name, f.Dest, string(f.Content), f.Exec, f.Note})
+	}
+	return out
 }
 
 // integrateTag fills the key id and agent name of o from the signed tag and
@@ -136,6 +162,7 @@ func (a *App) writePlan(plan *integrate.Plan, dir, secret string) int {
 		a.errorf("%v", err)
 		return exitInvalid
 	}
+	var written []map[string]string
 	for _, f := range plan.Files {
 		mode := os.FileMode(0o644)
 		if f.Exec {
@@ -153,8 +180,14 @@ func (a *App) writePlan(plan *integrate.Plan, dir, secret string) int {
 			a.errorf("%v", err)
 			return exitInvalid
 		}
-		fmt.Fprintf(a.Stdout, "wrote %s\n", path)
-		fmt.Fprintf(a.Stderr, "%s: install as %s. %s\n", f.Name, f.Dest, f.Note)
+		written = append(written, map[string]string{"file": path, "install_as": f.Dest, "note": f.Note})
+		if !a.jsonMode() {
+			fmt.Fprintf(a.Stdout, "wrote %s\n", path)
+			fmt.Fprintf(a.Stderr, "%s: install as %s. %s\n", f.Name, f.Dest, f.Note)
+		}
+	}
+	if a.jsonMode() {
+		return a.printJSON(map[string]any{"written": written, "enforced": plan.Enforced, "enforcement": plan.Enforcement, "notes": plan.Notes})
 	}
 	fmt.Fprintf(a.Stderr, "%s\n", plan.Enforcement)
 	for _, n := range plan.Notes {

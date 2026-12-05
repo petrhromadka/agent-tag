@@ -23,9 +23,12 @@ Create an owner key and a tag, then launch an agent under it:
 
 ```sh
 agent-tag keygen
-# key id:      56475aa75463
-# fingerprint: 56475aa75463474c0285df5dbf2bcab7
-# private key: ~/.config/agent-tag/keys/56475aa75463.key   (keep it secret)
+# created owner key 56475aa75463
+#
+#   key id:      56475aa75463
+#   fingerprint: 56475aa75463474c0285df5dbf2bcab7
+#   private key: ~/.config/agent-tag/keys/56475aa75463.key  (keep it secret)
+#   public key:  ~/.config/agent-tag/keys/56475aa75463.pub
 
 agent-tag issue --owner "Platform team" --agent release-bot --kind claude-code \
     --purpose "release automation" --ttl 90d
@@ -58,12 +61,20 @@ revocation list:
 agent-tag revoke agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815 --reason "agent retired"
 agent-tag run --tag agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815 -- claude
 # agent-tag: refusing to run: tag revoked: agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815
+#   fix: a revoked tag stays revoked: ask the owner for a new one ('agent-tag issue'); ...
 ```
 
 `run` verifies the signature, expiry, host restriction, revocation and the tag's bindings
 **before** it starts the agent and refuses otherwise. Pass the tag **id** to `--tag`: the id then
 shows on the launcher's command line, which every EDR records. A tag file also works. Passing the
 signed tag itself puts a replayable credential on the command line, so `run` warns about it.
+
+## When something does not work
+
+`agent-tag doctor` checks keys and their permissions, trust, the age of registries and revocation
+lists, attach hooks, the launch log and the clock, and prints a fix for each problem
+([doctor](doctor.md)). Every error also ends with a `fix:` line, and every command that prints
+data takes `--json` for scripts ([Output and exit codes](reference/output.md)).
 
 ## Where to go next
 

@@ -1,0 +1,11 @@
+$ exit 0
+--- stdout
+created owner key kkkkkkkkkkkk
+
+  key id:      kkkkkkkkkkkk
+  fingerprint: kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+  private key: $TMP/state/keys/kkkkkkkkkkkk.key  (keep it secret)
+  public key:  $TMP/state/keys/kkkkkkkkkkkk.pub
+
+Share the public key so others can verify your tags ('agent-tag trust <file>'),
+and put the key id in your EDR allow-list. Next: agent-tag issue --owner <you> --agent <name>
