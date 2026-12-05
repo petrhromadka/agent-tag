@@ -73,6 +73,8 @@ type reconcileJob struct {
 	cat                      *catalog.Catalog
 	device, out, format      string
 	ins                      []input
+	// gateways are the --gateway-log files, read again on every run.
+	gateways []string
 	// notesShown is set after the first run printed its notes, so a long
 	// --interval run does not repeat them every time.
 	notesShown bool
@@ -90,9 +92,10 @@ func (a *App) reconcile(args []string) int {
 			"logs) and --push sends the verdicts to its targets (see docs/connectors.md).\n\nFlags:\n", formatNames())
 		fs.PrintDefaults()
 	}
-	var inputs, registries, me, launchers, signers, hashFiles, from, push multi
+	var inputs, registries, me, launchers, signers, hashFiles, from, push, gateways multi
 	var pub, revs repeated
 	fs.Var(&inputs, "input", "telemetry to read, as <format>:<file> ('-' reads stdin) (repeatable)")
+	fs.Var(&gateways, "gateway-log", "join this gateway log (JSON lines of 'agent-tag gateway --log') with the launches, to show the LLM usage of each (repeatable; '-' reads stdin)")
 	fs.Var(&from, "from", "pull telemetry from this source of the connector configuration (repeatable)")
 	fs.Var(&push, "push", "push the verdicts to this target of the connector configuration (repeatable)")
 	fs.Var(&registries, "registry", "also read this registry or trust bundle (URL, directory or .jws), verified like 'pull' but not cached (repeatable)")
@@ -151,12 +154,22 @@ func (a *App) reconcile(args []string) int {
 		}
 		job.ins = append(job.ins, input{f, file, read})
 	}
+	for _, g := range gateways {
+		if g == "" {
+			a.errorf("--gateway-log needs a file")
+			return exitUsage
+		}
+		if g == "-" {
+			stdin++
+		}
+	}
+	job.gateways = gateways
 	if stdin > 1 {
-		a.errorf("only one --input can read stdin")
+		a.errorf("only one --input or --gateway-log can read stdin")
 		return exitUsage
 	}
 	if stdin > 0 && *interval != "" {
-		a.errorf("--interval cannot read an --input from stdin")
+		a.errorf("--interval cannot read an --input or --gateway-log from stdin")
 		return exitUsage
 	}
 	for _, l := range launchers {
@@ -327,6 +340,11 @@ func (j *reconcileJob) reconcile(cfg reconcile.Config, more func(r *reconcile.Re
 			return nil, err
 		}
 	}
+	for _, g := range j.gateways {
+		if err := j.readGateway(r, g); err != nil {
+			return nil, err
+		}
+	}
 	if more != nil {
 		if err := more(r); err != nil {
 			return nil, err
@@ -348,6 +366,23 @@ func (j *reconcileJob) readInput(r *reconcile.Reconciler, in input) error {
 	}
 	if err := in.read(rd, r.AddInput(in.format, name, j.device)); err != nil {
 		return fmt.Errorf("%s %s: %v", in.format, in.file, err)
+	}
+	return nil
+}
+
+func (j *reconcileJob) readGateway(r *reconcile.Reconciler, file string) error {
+	var rd io.Reader = j.a.Stdin
+	name := "stdin"
+	if file != "-" {
+		f, err := os.Open(file)
+		if err != nil {
+			return err
+		}
+		defer f.Close()
+		rd, name = f, filepath.Base(file)
+	}
+	if err := r.ReadGatewayLog(rd, name); err != nil {
+		return fmt.Errorf("%s %s: %v", reconcile.GatewayFormat, file, err)
 	}
 	return nil
 }

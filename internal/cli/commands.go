@@ -365,8 +365,8 @@ func (a *App) printTag(state string, t *tag.Tag) {
 
 func (a *App) revoke(args []string) int {
 	fs, home := a.flags("revoke")
-	reason := fs.String("reason", "", "why the tag is revoked")
-	keyRef := fs.String("key", "", "owner key id, fingerprint or key file (default: the key that issued the tag)")
+	reason := fs.String("reason", "", "why the tag or delegation is revoked")
+	keyRef := fs.String("key", "", "owner key id, fingerprint or key file (default: the key that issued the tag or delegation)")
 	out := fs.String("out", "", "also write the revocation list to this file, to distribute it")
 	refresh := fs.Bool("refresh", false, "revoke nothing new: re-sign the current list with a new signing time, for verifiers that require a recent list")
 	pos, code, ok := parse(fs, args)
@@ -374,7 +374,7 @@ func (a *App) revoke(args []string) int {
 		return code
 	}
 	if *refresh != (len(pos) == 0) || len(pos) > 1 {
-		a.errorf("revoke needs one tag id, or --refresh without a tag")
+		a.errorf("revoke needs one tag id or delegation id (agd_...), or --refresh without one")
 		return exitUsage
 	}
 	s, ok := a.open(*home)
@@ -382,9 +382,14 @@ func (a *App) revoke(args []string) int {
 		return exitInvalid
 	}
 	ref, id := *keyRef, ""
+	isDelegation := len(pos) == 1 && tag.DelegationIDPattern.MatchString(pos[0])
 	if !*refresh {
 		id = pos[0]
-		if !tag.IsID(id) {
+		if tag.DelegationIDPattern.MatchString(id) {
+			if ref == "" {
+				ref = id[4:36]
+			}
+		} else if !tag.IsID(id) {
 			token, err := s.Resolve(id, a.Stdin)
 			if err != nil {
 				a.errorf("%v", err)
@@ -409,8 +414,13 @@ func (a *App) revoke(args []string) int {
 	pub := priv.Public().(ed25519.PublicKey)
 	kid := tag.KeyID(pub)
 	if id != "" {
-		if idKID, _ := tag.KeyIDFromTagID(id); idKID != kid && idKID != tag.Fingerprint(pub) {
-			a.errorf("key %s did not issue tag %s", kid, id)
+		idKID, _ := tag.KeyIDFromTagID(id)
+		what := "tag"
+		if isDelegation {
+			idKID, what = id[4:36], "delegation"
+		}
+		if idKID != kid && idKID != tag.Fingerprint(pub) {
+			a.errorf("key %s did not issue %s %s", kid, what, id)
 			return exitInvalid
 		}
 	}
@@ -430,7 +440,11 @@ func (a *App) revoke(args []string) int {
 			fmt.Fprintf(a.Stderr, "%s is already revoked\n", id)
 			return exitOK
 		}
-		list.Revoked = append(list.Revoked, tag.Revocation{ID: id, At: now, Reason: *reason})
+		if isDelegation {
+			list.Delegations = append(list.Delegations, tag.Revocation{ID: id, At: now, Reason: *reason})
+		} else {
+			list.Revoked = append(list.Revoked, tag.Revocation{ID: id, At: now, Reason: *reason})
+		}
 		list.Updated = now
 	}
 	list.Seq++
@@ -455,7 +469,7 @@ func (a *App) revoke(args []string) int {
 		}
 	}
 	if id == "" {
-		fmt.Fprintf(a.Stdout, "re-signed revocation list %s (seq %d, %d revoked)\n", kid, list.Seq, len(list.Revoked))
+		fmt.Fprintf(a.Stdout, "re-signed revocation list %s (seq %d, %d revoked)\n", kid, list.Seq, len(list.Revoked)+len(list.Delegations))
 	} else {
 		fmt.Fprintf(a.Stdout, "revoked %s (list %s, seq %d)\n", id, kid, list.Seq)
 	}

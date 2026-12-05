@@ -35,8 +35,8 @@ Linux, macOS and Windows.
 | v6 | Attach mode, IDE wrapper, OpenTelemetry (done) | Agents not started through `run` (IDE extensions, managed agents) |
 | v7 | Local tracker plus osquery and Wazuh content (done) | People and machines without an EDR |
 | v8 | Detection content v2 and real-telemetry CI (done) | Rules that trust key-id substrings; rules never run on real telemetry; unknown custom agents |
-| v9 | Connectors: pull telemetry, push verdicts (this change) | Verification that stays offline instead of reaching the EDR |
-| v10 | Gateway with per-launch request signatures (RFC 9421) | Replayable header; no enforcement point; agents the endpoint never sees |
+| v9 | Connectors: pull telemetry, push verdicts (done) | Verification that stays offline instead of reaching the EDR |
+| v10 | Gateway with per-launch request signatures (RFC 9421) (this change) | Replayable header; no enforcement point; agents the endpoint never sees |
 
 ### v2: Honest baseline
 
@@ -311,10 +311,66 @@ Linux, macOS and Windows.
 
 ### v10: Gateway
 
-- A per-launch key, certified through a device delegation from the owner key, signs each model
-  API request through a local sidecar (RFC 9421 HTTP Message Signatures). A gateway verifies the
-  chain, rejects replays, logs attribution and strips the proof before the request reaches the
-  model provider.
+- The delegation chain: `agent-tag device init` creates a device key, the owner signs a device
+  delegation with `agent-tag delegate --device <device.pub> --host <name> [--tag <id>] [--ttl 30d]`,
+  `agent-tag device install` stores it under `delegations/`. The launcher generates a per-launch
+  key and a launch certificate (1 hour by default, at most 24) signed by the device key, or by
+  the owner key in personal mode, which is the report's "owner key as the device key". The
+  private launch key lives only in the sidecar's memory. `agent-tag revoke agd_...` revokes a
+  delegation through the new `delegations` member of revocation lists (version 2; older verifiers
+  ignore it).
+- The sidecar: `run --proxy <gateway URL>` and `wrap --proxy` (with `--proxy-ca`,
+  `--proxy-cert-ttl`, `--proxy-listen`, `--proxy-max-body`) start a loopback proxy behind a random
+  path secret, set `ANTHROPIC_BASE_URL`, `OPENAI_BASE_URL`, `GOOGLE_GEMINI_BASE_URL` and
+  `AGENT_TAG_PROXY`, and replace `{agent-tag-proxy}` in the agent's arguments for Codex, which
+  ignores `OPENAI_BASE_URL`. Each request is signed with RFC 9421 over `@method`, `@target-uri`
+  and `content-digest` with `created` and `nonce`; the chain travels in `Agent-Tag-Token`,
+  `Agent-Tag-Delegation` and `Agent-Tag-Launch`. Responses, event streams included, pass through
+  unbuffered. The sidecar never forwards an unsigned request. The start record of the launch log
+  gains a `gateway` member.
+- `agent-tag gateway`: a reverse proxy with the verification library as the public Go package
+  `gateway`. It verifies the chain against the trust of its store (registries and revocation lists
+  included, reloaded every minute), enforces freshness and nonce uniqueness, runs in `observe` or
+  `require` mode, strips the proof before the vendor sees it and writes one JSON line per request
+  with tag, owner, launch id, host, device and session id. With `--authz` it is an authorization
+  endpoint instead; [docs/integrations/](integrations/) has an Envoy `ext_authz` configuration and
+  a LiteLLM custom auth hook ([gateway.md](gateway.md)).
+- The reconciler joins gateway logs on the launch id (`reconcile --gateway-log`): per-launch LLM
+  usage, and the findings `unknown-launch`, `host-mismatch` and `no-gateway-traffic`.
+- Spec section 14 ("Launch proof") with a worked test vector that a Go test checks, and section
+  13.6 (gateway logs). CI also checks the signatures of the real sidecar with an independent
+  Python RFC 9421 library (`scripts/validate-httpsig.sh`).
+- Deviations from the first plan:
+  - The `X-Agent-Tag` header is not accepted by the gateway as a proof: a request that carries it
+    and no signature is `claim-invalid` (`malformed`).
+  - Verification runs before route matching and after reading the body, so a request with no
+    route is logged with its verdict. An untagged request is decided before the trust is loaded.
+    A malformed `Signature-Input` without any agent-tag field counts as untagged, because other
+    systems' signatures are not claims.
+  - The gateway drops `Forwarded` and `X-Forwarded-*` toward the upstream and adds none.
+  - A launch certificate that does not parse reports `launch-cert-invalid`, before a host binding
+    failure of the tag. A certificate without delegation whose signer is not the tag's key is
+    `undelegated-device`.
+  - `mine` is logged only for `verified` and `other-owner`. Errors that are not verdicts have the
+    codes `agent_tag_no_route`, `agent_tag_body_too_large`, `agent_tag_upstream_error` and
+    `agent_tag_bad_path`; an untagged refusal has `agent_tag_untagged`. Paths with `.` or `..`
+    segments get 400.
+  - The first trust load must succeed for the gateway to start; later failures give
+    `verifier-unavailable` for requests that carry a proof.
+  - `--proxy` replaces the base URL variables only when it is given, and format 1 tags are
+    refused with exit 125 and a `refused` launch log record, as when no signer is available.
+  - The reconciler's `hosts` is an array (the distinct hosts the gateway recorded for a launch),
+    and its fixture is a dedicated `gateway.launches.jsonl`.
+  - The gateway log file is not reopened on SIGHUP (rotate with copy-truncate or restart).
+  - The LiteLLM hook raises `ProxyException` with the endpoint's status (401, 403 or 503).
+- Not validated, and not done: the gateway and the sidecar ran only against local fake upstreams,
+  not live vendor APIs. The Envoy configuration has not been run through `envoy --mode validate`
+  (no container runtime where it was written). The nonce cache is per instance and in memory.
+  The Agent Passport mapping in spec 14.9 comes from the draft, not from an implementation.
+- Still open: release signing and code-signed binaries (the report's parallel track 4.4; no
+  releases are published), and the report's "Beyond v10" items: a privileged attestation daemon
+  with TPM or Secure Enclave keys, a SPIRE workload-attestor bridge, and artifact tagging for
+  cloud agents. No hosted gateway exists.
 
 ## Not planned
 

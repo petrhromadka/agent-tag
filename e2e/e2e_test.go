@@ -29,6 +29,8 @@ func TestMain(m *testing.M) {
 	case "":
 	case "hook":
 		os.Exit(hookRunner())
+	case "gateway-agent":
+		os.Exit(gatewayAgent())
 	default:
 		os.Exit(helperAgent())
 	}

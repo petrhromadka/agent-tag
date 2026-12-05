@@ -83,6 +83,11 @@ type Record struct {
 	// Launch is "run", "wrap" or "attach:<kind>"; records of launchers
 	// before version 6 have none and are "run".
 	Launch string `json:"launch,omitempty"`
+	// Gateway is the gateway URL (without query) of a start record of
+	// 'run --proxy' or 'wrap --proxy': where the launch says it sends its
+	// model API requests. It is self-reported; the reconciler uses it to
+	// find launches that sent nothing through the gateway.
+	Gateway string `json:"gateway,omitempty"`
 	// AgentPID and AgentStart name the agent of an attach record (the
 	// launcher members then describe the attach process, which is the
 	// agent's descendant, not its parent); SessionID is the agent's own

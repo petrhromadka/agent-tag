@@ -76,6 +76,9 @@ func Events(rec launchlog.Record) []telemetry.ProcessEvent {
 		PID: rec.LauncherPID, Start: launcherStart, Account: acc,
 		TagID: rec.TagID, LaunchID: rec.LaunchID, Launch: launch,
 	}}
+	if rec.Event == launchlog.Start {
+		out[0].Gateway = rec.Gateway
+	}
 	if rec.Event == launchlog.Attach {
 		if rec.AgentPID <= 0 || rec.LaunchID == "" {
 			return out

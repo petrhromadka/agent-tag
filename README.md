@@ -25,13 +25,19 @@ file.
 Without an EDR, `agent-tag scan` and `agent-tag watch` reach the same verdicts from the process
 table of the machine they run on, and an osquery pack and Wazuh rules carry them to fleets that
 run those.
+On the network side, `agent-tag run --proxy` starts a loopback sidecar that signs every model API
+request of the agent (RFC 9421) with a key made for that launch, and `agent-tag gateway` verifies
+that proof, so that a request cannot be replayed from a capture and can be tied to one tag, one
+owner and one launch. It covers only the traffic that goes through the sidecar and a gateway.
 
 - Single static Go binary for Linux, Windows and macOS. Depends only on the Go standard library
   and `golang.org/x/sys`.
-- No server software, no telemetry. Only `agent-tag pull` and `reconcile --registry` use the
-  network to GET static registry files, and `reconcile --from` and `--push` talk to the EDR and SIEM
-  APIs you configure, with credentials read from the environment or files. Keys, tags, revocation
-  lists and registries are files.
+- No telemetry, and no server software unless you want the gateway. Only `agent-tag pull` and
+  `reconcile --registry` use the network to GET static registry files, and `reconcile --from` and
+  `--push` talk to the EDR and SIEM APIs you configure, with credentials read from the
+  environment or files. `run --proxy` sends the agent's model API requests to the gateway you
+  name, and `agent-tag gateway` (optional) forwards them to the model provider. Keys, tags,
+  revocation lists and registries are files.
 - Works with any agent, including ones you built yourself, because it wraps the process rather
   than integrating with the agent. For Claude Code, Codex, Gemini CLI, Copilot CLI, Cursor and
   OpenCode it can also attach from the agent's hooks ([docs/attach.md](docs/attach.md)).
@@ -48,7 +54,10 @@ run those.
 > [docs/scan.md](docs/scan.md). The connectors of `reconcile --from` and `--push` are **connector
 > contract-tested, not live-tested**: they run against servers replaying the vendors' documented
 > responses, and the Elastic ones against a real Elasticsearch container in CI; see
-> [docs/connectors.md](docs/connectors.md). No releases are published yet:
+> [docs/connectors.md](docs/connectors.md). The gateway and the signing sidecar are tested against
+> local fake upstreams, and CI checks their signatures with an independent Python RFC 9421
+> implementation, but they are **not tested against live vendor APIs**; see
+> [docs/gateway.md](docs/gateway.md). No releases are published yet:
 > build from source. What is planned next, and why, is in [docs/roadmap.md](docs/roadmap.md).
 
 **What a tag is, and what it is not.** A tag is a signed *claim* of ownership that the launcher
@@ -137,8 +146,12 @@ running anything with `agent-tag verify --exe <program> <tag>`.
 | `issue --owner --agent [--kind --purpose --ttl --key --out] [bindings]` | Sign a tag and print it. Stored under its id. `--ttl` takes `90d`, `24h`, ... Bindings: see above. |
 | `verify <id\|file\|token\|->` | Check signature, trusted key, validity window, host and revocation. `--exe <program>` also checks the executable bindings. A tag id is looked up in your store, then in the verified cached registry of the key in the id. Exit 0 valid, 1 invalid. `--json` for scripts; it gains `registry`, the source the tag came from. |
 | `revoke <id> [--reason --out]`, `revoke --refresh` | Add the tag to your signed revocation list for that key. `--out` writes the list to a file for distribution. `--refresh` re-signs the list unchanged, for machines that require a recent list. |
-| `run --tag <ref> [--export-token] [--header-env NAME] [--no-otel] -- <command...>` | Verify, check bindings, write the marker file and the launch log, start the command with the tag id in its environment and in `OTEL_RESOURCE_ATTRIBUTES`, remove the marker when it exits. A tag id is resolved as for `verify`. Exit code is the agent's; 125 means the launcher refused or failed. |
-| `wrap [--tag <ref>] [run options] [--] <binary> [args...]` | `run` for an agent product's process wrapper setting: starts the binary with its arguments unchanged, launch mode `wrap`. Without `--tag`, the machine policy's default tag. See [Attach, wrap and integrate](#agents-that-run-does-not-start-attach-wrap-and-integrate). |
+| `revoke agd_...` | The same for a device delegation (below): it goes into the `delegations` member of the list, which older verifiers ignore. |
+| `device [init\|show\|install <file\|->]` | `init` creates this machine's device key (`device/device.key`, mode 0600) and prints the public key file to send to the owner. `show` (the default, `--json`) lists the key and the installed delegations with their status. `install` verifies a delegation and stores it under `delegations/`. See [Network](#network-sign-model-api-requests-verify-them-at-a-gateway). |
+| `delegate --device <device.pub> --host <name>... [--tag <id>]... [--ttl 30d] [--key <ref>] [--out <file>]` | Owner side: sign a delegation that lets that device key certify launches of your tags on those hosts (`*.example.com` allowed). Without `--tag` it covers every tag of the key. |
+| `gateway [--listen 127.0.0.1:8443] [--mode observe\|require] [--route /prefix/=URL]... [--log FILE] [--tls-cert F --tls-key F] [--public-url URL] [--authz ...]` | Verify the launch proof of each model API request and forward it, or with `--authz` answer allow or deny for Envoy `ext_authz` and LiteLLM. One JSON log line per request. See [docs/gateway.md](docs/gateway.md). |
+| `run --tag <ref> [--export-token] [--header-env NAME] [--no-otel] [--proxy <gateway URL> [--proxy-ca F] [--proxy-cert-ttl 1h] [--proxy-listen ADDR] [--proxy-max-body 64MiB]] -- <command...>` | Verify, check bindings, write the marker file and the launch log, start the command with the tag id in its environment and in `OTEL_RESOURCE_ATTRIBUTES`, remove the marker when it exits. A tag id is resolved as for `verify`. Exit code is the agent's; 125 means the launcher refused or failed. With `--proxy` it also starts the signing sidecar for the gateway and points the agent's API base URLs at it (format 2 tags only; the `--proxy-*` flags need `--proxy`). |
+| `wrap [--tag <ref>] [run options] [--] <binary> [args...]` | `run` for an agent product's process wrapper setting: starts the binary with its arguments unchanged, launch mode `wrap`; it takes the `--proxy*` flags too. Without `--tag`, the machine policy's default tag. See [Attach, wrap and integrate](#agents-that-run-does-not-start-attach-wrap-and-integrate). |
 | `attach [--tag <id>] [--agent <kind>] [--fail-closed]` | Run from an agent's session-start hook: find the agent among the processes above, verify the tag against it, record the attachment. Silent on stdout; exit 0 also on failure unless fail-closed (exit 2). |
 | `integrate <agent> --tag <id> [--managed] [--fail-closed] [--os ...] [--bin <path>] [--out <dir>]` | Print or write the hook (or wrapper) configuration for `claude-code`, `codex`, `gemini-cli`, `copilot-cli`, `cursor` or `opencode`, and what that agent can enforce. |
 | `list [--tags] [--json] [--prune]` | Running tagged agents from marker files, each checked against the live process (`running`, `unverified`, `stale`, or `attached` for an agent `attach` tagged), or issued tags with status. `--tags` also lists tags from verified cached registries (column `SOURCE`, JSON `source`: `store` or the registry source). A marker also counts as `running` when its launcher hash is in the verified registry index of the marker's own key. `--prune` removes stale markers. |
@@ -153,7 +166,8 @@ running anything with `agent-tag verify --exe <program> <tag>`.
 | `reconcile --from <source>... [--push <target>]... [--connectors <file>] [--interval 1h \| --since <time>] [reconcile options]` | Pull the telemetry from EDR and SIEM APIs (or osquery logs), reconcile it, and push the verdicts where the rules read them; once, or every interval. See [Connectors](#connectors-pull-telemetry-push-verdicts). |
 
 State lives in `$AGENT_TAG_HOME` (default: your user config directory, `agent-tag/`):
-`keys/`, `trusted/`, `org/`, `tags/`, `revocations/`, `registries/` (the pull cache) and `state/`
+`keys/`, `trusted/`, `org/`, `tags/`, `revocations/`, `registries/` (the pull cache), `device/`
+(this machine's device key), `delegations/` (installed device delegations) and `state/`
 (including `published-seq.json`). To use someone else's tags, `agent-tag trust` their public key
 or pull a registry from them. To distribute revocations, publish them in your registry and let
 other machines pull. Copying the `.rl` file (or `--revocations <file>` on `verify` and `run`)
@@ -386,6 +400,13 @@ line into a variable of your choice. For example Claude Code reads `ANTHROPIC_CU
 gateway. Without a gateway it goes to the model provider, which can then read your owner and
 purpose and replay the tag. EDR does not see HTTPS headers at all.
 
+A bare `X-Agent-Tag` header is a replayable bearer credential: whoever reads it can attach it to
+any request. The v10 gateway therefore does not accept it. It accepts only the signed launch
+proof of `run --proxy` ([Network](#network-sign-model-api-requests-verify-them-at-a-gateway)); a
+request with `X-Agent-Tag` and no proof is a claim the gateway does not trust (`claim-invalid`,
+reason `malformed`: refused with 403 in `require` mode, forwarded and logged in `observe` mode),
+and the gateway removes the header before it forwards the request.
+
 `agent-tag list` does not trust marker files: anything can write one. A marker is shown as
 `running` only when its process is alive, started at the recorded time, and runs the same
 `agent-tag` binary as `list` itself. Otherwise it is `unverified`, with the reason, and its owner
@@ -575,6 +596,71 @@ it is self-reported. Run scan as root or administrator to verify other accounts'
 the service setup for `watch`, the record format, the osquery pack and the Wazuh rules:
 [docs/scan.md](docs/scan.md).
 
+## Network: sign model API requests, verify them at a gateway
+
+The `X-Agent-Tag` header is a replayable credential. A **launch proof** is not: `run --proxy`
+starts a loopback sidecar next to the agent and points the agent's base URL variables at it. The
+sidecar signs every request (method, target URI and body digest, with a timestamp and a nonce,
+RFC 9421) with a key generated for this launch and kept in its memory, and sends it to a gateway
+together with the chain that vouches for the key: the tag, an optional device delegation and a
+short-lived launch certificate. `agent-tag gateway` checks the chain and the signature, accepts
+each request once, strips the proof, and forwards the request to the model provider. Formats:
+[docs/spec.md](docs/spec.md) section 14. Deployment, Envoy `ext_authz` and LiteLLM:
+[docs/gateway.md](docs/gateway.md) and [docs/integrations/](docs/integrations/).
+
+**Personal mode**: the owner key is on the machine that runs the agent.
+
+```sh
+agent-tag run --tag agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815 \
+    --proxy https://gateway.example.com -- claude
+```
+
+The agent gets `ANTHROPIC_BASE_URL`, `OPENAI_BASE_URL`, `GOOGLE_GEMINI_BASE_URL` and
+`AGENT_TAG_PROXY` pointing at the sidecar (`http://127.0.0.1:<port>/<random secret>`). Codex does
+not read `OPENAI_BASE_URL`; the launcher replaces the text `{agent-tag-proxy}` in the agent's
+arguments with that base, which puts the secret on the command line:
+
+```sh
+agent-tag run --tag <id> --proxy https://gateway.example.com -- codex -c 'openai_base_url={agent-tag-proxy}/openai/v1'
+```
+
+**Delegated device mode**: the owner key stays with the owner. The device only holds its own key
+and a delegation.
+
+```sh
+agent-tag device init                                   # on the device: key and public key file
+agent-tag delegate --device device.pub --host build-1 \
+    --tag agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815 --ttl 30d --out build-1.jws   # owner
+agent-tag device install build-1.jws                    # on the device
+agent-tag run --tag agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815 --proxy https://gateway.example.com -- claude
+```
+
+Without an installed delegation and without the owner key on the machine, `run --proxy` refuses
+with exit code 125. `agent-tag revoke agd_...` revokes a delegation.
+
+**The gateway** trusts the owner keys of its store (`agent-tag trust <owner.pub>`) and starts in
+`observe` mode, which forwards everything and logs the verdict. Read the log first, then use
+`require`, which answers untagged requests with 401 and invalid proofs with 403:
+
+```sh
+agent-tag gateway --mode observe --listen :8443 --tls-cert gw.pem --tls-key gw.key --log gateway.jsonl
+agent-tag gateway --mode require --listen :8443 --tls-cert gw.pem --tls-key gw.key --log gateway.jsonl
+```
+
+One JSON line per request (no bodies, no API keys, no signed tag):
+
+```json
+{"v":1,"time":"2026-12-04T09:15:02.318204Z","gateway":"gw-1","mode":"observe","decision":"forwarded","status":200,"verdict":"verified","mine":true,"method":"POST","path":"/anthropic/v1/messages","route":"/anthropic/","upstream":"https://api.anthropic.com","tag_id":"agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815","kid":"56475aa75463474c0285df5dbf2bcab7","owner":"Platform team","agent":"release-bot","launch_id":"00112233445566778899aabbccddeeff","launch":"run","host":"build-1","device":"03396219237f75a64f12aeb7f39723ab","delegation":"agd_56475aa75463474c0285df5dbf2bcab7_fedcba9876543210","session_id":"b3a1c0de-0b1c-4e1b-9d3d-5a77f6a1c0aa","request_bytes":1873,"response_bytes":20412,"duration_ms":2913}
+```
+
+`launch_id` is the join key. `agent-tag reconcile --gateway-log gateway.jsonl ...` joins it with
+the launch log and the EDR telemetry, and reports per launch the requests, bytes and sessions
+that went through the gateway, launches the gateway saw that nothing else knows, hosts that
+differ from the telemetry, and launches that announced a gateway but sent nothing
+([docs/reconcile.md](docs/reconcile.md)). The Envoy file and the LiteLLM hook of
+[docs/integrations/](docs/integrations/) run the checks as an authorization service (`--authz`);
+the Envoy YAML has not been run through `envoy --mode validate`.
+
 ## Limits
 
 State these plainly to anyone who relies on agent-tag:
@@ -609,9 +695,12 @@ State these plainly to anyone who relies on agent-tag:
    not covered. No agent lets a session-start hook stop a session: fail-closed blocks prompts.
    None of the hook integrations has been tested against a live agent yet.
 4. **Cloud and SaaS agents never appear in endpoint telemetry.** Use identity (for example
-   Microsoft Entra Agent ID, bot accounts), SaaS audit logs or an LLM gateway for those.
+   Microsoft Entra Agent ID, bot accounts), SaaS audit logs or an LLM gateway for those. The
+   agent-tag gateway does not cover them either: it sees only requests from agents that a launcher
+   started with `--proxy` (limit 14).
 5. **Environment variables and HTTPS headers are mostly invisible to EDR** (see the table above),
-   and Defender caps file events and can lose marker deletions.
+   and Defender caps file events and can lose marker deletions. A bare `X-Agent-Tag` header is
+   replayable; the v10 gateway does not accept it as proof (limit 14).
 6. **The detection rules, the export queries and reconcile's telemetry readers have not been run
    against a live tenant.** They follow the vendors' documented schemas and are tested with
    synthetic exports. In CI the KQL rules run in a Kusto emulator on synthetic Defender tables,
@@ -629,7 +718,9 @@ State these plainly to anyone who relies on agent-tag:
    revocation list. Registries distribute the list, but only to machines that run `pull`; a
    machine that does not keeps its old data. Only a machine policy with
    `require_revocations.max_age` turns stale data into a refusal. A running agent is not stopped;
-   `reconcile` reports launches that started after their tag was revoked or had expired.
+   `reconcile` reports launches that started after their tag was revoked or had expired. A
+   gateway checks the tag again on every request, with whatever revocation list it has loaded
+   (limit 16).
 8. **Privacy.** Tags carry owner and purpose, readable by EDR administrators, by anyone you give
    the tag to and, if you send the header, by every endpoint that receives it. Everyone who can
    read a registry sees owner, agent, purpose and bindings of every tag in it, including expired
@@ -653,6 +744,35 @@ State these plainly to anyone who relies on agent-tag:
     launch log that names it is self-reported), they see only a moment every interval, and
     without root or administrator rights they cannot read other accounts' agents. For an
     endpoint you do not trust, use an EDR and `reconcile`.
+14. **The launch proof covers only requests that go through the sidecar and a gateway.** An agent
+    that talks to the vendor directly, or ignores the base URL variables, is `untagged` at the
+    gateway (or never reaches it). A gateway in `require` mode is an enforcement point only where
+    egress to the model APIs is blocked except through it; in `observe` mode it only reports.
+    The gateway also does not see agents the endpoint never starts with `--proxy`, and its log is
+    only as complete as the routes it serves.
+15. **The proof says "this launch, through this sidecar", not "this exact process".** The
+    per-launch key lives in the sidecar's memory, and the sidecar signs whatever reaches its
+    loopback port with the path secret. A process running as the same user on the same machine
+    that can read the agent's environment (or its command line, with the Codex form) can send
+    requests through the sidecar and they are attributed to the launch. The secret protects
+    against other accounts, not against your own processes. The device key is a user file
+    (mode 0600): whoever reads it can certify launches of what its delegation covers until the
+    delegation expires or is revoked.
+16. **The gateway's replay protection is bounded.** The nonce cache is in memory and per gateway
+    instance: a restart forgets it, and instances do not share it, so a request captured before a
+    restart, or replayed to another instance, can be accepted again within the freshness window
+    (`--max-age`, 5 minutes by default). A full cache fails closed. A revoked tag or delegation is
+    refused only after the gateway reloaded the owner's new list (`--reload`, 1 minute by
+    default), and an already issued launch certificate otherwise lives up to its expiry (1 hour
+    by default, 24 at most). The log file is not reopened on rotation.
+17. **Gateway deployment details matter.** Behind a TLS terminator the gateway needs
+    `--public-url`, or every signature fails to verify. A gateway without TLS on a non-loopback
+    address sends proofs and API keys in clear. The gateway and the sidecar are tested against
+    local fake upstreams and an independent RFC 9421 implementation, not against live vendor
+    APIs, and the Envoy configuration has not been run through `envoy --mode validate`.
+18. **No signed releases, no paid code signing.** Binaries are built from source; there are no
+    published releases, and release signing and Windows or macOS code signing of the binary are
+    still open ([docs/roadmap.md](docs/roadmap.md)).
 
 ## How this relates to Defender and Entra Agent ID
 
@@ -690,6 +810,11 @@ scripts/check.sh      # gofmt, go vet and all tests; CI runs the same on Linux, 
   (WinVerifyTrust) and macOS (`codesign`) verify them.
 - `internal/policy`: the machine policy and its administrator-ownership checks.
 - `internal/registry`: the publish layout, fetching from URLs and paths, and the pull cache.
+- `internal/httpsig`: RFC 9421 signing and verification with the Ed25519 profile of spec section
+  14.4, and the spec's worked example as a test vector.
+- `internal/sidecar`: the loopback signing proxy of `run --proxy`. `gateway`: the public Go
+  package of the gateway (verifier, reverse proxy, authorization endpoint, log); `docs/integrations/`
+  has the Envoy `ext_authz` configuration and the LiteLLM auth hook.
 - `internal/store`, `internal/marker`, `internal/launchlog`, `internal/cli`: state directory,
   marker files, launch log, commands.
 - `internal/proc`: process facts (creation time, executable and its hash, script interpreter,
@@ -733,7 +858,11 @@ scripts/check.sh      # gofmt, go vet and all tests; CI runs the same on Linux, 
     and ES|QL with pinned pySigma backends;
   - `scripts/validate-wazuh.sh` runs the Wazuh rules in a `wazuh-manager` container;
   - `scripts/validate-elastic.sh` starts a single-node Elasticsearch container and runs
-    `e2e/elastic_test.go` against it.
+    `e2e/elastic_test.go` against it;
+  - `scripts/validate-httpsig.sh` is the RFC 9421 interop job: it verifies the signed requests
+    that the sidecar sent to the gateway in an e2e run, and the spec's test vector, with the
+    Python library `http-message-signatures` (`scripts/httpsig_verify.py`), independently of the
+    Go implementation.
 
   On Windows, `e2e/sysmon_test.go` runs the scan scenarios under Sysmon with
   `rules/sysmon/agent-tag-sysmon.xml` and hunts through the exported log with Chainsaw and the
