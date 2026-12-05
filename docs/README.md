@@ -46,6 +46,7 @@ on a link or anchor that does not resolve ([Development](development.md#document
 | [Connectors](connectors.md) | Pull telemetry from EDR and SIEM APIs, push verdicts back, on a schedule. Per product: [Microsoft](connectors/microsoft.md), [Elastic](connectors/elastic.md), [CrowdStrike Falcon](connectors/falcon.md), [Wazuh](connectors/wazuh.md). |
 | [Scan and watch](scan.md) | The same verdicts on one machine without an EDR, plus the osquery pack and the Wazuh rules. |
 | [Top](top.md) | `agent-tag top`: the same scan as a live terminal view, with the launch log, the gateway and color themes. |
+| [Dashboard](dashboard.md) | `agent-tag dashboard`: a read-only local web page of the same verdicts, the tags and revocations, the launch log, a reconcile report and a gateway log, with its guard and screenshots. |
 | [Fleet report](report.md) | One self-contained HTML page and a Markdown file from scan, reconcile and gateway output: totals, untagged and foreign agents first, owners, hosts, timeline and what to do. |
 | [Detection content](detection.md) | The rules for Defender, Sigma and Sysmon, Falcon, Elastic, osquery and Wazuh: what each one finds and how to deploy it. The rule files, their cadence and how CI validates them are listed in [rules/README.md](../rules/README.md). |
 | [Agent catalog](catalog.md) | List and search the 20 AI agents agent-tag knows, with install paths, model hosts and what can be enforced; the catalog file format and how to add an agent are in [catalog/README.md](../catalog/README.md). |

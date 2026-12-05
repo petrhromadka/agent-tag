@@ -1,0 +1,17 @@
+/* agent-tag dashboard: touch targets on any touch screen, including a phone held sideways (wider than 720px).
+   Loaded last. A narrow screen gets the same sizes from the rules of its own breakpoint; this file is for the
+   widths in between. The bar is 40px (WCAG 2.2 asks for 24px at least). */
+
+@media (pointer: coarse) {
+  .chip, .btn, .live, .expand, .copy, .input, .search input, select,
+  .gw-barbtn, .gw-btn, .rp-btn, .l-btn, .help-btn, .group-toggle, .linkish, .sort, .gw-pill button, .tab {
+    min-height: 40px;
+  }
+  .expand, .help-btn, .gw-pill button { min-width: 40px; }
+  .copy, .linkish { min-width: 40px; justify-content: center; }
+  .linkish { display: inline-flex; align-items: center; }
+  .sort { padding: 0 2px; }
+  summary, .card-head a { display: flex; align-items: center; min-height: 40px; }
+  .card-head a { display: inline-flex; }
+  .search svg { top: 12px; }
+}

@@ -1,0 +1,411 @@
+package dashboard
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"sort"
+	"time"
+
+	"github.com/petrhromadka/agent-tag/gateway"
+	"github.com/petrhromadka/agent-tag/internal/launchlog"
+	"github.com/petrhromadka/agent-tag/internal/reconcile"
+	"github.com/petrhromadka/agent-tag/internal/telemetry"
+)
+
+// Limits of what one response carries, so a huge log cannot make the
+// browser or the server stall.
+const (
+	defaultLaunches  = 500
+	maxLaunches      = 5000
+	gatewayRecords   = 1000
+	gatewayLaunchMax = 200
+	maxReportBytes   = 256 << 20
+)
+
+// ScanResult is one verification of the agents running on this machine.
+type ScanResult struct {
+	Time   time.Time
+	Device string
+	Report *reconcile.Report
+	// PPID maps a process id to its parent's, to show the processes an agent
+	// started as a tree. Nil lists them flat.
+	PPID  map[int]int
+	Notes []string
+}
+
+// Tag is a tag known on this machine with its status here and now. The
+// members are those of 'agent-tag list --tags --json'.
+type Tag struct {
+	ID      string   `json:"id"`
+	KID     string   `json:"kid"`
+	Owner   string   `json:"owner"`
+	Agent   string   `json:"agent"`
+	Kind    string   `json:"kind,omitempty"`
+	Purpose string   `json:"purpose,omitempty"`
+	Issued  string   `json:"issued"`
+	Expires string   `json:"expires"`
+	Hosts   []string `json:"hosts,omitempty"`
+	// Users, Exe and Launch are the bindings of the tag: the accounts,
+	// executables and launch modes it allows.
+	Users  []string          `json:"users,omitempty"`
+	Exe    []string          `json:"exe,omitempty"`
+	Launch []string          `json:"launch,omitempty"`
+	Links  map[string]string `json:"links,omitempty"`
+	Status string            `json:"status"`
+	Source string            `json:"source"`
+}
+
+// Revoked is a revoked tag id; the members are those of
+// 'agent-tag list --revoked --json'.
+type Revoked struct {
+	ID        string `json:"id"`
+	KID       string `json:"kid"`
+	RevokedAt string `json:"revoked_at"`
+	Reason    string `json:"reason,omitempty"`
+}
+
+// Agent is an agent row of a report with the processes it started.
+type Agent struct {
+	reconcile.Row
+	Children []Child `json:"children,omitempty"`
+}
+
+// Child is a process an agent started; Depth is its level below the agent.
+type Child struct {
+	PID   int    `json:"pid"`
+	Name  string `json:"name,omitempty"`
+	Start string `json:"start,omitempty"`
+	Depth int    `json:"depth"`
+}
+
+// Group returns the agents of a report, each with the processes below it,
+// and the launchers whose launched process the telemetry does not show. ppid
+// (optional) orders the processes of an agent as a tree.
+func Group(rep *reconcile.Report, ppid map[int]int) (agents []Agent, launchers []reconcile.Row) {
+	agents, launchers = []Agent{}, []reconcile.Row{}
+	index := map[procID]int{}
+	for i := range rep.Processes {
+		r := rep.Processes[i]
+		switch {
+		case r.Role == reconcile.RoleAgent:
+			index[procKey(r.Device, r.PID, r.Start)] = len(agents)
+			agents = append(agents, Agent{Row: r})
+		case r.Role == reconcile.RoleLauncher && r.AgentProcess == nil:
+			launchers = append(launchers, r)
+		}
+	}
+	below := make([]map[int][]Child, len(agents))
+	for i := range rep.Processes {
+		d := rep.Processes[i]
+		if d.Role != reconcile.RoleDescendant || d.AgentProcess == nil {
+			continue
+		}
+		at, ok := index[procKey(d.Device, d.AgentProcess.PID, d.AgentProcess.Start)]
+		if !ok {
+			continue
+		}
+		if below[at] == nil {
+			below[at] = map[int][]Child{}
+		}
+		parent := ppid[d.PID]
+		below[at][parent] = append(below[at][parent], Child{PID: d.PID, Name: d.Name, Start: d.Start})
+	}
+	for i := range agents {
+		if below[i] == nil {
+			continue
+		}
+		byParent := below[i]
+		var walk func(pid, depth int)
+		walk = func(pid, depth int) {
+			kids := byParent[pid]
+			sort.Slice(kids, func(a, b int) bool { return kids[a].PID < kids[b].PID })
+			delete(byParent, pid)
+			for _, k := range kids {
+				k.Depth = depth
+				agents[i].Children = append(agents[i].Children, k)
+				if depth < 32 {
+					walk(k.PID, depth+1)
+				}
+			}
+		}
+		walk(agents[i].PID, 0)
+		// Processes whose parent the snapshot does not know are listed flat.
+		var rest []Child
+		for _, ks := range byParent {
+			rest = append(rest, ks...)
+		}
+		sort.Slice(rest, func(a, b int) bool { return rest[a].PID < rest[b].PID })
+		agents[i].Children = append(agents[i].Children, rest...)
+	}
+	return agents, launchers
+}
+
+// procID identifies a process: its id is reused, so with its start time.
+type procID struct {
+	device string
+	pid    int
+	start  string
+}
+
+func procKey(device string, pid int, start string) procID { return procID{device, pid, start} }
+
+// LaunchesPayload is the tail of the launch log, newest record first.
+type LaunchesPayload struct {
+	Path string `json:"path"`
+	// Total counts the records read; Skipped the lines that were not
+	// records.
+	Total   int                `json:"total"`
+	Skipped int                `json:"skipped"`
+	Records []launchlog.Record `json:"records"`
+}
+
+// readLaunches reads the rotated launch log and the current one, and
+// returns the newest limit records, newest first. A missing log is an empty
+// one.
+func readLaunches(path string, limit int) (*LaunchesPayload, error) {
+	out := &LaunchesPayload{Path: path, Records: []launchlog.Record{}}
+	// A ring of the newest limit records: the log can be far longer than
+	// what is shown, and only the count of the rest is needed.
+	ring := make([]launchlog.Record, 0, min(limit, 1024))
+	next := 0
+	for _, p := range []string{path + ".1", path} {
+		f, err := os.Open(p)
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		err = telemetry.EachLine(f, func(_ int, line []byte) error {
+			var rec launchlog.Record
+			if json.Unmarshal(line, &rec) != nil || rec.V != launchlog.Version || rec.Event == "" {
+				out.Skipped++
+				return nil
+			}
+			out.Total++
+			if len(ring) < limit {
+				ring = append(ring, rec)
+			} else {
+				ring[next] = rec
+				next = (next + 1) % limit
+			}
+			return nil
+		})
+		f.Close()
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", p, err)
+		}
+	}
+	// ring[next:] then ring[:next] is oldest first; the payload is newest first.
+	for i := len(ring) - 1; i >= 0; i-- {
+		out.Records = append(out.Records, ring[(next+i)%len(ring)])
+	}
+	return out, nil
+}
+
+// ReportPayload is a reconcile report loaded from a file, with the agents
+// grouped for display.
+type ReportPayload struct {
+	File      string            `json:"file"`
+	Modified  string            `json:"modified"`
+	Counts    reconcile.Counts  `json:"counts"`
+	Inputs    []reconcile.Input `json:"inputs"`
+	Agents    []Agent           `json:"agents"`
+	Launchers []reconcile.Row   `json:"launchers"`
+	LLM       *reconcile.LLM    `json:"llm,omitempty"`
+	Problems  []string          `json:"problems,omitempty"`
+}
+
+// loadReport reads a report written by 'agent-tag reconcile --format json'
+// (or --out, or 'scan --json').
+func loadReport(path string) (*ReportPayload, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	fi, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	data, err := io.ReadAll(io.LimitReader(f, maxReportBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > maxReportBytes {
+		return nil, fmt.Errorf("%s is larger than %d MiB", path, maxReportBytes>>20)
+	}
+	var rep reconcile.Report
+	dec := json.NewDecoder(bytes.NewReader(data))
+	if err := dec.Decode(&rep); err != nil {
+		return nil, fmt.Errorf("%s is not a reconcile report: %v", path, err)
+	}
+	if rep.V != reconcile.SchemaVersion {
+		return nil, fmt.Errorf("%s is a report of schema version %d, this agent-tag reads version %d", path, rep.V, reconcile.SchemaVersion)
+	}
+	agents, launchers := Group(&rep, nil)
+	if rep.Inputs == nil {
+		rep.Inputs = []reconcile.Input{}
+	}
+	return &ReportPayload{
+		File: path, Modified: fi.ModTime().UTC().Format(time.RFC3339),
+		Counts: rep.Counts, Inputs: rep.Inputs, Agents: agents, Launchers: launchers, LLM: rep.LLM, Problems: rep.Problems,
+	}, nil
+}
+
+// GatewayPayload is a gateway log loaded from a file: what it adds up to,
+// and its newest records.
+type GatewayPayload struct {
+	File     string `json:"file"`
+	Modified string `json:"modified"`
+
+	Requests      int            `json:"requests"`
+	Skipped       int            `json:"skipped"`
+	Decisions     map[string]int `json:"decisions"`
+	Verdicts      map[string]int `json:"verdicts"`
+	Reasons       map[string]int `json:"reasons"`
+	RequestBytes  int64          `json:"request_bytes"`
+	ResponseBytes int64          `json:"response_bytes"`
+	First         string         `json:"first,omitempty"`
+	Last          string         `json:"last,omitempty"`
+	// Launches are the launch ids the log names, newest first. Requests
+	// that carry none are one entry with an empty launch id.
+	Launches []GatewayLaunch `json:"launches"`
+	// Records are the newest requests, newest first.
+	Records []gateway.LogRecord `json:"records"`
+}
+
+// GatewayLaunch is the traffic of one launch id.
+type GatewayLaunch struct {
+	LaunchID      string         `json:"launch_id"`
+	TagID         string         `json:"tag_id,omitempty"`
+	Owner         string         `json:"owner,omitempty"`
+	Agent         string         `json:"agent,omitempty"`
+	Host          string         `json:"host,omitempty"`
+	Requests      int            `json:"requests"`
+	Forwarded     int            `json:"forwarded"`
+	Rejected      int            `json:"rejected"`
+	Errors        int            `json:"errors"`
+	Verdicts      map[string]int `json:"verdicts"`
+	RequestBytes  int64          `json:"request_bytes"`
+	ResponseBytes int64          `json:"response_bytes"`
+	First         string         `json:"first"`
+	Last          string         `json:"last"`
+	first, last   time.Time
+	named, hostAt time.Time
+}
+
+// loadGateway reads a gateway log (JSON lines of 'agent-tag gateway --log').
+func loadGateway(path string) (*GatewayPayload, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	fi, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	p := &GatewayPayload{
+		File: path, Modified: fi.ModTime().UTC().Format(time.RFC3339),
+		Decisions: map[string]int{}, Verdicts: map[string]int{}, Reasons: map[string]int{},
+		Launches: []GatewayLaunch{}, Records: []gateway.LogRecord{},
+	}
+	byLaunch := map[string]*GatewayLaunch{}
+	var first, last time.Time
+	var tail []gateway.LogRecord // a ring of the newest gatewayRecords
+	next := 0
+	err = telemetry.EachLine(f, func(_ int, line []byte) error {
+		var rec gateway.LogRecord
+		if json.Unmarshal(line, &rec) != nil || rec.V != gateway.LogVersion || rec.Time.IsZero() || rec.Decision == "" {
+			p.Skipped++
+			return nil
+		}
+		p.Requests++
+		p.Decisions[rec.Decision]++
+		verdict := rec.Verdict
+		if verdict == "" {
+			verdict = "none"
+		}
+		p.Verdicts[verdict]++
+		if rec.Reason != "" {
+			p.Reasons[rec.Reason]++
+		}
+		p.RequestBytes += rec.RequestBytes
+		p.ResponseBytes += rec.ResponseBytes
+		if first.IsZero() || rec.Time.Before(first) {
+			first = rec.Time
+		}
+		if rec.Time.After(last) {
+			last = rec.Time
+		}
+		g := byLaunch[rec.LaunchID]
+		if g == nil {
+			g = &GatewayLaunch{LaunchID: rec.LaunchID, Verdicts: map[string]int{}, first: rec.Time}
+			byLaunch[rec.LaunchID] = g
+		}
+		g.Requests++
+		switch rec.Decision {
+		case "forwarded", "allowed":
+			g.Forwarded++
+		case "rejected", "denied":
+			g.Rejected++
+		default:
+			g.Errors++
+		}
+		g.Verdicts[verdict]++
+		g.RequestBytes += rec.RequestBytes
+		g.ResponseBytes += rec.ResponseBytes
+		if rec.Time.Before(g.first) {
+			g.first = rec.Time
+		}
+		if !rec.Time.Before(g.last) {
+			g.last = rec.Time
+		}
+		// The newest request that names them gives the tag, owner, agent and host.
+		if rec.TagID != "" && (g.TagID == "" || !rec.Time.Before(g.named)) {
+			g.named = rec.Time
+			g.TagID, g.Owner, g.Agent = rec.TagID, rec.Owner, rec.Agent
+		}
+		if rec.Host != "" && !rec.Time.Before(g.hostAt) {
+			g.hostAt, g.Host = rec.Time, rec.Host
+		}
+		if len(tail) < gatewayRecords {
+			tail = append(tail, rec)
+		} else {
+			tail[next] = rec
+			next = (next + 1) % gatewayRecords
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	if !first.IsZero() {
+		p.First, p.Last = first.UTC().Format(time.RFC3339), last.UTC().Format(time.RFC3339)
+	}
+	// Oldest first from the ring, then newest first.
+	ordered := append(append([]gateway.LogRecord{}, tail[next:]...), tail[:next]...)
+	sort.SliceStable(ordered, func(i, j int) bool { return ordered[i].Time.Before(ordered[j].Time) })
+	for i := len(ordered) - 1; i >= 0; i-- {
+		p.Records = append(p.Records, ordered[i])
+	}
+	for _, g := range byLaunch {
+		g.First, g.Last = g.first.UTC().Format(time.RFC3339), g.last.UTC().Format(time.RFC3339)
+		p.Launches = append(p.Launches, *g)
+	}
+	sort.Slice(p.Launches, func(i, j int) bool {
+		if !p.Launches[i].last.Equal(p.Launches[j].last) {
+			return p.Launches[i].last.After(p.Launches[j].last)
+		}
+		return p.Launches[i].LaunchID < p.Launches[j].LaunchID
+	})
+	if len(p.Launches) > gatewayLaunchMax {
+		p.Launches = p.Launches[:gatewayLaunchMax]
+	}
+	return p, nil
+}

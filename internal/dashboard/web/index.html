@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#14181f" media="(prefers-color-scheme: dark)">
+<meta name="referrer" content="no-referrer">
+<title>agent-tag dashboard</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/app.css">
+<link rel="stylesheet" href="/overview.css">
+<link rel="stylesheet" href="/agents.css">
+<link rel="stylesheet" href="/tags.css">
+<link rel="stylesheet" href="/launches.css">
+<link rel="stylesheet" href="/report.css">
+<link rel="stylesheet" href="/gateway.css">
+<link rel="stylesheet" href="/filters.css">
+<link rel="stylesheet" href="/touch.css">
+<script src="/core.js" defer></script>
+<script src="/table.js" defer></script>
+<script src="/launches.js" defer></script>
+<script src="/overview.js" defer></script>
+<script src="/agents.js" defer></script>
+<script src="/tags.js" defer></script>
+<script src="/report.js" defer></script>
+<script src="/gateway.js" defer></script>
+<script src="/main.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="top-inner">
+    <a class="brand" href="#/overview" aria-label="agent-tag dashboard, overview">
+      <svg class="brand-mark" viewBox="0 0 32 32" width="28" height="28" aria-hidden="true" focusable="false">
+        <rect width="32" height="32" rx="8" class="brand-bg"/>
+        <path d="M9 9.5h8.2c.5 0 1 .2 1.4.6l5.3 5.3c.8.8.8 2 0 2.8l-5.1 5.1c-.8.8-2 .8-2.8 0l-5.3-5.3c-.4-.4-.6-.9-.6-1.4V10.5c0-.5.4-1 1-1z" class="brand-tag"/>
+        <circle cx="13.2" cy="13.7" r="1.5" class="brand-bg"/>
+      </svg>
+      <span class="brand-name">agent-tag</span>
+      <span class="brand-sub">dashboard</span>
+    </a>
+    <nav class="nav" id="nav" aria-label="Pages">
+      <a href="#/overview" data-route="overview">Overview</a>
+      <a href="#/agents" data-route="agents">Agents</a>
+      <a href="#/tags" data-route="tags">Tags</a>
+      <a href="#/launches" data-route="launches">Launch log</a>
+      <a href="#/report" data-route="report">Reconcile</a>
+      <a href="#/gateway" data-route="gateway">Gateway</a>
+    </nav>
+    <div class="top-right">
+      <span class="device" id="device" title="This machine"></span>
+      <button type="button" class="live" id="live" aria-pressed="true" data-view="connecting">
+        <span class="live-dot" aria-hidden="true"></span>
+        <span class="live-text"><span class="live-label" id="live-label">Connecting</span><span class="live-fresh" id="live-fresh"></span></span>
+      </button>
+    </div>
+  </div>
+</header>
+<main id="main" tabindex="-1" aria-busy="true">
+  <div class="page-head" aria-hidden="true"><span class="skel skel-line short"></span></div>
+  <div class="tiles" aria-hidden="true"></div>
+  <noscript><p class="notice">The dashboard needs JavaScript. It is a small script served by this program, and loads nothing from the network.</p></noscript>
+</main>
+<div class="sr-only" id="announce" role="status" aria-live="polite"></div>
+<footer class="foot">
+  <div class="foot-inner">
+    <p class="foot-lock">
+      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M4.5 7V5a3.5 3.5 0 0 1 7 0v2M3.5 7h9v6.5h-9z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>
+      Read-only, on this machine only
+    </p>
+    <p id="foot-meta"></p>
+    <p>Verdicts are checked by this machine against its own trusted keys. They do not prove an agent is safe, only whose it claims to be.</p>
+  </div>
+</footer>
+</body>
+</html>

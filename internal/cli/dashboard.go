@@ -1,0 +1,269 @@
+package cli
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net"
+	"net/http"
+	"os"
+	"os/exec"
+	"os/signal"
+	"runtime"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/petrhromadka/agent-tag/internal/dashboard"
+	"github.com/petrhromadka/agent-tag/internal/store"
+)
+
+// dashboardOptions are the flags of 'agent-tag dashboard'.
+type dashboardOptions struct {
+	listen      string
+	allowRemote bool
+	token       string // from --token-file, "" for a random one
+	open        bool
+	report      string
+	gatewayLog  string
+}
+
+func (a *App) dashboard(args []string) int {
+	fs, home := a.flags("dashboard")
+	fs.Usage = func() {
+		fmt.Fprint(a.Stderr, "Usage: agent-tag dashboard [--listen 127.0.0.1:0] [--report reconcile.json] [--gateway-log gateway.jsonl] [flags]\n\n"+
+			"Serves a read-only web dashboard of this machine: the agents running now with their verdicts (as\n"+
+			"'agent-tag scan'), the tags and revocations it knows, the launch log, and from files you name, a\n"+
+			"reconcile report and a gateway log. It prints a URL with a random access token; open it in a\n"+
+			"browser. The dashboard listens on the loopback interface only, needs the token for every request,\n"+
+			"loads nothing from the network, and never changes a tag, a key or a process.\n"+
+			"Stop it with Ctrl+C.\n\nFlags:\n")
+		a.endUsage(fs)
+	}
+	var o dashboardOptions
+	fs.StringVar(&o.listen, "listen", "127.0.0.1:0", "address to listen on; port 0 picks a free port. Only loopback addresses are accepted without --allow-remote")
+	fs.BoolVar(&o.allowRemote, "allow-remote", false, "accept a --listen address that is not on the loopback interface; needs --token-file. The dashboard speaks plain HTTP: put TLS in front of it, or use an SSH tunnel")
+	tokenFile := fs.String("token-file", "", "read the access token from this file (at least 22 characters of letters, digits and - _ . ~; not readable by other accounts) instead of making a random one")
+	fs.BoolVar(&o.open, "open", false, "open the URL in the default browser")
+	fs.StringVar(&o.report, "report", "", "show this reconcile report (JSON: 'agent-tag reconcile --format json', 'scan --json') on the Reconcile page; it is read again when it changes")
+	fs.StringVar(&o.gatewayLog, "gateway-log", "", "show this gateway log (JSON lines of 'agent-tag gateway --log') on the Gateway page; it is read again when it changes")
+	tf := addTrackerFlags(fs, home)
+	pos, code, ok := a.parse(fs, args)
+	if !ok {
+		return code
+	}
+	if len(pos) != 0 {
+		fs.Usage()
+		return exitUsage
+	}
+	if o.allowRemote && *tokenFile == "" {
+		a.errorf("--allow-remote needs --token-file: a dashboard that other machines can reach must not depend on a token printed to a terminal")
+		return exitUsage
+	}
+	if *tokenFile != "" {
+		tok, err := readTokenFile(*tokenFile)
+		if err != nil {
+			a.errorf("--token-file: %v", err)
+			return exitUsage
+		}
+		o.token = tok
+	}
+	for _, f := range []struct{ flag, path string }{{"--report", o.report}, {"--gateway-log", o.gatewayLog}} {
+		if f.path == "" {
+			continue
+		}
+		if fi, err := os.Stat(f.path); err != nil || fi.IsDir() {
+			a.errorf("%s: cannot read %s", f.flag, f.path)
+			return exitUsage
+		}
+	}
+	ln, err := dashboard.Listen(o.listen, o.allowRemote)
+	if err != nil {
+		a.errorf("%v", err)
+		if errors.Is(err, dashboard.ErrNotLoopback) || errors.Is(err, dashboard.ErrBadAddress) {
+			return exitUsage
+		}
+		return exitInvalid
+	}
+	t, code, ok := a.newTracker(tf)
+	if !ok {
+		ln.Close()
+		return code
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	return a.serveDashboard(ctx, ln, t, o)
+}
+
+// serveDashboard serves the dashboard on ln until ctx ends.
+func (a *App) serveDashboard(ctx context.Context, ln net.Listener, t *tracker, o dashboardOptions) int {
+	defer ln.Close()
+	token := o.token
+	if token == "" {
+		var err error
+		if token, err = dashboard.NewToken(); err != nil {
+			a.errorf("cannot make an access token: %v", err)
+			return exitInvalid
+		}
+	}
+	_, port, _ := net.SplitHostPort(ln.Addr().String())
+	var hosts []string
+	if dashboard.IsLoopback(ln.Addr()) {
+		hosts = dashboard.LoopbackHosts(port)
+	}
+	srv := dashboard.New(a.dashboardSource(t, o), token, hosts)
+	go srv.Warm()
+	hs := &http.Server{
+		Handler:           srv,
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		WriteTimeout:      2 * time.Minute,
+		IdleTimeout:       60 * time.Second,
+		MaxHeaderBytes:    16 << 10,
+	}
+
+	addr := ln.Addr().String()
+	link := dashboard.URL(addr, token)
+	if !dashboard.IsLoopback(ln.Addr()) {
+		host := t.device
+		if h, _, err := net.SplitHostPort(addr); err == nil && h != "" && !net.ParseIP(h).IsUnspecified() {
+			host = h
+		}
+		link = "http://" + net.JoinHostPort(host, port) + "/?token=<the contents of your --token-file>"
+		a.errorf("warning: listening on %s, beyond the loopback interface, over plain HTTP: the token and everything the dashboard shows cross the network in clear text; put TLS in front of it or use an SSH tunnel", addr)
+	}
+	fmt.Fprintf(a.Stdout, "agent-tag dashboard %s on %s\n\n", a.Version, t.device)
+	fmt.Fprintf(a.Stdout, "  Open         %s\n", link)
+	fmt.Fprintf(a.Stdout, "  State        %s\n", t.store.Root)
+	if o.report != "" {
+		fmt.Fprintf(a.Stdout, "  Report       %s\n", o.report)
+	}
+	if o.gatewayLog != "" {
+		fmt.Fprintf(a.Stdout, "  Gateway log  %s\n", o.gatewayLog)
+	}
+	fmt.Fprintf(a.Stdout, "\nRead-only: it never changes a tag, a key or a process. Press Ctrl+C to stop.\n")
+	if o.open && dashboard.IsLoopback(ln.Addr()) {
+		if err := openBrowser(link); err != nil {
+			a.errorf("note: cannot open a browser: %v", err)
+		}
+	}
+
+	errc := make(chan error, 1)
+	go func() { errc <- hs.Serve(ln) }()
+	select {
+	case err := <-errc:
+		a.errorf("%v", err)
+		return exitInvalid
+	case <-ctx.Done():
+	}
+	shut, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	if err := hs.Shutdown(shut); err != nil {
+		hs.Close()
+	}
+	fmt.Fprintln(a.Stdout, "dashboard stopped")
+	return exitOK
+}
+
+// dashboardSource connects the dashboard to this machine.
+func (a *App) dashboardSource(t *tracker, o dashboardOptions) dashboard.Source {
+	return dashboard.Source{
+		Version: a.Version,
+		Device:  t.device,
+		Home:    t.store.Root,
+		Scan: func(context.Context) (*dashboard.ScanResult, error) {
+			res, err := t.scan(time.Now())
+			if err != nil {
+				return nil, err
+			}
+			ppid := make(map[int]int, len(res.snap.Procs))
+			for _, p := range res.snap.Procs {
+				ppid[p.PID] = p.PPID
+			}
+			return &dashboard.ScanResult{Time: res.snap.Time, Device: t.device, Report: res.rep, PPID: ppid, Notes: res.notes}, nil
+		},
+		Tags: func() ([]dashboard.Tag, error) {
+			s, v, err := a.freshVerifier(t.store.Root)
+			if err != nil {
+				return nil, err
+			}
+			tags, err := collectTags(s, v, time.Now())
+			if err != nil {
+				return nil, err
+			}
+			out := make([]dashboard.Tag, len(tags))
+			for i, l := range tags {
+				out[i] = dashboard.Tag{
+					ID: l.ID, KID: l.KID, Owner: l.Owner, Agent: l.Agent, Kind: l.Kind, Purpose: l.Purpose,
+					Issued: l.Issued, Expires: l.Expires, Hosts: l.Hosts, Users: l.Users, Exe: l.Exe, Launch: l.Launch, Links: l.Links, Status: l.Status, Source: l.Source,
+				}
+			}
+			return out, nil
+		},
+		Revoked: func() ([]dashboard.Revoked, error) {
+			_, v, err := a.freshVerifier(t.store.Root)
+			if err != nil {
+				return nil, err
+			}
+			revoked := collectRevoked(v)
+			out := make([]dashboard.Revoked, len(revoked))
+			for i, r := range revoked {
+				out[i] = dashboard.Revoked{ID: r.ID, KID: r.KID, RevokedAt: r.RevokedAt, Reason: oneLine(r.Reason)}
+			}
+			return out, nil
+		},
+		LaunchLog:  t.log.Path,
+		Report:     o.report,
+		GatewayLog: o.gatewayLog,
+	}
+}
+
+// freshVerifier reads the store, the registries and the revocation lists
+// again, so the pages follow 'issue', 'revoke' and 'pull' while the
+// dashboard runs.
+func (a *App) freshVerifier(root string) (*store.Store, *verifier, error) {
+	s, err := store.Open(root)
+	if err != nil {
+		return nil, nil, err
+	}
+	v, err := a.loadVerifier(s, nil, nil)
+	if err != nil {
+		return nil, nil, err
+	}
+	return s, v, nil
+}
+
+// readTokenFile reads an access token. On systems with file modes the file
+// must not be readable by other accounts, as for the keys of the store.
+func readTokenFile(path string) (string, error) {
+	fi, err := os.Stat(path)
+	if err != nil {
+		return "", err
+	}
+	if runtime.GOOS != "windows" && fi.Mode().Perm()&0o077 != 0 {
+		return "", fmt.Errorf("%s is readable by other accounts (mode %04o); run: chmod 600 %s", path, fi.Mode().Perm(), path)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return "", err
+	}
+	tok := strings.TrimSpace(string(data))
+	if err := dashboard.CheckToken(tok); err != nil {
+		return "", err
+	}
+	return tok, nil
+}
+
+// openBrowser asks the desktop to open url in the default browser.
+func openBrowser(url string) error {
+	var c *exec.Cmd
+	switch runtime.GOOS {
+	case "darwin":
+		c = exec.Command("open", url)
+	case "windows":
+		c = exec.Command("rundll32", "url.dll,FileProtocolHandler", url)
+	default:
+		c = exec.Command("xdg-open", url)
+	}
+	return c.Start()
+}

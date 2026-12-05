@@ -46,6 +46,10 @@ repository (see [Documentation](#documentation) below).
   verdicts.
 - `internal/scan`: the process snapshot of `scan` and `watch` as normalized process events, the
   image hash cache, and the incremental launch log reader.
+- `internal/dashboard`: the web dashboard of `agent-tag dashboard`: the guard (`guard.go`: loopback listen and
+  token), the handlers and caching (`server.go`), the file readers (`data.go`) and the embedded UI in `web/` (one
+  script and one stylesheet per page, no build step). Its tests include the guard matrix and checks that the
+  embedded files stay free of inline code and external URLs; [Dashboard](dashboard.md) has the design.
 - `internal/tui`: the terminal interface of `top`: the model (rows, selection, sort, filter, tabs),
   the view that draws it onto a canvas of styled cells, themes, the key parser and the terminal layer
   (`golang.org/x/term`). `tuitest` is a fake terminal; `testdata/` holds the golden screens that

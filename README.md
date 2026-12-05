@@ -151,6 +151,7 @@ the EDR sees.
 | Fleet report (v29) | `agent-tag report` turns scan, reconcile and gateway output into one offline HTML page (print-friendly, light and dark) and a Markdown file: totals, untagged and foreign agents first, owners, hosts, timeline, what to do. | [Fleet report](docs/report.md) |
 | Docs overhaul (v11, v12) | This landing page, the docs index and reorganised pages, and a CI link check. | [Docs index](docs/README.md) |
 | Terminal UI (v15, v16) | `agent-tag top`: a live full-screen view of the running agents and their verdicts, with the launch log and gateway on a second tab and `NO_COLOR`-aware themes. | [Top](docs/top.md) |
+| Web dashboard (v17, v18) | `agent-tag dashboard`: a read-only local web page on 127.0.0.1 with a token, in light and dark and on a phone: agents, tags, launch log, reconcile report, gateway log. | [Dashboard](docs/dashboard.md) |
 | Install and reproducible builds (v21, v22) | Release binaries rebuild byte for byte (CI builds twice and compares); `install.sh` and `install.ps1` verify the download against `SHA256SUMS`; Homebrew and Scoop templates; a distroless gateway image. | [Install](docs/install.md) |
 
 Every command and flag is in the [CLI reference](docs/reference/cli.md). The whole documentation is

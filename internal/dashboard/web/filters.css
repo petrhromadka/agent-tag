@@ -1,0 +1,37 @@
+/* agent-tag dashboard: the phone filter disclosure (AT.filterToggle in core.js).
+   Loaded last, so these rules win over the per-page toolbar rules. On a wide screen the button is hidden
+   and every control stays where its page put it. Under 720px the search box and the result count stay in
+   view and the controls that fold (.f-fold) open behind the "Filters" button. */
+
+.f-toggle { display: none; }
+.f-toggle svg { flex: none; }
+.f-n {
+  min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; font-size: var(--fs-sm); font-weight: 700; line-height: 20px;
+  text-align: center; font-variant-numeric: tabular-nums; background: var(--accent); color: var(--accent-ink);
+}
+.f-n[hidden] { display: none; }
+.f-toggle[aria-expanded="true"] { background: var(--accent-soft); border-color: var(--accent); }
+
+.sortby { display: none; }
+
+@media screen and (max-width: 720px) {
+  .f-toggle { display: inline-flex; flex: none; height: 40px; padding: 0 var(--sp-4); }
+  .f-fold:not(.f-open) { display: none !important; }
+  .f-fold.f-open { animation: none; }
+
+  /* the search box and the button share a row; the panel opens under them */
+  .toolbar > .search, .bar-row > .search, .tg-bar > .search { flex: 1 1 180px; min-width: 0; max-width: none; }
+  .f-toggle ~ .f-fold { flex: 1 1 100%; }
+  .l-sel.f-fold { flex: 1 1 calc(50% - 8px); }
+  .tg-fsel label { text-transform: none; letter-spacing: 0; font-weight: 600; }
+  .bar-row .f-fold.groupby, .tg-fsel.f-fold { flex: 1 1 100%; }
+  .help-btn.f-fold { flex: none; margin-left: 0; }
+  .tg-fsel.f-fold { flex-basis: calc(50% - 8px); }
+  .tg-fsel.f-fold.f-open.narrow-only { display: flex; }
+  .sortby { display: inline-flex; }
+  .groupby select, .tg-fsel select, .l-sel select, .gw-sel select { height: 40px; }
+  .groupby { justify-content: space-between; }
+  .groupby select { flex: 1; max-width: 14em; }
+  .search input { height: 40px; }
+  .search svg { top: 12px; }
+}

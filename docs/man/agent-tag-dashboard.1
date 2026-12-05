@@ -1,0 +1,53 @@
+.TH AGENT\-TAG\-DASHBOARD 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-dashboard \- serve a read\-only web dashboard of this machine on 127.0.0.1
+.SH SYNOPSIS
+.B agent\-tag
+dashboard [\-\-listen 127.0.0.1:0] [\-\-report reconcile.json] [\-\-gateway\-log gateway.jsonl] [flags]
+.SH DESCRIPTION
+.PP
+Serves a read\-only web dashboard of this machine: the agents running now with their verdicts (as
+\&'agent\-tag scan'), the tags and revocations it knows, the launch log, and from files you name, a
+reconcile report and a gateway log. It prints a URL with a random access token; open it in a
+browser. The dashboard listens on the loopback interface only, needs the token for every request,
+loads nothing from the network, and never changes a tag, a key or a process.
+Stop it with Ctrl+C.
+.SH OPTIONS
+.TP
+\fB\-\-allow\-remote\fR
+accept a \-\-listen address that is not on the loopback interface; needs \-\-token\-file. The dashboard speaks plain HTTP: put TLS in front of it, or use an SSH tunnel
+.TP
+\fB\-\-catalog\fR \fIstring\fR
+agent catalog file (default: the built\-in catalog, catalog/agents.json)
+.TP
+\fB\-\-gateway\-log\fR \fIstring\fR
+show this gateway log (JSON lines of 'agent\-tag gateway \-\-log') on the Gateway page; it is read again when it changes
+.TP
+\fB\-\-home\fR \fIstring\fR
+state directory (default $AGENT_TAG_HOME or the user config dir)
+.TP
+\fB\-\-launcher\fR \fIvalue\fR
+also accept this agent\-tag build as a genuine launcher: a file or sha256:<hex> (repeatable)
+.TP
+\fB\-\-listen\fR \fIstring\fR
+address to listen on; port 0 picks a free port. Only loopback addresses are accepted without \-\-allow\-remote (default 127.0.0.1:0)
+.TP
+\fB\-\-me\fR \fIvalue\fR
+count tags of this key as mine: a fingerprint or short key id (repeatable; default: the owner keys in your store)
+.TP
+\fB\-\-open\fR
+open the URL in the default browser
+.TP
+\fB\-\-report\fR \fIstring\fR
+show this reconcile report (JSON: 'agent\-tag reconcile \-\-format json', 'scan \-\-json') on the Reconcile page; it is read again when it changes
+.TP
+\fB\-\-token\-file\fR \fIstring\fR
+read the access token from this file (at least 22 characters of letters, digits and \- _ . ~; not readable by other accounts) instead of making a random one
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag dashboard \-\-report reconcile.json \-\-open
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

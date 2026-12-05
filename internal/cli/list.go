@@ -300,13 +300,35 @@ func (a *App) listTags(home string, asJSON bool) int {
 		a.errorf("%v", err)
 		return exitInvalid
 	}
-	tags, err := s.Tags()
+	out, err := collectTags(s, v, time.Now())
 	if err != nil {
 		a.errorf("%v", err)
 		return exitInvalid
 	}
+	if asJSON {
+		return a.printJSON(out)
+	}
+	if len(out) == 0 {
+		fmt.Fprintf(a.Stderr, "no tags in %s and no pulled registries\nCreate one with 'agent-tag issue --owner <you> --agent <name>', or fetch a registry with 'agent-tag pull <registry>'.\n", s.Root)
+		return exitOK
+	}
+	st := a.outStyle()
+	rows := make([][]string, 0, len(out))
+	for _, t := range out {
+		rows = append(rows, []string{t.ID, t.Owner, t.Agent, t.Expires, st.state(t.Status), t.Source})
+	}
+	writeTable(a.Stdout, st, []column{{"TAG ID", false}, {"OWNER", false}, {"AGENT", false}, {"EXPIRES", false}, {"STATUS", false}, {"SOURCE", false}}, rows)
+	return exitOK
+}
+
+// collectTags lists the tags of the store, then those of the pulled
+// registries, each with its status for this host at now.
+func collectTags(s *store.Store, v *verifier, now time.Time) ([]listedTag, error) {
+	tags, err := s.Tags()
+	if err != nil {
+		return nil, err
+	}
 	host, _ := os.Hostname()
-	now := time.Now()
 	out := []listedTag{}
 	listed := map[string]bool{}
 	add := func(t *tag.Tag, source string) {
@@ -341,20 +363,7 @@ func (a *App) listTags(home string, asJSON bool) int {
 			add(t, r.Source)
 		}
 	}
-	if asJSON {
-		return a.printJSON(out)
-	}
-	if len(out) == 0 {
-		fmt.Fprintf(a.Stderr, "no tags in %s and no pulled registries\nCreate one with 'agent-tag issue --owner <you> --agent <name>', or fetch a registry with 'agent-tag pull <registry>'.\n", s.Root)
-		return exitOK
-	}
-	st := a.outStyle()
-	rows := make([][]string, 0, len(out))
-	for _, t := range out {
-		rows = append(rows, []string{t.ID, t.Owner, t.Agent, t.Expires, st.state(t.Status), t.Source})
-	}
-	writeTable(a.Stdout, st, []column{{"TAG ID", false}, {"OWNER", false}, {"AGENT", false}, {"EXPIRES", false}, {"STATUS", false}, {"SOURCE", false}}, rows)
-	return exitOK
+	return out, nil
 }
 
 type revokedTag struct {
@@ -380,22 +389,9 @@ const (
 	elasticRevokedIndex = "agent-tag-revoked"
 )
 
-// listRevoked prints the revoked tag ids of the revocation lists this
-// machine verifies tags against: as a table, as JSON, as a Wazuh CDB list
-// for the rule that flags launch log records of revoked tags, as CSV for a
-// Defender externaldata or SIEM lookup, as command line regexes for a
-// Falcon Custom IOA rule, or as bulk request lines for the Elastic
-// indicator index.
-func (a *App) listRevoked(home, format string, maxPattern int) int {
-	s, ok := a.open(home)
-	if !ok {
-		return exitInvalid
-	}
-	v, err := a.loadVerifier(s, nil, nil)
-	if err != nil {
-		a.errorf("%v", err)
-		return exitInvalid
-	}
+// collectRevoked returns the revoked tag ids of the verified revocation
+// lists, each once with its earliest revocation, ordered by id.
+func collectRevoked(v *verifier) []revokedTag {
 	byID := map[string]*revokedTag{}
 	at := map[string]int64{}
 	for _, l := range v.revs {
@@ -412,6 +408,26 @@ func (a *App) listRevoked(home, format string, maxPattern int) int {
 		out = append(out, *r)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	return out
+}
+
+// listRevoked prints the revoked tag ids of the revocation lists this
+// machine verifies tags against: as a table, as JSON, as a Wazuh CDB list
+// for the rule that flags launch log records of revoked tags, as CSV for a
+// Defender externaldata or SIEM lookup, as command line regexes for a
+// Falcon Custom IOA rule, or as bulk request lines for the Elastic
+// indicator index.
+func (a *App) listRevoked(home, format string, maxPattern int) int {
+	s, ok := a.open(home)
+	if !ok {
+		return exitInvalid
+	}
+	v, err := a.loadVerifier(s, nil, nil)
+	if err != nil {
+		a.errorf("%v", err)
+		return exitInvalid
+	}
+	out := collectRevoked(v)
 	switch format {
 	case "json":
 		return a.printJSON(out)
