@@ -106,6 +106,9 @@ func (rep *Report) WriteMarkdown(w io.Writer) error {
 			fmt.Fprintf(&b, "| %s | %d | %s | %s | %s | %s | %s |\n", cell(r.Device), r.PID, r.Start, cell(r.Name), verdict, tagCell(r), cell(r.Detail))
 		}
 	}
+	if rep.LLM != nil {
+		rep.LLM.writeMarkdown(&b)
+	}
 	var notes []string
 	for _, r := range rep.agents {
 		for _, n := range r.Notes {

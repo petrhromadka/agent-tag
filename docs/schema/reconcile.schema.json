@@ -82,7 +82,77 @@
         }
       }
     },
-    "problems": {"type": "array", "items": {"type": "string"}, "description": "Input records that were skipped, with the reason."}
+    "problems": {"type": "array", "items": {"type": "string"}, "description": "Input records that were skipped, with the reason."},
+    "llm": {
+      "type": "object",
+      "description": "Present when gateway logs were given (--gateway-log): the requests that went through an agent-tag gateway, joined with the launches by launch id.",
+      "required": ["launches"],
+      "properties": {
+        "launches": {
+          "type": "array",
+          "description": "Launches the gateways saw, ordered by device, launch start and launch id.",
+          "items": {
+            "type": "object",
+            "required": ["launch_id", "device", "hosts", "requests", "forwarded", "rejected", "gateway_verdicts", "first", "last", "request_bytes", "response_bytes"],
+            "properties": {
+              "launch_id": {"type": "string"},
+              "device": {"type": "string", "description": "The device of the launcher, as the telemetry or launch log recorded it."},
+              "launcher": {"$ref": "#/$defs/procref"},
+              "agent_process": {"$ref": "#/$defs/procref"},
+              "verdict": {"enum": ["verified", "other-owner", "claim-invalid", "untagged"], "description": "The verdict of the agent process (of the launcher when no agent process was recorded)."},
+              "reason": {"type": "string", "description": "The reason of a claim-invalid verdict, as in processes."},
+              "tag_id": {"type": "string"},
+              "owner": {"type": "string"},
+              "agent": {"type": "string"},
+              "hosts": {"type": "array", "items": {"type": "string"}, "description": "Distinct host names the gateway recorded for the launch (the host of the launch certificate), sorted, at most 16."},
+              "requests": {"type": "integer", "description": "All gateway records of the launch: forwarded + rejected + errors."},
+              "forwarded": {"type": "integer", "description": "Decision forwarded or allowed."},
+              "rejected": {"type": "integer", "description": "Decision rejected or denied."},
+              "errors": {"type": "integer", "description": "Decision error (no route, body too large, upstream failure)."},
+              "gateway_verdicts": {"type": "object", "additionalProperties": {"type": "integer"}, "description": "Requests per gateway verdict (verified, other-owner, claim-invalid, untagged)."},
+              "gateway_reasons": {"type": "object", "additionalProperties": {"type": "integer"}, "description": "Requests per gateway reason (replay, stale, ...)."},
+              "first": {"type": "string", "description": "Time of the first request, RFC 3339 UTC."},
+              "last": {"type": "string", "description": "Time of the last request, RFC 3339 UTC."},
+              "request_bytes": {"type": "integer"},
+              "response_bytes": {"type": "integer"},
+              "session_ids": {"type": "array", "items": {"type": "string"}, "description": "Distinct session ids, sorted, at most 16 (the smallest in byte order)."},
+              "findings": {"type": "array", "items": {"enum": ["host-mismatch"]}, "description": "Findings about this launch; each also appears in the top-level findings."}
+            }
+          }
+        },
+        "untagged": {
+          "type": "array",
+          "description": "Gateway records without a launch id, counted per gateway and verdict.",
+          "items": {
+            "type": "object",
+            "required": ["gateway", "verdict", "requests"],
+            "properties": {
+              "gateway": {"type": "string", "description": "The gateway's host name, as it logged it."},
+              "verdict": {"enum": ["verified", "other-owner", "claim-invalid", "untagged"]},
+              "requests": {"type": "integer"}
+            }
+          }
+        },
+        "findings": {
+          "type": "array",
+          "description": "Ordered by kind (unknown-launch, host-mismatch, no-gateway-traffic), device and launch id.",
+          "items": {
+            "type": "object",
+            "required": ["finding", "launch_id", "detail"],
+            "properties": {
+              "finding": {"enum": ["unknown-launch", "host-mismatch", "no-gateway-traffic"]},
+              "launch_id": {"type": "string"},
+              "device": {"type": "string", "description": "The device of the launch, when a launch log record or telemetry knows it."},
+              "hosts": {"type": "array", "items": {"type": "string"}, "description": "Host names the gateway recorded."},
+              "gateway": {"type": "string", "description": "no-gateway-traffic: the gateway URL the launch reported."},
+              "tag_id": {"type": "string"},
+              "requests": {"type": "integer", "description": "Gateway records of the launch."},
+              "detail": {"type": "string"}
+            }
+          }
+        }
+      }
+    }
   },
   "$defs": {
     "procref": {

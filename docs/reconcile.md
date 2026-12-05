@@ -404,12 +404,77 @@ Sources (read 2026-12-04):
   [elastic/endpoint-package](https://github.com/elastic/endpoint-package);
 - the Sysmon ingest pipeline of the Winlogbeat module in [elastic/beats](https://github.com/elastic/beats).
 
+## Gateway logs
+
+An [`agent-tag gateway`](gateway.md) verifies the proof that `agent-tag run --proxy` signs into each
+LLM request, and logs one JSON line per request (`--log`). `--gateway-log <file>` (repeatable, `-`
+reads stdin) joins those lines with the launches, so that the report shows which agent process
+used the LLM, how much, and under which verdict:
+
+```
+agent-tag reconcile --input defender:procs.csv --input launchlog:launches.jsonl --gateway-log gateway.jsonl
+```
+
+It works with `--input`, with `--from` connectors, and with `--interval` (the files are read again
+on every run). Lines that are not valid records (not JSON, another version, an unknown verdict
+or decision, a launch id that is not 32 lowercase hex digits) are skipped and listed under "Input
+problems", like the records of any other input.
+
+Records with a launch id are grouped by it and joined with the launch log's `start` or `attach`
+record of the same id, and through it with the launcher and agent processes in the process tree.
+Per launch the report shows the device, the launcher and agent process (pid and start), the
+verdict of the agent process and its tag, the host the gateway recorded, the number of requests
+(forwarded, rejected, errors), the gateway's own verdicts and reasons (a rejected replay shows as
+`claim-invalid` with the reason `replay`), the time of the first and last request, the bytes in and
+out, and up to 16 session ids. Two verdicts are on the row: the process verdict is the
+reconciler's, from the telemetry; the gateway verdict is the gateway's, from the request. Records
+without a launch id (`untagged` requests, or a chain too broken to name a launch) are only counted,
+per gateway and verdict.
+
+Three findings:
+
+| Finding | Meaning |
+| --- | --- |
+| `unknown-launch` | The gateway saw a launch id that no launch log record or telemetry knows. Someone used a valid chain from a process the endpoint never recorded launching, or the launch log of that endpoint was not given. |
+| `host-mismatch` | The host in the launch certificate differs from the device the telemetry recorded the launch on (first labels are compared when either name has no dot, as for host bindings). |
+| `no-gateway-traffic` | The `start` record of a launch has a `gateway` member (the launcher says it pointed its agent at that gateway) and no gateway record names the launch. Reported only when gateway logs were given, so it also shows an agent that bypasses the proxy, or a gateway log that is incomplete. |
+
+The `gateway` member of the launch log is self-reported, so `no-gateway-traffic` is a lead, not
+proof. The JSON report gets the optional member `llm` (schema version stays 1), the Markdown
+summary a section:
+
+```
+## LLM usage through the gateway
+
+| Device | Launcher | Agent process | Verdict | Tag | Owner | Requests | Forwarded | Rejected | Gateway verdicts | First | Last | Bytes in | Bytes out | Sessions |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| build-1.example.com | 1001 (2026-12-01T10:01:00Z) | 1002 (2026-12-01T10:01:00.25Z) | verified | `agt2_..._0000000000000001` | Platform team | 4 | 3 | 1 | claim-invalid 1, verified 3 | 2026-12-01T10:01:30.1Z | 2026-12-01T10:03:00.9Z | 6600 | 16600 | sess-a, sess-b |
+
+### Gateway findings
+
+| Finding | Launch | Device | Detail |
+| --- | --- | --- | --- |
+| unknown-launch | `9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d` |  | the gateway saw 2 requests under launch id 9d9d..., and no launch log record or telemetry knows that launch: ... |
+| host-mismatch | `5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a` | build-2.example.com | the gateway recorded the launch on build-1.example.com, the telemetry on build-2.example.com |
+| no-gateway-traffic | `7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c` | build-1.example.com | the launch (launcher pid 12001) says it pointed its agent at https://gw.example.com/anthropic, and no gateway record names launch id 7c7c... |
+
+### Gateway requests without a launch id
+
+| Gateway | Verdict | Requests |
+| --- | --- | --- |
+| gw-1.example.com | untagged | 2 |
+```
+
+The lookup CSV is unchanged. A complete example is the golden test `TestGoldenGateway`
+(`internal/reconcile/testdata/gateway.*`).
+
 ## Outputs
 
 **`reconcile.json`** (`--format json`) is the full report, described by its
 [schema](schema/reconcile.schema.json). It holds:
 
 - the inputs and the counts;
+- with `--gateway-log`, the member `llm` (see [Gateway logs](#gateway-logs));
 - one entry per process that belongs to a launch or to an untagged agent. Each entry has its
   role (`launcher`, `agent` or `descendant`), the verdict, reason and detail, and the tag (id, key,
   owner, agent, kind, purpose, and `links` such as `entra_agent_id`). It also has the image,
@@ -447,6 +512,7 @@ how to publish it. The connectors pull the telemetry and push the lookup for you
 - the untagged agents;
 - the verified agents;
 - launchers without a recorded agent process;
+- with `--gateway-log`, the LLM usage through the gateway and its findings;
 - notes and input problems.
 
 All three are deterministic: the same inputs give the same bytes on every operating system.
@@ -459,7 +525,7 @@ agent-tag reconcile --input <format>:<file> [--input ...]
     [--registry <source>]... [--me <key id>]... [--launcher <file|sha256:hex>]...
     [--launcher-signer <publisher>]... [--hash-file <file>]... [--catalog <file>]
     [--device <name>] [--pub <file>]... [--revocations <file>]... [--home <dir>]
-    [--out <dir>] [--format md|json|csv]
+    [--gateway-log <file>]... [--out <dir>] [--format md|json|csv]
 agent-tag reconcile --from <source> [--from ...] [--push <target>]... [--connectors <file>]
     [--state <dir>] [--lookback 24h] [--overlap 15m] [--interval <duration> | --since <time> [--until <time>]]
     [--input ...] [the flags above]
@@ -477,6 +543,7 @@ agent-tag reconcile --from <source> [--from ...] [--push <target>]... [--connect
 | `--catalog` | Another agent catalog file. The default is the built-in [`catalog/agents.json`](../catalog/agents.json). |
 | `--device` | The device of events that name none (osqueryi output). |
 | `--pub`, `--revocations`, `--home` | As for `verify`. |
+| `--gateway-log` | A gateway log (JSON lines, `-` for stdin) to join with the launches; see [Gateway logs](#gateway-logs). Repeatable. |
 | `--out` | Write `reconcile.json`, `lookup.csv` and `summary.md` into a directory. |
 | `--format` | What to print on stdout without `--out`. |
 

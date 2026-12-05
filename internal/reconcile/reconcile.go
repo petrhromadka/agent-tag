@@ -101,8 +101,11 @@ type Report struct {
 	Counts    Counts   `json:"counts"`
 	Processes []Row    `json:"processes"`
 	Problems  []string `json:"problems,omitempty"`
-	agents    []*Row   // agent rows, for the summary
-	launchers []*Row   // launcher rows without a recorded agent
+	// LLM is the correlation of gateway logs with the launches; present when
+	// gateway logs were given.
+	LLM       *LLM   `json:"llm,omitempty"`
+	agents    []*Row // agent rows, for the summary
+	launchers []*Row // launcher rows without a recorded agent
 }
 
 // Counts summarizes the agents found. Descendants and launchers are not
@@ -182,6 +185,7 @@ type Reconciler struct {
 	revoked  map[string]int64
 	tags     map[string]*resolved
 	attaches []*node // attach processes, in assignment order
+	gw       gatewayState
 }
 
 // New returns a Reconciler for cfg.
@@ -290,6 +294,9 @@ func (r *Reconciler) Finish() *Report {
 			rep.launchers = append(rep.launchers, row)
 			rep.Counts.LaunchersWithoutAgent++
 		}
+	}
+	if r.gw.given {
+		rep.LLM = r.llm(nodes)
 	}
 	return rep
 }

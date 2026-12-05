@@ -109,6 +109,21 @@ jobs:
           name: sigma-conversions
           path: ${{ runner.temp }}/sigma-conversions
 
+  httpsig:
+    name: RFC 9421 interop (Python http-message-signatures)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      # setup-uv v10.4.2 (2026-12-03); the script pins http-message-signatures 3.1.0 and cryptography 51.0.1.
+      - uses: astral-sh/setup-uv@v10.4.2
+      # Signs requests with the real sidecar through the real gateway (e2e TestGatewayHTTPSigCapture),
+      # then verifies every captured request and the spec 14.8 vector with the Python library.
+      - name: verify captured launch proofs with an independent RFC 9421 implementation
+        run: scripts/validate-httpsig.sh
+
   sysmon:
     name: Sigma rules on Sysmon events (Windows, Chainsaw)
     runs-on: windows-latest

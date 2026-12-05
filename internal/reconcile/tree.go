@@ -34,6 +34,7 @@ type node struct {
 	tagID, launchID          string // self-reported
 	scriptPath, scriptSHA256 string // self-reported
 	launch                   string // self-reported launch mode
+	gateway                  string // self-reported gateway URL of the launch
 	attachIDs                []string
 	deviceID                 string
 	sources                  []string
@@ -287,6 +288,7 @@ func (t *tree) fold(d *devIndex, n *node, e *telemetry.ProcessEvent, in int) {
 		fill(&n.scriptPath, e.ScriptPath)
 		fill(&n.scriptSHA256, e.ScriptSHA256)
 		fill(&n.launch, e.Launch)
+		fill(&n.gateway, e.Gateway)
 		n.addAttachID(t.str(e.AttachID))
 	}
 	fill(&n.deviceID, e.DeviceID)
@@ -352,6 +354,7 @@ func (t *tree) absorb(a, b *node) {
 	fill(&a.scriptPath, b.scriptPath)
 	fill(&a.scriptSHA256, b.scriptSHA256)
 	fill(&a.launch, b.launch)
+	fill(&a.gateway, b.gateway)
 	for _, id := range b.attachIDs {
 		a.addAttachID(id)
 	}

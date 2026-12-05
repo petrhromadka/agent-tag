@@ -62,3 +62,23 @@ Only `events.ndjson` has cases 11 to 16: an expired tag, a tag revoked after its
 signed tag on the command line with a broken signature and signed by an untrusted key, a tag file
 on the command line with the tag id from the launch log, and a launch known only from the launch
 log.
+
+## Gateway correlation (`TestGoldenGateway`)
+
+`TestGoldenGateway` reconciles `events.ndjson` together with `gateway.launches.jsonl` (a launch log
+whose `start` records carry the self-reported `gateway` member) and `gateway.jsonl` (the log of
+`agent-tag gateway`, spec section 13.6), and compares `gateway.golden.json`, `.csv` and `.md`.
+Regenerate them with `go test ./internal/reconcile/ -run TestGoldenGateway -update` and review the diff.
+The launch log reuses the pids and start times of cases 1, 5 and 12; the three launches with a
+`gateway` member are:
+
+| Launch id | Case | Gateway records | Expected |
+| --- | --- | --- | --- |
+| `1a1a..1a` | 1 | three `verified` requests (sessions `sess-a`, `sess-b`) and a rejected `replay` | listed with 4 requests, 3 forwarded, 1 rejected |
+| `5a5a..5a` | 5 (on `build-2`) | one request whose host is `build-1.example.com` | `host-mismatch` |
+| `7c7c..7c` | 12 | none | `no-gateway-traffic` |
+
+`gateway.jsonl` also has two requests under the launch id `9d9d..9d` that no launch log or
+telemetry knows (`unknown-launch`), requests without a launch id (counted per gateway and verdict
+under "untagged"), and three lines that are not usable records (not JSON, version 2, a malformed
+launch id), which the report lists as input problems.

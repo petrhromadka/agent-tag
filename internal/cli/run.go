@@ -22,6 +22,7 @@ import (
 	"github.com/petrhromadka/agent-tag/internal/otelenv"
 	"github.com/petrhromadka/agent-tag/internal/policy"
 	"github.com/petrhromadka/agent-tag/internal/proc"
+	"github.com/petrhromadka/agent-tag/internal/sidecar"
 	"github.com/petrhromadka/agent-tag/internal/tag"
 )
 
@@ -50,7 +51,7 @@ func (a *App) launch(mode string, args []string) int {
 	fs, home := a.flags(mode)
 	refHelp := "tag to launch under: a tag id from the store, a tag file, or the token (required)"
 	fs.Usage = func() {
-		fmt.Fprint(a.Stderr, "Usage: agent-tag run --tag <id|file|token> [flags] -- <command> [args...]\n\nFlags:\n")
+		fmt.Fprint(a.Stderr, "Usage: agent-tag run --tag <id|file|token> [flags] -- <command> [args...]\n\n"+proxyUsage+"Flags:\n")
 		fs.PrintDefaults()
 	}
 	if mode == marker.LaunchWrap {
@@ -58,7 +59,7 @@ func (a *App) launch(mode string, args []string) int {
 		fs.Usage = func() {
 			fmt.Fprint(a.Stderr, "Usage: agent-tag wrap [--tag <id|file|token>] [flags] [--] <agent binary> [args...]\n\n"+
 				"Starts the agent binary with its arguments unchanged, under a tag, the way 'run' does,\n"+
-				"for agent products that call a process wrapper with the binary they would start.\n\nFlags:\n")
+				"for agent products that call a process wrapper with the binary they would start.\n\n"+proxyUsage+"Flags:\n")
 			fs.PrintDefaults()
 		}
 	}
@@ -69,10 +70,16 @@ func (a *App) launch(mode string, args []string) int {
 	exportToken := fs.Bool("export-token", false, "also give the agent the full signed tag in AGENT_TAG_TOKEN and AGENT_TAG_HEADER (a replayable credential)")
 	headerEnv := fs.String("header-env", "", "also set this environment variable to \""+HeaderName+": <token>\" for tools that read custom headers from the environment (implies --export-token)")
 	noOTel := fs.Bool("no-otel", false, "do not add the tag to "+otelenv.Var)
+	pf := addProxyFlags(fs)
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return exitOK
 		}
+		return exitUsage
+	}
+	proxy, err := pf.options(fs)
+	if err != nil {
+		a.errorf("%v", err)
 		return exitUsage
 	}
 	cmdArgs := fs.Args()
@@ -159,6 +166,24 @@ func (a *App) launch(mode string, args []string) int {
 		a.errorf("refusing to %s: %v", mode, err)
 		return exitLauncher
 	}
+	var sc *sidecar.Sidecar
+	if proxy != nil {
+		signer, d, note, err := proxySigner(s, v, t, host, time.Now())
+		if err != nil {
+			a.logRefused(mode, *ref, t, host, user, launcherStart, err)
+			a.errorf("refusing to %s: %v", mode, err)
+			return exitLauncher
+		}
+		if note != "" {
+			a.errorf("note: %s", note)
+		}
+		if sc, err = startProxy(proxy, t, d, signer, host, mode, launchID, func(f string, args ...any) { a.errorf("note: proxy: "+f, args...) }); err != nil {
+			a.errorf("refusing to %s: cannot start the signing proxy: %v", mode, err)
+			return exitLauncher
+		}
+		defer sc.Close()
+		a.errorf("note: signing the agent's model API requests for the gateway %s", gatewayHost(sc.Gateway()))
+	}
 	now := time.Now()
 	m := marker.Marker{
 		TagID: t.ID, KID: t.KID, Owner: t.Owner, Agent: t.Agent, Kind: t.Kind, Purpose: t.Purpose, Hosts: t.Hosts,
@@ -174,7 +199,11 @@ func (a *App) launch(mode string, args []string) int {
 	}
 	defer marker.Remove(markerPath)
 
-	env := withoutEnv(os.Environ(), append([]string{*headerEnv}, envNames...))
+	replaced := append([]string{*headerEnv}, envNames...)
+	if sc != nil {
+		replaced = append(replaced, proxyEnvNames...)
+	}
+	env := withoutEnv(os.Environ(), replaced)
 	env = append(env,
 		"AGENT_TAG_ID="+t.ID, "AGENT_TAG_KID="+t.KID, "AGENT_TAG_OWNER="+t.Owner,
 		"AGENT_TAG_AGENT="+t.Agent, "AGENT_TAG_EXPIRES="+marker.Now(t.Expires()),
@@ -193,7 +222,12 @@ func (a *App) launch(mode string, args []string) int {
 		env = append(env, *headerEnv+"="+header)
 	}
 
-	cmd := exec.Command(bin, cmdArgs[1:]...)
+	agentArgs := cmdArgs[1:]
+	if sc != nil {
+		env = append(env, proxyEnv(sc.BaseURL())...)
+		agentArgs = replaceProxyPlaceholder(agentArgs, sc.BaseURL())
+	}
+	cmd := exec.Command(bin, agentArgs...)
 	cmd.Args[0] = cmdArgs[0]
 	cmd.Env = env
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
@@ -215,6 +249,9 @@ func (a *App) launch(mode string, args []string) int {
 		LauncherPID: os.Getpid(), LauncherStart: m.LauncherStart, ChildPID: cmd.Process.Pid,
 		Command: m.Command, ExePath: x.Path, ExeSHA256: x.SHA256, ExeSigner: x.Signer(),
 		ScriptPath: x.ScriptPath, ScriptSHA256: x.ScriptSHA256, Launch: mode,
+	}
+	if sc != nil {
+		rec.Gateway = sc.Gateway()
 	}
 	if childStart, err := proc.StartTime(cmd.Process.Pid); err == nil {
 		rec.ChildStart = marker.Precise(childStart)
@@ -241,6 +278,9 @@ func (a *App) launch(mode string, args []string) int {
 	}()
 	err = cmd.Wait()
 	close(done)
+	if sc != nil {
+		_ = sc.Close()
+	}
 	code := exitCode(cmd, err)
 	a.appendLog(logPath, launchlog.Record{
 		Event: launchlog.Stop, Time: marker.Precise(time.Now()), LaunchID: launchID, TagID: t.ID, KID: t.KID,

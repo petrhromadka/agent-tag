@@ -20,16 +20,20 @@ be launched. A machine policy (section 9) lets an administrator decide which own
 machine trusts, instead of each user. A registry (section 10) lets an owner publish public keys,
 tags and revocation lists as static files, and an org trust bundle (section 11) lets one
 organisation key vouch for many owner keys. Agents that a launcher did not start can be tagged
-from their own hooks or process wrapper settings (section 7.6).
+from their own hooks or process wrapper settings (section 7.6). A launch proof (section 14) lets
+a launcher sign each HTTP request of the agent through a local sidecar, so that an optional
+gateway can check, per request, that it comes from one launch of one tag and cannot be replayed.
 
 Non-goals:
 
 - It is not authentication of the agent process. A tag says who claims the agent; it does not
   stop a hostile process from copying tag ids (see section 12).
-- It does not need or define a server. Keys, tags, revocation lists, registries, trust bundles
-  and the machine policy are files. Registries (section 10) are a static file layout that any
-  static file server, file share or git repository can serve; there is no server software to
-  run.
+- It does not need or define a server, except the optional gateway of section 14. Keys, tags,
+  revocation lists, registries, trust bundles and the machine policy are files. Registries
+  (section 10) are a static file layout that any static file server, file share or git
+  repository can serve; there is no server software to run. Only a deployment that wants launch
+  proofs checked on the network (section 14.6) runs a gateway; tags, launchers, reconcilers and
+  every other part of this specification work without one.
 - It does not define agent behaviour, permissions or network policy.
 
 ## 2. Terminology
@@ -52,6 +56,12 @@ Non-goals:
 | Org key | An Ed25519 key pair whose owner signs trust bundles. Same key format as an owner key; the role differs. |
 | Trust bundle | A signed list of owner public keys, and optionally registry sources, that a verifier trusts because it trusts the org key that signed it (section 11). |
 | Source | Where a registry or bundle is fetched from: an `http://` or `https://` URL or a local path (section 10.3). |
+| Device key | An Ed25519 key pair that identifies one machine to an owner. Same key format as an owner key; the role differs (section 14.2). |
+| Device delegation | A signed statement by an owner key that a device key may certify launches of some tags on some hosts (section 14.2). |
+| Launch certificate | A short-lived signed statement by a device key (or the owner key) that a per-launch key belongs to one launch of one tag (section 14.3). |
+| Per-launch key | An Ed25519 key pair a launcher generates for one launch, kept in memory, that signs the launch's HTTP requests (section 14.4). |
+| Sidecar | The loopback reverse proxy `agent-tag run --proxy` starts next to the agent; it signs the agent's requests (section 14.5). |
+| Gateway | A reverse proxy or authorization endpoint that verifies launch proofs on requests (section 14.6). |
 
 ## 3. Keys
 
@@ -235,6 +245,12 @@ reference CLI does all of this and keeps the seen values per short key id in
 running as the user can reset it; a machine policy with `require_revocations` does not depend
 on it.
 
+Version 2 lists may also carry the optional member `delegations`: objects `{"id": <delegation id
+of this key>, "at": <unix seconds>, "reason": <string, optional>}`, sorted by `id`, which revoke
+device delegations (section 14.2). A delegation id carries the key's fingerprint like a tag id,
+so the same rule applies: every id MUST belong to `kid`. Verifiers older than launch proofs
+ignore the member.
+
 Format 1 lists (section 8.1) are still accepted.
 
 ## 6. Bindings
@@ -296,12 +312,14 @@ reports. Linux has no operating system code signatures:
 | --- | --- |
 | `run` | started by a launcher as its child (`agent-tag run`) |
 | `wrap` | started by a launcher that an agent product's process wrapper setting runs (`agent-tag wrap`, section 7.6) |
-| `gateway` | presented to a network gateway (reserved) |
+| `gateway` | presented to a network gateway (reserved; never matches) |
 | `attach` | attached to an agent that was started without a launcher, any kind (`agent-tag attach`, section 7.6) |
 | `attach:<kind>` | the same, for one agent kind, as the agent catalog names it (`claude-code`, `codex`, ...) |
 
-The reference CLI implements `run`, `wrap` and `attach`; `gateway` is reserved for a later
-version and never matches today. An attach is checked as the mode `attach:<kind>`, where kind is
+The reference CLI implements `run`, `wrap` and `attach`; `gateway` is reserved and never
+matches: a gateway does not check a tag as presented to it, it checks a launch proof (section
+14), which carries the launch mode of a launch certificate, `run` or `wrap`, and compares the
+tag's `launch` binding with that mode (section 14.6, step 5). An attach is checked as the mode `attach:<kind>`, where kind is
 the agent the attach found (section 7.6); the entry `attach` matches every kind. A launcher of
 version 5 or earlier knows only `run`.
 
@@ -452,7 +470,10 @@ read custom headers from the environment. Agents built on an SDK can add the hea
 
 The header carries a bearer credential: whoever receives it can replay it, and can read the
 owner and purpose. Send it only to a gateway the owner controls, never directly to a model
-provider. EDR products do not see headers of HTTPS traffic.
+provider. EDR products do not see headers of HTTPS traffic. The header stays a replayable
+bearer; a gateway that needs proof that is not replayable uses the launch proof of section 14,
+and does not trust the header: a request with `X-Agent-Tag` and no launch proof is `claim-invalid`
+(`malformed`) there (14.6).
 
 ### 7.5 Launch log
 
@@ -481,6 +502,7 @@ Each line is one JSON object:
 | `agent_pid`, `agent_start`, `session_id` | attach, refused attach | the agent an attach names, and its session id |
 | `command`, `exe_path`, `exe_sha256`, `script_path`, `script_sha256` | start, attach | as in the marker |
 | `exe_signer` | start, attach | publisher of the image's verified code signature, when it was read |
+| `gateway` | start | the gateway URL without its query, when the launch has a sidecar (`--proxy`, section 14.5); self-reported |
 | `exit_code` | stop | exit code the launcher returns |
 | `reason` | refused | why verification or a binding failed |
 
@@ -991,9 +1013,38 @@ eyJhbGciOiJFZERTQSIsInR5cCI6ImFnZW50LXRhZy1idW5kbGUrand0Iiwia2lkIjoiMjRmNmVkNmFj
 - **Privacy of registries.** Everyone who can read a registry sees the owner, agent, purpose and
   bindings of every published tag, including expired and revoked ones. Over plain `http://` the
   network path sees them too. Do not publish what you would not show them.
-- **Network use.** Only `agent-tag pull` and `agent-tag reconcile --registry` use the network.
-  They send HTTP GET requests for registry and bundle files and nothing else; there is no
-  telemetry. Every other command works offline.
+- **Network use.** `agent-tag pull` and `agent-tag reconcile --registry` send HTTP GET requests
+  for registry and bundle files and nothing else. `agent-tag run --proxy` and `agent-tag wrap
+  --proxy` forward the agent's requests to the gateway the user names (section 14.5), and
+  `agent-tag gateway` receives requests and forwards them to the configured upstreams (section
+  14.6). There is no telemetry. Every other command works offline.
+- **What a launch proof shows.** A valid proof shows that the request was signed by the holder of
+  a per-launch key that a trusted owner key vouched for (through a delegation or directly), for
+  one launch of one tag on one host, within the last minutes, once. It does not show which
+  program sent it, that the launch is still running, or that the agent is behaving: the
+  per-launch key is in the memory of the sidecar, which any process that knows its base URL (the
+  path secret) can use by sending requests to its loopback port. The proof is not a defence against a process of the same
+  account (next bullets), and a proof that is not checked (`observe` mode, a route that skips the
+  gateway) proves nothing. A gateway in `observe` mode only reports; only `require` turns an
+  unverifiable request into a refusal, and then only for requests that go through the gateway:
+  keep model provider credentials where the agent cannot use them to reach a provider directly.
+- **Same-user limit of launch proofs.** The device key file (`device/device.key`) is readable by
+  the user it belongs to, so a process running as that user can read it and certify launches of
+  every tag the device is delegated for, on that host. A delegation limits this to the hosts and
+  tags it names and to its lifetime; it does not stop an account compromise. The per-launch key
+  is not on disk, but a process of the same user can read the memory of the sidecar where the
+  system allows it. Use short delegations, narrow `hosts` and `tags`, and revoke a delegation
+  (14.2) when a device is lost.
+- **The sidecar secret and the placeholder.** The path secret in the sidecar's base URL keeps
+  other accounts of the machine from signing requests through the sidecar. It is in the
+  agent's environment, readable by the user's own processes and by administrators. With the
+  placeholder `{agent-tag-proxy}` (section 14.5) it is also on the agent's command line, where
+  every account can read it on most systems: prefer the environment variables.
+- **Nonce cache and freshness.** A gateway rejects a repeated (per-launch key, nonce) pair within
+  `max-age` plus 60 seconds, but its cache is in memory and per gateway instance: a restart
+  forgets it, and several instances behind a load balancer do not share it, so a replay to another
+  instance within the freshness window is accepted. Use a short `max-age`, or route one launch's
+  requests to one instance.
 - **Reconciliation is as good as the telemetry** (section 13). It checks claims against facts the
   operating system recorded, so it catches forged launchers and stolen tags used with the wrong
   binary, account or host. It cannot tell the owner from other code that runs as the bound
@@ -1057,7 +1108,8 @@ A **launcher** is a process whose command line has an argument `run`, `wrap` or 
 not the first argument (the first such argument counts), followed among the launcher's flags by
 `--tag <ref>`, `-tag <ref>`, `--tag=<ref>` or `-tag=<ref>`. The launcher's flags end at `--` or
 at the first argument that is neither a flag nor the value of one (`--tag`, `--agent`, `--pub`,
-`--revocations`, `--header-env` and `--home` take values): a `--tag` after that belongs to the
+`--revocations`, `--header-env`, `--home`, `--proxy`, `--proxy-ca`, `--proxy-cert-ttl`,
+`--proxy-listen` and `--proxy-max-body` take values): a `--tag` after that belongs to the
 agent's own command line. The image name does not matter, with one exception: a `wrap` or
 `attach` command line without a tag (a default tag of the machine policy) claims only when the
 image is named `agent-tag` or `agent-tag.exe`, because other programs have such commands too. A process that a launch log record names as the launcher is a launcher
@@ -1188,3 +1240,430 @@ policy's `launcher_hashes` and the hashes of `--launcher`.
 An attach process exits within moments, so no snapshot has it, and an attach the launch log
 claims fails as `launcher-not-genuine` (13.3). A `run` or `wrap` launcher stays the agent's
 parent while the agent runs.
+
+### 13.6 Gateway logs
+
+`agent-tag reconcile --gateway-log <file>` (repeatable, `-` reads stdin) reads the log of an agent-tag gateway: one JSON object per line with the members `v` (1), `time` (RFC 3339), `gateway` (the gateway's host name), `decision` (`forwarded`, `rejected`, `allowed`, `denied` or `error`), `verdict` (the verdicts of 13.3 as the gateway decided them), `reason`, `tag_id`, `owner`, `agent`, `launch_id` (32 lowercase hex digits), `host` (the host of the launch certificate), `session_id`, `request_bytes` and `response_bytes`. Other members are ignored. A line that is not such a record is listed as an input problem and skipped.
+
+Records with a `launch_id` are grouped by it and joined with the launch log's `start` or `attach` record of that launch, and through it with the launcher and agent processes of 13.2. Per launch the report gives the process verdict and tag, the hosts the gateway recorded, the requests (total, forwarded, rejected, errors), the gateway's verdict and reason counts, the first and last request time, the bytes, and up to 16 distinct session ids. Records without a launch id are counted per gateway and verdict.
+
+Three findings are reported. `unknown-launch`: a launch id that no launch log record or telemetry knows. `host-mismatch`: a host the gateway recorded differs from the telemetry device, compared as in 13.3 (a name without a dot is compared with the first label of the other). `no-gateway-traffic`: the `start` record of a launch has a `gateway` member (self-reported) and no gateway record names the launch; reported only when gateway logs were given. The JSON output gains the optional member `llm` (schema version 1), the Markdown output a section "LLM usage through the gateway"; the lookup CSV is unchanged.
+
+## 14. Launch proof
+
+A signed tag (section 4) is a bearer credential: whoever holds it can present it (section 7.4,
+section 12). A **launch proof** is a chain of signatures that a network gateway checks on every
+request, so that a request shows it was sent by one launch of one tag, recently, and cannot be
+replayed from a capture. Everything in this section is optional: tags, launchers and
+reconcilers work without it, and older verifiers ignore the one new member it adds (section 5).
+
+### 14.1 Overview
+
+```
+owner key --signs--> device delegation --names--> device key
+device key --signs--> launch certificate --names--> per-launch key
+per-launch key --signs--> every HTTP request (RFC 9421)
+```
+
+| Link | Signed by | Document | Lives |
+| --- | --- | --- | --- |
+| Tag | owner key | the tag (section 4) | with the launch, as today |
+| Device delegation | owner key | `agent-tag-delegation+jwt` (14.2) | on the device, in `delegations/` |
+| Launch certificate | device key | `agent-tag-launch+jwt` (14.3) | in the sidecar's memory, one per launch, renewed while the launch runs |
+| Request signature | per-launch key | `Signature` and `Signature-Input` fields (14.4) | on each request |
+
+The owner key never has to be on the device: the owner delegates once per device, and the
+device key certifies each launch. The per-launch key is generated by the launcher for one launch,
+kept in memory, and never written to disk.
+
+**Personal mode.** When the owner key itself is on the machine (for example a developer's own
+laptop), the owner key signs the launch certificate and no delegation exists. The certificate
+then has no `delegation` member and its `kid` is the tag's own key. A gateway accepts both
+forms.
+
+The proof is produced by the **sidecar**, a loopback reverse proxy that a launcher starts next to
+the agent (`agent-tag run --proxy`, `agent-tag wrap --proxy`; 14.5), and checked by a
+**gateway** (14.6), a reverse proxy in front of the model providers, or an authorization hook of
+a gateway that already exists. The sidecar and the gateway are the only parts of agent-tag that
+carry network traffic of the agent.
+
+### 14.2 Device keys and delegations
+
+A **device key** is an Ed25519 key pair that identifies a machine to its owner. The reference CLI
+creates it with `agent-tag device init` as `device/device.key` (the private key file of section
+3, mode `0600`) and `device/device.pub` in the store. There is no way to replace it in place: a
+new device key makes every delegation of the old one useless, so the user removes the file first.
+A device key is not an owner key: a delegation whose device key is the key that signs it is
+invalid (personal mode needs no delegation).
+
+A **device delegation** is a compact JWS (section 4.2) signed by the owner key. Its header is
+exactly `{"alg":"EdDSA","typ":"agent-tag-delegation+jwt","kid":"<owner fingerprint>"}`; a
+verifier MUST NOT accept it as a tag or a launch certificate, nor those as a delegation. Payload
+members, in this order:
+
+| Member | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `v` | integer | yes | `1` |
+| `id` | string | yes | `agd_<owner fingerprint>_<16 hex>` |
+| `kid` | string | yes | the owner key's fingerprint, equal to the header `kid` and to the fingerprint in `id` |
+| `hosts` | array | yes | 1 to 32 host names the device may certify launches on; same syntax and matching as the `hosts` of a tag (section 6.1) |
+| `tags` | array | no | format 2 tag ids of this owner key the device may certify, at most 256; absent means every tag of the key |
+| `iat`, `exp` | integer | yes | Unix seconds, `exp` greater than `iat` |
+| `cnf` | object | yes | `{"jwk": <public key JWK of the device key>}` (RFC 7800); the JWK `kid` is the device key's fingerprint |
+
+The JWK is the format of section 11.2. A verifier checks a delegation like a tag: structure,
+trusted `kid`, signature, time as in section 4.4 (the issue time with 5 minutes of clock skew,
+expiry), and then that it is not revoked. Delegations are public material in the same way as tags
+(section 12): they carry no secret, but name the hosts and tags of the owner.
+
+**Revocation.** The delegation id is revoked like a tag id: the `delegations` member of the
+owner's revocation list (section 5) lists it, and `agent-tag revoke agd_...` adds it. A launcher
+skips a revoked delegation when it chooses the signer (14.5), and a gateway that has the list refuses every
+request whose launch certificate names the delegation (`delegation-revoked`, 14.6), also for
+certificates already issued. The sidecar does not look at revocations again while a launch runs:
+a gateway that does not have the list accepts such a certificate until its own expiry, at most
+24 hours (14.3).
+
+### 14.3 Launch certificates
+
+A **launch certificate** is a compact JWS with the `typ` `agent-tag-launch+jwt`, signed by the
+device key (in personal mode, by the owner key). The header is `{"alg":"EdDSA","typ":"agent-tag-launch+jwt","kid":"<signer fingerprint>"}`. Payload
+members, in this order:
+
+| Member | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `v` | integer | yes | `1` |
+| `kid` | string | yes | fingerprint of the signing key, equal to the header `kid` |
+| `tag` | string | yes | the format 2 tag id |
+| `launch_id` | string | yes | 32 lowercase hex characters: the launch id of the marker and the launch log (section 7.2, 7.5) |
+| `host` | string | yes | host name of the launch |
+| `launch` | string | yes | `run` or `wrap`: the launch mode |
+| `delegation` | string | no | the delegation id; absent means personal mode, where a valid certificate's `kid` is the tag's own key (a gateway refuses an absent `delegation` with another `kid` as `undelegated-device`) |
+| `iat`, `exp` | integer | yes | Unix seconds; `exp` minus `iat` is at most 24 hours |
+| `cnf` | object | yes | `{"jwk": <public key JWK of the per-launch key>}` |
+
+A launcher MUST NOT issue a certificate that outlives the tag or the delegation. The reference
+sidecar issues certificates of 1 hour by default (`--proxy-cert-ttl`, 1 minute to 24 hours),
+and renews them while the launch runs, with the same per-launch key and the same launch id (14.5).
+Because the certificate is short-lived, a lost certificate and a revoked delegation both end
+within hours without any revocation list reaching the gateway; the tag's own revocation and the
+delegation's (section 5) are checked on every request.
+
+### 14.4 Request signature profile
+
+A launch proof signs requests with HTTP Message Signatures (RFC 9421), Ed25519 only, under these
+rules.
+
+| Rule | Value |
+| --- | --- |
+| Label | `agent-tag` |
+| Covered components | exactly `("@method" "@target-uri" "content-digest")`, in this order |
+| Parameters, in this order | `created` (integer, Unix seconds), `nonce` (32 lowercase hex characters, 128 random bits), `keyid` (the per-launch key's fingerprint), `alg="ed25519"`, `tag="agent-tag"` |
+| `expires` | not sent; a verifier that receives it checks it |
+| Content-Digest | `sha-256=:<base64 of the SHA-256 of the body>:` (RFC 9530), always, also for an empty body |
+| `@target-uri` | the absolute URI of the request as the gateway receives it: the scheme and host (with the port, if any) of the gateway, then the request target in origin form exactly as sent, escaped path and query |
+| Signature | the 64 byte Ed25519 signature as a byte sequence |
+
+The signature base is built as in RFC 9421 section 2.5: one line per covered component
+`"<component>": <value>`, then the line `"@signature-params": <the serialized component list with
+its parameters>`, joined by a line feed, no line feed at the end. `@method` is the method as sent.
+A verifier builds the `@signature-params` line from the received `Signature-Input` member with
+every parameter in the order received, including parameters it does not know, and the
+canonical serialization of RFC 8941 section 4.1. Structured field values are parsed as in RFC 8941
+section 4.2; several lines of one field are combined with `, `. Multiple signatures in the
+fields are allowed; a verifier looks only at the member labelled `agent-tag`.
+
+Example field values (the values of 14.8):
+
+```
+Signature-Input: agent-tag=("@method" "@target-uri" "content-digest");created=1800000200;nonce="000102030405060708090a0b0c0d0e0f";keyid="68894d58f18f2c34d49eb2f4b110e042";alg="ed25519";tag="agent-tag"
+Signature: agent-tag=:YFTt9ls1qRiSXjCy4laHgQURhI9q81c9bfG2nIgPjZEcN53K7ao7TKoT45yweKOhuDUZ0GX/eNpOp76HeBtECg==:
+Content-Digest: sha-256=:eTnNFHWyIfM5AHv7QZVKvJDaRDjC4jjw5cJklw1XSRg=:
+```
+
+The chain travels in three more request header fields:
+
+| Field | Value |
+| --- | --- |
+| `Agent-Tag-Token` | the signed tag, the compact JWS (format 2 only) |
+| `Agent-Tag-Delegation` | the device delegation; absent in personal mode |
+| `Agent-Tag-Launch` | the launch certificate |
+
+A gateway that wants the proof asks for it with `Accept-Signature` (RFC 9421 section 5.1) in its
+401 answer: `agent-tag=("@method" "@target-uri" "content-digest");created;nonce;keyid;alg="ed25519";tag="agent-tag"`.
+
+### 14.5 Sidecar behaviour
+
+`agent-tag run --proxy <gateway URL>` and `agent-tag wrap --proxy <gateway URL>` start the
+sidecar before the agent, after the tag and its bindings were checked. The gateway URL MUST be
+`https`, or `http` for a loopback host. The tag MUST be a format 2 tag; a format 1 tag is
+refused. The `--proxy-*` flags without `--proxy` are a usage error (exit code 2). Further flags: `--proxy-ca` (extra CA certificates for the
+gateway, added to the system roots), `--proxy-cert-ttl`, `--proxy-listen` (a loopback address,
+default `127.0.0.1:0`) and `--proxy-max-body` (default 64 MiB, in bytes or with a KiB, MiB or GiB suffix; larger bodies
+get a 413). Installed delegations are the files `delegations/<id>.jws` of the store.
+
+**Signer.** The sidecar uses, in this order: (1) a delegation installed on the device that
+verifies with the machine's trust, is unexpired and not revoked, whose `kid` is the tag's key,
+that covers the tag id and allows the host, and whose device key is this device's key (of several,
+the latest `exp`); (2) otherwise personal mode, with the owner private key of the tag's key, and
+a note on standard error; (3) otherwise the launch is refused (exit code 125) with a message that
+names the tag and the host, and a `refused` launch log record. The per-launch key and the signer
+key stay in memory.
+
+**Address and path secret.** The sidecar listens on a loopback address. Its base URL is
+`http://127.0.0.1:<port>/<secret>` with a random 128-bit `<secret>` (32 hex characters), which
+the sidecar compares in constant time; a request whose path does not start with `/<secret>/` gets
+404. The secret keeps other accounts of the machine from using the signature; it is in the
+agent's environment, and on its command line where the user uses the placeholder below.
+
+**Variables.** With `--proxy`, the agent's environment gets (replacing inherited values; without
+`--proxy` the launcher leaves these variables alone):
+
+| Variable | Value |
+| --- | --- |
+| `AGENT_TAG_PROXY` | the base URL |
+| `ANTHROPIC_BASE_URL` | `<base>/anthropic` |
+| `OPENAI_BASE_URL` | `<base>/openai/v1` |
+| `GOOGLE_GEMINI_BASE_URL` | `<base>/gemini` |
+
+Agents that do not read a variable can take the base from the command line: the launcher replaces
+the literal text `{agent-tag-proxy}` in the agent's arguments with the base URL. For Codex,
+`agent-tag run --proxy URL --tag T -- codex -c 'openai_base_url={agent-tag-proxy}/openai/v1'`.
+The base URL, secret included, is then in the process list.
+
+**Forwarding.** The sidecar removes the `/<secret>` prefix, appends the rest of the request target
+(escaped path and query, unchanged) to the gateway URL (whose own path is kept as a prefix), reads
+the whole body (up to the cap), computes the Content-Digest and signs the request (14.4). It sets
+`Signature-Input`, `Signature`, `Content-Digest`, `Agent-Tag-Token`, `Agent-Tag-Launch` and, outside personal
+mode, `Agent-Tag-Delegation`. It first removes any `Signature`, `Signature-Input`, `Content-Digest`,
+`Agent-Tag-*` and `X-Agent-Tag` fields the agent sent, the hop-by-hop fields, and `Forwarded` and
+`X-Forwarded-*` (it adds none). All other fields (`Authorization`, `x-api-key`, session fields)
+pass unchanged, and `Host` is the gateway's host.
+The sidecar never adds `Accept-Encoding` and never decodes; the response, event streams
+included, is passed through byte for byte and without buffering.
+
+**Renewal.** The sidecar renews the launch certificate lazily, when less than a third of its
+lifetime is left, with the same per-launch key and launch id and never past the expiry of the tag
+or the delegation. When it cannot renew (the delegation or tag has expired),
+it keeps using the current certificate while that is valid, and after its expiry it answers every
+request with a 502 and a JSON error `agent-tag sidecar: ...` that names the reason. A body above the cap gets
+a 413, and a path without the secret a 404. **It never forwards a request unsigned.** The sidecar
+stops when the agent exits.
+
+The `start` launch log record of a sidecar launch has the member `gateway`: the gateway URL
+without its query (section 7.5). It is self-reported.
+
+### 14.6 Gateway verification
+
+A **gateway** is a reverse proxy that verifies the proof of each request, then forwards it to a
+model provider (`agent-tag gateway`, and the public Go package `gateway` for programs that embed
+the checks), or an authorization endpoint that an existing proxy calls for each request
+(`agent-tag gateway --authz`, for Envoy `ext_authz` and similar hooks). The checks run in this
+order; the first one that fails gives the verdict `claim-invalid` with the reason in brackets.
+
+| Step | Check | Reason |
+| --- | --- | --- |
+| 1 | No `agent-tag` member in `Signature-Input` (also when the field is malformed: other systems' signatures are not claims) and none of the fields `Agent-Tag-Token`, `Agent-Tag-Launch`, `Agent-Tag-Delegation`, `X-Agent-Tag`: the verdict is `untagged`. This is decided before the trust is loaded | |
+| 2 | The signature fields and the chain fields parse (a request with only `X-Agent-Tag` fails here: a bare header is a claim, not a proof); the covered components include `@method`, `@target-uri` and `content-digest`; `created`, `nonce` and `keyid` are present; `alg` is `ed25519` when present; `tag` is `agent-tag` | `malformed` |
+| 3 | Content-Digest matches the body | `digest-mismatch` |
+| 4 | `created` is within the last `max-age` (default 5 minutes) and not more than 60 seconds ahead; `expires`, when present, is in the future | `stale` |
+| 5 | The tag (`Agent-Tag-Token`, format 2 only) verifies as in section 4.4 with the gateway's trust, revocations and the machine policy's freshness rule, with the certificate's `host` as the host; its `launch` binding, when present, allows the certificate's `launch` mode (a `launch` list with `run` allows a `run` certificate) | `unknown-tag`, `bad-signature`, `expired`, `not-yet-valid`, `revoked`, `binding-mismatch:host`, `binding-mismatch:launch`, `revocations-stale` (a tag that does not parse, or has format 1, is `malformed`; when the launch certificate does not parse, a host binding failure is not reported, so that step 6 reports `launch-cert-invalid`) |
+| 6 | The launch certificate parses, and its `tag` is the tag's id | `launch-cert-invalid` |
+| 7 | Signer of the certificate. Personal mode (no `delegation`): `kid` is the tag's key (otherwise `undelegated-device`) and the signature verifies with that trusted key (otherwise `launch-cert-invalid`); an `Agent-Tag-Delegation` field is ignored. Otherwise the delegation is present, parses with the trust, has the certificate's `delegation` as its id and the tag's key as its `kid`, is valid at the time, is not revoked, covers the tag id and allows the host, and its device key is the certificate's `kid` and verifies the certificate signature | `undelegated-device` (no delegation and a key that is not the tag's; or the delegation field absent, or for the wrong key, tag, host or device), `delegation-invalid`, `delegation-expired`, `delegation-revoked`, `launch-cert-invalid` (bad signature) |
+| 8 | The certificate is valid now | `launch-cert-expired`, `launch-cert-invalid` (not yet valid) |
+| 9 | `keyid` is the fingerprint of the certificate's per-launch key, and the request signature verifies with it over the reconstructed message | `signature-invalid` |
+| 10 | The pair (per-launch key, nonce) was not seen within `max-age` plus 60 seconds; it is recorded only after step 9 succeeded | `replay`, `nonce-cache-full` |
+
+A request that passes has the verdict `verified` when the tag's key is one of the gateway's own
+keys (`--me`, by default the owner keys of its store) or when it has none, as in section 13.3, and
+`other-owner` otherwise; `mine` in the log (logged only for these two verdicts) tells which. The
+reference CLI refuses to start when the trust cannot be loaded; when a later reload fails, every
+request that carries a proof is `claim-invalid` (`verifier-unavailable`) until a reload succeeds
+(an untagged request stays `untagged`).
+The nonce cache is in memory, pruned by time and bounded (`--max-nonces`, default 1,000,000);
+when it is full, requests fail closed.
+
+The gateway computes `@target-uri` from its public URL when given (`--public-url`), otherwise
+from the scheme of the connection (`https` for TLS), the `Host` field and the request target as
+received.
+
+**Modes.**
+
+| Mode | Behaviour |
+| --- | --- |
+| `observe` | every request is forwarded; the verdict is logged |
+| `require` | `untagged` gets 401 with `Accept-Signature` (14.4); `claim-invalid` gets 403; `nonce-cache-full` and `verifier-unavailable` get 503 |
+
+Other status codes, in both modes: 404 for a path that matches no route (verification runs first,
+so the verdict is logged), 400 for a path with a `.` or `..` segment, 413 for a body above
+`--max-body` (default 64 MiB; read before verifying, so no verdict is logged), 502 when the
+upstream cannot be reached. Their codes are `agent_tag_no_route`, `agent_tag_bad_path`,
+`agent_tag_body_too_large` and `agent_tag_upstream_error`. A refusal has a JSON body that
+Anthropic and OpenAI style clients both show:
+
+```
+{"type":"error","error":{"type":"permission_error","code":"agent_tag_<reason>","message":"agent-tag gateway: <verdict> (<reason>): <detail>"}}
+```
+
+where the `code` has the characters `-` and `:` of the reason replaced by `_` (the verdict name
+stands in for the reason when there is none, so an untagged refusal has the code
+`agent_tag_untagged`).
+
+**Stripping.** In both modes and for every verdict, the request that goes upstream carries no
+`Signature`, `Signature-Input`, `Content-Digest`, `Agent-Tag-*` or `X-Agent-Tag` field and no
+hop-by-hop field, and no `Forwarded` or `X-Forwarded-*` field (the gateway adds none); `Host` is the
+upstream's. Every other field passes unchanged, and so does the
+response, which is flushed as it arrives. In authorization mode the endpoint answers 200 and
+lists the fields in `x-envoy-auth-headers-to-remove` for the proxy to remove.
+
+**Routes.** `--route <prefix>=<upstream URL>`, repeatable. A prefix starts and ends with `/`; the
+longest match wins; the prefix is removed and the rest is appended to the upstream path. The
+upstream is `https`, or `http` for a loopback host. Without a route the gateway uses
+`/anthropic/` (`https://api.anthropic.com`), `/openai/` (`https://api.openai.com`) and `/gemini/`
+(`https://generativelanguage.googleapis.com`), which match the sidecar's variables (14.5).
+
+### 14.7 Gateway log
+
+A gateway writes one JSON object per request to its log (`--log`, standard output by default;
+files with mode `0600`). Members without a value are omitted; readers ignore members they do not
+know.
+
+| Member | Meaning |
+| --- | --- |
+| `v` | `1` |
+| `time` | RFC 3339 UTC with fractional seconds, when the request arrived |
+| `gateway` | the gateway's host name |
+| `mode` | `observe`, `require`, `authz-observe` or `authz-require` |
+| `decision` | `forwarded`, `rejected`, `allowed`, `denied` or `error` |
+| `status` | the HTTP status returned to the client |
+| `verdict`, `reason`, `detail`, `mine` | as in 14.6; `reason` is empty for `untagged`, `mine` is present only for `verified` and `other-owner`; absent when no verification ran (413, unreadable body) |
+| `method`, `path` | the method and the path, without the query |
+| `route`, `upstream` | the route prefix and the upstream base URL |
+| `remote` | the client address |
+| `tag_id`, `kid`, `owner`, `agent`, `kind`, `purpose` | from the tag, when it parsed (also for `claim-invalid`) |
+| `launch_id`, `launch`, `host`, `device`, `delegation`, `launch_key` | from the launch certificate, when it parsed; `device` is the fingerprint of the key that signed it (the owner key in personal mode) |
+| `session_id` | the first present field of `--session-header` (by default `x-claude-code-session-id`, `session-id`, `session_id`) |
+| `request_bytes`, `response_bytes`, `duration_ms` | sizes and duration |
+
+A gateway MUST NOT log bodies, `Authorization`, API keys or the tag token.
+
+### 14.8 Worked example
+
+Keys, from seeds of 32 consecutive bytes: the owner key is the key of section 4.5 (seed
+`00` to `1f`, fingerprint `56475aa75463474c0285df5dbf2bcab7`); the device key has the seed `40`
+to `5f`; the per-launch key has the seed `60` to `7f`. The tag is the section 4.5 tag, id
+`agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef`.
+
+```
+device key       agent-tag-public-key-v1 JUO5L_EJVRFHatyDadtt3JM2ZaEZeN2hQE7hBmypVZ0
+fingerprint      03396219237f75a64f12aeb7f39723ab
+per-launch key   agent-tag-public-key-v1 F0VTtFbd38aQjsqxwQH-arIeK6oGF3lbfUOmNIKZP9U
+fingerprint      68894d58f18f2c34d49eb2f4b110e042
+```
+
+Delegation `agd_56475aa75463474c0285df5dbf2bcab7_fedcba9876543210`, signed by the owner key.
+Header:
+
+```
+{"alg":"EdDSA","typ":"agent-tag-delegation+jwt","kid":"56475aa75463474c0285df5dbf2bcab7"}
+```
+
+Payload:
+
+```
+{"v":1,"id":"agd_56475aa75463474c0285df5dbf2bcab7_fedcba9876543210","kid":"56475aa75463474c0285df5dbf2bcab7","hosts":["build-1.example.com"],"tags":["agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef"],"iat":1800000000,"exp":1802592000,"cnf":{"jwk":{"kty":"OKP","crv":"Ed25519","x":"JUO5L_EJVRFHatyDadtt3JM2ZaEZeN2hQE7hBmypVZ0","kid":"03396219237f75a64f12aeb7f39723ab","alg":"EdDSA","use":"sig"}}}
+```
+
+Delegation JWS:
+
+```
+eyJhbGciOiJFZERTQSIsInR5cCI6ImFnZW50LXRhZy1kZWxlZ2F0aW9uK2p3dCIsImtpZCI6IjU2NDc1YWE3NTQ2MzQ3NGMwMjg1ZGY1ZGJmMmJjYWI3In0.eyJ2IjoxLCJpZCI6ImFnZF81NjQ3NWFhNzU0NjM0NzRjMDI4NWRmNWRiZjJiY2FiN19mZWRjYmE5ODc2NTQzMjEwIiwia2lkIjoiNTY0NzVhYTc1NDYzNDc0YzAyODVkZjVkYmYyYmNhYjciLCJob3N0cyI6WyJidWlsZC0xLmV4YW1wbGUuY29tIl0sInRhZ3MiOlsiYWd0Ml81NjQ3NWFhNzU0NjM0NzRjMDI4NWRmNWRiZjJiY2FiN18wMTIzNDU2Nzg5YWJjZGVmIl0sImlhdCI6MTgwMDAwMDAwMCwiZXhwIjoxODAyNTkyMDAwLCJjbmYiOnsiandrIjp7Imt0eSI6Ik9LUCIsImNydiI6IkVkMjU1MTkiLCJ4IjoiSlVPNUxfRUpWUkZIYXR5RGFkdHQzSk0yWmFFWmVOMmhRRTdoQm15cFZaMCIsImtpZCI6IjAzMzk2MjE5MjM3Zjc1YTY0ZjEyYWViN2YzOTcyM2FiIiwiYWxnIjoiRWREU0EiLCJ1c2UiOiJzaWcifX19.U5rDRBhTcOi1IEZoa2zG7JyqSRtRv-gaz-ulz8X0g3Gdu55TJXGth2ZUZtkmR819w5PqVYbW9DJke5DTED_YCw
+```
+
+Launch certificate, signed by the device key (launch id `00112233445566778899aabbccddeeff`, mode
+`run`). Header:
+
+```
+{"alg":"EdDSA","typ":"agent-tag-launch+jwt","kid":"03396219237f75a64f12aeb7f39723ab"}
+```
+
+Payload:
+
+```
+{"v":1,"kid":"03396219237f75a64f12aeb7f39723ab","tag":"agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef","launch_id":"00112233445566778899aabbccddeeff","host":"build-1.example.com","launch":"run","delegation":"agd_56475aa75463474c0285df5dbf2bcab7_fedcba9876543210","iat":1800000100,"exp":1800003700,"cnf":{"jwk":{"kty":"OKP","crv":"Ed25519","x":"F0VTtFbd38aQjsqxwQH-arIeK6oGF3lbfUOmNIKZP9U","kid":"68894d58f18f2c34d49eb2f4b110e042","alg":"EdDSA","use":"sig"}}}
+```
+
+Launch certificate JWS:
+
+```
+eyJhbGciOiJFZERTQSIsInR5cCI6ImFnZW50LXRhZy1sYXVuY2grand0Iiwia2lkIjoiMDMzOTYyMTkyMzdmNzVhNjRmMTJhZWI3ZjM5NzIzYWIifQ.eyJ2IjoxLCJraWQiOiIwMzM5NjIxOTIzN2Y3NWE2NGYxMmFlYjdmMzk3MjNhYiIsInRhZyI6ImFndDJfNTY0NzVhYTc1NDYzNDc0YzAyODVkZjVkYmYyYmNhYjdfMDEyMzQ1Njc4OWFiY2RlZiIsImxhdW5jaF9pZCI6IjAwMTEyMjMzNDQ1NTY2Nzc4ODk5YWFiYmNjZGRlZWZmIiwiaG9zdCI6ImJ1aWxkLTEuZXhhbXBsZS5jb20iLCJsYXVuY2giOiJydW4iLCJkZWxlZ2F0aW9uIjoiYWdkXzU2NDc1YWE3NTQ2MzQ3NGMwMjg1ZGY1ZGJmMmJjYWI3X2ZlZGNiYTk4NzY1NDMyMTAiLCJpYXQiOjE4MDAwMDAxMDAsImV4cCI6MTgwMDAwMzcwMCwiY25mIjp7Imp3ayI6eyJrdHkiOiJPS1AiLCJjcnYiOiJFZDI1NTE5IiwieCI6IkYwVlR0RmJkMzhhUWpzcXh3UUgtYXJJZUs2b0dGM2xiZlVPbU5JS1pQOVUiLCJraWQiOiI2ODg5NGQ1OGYxOGYyYzM0ZDQ5ZWIyZjRiMTEwZTA0MiIsImFsZyI6IkVkRFNBIiwidXNlIjoic2lnIn19fQ.pRUVEBRDsQa7zsMevVpoJMpp1ijaLBZTeqZYMSF8PhaYVBgtEPgPJtx5uCk0Tg-YZzvGWUjrcwfvjUBMfZkYDw
+```
+
+Request (the body is the 88 bytes below, with no line feed at the end), created `1800000200`,
+nonce `000102030405060708090a0b0c0d0e0f`, `keyid` the per-launch fingerprint:
+
+```
+POST https://gateway.example.com/anthropic/v1/messages?beta=true
+{"model":"example-model","max_tokens":16,"messages":[{"role":"user","content":"hello"}]}
+```
+
+Content-Digest:
+
+```
+sha-256=:eTnNFHWyIfM5AHv7QZVKvJDaRDjC4jjw5cJklw1XSRg=:
+```
+
+Signature base:
+
+```
+"@method": POST
+"@target-uri": https://gateway.example.com/anthropic/v1/messages?beta=true
+"content-digest": sha-256=:eTnNFHWyIfM5AHv7QZVKvJDaRDjC4jjw5cJklw1XSRg=:
+"@signature-params": ("@method" "@target-uri" "content-digest");created=1800000200;nonce="000102030405060708090a0b0c0d0e0f";keyid="68894d58f18f2c34d49eb2f4b110e042";alg="ed25519";tag="agent-tag"
+```
+
+Signature-Input:
+
+```
+agent-tag=("@method" "@target-uri" "content-digest");created=1800000200;nonce="000102030405060708090a0b0c0d0e0f";keyid="68894d58f18f2c34d49eb2f4b110e042";alg="ed25519";tag="agent-tag"
+```
+
+Signature:
+
+```
+agent-tag=:YFTt9ls1qRiSXjCy4laHgQURhI9q81c9bfG2nIgPjZEcN53K7ao7TKoT45yweKOhuDUZ0GX/eNpOp76HeBtECg==:
+```
+
+This vector is checked by the test `TestSpecVectorLaunchProof` in `internal/httpsig`. The
+implementation of 14.4 also reproduces the Ed25519 test case of RFC 9421 Appendix B.2.6.
+
+### 14.9 Relation to other standards
+
+- **HTTP Message Signatures (RFC 9421), Content-Digest (RFC 9530).** The request signature is a
+  plain RFC 9421 signature, so any conforming library can verify it with the per-launch key from
+  the certificate. The profile of 14.4 stays inside what such libraries accept: the parameters
+  `created`, `nonce`, `keyid`, `alg` and `tag` and the components `@method`, `@target-uri` and
+  `content-digest`.
+- **Web Bot Auth** (draft-ietf-webbotauth-httpsig-protocol). It also signs with `keyid` and `alg`
+  and covers `@target-uri` (or `@authority`) with `created`, and asks for a Content-Digest when a
+  body is covered. agent-tag differs in `tag` (`agent-tag`, where Web Bot Auth requires
+  `web-bot-auth`), in sending no `expires`, in requiring a `nonce`, and in how the key is found:
+  Web Bot Auth publishes a key directory that the `Signature-Agent` field points to, while
+  agent-tag carries the key in the signed launch certificate. An agent-tag proof is therefore
+  not a Web Bot Auth signature.
+- **WIMSE workload-to-workload HTTP signatures** (draft-ietf-wimse-http-signature). That profile
+  must not use `keyid` or `alg` (the key and algorithm come from the workload identity token),
+  does not use `@target-uri`, requires `expires` and the `wimse-aud` parameter, and has its own
+  `tag`. An agent-tag proof keeps `keyid`, `alg` and `@target-uri`, and sends no `wimse-aud`,
+  so it is not a profile of WIMSE and a WIMSE verifier rejects it. It maps onto it:
+  the launch certificate plays the role of the workload identity token (a short-lived JWS signed
+  by a trusted issuer that carries the workload's public key in `cnf.jwk`), and the per-launch
+  key is the workload key.
+- **Agent Passport** (draft-le-agent-passport-01) binds an agent's public key to its accountable
+  controller and to a digest of its build, with EdDSA JWTs and RFC 9421 signed requests. It is the
+  closest match in meaning: the tag and the launch certificate play the roles of the controller
+  statement and of the key binding, with the same signature algorithm and `typ`-separated JWS.
+  agent-tag does not implement its claim set.
+
+The drafts named here were current in November 2026 (Web Bot Auth -01, WIMSE -09, Agent Passport
+-01); they may change.

@@ -1,0 +1,338 @@
+# Gateway: tie model API traffic to a tagged launch
+
+The tag on an agent's command line tells your EDR who launched the agent. The model API traffic
+the agent then sends is a different matter: the network side sees requests, not processes. This
+page describes how `agent-tag run --proxy` and `agent-tag gateway` carry the launch to the network,
+so that a request to a model API can be attributed to one tag, one owner and one launch, and
+joined with the EDR's view of the same launch.
+
+## Why a header is not enough
+
+The older way to tag traffic is the `X-Agent-Tag` header (`--export-token`, `--header-env`). The
+header carries the signed tag, so it proves that the tag exists and is valid. It does not prove
+who sends it: anyone who reads the token (it sits in an environment variable, a log, a proxy
+capture) can attach it to any request, from any machine, until the tag expires. It is a replayable
+credential.
+
+A launch proof is not replayable:
+
+- every request is signed (RFC 9421 HTTP Message Signatures, Ed25519) over its method, its target
+  URI and the SHA-256 of its body, with a timestamp and a random nonce;
+- the signing key is generated for one launch and lives only in the memory of the sidecar that
+  `run --proxy` starts. The agent never holds it, and nothing is written to disk;
+- a certificate chain ties that key to the tag, the launch and the host;
+- the gateway accepts a request once, within a few minutes of its signature time.
+
+A captured request cannot be replayed (nonce), cannot be changed (body digest, target URI), and the
+key that signed it cannot be extracted from the agent's environment.
+
+## The chain
+
+```
+ owner key (offline or on the owner's workstation)
+   |  signs
+   v
+ tag  agt2_<owner fingerprint>_...        who owns the agent, expiry, host/launch bindings
+   |
+   |   personal mode: the owner key signs the launch certificate itself
+   |   org mode:      owner key --signs--> device delegation (device key, hosts, tags, expiry)
+   |                                          |
+   v                                          v
+ launch certificate  (signed by the device key, or the owner key in personal mode)
+   tag id, launch id, host, run|wrap, expiry (1 hour by default), per-launch public key
+   |
+   v
+ per-launch key  (in sidecar memory only)  --signs-->  every request
+```
+
+The sidecar sends the chain in three request fields: `Agent-Tag-Token` (the signed tag),
+`Agent-Tag-Delegation` (org mode only) and `Agent-Tag-Launch` (the launch certificate), next to the
+`Signature-Input`, `Signature` and `Content-Digest` fields of the request signature. The gateway
+checks the whole chain, in a fixed order, and removes every one of these fields before it forwards
+the request. The model provider never sees them. The formats are in [spec.md](spec.md) section 14.
+
+## Personal mode: quick start
+
+You own the key that issued the tag and it is on the machine where the agent runs.
+
+```
+agent-tag run --tag <id> --proxy https://gw.example.com -- claude
+```
+
+`run --proxy` verifies the tag as usual, signs a launch certificate with your owner key, starts a
+loopback sidecar, points the agent at it (see below) and stops it when the agent exits. On the
+gateway machine:
+
+```
+agent-tag trust <owner.pub>               # the public keys whose tags the gateway accepts
+agent-tag gateway --listen :8443 --tls-cert gw.pem --tls-key gw.key --log /var/log/agent-tag/gateway.jsonl
+```
+
+For a first try on one machine, `agent-tag gateway` alone listens on `127.0.0.1:8443`, and
+`--proxy http://127.0.0.1:8443` works because plain http is allowed to loopback addresses only.
+
+## Org mode: devices and delegations
+
+In org mode the owner key stays with the owner. Each developer machine has a device key, and the
+owner delegates to it. Nothing on the machine can sign a launch certificate for a tag the owner did
+not delegate.
+
+1. On the device: `agent-tag device init`. It creates `device/device.key` (mode 0600) and
+   `device/device.pub` in the agent-tag home, and prints the public key file, the key fingerprint
+   and this host name. A new device key invalidates its delegations; to replace one, delete the file.
+2. The owner signs the delegation:
+   `agent-tag delegate --device device.pub --host dev-laptop-17 --tag <tag id> --ttl 30d --out dev-laptop-17.jws`.
+   Without `--tag` it delegates every tag of the key and says so. `--host` is repeatable and
+   accepts `*.example.com`.
+3. On the device: `agent-tag device install dev-laptop-17.jws`, then `agent-tag device` to see
+   the delegation and its status.
+4. `agent-tag run --tag <id> --proxy https://gw.example.com -- claude`. The sidecar uses the
+   installed delegation that covers the tag and this host (the one that expires last). With none,
+   and the owner key not on the machine, it refuses with exit code 125.
+5. Revoke a delegation with `agent-tag revoke agd_...`; gateways see it after the owner publishes
+   the list and `agent-tag pull` runs on the gateway (see Deploying).
+
+The gateway needs the owner's public key (or a trust bundle that lists it), not the device key: it
+learns the device key from the delegation, which the owner signed.
+
+## Pointing agents at the sidecar
+
+`run --proxy` and `wrap --proxy` set these variables in the agent's environment, replacing any
+inherited value. `<base>` is `http://127.0.0.1:<port>/<random secret>`; the secret keeps other local
+accounts from using the sidecar.
+
+| Variable | Value | Used by |
+| --- | --- | --- |
+| `AGENT_TAG_PROXY` | `<base>` | anything else: read it and use it as the API base |
+| `ANTHROPIC_BASE_URL` | `<base>/anthropic` | Claude Code, Anthropic SDK agents |
+| `OPENAI_BASE_URL` | `<base>/openai/v1` | OpenAI SDK based agents |
+| `GOOGLE_GEMINI_BASE_URL` | `<base>/gemini` | Gemini CLI |
+
+**Codex does not read `OPENAI_BASE_URL`** (checked in the openai/codex source at release
+rust-v0.174.0; older releases may differ). Give it the base on its command line. The launcher
+replaces the literal text `{agent-tag-proxy}` in the agent's arguments with `<base>`:
+
+```
+agent-tag run --tag <id> --proxy https://gw.example.com -- codex -c 'openai_base_url={agent-tag-proxy}/openai/v1'
+```
+
+The caveat: the base, with its secret, is then on the agent's command line, where other processes of
+the machine (and your EDR) can read it for as long as the agent runs. The secret only protects
+against other accounts, and it is valid for that launch only. Where you can, prefer a tool that
+reads a variable.
+
+For any other agent, set its API base URL to `$AGENT_TAG_PROXY/<route>`, where the route is one of
+the gateway's route prefixes (`anthropic`, `openai`, `gemini` by default). The upstream API path
+follows unchanged: `$AGENT_TAG_PROXY/anthropic/v1/messages` reaches `https://api.anthropic.com/v1/messages`.
+Credentials (`x-api-key`, `Authorization`) stay the agent's own and pass through untouched.
+
+## Deploying the gateway
+
+```
+agent-tag gateway [--listen 127.0.0.1:8443] [--mode observe|require] [--route /prefix/=URL]...
+                  [--log FILE] [--tls-cert F --tls-key F] [--public-url URL] [--max-age 5m]
+                  [--max-body 64MiB] [--max-nonces N] [--session-header H]... [--me KID]...
+                  [--pub F]... [--revocations F]... [--reload 1m] [--authz] [--authz-prefix P]
+                  [--trust-forwarded] [--home DIR]
+```
+
+- **Routes.** `--route /prefix/=https://upstream` maps a path prefix (starts and ends with `/`) to an
+  upstream. The longest prefix wins; the prefix is removed and the rest of the path is appended to
+  the upstream URL's path. Without any `--route` the gateway serves `/anthropic/`
+  (`https://api.anthropic.com`), `/openai/` (`https://api.openai.com`) and `/gemini/`
+  (`https://generativelanguage.googleapis.com`). Upstreams must be https, or http to a loopback
+  address. A request that matches no route gets 404.
+- **TLS and public URL.** The signature covers the target URI the sidecar used, `https://gw.example.com/anthropic/v1/messages`
+  in the examples. The gateway rebuilds it from the connection (https when it terminates TLS, the
+  `Host` field, the request path and query as received). Behind a load balancer or another TLS
+  terminator, set `--public-url https://gw.example.com` (scheme and host only) so the gateway uses
+  the URL the clients signed. If `--proxy` has a path (`https://gw.example.com/llm`), the sidecar
+  signs and sends `/llm/anthropic/...`, so the routes need that prefix too (`--route /llm/anthropic/=...`).
+  Use `--tls-cert` and `--tls-key` for TLS 1.2 or newer directly; the gateway warns when it listens
+  on a non-loopback address without TLS.
+- **Trust.** The gateway verifies like `agent-tag verify`: the trusted owner keys of its store
+  (`agent-tag trust`) or the machine policy, trust bundles and registries pulled by `agent-tag pull`,
+  and revocation lists (`--revocations` adds files). A machine policy that sets `require_revocations`
+  applies to the gateway too: requests fail with `revocations-stale` when the owner's list is older
+  than the policy allows. `--pub` replaces the store's trusted keys (not allowed under a machine
+  policy).
+- **Reload.** The trust is rebuilt every `--reload` (default 1 minute), so run `agent-tag pull`
+  from cron and the running gateway picks up new keys and revocations, delegation revocations
+  included, without a restart. The gateway does not start when the first load fails. If a later
+  reload fails, it refuses requests that carry a proof as `verifier-unavailable` until one
+  succeeds (untagged requests stay `untagged`); in observe mode that is only logged.
+- **Mine or other owner.** `--me` (repeatable, fingerprint or short key id) names your own keys;
+  by default they are the owner keys in the gateway's store. A valid proof for a tag of any other
+  trusted key gets the verdict `other-owner`; with no own keys at all, every trusted key counts as
+  yours.
+- **Limits.** `--max-body` (default 64 MiB; larger requests get 413), `--max-age` (oldest accepted
+  signature, default 5 minutes; a signature up to 60 seconds in the future is accepted),
+  `--max-nonces` (capacity of the replay cache, default 1,000,000; when it is full requests fail
+  with 503 instead of being let through).
+- **Observe first, then require.** Start with `--mode observe`: every request is forwarded and the
+  verdict is logged. Watch the log for a week: which agents are untagged, which proofs fail and
+  why. Then switch to `--mode require`:
+
+  | Verdict | Status | Meaning |
+  | --- | --- | --- |
+  | `untagged` | 401, with `Accept-Signature` | no proof |
+  | `claim-invalid` | 403 | a proof that fails; the reason is in the body and the log |
+  | `claim-invalid` (`nonce-cache-full`, `verifier-unavailable`) | 503 | the gateway cannot decide |
+
+  The body is JSON that Anthropic and OpenAI clients both display:
+  `{"type":"error","error":{"type":"permission_error","code":"agent_tag_replay","message":"agent-tag gateway: claim-invalid (replay): ..."}}`.
+- **Multiple instances.** Each instance has its own nonce cache. A request replayed to a different
+  instance than the one that saw the original is not detected as a replay; it is still bounded by
+  `--max-age`. Use sticky routing by client (source address, or the `Agent-Tag-Launch` field) so one
+  launch always meets one instance, and keep `--max-age` short.
+- **Streaming.** Responses (including server-sent events) are copied through unchanged and flushed
+  immediately; the gateway does not decode or buffer them. The proxy never adds `Accept-Encoding`.
+  It does not add or forward `X-Forwarded-For` and similar fields to the upstream.
+- **Stopping.** SIGINT or SIGTERM stops the listener and waits up to 10 seconds for requests in
+  flight.
+
+### What the gateway forwards
+
+Whatever the verdict, the request that goes upstream has no `Signature`, `Signature-Input`,
+`Content-Digest`, `Agent-Tag-*` or `X-Agent-Tag` field, no hop-by-hop fields and no `Forwarded`,
+`X-Forwarded-*` fields; `Host` is the upstream's. Every other field (`Authorization`, `x-api-key`,
+`anthropic-version`, `anthropic-beta`, session fields) and the body pass unchanged.
+
+## The log
+
+`--log FILE` appends one JSON object per request to the file (created with mode 0600); `-`, or no
+`--log`, writes to standard output. Bodies, `Authorization`, API keys and the tag token are never
+logged. Members that are empty are left out.
+
+```json
+{"v":1,"time":"2026-12-04T09:15:02.318204Z","gateway":"gw-1","mode":"require","decision":"forwarded","status":200,"verdict":"verified","mine":true,"method":"POST","path":"/anthropic/v1/messages","route":"/anthropic/","upstream":"https://api.anthropic.com","remote":"203.0.113.7:51522","tag_id":"agt2_9c3e87958b2c4fbdfbc7158d35cc0b27_83372954fd2537e3","kid":"9c3e87958b2c4fbdfbc7158d35cc0b27","owner":"petr@example.com","agent":"claude-code","launch_id":"6f1c0f0a3d6a4f4aa5b0a3c7a8c4d2e1","launch":"run","host":"dev-laptop-17","device":"f551186c91c8b1731524353d14218f54","delegation":"agd_9c3e87958b2c4fbdfbc7158d35cc0b27_e19964e8d4a2bfdf","launch_key":"929a644192063ab6f8f8fa20798ba6c2","session_id":"b3a1c0de-0b1c-4e1b-9d3d-5a77f6a1c0aa","request_bytes":1873,"response_bytes":20412,"duration_ms":2913}
+```
+
+| Member | Meaning |
+| --- | --- |
+| `v`, `time`, `gateway` | format version (1), when the request arrived (RFC 3339 UTC), the gateway's host name |
+| `mode` | `observe`, `require`, or `authz-observe` / `authz-require` |
+| `decision` | `forwarded`, `rejected` (refused by require), `allowed` / `denied` (authz), `error` (no route, body too large, upstream failure) |
+| `status` | HTTP status returned to the client |
+| `verdict`, `reason`, `detail`, `mine` | the verification result; `mine` is false for `other-owner` |
+| `method`, `path`, `route`, `upstream`, `remote` | the request; `path` has no query |
+| `tag_id`, `kid`, `owner`, `agent`, `kind`, `purpose` | from the tag, when it parsed (also for failed proofs) |
+| `launch_id`, `launch`, `host`, `device`, `delegation`, `launch_key` | from the launch certificate; `device` is the fingerprint of the key that signed it (the owner key in personal mode) |
+| `session_id` | the first present of `--session-header` (default `x-claude-code-session-id`, `session-id`, `session_id`) |
+| `request_bytes`, `response_bytes`, `duration_ms` | sizes and duration |
+
+For a SIEM: ship the file with your usual forwarder (the gateway keeps the file open; rotate with
+copy-truncate or restart the gateway after moving it). Useful alerts and joins:
+
+- `verdict` = `untagged` in observe mode: an agent or script talks to the model API without a
+  launch (the list of such sources is what to fix before `require`);
+- `verdict` = `claim-invalid`, grouped by `reason`: `replay`, `signature-invalid` and
+  `undelegated-device` (a device that signs without a delegation for this tag and host, or with
+  another device's) deserve attention; `expired` and `launch-cert-expired` are usually a long
+  session on a stopped renewal;
+- `verdict` = `other-owner`: a valid proof from a trusted key that is not yours;
+- `launch_id` is the join key with the launch log and, through the launcher process, with EDR telemetry;
+  `host` and `device` identify the machine and the key that certified the launch.
+
+The log is attribution data. It says which tag and launch sent a request, not what it contained.
+
+### The reconciler join
+
+`agent-tag reconcile --gateway-log <file>` (repeatable; `-` reads standard input) reads these
+records and joins them on `launch_id` with the launch log and the EDR process telemetry the
+reconciler already verifies. The report gains, per launch, the requests, bytes, verdicts, sessions
+and time span through the gateway, and it reports gateway launches that no launch log or telemetry
+knows, launches whose gateway host differs from the telemetry's device, and launches that announced
+a gateway but sent nothing through it. See [reconcile.md](reconcile.md).
+
+## Envoy ext_authz
+
+When Envoy (or a service mesh built on it) already fronts your model traffic, run the gateway as
+its authorization service and let Envoy forward the requests:
+
+```
+agent-tag gateway --authz --mode require --listen 127.0.0.1:9001 \
+    --authz-prefix /verify --public-url https://llm.example.com
+```
+
+[integrations/envoy-ext-authz.yaml](integrations/envoy-ext-authz.yaml) is a complete static
+configuration. The parts that matter:
+
+- `http_service` with `path_prefix: /verify`: Envoy sends the check request to
+  `/verify` plus the original path and query, with the original method and `Host`. `--authz-prefix`
+  removes it again before verifying.
+- `allowed_headers`: an HTTP authorization service receives no client fields except the few Envoy
+  always sends, so the proof fields (`signature`, `signature-input`, `content-digest`,
+  `agent-tag-*`, `x-agent-tag`) and the session fields you want in the log must be listed.
+- `with_request_body` with `max_request_bytes` and `allow_partial_message: false`: the digest needs
+  the whole body; a body over the limit is refused by Envoy with 413 and never checked partially.
+- The gateway answers 200 to allow, with `x-envoy-auth-headers-to-remove: signature, signature-input, content-digest, agent-tag-token, agent-tag-launch, agent-tag-delegation, x-agent-tag`,
+  and Envoy removes those fields before the request goes upstream. Anything else is a denial: 401,
+  403 or 503 with the JSON error body (`Accept-Signature` too, which `allowed_client_headers` lets
+  through). In observe mode every request gets 200 and the verdict is logged.
+- The scheme of the signed URL: set `--public-url`. Without it the gateway uses `http`, or the
+  `X-Forwarded-Proto` field when `--trust-forwarded` is given and `x-forwarded-proto` is in
+  `allowed_headers`; only trust that field when Envoy sets it itself.
+
+**Not validated.** The file was written against the Envoy v1.40.2 API (proto and source) and has not
+been run through `envoy --mode validate`: no container runtime was available where it was written.
+Run it through `envoy --mode validate -c <file>` (for example with the `envoyproxy/envoy:v1.40.2`
+image) before you rely on it.
+
+## LiteLLM
+
+LiteLLM re-issues requests to the providers itself and forwards neither `Signature*` nor
+`Agent-Tag-*` fields (`forward_client_headers_to_llm_api` is off by default, and when on it
+forwards only `x-*` fields and `anthropic-beta`), so verification belongs at LiteLLM's edge. Use a
+custom auth hook, [integrations/litellm_agent_tag_auth.py](integrations/litellm_agent_tag_auth.py),
+with the gateway in authz mode:
+
+```
+agent-tag gateway --authz --mode require --listen 127.0.0.1:8444 --public-url https://litellm.example.com
+```
+
+```yaml
+general_settings:
+  custom_auth: litellm_agent_tag_auth.user_api_key_auth
+```
+
+The hook (`async def user_api_key_auth(request: Request, api_key: str) -> UserAPIKeyAuth`, as in
+LiteLLM's custom auth documentation) posts the method, the request-target as received, the headers
+and the raw body to the endpoint (`AGENT_TAG_AUTHZ_URL`, default `http://127.0.0.1:8444`), and raises
+`ProxyException` with the endpoint's status (401, 403, 503) and message when it does not answer 200.
+It fails closed when the endpoint is unreachable. A custom auth hook replaces LiteLLM's own key
+check: add yours to the hook if you need it. The sidecar signs `<gateway URL>/anthropic/v1/messages`
+style paths, so LiteLLM must serve the routes the agents use under the same paths (its
+`/anthropic` and `/openai` pass-through routes, for example). Only the base URL variables the
+sidecar sets and the paths below them are signed; verify with an observe-mode run first.
+
+## Limits
+
+State these to the people who rely on the gateway.
+
+- **Attribution, not access control.** In observe mode the gateway records who sent what and
+  forwards everything. Only `--mode require` refuses requests, and then only the ones that reach
+  the gateway. A process that sends its API calls elsewhere (directly to the vendor, through another
+  proxy, from another machine) is not seen. Pair `require` with egress rules that allow the model
+  APIs from the gateway only.
+- **Same-user processes can use the sidecar.** The sidecar signs whatever reaches it on the secret
+  path. A process of the same account that can read the agent's environment or command line (the
+  secret is in the environment, and on the command line with the Codex form) can send requests
+  through it, and they will be attributed to the launch. The secret protects against other
+  accounts, not against the user's own processes.
+- **The device key is a file.** `device/device.key` is a user file with mode 0600. Whoever can read
+  it can sign launch certificates for whatever the delegation covers, until the delegation expires
+  or is revoked. Keep delegations narrow (hosts, tags) and short, and revoke them when a device is
+  lost.
+- **The gateway sees only routed traffic.** It cannot say anything about requests that do not pass
+  through it, and its log is only as complete as the routes it serves.
+- **The nonce cache is per instance and in memory.** A restart empties it: a request captured
+  before a restart can be replayed within `--max-age`. Several instances do not share it (see
+  Deploying). A full cache fails closed.
+- **Revocation takes a reload.** A revoked tag or delegation is refused after the gateway reloaded
+  its trust (`--reload`, default 1 minute) with the owner's new list. Launch certificates expire
+  after 1 hour by default, and a certificate of a revoked delegation is refused as soon as the list
+  reaches the gateway.
+- **Not tested against live vendor APIs.** The gateway was tested only against local fake
+  upstreams, including streamed responses. Each vendor's API, its clients and its failure
+  modes can differ; run observe mode first.

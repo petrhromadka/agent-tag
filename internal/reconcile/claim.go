@@ -113,6 +113,7 @@ func ClaimMode(cmdline string) (mode string, ok bool) {
 // value; the others are booleans.
 var launcherValueFlags = map[string]bool{
 	"tag": true, "agent": true, "pub": true, "revocations": true, "header-env": true, "home": true,
+	"proxy": true, "proxy-ca": true, "proxy-cert-ttl": true, "proxy-listen": true, "proxy-max-body": true,
 }
 
 // splitLaunch splits a self-reported launch mode ("run", "wrap",

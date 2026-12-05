@@ -29,9 +29,18 @@ const EnvHome = "AGENT_TAG_HOME"
 //	tags/<id>.tag   tags issued or imported on this machine
 //	revocations/<kid>.rl  signed revocation lists
 //	registries/     pulled registries and trust bundles (package registry)
+//	device/device.key  this device's private key for delegations (mode 0600)
+//	device/device.pub  this device's public key, which an owner delegates to
+//	delegations/<id>.jws  device delegations installed on this machine (mode 0600)
 //	state/revocation-seq.json  highest revocation list seq seen per key
 //	state/published-seq.json   highest index and bundle seq published per key
 type Store struct{ Root string }
+
+// ErrNoDevice reports that this machine has no device key.
+var ErrNoDevice = errors.New("this machine has no device key; run 'agent-tag device init'")
+
+// ErrDeviceExists reports that a device key exists already.
+var ErrDeviceExists = errors.New("a device key exists already")
 
 // ErrTagNotFound reports a tag id that is not in the store.
 var ErrTagNotFound = errors.New("tag not found")
@@ -474,4 +483,79 @@ func (s *Store) NoteRevocationSeq(kid string, seq int64) error {
 	}
 	seen[kid] = seq
 	return s.saveSeenSeqs(seen)
+}
+
+// DevicePath returns the path of the device private key (file "device.key")
+// or, with pub, of the device public key (file "device.pub").
+func (s *Store) DevicePath(pub bool) string {
+	if pub {
+		return filepath.Join(s.dir("device"), "device.pub")
+	}
+	return filepath.Join(s.dir("device"), "device.key")
+}
+
+// CreateDevice generates this machine's device key and stores it. It refuses
+// to replace an existing key: a new device key would invalidate every
+// delegation made for the old one.
+func (s *Store) CreateDevice() (ed25519.PublicKey, error) {
+	if _, err := os.Stat(s.DevicePath(false)); err == nil {
+		return nil, fmt.Errorf("%w: %s (remove the file to start over; delegations made for it stop working)", ErrDeviceExists, s.DevicePath(false))
+	}
+	pub, priv, err := tag.GenerateKey()
+	if err != nil {
+		return nil, err
+	}
+	if err := writeFile(s.DevicePath(false), []byte(tag.EncodePrivateKey(priv)), 0o600); err != nil {
+		return nil, err
+	}
+	return pub, writeFile(s.DevicePath(true), []byte(tag.EncodePublicKey(pub)), 0o644)
+}
+
+// LoadDevice reads the device private key; ErrNoDevice when there is none.
+func (s *Store) LoadDevice() (ed25519.PrivateKey, error) {
+	data, err := os.ReadFile(s.DevicePath(false))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, ErrNoDevice
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read device key: %w", err)
+	}
+	priv, err := tag.ParsePrivateKey(string(data))
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", s.DevicePath(false), err)
+	}
+	return priv, nil
+}
+
+// DelegationFile is a stored, not yet verified device delegation.
+type DelegationFile struct {
+	Path  string
+	Token string
+}
+
+// SaveDelegation stores a verified delegation under its id and returns the
+// file's path. The file is readable only by its owner: the delegation is a
+// credential of this device only together with the device key, but it names
+// the owner's hosts and tags.
+func (s *Store) SaveDelegation(d *tag.Delegation) (string, error) {
+	path := filepath.Join(s.dir("delegations"), d.ID+".jws")
+	return path, writeFile(path, []byte(d.Token+"\n"), 0o600)
+}
+
+// Delegations returns the delegation files in the store, ordered by name. A
+// file that cannot be read is an error.
+func (s *Store) Delegations() ([]DelegationFile, error) {
+	files, err := s.files("delegations", ".jws")
+	if err != nil {
+		return nil, err
+	}
+	out := make([]DelegationFile, 0, len(files))
+	for _, f := range files {
+		data, err := os.ReadFile(f)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, DelegationFile{Path: f, Token: strings.TrimSpace(string(data))})
+	}
+	return out, nil
 }

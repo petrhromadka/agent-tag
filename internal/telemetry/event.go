@@ -82,6 +82,10 @@ type ProcessEvent struct {
 	// AttachID is self-reported: the launch id of an attach that names
 	// this process as the agent it attached the tag to.
 	AttachID string `json:"attach_id,omitempty"`
+	// Gateway is self-reported: the gateway URL (without query) a launcher
+	// says it pointed the agent at (agent-tag run --proxy). The reconciler
+	// uses it to report launches that sent nothing through the gateway.
+	Gateway string `json:"gateway,omitempty"`
 }
 
 // Signature is the code signature of an image as the telemetry records it.

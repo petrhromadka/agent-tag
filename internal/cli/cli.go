@@ -40,8 +40,9 @@ Commands:
   keygen    create an owner key pair
   issue     sign a tag for an agent
   verify    check a tag: signature, expiry, host, revocation
-  revoke    revoke a tag you issued
-  run       verify a tag, then launch an agent command under it
+  revoke    revoke a tag or a device delegation you issued
+  run       verify a tag, then launch an agent command under it; --proxy signs
+            its model API requests for a gateway
   wrap      the same for an agent product's process wrapper setting
   attach    bind a tag to a running agent, from the agent's own hook
   integrate print the hook and wrapper configuration for an agent
@@ -52,6 +53,9 @@ Commands:
   publish   write your public key, tags and revocations as a registry
   pull      fetch and verify registries and trust bundles
   bundle    sign an org trust bundle: owner keys to trust, registries to pull
+  device    create this device's key and install delegations for it
+  delegate  let a device key certify launches of your tags (for run --proxy)
+  gateway   verify signed model API requests and forward them (observe or require)
   reconcile verify the agent launches in EDR process telemetry; --from and --push
             pull it from EDR and SIEM APIs and push the verdicts back
   version   print the version
@@ -98,6 +102,12 @@ func (a *App) Run(args []string) int {
 		return a.pull(rest)
 	case "bundle":
 		return a.bundle(rest)
+	case "device":
+		return a.device(rest)
+	case "delegate":
+		return a.delegate(rest)
+	case "gateway":
+		return a.gateway(rest)
 	case "reconcile":
 		return a.reconcile(rest)
 	case "version", "--version", "-version":

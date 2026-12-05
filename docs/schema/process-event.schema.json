@@ -52,6 +52,7 @@
     "launch_id": {"type": "string", "description": "Self-reported: the launch id of the launch log and marker."},
     "launch": {"type": "string", "description": "Self-reported: the launch mode of a launcher, run, wrap or attach:<kind>."},
     "attach_id": {"type": "string", "description": "Self-reported: the launch id of an attach record that names this process as its agent."},
+    "gateway": {"type": "string", "description": "Self-reported: the gateway URL, without query, that the launcher pointed the agent at (agent-tag run --proxy)."},
     "script_path": {"type": "string", "description": "Self-reported: the script of a script launch."},
     "script_sha256": {"type": "string", "pattern": "^[0-9a-fA-F]{64}$", "description": "Self-reported: the SHA-256 of that script."}
   }
