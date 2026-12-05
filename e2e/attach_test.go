@@ -257,7 +257,14 @@ func TestAttachContract(t *testing.T) {
 			if fastest > attachBudget {
 				t.Errorf("attach took %v at best, over its %v budget", fastest, attachBudget)
 			}
-			recs := e.attachRecords(a.report.PID)
+			// A process id can be reused by the next case's agent (Windows does it within
+			// seconds), so records of an earlier case with the same id are not this one's.
+			var recs []launchRecord
+			for _, r := range e.attachRecords(a.report.PID) {
+				if r.SessionID == session {
+					recs = append(recs, r)
+				}
+			}
 			if len(recs) != 1 {
 				t.Fatalf("%d attach records for the session, want 1: %+v", len(recs), recs)
 			}
