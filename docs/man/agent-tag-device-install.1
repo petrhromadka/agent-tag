@@ -1,0 +1,24 @@
+.TH AGENT\-TAG\-DEVICE\-INSTALL 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-device\-install \- install a delegation an owner made for this device
+.SH SYNOPSIS
+.B agent\-tag
+device install <delegation file>
+.SH DESCRIPTION
+.PP
+Install a delegation an owner made for this device.
+.SH OPTIONS
+.TP
+\fB\-\-home\fR \fIstring\fR
+state directory (default $AGENT_TAG_HOME or the user config dir)
+.TP
+\fB\-\-json\fR
+print the result as JSON on stdout (no colour, stable keys); errors then go to stderr as JSON too
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag device install delegation.jws
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

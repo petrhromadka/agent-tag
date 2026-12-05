@@ -44,6 +44,8 @@ type App struct {
 	// linux/amd64". Empty for development builds. It is not part of Version, which also goes into
 	// User-Agent headers.
 	Build string
+
+	record func(*flag.FlagSet) // set by cmdFlags to catch a command's flag set
 }
 
 const usage = `agent-tag - sign, verify and launch AI agents under an owner tag that EDR can see
@@ -52,6 +54,7 @@ Usage:
   agent-tag <command> [flags]
 
 Commands:
+  init       first-run setup: owner, key, trust, first tag, agent hooks
   keygen     create an owner key pair
   issue      sign a tag for an agent
   verify     check a tag: signature, expiry, host, revocation
@@ -75,11 +78,14 @@ Commands:
   reconcile  verify the agent launches in EDR process telemetry; --from and --push
              pull it from EDR and SIEM APIs and push the verdicts back
   doctor     check this machine's setup: keys, trust, registry freshness, hooks, launch log, clock
+  completion print the completion script of a shell (bash, zsh, fish, powershell)
+  man        write the man pages
   version    print the version
   help       'agent-tag help <command>' or 'agent-tag help exit-codes'
 
+New here? 'agent-tag init' sets up this account in one command.
 State lives in $AGENT_TAG_HOME (default: your user config dir, agent-tag/).
-Run 'agent-tag <command> -h' for the flags of a command. Commands that print data take --json.
+Run 'agent-tag help <command>' for the flags and an example of a command. Commands that print data take --json.
 Colour is used only on a terminal and never when NO_COLOR is set. Exit codes: 'agent-tag help exit-codes'.
 `
 
@@ -92,6 +98,14 @@ func (a *App) Run(args []string) int {
 	cmd, rest := args[0], args[1:]
 	a.cmd, a.json = cmd, nil
 	switch cmd {
+	case "init":
+		return a.init(rest)
+	case "completion":
+		return a.completion(rest)
+	case "man":
+		return a.man(rest)
+	case "__complete":
+		return a.complete(rest)
 	case "keygen":
 		return a.keygen(rest)
 	case "issue":
@@ -146,8 +160,7 @@ func (a *App) Run(args []string) int {
 
 // version prints the version, as JSON with --json.
 func (a *App) version(args []string) int {
-	fs := flag.NewFlagSet("agent-tag version", flag.ContinueOnError)
-	fs.SetOutput(a.Stderr)
+	fs := a.bareFlags("version")
 	asJSON := a.jsonFlag(fs)
 	if _, code, ok := a.parse(fs, args); !ok {
 		return code
@@ -167,17 +180,34 @@ func (a *App) version(args []string) int {
 	return exitOK
 }
 
-// help prints the command list, the flags of a command, or the exit codes.
+// help prints the command list, the flags and an example of a command, or
+// the exit codes.
 func (a *App) help(args []string) int {
-	switch {
-	case len(args) == 0:
+	if len(args) == 0 {
 		fmt.Fprint(a.Stdout, usage)
-	case args[0] == "exit-codes":
-		a.printExitCodes(a.Stdout)
-	default:
-		return a.Run([]string{args[0], "-h"})
+		return exitOK
 	}
-	return exitOK
+	if args[0] == "exit-codes" {
+		a.printExitCodes(a.Stdout)
+		return exitOK
+	}
+	name := strings.Join(args, " ")
+	if args[0] == "-h" || args[0] == "--help" {
+		name = "help"
+	}
+	d, ok := docOf(name)
+	if !ok {
+		a.failf("run 'agent-tag help' for the list of commands", "no help for %q", name)
+		return exitUsage
+	}
+	// The command prints its own help, to this command's stdout.
+	shown := &App{Stdin: a.Stdin, Stdout: a.Stdout, Stderr: a.Stdout, Version: a.Version}
+	switch d.Name {
+	case "help":
+		fmt.Fprintf(a.Stdout, "Usage: agent-tag %s\n\n%s.\n\nExample:\n  %s\n", usageLine(d, d.Name), capitalize(d.Summary), d.Example)
+		return exitOK
+	}
+	return shown.Run(append(strings.Fields(d.Name), "-h"))
 }
 
 // jsonFlag registers --json, the same flag with the same meaning on every
@@ -205,10 +235,20 @@ func (a *App) printJSON(v any) int {
 
 // flags creates a flag set that reports errors to stderr and registers --home.
 func (a *App) flags(name string) (*flag.FlagSet, *string) {
-	fs := flag.NewFlagSet("agent-tag "+name, flag.ContinueOnError)
-	fs.SetOutput(a.Stderr)
+	fs := a.bareFlags(name)
 	home := fs.String("home", "", "state directory (default $AGENT_TAG_HOME or the user config dir)")
 	return fs, home
+}
+
+// bareFlags is flags without --home, for the commands that read no state.
+func (a *App) bareFlags(name string) *flag.FlagSet {
+	fs := flag.NewFlagSet("agent-tag "+name, flag.ContinueOnError)
+	fs.SetOutput(a.Stderr)
+	fs.Usage = a.usageOf(fs, name)
+	if a.record != nil {
+		a.record(fs)
+	}
+	return fs
 }
 
 // parse parses args, allowing flags before and after positional arguments.

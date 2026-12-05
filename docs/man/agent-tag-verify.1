@@ -1,0 +1,39 @@
+.TH AGENT\-TAG\-VERIFY 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-verify \- check a tag: signature, expiry, host, revocation
+.SH SYNOPSIS
+.B agent\-tag
+verify <tag>
+.SH DESCRIPTION
+.PP
+Check a tag: signature, expiry, host, revocation.
+.PP
+Checks a tag: signature, expiry, host restriction, revocation and, with \-\-exe, the executable
+bindings. Exits 0 when the tag is valid and 1 when it is not.
+.SH OPTIONS
+.TP
+\fB\-\-exe\fR \fIstring\fR
+also check the tag's executable bindings against this program (a path or a command name)
+.TP
+\fB\-\-home\fR \fIstring\fR
+state directory (default $AGENT_TAG_HOME or the user config dir)
+.TP
+\fB\-\-host\fR \fIstring\fR
+check the tag's host restriction against this host name (default: this machine)
+.TP
+\fB\-\-json\fR
+print the result as JSON on stdout (no colour, stable keys); errors then go to stderr as JSON too
+.TP
+\fB\-\-pub\fR \fIvalue\fR
+trust only this public key file instead of the store's trusted keys (repeatable; not allowed under a machine policy)
+.TP
+\fB\-\-revocations\fR \fIvalue\fR
+also read this revocation list file (repeatable)
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag verify agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

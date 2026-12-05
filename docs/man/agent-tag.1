@@ -1,0 +1,149 @@
+.TH AGENT\-TAG 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag \- sign, verify and launch AI agents under an owner tag that EDR can see
+.SH SYNOPSIS
+.B agent\-tag
+.I command
+[\fIflags\fR]
+.SH DESCRIPTION
+agent\-tag marks the AI agents you run with a signed owner tag, so that endpoint telemetry and your own tools show whose each agent claims to be, and so that agents without a tag stand out. A tag is an Ed25519 signed statement: this agent belongs to this owner, for this purpose, until this date. It is attribution and inventory, not authentication.
+.SH COMMANDS
+.TP
+.B agent\-tag init
+first\-run setup: owner, key, trust, first tag, agent hooks. See agent\-tag\-init(1).
+.TP
+.B agent\-tag keygen
+create an owner key pair. See agent\-tag\-keygen(1).
+.TP
+.B agent\-tag issue
+sign a tag for an agent. See agent\-tag\-issue(1).
+.TP
+.B agent\-tag verify
+check a tag: signature, expiry, host, revocation. See agent\-tag\-verify(1).
+.TP
+.B agent\-tag revoke
+revoke a tag or a device delegation you issued. See agent\-tag\-revoke(1).
+.TP
+.B agent\-tag run
+verify a tag, then launch an agent command under it. See agent\-tag\-run(1).
+.TP
+.B agent\-tag wrap
+the same for an agent product's process wrapper setting. See agent\-tag\-wrap(1).
+.TP
+.B agent\-tag attach
+bind a tag to a running agent, from the agent's own hook. See agent\-tag\-attach(1).
+.TP
+.B agent\-tag integrate
+print the hook and wrapper configuration for an agent. See agent\-tag\-integrate(1).
+.TP
+.B agent\-tag list
+show running tagged agents, known tags with \-\-tags, revoked ids with \-\-revoked. See agent\-tag\-list(1).
+.TP
+.B agent\-tag scan
+verify the agents running on this machine, from its process table. See agent\-tag\-scan(1).
+.TP
+.B agent\-tag watch
+scan every interval and log agents that appear, change or stop. See agent\-tag\-watch(1).
+.TP
+.B agent\-tag trust
+trust another owner's public key, or an org key with \-\-org. See agent\-tag\-trust(1).
+.TP
+.B agent\-tag publish
+write your public key, tags and revocations as a registry. See agent\-tag\-publish(1).
+.TP
+.B agent\-tag pull
+fetch and verify registries and trust bundles. See agent\-tag\-pull(1).
+.TP
+.B agent\-tag bundle
+sign an org trust bundle: owner keys to trust, registries to pull. See agent\-tag\-bundle(1).
+.TP
+.B agent\-tag device
+create this device's key and install delegations for it. See agent\-tag\-device(1).
+.TP
+.B agent\-tag delegate
+let a device key certify launches of your tags (for run \-\-proxy). See agent\-tag\-delegate(1).
+.TP
+.B agent\-tag gateway
+verify signed model API requests and forward them (observe or require). See agent\-tag\-gateway(1).
+.TP
+.B agent\-tag reconcile
+verify the agent launches in EDR process telemetry; \-\-from and \-\-push reach EDR and SIEM APIs. See agent\-tag\-reconcile(1).
+.TP
+.B agent\-tag export
+render a tag as an Agent Passport claim set, or verify a passport. See agent\-tag\-export(1).
+.TP
+.B agent\-tag doctor
+check this machine's setup and print a fix for each problem. See agent\-tag\-doctor(1).
+.TP
+.B agent\-tag completion
+print the shell completion script. See agent\-tag\-completion(1).
+.TP
+.B agent\-tag man
+write the man pages. See agent\-tag\-man(1).
+.TP
+.B agent\-tag help
+show the command list, or the help of one command. See agent\-tag\-help(1).
+.TP
+.B agent\-tag version
+print the version. See agent\-tag\-version(1).
+.SH ENVIRONMENT
+.TP
+.B AGENT_TAG_HOME
+The state directory: owner keys, trusted keys, tags and revocation lists. Default: the agent\-tag directory of the user configuration directory.
+.SH EXIT STATUS
+.TP
+.B 0
+Success.
+.TP
+.B 1
+The command failed, or a tag does not verify.
+.TP
+.B 2
+Usage error.
+.TP
+.B 125
+The launcher refused to start the agent, or failed to start it.
+.TP
+.B 126, 127
+The agent command could not be executed or was not found.
+.SH FILES
+.TP
+.I $AGENT_TAG_HOME/keys/<id>.key
+An owner private key, mode 0600.
+.TP
+.I $AGENT_TAG_HOME/tags/<id>.tag
+A tag issued or imported on this machine.
+.SH SEE ALSO
+.BR agent\-tag\-init (1),
+.BR agent\-tag\-keygen (1),
+.BR agent\-tag\-issue (1),
+.BR agent\-tag\-verify (1),
+.BR agent\-tag\-revoke (1),
+.BR agent\-tag\-run (1),
+.BR agent\-tag\-wrap (1),
+.BR agent\-tag\-attach (1),
+.BR agent\-tag\-integrate (1),
+.BR agent\-tag\-list (1),
+.BR agent\-tag\-scan (1),
+.BR agent\-tag\-watch (1),
+.BR agent\-tag\-trust (1),
+.BR agent\-tag\-publish (1),
+.BR agent\-tag\-pull (1),
+.BR agent\-tag\-bundle (1),
+.BR agent\-tag\-device (1),
+.BR agent\-tag\-device\-init (1),
+.BR agent\-tag\-device\-show (1),
+.BR agent\-tag\-device\-install (1),
+.BR agent\-tag\-delegate (1),
+.BR agent\-tag\-gateway (1),
+.BR agent\-tag\-reconcile (1),
+.BR agent\-tag\-export (1),
+.BR agent\-tag\-export\-passport (1),
+.BR agent\-tag\-export\-verify (1),
+.BR agent\-tag\-doctor (1),
+.BR agent\-tag\-completion (1),
+.BR agent\-tag\-man (1),
+.BR agent\-tag\-help (1),
+.BR agent\-tag\-version (1)
+.PP
+https://github.com/petrhromadka/agent\-tag

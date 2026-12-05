@@ -1,0 +1,39 @@
+.TH AGENT\-TAG\-WATCH 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-watch \- scan every interval and log agents that appear, change or stop
+.SH SYNOPSIS
+.B agent\-tag
+watch [\-\-interval 10s] [flags]
+.SH DESCRIPTION
+.PP
+Scans the running agents (as 'agent\-tag scan') every interval until stopped, and appends a record
+to the launch log when an agent appears (agent\-start), when its verdict changes (agent\-change)
+and when it is gone (agent\-stop), so log shippers, osquery and Wazuh get the verdicts as events.
+It also prints each record on stdout, as one JSON object per line with \-\-json.
+.SH OPTIONS
+.TP
+\fB\-\-catalog\fR \fIstring\fR
+agent catalog file (default: the built\-in catalog, catalog/agents.json)
+.TP
+\fB\-\-home\fR \fIstring\fR
+state directory (default $AGENT_TAG_HOME or the user config dir)
+.TP
+\fB\-\-interval\fR \fIduration\fR
+time between scans (at least 1s) (default 10s)
+.TP
+\fB\-\-json\fR
+print the result as JSON on stdout (no colour, stable keys); errors then go to stderr as JSON too
+.TP
+\fB\-\-launcher\fR \fIvalue\fR
+also accept this agent\-tag build as a genuine launcher: a file or sha256:<hex> (repeatable)
+.TP
+\fB\-\-me\fR \fIvalue\fR
+count tags of this key as mine: a fingerprint or short key id (repeatable; default: the owner keys in your store)
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag watch \-\-interval 30s
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

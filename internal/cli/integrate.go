@@ -21,7 +21,7 @@ func (a *App) integrate(args []string) int {
 			"Agents: "+strings.Join(integrate.Agents(), ", ")+"\n\n"+
 			"Prints the hook configuration that runs 'agent-tag attach' in the agent's session, and what\n"+
 			"the agent can enforce. The output follows vendor documentation and is not tested live.\n\nFlags:\n")
-		fs.PrintDefaults()
+		a.endUsage(fs)
 	}
 	ref := fs.String("tag", "", "tag id to attach (required); its key id and agent name are read from the signed tag when it is known")
 	managed := fs.Bool("managed", false, "generate machine-wide, administrator-owned configuration instead of per-user configuration")

@@ -1,0 +1,264 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"io"
+	"sort"
+	"strings"
+	"unicode/utf8"
+)
+
+// cmdDoc is the help text of one command: what 'agent-tag <command> -h',
+// 'agent-tag help <command>', the shell completions and the man pages are
+// generated from. Every command that parses flags has exactly one entry, in
+// the order of the command list; a test keeps it that way.
+type cmdDoc struct {
+	Name    string   // "keygen", "device init"
+	Args    string   // synopsis after the name, "" for just [flags]
+	Summary string   // one line, as in the command list
+	Long    string   // optional paragraphs after the summary, wrapped by the caller
+	Example string   // one runnable command line
+	Sub     []string // subcommands, for completion
+	Pos     string   // what the positional argument is, for completion: agents, shells, commands, file, tag
+}
+
+// docs lists the commands in the order of the command list.
+var docs = []cmdDoc{
+	{Name: "init", Summary: "first-run setup: owner, key, trust, first tag, agent hooks",
+		Long:    `Walks through the first run in five steps: the owner name, an owner key (created with owner-only permissions, or the one you have), trust for that key, a first tag for this account on this host, and, for the agent products it finds, the hook configuration that tags their sessions. Each step says in one line what it does. It asks questions in a terminal; with --yes it takes the flags and defaults, which is what scripts and CI want. Running it again changes nothing that is already set up.`,
+		Example: `agent-tag init --owner "Platform team" --yes`},
+	{Name: "keygen", Summary: "create an owner key pair",
+		Long:    `Creates the Ed25519 key pair that signs your tags and trusts its public key on this machine. The private key is written readable by you only. Share the public key so others can verify your tags.`,
+		Example: "agent-tag keygen"},
+	{Name: "issue", Summary: "sign a tag for an agent",
+		Long:    `Signs a tag: a statement that this agent belongs to this owner, for this purpose, until a date, optionally only on these hosts, accounts and executables. The signed tag goes to standard output and into the tag store.`,
+		Example: `agent-tag issue --owner "Platform team" --agent release-bot --kind claude-code --ttl 90d`},
+	{Name: "verify", Args: "<tag>", Summary: "check a tag: signature, expiry, host, revocation", Pos: "tag",
+		Long:    `Checks a tag: signature, expiry, host restriction, revocation and, with --exe, the executable bindings. Exits 0 when the tag is valid and 1 when it is not.`,
+		Example: "agent-tag verify agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815"},
+	{Name: "revoke", Args: "<tag id>...", Summary: "revoke a tag or a device delegation you issued", Pos: "tag",
+		Long:    `Adds tags to your signed revocation list. From then on 'verify' and 'run' refuse them on every machine that has the new list; publish it with 'agent-tag publish'.`,
+		Example: `agent-tag revoke agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815 --reason "agent retired"`},
+	{Name: "run", Args: "--tag <id|file|token> [flags] -- <command> [args...]", Summary: "verify a tag, then launch an agent command under it", Pos: "file",
+		Example: "agent-tag run --tag agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815 -- claude"},
+	{Name: "wrap", Args: "[--tag <id|file|token>] [flags] [--] <agent binary> [args...]", Summary: "the same for an agent product's process wrapper setting", Pos: "file",
+		Example: "agent-tag wrap --tag agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815 -- claude"},
+	{Name: "attach", Summary: "bind a tag to a running agent, from the agent's own hook",
+		Example: "agent-tag attach --tag agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815 --agent claude-code"},
+	{Name: "integrate", Args: "<agent> --tag <id> [flags]", Summary: "print the hook and wrapper configuration for an agent", Pos: "agents",
+		Example: "agent-tag integrate claude-code --tag agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815"},
+	{Name: "list", Summary: "show running tagged agents, known tags with --tags, revoked ids with --revoked",
+		Long:    `Shows the tagged agents that run now, each with its launcher process checked. --tags lists the tags you issued and their status, --revoked the revoked ids.`,
+		Example: "agent-tag list --tags"},
+	{Name: "scan", Summary: "verify the agents running on this machine, from its process table",
+		Example: "agent-tag scan"},
+	{Name: "watch", Summary: "scan every interval and log agents that appear, change or stop",
+		Example: "agent-tag watch --interval 30s"},
+	{Name: "trust", Args: "<public key file>", Summary: "trust another owner's public key, or an org key with --org", Pos: "file",
+		Long:    `Trusts a public key: tags it signed then verify on this machine. With --org the key may sign trust bundles instead.`,
+		Example: "agent-tag trust colleague.pub"},
+	{Name: "publish", Summary: "write your public key, tags and revocations as a registry",
+		Long:    `Writes a static, signed registry (your public key, tags, revocations and launcher hashes) into a directory that any web server, file share or git checkout can serve. No server software is needed.`,
+		Example: "agent-tag publish --to ./registry"},
+	{Name: "pull", Args: "<registry or bundle URL or file>...", Summary: "fetch and verify registries and trust bundles", Pos: "file",
+		Long:    `Fetches registries and trust bundles from URLs, directories or files, checks their signatures, sequence numbers and expiry, and caches them for 'verify' and 'run'.`,
+		Example: "agent-tag pull https://example.com/agent-tag/"},
+	{Name: "bundle", Summary: "sign an org trust bundle: owner keys to trust, registries to pull",
+		Long:    `Signs an org trust bundle: the owner keys that machines should trust and the registries they should pull. Machines that trust your org key then follow the bundle.`,
+		Example: "agent-tag bundle --name acme --owner alice.pub --registry https://example.com/alice/ --out bundle.jws"},
+	{Name: "device", Summary: "create this device's key and install delegations for it",
+		Sub:     []string{"init", "install", "show"},
+		Long:    `A device key lets a machine sign model API requests for 'run --proxy' under a delegation from the tag's owner. Without a subcommand this shows the device key and its delegations.`,
+		Example: "agent-tag device show"},
+	{Name: "device init", Summary: "create this device's key, which an owner delegates to",
+		Example: "agent-tag device init"},
+	{Name: "device show", Summary: "show this device's key and its installed delegations",
+		Example: "agent-tag device show"},
+	{Name: "device install", Args: "<delegation file>", Summary: "install a delegation an owner made for this device", Pos: "file",
+		Example: "agent-tag device install delegation.jws"},
+	{Name: "delegate", Summary: "let a device key certify launches of your tags (for run --proxy)",
+		Example: "agent-tag delegate --device laptop.pub --host laptop.example.com"},
+	{Name: "gateway", Summary: "verify signed model API requests and forward them (observe or require)",
+		Example: "agent-tag gateway --listen 127.0.0.1:8443 --mode observe"},
+	{Name: "reconcile", Summary: "verify the agent launches in EDR process telemetry; --from and --push reach EDR and SIEM APIs",
+		Example: "agent-tag reconcile --input sysmon:events.jsonl"},
+	{Name: "export", Args: "passport|verify [flags]", Summary: "render a tag as an Agent Passport claim set, or verify a passport",
+		Sub: []string{"passport", "verify"}, Example: "agent-tag export verify passport.json"},
+	{Name: "export passport", Args: "<tag> --issuer <url> --controller <origin> --model <vendor/model> [flags]", Summary: "render a tag, and optionally one launch of it, as an Agent Passport claim set", Pos: "tag",
+		Example: "agent-tag export passport agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815 --issuer https://issuer.example.com --controller https://example.com --model anthropic/claude-sonnet-5-5"},
+	{Name: "export verify", Args: "<passport> [flags]", Summary: "verify a passport or claim set offline against this machine's trust", Pos: "file",
+		Example: "agent-tag export verify passport.json"},
+	{Name: "doctor", Summary: "check this machine's setup and print a fix for each problem",
+		Example: "agent-tag doctor --strict"},
+	{Name: "completion", Args: "bash|zsh|fish|powershell", Summary: "print the shell completion script", Pos: "shells",
+		Long:    `Prints the completion script of a shell. Install it once and start a new shell: bash, zsh, fish and powershell complete commands, flags, subcommands, agent names, tag ids and key ids.`,
+		Example: "agent-tag completion bash > /etc/bash_completion.d/agent-tag"},
+	{Name: "man", Summary: "write the man pages",
+		Long:    `Writes the man pages (agent-tag.1 and one page per command), generated from the same table and flags as 'agent-tag help'. scripts/gen-man.sh keeps docs/man in step.`,
+		Example: "agent-tag man --out docs/man"},
+	{Name: "help", Args: "[command]", Summary: "show the command list, or the help of one command", Pos: "commands",
+		Example: "agent-tag help issue"},
+	{Name: "version", Summary: "print the version",
+		Example: "agent-tag version --json"},
+}
+
+// docOf returns the help entry of a command name such as "device init".
+func docOf(name string) (cmdDoc, bool) {
+	for _, d := range docs {
+		if d.Name == name {
+			return d, true
+		}
+	}
+	return cmdDoc{}, false
+}
+
+// helpWidth is the column the help text wraps at.
+const helpWidth = 100
+
+// usageOf returns the standard help of a command, the one every command
+// without a longer description of its own prints: the usage line, the summary, the
+// flags and an example.
+func (a *App) usageOf(fs *flag.FlagSet, name string) func() {
+	return func() {
+		d, _ := docOf(name)
+		w := fs.Output()
+		fmt.Fprintf(w, "Usage: agent-tag %s\n\n", usageLine(d, name))
+		if d.Summary != "" {
+			fmt.Fprintf(w, "%s.\n\n", capitalize(d.Summary))
+		}
+		if d.Long != "" {
+			fmt.Fprintf(w, "%s\n\n", strings.Join(wrap(d.Long, helpWidth), "\n"))
+		}
+		fmt.Fprintln(w, "Flags:")
+		a.endUsage(fs)
+	}
+}
+
+// usageLine is "<name> <synopsis>" for the Usage line.
+func usageLine(d cmdDoc, name string) string {
+	if d.Args != "" {
+		return name + " " + d.Args
+	}
+	return name + " [flags]"
+}
+
+// endUsage prints the flag list of fs and then the example line of its
+// command. Commands with their own description call it in place of
+// fs.PrintDefaults at the end of their usage text.
+func (a *App) endUsage(fs *flag.FlagSet) {
+	w := fs.Output()
+	printFlags(w, fs)
+	name := strings.TrimPrefix(fs.Name(), "agent-tag ")
+	if d, ok := docOf(name); ok && d.Example != "" {
+		fmt.Fprintf(w, "\nExample:\n  %s\n", d.Example)
+	}
+}
+
+// printFlags prints the flags of fs as an aligned table with double dashes
+// (the flag package accepts both spellings).
+func printFlags(w io.Writer, fs *flag.FlagSet) {
+	type row struct{ left, right string }
+	var rows []row
+	widest := 0
+	fs.VisitAll(func(f *flag.Flag) {
+		typ, usage := flag.UnquoteUsage(f)
+		left := "--" + f.Name
+		if typ != "" {
+			left += " " + typ
+		}
+		if d := flagDefault(f); d != "" {
+			usage += " (default " + d + ")"
+		}
+		rows = append(rows, row{left, usage})
+		if n := utf8.RuneCountInString(left); n > widest && n <= 28 {
+			widest = n
+		}
+	})
+	for _, r := range rows {
+		pad := widest
+		left := r.left
+		if n := utf8.RuneCountInString(left); n > widest {
+			fmt.Fprintf(w, "  %s\n", left)
+			left, pad = "", widest
+		}
+		indent := 2 + pad + 2
+		lines := wrap(r.right, helpWidth-indent)
+		for i, l := range lines {
+			if i == 0 {
+				fmt.Fprintf(w, "  %-*s  %s\n", pad, left, l)
+				continue
+			}
+			fmt.Fprintf(w, "%s%s\n", strings.Repeat(" ", indent), l)
+		}
+	}
+}
+
+// flagDefault is the default of f as help shows it, "" when it is the zero value.
+func flagDefault(f *flag.Flag) string {
+	switch f.DefValue {
+	case "", "0", "false", "0s", "[]":
+		return ""
+	}
+	return f.DefValue
+}
+
+// wrap breaks text into lines of at most width runes at spaces.
+func wrap(text string, width int) []string {
+	if width < 20 {
+		width = 20
+	}
+	var lines []string
+	line := ""
+	for _, word := range strings.Fields(text) {
+		switch {
+		case line == "":
+			line = word
+		case utf8.RuneCountInString(line)+1+utf8.RuneCountInString(word) > width:
+			lines = append(lines, line)
+			line = word
+		default:
+			line += " " + word
+		}
+	}
+	if line != "" || len(lines) == 0 {
+		lines = append(lines, line)
+	}
+	return lines
+}
+
+func capitalize(s string) string {
+	if s == "" {
+		return s
+	}
+	r, n := utf8.DecodeRuneInString(s)
+	return strings.ToUpper(string(r)) + s[n:]
+}
+
+// flagInfo is one flag as completions and man pages need it.
+type flagInfo struct {
+	Name    string
+	Usage   string
+	Type    string // "" for a bool flag
+	Default string
+}
+
+// cmdFlags returns the flags of a command, by running it with -h and a
+// recorder that catches its flag set. No command does anything before it
+// parses its flags, so this has no side effects. The ok result is false when
+// the command registers no flag set (help, version, completion).
+func (a *App) cmdFlags(name string) (flags []flagInfo, ok bool) {
+	var got *flag.FlagSet
+	probe := &App{Stdin: strings.NewReader(""), Stdout: io.Discard, Stderr: io.Discard, Version: a.Version,
+		record: func(fs *flag.FlagSet) { got = fs }}
+	probe.Run(append(strings.Fields(name), "-h"))
+	if got == nil {
+		return nil, false
+	}
+	got.VisitAll(func(f *flag.Flag) {
+		typ, usage := flag.UnquoteUsage(f)
+		flags = append(flags, flagInfo{Name: f.Name, Usage: usage, Type: typ, Default: flagDefault(f)})
+	})
+	sort.Slice(flags, func(i, j int) bool { return flags[i].Name < flags[j].Name })
+	return flags, true
+}

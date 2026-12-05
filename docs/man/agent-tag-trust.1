@@ -1,0 +1,30 @@
+.TH AGENT\-TAG\-TRUST 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-trust \- trust another owner's public key, or an org key with \-\-org
+.SH SYNOPSIS
+.B agent\-tag
+trust <public key file>
+.SH DESCRIPTION
+.PP
+Trust another owner's public key, or an org key with \-\-org.
+.PP
+Trusts a public key: tags it signed then verify on this machine. With \-\-org the key may sign trust
+bundles instead.
+.SH OPTIONS
+.TP
+\fB\-\-home\fR \fIstring\fR
+state directory (default $AGENT_TAG_HOME or the user config dir)
+.TP
+\fB\-\-json\fR
+print the result as JSON on stdout (no colour, stable keys); errors then go to stderr as JSON too
+.TP
+\fB\-\-org\fR
+trust the key to sign org trust bundles (lists of owner keys to trust), not tags
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag trust colleague.pub
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

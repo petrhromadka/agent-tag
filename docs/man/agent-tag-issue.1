@@ -1,0 +1,79 @@
+.TH AGENT\-TAG\-ISSUE 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-issue \- sign a tag for an agent
+.SH SYNOPSIS
+.B agent\-tag
+issue [flags]
+.SH DESCRIPTION
+.PP
+Sign a tag for an agent.
+.PP
+Signs a tag: a statement that this agent belongs to this owner, for this purpose, until a date,
+optionally only on these hosts, accounts and executables. The signed tag goes to standard output and
+into the tag store.
+.SH OPTIONS
+.TP
+\fB\-\-agent\fR \fIstring\fR
+agent name, e.g. release\-bot (required)
+.TP
+\fB\-\-entra\-agent\-id\fR \fIstring\fR
+link the agent's Microsoft Entra Agent ID, the object id of its agent identity (same as \-\-link entra_agent_id=...)
+.TP
+\fB\-\-exe\fR \fIvalue\fR
+allow only this executable: sha256:<hex>, signer:<publisher> or team:<Apple team id> (repeatable)
+.TP
+\fB\-\-exe\-file\fR \fIvalue\fR
+allow only this executable or script file, by its SHA\-256 (repeatable)
+.TP
+\fB\-\-home\fR \fIstring\fR
+state directory (default $AGENT_TAG_HOME or the user config dir)
+.TP
+\fB\-\-host\fR \fIvalue\fR
+allow only this host name (repeatable, "*.example.com" allowed)
+.TP
+\fB\-\-json\fR
+print the result as JSON on stdout (no colour, stable keys); errors then go to stderr as JSON too
+.TP
+\fB\-\-key\fR \fIstring\fR
+owner key id, fingerprint or key file (default: the only key in the store)
+.TP
+\fB\-\-kind\fR \fIstring\fR
+agent kind, e.g. claude\-code, codex, custom
+.TP
+\fB\-\-launch\fR \fIvalue\fR
+allow only these launch modes: run (agent\-tag run), wrap, gateway, attach or attach:<kind> (repeatable)
+.TP
+\fB\-\-link\fR \fIvalue\fR
+record an id of this agent in another system as name=value, e.g. oidc_sub=<id> (repeatable)
+.TP
+\fB\-\-out\fR \fIstring\fR
+also write the tag to this file
+.TP
+\fB\-\-owner\fR \fIstring\fR
+who owns the agent: a person, team or organisation (required)
+.TP
+\fB\-\-purpose\fR \fIstring\fR
+what the agent is for
+.TP
+\fB\-\-signer\fR \fIvalue\fR
+allow only executables with a valid code signature of this publisher, same as \-\-exe signer:<publisher> (repeatable)
+.TP
+\fB\-\-spiffe\-id\fR \fIstring\fR
+link the agent's SPIFFE ID, spiffe://<trust domain>/<path> (same as \-\-link spiffe_id=...)
+.TP
+\fB\-\-this\-user\fR
+allow only the account running this command (its uid, or its SID on Windows)
+.TP
+\fB\-\-ttl\fR \fIstring\fR
+validity, e.g. 90d, 24h (default 90d)
+.TP
+\fB\-\-user\fR \fIvalue\fR
+allow only this account: uid:<n>, sid:<S\-1\-...>, user:<name> or upn:<name@domain> (repeatable)
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag issue \-\-owner "Platform team" \-\-agent release\-bot \-\-kind claude\-code \-\-ttl 90d
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

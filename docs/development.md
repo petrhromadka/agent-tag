@@ -88,6 +88,13 @@ repository (see [Documentation](#documentation) below).
   On Windows, `e2e/sysmon_test.go` runs the scan scenarios under Sysmon with
   `rules/sysmon/agent-tag-sysmon.xml` and hunts through the exported log with Chainsaw and the
   Sigma rules (`AGENT_TAG_SYSMON=1`; CI installs Sysmon and Chainsaw).
+- Onboarding and help (v19, v20): `internal/cli/help.go` holds one table with the summary, example
+  and description of every command; help, shell completion (`completion.go`) and man pages
+  (`man.go`, committed in `docs/man/`) are generated from it and from the commands' own flag
+  sets. Tests keep the command list, the table, the examples and `docs/man` in step
+  (`scripts/gen-man.sh` regenerates the pages). CI runs `scripts/validate-init.sh` (a scripted
+  first run of `agent-tag init`) on all three operating systems, and loads the completion scripts
+  into zsh, fish and PowerShell. See [Onboarding](onboarding.md#adding-a-command).
 - CI also cross-builds static binaries for Linux, macOS and Windows on amd64 and arm64, and
   checks the release machinery of [Install](install.md): the `reproducible` job builds every
   target twice (`scripts/check-reproducible.sh`) and requires the same bytes, `install-sh` and

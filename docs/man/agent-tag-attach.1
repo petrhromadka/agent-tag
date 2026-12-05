@@ -1,0 +1,32 @@
+.TH AGENT\-TAG\-ATTACH 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-attach \- bind a tag to a running agent, from the agent's own hook
+.SH SYNOPSIS
+.B agent\-tag
+attach [\-\-tag <id|file>] [\-\-agent <kind>] [\-\-fail\-closed]
+.SH DESCRIPTION
+.PP
+Run from an agent's session\-start hook ('agent\-tag integrate <agent>' prints the configuration).
+Reads the hook input on stdin, finds the agent among the processes above the hook, verifies the
+tag against it and records the attachment in a marker file and the launch log.
+.SH OPTIONS
+.TP
+\fB\-\-agent\fR \fIstring\fR
+the agent the hook belongs to, as a catalog kind (claude\-code, codex, gemini\-cli, copilot\-cli, opencode, ...) or another name such as cursor (default: the nearest catalog agent)
+.TP
+\fB\-\-fail\-closed\fR
+on failure exit with status 2, which agents that can block the hooked event treat as a block (default: the machine policy's attach_fail_closed)
+.TP
+\fB\-\-home\fR \fIstring\fR
+state directory (default $AGENT_TAG_HOME or the user config dir)
+.TP
+\fB\-\-tag\fR \fIstring\fR
+tag to attach: a tag id (default: the machine policy's default_tags for the agent kind and this account)
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag attach \-\-tag agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815 \-\-agent claude\-code
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

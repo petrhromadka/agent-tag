@@ -1,0 +1,27 @@
+.TH AGENT\-TAG\-MAN 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-man \- write the man pages
+.SH SYNOPSIS
+.B agent\-tag
+man [flags]
+.SH DESCRIPTION
+.PP
+Write the man pages.
+.PP
+Writes the man pages (agent\-tag.1 and one page per command), generated from the same table and flags
+as 'agent\-tag help'. scripts/gen\-man.sh keeps docs/man in step.
+.SH OPTIONS
+.TP
+\fB\-\-home\fR \fIstring\fR
+state directory (default $AGENT_TAG_HOME or the user config dir)
+.TP
+\fB\-\-out\fR \fIstring\fR
+write one page per command into this directory (default: print the agent\-tag(1) page)
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag man \-\-out docs/man
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

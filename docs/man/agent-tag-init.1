@@ -1,0 +1,70 @@
+.TH AGENT\-TAG\-INIT 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-init \- first\-run setup: owner, key, trust, first tag, agent hooks
+.SH SYNOPSIS
+.B agent\-tag
+init [flags]
+.SH DESCRIPTION
+.PP
+First\-run setup: owner, key, trust, first tag, agent hooks.
+.PP
+Walks through the first run in five steps: the owner name, an owner key (created with owner\-only
+permissions, or the one you have), trust for that key, a first tag for this account on this host,
+and, for the agent products it finds, the hook configuration that tags their sessions. Each step
+says in one line what it does. It asks questions in a terminal; with \-\-yes it takes the flags and
+defaults, which is what scripts and CI want. Running it again changes nothing that is already set
+up.
+.SH OPTIONS
+.TP
+\fB\-\-agent\fR \fIstring\fR
+name of your first agent (default: the agent product found on this machine, else my\-agent)
+.TP
+\fB\-\-any\-host\fR
+do not bind the first tag to this host
+.TP
+\fB\-\-any\-user\fR
+do not bind the first tag to this account
+.TP
+\fB\-\-attach\fR \fIstring\fR
+write attach hooks for these agent products: auto (the ones found), none or a comma separated list (default: none, or ask)
+.TP
+\fB\-\-home\fR \fIstring\fR
+state directory (default $AGENT_TAG_HOME or the user config dir)
+.TP
+\fB\-\-interactive\fR
+ask the questions on standard input even when it is not a terminal
+.TP
+\fB\-\-json\fR
+print the result as JSON on stdout (no colour, stable keys); errors then go to stderr as JSON too
+.TP
+\fB\-\-key\fR \fIstring\fR
+owner key id to use (default: the only key in the store, or a new one)
+.TP
+\fB\-\-kind\fR \fIstring\fR
+kind of that agent, e.g. claude\-code (default: the agent product found)
+.TP
+\fB\-\-org\-trust\fR \fIvalue\fR
+also trust this org key to sign trust bundles (repeatable)
+.TP
+\fB\-\-owner\fR \fIstring\fR
+who owns your agents: a person, team or company (default: your account name)
+.TP
+\fB\-\-purpose\fR \fIstring\fR
+what the agent is for
+.TP
+\fB\-\-trust\fR \fIvalue\fR
+also trust this owner's public key file (repeatable)
+.TP
+\fB\-\-ttl\fR \fIstring\fR
+validity of the first tag, e.g. 90d, 24h (default 90d)
+.TP
+\fB\-\-yes\fR
+do not ask: take the flags and the defaults
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag init \-\-owner "Platform team" \-\-yes
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

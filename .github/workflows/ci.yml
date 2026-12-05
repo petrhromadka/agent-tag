@@ -44,10 +44,26 @@ jobs:
           echo "950cc119f68c4d292f3e9407171205633e7174e13fc14ab593f48c75d907bd4f  $RUNNER_TEMP/osquery.pkg" | shasum -a 256 -c -
           sudo installer -pkg "$RUNNER_TEMP/osquery.pkg" -target /
           osqueryi --version
+      # The completion scripts of zsh, fish and PowerShell are loaded into those shells and asked to
+      # complete (e2e TestCompletionScriptsParse); groff renders the man pages (TestManPagesRender).
+      - name: install shells and groff for the completion and man page tests (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y zsh fish groff
+      - name: install fish for the completion tests (macOS)
+        if: runner.os == 'macOS'
+        run: brew install fish
       - name: test
         env:
           AGENT_TAG_REQUIRE_OSQUERY: ${{ runner.os != 'Windows' && '1' || '' }}
+          AGENT_TAG_REQUIRE_SHELLS: ${{ runner.os == 'Windows' && 'pwsh' || 'zsh,fish,pwsh' }}
         run: go test -count=1 ./...
+      # The first run of a new user: init, init again (nothing changes), verify, launch under the tag.
+      - name: scripted init (first run, twice, then verify and run)
+        shell: bash
+        run: scripts/validate-init.sh
+      - name: man pages are up to date
+        if: runner.os == 'Linux'
+        run: scripts/gen-man.sh --check
       - name: validate generated integration configs
         if: runner.os == 'Linux'
         run: scripts/validate-integrations.sh

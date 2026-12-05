@@ -1,0 +1,27 @@
+.TH AGENT\-TAG\-KEYGEN 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-keygen \- create an owner key pair
+.SH SYNOPSIS
+.B agent\-tag
+keygen [flags]
+.SH DESCRIPTION
+.PP
+Create an owner key pair.
+.PP
+Creates the Ed25519 key pair that signs your tags and trusts its public key on this machine. The
+private key is written readable by you only. Share the public key so others can verify your tags.
+.SH OPTIONS
+.TP
+\fB\-\-home\fR \fIstring\fR
+state directory (default $AGENT_TAG_HOME or the user config dir)
+.TP
+\fB\-\-json\fR
+print the result as JSON on stdout (no colour, stable keys); errors then go to stderr as JSON too
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag keygen
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

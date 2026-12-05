@@ -1,0 +1,30 @@
+.TH AGENT\-TAG\-EXPORT 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-export \- render a tag as an Agent Passport claim set, or verify a passport
+.SH SYNOPSIS
+.B agent\-tag
+export passport|verify [flags]
+.SH DESCRIPTION
+.PP
+.nf
+agent\-tag export passport <tag> \-\-issuer <url> \-\-controller <origin> \-\-model <vendor/model> [flags]
+  agent\-tag export verify <passport> [flags]
+.fi
+.PP
+passport renders a tag, and optionally one launch of it, as the claim set of an
+Agent Passport (draft\-le\-agent\-passport\-03), unsigned or signed with the owner key.
+verify checks a passport or claim set offline against this machine's trust.
+Run 'agent\-tag help export passport' or 'agent\-tag help export verify' for the flags.
+.PP
+.nf
+Example:
+  agent\-tag export verify passport.json
+.fi
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag export verify passport.json
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

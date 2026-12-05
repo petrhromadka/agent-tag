@@ -1,0 +1,30 @@
+.TH AGENT\-TAG\-EXPORT\-VERIFY 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-export\-verify \- verify a passport or claim set offline against this machine's trust
+.SH SYNOPSIS
+.B agent\-tag
+export verify <passport> [flags]
+.SH DESCRIPTION
+.PP
+Verify a passport or claim set offline against this machine's trust.
+.SH OPTIONS
+.TP
+\fB\-\-controller\-doc\fR \fIstring\fR
+the controller's /.well\-known/agent\-controller document, saved as a file, to check iss against
+.TP
+\fB\-\-home\fR \fIstring\fR
+state directory (default $AGENT_TAG_HOME or the user config dir)
+.TP
+\fB\-\-json\fR
+print the result as JSON on stdout (no colour, stable keys); errors then go to stderr as JSON too
+.TP
+\fB\-\-pub\fR \fIvalue\fR
+trust only this public key file instead of the store's trusted keys (repeatable)
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag export verify passport.json
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

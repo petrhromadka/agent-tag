@@ -50,7 +50,7 @@ func (a *App) attach(args []string) int {
 			"Run from an agent's session-start hook ('agent-tag integrate <agent>' prints the configuration).\n"+
 			"Reads the hook input on stdin, finds the agent among the processes above the hook, verifies the\n"+
 			"tag against it and records the attachment in a marker file and the launch log.\n\nFlags:\n")
-		fs.PrintDefaults()
+		a.endUsage(fs)
 	}
 	ref := fs.String("tag", "", "tag to attach: a tag id (default: the machine policy's default_tags for the agent kind and this account)")
 	kind := fs.String("agent", "", "the agent the hook belongs to, as a catalog kind (claude-code, codex, gemini-cli, copilot-cli, opencode, ...) or another name such as cursor (default: the nearest catalog agent)")

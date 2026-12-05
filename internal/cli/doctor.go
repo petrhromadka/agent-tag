@@ -96,7 +96,7 @@ func (a *App) doctor(args []string) int {
 			"whether the attach hooks are installed for the agents found here, whether the launch log can be\n"+
 			"written, and whether the clock is sane. Every warning and failure comes with a fix.\n"+
 			"Exit status 1 when a check fails (with --strict, also when one warns).\n\nFlags:\n")
-		fs.PrintDefaults()
+		a.endUsage(fs)
 	}
 	asJSON := a.jsonFlag(fs)
 	strict := fs.Bool("strict", false, "exit with status 1 on warnings too")

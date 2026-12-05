@@ -31,7 +31,7 @@ func (a *App) gateway(args []string) int {
 			"request is forwarded and the verdict is logged; in require mode untagged and invalid requests\n"+
 			"are refused. With --authz it only answers allow or deny, for an Envoy ext_authz http_service\n"+
 			"or a LiteLLM custom auth hook. One JSON line per request goes to --log.\n\nFlags:\n")
-		fs.PrintDefaults()
+		a.endUsage(fs)
 	}
 	listen := fs.String("listen", "127.0.0.1:8443", "address to listen on")
 	mode := fs.String("mode", gateway.ModeObserve, "observe: forward everything and log the verdict; require: refuse untagged and invalid requests")
