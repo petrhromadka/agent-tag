@@ -1,0 +1,20 @@
+ agent-tag top  on build-1                    1 Agents   2 Log
+ ● 2 mine   ◐ 1 other   ✗ 2 invalid   ○ 2 untagged     sort ve…
+  VERDICT▾    AGENT      OWNER      PURPOSE        PID   UPTIME
+▶ ✗ invalid   release-…  Platform…  launcher…     5002   14m00s
+  ✗ invalid   evil       Platform…  binding-…     6002    3h00m
+  ○ untagged  Claude C…  –          –             7001    1d02h
+  ○ untagged  Aider      –          –             7420      48s
+  ◐ other     audit-bot  Acme Sec…  dependen…     6001    5m07s
+  ● mine      release-…  Platform…  release …     4243    2h14m
+  ● mine      review-b…  Platform…  pull req…     5120   31m00s
+─ detail ───────────────────────────────────────────────── 1/7 ─
+  verdict   ✗ invalid  it claims a tag, and the claim does not
+            hold (claim-invalid)
+  why       launcher-not-genuine: the launcher /tmp/x/agent-tag
+            (sha256
+            ffff0000ffff0000ffff0000ffff0000ffff0000ffff0000fff
+            f0000ffff0000) is not a known agent-tag build
+            … 10 more lines: Enter shows all
+                        n: 1 note · scanned 12:00:00 · every 3s
+ ↑↓ select  Enter detail  s sort  f filter      ? help  q quit

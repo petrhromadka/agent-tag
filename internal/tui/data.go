@@ -1,0 +1,264 @@
+package tui
+
+import (
+	"strconv"
+	"strings"
+	"time"
+)
+
+// Class is the verdict class of an agent, as 'top' groups them: the four
+// things a person asks about a process.
+type Class uint8
+
+// Classes, in the order the theme's styles use.
+const (
+	ClassMine     Class = iota // a valid claim to a tag of your own key
+	ClassOther                 // a valid claim to a tag of another trusted owner
+	ClassInvalid               // a claim that does not hold
+	ClassUntagged              // a known agent that runs without a launcher
+	numClasses
+)
+
+// Label is the short word of the class.
+func (c Class) Label() string {
+	switch c {
+	case ClassMine:
+		return "mine"
+	case ClassOther:
+		return "other"
+	case ClassInvalid:
+		return "invalid"
+	}
+	return "untagged"
+}
+
+// Meaning explains the class in a sentence, for the detail pane and help.
+func (c Class) Meaning() string {
+	switch c {
+	case ClassMine:
+		return "a tag of your key holds"
+	case ClassOther:
+		return "a tag of another trusted owner holds"
+	case ClassInvalid:
+		return "it claims a tag, and the claim does not hold"
+	}
+	return "a known agent with no agent-tag launcher"
+}
+
+// severity orders classes for the default sort: what needs a look first.
+func (c Class) severity() int {
+	switch c {
+	case ClassInvalid:
+		return 0
+	case ClassUntagged:
+		return 1
+	case ClassOther:
+		return 2
+	}
+	return 3
+}
+
+// Symbol is the badge symbol of the class; ASCII stands in for terminals
+// that cannot draw it.
+func (c Class) Symbol(ascii bool) string {
+	if ascii {
+		return [numClasses]string{"+", "~", "!", "?"}[c]
+	}
+	return [numClasses]string{"●", "◐", "✗", "○"}[c]
+}
+
+// Agent is one agent process and its verdict.
+type Agent struct {
+	Device string
+	PID    int
+	Start  time.Time
+	Class  Class
+	// Verdict is the reconciler's verdict word (verified, other-owner,
+	// claim-invalid, untagged); Reason says why a claim fails.
+	Verdict string
+	Reason  string
+	Detail  string
+
+	Name         string // the process name
+	CatalogAgent string // the agent product the catalog recognizes
+	Agent        string // the agent named in the tag
+	Owner        string
+	Purpose      string
+	TagID        string
+	KID          string
+	Launch       string // run, wrap or attach:<kind>
+	TagSource    string
+	ClaimsMyKey  bool
+
+	Account  string
+	Image    string
+	SHA256   string
+	Signer   string
+	Launcher string // "pid 4242 agent-tag"
+	Notes    []string
+	Tree     []TreeNode // the processes the agent started
+}
+
+// TreeNode is a process below an agent.
+type TreeNode struct {
+	Depth int
+	Name  string
+	PID   int
+}
+
+// Label is what the AGENT column shows: the agent the tag names, else the
+// catalog's product name, else the process name.
+func (a *Agent) Label() string {
+	for _, s := range []string{a.Agent, a.CatalogAgent, a.Name} {
+		if s != "" {
+			return s
+		}
+	}
+	return "?"
+}
+
+// key identifies an agent process across refreshes.
+type agentKey struct {
+	device string
+	pid    int
+	start  int64
+}
+
+func (a *Agent) key() agentKey { return agentKey{a.Device, a.PID, a.Start.Unix()} }
+
+// Event is one record of the launch log.
+type Event struct {
+	Time   time.Time
+	Kind   string // start, stop, refused, attach, agent-start, agent-change, agent-stop
+	Host   string
+	PID    int
+	Name   string // the agent's file name, or the catalog agent
+	TagID  string
+	Owner  string
+	Launch string
+	// Verdict is set on the records of watch (agent-*).
+	Verdict string
+	Class   Class
+	Reason  string
+	Detail  string
+	Mine    bool
+	User    string
+	Exe     string
+	// LaunchID joins the record with the gateway log.
+	LaunchID string
+	// Exit is the exit status of a stop record.
+	Exit    int
+	HasExit bool
+
+	seq int // the order the model read the record in
+}
+
+// Group says which filter group of the Log tab the event belongs to.
+func (e *Event) group() string {
+	switch e.Kind {
+	case "agent-start", "agent-change", "agent-stop":
+		return "watch"
+	case "refused":
+		return "refused"
+	}
+	return "launch"
+}
+
+// Gateway is what the gateway logs say about the launches: the 'reconcile
+// --gateway-log' correlation.
+type Gateway struct {
+	Files    []string
+	Launches []GWLaunch
+	Findings []GWFinding
+	// Untagged counts the requests that named no launch.
+	Untagged int
+	Err      string
+}
+
+// GWLaunch is the gateway traffic of one launch.
+type GWLaunch struct {
+	LaunchID  string
+	Device    string
+	Agent     string
+	Owner     string
+	TagID     string
+	Verdict   string
+	Class     Class
+	HasClass  bool
+	Reason    string
+	Hosts     []string
+	Requests  int
+	Forwarded int
+	Rejected  int
+	Errors    int
+	Last      time.Time
+	First     time.Time
+	Findings  []string
+	Bytes     [2]int64 // request and response bytes
+}
+
+// GWFinding is a gateway observation that does not add up.
+type GWFinding struct {
+	Finding  string
+	LaunchID string
+	Device   string
+	Detail   string
+	Requests int
+}
+
+// Data is what one refresh found.
+type Data struct {
+	Time   time.Time
+	Device string
+	Agents []Agent
+	// NewEvents are the launch log records read since the last refresh (all
+	// of them at the first).
+	NewEvents []Event
+	// Gateway is set when gateway logs were given.
+	Gateway *Gateway
+	// Notes are things worth knowing about this refresh: unreadable
+	// processes, log lines that were skipped.
+	Notes []string
+	// LogPath is the launch log being read.
+	LogPath string
+}
+
+// counts returns how many agents each class has.
+func counts(agents []Agent) [numClasses]int {
+	var n [numClasses]int
+	for i := range agents {
+		n[agents[i].Class]++
+	}
+	return n
+}
+
+// matches reports whether every word of q is in the agent's text, ignoring
+// case.
+func (a *Agent) matches(q string) bool {
+	if q == "" {
+		return true
+	}
+	hay := strings.ToLower(strings.Join([]string{
+		a.Label(), a.Name, a.CatalogAgent, a.Owner, a.Purpose, a.TagID, a.Reason, a.Class.Label(), a.Verdict, a.Account, a.Image, strconv.Itoa(a.PID),
+	}, "\x00"))
+	return containsAll(hay, q)
+}
+
+func (e *Event) matches(q string) bool {
+	if q == "" {
+		return true
+	}
+	hay := strings.ToLower(strings.Join([]string{
+		e.Kind, e.Name, e.TagID, e.Owner, e.Verdict, e.Reason, e.Detail, e.Launch, e.User, e.Exe, e.LaunchID, strconv.Itoa(e.PID),
+	}, "\x00"))
+	return containsAll(hay, q)
+}
+
+func containsAll(hay, q string) bool {
+	for _, w := range strings.Fields(strings.ToLower(q)) {
+		if !strings.Contains(hay, w) {
+			return false
+		}
+	}
+	return true
+}

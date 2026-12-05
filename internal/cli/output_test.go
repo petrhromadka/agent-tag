@@ -371,7 +371,7 @@ func TestEveryErrorNamesTheFix(t *testing.T) {
 		nil, {"nope"}, {"keygen", "x"}, {"issue"}, {"issue", "--owner", "o", "--agent", "a"}, {"issue", "--owner", "o", "--agent", "a", "--ttl", "x"},
 		{"verify"}, {"verify", "--bad"}, {"verify", "nofile"}, {"revoke"}, {"revoke", "agt2_00000000000000000000000000000000_0000000000000000"},
 		{"trust"}, {"trust", "nofile.pub"}, {"list", "x"}, {"list", "--tags", "--revoked"}, {"list", "--cdb"}, {"list", "--revoked", "--format", "zzz"},
-		{"scan", "x"}, {"watch", "--interval", "1ms"}, {"publish"}, {"bundle", "x"}, {"pull"}, {"device", "x"}, {"device", "install"},
+		{"scan", "x"}, {"watch", "--interval", "1ms"}, {"top", "--interval", "1ms"}, {"top", "--theme", "neon"}, {"publish"}, {"bundle", "x"}, {"pull"}, {"device", "x"}, {"device", "install"},
 		{"delegate"}, {"integrate"}, {"integrate", "nope", "--tag", "agt2_00000000000000000000000000000000_0000000000000000"},
 		{"reconcile"}, {"reconcile", "--input", "bad"}, {"gateway", "x"}, {"gateway", "--mode", "x"}, {"run"}, {"attach", "x"}, {"doctor", "x"},
 	}

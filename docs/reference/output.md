@@ -36,7 +36,7 @@ names, no colour and nothing else on stdout.
 | `revoke` | the revoked id, the list's key and `seq`, how many are revoked |
 | `trust` | the key id and fingerprint, whether a machine policy is in force |
 | `list`, `list --tags`, `list --revoked` | an array of agents, tags or revoked ids |
-| `scan`, `reconcile` | the full report ([schema](../schema/reconcile.schema.json)); `reconcile --json` is `--format json` |
+| `scan`, `top`, `reconcile` | the full report ([schema](../schema/reconcile.schema.json)); `reconcile --json` is `--format json` |
 | `watch` | one JSON object (a launch log record) per line, as they happen |
 | `publish`, `bundle`, `pull` | what was written or fetched: keys, seq numbers, counts, expiry times |
 | `device`, `device init`, `device install`, `delegate` | the device key, its delegations; the installed or signed delegation |

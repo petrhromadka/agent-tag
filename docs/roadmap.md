@@ -41,6 +41,8 @@ Linux, macOS and Windows.
 | v12 | Docs reorganisation and a link check in CI (done) | Reference material buried in one file; broken and stale links nobody noticed |
 | v13 | CLI output: tables, colour on a terminal, `--json` everywhere, errors with fixes, exit codes (done) | Output that only the author could read; scripts that parse text; errors that name no next step |
 | v14 | `agent-tag doctor` (done) | A setup that fails silently: loose key permissions, stale revocations, missing hooks, a wrong clock |
+| v15 | Terminal UI: `agent-tag top` (done) | Verdicts only as one-shot text; no live view of the agents on a machine |
+| v16 | `top` log and gateway tab, color themes (done) | Launch log and gateway verdicts out of sight of the live view; no colors that follow NO_COLOR |
 | v19 | Onboarding wizard: `agent-tag init` (done) | A first run of five commands the reader has to find, order and copy; no safe default for key permissions, trust and a first tag |
 | v20 | Shell completion, consistent help, man pages (done) | `-h` text that differs per command and has no example; no completion; no man pages |
 | v21 | Reproducible release builds (done) | Binaries nobody else can rebuild or compare; a compiler that differs per machine |
@@ -463,6 +465,53 @@ Linux, macOS and Windows.
 - The hook check recognises a hook by the text `agent-tag` and `attach` in the settings file the
   integration generator names for that agent; it does not parse the vendor's format and has not
   seen a live installation of any of them.
+
+### v15: Terminal UI
+
+- `agent-tag top`: a live full-screen view of the agents on this machine, from the same scan and
+  reconciler as `scan` and `watch`, so the verdicts are the same. One row per agent with its verdict (mine, other trusted owner, claim that does not hold,
+  untagged), agent, owner, purpose, tag id, process id and uptime, worst verdicts first, refreshed
+  every 3 seconds by default (1s to 1m, `+` and `-`), in the background so a slow scan never
+  freezes the keys.
+- Sort (`s`, `S`), filter by verdict (`f`), search as you type (`/`), a detail pane for the selected
+  agent (verdict and why, the whole tag id, owner, launch mode and launcher, account, image and
+  hash, reconciler notes, the process tree), full-screen detail (Enter), pause and refresh now
+  (`p`, `r`), notes of the scan (`n`), a help overlay and a help bar of the keys that work now.
+- It adapts to the terminal: the columns drop out in order on a narrow one, the detail pane shrinks
+  or goes away on a short one, a terminal under 40 by 6 gets a message, the window size is followed
+  within 250 ms. Redraws write only the changed rows. Text from processes and logs is cleaned of
+  control characters and bidirectional overrides before it is drawn; command lines are never
+  drawn.
+- Without a terminal on stdin and stdout, or with `--once`, it prints one plain table (the same
+  columns, no escape sequences, the reasons of invalid claims below it) and exits 0.
+- The terminal layer is `golang.org/x/term` (the Go project; the one new dependency of this
+  step) and `golang.org/x/sys`, which was already one: raw mode, the alternate screen, key parsing
+  (CSI and SS3 arrows, paging keys, split UTF-8), and on Windows virtual terminal processing and
+  the UTF-8 code page. The terminal is restored on quit, `SIGTERM`, `SIGHUP`, a closed terminal
+  and a panic of the view.
+- Tests: the model and the view run against a fake terminal (`internal/tui/tuitest`) with golden
+  screens at several sizes (`internal/tui/testdata`, also the screenshots of
+  [docs/top.md](top.md)), the run loop with scripted scans, failures and panics, and an e2e test of
+  the real binary on a Linux pseudo-terminal.
+- Not validated: no job drives a real terminal on macOS or Windows (the unit tests and the build
+  run there); the Windows console setup has not been seen on a console.
+
+### v16: top: log and gateway tab, themes
+
+- A second tab in `top` for the launch log: the recent records newest first (`start`, `stop`,
+  `refused` with the reason, `attach`, and the `agent-*` records of `watch` with their verdicts),
+  read incrementally as the file grows, filtered by kind (`f`), searched (`/`), shown in full
+  (Enter). `--launch-log` names another file.
+- With `--gateway-log` (repeatable) `g` on that tab shows the gateway view: the correlation of
+  `reconcile --gateway-log` (per launch the requests, forwarded, rejected, last request and the
+  verdict of the launch, and the findings `unknown-launch`, `host-mismatch` and
+  `no-gateway-traffic` first), reread when the file changes and every 30 seconds.
+- Color themes: `ansi` (the terminal's palette, the default), `dark`, `light`, `contrast` and
+  `mono`; `--theme`, `$AGENT_TAG_THEME` and `t` in the interface. `NO_COLOR` (non-empty) and
+  `TERM=dumb` select `mono`, which keeps bold and reverse video and nothing else; naming a theme
+  is an explicit request and wins over `NO_COLOR`, as no-color.org allows. Every verdict has a
+  symbol and a word, so no meaning depends on color. `--charset` and the locale choose Unicode or
+  ASCII symbols and lines.
 
 ### v19: Onboarding wizard
 

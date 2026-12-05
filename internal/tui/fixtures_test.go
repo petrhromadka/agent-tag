@@ -1,0 +1,113 @@
+package tui
+
+import (
+	"flag"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+)
+
+var update = flag.Bool("update", false, "rewrite the golden screens in testdata")
+
+// testNow is the clock of the golden screens.
+var testNow = time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC)
+
+// demoData is a machine with every kind of agent: two of the owner's own,
+// one of another trusted owner, two claims that do not hold, and untagged
+// ones, with launch log records and gateway traffic.
+func demoData() Data {
+	ago := func(d time.Duration) time.Time { return testNow.Add(-d) }
+	const mineKID = "56475aa75463474c0285df5dbf2bcab7"
+	d := Data{
+		Time: testNow, Device: "build-1", LogPath: "/home/alice/.local/state/agent-tag/launches.jsonl",
+		Agents: []Agent{
+			{Device: "build-1", PID: 4243, Start: ago(2*time.Hour + 14*time.Minute), Class: ClassMine, Verdict: "verified",
+				Name: "claude", Agent: "release-bot", Owner: "Platform team", Purpose: "release automation",
+				TagID: "agt2_" + mineKID + "_9f2c41d07be3a815", KID: mineKID, Launch: "run", Launcher: "pid 4242 agent-tag",
+				Account: "builder (1001)", Image: "/usr/local/bin/claude", SHA256: "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+				Tree: []TreeNode{{0, "node", 4250}, {1, "npx", 4255}, {0, "git", 4301}}},
+			{Device: "build-1", PID: 5120, Start: ago(31 * time.Minute), Class: ClassMine, Verdict: "verified",
+				Name: "codex", Agent: "review-bot", Owner: "Platform team", Purpose: "pull request review",
+				TagID: "agt2_" + mineKID + "_b2452b4091dd0dce", KID: mineKID, Launch: "wrap", Launcher: "pid 5119 agent-tag",
+				Account: "builder (1001)", Image: "/usr/local/bin/codex"},
+			{Device: "build-1", PID: 6001, Start: ago(5*time.Minute + 7*time.Second), Class: ClassOther, Verdict: "other-owner",
+				Name: "gemini", Agent: "audit-bot", Owner: "Acme Security", Purpose: "dependency audit",
+				TagID: "agt2_660e45fdcfe7ec4e450330e0bd437be6_ff6554eed4f5ce71", KID: "660e45fdcfe7ec4e450330e0bd437be6", Launch: "run",
+				Launcher: "pid 6000 agent-tag", Account: "builder (1001)", Image: "/usr/local/bin/gemini"},
+			{Device: "build-1", PID: 5002, Start: ago(14 * time.Minute), Class: ClassInvalid, Verdict: "claim-invalid", Reason: "launcher-not-genuine",
+				Detail: "the launcher /tmp/x/agent-tag (sha256 ffff0000ffff0000ffff0000ffff0000ffff0000ffff0000ffff0000ffff0000) is not a known agent-tag build",
+				Name:   "claude", Agent: "release-bot", Owner: "Platform team", Purpose: "release automation", ClaimsMyKey: true,
+				TagID: "agt2_" + mineKID + "_9f2c41d07be3a815", KID: mineKID, Launch: "run", Launcher: "pid 5001 agent-tag",
+				Account: "builder (1001)", Image: "/usr/local/bin/claude"},
+			{Device: "build-1", PID: 6002, Start: ago(3 * time.Hour), Class: ClassInvalid, Verdict: "claim-invalid", Reason: "binding-mismatch:exe",
+				Detail: "the launched process runs /tmp/x/evil (sha256:e1e1...; signature not recorded); the tag allows sha256:c1c1...",
+				Name:   "evil", Owner: "Platform team", TagID: "agt2_" + mineKID + "_9f2c41d07be3a815", KID: mineKID, Launch: "run", ClaimsMyKey: true,
+				Account: "builder (1001)", Image: "/tmp/x/evil", Notes: []string{"the tag expired after the launch"}},
+			{Device: "build-1", PID: 7001, Start: ago(26*time.Hour + 3*time.Minute), Class: ClassUntagged, Verdict: "untagged",
+				Detail: "Claude Code (by process name) with no agent-tag launcher among its recorded ancestors",
+				Name:   "claude", CatalogAgent: "Claude Code", Account: "builder (1001)", Image: "/home/builder/.local/bin/claude"},
+			{Device: "build-1", PID: 7420, Start: ago(48 * time.Second), Class: ClassUntagged, Verdict: "untagged",
+				Detail: "Aider (by process name) with no agent-tag launcher among its recorded ancestors",
+				Name:   "aider", CatalogAgent: "Aider", Account: "builder (1001)", Image: "/usr/bin/aider"},
+		},
+		Notes: []string{"scan: 3 processes could not be read (protected processes) and are not in the scan"},
+		NewEvents: []Event{
+			{Time: ago(2*time.Hour + 14*time.Minute), Kind: "start", Host: "build-1", PID: 4243, Name: "claude", TagID: "agt2_" + mineKID + "_9f2c41d07be3a815", Owner: "Platform team", Launch: "run", User: "builder", Exe: "/usr/local/bin/claude", LaunchID: "0f3a9c5e17d24b68"},
+			{Time: ago(14 * time.Minute), Kind: "agent-start", Host: "build-1", PID: 5002, Name: "Claude Code", Verdict: "claim-invalid", Class: ClassInvalid, Reason: "launcher-not-genuine", TagID: "agt2_" + mineKID + "_9f2c41d07be3a815", Owner: "Platform team"},
+			{Time: ago(9 * time.Minute), Kind: "refused", Host: "build-1", Name: "release-bot", Owner: "Platform team", Reason: "tag revoked", Detail: "agt2_" + mineKID + "_0000000000000000 was revoked on 2026-12-01", Launch: "run"},
+			{Time: ago(5*time.Minute + 7*time.Second), Kind: "start", Host: "build-1", PID: 6001, Name: "gemini", TagID: "agt2_660e45fdcfe7ec4e450330e0bd437be6_ff6554eed4f5ce71", Owner: "Acme Security", Launch: "run", User: "builder"},
+			{Time: ago(2 * time.Minute), Kind: "stop", Host: "build-1", PID: 5990, Name: "", Exit: 0, HasExit: true},
+			{Time: ago(48 * time.Second), Kind: "agent-start", Host: "build-1", PID: 7420, Name: "Aider", Verdict: "untagged", Class: ClassUntagged, Detail: "no launcher"},
+		},
+		Gateway: &Gateway{
+			Files: []string{"gateway.jsonl"}, Untagged: 12,
+			Launches: []GWLaunch{
+				{LaunchID: "0f3a9c5e17d24b68", Device: "build-1", Agent: "release-bot", Owner: "Platform team", TagID: "agt2_" + mineKID + "_9f2c41d07be3a815", Verdict: "verified", Class: ClassMine, HasClass: true,
+					Hosts: []string{"build-1"}, Requests: 148, Forwarded: 146, Rejected: 2, First: ago(2 * time.Hour), Last: ago(40 * time.Second), Bytes: [2]int64{482113, 9120331}},
+				{LaunchID: "a771b0c2d9e84f13", Device: "build-1", Agent: "audit-bot", Owner: "Acme Security", Verdict: "other-owner", Class: ClassOther, HasClass: true,
+					Hosts: []string{"build-1"}, Requests: 9, Forwarded: 9, First: ago(5 * time.Minute), Last: ago(3 * time.Minute), Findings: []string{"host-mismatch"}},
+			},
+			Findings: []GWFinding{{Finding: "unknown-launch", LaunchID: "deadbeefcafe0001", Detail: "the gateway saw 4 requests of a launch no launch log or telemetry record knows", Requests: 4}},
+		},
+	}
+	return d
+}
+
+// loaded returns a model of w by h cells with the demo data applied.
+func loaded(t testing.TB, w, h int, opt Options) *Model {
+	t.Helper()
+	if opt.Theme == nil {
+		opt.Theme = ThemeByName("mono")
+	}
+	opt.Gateway = true
+	m := NewModel(opt, w, h)
+	m.Apply(demoData(), nil, testNow)
+	return m
+}
+
+// screen renders the model at testNow as plain text.
+func screen(m *Model) string { return m.View(testNow).String() }
+
+// golden compares text with testdata/<name>.golden, or rewrites it with
+// -update. The golden files are also the screenshots in docs/top.md.
+func golden(t *testing.T, name, got string) {
+	t.Helper()
+	path := filepath.Join("testdata", name+".golden")
+	if *update {
+		if err := os.MkdirAll("testdata", 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(got), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	want, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("%v (run go test ./internal/tui -update)", err)
+	}
+	if string(want) != got {
+		t.Errorf("%s differs from the golden screen (go test ./internal/tui -update rewrites it)\n--- got ---\n%s--- want ---\n%s", name, got, want)
+	}
+}

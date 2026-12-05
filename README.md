@@ -14,8 +14,8 @@ An agent tag is a small Ed25519-signed statement: *this agent belongs to this ow
 purpose, until this date*, and optionally *only on these hosts, as these accounts, from this
 executable*. The `agent-tag` CLI issues tags, launches any agent command under one in a way endpoint
 tools record, and later checks what the EDR recorded against the tags. It is a single static Go
-binary for Linux, macOS and Windows that depends only on the standard library and
-`golang.org/x/sys`.
+binary for Linux, macOS and Windows that depends only on the standard library,
+`golang.org/x/sys` and `golang.org/x/term`.
 
 ## The problem
 
@@ -149,6 +149,7 @@ the EDR sees.
 | Completion and man pages (v20) | Shell completion for bash, zsh, fish and PowerShell, help with an example for every command, and man pages. | [Onboarding](docs/onboarding.md#shell-completion) |
 | Agent catalog (v23) | 20 coding agents with process names, install paths and model hosts, each sourced from the project's own docs; `agent-tag catalog` lists and searches them and says per agent whether its hook can be enforced or bypassed. Detection rules are generated from it. | [Agent catalog](docs/catalog.md) |
 | Docs overhaul (v11, v12) | This landing page, the docs index and reorganised pages, and a CI link check. | [Docs index](docs/README.md) |
+| Terminal UI (v15, v16) | `agent-tag top`: a live full-screen view of the running agents and their verdicts, with the launch log and gateway on a second tab and `NO_COLOR`-aware themes. | [Top](docs/top.md) |
 | Install and reproducible builds (v21, v22) | Release binaries rebuild byte for byte (CI builds twice and compares); `install.sh` and `install.ps1` verify the download against `SHA256SUMS`; Homebrew and Scoop templates; a distroless gateway image. | [Install](docs/install.md) |
 
 Every command and flag is in the [CLI reference](docs/reference/cli.md). The whole documentation is

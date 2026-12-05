@@ -1,0 +1,20 @@
+ agent-tag top  on laptop                                                         1 Agents   2 Log
+ ● 0 mine   ◐ 0 other   ✗ 0 invalid   ○ 0 untagged                                     sort verdict
+  VERDICT▾    AGENT  OWNER  PURPOSE           TAG                 PID   UPTIME
+
+  No agents are running.
+  Agents started with 'agent-tag run' and the products of the catalog (Claude Code, Codex CLI, ...…
+  r scans again now.
+
+
+
+─ detail ───────────────────────────────────────────────────────────────────────────────────────────
+  nothing selected
+
+
+
+
+
+
+                                                                        scanned 12:00:00 · every 3s
+ ↑↓ select  Enter detail  s sort  f filter  / search  Tab log  p pause  r refresh   ? help  q quit

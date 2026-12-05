@@ -68,6 +68,7 @@ Commands:
   list       show running tagged agents, known tags with --tags, revoked ids with --revoked
   scan       verify the agents running on this machine, from its process table
   watch      scan every interval and log agents that appear, change or stop
+  top        live full-screen view of the agents on this machine and their verdicts
   trust      trust another owner's public key, or an org key with --org
   publish    write your public key, tags and revocations as a registry
   pull       fetch and verify registries and trust bundles
@@ -131,6 +132,8 @@ func (a *App) Run(args []string) int {
 		return a.scan(rest)
 	case "watch":
 		return a.watch(rest)
+	case "top":
+		return a.top(rest)
 	case "trust":
 		return a.trust(rest)
 	case "publish":
