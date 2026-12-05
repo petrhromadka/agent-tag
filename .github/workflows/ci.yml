@@ -302,7 +302,7 @@ jobs:
           docker rm "$id"
           cmp "$RUNNER_TEMP/dist/agent-tag-linux-amd64" "$RUNNER_TEMP/image-agent-tag"
           docker image inspect agent-tag-gateway --format 'user={{.Config.User}} entrypoint={{json .Config.Entrypoint}} size={{.Size}}'
-          test "$(docker image inspect agent-tag-gateway --format '{{.Config.User}}')" = "65532:65532"
+          test "$(docker image inspect agent-tag-gateway --format '{{.Config.User}}')" = "65532"
       - name: the gateway container refuses an unsigned request
         run: |
           mkdir "$RUNNER_TEMP/trust"
