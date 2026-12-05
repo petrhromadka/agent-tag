@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Local pre-push check: formatting, vet, and the full test suite (CI runs the same on three OSes).
+# Local pre-push check: formatting, vet, the documentation link check, and the full test suite (CI runs the same on three OSes).
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -13,4 +13,5 @@ if [ -n "$unformatted" ]; then
 fi
 
 go vet ./...
+go run ./scripts/linkcheck
 go test -count=1 ./...

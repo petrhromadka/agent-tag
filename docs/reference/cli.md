@@ -1,0 +1,46 @@
+# CLI reference
+
+Every `agent-tag` command, with its main flags. Run `agent-tag <command> -h` for the complete flags
+of a command. The tag fields and `--this-user`, `--signer` and the other bindings are described in
+[Bindings](bindings.md); the machine-wide settings in [Machine policy](policy.md).
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `keygen` | Create an Ed25519 owner key pair and trust the public key on this machine. Prints the short key id (for EDR rules and file names) and the full fingerprint. |
+| `issue --owner --agent [--kind --purpose --ttl --key --out] [bindings]` | Sign a tag and print it. Stored under its id. `--ttl` takes `90d`, `24h`, ... Bindings: see [Bindings](bindings.md). |
+| `verify <id\|file\|token\|->` | Check signature, trusted key, validity window, host and revocation. `--exe <program>` also checks the executable bindings. A tag id is looked up in your store, then in the verified cached registry of the key in the id. Exit 0 valid, 1 invalid. `--json` for scripts; it gains `registry`, the source the tag came from. |
+| `revoke <id> [--reason --out]`, `revoke --refresh` | Add the tag to your signed revocation list for that key. `--out` writes the list to a file for distribution. `--refresh` re-signs the list unchanged, for machines that require a recent list. |
+| `revoke agd_...` | The same for a device delegation ([Gateway](../gateway.md#org-mode-devices-and-delegations)): it goes into the `delegations` member of the list, which older verifiers ignore. |
+| `device [init\|show\|install <file\|->]` | `init` creates this machine's device key (`device/device.key`, mode 0600) and prints the public key file to send to the owner. `show` (the default, `--json`) lists the key and the installed delegations with their status. `install` verifies a delegation and stores it under `delegations/`. See [Gateway](../gateway.md#org-mode-devices-and-delegations). |
+| `delegate --device <device.pub> --host <name>... [--tag <id>]... [--ttl 30d] [--key <ref>] [--out <file>]` | Owner side: sign a delegation that lets that device key certify launches of your tags on those hosts (`*.example.com` allowed). Without `--tag` it covers every tag of the key. |
+| `gateway [--listen 127.0.0.1:8443] [--mode observe\|require] [--route /prefix/=URL]... [--log FILE] [--tls-cert F --tls-key F] [--public-url URL] [--authz ...]` | Verify the launch proof of each model API request and forward it, or with `--authz` answer allow or deny for Envoy `ext_authz` and LiteLLM. One JSON log line per request. See [Gateway](../gateway.md). |
+| `run --tag <ref> [--export-token] [--header-env NAME] [--no-otel] [--proxy <gateway URL> [--proxy-ca F] [--proxy-cert-ttl 1h] [--proxy-listen ADDR] [--proxy-max-body 64MiB]] -- <command...>` | Verify, check bindings, write the marker file and the launch log, start the command with the tag id in its environment and in `OTEL_RESOURCE_ATTRIBUTES`, remove the marker when it exits. A tag id is resolved as for `verify`. Exit code is the agent's; 125 means the launcher refused or failed. With `--proxy` it also starts the signing sidecar for the gateway and points the agent's API base URLs at it (format 2 tags only; the `--proxy-*` flags need `--proxy`). |
+| `wrap [--tag <ref>] [run options] [--] <binary> [args...]` | `run` for an agent product's process wrapper setting: starts the binary with its arguments unchanged, launch mode `wrap`; it takes the `--proxy*` flags too. Without `--tag`, the machine policy's default tag. See [Attach](../attach.md). |
+| `attach [--tag <id>] [--agent <kind>] [--fail-closed]` | Run from an agent's session-start hook: find the agent among the processes above, verify the tag against it, record the attachment. Silent on stdout; exit 0 also on failure unless fail-closed (exit 2). |
+| `integrate <agent> --tag <id> [--managed] [--fail-closed] [--os ...] [--bin <path>] [--out <dir>]` | Print or write the hook (or wrapper) configuration for `claude-code`, `codex`, `gemini-cli`, `copilot-cli`, `cursor` or `opencode`, and what that agent can enforce. |
+| `list [--tags] [--json] [--prune]` | Running tagged agents from marker files, each checked against the live process (`running`, `unverified`, `stale`, or `attached` for an agent `attach` tagged), or issued tags with status. `--tags` also lists tags from verified cached registries (column `SOURCE`, JSON `source`: `store` or the registry source). A marker also counts as `running` when its launcher hash is in the verified registry index of the marker's own key. `--prune` removes stale markers. |
+| `list --revoked [--format text\|json\|cdb\|csv\|falcon\|elastic]` | The revoked tag ids of every revocation list this machine verifies, as a table, JSON, a Wazuh CDB list, a CSV for Defender `externaldata` and SIEM lookups, Falcon Custom IOA regexes or Elastic `_bulk` lines for an indicator index. `--json` and `--cdb` still work. |
+| `scan [--json] [--events <file>] [--me <kid>]... [--launcher <file or sha256:hex>]... [--catalog <file>]` | Verify the agents running on this machine from its process table, with reconcile's verdicts, and list them with the processes they started. See [Scan and watch](../scan.md). |
+| `watch [--interval 10s] [scan options]` | Scan every interval and append `agent-start`, `agent-change` and `agent-stop` records to the launch log. |
+| `trust [--org] <file.pub>` | Trust another owner's public key, so their tags verify here (not under a machine policy). `--org` trusts the key to sign org trust bundles instead. |
+| `publish --to <dir> [--key <ref>] [--ttl 7d] [--next-update 24h] [--launcher <file or sha256:hex>]...` | Write your registry (public key, tags, revocation list, signed index) into a directory. See [Registry](../registry.md). |
+| `pull [--machine] [<source>...]` | Fetch, verify and cache registries and org trust bundles. Without sources, it pulls the sources it already knows. `--machine` writes the machine cache. |
+| `bundle --key <ref> --owner <file.pub>... [--registry <source>]... [--name <org>] [--ttl 30d] [--next-update 7d] [--out <file>]` | Sign an org trust bundle that lists owner keys and registries. |
+| `reconcile --input <format>:<file>... [--registry <source>]... [--me <kid>]... [--launcher <file or sha256:hex>]... [--out <dir>] [--format md\|json\|csv]` | Verify the agent launches in exported EDR process telemetry, offline. See [Reconcile](../reconcile.md). |
+| `reconcile --from <source>... [--push <target>]... [--connectors <file>] [--interval 1h \| --since <time>] [reconcile options]` | Pull the telemetry from EDR and SIEM APIs (or osquery logs), reconcile it, and push the verdicts where the rules read them; once, or every interval. See [Connectors](../connectors.md). |
+
+## State
+
+State lives in `$AGENT_TAG_HOME` (default: your user config directory, `agent-tag/`):
+`keys/`, `trusted/`, `org/`, `tags/`, `revocations/`, `registries/` (the pull cache), `device/`
+(this machine's device key), `delegations/` (installed device delegations) and `state/`
+(including `published-seq.json`). To use someone else's tags, `agent-tag trust` their public key
+or pull a registry from them. To distribute revocations, publish them in your registry and let
+other machines pull. Copying the `.rl` file (or `--revocations <file>` on `verify` and `run`)
+still works. Each machine remembers the newest revocation list it has seen per key and refuses an
+older one, so an old list cannot be swapped in to un-revoke a tag.
+
+Tags issued by earlier versions (`agt_...` ids, `agt1.` tokens) keep verifying. They have no
+bindings; re-issue them to use bindings, and a machine policy can refuse them.

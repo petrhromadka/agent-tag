@@ -36,7 +36,9 @@ Linux, macOS and Windows.
 | v7 | Local tracker plus osquery and Wazuh content (done) | People and machines without an EDR |
 | v8 | Detection content v2 and real-telemetry CI (done) | Rules that trust key-id substrings; rules never run on real telemetry; unknown custom agents |
 | v9 | Connectors: pull telemetry, push verdicts (done) | Verification that stays offline instead of reaching the EDR |
-| v10 | Gateway with per-launch request signatures (RFC 9421) (this change) | Replayable header; no enforcement point; agents the endpoint never sees |
+| v10 | Gateway with per-launch request signatures (RFC 9421) (done) | Replayable header; no enforcement point; agents the endpoint never sees |
+| v11 | README as a landing page and the docs index (done) | An 874-line README that mixed pitch, reference and limits; no map of the documentation |
+| v12 | Docs reorganisation and a link check in CI (done) | Reference material buried in one file; broken and stale links nobody noticed |
 
 ### v2: Honest baseline
 
@@ -371,6 +373,39 @@ Linux, macOS and Windows.
   releases are published), and the report's "Beyond v10" items: a privileged attestation daemon
   with TPM or Secure Enclave keys, a SPIRE workload-attestor bridge, and artifact tagging for
   cloud agents. No hosted gateway exists.
+
+### v11: README and docs index
+
+- `README.md` is a landing page of about 180 lines: a one-sentence pitch, the problem, a Mermaid
+  diagram from tag issue through launch to the verdicts of reconcile, the gateway and scan, a quick
+  start that is the same on Linux, macOS and Windows (the output shown comes from a real run), a
+  capability table with one row per feature linking to its page, a short list of the honest limits,
+  and CI, license, Go version and platform badges.
+- [docs/README.md](README.md) is the documentation index, grouped by what the reader wants to do
+  (start, tag agents, verify and detect, network side, reference, project), with one line per
+  page.
+- Nothing was dropped: every table and section that left the README is on a page under `docs/`
+  (see v12). The README now has at most one line per version in its capability table; details
+  live in the docs.
+
+### v12: Docs reorganisation and link check
+
+- The long README sections became pages: [Getting started](getting-started.md),
+  [CLI reference](reference/cli.md), [Bindings](reference/bindings.md),
+  [Machine policy](reference/policy.md), [Registry](registry.md), [What EDR sees](edr-traces.md),
+  [Limits and test status](limits.md), [Defender and Entra Agent ID](comparison.md) and
+  [Development](development.md). The rules table, the list of what CI proves and the agent list
+  moved into [Detection content](detection.md) ("Rules at a glance"); the note on key ids and owner
+  names into [Reconcile](reconcile.md). Sections that the feature pages already covered
+  (connectors, scan, attach, gateway) stayed where they were.
+- `scripts/linkcheck` is a Go program (standard library only, no network) that checks every
+  relative link and `#anchor` of every Markdown file, with GitHub's anchor rules and case
+  sensitivity. It runs in `scripts/check.sh` and in the `docs` job of CI. External `http(s)` links
+  are not checked, so CI does not depend on other sites.
+- Found by the check: `docs/connectors/wazuh.md` linked to `scan.md` instead of `../scan.md`.
+- Deviations from the first plan: the README quick start installs with `go install` because no
+  releases are published; a tag id still has to be copied from the output of `issue`, because a
+  command that works unchanged in bash, PowerShell and cmd would need three variants.
 
 ## Not planned
 

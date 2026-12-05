@@ -1,0 +1,137 @@
+# Limits and test status
+
+What a tag is, what agent-tag proves and what it does not, and what has been tested. State these
+plainly to anyone who relies on agent-tag.
+
+**What a tag is, and what it is not.** A tag is a signed *claim* of ownership that the launcher
+checks before it starts the agent. It is attribution and inventory, not authentication: an EDR
+cannot check signatures, and code running as you on your machine can do what you can. Read
+[the limits](#limits) before you rely on it.
+
+## Test status
+
+agent-tag is early. The CLI is tested on all three operating systems in CI. The detection rules
+and the telemetry readers of `reconcile` are **not tested against live EDR tenants**; see
+[rules/](../rules/README.md) and [reconcile](reconcile.md). CI runs every KQL rule in a Kusto
+emulator on synthetic Defender tables and the Sigma rules on real Sysmon events of a Windows
+runner; the Falcon and Elastic content is only checked to parse. The agent hook integrations of
+`attach` and `integrate` are **not tested against live agents**; see [attach](attach.md). The
+osquery pack and the Wazuh rules run in CI against `osqueryi` and `wazuh-logtest`, but **not on a
+live osquery fleet or Wazuh deployment**; see [scan](scan.md). The connectors of `reconcile --from`
+and `--push` are **connector contract-tested, not live-tested**: they run against servers replaying
+the vendors' documented responses, and the Elastic ones against a real Elasticsearch container in
+CI; see [connectors](connectors.md). The gateway and the signing sidecar are tested against local
+fake upstreams, and CI checks their signatures with an independent Python RFC 9421 implementation,
+but they are **not tested against live vendor APIs**; see [gateway](gateway.md). No releases are
+published yet: build from source. What is planned next, and why, is in the [roadmap](roadmap.md).
+
+## Limits
+
+1. **EDR cannot verify signatures.** A rule that reads a tag id from a command line or a file name
+   matches a claim, and so does every row of the osquery pack and every self-reported launch log
+   record a Wazuh rule matches. Verified ownership comes only from `agent-tag reconcile`,
+   afterwards and off the endpoint, and only as far as the exported telemetry goes (a launch the
+   EDR did not record, or recorded without an image hash, cannot be verified), or from
+   `agent-tag scan` and `watch` on the endpoint, which trust that endpoint (limit 13). They report;
+   they block nothing, and nothing checks claims inside the EDR itself: the verdict rules bring
+   reconcile's results into Defender, as fresh as the last reconcile run and at best hourly, and
+   the near-real-time launcher rules compare hashes, which is a claim check too. The launcher checks the
+   signature before it starts the agent, and `agent-tag list` checks that a marker belongs to a
+   live agent-tag launcher.
+2. **Code running as you is indistinguishable from you.** Anything that runs under your account
+   on your machine can start the genuine launcher with your tag, or write its own command line
+   and marker. Bindings limit a tag to an account and an executable, and a machine policy stops
+   users from trusting their own keys, but neither stops code that already runs as the bound
+   account from launching the bound executable. `reconcile` can only establish that a launch used
+   the genuine launcher with the allowed executable, account, device and time window; such a
+   launch is `verified` whoever started it. agent-tag makes honest agents visible and makes
+   careless or foreign launches stand out; it does not stop an attacker who already runs code as
+   you.
+3. **A tag reaches only agents that `run` or `wrap` starts, or whose hook runs `attach`.** A hook
+   is only as strong as the agent's hook configuration. Per vendor documentation, managed hooks
+   of Claude Code, Codex and Copilot CLI cannot be removed by users; Gemini CLI, Cursor and
+   OpenCode hooks can be, and so can every per-user configuration, so an attached session there
+   is a claim that the hook ran. Even with a managed hook a user can start another copy of the
+   agent with its own configuration: that copy is `untagged`. Agents built into an editor or
+   browser (VS Code agent mode, the Cursor editor's agent beyond its process) and cloud agents are
+   not covered. No agent lets a session-start hook stop a session: fail-closed blocks prompts.
+   None of the hook integrations has been tested against a live agent yet.
+4. **Cloud and SaaS agents never appear in endpoint telemetry.** Use identity (for example
+   Microsoft Entra Agent ID, bot accounts), SaaS audit logs or an LLM gateway for those. The
+   agent-tag gateway does not cover them either: it sees only requests from agents that a launcher
+   started with `--proxy` (limit 14).
+5. **Environment variables and HTTPS headers are mostly invisible to EDR** (see [What EDR sees](edr-traces.md)),
+   and Defender caps file events and can lose marker deletions. A bare `X-Agent-Tag` header is
+   replayable; the v10 gateway does not accept it as proof (limit 14).
+6. **The detection rules, the export queries and reconcile's telemetry readers have not been run
+   against a live tenant.** They follow the vendors' documented schemas and are tested with
+   synthetic exports. In CI the KQL rules run in a Kusto emulator on synthetic Defender tables,
+   which proves they parse and return the intended rows but not that Defender's portal accepts
+   them as custom detections (or as near real time) or that a live tenant's tables look like the
+   documentation; the Sigma rules run with Chainsaw on Sysmon events of a Windows runner, not in a
+   SIEM; the Falcon and Elastic content is only checked to parse. The osquery pack runs in CI with
+   `osqueryi` on Linux and macOS (not Windows), and the Wazuh rules with `wazuh-logtest` on sample
+   lines; neither has run on a live fleet. The LLM-egress rules are a heuristic, with false
+   positives (desktop chat apps, one-off CLI tools) and misses (gateways, unlisted hosts). The
+   connectors are contract-tested against documented API responses (the Elastic ones also against
+   an Elasticsearch container), not live-tested: a live tenant may differ from its documentation in
+   field types, limits or error shapes.
+7. **Revocation and expiry are checked at launch**, on machines that have your current
+   revocation list. Registries distribute the list, but only to machines that run `pull`; a
+   machine that does not keeps its old data. Only a machine policy with
+   `require_revocations.max_age` turns stale data into a refusal. A running agent is not stopped;
+   `reconcile` reports launches that started after their tag was revoked or had expired. A
+   gateway checks the tag again on every request, with whatever revocation list it has loaded
+   (limit 16).
+8. **Privacy.** Tags carry owner and purpose, readable by EDR administrators, by anyone you give
+   the tag to and, if you send the header, by every endpoint that receives it. Everyone who can
+   read a registry sees owner, agent, purpose and bindings of every tag in it, including expired
+   and revoked ones, and over plain `http://` so does the network path.
+9. **Key ids on a command line are claims, not authentication.** The verifier signs and looks up
+   the full 128 bit fingerprint, but a tag id on a command line is copied by whoever writes it.
+10. **Bindings are checked at launch, by path.** Someone who can write the agent's executable can
+    swap it between the check and the start; keep agent binaries where only administrators can
+    write. `--signer` compares the publisher name of a signature the OS accepts. On Windows that
+    includes root certificates the user added, and revocation is not checked; on macOS the chain
+    must end at Apple's root.
+11. **Published tags are public material.** Whoever can read your registry can run the genuine
+    launcher under an unbound tag on any machine that trusts your key. Bindings are what limit a
+    published tag.
+12. **The user cache can be rolled back by the user.** A process running as you can swap the
+    pulled registry for an older one that is still valid. The bound is the index expiry and, under
+    a machine policy, `max_age`; the machine cache is administrator-owned.
+13. **`scan` and `watch` trust the machine they run on.** They read the kernel's process table
+    with the agent-tag binary that runs them; root, or anything that can replace that binary,
+    can make them lie. They cannot verify an attached agent (its attach process is gone, and the
+    launch log that names it is self-reported), they see only a moment every interval, and
+    without root or administrator rights they cannot read other accounts' agents. For an
+    endpoint you do not trust, use an EDR and `reconcile`.
+14. **The launch proof covers only requests that go through the sidecar and a gateway.** An agent
+    that talks to the vendor directly, or ignores the base URL variables, is `untagged` at the
+    gateway (or never reaches it). A gateway in `require` mode is an enforcement point only where
+    egress to the model APIs is blocked except through it; in `observe` mode it only reports.
+    The gateway also does not see agents the endpoint never starts with `--proxy`, and its log is
+    only as complete as the routes it serves.
+15. **The proof says "this launch, through this sidecar", not "this exact process".** The
+    per-launch key lives in the sidecar's memory, and the sidecar signs whatever reaches its
+    loopback port with the path secret. A process running as the same user on the same machine
+    that can read the agent's environment (or its command line, with the Codex form) can send
+    requests through the sidecar and they are attributed to the launch. The secret protects
+    against other accounts, not against your own processes. The device key is a user file
+    (mode 0600): whoever reads it can certify launches of what its delegation covers until the
+    delegation expires or is revoked.
+16. **The gateway's replay protection is bounded.** The nonce cache is in memory and per gateway
+    instance: a restart forgets it, and instances do not share it, so a request captured before a
+    restart, or replayed to another instance, can be accepted again within the freshness window
+    (`--max-age`, 5 minutes by default). A full cache fails closed. A revoked tag or delegation is
+    refused only after the gateway reloaded the owner's new list (`--reload`, 1 minute by
+    default), and an already issued launch certificate otherwise lives up to its expiry (1 hour
+    by default, 24 at most). The log file is not reopened on rotation.
+17. **Gateway deployment details matter.** Behind a TLS terminator the gateway needs
+    `--public-url`, or every signature fails to verify. A gateway without TLS on a non-loopback
+    address sends proofs and API keys in clear. The gateway and the sidecar are tested against
+    local fake upstreams and an independent RFC 9421 implementation, not against live vendor
+    APIs, and the Envoy configuration has not been run through `envoy --mode validate`.
+18. **No signed releases, no paid code signing.** Binaries are built from source; there are no
+    published releases, and release signing and Windows or macOS code signing of the binary are
+    still open ([the roadmap](roadmap.md)).

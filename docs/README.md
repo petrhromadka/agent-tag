@@ -1,0 +1,73 @@
+# agent-tag documentation
+
+The [README](../README.md) is the short version: what agent-tag is, a two-minute quick start and the
+honest limits. This index is the long one. Every page below stands on its own; read them in the
+order you need them.
+
+## How the docs are organized
+
+| Section | You are here when you want to... |
+| --- | --- |
+| [Start](#start-here) | install agent-tag, tag your first agent and understand what is recorded |
+| [Tag agents](#tag-agents) | cover agents that `run` does not start, and share tags between machines |
+| [Verify and detect](#verify-and-detect) | turn what an EDR recorded into verdicts, with or without an EDR |
+| [Network side](#network-side) | tie model API requests to a launch |
+| [Reference](#reference) | look up a command, a binding, a policy setting or a file format |
+| [Project](#project) | know what is tested, what is not, and what is planned |
+
+New material goes to the page it belongs to and is linked here. `go run ./scripts/linkcheck` fails
+on a link or anchor that does not resolve ([Development](development.md#documentation)).
+
+## Start here
+
+| Page | What it covers |
+| --- | --- |
+| [Getting started](getting-started.md) | Install, create a key, issue a tag, launch an agent under it, list, verify and revoke. |
+| [What EDR sees](edr-traces.md) | The traces a launch leaves (command line, parent, marker file, launch log, environment) and which EDR records which. |
+| [Limits and test status](limits.md) | What a tag proves and what it does not, plus what has and has not been tested. |
+
+## Tag agents
+
+| Page | What it covers |
+| --- | --- |
+| [Bindings](reference/bindings.md) | Narrow a tag to accounts, executables, hosts and launch modes. |
+| [Attach, wrap and integrate](attach.md) | Tag agents that an IDE extension, a desktop app or a shell starts, through the agent's own hook. Per-agent hook configuration and a manual validation checklist. |
+| [Registry: publish and pull](registry.md) | Share your tags and revocations as static signed files; org trust bundles. |
+| [Machine policy](reference/policy.md) | Let an administrator decide whose tags a machine accepts and how fresh revocations must be. |
+
+## Verify and detect
+
+| Page | What it covers |
+| --- | --- |
+| [Reconcile](reconcile.md) | Verify the launches in exported EDR telemetry, offline: the verdicts, the input formats and the outputs. |
+| [Connectors](connectors.md) | Pull telemetry from EDR and SIEM APIs, push verdicts back, on a schedule. Per product: [Microsoft](connectors/microsoft.md), [Elastic](connectors/elastic.md), [CrowdStrike Falcon](connectors/falcon.md), [Wazuh](connectors/wazuh.md). |
+| [Scan and watch](scan.md) | The same verdicts on one machine without an EDR, plus the osquery pack and the Wazuh rules. |
+| [Detection content](detection.md) | The rules for Defender, Sigma and Sysmon, Falcon, Elastic, osquery and Wazuh: what each one finds and how to deploy it. The rule files, their cadence and how CI validates them are listed in [rules/README.md](../rules/README.md). |
+| [Agent catalog](../catalog/README.md) | The AI agents that `reconcile`, `scan` and the rules recognize, and how to add one. |
+
+## Network side
+
+| Page | What it covers |
+| --- | --- |
+| [Gateway](gateway.md) | `run --proxy` and `agent-tag gateway`: signed launch proofs for model API requests (RFC 9421), personal and delegated device mode, the log, and the join with reconcile. |
+| [Envoy and LiteLLM integrations](integrations/) | An Envoy `ext_authz` configuration and a LiteLLM custom auth hook that use the gateway as an authorization service. |
+
+## Reference
+
+| Page | What it covers |
+| --- | --- |
+| [CLI reference](reference/cli.md) | Every command with its main flags, and the state directory. |
+| [Bindings](reference/bindings.md) | The tag flags that restrict who may run what, where. |
+| [Machine policy](reference/policy.md) | `policy.json` and the administrator-owned directory per operating system. |
+| [Specification](spec.md) | The open, versioned format of tags, revocation lists, registries, launch records and launch proofs. |
+| [JSON schemas](schema/) | [`reconcile.schema.json`](schema/reconcile.schema.json) for the reconcile report and [`process-event.schema.json`](schema/process-event.schema.json) for normalized process events. |
+| [Deployment recipes](../deploy/connectors.example.json) | An example connector configuration, a scheduled GitHub Actions workflow, an [Azure Function](../deploy/azure-function/README.md) and a systemd timer for `reconcile --from`. |
+
+## Project
+
+| Page | What it covers |
+| --- | --- |
+| [Limits and test status](limits.md) | The numbered limits, stated plainly, and what has been tested where. |
+| [How agent-tag relates to Defender and Entra Agent ID](comparison.md) | What it adds next to Microsoft's agent inventory and agent identities. |
+| [Roadmap](roadmap.md) | The steps taken so far (v2 onward), why, and what is planned. |
+| [Development](development.md) | Design constraints, how to run the checks, a map of the code, how CI validates the rules, and how these docs are kept consistent. |
