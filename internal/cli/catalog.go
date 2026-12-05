@@ -137,7 +137,7 @@ func (a *App) catalogCmd(args []string) int {
 	}
 	printCatalogTable(a.Stdout, rows)
 	fmt.Fprintf(a.Stdout, "\n%d %s. 'agent-tag catalog show <kind>' has the install paths, hosts and sources; --json is for scripts.\n",
-		len(rows), plural(len(rows), "agent", "agents"))
+		len(rows), pickForm(len(rows), "agent", "agents"))
 	return exitOK
 }
 
@@ -146,7 +146,7 @@ func isHooked(kind string) bool {
 	return ok && s.Hooked()
 }
 
-func plural(n int, one, many string) string {
+func pickForm(n int, one, many string) string {
 	if n == 1 {
 		return one
 	}

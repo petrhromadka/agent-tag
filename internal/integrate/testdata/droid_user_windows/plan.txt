@@ -22,4 +22,4 @@ notes:
 - Droid runs hook commands with /bin/sh -c on Linux and macOS and through cmd.exe (/d /s /c) on Windows.
 - The droid binary is native; an npm install puts a node launcher in front of it, which is not the agent.
 - Fail-closed is not available: exit status 2 on SessionStart is a non-blocking error.
-- Droid honours OTEL_RESOURCE_ATTRIBUTES for its own telemetry (it needs OTEL_TELEMETRY_ENDPOINT); set it in the environment that starts Droid: agent_tag.id=agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef,agent_tag.kid=56475aa75463474c0285df5dbf2bcab7,gen_ai.agent.name=claude
+- Droid honours OTEL_RESOURCE_ATTRIBUTES for its own telemetry (it needs OTEL_TELEMETRY_ENDPOINT); set it in the environment that starts Droid: agent_tag.id=agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef,agent_tag.kid=56475aa75463474c0285df5dbf2bcab7,gen_ai.agent.id=agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef,gen_ai.agent.name=claude

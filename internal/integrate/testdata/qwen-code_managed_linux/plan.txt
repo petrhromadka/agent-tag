@@ -26,4 +26,4 @@ notes:
 - Qwen Code has no binary of its own: it is a node process (npm) or a private node running qwen-code/lib/cli.js (standalone install), which the catalog finds by command line.
 - The hook sets "shell" explicitly (bash, or powershell on Windows) because the default shell per OS is not documented.
 - Fail-closed is not available: its SessionStart hook cannot block the session.
-- Qwen Code honours OTEL_RESOURCE_ATTRIBUTES when its telemetry is enabled (telemetry.enabled); set it in the environment that starts Qwen Code: agent_tag.id=agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef,agent_tag.kid=56475aa75463474c0285df5dbf2bcab7,gen_ai.agent.name=claude
+- Qwen Code honours OTEL_RESOURCE_ATTRIBUTES when its telemetry is enabled (telemetry.enabled); set it in the environment that starts Qwen Code: agent_tag.id=agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef,agent_tag.kid=56475aa75463474c0285df5dbf2bcab7,gen_ai.agent.id=agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef,gen_ai.agent.name=claude

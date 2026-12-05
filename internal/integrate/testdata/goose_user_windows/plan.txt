@@ -31,4 +31,4 @@ Nothing is enforced: this is a user plugin. Goose has no administrator-owned plu
 notes:
 - Goose runs plugin hooks with sh -c on every OS; on Windows it needs sh on PATH (Git for Windows), or the hook fails open.
 - Fail-closed is not available: its SessionStart hook is observe-only and every hook failure is fail-open.
-- Goose honours OTEL_RESOURCE_ATTRIBUTES (documented); set it in the environment that starts Goose: agent_tag.id=agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef,agent_tag.kid=56475aa75463474c0285df5dbf2bcab7,gen_ai.agent.name=claude
+- Goose honours OTEL_RESOURCE_ATTRIBUTES (documented); set it in the environment that starts Goose: agent_tag.id=agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef,agent_tag.kid=56475aa75463474c0285df5dbf2bcab7,gen_ai.agent.id=agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef,gen_ai.agent.name=claude
