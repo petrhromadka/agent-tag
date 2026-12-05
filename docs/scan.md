@@ -301,3 +301,9 @@ What CI checks:
   checks that the sample lines are launch log records of the current format.
 
 None of this ran on a live osquery fleet or Wazuh deployment.
+
+## A report to hand on
+
+`agent-tag report` turns a scan into a page you can open, print or send: `agent-tag report --out fleet/`
+scans this machine and writes `fleet/report.html` and `fleet/report.md`; `agent-tag scan --json`
+files from several machines go into one report. See [Fleet report](report.md).

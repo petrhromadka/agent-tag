@@ -311,14 +311,12 @@ func TestMachinePolicy(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(list), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	a.mustDo("revoke", "--refresh", "--out", list)
-	a.mustDo("run", "--tag", idA, "--", selfExe(t))
+	runWhileFresh(t, a, list, idA, "more than 3s ago")
 	time.Sleep(4 * time.Second)
 	if _, errs, code := a.do("run", "--tag", idA, "--", selfExe(t)); code != 125 || !strings.Contains(errs, "more than 3s ago") {
 		t.Fatalf("run with a stale revocation list: code %d, stderr %q", code, errs)
 	}
-	a.mustDo("revoke", "--refresh", "--out", list)
-	a.mustDo("run", "--tag", idA, "--", selfExe(t))
+	runWhileFresh(t, a, list, idA, "more than 3s ago")
 	if out := a.mustDo("list", "--tags"); !strings.Contains(out, "valid") {
 		t.Fatalf("list --tags under policy:\n%s", out)
 	}
@@ -340,5 +338,24 @@ func TestMachinePolicyMustBeAdminOwned(t *testing.T) {
 	}
 	if _, errs, code := e.do("run", "--tag", id, "--", selfExe(t)); code != 125 || !strings.Contains(errs, "machine policy") {
 		t.Fatalf("run with a user-owned policy directory: code %d, stderr %q", code, errs)
+	}
+}
+
+// runWhileFresh refreshes the revocation list at list and runs the tag. A list
+// is fresh for a few seconds only, and a loaded CI runner can take longer than
+// that between the two commands; when the run is refused for that reason alone
+// (staleMsg), it refreshes and tries again, up to five times, instead of
+// failing on the runner. Any other refusal fails at once.
+func runWhileFresh(t *testing.T, a *env, list, id, staleMsg string) {
+	t.Helper()
+	for attempt := 0; ; attempt++ {
+		a.mustDo("revoke", "--refresh", "--out", list)
+		_, errs, code := a.do("run", "--tag", id, "--", selfExe(t))
+		if code == 0 {
+			return
+		}
+		if attempt == 4 || !strings.Contains(errs, staleMsg) {
+			t.Fatalf("run right after a refresh: code %d, stderr %q", code, errs)
+		}
 	}
 }

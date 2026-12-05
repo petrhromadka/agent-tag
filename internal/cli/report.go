@@ -132,8 +132,8 @@ func (a *App) report(args []string) int {
 
 func (a *App) writeReport(rep *report.Report, out, htmlFile, mdFile, format string) int {
 	t := rep.Totals
-	counts := fmt.Sprintf("%d agents on %d hosts: %d verified, %d other owner, %d claim invalid, %d untagged",
-		t.Total, rep.Devices, t.Verified, t.Other, t.Invalid, t.Untagged)
+	counts := fmt.Sprintf("%d agents on %d host%s: %d verified, %d other owner, %d claim invalid, %d untagged",
+		t.Total, rep.Devices, plurals(rep.Devices), t.Verified, t.Other, t.Invalid, t.Untagged)
 	type target struct {
 		path  string
 		write func(io.Writer) error
@@ -191,4 +191,11 @@ func (a *App) writeReport(rep *report.Report, out, htmlFile, mdFile, format stri
 		}
 	}
 	return exitOK
+}
+
+func plurals(n int) string {
+	if n == 1 {
+		return ""
+	}
+	return "s"
 }

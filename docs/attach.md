@@ -85,7 +85,8 @@ Code's session id. Reconcile your EDR export to verify it (see [Reconcile](#reco
    `attach_fail_closed` in the machine policy, a failure is exit status 2, which blocks the
    hooked event where the agent lets that event be blocked.
 
-`attach` targets 100 ms, process start included; CI checks it for every agent. Hashing a large
+`attach` targets 100 ms, process start included; CI fails an agent whose hook takes more than a
+second, because a shared runner cannot hold a 100 ms limit. Hashing a large
 agent binary for a `sha256:` binding, or reading its signature on macOS for a `signer:` binding,
 takes longer; it happens once per agent process, because later hooks reuse the hash from the
 marker.
@@ -384,7 +385,7 @@ What CI checks, on Linux, macOS and Windows unless noted:
 - **Contract tests** (`e2e/attach_test.go`): the documented hook input of every agent
   ([e2e/testdata/hooks](../e2e/testdata/hooks/README.md)) is fed to `attach` below a process
   named like the agent, through `sh -c` for the agents that use a shell (Linux and macOS). It
-  must exit 0 within 100 ms with empty stdout and stderr, write one `attach` record and marker per
+  must exit 0 within a second (the target is 100 ms) with empty stdout and stderr, write one `attach` record and marker per
   session, and `list` must show the agent `attached`, then `stale` once it exits. An agent that
   runs under an interpreter (Qwen Code) is started as `node` with its package path on the command
   line, so the test also covers the catalog's command line markers.
