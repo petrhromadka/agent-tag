@@ -280,19 +280,6 @@ func useASCII(charset string) bool {
 
 func (a *App) top(args []string) int {
 	fs, home := a.flags("top")
-	fs.Usage = func() {
-		fmt.Fprint(a.Stderr, "Usage: agent-tag top [--interval 3s] [flags]\n\n"+
-			"A live, full-screen view of the AI agents on this machine and their verdicts, from the same scan\n"+
-			"as 'agent-tag scan' and 'watch': whether each runs under a tag of yours, of another trusted\n"+
-			"owner, claims a tag that does not hold, or runs untagged, with its owner, purpose, tag id, pid\n"+
-			"and uptime. Tab 2 shows the recent launch log (and, with --gateway-log, the gateway view).\n"+
-			"Press ? in the interface for the keys. Run it as root or administrator to see other accounts'\n"+
-			"agents.\n\n"+
-			"Without a terminal (a pipe, a file, CI), or with --once, it prints one plain table and exits;\n"+
-			"with --json it prints the full report of 'agent-tag scan --json' once.\n"+
-			"Colors follow --theme, then $AGENT_TAG_THEME, then NO_COLOR (any non-empty value: no colors).\n\nFlags:\n")
-		fs.PrintDefaults()
-	}
 	interval := fs.Duration("interval", 3*time.Second, "time between scans (at least 1s)")
 	theme := fs.String("theme", "", "color theme: auto, "+strings.Join(tui.ThemeNames, ", ")+" (default auto: your terminal's colors, none with NO_COLOR; t cycles in the interface)")
 	charset := fs.String("charset", "auto", "symbols and lines: auto, unicode or ascii")

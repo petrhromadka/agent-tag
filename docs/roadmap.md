@@ -512,6 +512,7 @@ Linux, macOS and Windows.
   is an explicit request and wins over `NO_COLOR`, as no-color.org allows. Every verdict has a
   symbol and a word, so no meaning depends on color. `--charset` and the locale choose Unicode or
   ASCII symbols and lines.
+
 ### v19: Onboarding wizard
 
 - `agent-tag init` sets up one account on one machine in five steps (owner, owner key, trust, first

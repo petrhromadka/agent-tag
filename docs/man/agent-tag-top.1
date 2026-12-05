@@ -1,0 +1,58 @@
+.TH AGENT\-TAG\-TOP 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-top \- live full\-screen view of the agents on this machine and their verdicts
+.SH SYNOPSIS
+.B agent\-tag
+top [flags]
+.SH DESCRIPTION
+.PP
+Live full\-screen view of the agents on this machine and their verdicts.
+.PP
+Shows the agents of 'agent\-tag scan' live: verdict (mine, other trusted owner, claim that does not
+hold, untagged), owner, purpose, tag id, pid and uptime, with sort, filter, search and a detail
+pane. Tab 2 shows the launch log and, with \-\-gateway\-log, the gateway view. Press ? for the keys.
+Without a terminal, or with \-\-once, it prints one plain table (\-\-json: the report of scan \-\-json);
+colors follow \-\-theme, then $AGENT_TAG_THEME, then NO_COLOR. Run it as root or administrator to see
+other accounts' agents.
+.SH OPTIONS
+.TP
+\fB\-\-catalog\fR \fIstring\fR
+agent catalog file (default: the built\-in catalog, catalog/agents.json)
+.TP
+\fB\-\-charset\fR \fIstring\fR
+symbols and lines: auto, unicode or ascii (default auto)
+.TP
+\fB\-\-gateway\-log\fR \fIvalue\fR
+also read this gateway log (JSON lines of 'agent\-tag gateway \-\-log') and show its launches and findings in the gateway view of tab 2 (repeatable)
+.TP
+\fB\-\-home\fR \fIstring\fR
+state directory (default $AGENT_TAG_HOME or the user config dir)
+.TP
+\fB\-\-interval\fR \fIduration\fR
+time between scans (at least 1s) (default 3s)
+.TP
+\fB\-\-json\fR
+print the result as JSON on stdout (no colour, stable keys); errors then go to stderr as JSON too
+.TP
+\fB\-\-launch\-log\fR \fIstring\fR
+launch log to show in tab 2 (default: launches.jsonl next to the marker directory, or $AGENT_TAG_LAUNCH_LOG)
+.TP
+\fB\-\-launcher\fR \fIvalue\fR
+also accept this agent\-tag build as a genuine launcher: a file or sha256:<hex> (repeatable)
+.TP
+\fB\-\-me\fR \fIvalue\fR
+count tags of this key as mine: a fingerprint or short key id (repeatable; default: the owner keys in your store)
+.TP
+\fB\-\-once\fR
+print one plain table and exit, also on a terminal
+.TP
+\fB\-\-theme\fR \fIstring\fR
+color theme: auto, ansi, dark, light, contrast, mono (default auto: your terminal's colors, none with NO_COLOR; t cycles in the interface)
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag top \-\-theme mono \-\-interval 5s
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)
