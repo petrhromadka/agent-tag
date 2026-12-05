@@ -31,6 +31,9 @@ type AuthzConfig struct {
 	// MaxBody caps the request body (DefaultMaxBody when 0); larger ones
 	// are denied with 413.
 	MaxBody int64
+	// Policy is as in ProxyConfig; the routes of its rules match the start of
+	// the original request path (after Prefix).
+	Policy *PolicyStore
 	// Log, Hostname, SessionHeaders and Now are as in ProxyConfig.
 	Log            Logger
 	Hostname       string
@@ -57,6 +60,7 @@ func NewAuthz(cfg AuthzConfig) (*Authz, error) {
 	if err != nil {
 		return nil, err
 	}
+	b.policy = cfg.Policy
 	return &Authz{base: b, prefix: cfg.Prefix, forward: cfg.TrustForwarded}, nil
 }
 
@@ -114,6 +118,21 @@ func (a *Authz) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if a.require && !res.OK() {
 		rec.Decision = DecisionDenied
 		writeRefusal(sw, res)
+		return
+	}
+	// A policy matches path prefixes, and the front proxy may not normalize
+	// the path before it forwards: a path with a . or .. segment cannot be
+	// matched, so the policy denies it.
+	if a.policy.Load() != nil && res.OK() && hasDotSegment(rec.Path) {
+		rec.Policy, rec.PolicyReason = PolicyDeny, "the request path has a . or .. segment"
+		if a.require {
+			rec.Decision = DecisionDenied
+			writeError(sw, http.StatusBadRequest, "invalid_request_error", "bad-path", "the request path has a . or .. segment")
+			return
+		}
+	} else if a.applyPolicy(rec, res, rec.Path) {
+		rec.Decision = DecisionDenied
+		writePolicyDenied(sw, rec)
 		return
 	}
 	rec.Decision = DecisionAllowed

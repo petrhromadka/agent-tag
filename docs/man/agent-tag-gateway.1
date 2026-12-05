@@ -11,6 +11,10 @@ adds) and forwards the request to its upstream with the proof removed. In observ
 request is forwarded and the verdict is logged; in require mode untagged and invalid requests
 are refused. With \-\-authz it only answers allow or deny, for an Envoy ext_authz http_service
 or a LiteLLM custom auth hook. One JSON line per request goes to \-\-log.
+.PP
+Operations: /healthz, /readyz and /metrics (Prometheus text) are served on the listener or on
+\-\-ops\-listen; SIGHUP (or \-\-reload\-file, or POST /reload on a loopback \-\-ops\-listen) reloads the
+trust, the \-\-policy file and the log file; SIGINT and SIGTERM drain and stop. See docs/gateway.md.
 .SH OPTIONS
 .TP
 \fB\-\-authz\fR
@@ -18,6 +22,12 @@ serve the authorization endpoint instead of proxying: 200 allow, 401/403/503 den
 .TP
 \fB\-\-authz\-prefix\fR \fIstring\fR
 path prefix the front proxy adds to the original path (Envoy path_prefix); removed before verifying (needs \-\-authz)
+.TP
+\fB\-\-check\fR
+load the trust and the policy, report, and exit without listening
+.TP
+\fB\-\-drain\-delay\fR \fIduration\fR
+on SIGINT or SIGTERM, report not ready for this long before the listener stops, so a load balancer can move away
 .TP
 \fB\-\-home\fR \fIstring\fR
 state directory (default $AGENT_TAG_HOME or the user config dir)
@@ -27,6 +37,12 @@ address to listen on (default 127.0.0.1:8443)
 .TP
 \fB\-\-log\fR \fIstring\fR
 append the JSONL log to this file (mode 0600); \- is standard output (default \-)
+.TP
+\fB\-\-log\-keep\fR \fIint\fR
+rotated log files to keep (FILE.1 is the newest) (default 5)
+.TP
+\fB\-\-log\-max\-size\fR \fIstring\fR
+rotate \-\-log when it would pass this size, in bytes or with a KiB/MiB/GiB suffix; 0 never rotates
 .TP
 \fB\-\-max\-age\fR \fIduration\fR
 oldest signature accepted (default 5m0s)
@@ -43,6 +59,12 @@ count tags of this key as mine: a fingerprint or short key id (repeatable; defau
 \fB\-\-mode\fR \fIstring\fR
 observe: forward everything and log the verdict; require: refuse untagged and invalid requests (default observe)
 .TP
+\fB\-\-ops\-listen\fR \fIstring\fR
+serve /healthz, /readyz, /metrics (and POST /reload on a loopback address) on this address instead of the gateway listener
+.TP
+\fB\-\-policy\fR \fIstring\fR
+JSON policy file: which owners, agents and purposes may use which routes in require mode (reloaded on SIGHUP)
+.TP
 \fB\-\-pub\fR \fIvalue\fR
 trust only this public key file instead of the store's trusted keys (repeatable)
 .TP
@@ -52,6 +74,9 @@ scheme and host clients sign requests for, such as https://gw.example.com (set i
 \fB\-\-reload\fR \fIduration\fR
 rebuild the trust (keys, registries, revocation lists) this often; 0 loads it once (default 1m0s)
 .TP
+\fB\-\-reload\-file\fR \fIstring\fR
+reload (and delete this file) whenever it appears; for platforms without SIGHUP, such as Windows
+.TP
 \fB\-\-revocations\fR \fIvalue\fR
 also read this revocation list file (repeatable)
 .TP
@@ -60,6 +85,9 @@ route requests below a path prefix to an upstream, as /prefix/=https://host (rep
 .TP
 \fB\-\-session\-header\fR \fIvalue\fR
 request field to log as session_id (repeatable; default x\-claude\-code\-session\-id, session\-id, session_id)
+.TP
+\fB\-\-shutdown\-timeout\fR \fIduration\fR
+how long requests in flight may take to finish on SIGINT or SIGTERM (default 10s)
 .TP
 \fB\-\-tls\-cert\fR \fIstring\fR
 serve TLS with this certificate chain file (needs \-\-tls\-key)

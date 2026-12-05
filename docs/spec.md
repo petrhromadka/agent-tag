@@ -1546,6 +1546,7 @@ know.
 | `method`, `path` | the method and the path, without the query |
 | `route`, `upstream` | the route prefix and the upstream base URL |
 | `remote` | the client address |
+| `policy`, `policy_rule`, `policy_reason` | with a gateway policy (14.10), for a request with a valid proof: `allow` or `deny`; the id of the rule that decided (empty when no deny rule matched and the policy has no allow rules, or when no allow rule matched); the reason of a denial. A `deny` of an `observe` gateway is logged and not enforced |
 | `tag_id`, `kid`, `owner`, `agent`, `kind`, `purpose` | from the tag, when it parsed (also for `claim-invalid`) |
 | `launch_id`, `launch`, `host`, `device`, `delegation`, `launch_key` | from the launch certificate, when it parsed; `device` is the fingerprint of the key that signed it (the owner key in personal mode) |
 | `session_id` | the first present field of `--session-header` (by default `x-claude-code-session-id`, `session-id`, `session_id`) |
@@ -1676,6 +1677,37 @@ implementation of 14.4 also reproduces the Ed25519 test case of RFC 9421 Appendi
 
 The drafts named here may change. Web Bot Auth (draft-ietf-webbotauth-httpsig-protocol-01) and Agent
 Passport (-03) were read on 2026-12-05, WIMSE (-09) in November 2026.
+
+### 14.10 Gateway operations
+
+These are the operational interfaces of the reference gateway. A gateway is conformant without them,
+but a deployment that scrapes or probes it can rely on them.
+
+**Probes.** `GET /healthz` answers `200 ok` while the process serves requests. `GET /readyz`
+answers `200 ready`, or `503 not ready: ...` while the gateway drains for shutdown and while the
+trust cannot be loaded (a gateway in that state refuses proofs as `verifier-unavailable`). The
+bodies are plain text with no detail. They are served on the gateway's listener, or on the
+`--ops-listen` listener when one is given (then only there; with `--authz` only there).
+
+**Metrics.** `GET /metrics` serves the Prometheus text format 0.0.4: `agent_tag_gateway_requests_total`
+by `verdict`, `owner`, `route` and `decision`; the histogram
+`agent_tag_gateway_request_duration_seconds` by `route`;
+`agent_tag_gateway_verification_failures_total` by `reason`;
+`agent_tag_gateway_policy_denials_total` by `rule`, `reason` and `enforced`; gauges for requests in
+flight, the trust and the policy; reload and log counters. The `owner` label is set only for a
+valid proof (never from the claims of a failed one) and is bounded to 256 distinct values, the
+rest being `_other`. Because the owner names are in it, the endpoint is not served on a
+non-loopback gateway listener unless `--ops-listen` is given.
+
+**Reload.** `SIGHUP`, a flag file (`--reload-file`) or `POST /reload` on a loopback ops listener
+reload the trust, the policy and the log file. A failed trust load makes the gateway not ready; a
+failed policy load keeps the previous policy.
+
+**Policy.** A JSON file (`{"version":1,"deny":[...],"allow":[...]}`) decides, for a request with a
+valid proof in `require` mode, whether the owner, agent, kind and purpose of the tag may use the
+path: deny rules first, then, if there are allow rules, one must match. A refusal is `403` with the
+error code `agent_tag_policy_denied`. The file format and matching rules are in
+[gateway.md](gateway.md#policy).
 
 ## 15. Standards interop
 

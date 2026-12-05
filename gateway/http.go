@@ -39,6 +39,7 @@ type base struct {
 	host     string
 	sessions []string
 	now      func() time.Time
+	policy   *PolicyStore // nil: no policy
 }
 
 func newBase(v *Verifier, mode string, authz bool, maxBody int64, log Logger, hostname string, sessions []string, now func() time.Time) (base, error) {

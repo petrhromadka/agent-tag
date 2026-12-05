@@ -53,6 +53,7 @@ on a link or anchor that does not resolve ([Development](development.md#document
 | Page | What it covers |
 | --- | --- |
 | [Gateway](gateway.md) | `run --proxy` and `agent-tag gateway`: signed launch proofs for model API requests (RFC 9421), personal and delegated device mode, the log, and the join with reconcile. |
+| [Gateway operations](gateway.md#operations) and [policy](gateway.md#policy) | Probes, Prometheus metrics, reload, graceful shutdown, log rotation, an example dashboard, and per-owner and per-purpose rules for `require` mode. |
 | [Envoy and LiteLLM integrations](integrations/) | An Envoy `ext_authz` configuration and a LiteLLM custom auth hook that use the gateway as an authorization service. |
 
 ## Reference

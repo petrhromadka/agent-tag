@@ -47,6 +47,8 @@ Linux, macOS and Windows.
 | v22 | Verified installers, packaging templates, gateway image (done) | Installing means building from source; downloads that nothing checks |
 | v25 | Standards interop: Agent Passport export and verify, SPIFFE and Entra Agent ID links, OpenTelemetry `gen_ai.agent.id` (done) | A tag that the identity systems around it cannot read, and that says nothing in their vocabulary |
 | v26 | Key directory: Web Bot Auth style directory of the keys that certify launches (done) | Gateways and verifiers that know a URL but have no registry client |
+| v27 | Gateway operations: probes, Prometheus metrics, SIGHUP reload, graceful shutdown (done) | A gateway that cannot be load-balanced, scraped, reloaded or stopped without dropping requests |
+| v28 | Gateway policy by owner, purpose and route; log rotation by size; operations guide (done) | A valid proof that is all-or-nothing; a log that fills the disk; no dashboard to start from |
 
 ### v2: Honest baseline
 
@@ -631,6 +633,56 @@ Linux, macOS and Windows.
 - Not validated: no Web Bot Auth verifier has read the directory, and the directory signature was
   not checked with an independent RFC 9421 library (the response form with `;req` needs a request
   context the Python library of section 14.8 does not take).
+
+### v27: Gateway operations
+
+- `/healthz` (liveness) and `/readyz` (readiness: not ready while the trust cannot be loaded, and
+  while draining for shutdown) on the gateway's listener or on `--ops-listen`. `/metrics` in the
+  Prometheus text format, written with the standard library only: requests by verdict, owner, route
+  and decision; a duration histogram by route; failed proofs by reason; policy denials; bytes,
+  in-flight requests, reloads, trust and policy state, log writes and rotations.
+- Reload on SIGHUP, on a flag file (`--reload-file`, for Windows, which has no SIGHUP) and on
+  `POST /reload` of a loopback ops listener. A reload rebuilds the trust, reads the policy file and
+  reopens the log; the timer still rebuilds only the trust. `--check` loads everything and exits.
+- Graceful shutdown: `/readyz` turns 503 first, `--drain-delay` lets a load balancer notice,
+  `--shutdown-timeout` bounds the wait for requests in flight (streams included), a second signal
+  ends the process.
+- Decisions and deviations:
+  - The `owner` label is set only for a valid proof and bounded to 256 values: the claims of a
+    failed proof are chosen by the client and must not create series.
+  - `/metrics` is not served on a non-loopback gateway listener (it names the owners) unless
+    `--ops-listen` gives it a listener of its own; with `--authz` nothing is served on the
+    gateway's listener, where every path is a check request.
+  - A failed trust reload makes the gateway not ready (it refuses proofs anyway). A failed policy
+    reload does not: the previous policy stays, so a typo cannot open the gateway or take a fleet
+    out of rotation.
+  - The timer reload does not read the policy: a policy changes only when the operator says so.
+  - The probes and the reload endpoint have no authentication; they are meant for a loopback or
+    network-restricted listener, and `POST /reload` refuses non-loopback clients.
+- Not validated: the systemd unit (`deploy/systemd/agent-tag-gateway.service`) passes
+  `systemd-analyze verify` but was not run as a service; the Kubernetes probes in the docs and the
+  Prometheus queries were not run against a live Prometheus, only the exposition format was checked
+  for syntax by a test.
+
+### v28: Gateway policy and log rotation
+
+- `--policy FILE`: a JSON policy for `require` mode. Deny rules (first match denies) and allow
+  rules (one must match, if there are any) over the owner, owner key, agent, kind and purpose of
+  the verified tag and the start of the request path, so a rule can name a route or one model of
+  it. A refusal is 403 `agent_tag_policy_denied`, not forwarded; the log has `policy`,
+  `policy_rule` and `policy_reason`. Observe mode logs the outcome and forwards, which is how to
+  try a policy before enforcing it.
+- `--log-max-size` and `--log-keep`: the gateway rotates its log file itself (`FILE`, `FILE.1`, ...)
+  without splitting or dropping a record; SIGHUP reopens the file for an external rotator, which
+  closes the v10 limitation that the file was never reopened.
+- `docs/gateway.md` has the Operations and Policy sections: metrics table, reload, shutdown, a
+  logrotate and a Kubernetes example, and an example dashboard (PromQL, `jq` and KQL queries).
+- Decisions and deviations: policy files are JSON, not YAML (the module has no YAML dependency);
+  there is no `models` matcher on the request body (a path prefix covers the vendors that put the
+  model in the path; reading bodies for authorization is a larger step); a policy matches
+  names, so two trusted owners with the same display name need `owner_keys`.
+- Not done: a policy over request content or rate, per-owner quotas, and sharing the nonce cache
+  between instances.
 
 ## Not planned
 

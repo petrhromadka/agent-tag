@@ -30,7 +30,10 @@ func (a *App) gateway(args []string) int {
 			"adds) and forwards the request to its upstream with the proof removed. In observe mode every\n"+
 			"request is forwarded and the verdict is logged; in require mode untagged and invalid requests\n"+
 			"are refused. With --authz it only answers allow or deny, for an Envoy ext_authz http_service\n"+
-			"or a LiteLLM custom auth hook. One JSON line per request goes to --log.\n\nFlags:\n")
+			"or a LiteLLM custom auth hook. One JSON line per request goes to --log.\n\n"+
+			"Operations: /healthz, /readyz and /metrics (Prometheus text) are served on the listener or on\n"+
+			"--ops-listen; SIGHUP (or --reload-file, or POST /reload on a loopback --ops-listen) reloads the\n"+
+			"trust, the --policy file and the log file; SIGINT and SIGTERM drain and stop. See docs/gateway.md.\n\nFlags:\n")
 		a.endUsage(fs)
 	}
 	listen := fs.String("listen", "127.0.0.1:8443", "address to listen on")
@@ -52,6 +55,14 @@ func (a *App) gateway(args []string) int {
 	authz := fs.Bool("authz", false, "serve the authorization endpoint instead of proxying: 200 allow, 401/403/503 deny")
 	authzPrefix := fs.String("authz-prefix", "", "path prefix the front proxy adds to the original path (Envoy path_prefix); removed before verifying (needs --authz)")
 	trustForwarded := fs.Bool("trust-forwarded", false, "take the scheme of the signed URL from X-Forwarded-Proto when --public-url is not set (needs --authz)")
+	policyFile := fs.String("policy", "", "JSON policy file: which owners, agents and purposes may use which routes in require mode (reloaded on SIGHUP)")
+	opsListen := fs.String("ops-listen", "", "serve /healthz, /readyz, /metrics (and POST /reload on a loopback address) on this address instead of the gateway listener")
+	reloadFile := fs.String("reload-file", "", "reload (and delete this file) whenever it appears; for platforms without SIGHUP, such as Windows")
+	logMax := fs.String("log-max-size", "0", "rotate --log when it would pass this size, in bytes or with a KiB/MiB/GiB suffix; 0 never rotates")
+	logKeep := fs.Int("log-keep", gateway.DefaultLogKeep, "rotated log files to keep (FILE.1 is the newest)")
+	drain := fs.Duration("drain-delay", 0, "on SIGINT or SIGTERM, report not ready for this long before the listener stops, so a load balancer can move away")
+	grace := fs.Duration("shutdown-timeout", 10*time.Second, "how long requests in flight may take to finish on SIGINT or SIGTERM")
+	check := fs.Bool("check", false, "load the trust and the policy, report, and exit without listening")
 	if code, ok := a.parseFlags(fs, args); !ok {
 		return code
 	}
@@ -84,6 +95,7 @@ func (a *App) gateway(args []string) int {
 		a.errorf("gateway: --max-body: %v", err)
 		return exitUsage
 	}
+	var rotateAt int64
 	var parsed []gateway.Route
 	for _, spec := range routes {
 		r, err := gateway.ParseRoute(spec)
@@ -98,16 +110,51 @@ func (a *App) gateway(args []string) int {
 		a.errorf("gateway: %v", err)
 		return exitUsage
 	}
+	if *logMax != "0" {
+		if rotateAt, err = parseProxyMaxBody(*logMax); err != nil {
+			a.errorf("gateway: --log-max-size: %v", err)
+			return exitUsage
+		}
+		if *logFile == "" || *logFile == "-" {
+			a.errorf("gateway: --log-max-size needs --log FILE (standard output cannot be rotated)")
+			return exitUsage
+		}
+	}
+	if *logKeep < 1 || *drain < 0 || *grace <= 0 {
+		a.errorf("gateway: --log-keep must be at least 1, --drain-delay not negative and --shutdown-timeout positive")
+		return exitUsage
+	}
+	if *opsListen != "" && *opsListen == *listen && !strings.HasSuffix(*listen, ":0") {
+		a.errorf("gateway: --ops-listen must differ from --listen (leave it out to serve the endpoints on the gateway listener)")
+		return exitUsage
+	}
 	s, ok := a.open(*home)
 	if !ok {
 		return exitInvalid
 	}
 
+	label := *mode
+	if *authz {
+		label = "authz-" + *mode
+	}
+	metrics := gateway.NewMetrics(a.Version, label)
 	trust := new(gateway.SwapTrust)
 	g := &gatewayTrust{a: a, s: s, pub: pub, revs: revs, me: mine}
 	if err := g.reload(trust); err != nil {
 		a.errorf("gateway: %v", err)
 		return exitInvalid
+	}
+	metrics.TrustLoaded(true, time.Now())
+	policies := new(gateway.PolicyStore)
+	if *policyFile != "" {
+		p, err := gateway.LoadPolicy(*policyFile)
+		if err != nil {
+			a.errorf("gateway: --policy: %v", err)
+			return exitInvalid
+		}
+		policies.Store(p)
+		d, al := p.Rules()
+		metrics.PolicyLoaded(d+al, time.Now())
 	}
 	verifier := gateway.NewVerifier(trust.Load, gateway.VerifierOptions{
 		MaxAge:    *maxAge,
@@ -118,23 +165,37 @@ func (a *App) gateway(args []string) int {
 		a.errorf("gateway: --public-url: %v", err)
 		return exitUsage
 	}
+	if *check {
+		t, _ := trust.Load()
+		fmt.Fprintf(a.Stdout, "gateway configuration ok (%s): %d trusted owner keys", label, len(t.Keys))
+		if p := policies.Load(); p != nil {
+			d, al := p.Rules()
+			fmt.Fprintf(a.Stdout, ", policy with %d deny and %d allow rules", d, al)
+		}
+		fmt.Fprintln(a.Stdout)
+		return exitOK
+	}
 
-	out, closeLog, err := a.openGatewayLog(*logFile)
+	out, reopenLog, closeLog, err := a.openGatewayLog(*logFile, rotateAt, *logKeep, metrics)
 	if err != nil {
 		a.errorf("gateway: --log: %v", err)
 		return exitInvalid
 	}
 	defer closeLog()
 	lw := gateway.NewLogWriter(out)
-	lw.OnError = func(err error) { a.errorf("gateway: writing the log: %v", err) }
+	lw.OnError = func(err error) {
+		metrics.LogWriteError()
+		a.errorf("gateway: writing the log: %v", err)
+	}
+	logger := gateway.MultiLogger(lw, metrics)
 
 	var handler http.Handler
 	if *authz {
 		handler, err = gateway.NewAuthz(gateway.AuthzConfig{Verifier: verifier, Mode: *mode, Prefix: *authzPrefix,
-			TrustForwarded: *trustForwarded, MaxBody: bodyLimit, Log: lw, SessionHeaders: sessions})
+			TrustForwarded: *trustForwarded, MaxBody: bodyLimit, Policy: policies, Log: logger, SessionHeaders: sessions})
 	} else {
 		handler, err = gateway.NewProxy(gateway.ProxyConfig{Verifier: verifier, Routes: parsed, Mode: *mode,
-			MaxBody: bodyLimit, Log: lw, SessionHeaders: sessions})
+			MaxBody: bodyLimit, Policy: policies, Log: logger, SessionHeaders: sessions})
 	}
 	if err != nil {
 		a.errorf("gateway: %v", err)
@@ -155,25 +216,48 @@ func (a *App) gateway(args []string) int {
 		a.errorf("gateway: %v", err)
 		return exitInvalid
 	}
-	scheme, label := "http", *mode
+	scheme := "http"
 	if *tlsCert != "" {
 		scheme = "https"
-	}
-	if *authz {
-		label = "authz-" + *mode
 	}
 	if scheme == "http" && !isLoopbackAddr(ln.Addr()) {
 		a.errorf("warning: gateway listens on %s without TLS: proofs and API keys cross the network in clear (use --tls-cert and --tls-key, or a TLS terminator in front)", ln.Addr())
 	}
 
+	reloader := &gatewayReloader{a: a, src: g, trust: trust, policyPath: *policyFile, policy: policies, reopen: reopenLog, m: metrics}
+	ops, opsNote, err := a.gatewayOps(gatewayOpsConfig{
+		listen: *opsListen, authz: *authz, mainLoopback: isLoopbackAddr(ln.Addr()), metrics: metrics,
+		trust: trust, reload: func() error { return reloader.Reload("http") },
+	})
+	if err != nil {
+		a.errorf("gateway: %v", err)
+		return exitInvalid
+	}
+	srv.Handler = ops.mainHandler(handler)
+	var opsSrv *http.Server
+	if ops.listener != nil {
+		opsSrv = &http.Server{Handler: ops.side.Handler(), ReadHeaderTimeout: 5 * time.Second, IdleTimeout: time.Minute}
+	}
+
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if *reload > 0 {
-		go g.reloadEvery(ctx, trust, *reload)
+		go reloader.every(ctx, *reload)
+	}
+	go reloader.onSignal(ctx)
+	if *reloadFile != "" {
+		go reloader.watchFile(ctx, *reloadFile)
 	}
 	fmt.Fprintf(a.Stderr, "agent-tag gateway: listening on %s://%s (%s)\n", scheme, ln.Addr(), label)
+	if p := policies.Load(); p != nil {
+		d, al := p.Rules()
+		fmt.Fprintf(a.Stderr, "agent-tag gateway: policy %s (%d deny, %d allow rules)\n", *policyFile, d, al)
+	}
+	if opsNote != "" {
+		fmt.Fprintf(a.Stderr, "agent-tag gateway: %s\n", opsNote)
+	}
 
-	served := make(chan error, 1)
+	served := make(chan error, 2)
 	go func() {
 		if *tlsCert != "" {
 			served <- srv.ServeTLS(ln, "", "") // certificates are in srv.TLSConfig
@@ -181,32 +265,50 @@ func (a *App) gateway(args []string) int {
 		}
 		served <- srv.Serve(ln)
 	}()
+	if opsSrv != nil {
+		go func() { served <- opsSrv.Serve(ops.listener) }()
+	}
 	select {
 	case err := <-served:
 		a.errorf("gateway: %v", err)
 		return exitInvalid
 	case <-ctx.Done():
 	}
-	stop()
-	shut, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	stop() // a second signal ends the process at once
+	ops.setDraining()
+	fmt.Fprintf(a.Stderr, "agent-tag gateway: shutting down, %d requests in flight\n", metrics.InFlightNow())
+	if *drain > 0 {
+		time.Sleep(*drain)
+	}
+	shut, cancel := context.WithTimeout(context.Background(), *grace)
 	defer cancel()
+	if opsSrv != nil {
+		_ = opsSrv.Shutdown(shut)
+	}
 	if err := srv.Shutdown(shut); err != nil {
+		a.errorf("gateway: %d requests did not finish within %s and were cut off", metrics.InFlightNow(), *grace)
 		_ = srv.Close() // long streams still open after the grace period
 	}
 	return exitOK
 }
 
 // openGatewayLog opens the log destination: a file appended to with mode
-// 0600, or standard output for "-".
-func (a *App) openGatewayLog(path string) (io.Writer, func(), error) {
+// 0600 and rotated at maxSize (0: never) keeping keep rotated files, or
+// standard output for "-". reopen, nil for standard output, makes the next
+// record go to a fresh file at path (after an external rotation).
+func (a *App) openGatewayLog(path string, maxSize int64, keep int, m *gateway.Metrics) (w io.Writer, reopen func() error, closeFn func(), err error) {
 	if path == "" || path == "-" {
-		return &syncedWriter{w: a.Stdout}, func() {}, nil
+		return &syncedWriter{w: a.Stdout}, nil, func() {}, nil
 	}
-	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	f, err := gateway.OpenRotatingFile(gateway.RotateConfig{
+		Path: path, MaxSize: maxSize, Keep: keep,
+		OnRotate: m.LogRotated,
+		OnError:  func(err error) { a.errorf("gateway: %v (the record is written to the current file)", err) },
+	})
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	return f, func() { _ = f.Close() }, nil
+	return f, f.Reopen, func() { _ = f.Close() }, nil
 }
 
 // syncedWriter serializes writes to a writer shared with other output.
@@ -302,28 +404,4 @@ func (g *gatewayTrust) reload(dst *gateway.SwapTrust) error {
 	}
 	dst.Store(t)
 	return nil
-}
-
-// reloadEvery reloads the trust until ctx ends, reporting a failure once and
-// the recovery once.
-func (g *gatewayTrust) reloadEvery(ctx context.Context, dst *gateway.SwapTrust, every time.Duration) {
-	tick := time.NewTicker(every)
-	defer tick.Stop()
-	failed := false
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-tick.C:
-		}
-		err := g.reload(dst)
-		switch {
-		case err != nil && !failed:
-			g.a.errorf("gateway: reloading the trust failed, refusing proofs until it succeeds: %v", err)
-			failed = true
-		case err == nil && failed:
-			g.a.errorf("gateway: trust reloaded")
-			failed = false
-		}
-	}
 }
