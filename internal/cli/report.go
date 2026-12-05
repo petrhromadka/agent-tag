@@ -14,13 +14,14 @@ import (
 
 // Names of the files 'report --out' writes.
 const (
-	outHTML  = "report.html"
-	outRepMD = "report.md"
+	outHTML    = "report.html"
+	outRepMD   = "report.md"
+	outRepJSON = "report.json"
 )
 
-// report builds the fleet report from the outputs of scan, reconcile and the
-// gateway.
-func (a *App) report(args []string) int {
+// fleetReport builds the fleet report from the outputs of scan, reconcile and
+// the gateway.
+func (a *App) fleetReport(args []string) int {
 	fs, home := a.flags("report")
 	fs.Usage = func() {
 		fmt.Fprint(a.Stderr, "Usage: agent-tag report [flags] [file ...]\n\n"+
@@ -34,33 +35,41 @@ func (a *App) report(args []string) int {
 			"loads nothing from the network. Without --out, --html and --md, the Markdown report goes to stdout.\n\nFlags:\n")
 		fs.PrintDefaults()
 	}
-	out := fs.String("out", "", "write "+outHTML+" and "+outRepMD+" into this directory")
+	out := fs.String("out", "", "write "+outHTML+", "+outRepMD+" and "+outRepJSON+" into this directory")
 	htmlFile := fs.String("html", "", "write the HTML report to this file ('-' for stdout)")
 	mdFile := fs.String("md", "", "write the Markdown report to this file ('-' for stdout)")
-	format := fs.String("format", "", "what to print on stdout when no file is named: md or html (default md)")
+	format := fs.String("format", "", "what to print on stdout when no file is named: md, html or json (default md; --json is --format json)")
 	title := fs.String("title", "Fleet report", "title of the report")
 	generated := fs.String("generated-at", "", "time shown as the generation time (RFC 3339; default now), for reproducible output")
 	fail := fs.Bool("fail", false, "exit 1 when any agent is untagged, foreign or has an invalid claim")
+	asJSON := a.jsonFlag(fs)
 	tf := addTrackerFlags(fs, home)
-	pos, code, ok := parse(fs, args)
+	pos, code, ok := a.parse(fs, args)
 	if !ok {
 		return code
 	}
-	if *format != "" && *format != "md" && *format != "html" {
-		a.errorf("--format must be md or html")
+	if *asJSON {
+		if *format != "" && *format != "json" {
+			a.failf("drop one of the two", "--json and --format %s contradict each other", *format)
+			return exitUsage
+		}
+		*format = "json"
+	}
+	if *format != "" && *format != "md" && *format != "html" && *format != "json" {
+		a.failf("use one of md, html or json", "unknown --format %q", *format)
 		return exitUsage
 	}
 	opt := report.Options{Title: *title}
 	if *generated != "" {
 		t, err := time.Parse(time.RFC3339, *generated)
 		if err != nil {
-			a.errorf("--generated-at: %v", err)
+			a.failf("write it like 2026-12-05T09:00:00Z", "--generated-at: %v", err)
 			return exitUsage
 		}
 		opt.Generated = t
 	}
 	if len(pos) > 0 && (len(tf.me) > 0 || len(tf.launchers) > 0 || *tf.catalog != "") {
-		a.errorf("--me, --launcher and --catalog only apply when the report scans this machine; give no files, or put them on 'scan' or 'reconcile'")
+		a.failf("give no files to scan this machine, or put the flags on 'scan' or 'reconcile'", "--me, --launcher and --catalog only apply when the report scans this machine")
 		return exitUsage
 	}
 
@@ -90,7 +99,7 @@ func (a *App) report(args []string) int {
 		var err error
 		if name == "-" {
 			if stdinUsed {
-				a.errorf("'-' can be given once")
+				a.failf("write the second input to a file", "'-' (stdin) can be given once")
 				return exitUsage
 			}
 			stdinUsed = true
@@ -116,7 +125,7 @@ func (a *App) report(args []string) int {
 			problems = append(problems, probs...)
 			logs, logNames = append(logs, recs), append(logNames, name)
 		default:
-			a.errorf("%s: not a reconcile report (reconcile.json, 'scan --json') or a gateway log (JSON lines)", name)
+			a.failf("give 'agent-tag scan --json' or 'agent-tag reconcile --format json' output, or a gateway log", "%s is not a reconcile report (reconcile.json, 'scan --json') or a gateway log (JSON lines)", name)
 			return exitInvalid
 		}
 	}
@@ -144,7 +153,7 @@ func (a *App) writeReport(rep *report.Report, out, htmlFile, mdFile, format stri
 			a.errorf("%v", err)
 			return exitInvalid
 		}
-		targets = append(targets, target{filepath.Join(out, outHTML), rep.WriteHTML}, target{filepath.Join(out, outRepMD), rep.WriteMarkdown})
+		targets = append(targets, target{filepath.Join(out, outHTML), rep.WriteHTML}, target{filepath.Join(out, outRepMD), rep.WriteMarkdown}, target{filepath.Join(out, outRepJSON), rep.WriteJSON})
 	}
 	if htmlFile != "" {
 		targets = append(targets, target{htmlFile, rep.WriteHTML})
@@ -154,8 +163,11 @@ func (a *App) writeReport(rep *report.Report, out, htmlFile, mdFile, format stri
 	}
 	if len(targets) == 0 {
 		write := rep.WriteMarkdown
-		if format == "html" {
+		switch format {
+		case "html":
 			write = rep.WriteHTML
+		case "json":
+			write = rep.WriteJSON
 		}
 		if err := write(a.Stdout); err != nil {
 			a.errorf("%v", err)

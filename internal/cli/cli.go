@@ -158,7 +158,7 @@ func (a *App) Run(args []string) int {
 	case "doctor":
 		return a.doctor(rest)
 	case "report":
-		return a.report(rest)
+		return a.fleetReport(rest)
 	case "version", "--version", "-version":
 		return a.version(rest)
 	case "help", "-h", "--help", "-help":

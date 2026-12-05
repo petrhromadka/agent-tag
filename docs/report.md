@@ -10,6 +10,7 @@ agent-tag report --out fleet/
 # 28 agents on 1 host: 22 verified, 0 other owner, 6 claim invalid, 0 untagged
 # wrote fleet/report.html
 # wrote fleet/report.md
+# wrote fleet/report.json
 ```
 
 Open `fleet/report.html` in any browser, or print it. Without files, `report` scans this machine
@@ -92,9 +93,9 @@ The page is one file, built to stay that way:
 
 | Flag | Meaning |
 | --- | --- |
-| `--out <dir>` | Write `report.html` and `report.md` into the directory. |
+| `--out <dir>` | Write `report.html`, `report.md` and `report.json` into the directory. |
 | `--html <file>`, `--md <file>` | Write one of them to a file; `-` is stdout. |
-| `--format md\|html` | What to print on stdout when no file is named (default `md`). |
+| `--format md\|html\|json`, `--json` | What to print on stdout when no file is named (default `md`). `--json` is `--format json` and, as on every command, also turns errors into JSON on stderr. The JSON has the numbers, agents, owners, hosts, timeline, traffic and actions of the other two, for scripts and dashboards. |
 | `--title <text>` | The title (default `Fleet report`). |
 | `--generated-at <RFC 3339>` | The time shown as the generation time, for reproducible output. |
 | `--fail` | Exit 1 when any agent is untagged, foreign or invalid, for a CI or cron job that should alert. |

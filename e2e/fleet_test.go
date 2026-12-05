@@ -151,6 +151,26 @@ func TestFleetScenario(t *testing.T) {
 		}
 	})
 
+	t.Run("report as JSON", func(t *testing.T) {
+		var doc struct {
+			V      int `json:"v"`
+			Totals struct {
+				Agents       int `json:"agents"`
+				ClaimInvalid int `json:"claim_invalid"`
+				Untagged     int `json:"untagged"`
+			} `json:"totals"`
+			Agents  []struct{ PID int }      `json:"agents"`
+			Actions []struct{ Title string } `json:"actions"`
+		}
+		out := analyst.mustDo("report", scanJSON, "--json")
+		if err := json.Unmarshal([]byte(out), &doc); err != nil {
+			t.Fatalf("report --json: %v\n%.300s", err, out)
+		}
+		if doc.V != 1 || doc.Totals.Agents != len(doc.Agents) || doc.Totals.ClaimInvalid < 1 || doc.Totals.Untagged < 1 || len(doc.Actions) == 0 {
+			t.Errorf("report --json: %+v", doc)
+		}
+	})
+
 	t.Run("report without files scans this machine", func(t *testing.T) {
 		stdout := analyst.mustDo("report", "--me", kid, "--format", "md")
 		if !strings.HasPrefix(stdout, "# Fleet report") || !strings.Contains(stdout, "## What to do") {

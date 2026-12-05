@@ -124,10 +124,10 @@ type Timeline struct {
 
 // Source is one input of the report.
 type Source struct {
-	Name   string
-	Kind   string // "reconcile", "scan" or "gateway-log"
-	Agents int
-	Events int
+	Name   string `json:"name"`
+	Kind   string `json:"kind"` // "reconcile", "scan" or "gateway-log"
+	Agents int    `json:"agents"`
+	Events int    `json:"events"`
 }
 
 // Traffic is the gateway section: requests by verdict and per owner.
@@ -149,9 +149,9 @@ type Traffic struct {
 
 // OwnerTraffic is the gateway usage of one owner.
 type OwnerTraffic struct {
-	Owner    string
-	Requests int
-	Rejected int
+	Owner    string `json:"owner"`
+	Requests int    `json:"requests"`
+	Rejected int    `json:"rejected"`
 }
 
 // Action is one line of the "what to do" list.

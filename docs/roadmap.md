@@ -779,7 +779,7 @@ Linux, macOS and Windows.
 - `agent-tag report` ([Fleet report](report.md)) builds one report from `scan --json`,
   `reconcile --format json` (with or without `--gateway-log`) and raw gateway logs, and writes it as
   one self-contained HTML page and a Markdown file (`--out <dir>`, `--html`, `--md`, or Markdown on
-  stdout). Without files it scans this machine first, so `agent-tag report --out fleet/` is the whole
+  stdout), and as JSON with `--json` (`report.json` in `--out`). Without files it scans this machine first, so `agent-tag report --out fleet/` is the whole
   workflow on a laptop.
 - Sections, in both formats: the verdict totals; the untagged and foreign agents first, each with
   its reason, host, process, account and tag id; a "what to do" list written from the verdicts
