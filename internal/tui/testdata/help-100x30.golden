@@ -1,0 +1,30 @@
+ agent-tag top  on build-1                                                        1 Agents   2 Log
+ ● 2 mine   ◐ 1 other   ✗ 2 invalid   ○ 2 untagged                                     sort verdict
+  VERDICT▾    AGENT        OWNER          PURPOSE / REASON      TAG                 PID   UPTIME
+▶ ✗ invalid   release-bot  Platform team  launcher-not-genuine  agt2_56475aa7…     5002   14m00s
+  ✗ invalid ┌─ agent-tag top: keys ────────────────────────────────────────────────────┐   3h00m
+  ○ untagged│ Move                                                                     │   1d02h
+  ○ untagged│ ↑ ↓  j k      select a row; PgUp PgDn page, Home End jump                │     48s
+  ◐ other   │ Tab  1  2     Agents and Log tabs                                        │   5m07s
+  ● mine    │ Enter  d      full detail of the selected row; [ ] step through rows     │   2h14m
+  ● mine    │ Find                                                                     │  31m00s
+            │ s  S          sort the agents by the next column; reverse it             │
+            │ f             filter by verdict (agents) or by kind (log)                │
+            │ /             search; Esc clears the search and the filter               │
+            │ g             Log tab: switch to the gateway view (--gateway-log)        │
+            │ Screen                                                                   │
+─ detail ───│ p  r          pause the refresh; refresh now                             │────── 1/7 ─
+  verdict   │ +  -          refresh faster or slower                                   │
+  why       │ t             next color theme (NO_COLOR picks mono)                     │
+            │ n             notes of the last scan; Ctrl-L redraws                     │nown
+            │ q             quit                                                       │
+  tag       │ Verdicts                                                                 │
+  owner     │ ● mine        a tag of your key holds                                    │
+  process   │ ◐ other       a tag of another trusted owner holds                       │ (1001)
+  launch    │ ✗ invalid     it claims a tag, and the claim does not hold               │
+  image     │ ○ untagged    a known agent with no agent-tag launcher                   │
+  started   └──────────────────────────────────────────────────────────────────────────┘
+
+
+                                                            n: 1 note · scanned 12:00:00 · every 3s
+ ↑↓ select  Enter detail  s sort  f filter  / search  Tab log  p pause  r refresh   ? help  q quit

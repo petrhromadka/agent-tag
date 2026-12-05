@@ -1,0 +1,25 @@
+package tui
+
+import (
+	"os"
+	"strings"
+	"testing"
+)
+
+// TestDocsShowTheGoldenScreens keeps docs/top.md honest: the screens it
+// shows are the golden files, character for character.
+func TestDocsShowTheGoldenScreens(t *testing.T) {
+	doc, err := os.ReadFile("../../docs/top.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"agents-100x30", "detail-100x30", "invalid-100x30", "agents-64x20", "log-100x24", "gateway-100x24", "help-100x30", "plain-110"} {
+		g, err := os.ReadFile("testdata/" + name + ".golden")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(doc), strings.TrimRight(string(g), "\n")+"\n```") {
+			t.Errorf("docs/top.md does not show the screen %s as the golden file has it; paste testdata/%s.golden into a text block", name, name)
+		}
+	}
+}

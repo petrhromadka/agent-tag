@@ -4,8 +4,9 @@
 machines have no EDR: a developer laptop, a home server, a build machine. `agent-tag scan` gives
 them the same verdicts from the operating system's own process table, and `agent-tag watch`
 keeps doing it and writes every change to the launch log, where log shippers, Wazuh and SIEMs
-pick it up. For machines that run osquery or Wazuh, an [osquery pack](#osquery-pack) and
-[Wazuh rules](#wazuh) ship in [rules/](../rules/).
+pick it up. `agent-tag top` shows the same scan live, full screen ([top.md](top.md)). For machines
+that run osquery or Wazuh, an [osquery pack](#osquery-pack) and [Wazuh rules](#wazuh) ship in
+[rules/](../rules/).
 
 ```sh
 agent-tag scan

@@ -2,8 +2,8 @@
 
 ## Design constraints
 
-- Single static Go binary for Linux, Windows and macOS. It depends only on the Go standard library
-  and `golang.org/x/sys`.
+- Single static Go binary for Linux, Windows and macOS. It depends only on the Go standard library,
+  `golang.org/x/sys` and `golang.org/x/term`.
 - No telemetry, and no server software unless you want the gateway. Only `agent-tag pull` and
   `reconcile --registry` use the network to GET static registry files, and `reconcile --from` and
   `--push` talk to the EDR and SIEM APIs you configure, with credentials read from the
@@ -42,6 +42,10 @@ repository (see [Documentation](#documentation) below).
   liveness, account) and the process table, read from the operating system.
 - `internal/scan`: the process snapshot of `scan` and `watch` as normalized process events, the
   image hash cache, and the incremental launch log reader.
+- `internal/tui`: the terminal interface of `top`: the model (rows, selection, sort, filter, tabs),
+  the view that draws it onto a canvas of styled cells, themes, the key parser and the terminal layer
+  (`golang.org/x/term`). `tuitest` is a fake terminal; `testdata/` holds the golden screens that
+  [Top](top.md) shows (`go test ./internal/tui -update` rewrites them).
 - `catalog`: the agent catalog (`agents.json`, embedded in the binary) and its matcher.
 - `internal/telemetry`: the normalized process event, and one reader per input format in
   `internal/telemetry/<format>`, each with synthetic exports and golden outputs in `testdata/`

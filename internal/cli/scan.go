@@ -45,6 +45,9 @@ type tracker struct {
 	device   string
 	files    *scan.Files
 	log      *scan.LaunchLog
+	// gateways are gateway log files 'top' joins with the launches
+	// (reconcile --gateway-log), read again on every scan.
+	gateways []string
 }
 
 // trackerFlags are the flags scan and watch share.
@@ -175,6 +178,11 @@ func (t *tracker) scan(now time.Time) (*scanResult, error) {
 	for _, p := range t.log.Problems {
 		r.Problem("%s", p)
 	}
+	for _, g := range t.gateways {
+		if err := readGatewayFile(r, g); err != nil {
+			r.Problem("gateway log %s: %v", g, err)
+		}
+	}
 	if snap.Unreadable > 0 {
 		r.Problem("scan: %d processes could not be read (protected processes, or other accounts' processes without administrator rights) and are not in the scan", snap.Unreadable)
 	}
@@ -182,6 +190,16 @@ func (t *tracker) scan(now time.Time) (*scanResult, error) {
 		r.Problem("scan: the executable image of %d agent or launcher processes (pids %s) could not be read, so they cannot be verified: they run as another account; scan as root or administrator to verify them", n, pidList(snap.Unhashed))
 	}
 	return &scanResult{rep: r.Finish(), snap: snap, events: events, notes: notes, recs: recs}, nil
+}
+
+// readGatewayFile adds the records of a gateway log to the reconciler.
+func readGatewayFile(r *reconcile.Reconciler, path string) error {
+	f, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	return r.ReadGatewayLog(f, filepath.Base(path))
 }
 
 func pidList(pids []int) string {

@@ -1,0 +1,30 @@
+ agent-tag top  on build-1                                                        1 Agents   2 Log
+ ● 2 mine   ◐ 1 other   ✗ 2 invalid   ○ 2 untagged                                     sort verdict
+  VERDICT▾    AGENT        OWNER          PURPOSE / REASON      TAG                 PID   UPTIME
+▶ ✗ invalid   release-bot  Platform team  launcher-not-genuine  agt2_56475aa7…     5002   14m00s
+  ✗ invalid   evil         Platform team  binding-mismatch:exe  agt2_56475aa7…     6002    3h00m
+  ○ untagged  Claude Code  –              –                     –                  7001    1d02h
+  ○ untagged  Aider        –              –                     –                  7420      48s
+  ◐ other     audit-bot    Acme Security  dependency audit      agt2_660e45fd…     6001    5m07s
+  ● mine      release-bot  Platform team  release automation    agt2_56475aa7…     4243    2h14m
+  ● mine      review-bot   Platform team  pull request review   agt2_56475aa7…     5120   31m00s
+
+
+
+
+
+─ detail ───────────────────────────────────────────────────────────────────────────────────── 1/7 ─
+  verdict   ✗ invalid  it claims a tag, and the claim does not hold (claim-invalid)
+  why       launcher-not-genuine: the launcher /tmp/x/agent-tag (sha256
+            ffff0000ffff0000ffff0000ffff0000ffff0000ffff0000ffff0000ffff0000) is not a known
+            agent-tag build
+  tag       agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815 [claims your key]
+  owner     Platform team · agent release-bot · for release automation
+  process   claude pid 5002 · started 2026-12-05 11:46:00 (14m00s ago) · account builder (1001)
+  launch    run · by pid 5001 agent-tag · key 56475aa75463474c0285df5dbf2bcab7
+  image     /usr/local/bin/claude
+  started   no other process
+
+
+                                                            n: 1 note · scanned 12:00:00 · every 3s
+ ↑↓ select  Enter detail  s sort  f filter  / search  Tab log  p pause  r refresh   ? help  q quit
