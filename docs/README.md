@@ -23,6 +23,7 @@ on a link or anchor that does not resolve ([Development](development.md#document
 | Page | What it covers |
 | --- | --- |
 | [Getting started](getting-started.md) | Install, create a key, issue a tag, launch an agent under it, list, verify and revoke. |
+| [Install, verify and rebuild](install.md) | Verified installers for Linux, macOS and Windows, reproducible builds, Homebrew and Scoop templates, the gateway image, and how a maintainer cuts a release. |
 | [What EDR sees](edr-traces.md) | The traces a launch leaves (command line, parent, marker file, launch log, environment) and which EDR records which. |
 | [Limits and test status](limits.md) | What a tag proves and what it does not, plus what has and has not been tested. |
 | [`agent-tag doctor`](doctor.md) | Check keys and their permissions, trust, registry and revocation freshness, attach hooks, the launch log and the clock, with a fix for every problem. |

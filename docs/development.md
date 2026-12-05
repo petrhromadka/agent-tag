@@ -88,7 +88,12 @@ repository (see [Documentation](#documentation) below).
   On Windows, `e2e/sysmon_test.go` runs the scan scenarios under Sysmon with
   `rules/sysmon/agent-tag-sysmon.xml` and hunts through the exported log with Chainsaw and the
   Sigma rules (`AGENT_TAG_SYSMON=1`; CI installs Sysmon and Chainsaw).
-- CI also cross-builds static binaries for Linux, macOS and Windows on amd64 and arm64.
+- CI also cross-builds static binaries for Linux, macOS and Windows on amd64 and arm64, and
+  checks the release machinery of [Install](install.md): the `reproducible` job builds every
+  target twice (`scripts/check-reproducible.sh`) and requires the same bytes, `install-sh` and
+  `install-ps1` run `scripts/test-install.sh` and `scripts/test-install.ps1` against a release
+  built from the tree, and `gateway-image` builds `packaging/docker/Dockerfile` and compares its
+  binary with the release binary.
 
 ## Documentation
 

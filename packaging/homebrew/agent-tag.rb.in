@@ -1,0 +1,39 @@
+class AgentTag < Formula
+  desc "Mark AI agents with a signed owner tag that EDR tools can see"
+  homepage "https://github.com/petrhromadka/agent-tag"
+  license "Apache-2.0"
+  # Template: scripts/render-packaging.sh fills in the @...@ values from a release's SHA256SUMS.
+  # The release assets are bare static binaries, so Homebrew needs the version spelled out.
+  version "@VERSION@"
+
+  on_macos do
+    on_arm do
+      url "https://github.com/petrhromadka/agent-tag/releases/download/v@VERSION@/agent-tag-darwin-arm64"
+      sha256 "@SHA256_DARWIN_ARM64@"
+    end
+    on_intel do
+      url "https://github.com/petrhromadka/agent-tag/releases/download/v@VERSION@/agent-tag-darwin-amd64"
+      sha256 "@SHA256_DARWIN_AMD64@"
+    end
+  end
+
+  on_linux do
+    on_arm do
+      url "https://github.com/petrhromadka/agent-tag/releases/download/v@VERSION@/agent-tag-linux-arm64"
+      sha256 "@SHA256_LINUX_ARM64@"
+    end
+    on_intel do
+      url "https://github.com/petrhromadka/agent-tag/releases/download/v@VERSION@/agent-tag-linux-amd64"
+      sha256 "@SHA256_LINUX_AMD64@"
+    end
+  end
+
+  def install
+    # The download is the binary itself, named agent-tag-<os>-<arch>.
+    bin.install Dir["agent-tag-*"].first => "agent-tag"
+  end
+
+  test do
+    assert_match "agent-tag v#{version}", shell_output("#{bin}/agent-tag version")
+  end
+end

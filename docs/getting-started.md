@@ -7,7 +7,8 @@ the [quick start in the README](../README.md#quick-start).
 ## Install
 
 agent-tag is one static binary. No releases are published yet, so build it from source (Go 1.26 or
-newer):
+newer; once a release exists, [Install](install.md) has installers that check the download against its
+`SHA256SUMS`):
 
 ```sh
 go install github.com/petrhromadka/agent-tag/cmd/agent-tag@latest

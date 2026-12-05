@@ -212,3 +212,100 @@ jobs:
           GOOS: ${{ matrix.goos }}
           GOARCH: ${{ matrix.goarch }}
         run: go build -trimpath -ldflags "-s -w -X main.version=ci-${{ github.sha }}" -o agent-tag-${{ matrix.goos }}-${{ matrix.goarch }} ./cmd/agent-tag
+
+  # v21: the release build is reproducible. Builds all six targets twice, the second time from a
+  # copy of the tree in another directory with an empty build cache, another time zone and umask,
+  # and requires every byte to match; a control build with another SOURCE_DATE_EPOCH must differ.
+  reproducible:
+    name: reproducible release build (two builds, same bytes)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: build every target twice and compare the bytes
+        run: scripts/check-reproducible.sh --out "$RUNNER_TEMP/repro"
+      # The package templates must fill in from a real SHA256SUMS (jq and ruby check the output).
+      - name: render the Homebrew formula and the Scoop manifest
+        run: scripts/render-packaging.sh "$RUNNER_TEMP/repro/a/SHA256SUMS" --version 0.0.0-ci --out "$RUNNER_TEMP/packaging"
+      # A CI artifact for inspection, not a release: nothing is published from here.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-candidate
+          path: |
+            ${{ runner.temp }}/repro/a
+            ${{ runner.temp }}/packaging
+          retention-days: 7
+
+  # v22: install.sh against a release built from this tree, from a directory and over loopback
+  # HTTP, and its refusals (tampered binary, missing or malformed SHA256SUMS entry).
+  install-sh:
+    name: install.sh (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - run: scripts/test-install.sh
+
+  install-ps1:
+    name: install.ps1 (${{ matrix.shell }})
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shell: [powershell, pwsh]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: install.ps1 against a release built from this tree
+        shell: ${{ matrix.shell }}
+        run: ./scripts/test-install.ps1
+
+  # v22: the gateway image builds from this tree, its binary is byte-identical to the release
+  # binary built with the same inputs, and the container refuses an unsigned request. Nothing is
+  # pushed.
+  gateway-image:
+    name: gateway image (distroless)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: build the release binary for linux/amd64
+        run: scripts/build-release.sh --out "$RUNNER_TEMP/dist" --targets linux/amd64
+      - name: build the image with the same version, commit and build time
+        run: |
+          info() { sed -n "s/^$1=//p" "$RUNNER_TEMP/dist/BUILD-INFO"; }
+          docker build -f packaging/docker/Dockerfile -t agent-tag-gateway \
+            --build-arg "VERSION=$(info version)" --build-arg "COMMIT=$(info commit)" \
+            --build-arg "SOURCE_DATE_EPOCH=$(info source_date_epoch)" .
+      - name: the binary in the image is the release binary
+        run: |
+          id="$(docker create agent-tag-gateway)"
+          docker cp "$id:/usr/local/bin/agent-tag" "$RUNNER_TEMP/image-agent-tag"
+          docker rm "$id"
+          cmp "$RUNNER_TEMP/dist/agent-tag-linux-amd64" "$RUNNER_TEMP/image-agent-tag"
+          docker image inspect agent-tag-gateway --format 'user={{.Config.User}} entrypoint={{json .Config.Entrypoint}} size={{.Size}}'
+          test "$(docker image inspect agent-tag-gateway --format '{{.Config.User}}')" = "65532:65532"
+      - name: the gateway container refuses an unsigned request
+        run: |
+          mkdir "$RUNNER_TEMP/trust"
+          docker run -d --name gw -p 127.0.0.1:18443:8443 -v "$RUNNER_TEMP/trust:/etc/agent-tag:ro" \
+            --read-only --cap-drop ALL agent-tag-gateway --mode require
+          for _ in $(seq 1 50); do curl -s -o /dev/null http://127.0.0.1:18443/ && break; sleep 0.2; done
+          status="$(curl -s -o "$RUNNER_TEMP/body" -w '%{http_code}' -X POST http://127.0.0.1:18443/anthropic/v1/messages -d '{}')"
+          cat "$RUNNER_TEMP/body"; echo
+          docker logs gw
+          docker rm -f gw
+          test "$status" = 401
+          grep -q agent_tag_untagged "$RUNNER_TEMP/body"

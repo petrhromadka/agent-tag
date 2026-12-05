@@ -80,6 +80,14 @@ agent-tag issue --owner "Platform team" --agent release-bot --kind claude-code -
 `go install` puts the binary in `$(go env GOPATH)/bin` (on Windows `%USERPROFILE%\go\bin`); add that
 directory to your `PATH` if `agent-tag` is not found. `issue` prints the tag id; use it below.
 
+Once a release exists you can install its binary instead, and the installer checks it against the
+release's `SHA256SUMS` and refuses on a mismatch (Windows, Homebrew, Scoop and the gateway image are
+in the [install guide](docs/install.md)):
+
+```sh
+curl -fsSLO https://github.com/petrhromadka/agent-tag/releases/latest/download/install.sh && sh install.sh
+```
+
 ```text
 issued agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815 (expires 2027-03-04T14:58:44Z)
 ```
@@ -135,6 +143,7 @@ the EDR sees.
 | CLI output (v13) | Aligned tables, colour only on a terminal, `--json` on every command that prints data, errors that end with a `fix:` line, documented exit codes. | [Output and exit codes](docs/reference/output.md) |
 | Doctor (v14) | `agent-tag doctor` checks keys, trust, registry and revocation freshness, attach hooks, the launch log and the clock, with a fix for each problem. | [Doctor](docs/doctor.md) |
 | Docs overhaul (v11, v12) | This landing page, the docs index and reorganised pages, and a CI link check. | [Docs index](docs/README.md) |
+| Install and reproducible builds (v21, v22) | Release binaries rebuild byte for byte (CI builds twice and compares); `install.sh` and `install.ps1` verify the download against `SHA256SUMS`; Homebrew and Scoop templates; a distroless gateway image. | [Install](docs/install.md) |
 
 Every command and flag is in the [CLI reference](docs/reference/cli.md). The whole documentation is
 indexed in [docs/README.md](docs/README.md).

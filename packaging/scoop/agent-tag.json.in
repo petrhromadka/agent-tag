@@ -1,0 +1,31 @@
+{
+    "version": "@VERSION@",
+    "description": "Mark AI agents with a signed owner tag that EDR tools can see",
+    "homepage": "https://github.com/petrhromadka/agent-tag",
+    "license": "Apache-2.0",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/petrhromadka/agent-tag/releases/download/v@VERSION@/agent-tag-windows-amd64.exe#/agent-tag.exe",
+            "hash": "@SHA256_WINDOWS_AMD64@"
+        },
+        "arm64": {
+            "url": "https://github.com/petrhromadka/agent-tag/releases/download/v@VERSION@/agent-tag-windows-arm64.exe#/agent-tag.exe",
+            "hash": "@SHA256_WINDOWS_ARM64@"
+        }
+    },
+    "bin": "agent-tag.exe",
+    "checkver": "github",
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/petrhromadka/agent-tag/releases/download/v$version/agent-tag-windows-amd64.exe#/agent-tag.exe"
+            },
+            "arm64": {
+                "url": "https://github.com/petrhromadka/agent-tag/releases/download/v$version/agent-tag-windows-arm64.exe#/agent-tag.exe"
+            }
+        },
+        "hash": {
+            "url": "$baseurl/SHA256SUMS"
+        }
+    }
+}
