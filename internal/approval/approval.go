@@ -204,9 +204,31 @@ func RouteDigest(tagID, rule string) string {
 	}{1, SurfaceGateway, tagID, rule})
 }
 
-func requestPath(dir, id string) string { return filepath.Join(dir, "requests", id+".json") }
-func grantPath(dir, id string) string   { return filepath.Join(dir, "grants", id+".jws") }
-func usedPath(dir, id string) string    { return filepath.Join(dir, "used", id) }
+// invalidName is the file name of an id that is not of the shape of one: the path helpers never put
+// text of a request, a token or a file into a path unless it matches the id patterns, so that a
+// forged id cannot name a file outside the directory.
+const invalidName = "invalid-id"
+
+func requestPath(dir, id string) string {
+	if !tag.RequestIDPattern.MatchString(id) {
+		return filepath.Join(dir, "requests", invalidName)
+	}
+	return filepath.Join(dir, "requests", id+".json")
+}
+
+func grantPath(dir, id string) string {
+	if !tag.RequestIDPattern.MatchString(id) {
+		return filepath.Join(dir, "grants", invalidName)
+	}
+	return filepath.Join(dir, "grants", id+".jws")
+}
+
+func usedPath(dir, id string) string {
+	if !tag.ApprovalIDPattern.MatchString(id) {
+		return filepath.Join(dir, "used", invalidName)
+	}
+	return filepath.Join(dir, "used", id)
+}
 
 // Put records that a request was refused: it writes the request, or, when a
 // request with the same id is there, counts one more refusal on it. A request
@@ -411,6 +433,9 @@ func IsUsed(dir, approvalID string) bool {
 func Use(dir string, a *tag.Approval) error {
 	if !a.Once {
 		return nil
+	}
+	if !tag.ApprovalIDPattern.MatchString(a.ID) {
+		return fmt.Errorf("%w: the approval id %q is not of the shape of one", tag.ErrApprovalBad, a.ID)
 	}
 	if err := os.MkdirAll(filepath.Join(dir, "used"), 0o700); err != nil {
 		return err

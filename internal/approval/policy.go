@@ -373,7 +373,12 @@ func absPath(base, p string) string {
 		if base == "" {
 			base, _ = os.Getwd()
 		}
-		p = filepath.Join(base, p)
+		if p != "" && (p[0] == '/' || p[0] == '\\') && filepath.VolumeName(p) == "" {
+			// Rooted without a drive (Windows: "/etc/hosts" is on the current drive, not inside the workspace).
+			p = filepath.VolumeName(base) + p
+		} else {
+			p = filepath.Join(base, p)
+		}
 	}
 	return resolve(filepath.Clean(p))
 }
