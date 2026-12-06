@@ -78,6 +78,10 @@ The HTML page and the Markdown report have the same sections, in this order:
 
 A long table is cut at 200 rows; the counts above it always include everything.
 
+![The Tool calls section on a desktop: totals, the tools called most often and one row per launch with its verdict](img/report-tool-calls-1280-light.png)
+
+![The Tool calls section on a 390 pixel phone in dark mode: one card per launch](img/report-tool-calls-390-dark.png)
+
 ## The HTML file
 
 The page is one file, built to stay that way:
