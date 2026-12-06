@@ -1,0 +1,500 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "serialNumber": "urn:uuid:a780dc5f-d42a-50b5-bb72-3fbc8fcb92b0",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-06T09:00:00Z",
+    "lifecycles": [
+      {
+        "phase": "operations"
+      }
+    ],
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "agent-tag",
+          "version": "v0.52.0"
+        }
+      ]
+    },
+    "component": {
+      "type": "application",
+      "bom-ref": "agent:agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+      "name": "Fixture Agent cursor-agent",
+      "description": "the agent harness of tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef (agent release-bot, owner Example Team)",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "abababababababababababababababababababababababababababababababab"
+        }
+      ],
+      "properties": [
+        {
+          "name": "agent-tag:tag-id",
+          "value": "agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef"
+        },
+        {
+          "name": "agent-tag:agent-kind",
+          "value": "cursor-agent"
+        },
+        {
+          "name": "agent-tag:agent",
+          "value": "release-bot"
+        },
+        {
+          "name": "agent-tag:owner",
+          "value": "Example Team"
+        },
+        {
+          "name": "agent-tag:exe-source",
+          "value": "tag binding"
+        }
+      ]
+    },
+    "properties": [
+      {
+        "name": "agent-tag:bom-schema",
+        "value": "1"
+      },
+      {
+        "name": "agent-tag:device",
+        "value": "fixture-host"
+      },
+      {
+        "name": "agent-tag:os",
+        "value": "linux"
+      },
+      {
+        "name": "agent-tag:project",
+        "value": "<fixtures>/project"
+      },
+      {
+        "name": "agent-tag:inventory-time",
+        "value": "2026-12-06T09:00:00Z"
+      },
+      {
+        "name": "agent-tag:user",
+        "value": "fixture"
+      }
+    ]
+  },
+  "components": [
+    {
+      "type": "machine-learning-model",
+      "bom-ref": "model:anthropic/claude-sonnet-5-5",
+      "supplier": {
+        "name": "anthropic"
+      },
+      "name": "claude-sonnet-5-5",
+      "description": "the model the operator says the agent runs; agent-tag cannot see which model the agent calls, and the model has no hash",
+      "properties": [
+        {
+          "name": "agent-tag:declared-by",
+          "value": "operator"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "mcp:9a1295ff4fb2f6d5",
+      "name": "docs",
+      "description": "MCP server of cursor-agent, user scope, from ~/.cursor/mcp.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "49da35a90ac78ca80fbfae95eafa59e44d5d744a002d3ee89c3cf7a90ae30c27"
+        }
+      ],
+      "properties": [
+        {
+          "name": "agent-tag:artifact",
+          "value": "mcp"
+        },
+        {
+          "name": "agent-tag:scope",
+          "value": "user"
+        },
+        {
+          "name": "agent-tag:source",
+          "value": "~/.cursor/mcp.json"
+        },
+        {
+          "name": "agent-tag:transport",
+          "value": "stdio"
+        },
+        {
+          "name": "agent-tag:command",
+          "value": "mcp-docs"
+        },
+        {
+          "name": "agent-tag:exe",
+          "value": "~/bin/mcp-docs"
+        },
+        {
+          "name": "agent-tag:exe-sha256",
+          "value": "240348cdf492e0727793ea31f9398203110c9786606846ffcf7f7f4a5c3957c1"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "mcp:51b57211c1be8b8f",
+      "name": "figma",
+      "description": "MCP server of cursor-agent, user scope, from ~/.cursor/mcp.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5aabdcc73beab91302d78c323b7fa57622e40cfd3024af0f2e3272e295ea501c"
+        }
+      ],
+      "properties": [
+        {
+          "name": "agent-tag:artifact",
+          "value": "mcp"
+        },
+        {
+          "name": "agent-tag:scope",
+          "value": "user"
+        },
+        {
+          "name": "agent-tag:source",
+          "value": "~/.cursor/mcp.json"
+        },
+        {
+          "name": "agent-tag:transport",
+          "value": "http"
+        },
+        {
+          "name": "agent-tag:url",
+          "value": "https://mcp.figma.example/sse"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "mcp:552a5076794faca8",
+      "name": "db",
+      "description": "MCP server of cursor-agent, project scope, from .cursor/mcp.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "82cabdc4d1a925d57fd72273d93d130f30890c3de4dd6a37dd5c0bd268915432"
+        }
+      ],
+      "properties": [
+        {
+          "name": "agent-tag:artifact",
+          "value": "mcp"
+        },
+        {
+          "name": "agent-tag:scope",
+          "value": "project"
+        },
+        {
+          "name": "agent-tag:source",
+          "value": ".cursor/mcp.json"
+        },
+        {
+          "name": "agent-tag:note",
+          "value": "runs the package or image its arguments name; the hash of the runner does not cover it, the arguments pin it"
+        },
+        {
+          "name": "agent-tag:transport",
+          "value": "stdio"
+        },
+        {
+          "name": "agent-tag:command",
+          "value": "npx"
+        },
+        {
+          "name": "agent-tag:exe",
+          "value": "~/bin/npx"
+        },
+        {
+          "name": "agent-tag:exe-sha256",
+          "value": "f0ddb8c7b63990645f58cf34258f330ee919c6073c04e536477048d8695995dc"
+        },
+        {
+          "name": "agent-tag:args",
+          "value": "[\"-y\",\"@example/db-mcp\"]"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "skill:eee322385ae6e5fd",
+      "name": "lint-fixer",
+      "description": "skill of cursor-agent, user scope, from ~/.cursor/skills",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "19e4ac737c05499a1056fa5fe03f4ed66e2b0ccd1cd707e290c73acb255e96cc"
+        }
+      ],
+      "properties": [
+        {
+          "name": "agent-tag:artifact",
+          "value": "skill"
+        },
+        {
+          "name": "agent-tag:scope",
+          "value": "user"
+        },
+        {
+          "name": "agent-tag:source",
+          "value": "~/.cursor/skills"
+        },
+        {
+          "name": "agent-tag:files",
+          "value": "2"
+        }
+      ],
+      "components": [
+        {
+          "type": "file",
+          "name": "SKILL.md",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "7e0324c0be3efe32b22c6881554a8488b2326718329bc5b3ad48d3ca2e88b970"
+            }
+          ],
+          "properties": [
+            {
+              "name": "agent-tag:part",
+              "value": "file"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "name": "scripts/run.sh",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "a4e0317eafab5cf1bc4a0041c7c8aeb6ece56fe72e7b2b3017a8a6574614cd35"
+            }
+          ],
+          "properties": [
+            {
+              "name": "agent-tag:part",
+              "value": "file"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "hook:bfa47cdc0e719250",
+      "name": "beforeShellExecution: /opt/audit/check-shell.sh",
+      "description": "hook of cursor-agent, user scope, from ~/.cursor/hooks.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "93c0acc7dc482c6434d014529a51063f54d4245433b9a9c3bb65551ea26e18d7"
+        }
+      ],
+      "properties": [
+        {
+          "name": "agent-tag:artifact",
+          "value": "hook"
+        },
+        {
+          "name": "agent-tag:scope",
+          "value": "user"
+        },
+        {
+          "name": "agent-tag:source",
+          "value": "~/.cursor/hooks.json"
+        },
+        {
+          "name": "agent-tag:event",
+          "value": "beforeShellExecution"
+        },
+        {
+          "name": "agent-tag:matcher",
+          "value": "rm|curl"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "hook:417c1cd10efd1787",
+      "name": "sessionStart: '/usr/local/bin/agent-tag' attach --agent cursor --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+      "description": "hook of cursor-agent, user scope, from ~/.cursor/hooks.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "907c7ef9b51c503b6be80d7beed8c0d9c843aeff2a07d728aed7a9969453d03b"
+        }
+      ],
+      "properties": [
+        {
+          "name": "agent-tag:artifact",
+          "value": "hook"
+        },
+        {
+          "name": "agent-tag:scope",
+          "value": "user"
+        },
+        {
+          "name": "agent-tag:source",
+          "value": "~/.cursor/hooks.json"
+        },
+        {
+          "name": "agent-tag:event",
+          "value": "sessionStart"
+        },
+        {
+          "name": "agent-tag:attach-hook",
+          "value": "true"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "hook:4d28b2cbc5bc36ef",
+      "name": "sessionStart: ./.cursor/hooks/start.sh",
+      "description": "hook of cursor-agent, project scope, from .cursor/hooks.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "8e5ba9a8d6439362598ac6428b6a52c14b97c4d7fdcdd5ca3c8a92c74cd2ed03"
+        }
+      ],
+      "properties": [
+        {
+          "name": "agent-tag:artifact",
+          "value": "hook"
+        },
+        {
+          "name": "agent-tag:scope",
+          "value": "project"
+        },
+        {
+          "name": "agent-tag:source",
+          "value": ".cursor/hooks.json"
+        },
+        {
+          "name": "agent-tag:event",
+          "value": "sessionStart"
+        },
+        {
+          "name": "agent-tag:runs-before-attach",
+          "value": "unknown"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "rules:d9c9a87c21575999",
+      "name": ".cursor/rules/nested/api.mdc",
+      "description": "rules file of cursor-agent, project scope, from .cursor/rules/nested/api.mdc",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "586048220a63d4cc08a6ef66e5ef9191098a34fae80db02614c72d7b15229680"
+        }
+      ],
+      "properties": [
+        {
+          "name": "agent-tag:artifact",
+          "value": "rules"
+        },
+        {
+          "name": "agent-tag:scope",
+          "value": "project"
+        },
+        {
+          "name": "agent-tag:source",
+          "value": ".cursor/rules/nested/api.mdc"
+        },
+        {
+          "name": "agent-tag:size",
+          "value": "41"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "rules:19206aa0ee1b2b33",
+      "name": ".cursor/rules/style.mdc",
+      "description": "rules file of cursor-agent, project scope, from .cursor/rules/style.mdc",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "21d6d8725be1670cca81ca0f173224d2e65c11a756b5e0408622f378ee8599ac"
+        }
+      ],
+      "properties": [
+        {
+          "name": "agent-tag:artifact",
+          "value": "rules"
+        },
+        {
+          "name": "agent-tag:scope",
+          "value": "project"
+        },
+        {
+          "name": "agent-tag:source",
+          "value": ".cursor/rules/style.mdc"
+        },
+        {
+          "name": "agent-tag:size",
+          "value": "62"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "rules:612a497b9b168daa",
+      "name": "AGENTS.md",
+      "description": "rules file of cursor-agent, project scope, from AGENTS.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "e658d1fd1b5cee8fdc4a950e967acf336c8076c032ce193152c6a554094a604c"
+        }
+      ],
+      "properties": [
+        {
+          "name": "agent-tag:artifact",
+          "value": "rules"
+        },
+        {
+          "name": "agent-tag:scope",
+          "value": "project"
+        },
+        {
+          "name": "agent-tag:source",
+          "value": "AGENTS.md"
+        },
+        {
+          "name": "agent-tag:size",
+          "value": "30"
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "agent:agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+      "dependsOn": [
+        "model:anthropic/claude-sonnet-5-5",
+        "mcp:9a1295ff4fb2f6d5",
+        "mcp:51b57211c1be8b8f",
+        "mcp:552a5076794faca8",
+        "skill:eee322385ae6e5fd",
+        "hook:bfa47cdc0e719250",
+        "hook:417c1cd10efd1787",
+        "hook:4d28b2cbc5bc36ef",
+        "rules:d9c9a87c21575999",
+        "rules:19206aa0ee1b2b33",
+        "rules:612a497b9b168daa"
+      ]
+    }
+  ]
+}

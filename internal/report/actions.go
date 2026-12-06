@@ -158,6 +158,7 @@ func actions(r *Report) []Action {
 		}
 	}
 	r.configActions(add)
+	r.bomActions(add)
 
 	if n := len(r.Problems); n > 0 {
 		add(6, n, fmt.Sprintf("%d input problem%s", n, plural(n, "", "s")),

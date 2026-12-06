@@ -57,6 +57,7 @@ on a link or anchor that does not resolve ([Development](development.md#document
 | [Fleet report](report.md) | One self-contained HTML page and a Markdown file from scan, reconcile and gateway output: totals, untagged and foreign agents first, owners, hosts, timeline and what to do. |
 | [Detection content](detection.md) | The rules for Defender, Sigma and Sysmon, Falcon, Elastic, osquery and Wazuh: what each one finds and how to deploy it. The rule files, their cadence and how CI validates them are listed in [rules/README.md](../rules/README.md). |
 | [Inventory](inventory.md) | `agent-tag inventory` and `allow`: the MCP servers, skills, hooks and rules files of the agents on a machine, with hashes of the artifacts, drift against a baseline, a signed allow-list that travels in the registry, and the findings `scan --inventory` and `report` raise. |
+| [Agent BOM](bom.md) | `agent-tag bom` and `bom verify`: a signed CycloneDX bill of materials of a tagged agent (harness, model, MCP servers, skills, hooks, rules files) in an in-toto Statement and a DSSE envelope, its digest in a passport, and the fleet report section for agents that drifted from it. |
 | [Agent catalog](catalog.md) | List and search the 20 AI agents (and VS Code's agent mode) agent-tag knows, with install paths, model hosts and what can be enforced; the catalog file format and how to add an agent are in [catalog/README.md](../catalog/README.md). |
 
 ## Network side

@@ -86,6 +86,7 @@ func (r *Report) WriteMarkdown(w io.Writer) error {
 		r.mdTraffic(&b)
 		r.mdToolCalls(&b)
 		r.mdConfigs(&b)
+		r.mdBOMs(&b)
 		ok := r.OK()
 		fmt.Fprintf(&b, "## Verified agents (%d)\n\n", len(ok))
 		if len(ok) == 0 {

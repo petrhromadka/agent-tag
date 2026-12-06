@@ -106,6 +106,9 @@ func (a *App) fleetReport(args []string) int {
 				return exitInvalid
 			}
 			res.rep.Configuration = run.summary
+			if res.rep.BOM, err = a.bomSummary(t.store, run.inv); err != nil {
+				a.errorf("note: the agent BOMs were not checked: %v", err)
+			}
 		}
 		reports, reportNames = append(reports, res.rep), append(reportNames, "this machine ("+t.device+")")
 		newAt = time.Now()

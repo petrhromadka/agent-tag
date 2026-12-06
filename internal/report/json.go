@@ -5,6 +5,7 @@ import (
 	"io"
 	"time"
 
+	"github.com/petrhromadka/agent-tag/internal/bom"
 	"github.com/petrhromadka/agent-tag/internal/fleet"
 	"github.com/petrhromadka/agent-tag/internal/inventory"
 	"github.com/petrhromadka/agent-tag/internal/reconcile"
@@ -139,6 +140,7 @@ func (r *Report) WriteJSON(w io.Writer) error {
 		ToolCalls *jsonToolCalls `json:"tool_calls,omitempty"`
 		// Changes is what changed since the earlier report of --compare.
 		Configs  []jsonConfig `json:"configuration"`
+		BOMs     []jsonBOM    `json:"bom"`
 		Changes  *fleet.Diff  `json:"changes,omitempty"`
 		Compared []string     `json:"compared,omitempty"`
 		Actions  []jsonAction `json:"actions"`
@@ -228,6 +230,14 @@ func (r *Report) WriteJSON(w io.Writer) error {
 			sum.Findings = []inventory.Finding{}
 		}
 		doc.Configs = append(doc.Configs, jsonConfig{Name: strip(c.Name), Summary: sum})
+	}
+	doc.BOMs = []jsonBOM{}
+	for _, in := range r.BOMs {
+		sum := in.Summary
+		if sum.Entries == nil {
+			sum.Entries = []bom.Entry{}
+		}
+		doc.BOMs = append(doc.BOMs, jsonBOM{Name: strip(in.Name), Summary: sum})
 	}
 	doc.Actions = []jsonAction{}
 	for _, a := range r.Actions {

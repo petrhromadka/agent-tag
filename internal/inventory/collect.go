@@ -388,12 +388,12 @@ func (c *collector) readSkills(cfg catalog.Config, dir string, h Home) {
 		}
 		a := c.base(cfg, dir, h)
 		a.Kind, a.Name = KindSkill, e.Name()
-		hash, files, note, err := treeHash(skill)
+		hash, files, note, parts, err := treeHash(skill)
 		if err != nil {
 			c.problem("%s/%s: %v", shown, e.Name(), err)
 			continue
 		}
-		a.Hash, a.Files, a.Note = hash, files, note
+		a.Hash, a.Files, a.Note, a.Parts = hash, files, note, parts
 		c.inv.Artifacts = append(c.inv.Artifacts, a)
 	}
 }

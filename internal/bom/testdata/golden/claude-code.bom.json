@@ -1,0 +1,628 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "serialNumber": "urn:uuid:24651e1d-a944-54ba-b35c-b2b9addaa3d2",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-06T09:00:00Z",
+    "lifecycles": [
+      {
+        "phase": "operations"
+      }
+    ],
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "agent-tag",
+          "version": "v0.52.0"
+        }
+      ]
+    },
+    "component": {
+      "type": "application",
+      "bom-ref": "agent:agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+      "name": "Fixture Agent claude-code",
+      "description": "the agent harness of tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef (agent release-bot, owner Example Team)",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "abababababababababababababababababababababababababababababababab"
+        }
+      ],
+      "properties": [
+        {
+          "name": "agent-tag:tag-id",
+          "value": "agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef"
+        },
+        {
+          "name": "agent-tag:agent-kind",
+          "value": "claude-code"
+        },
+        {
+          "name": "agent-tag:agent",
+          "value": "release-bot"
+        },
+        {
+          "name": "agent-tag:owner",
+          "value": "Example Team"
+        },
+        {
+          "name": "agent-tag:exe-source",
+          "value": "tag binding"
+        }
+      ]
+    },
+    "properties": [
+      {
+        "name": "agent-tag:bom-schema",
+        "value": "1"
+      },
+      {
+        "name": "agent-tag:device",
+        "value": "fixture-host"
+      },
+      {
+        "name": "agent-tag:os",
+        "value": "linux"
+      },
+      {
+        "name": "agent-tag:project",
+        "value": "<fixtures>/project"
+      },
+      {
+        "name": "agent-tag:inventory-time",
+        "value": "2026-12-06T09:00:00Z"
+      },
+      {
+        "name": "agent-tag:user",
+        "value": "fixture"
+      }
+    ]
+  },
+  "components": [
+    {
+      "type": "machine-learning-model",
+      "bom-ref": "model:anthropic/claude-sonnet-5-5",
+      "supplier": {
+        "name": "anthropic"
+      },
+      "name": "claude-sonnet-5-5",
+      "description": "the model the operator says the agent runs; agent-tag cannot see which model the agent calls, and the model has no hash",
+      "properties": [
+        {
+          "name": "agent-tag:declared-by",
+          "value": "operator"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "mcp:59f7b76d24f380b6",
+      "name": "docs",
+      "description": "MCP server of claude-code, user scope, from ~/.claude.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "d9d45c35e3d60497b3845726aedef75be3bec2bc7ce131c2277eb8bf3aac6cd6"
+        }
+      ],
+      "properties": [
+        {
+          "name": "agent-tag:artifact",
+          "value": "mcp"
+        },
+        {
+          "name": "agent-tag:scope",
+          "value": "user"
+        },
+        {
+          "name": "agent-tag:source",
+          "value": "~/.claude.json"
+        },
+        {
+          "name": "agent-tag:transport",
+          "value": "stdio"
+        },
+        {
+          "name": "agent-tag:command",
+          "value": "mcp-docs"
+        },
+        {
+          "name": "agent-tag:exe",
+          "value": "~/bin/mcp-docs"
+        },
+        {
+          "name": "agent-tag:exe-sha256",
+          "value": "240348cdf492e0727793ea31f9398203110c9786606846ffcf7f7f4a5c3957c1"
+        },
+        {
+          "name": "agent-tag:args",
+          "value": "[\"--api-key\",\"<redacted>\",\"--port=7777\"]"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "mcp:f2c54d1500ccf6d6",
+      "name": "filesystem",
+      "description": "MCP server of claude-code, user scope, from ~/.claude.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "fcf9a601969c5bc4bcbc97ead7485f0407310247f4e382a079cf7bcdb1cc4957"
+        }
+      ],
+      "properties": [
+        {
+          "name": "agent-tag:artifact",
+          "value": "mcp"
+        },
+        {
+          "name": "agent-tag:scope",
+          "value": "user"
+        },
+        {
+          "name": "agent-tag:source",
+          "value": "~/.claude.json"
+        },
+        {
+          "name": "agent-tag:note",
+          "value": "runs the package or image its arguments name; the hash of the runner does not cover it, the arguments pin it"
+        },
+        {
+          "name": "agent-tag:transport",
+          "value": "stdio"
+        },
+        {
+          "name": "agent-tag:command",
+          "value": "npx"
+        },
+        {
+          "name": "agent-tag:exe",
+          "value": "~/bin/npx"
+        },
+        {
+          "name": "agent-tag:exe-sha256",
+          "value": "f0ddb8c7b63990645f58cf34258f330ee919c6073c04e536477048d8695995dc"
+        },
+        {
+          "name": "agent-tag:args",
+          "value": "[\"-y\",\"@modelcontextprotocol/server-filesystem\",\"/srv/data\"]"
+        },
+        {
+          "name": "agent-tag:env",
+          "value": "LOG_LEVEL"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "mcp:372a971b15c6660c",
+      "name": "remote",
+      "description": "MCP server of claude-code, user scope, from ~/.claude.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "1c5dca6759bed7b51806b41bc0e69bf41c20aad1dd3a8cb94f372efc992a77e9"
+        }
+      ],
+      "properties": [
+        {
+          "name": "agent-tag:artifact",
+          "value": "mcp"
+        },
+        {
+          "name": "agent-tag:scope",
+          "value": "user"
+        },
+        {
+          "name": "agent-tag:source",
+          "value": "~/.claude.json"
+        },
+        {
+          "name": "agent-tag:transport",
+          "value": "http"
+        },
+        {
+          "name": "agent-tag:url",
+          "value": "https://mcp.example.com/mcp?api_key=<redacted>"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "mcp:d0d26b16d6e31658",
+      "name": "scripted",
+      "description": "MCP server of claude-code, user scope, from ~/.claude.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "460b9feb5b967f60a4d2407bcc409fdb80243045fa0ddc575fe0af7b43e4cf18"
+        }
+      ],
+      "properties": [
+        {
+          "name": "agent-tag:artifact",
+          "value": "mcp"
+        },
+        {
+          "name": "agent-tag:scope",
+          "value": "user"
+        },
+        {
+          "name": "agent-tag:source",
+          "value": "~/.claude.json"
+        },
+        {
+          "name": "agent-tag:transport",
+          "value": "stdio"
+        },
+        {
+          "name": "agent-tag:command",
+          "value": "node"
+        },
+        {
+          "name": "agent-tag:exe",
+          "value": "~/bin/node"
+        },
+        {
+          "name": "agent-tag:exe-sha256",
+          "value": "e6574b0a0632d955f479dfeb831642763293a00ac07f2b6d674fffacde5402bb"
+        },
+        {
+          "name": "agent-tag:script",
+          "value": "~/srv/server.js"
+        },
+        {
+          "name": "agent-tag:script-sha256",
+          "value": "4bc866fd9ae7bdda13a5c487e0f31e3c67cab44c4295515ad316fb05eab0a644"
+        },
+        {
+          "name": "agent-tag:args",
+          "value": "[\"--no-warnings\",\"srv/server.js\",\"--stdio\"]"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "mcp:955c3ce448f5c361",
+      "name": "build-tools",
+      "description": "MCP server of claude-code, project scope, from .mcp.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "19a0bcfa3cbdf92002c20a0c40127dbe3c0be6ec98fdc313707ea820b0653cc4"
+        }
+      ],
+      "properties": [
+        {
+          "name": "agent-tag:artifact",
+          "value": "mcp"
+        },
+        {
+          "name": "agent-tag:scope",
+          "value": "project"
+        },
+        {
+          "name": "agent-tag:source",
+          "value": ".mcp.json"
+        },
+        {
+          "name": "agent-tag:transport",
+          "value": "stdio"
+        },
+        {
+          "name": "agent-tag:command",
+          "value": "./tools/mcp-build"
+        },
+        {
+          "name": "agent-tag:exe",
+          "value": "tools/mcp-build"
+        },
+        {
+          "name": "agent-tag:exe-sha256",
+          "value": "9f3f3c2c0acd829a96d6d154efd53ac54cd5f2324f4792e686e50d4afbd8643c"
+        },
+        {
+          "name": "agent-tag:args",
+          "value": "[\"serve\"]"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "skill:532c4904c9da1233",
+      "name": "pdf-reports",
+      "description": "skill of claude-code, user scope, from ~/.claude/skills",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c75a6a1364f62d125c0018c12b97711a42b0256b94082358a548148d35a90143"
+        }
+      ],
+      "properties": [
+        {
+          "name": "agent-tag:artifact",
+          "value": "skill"
+        },
+        {
+          "name": "agent-tag:scope",
+          "value": "user"
+        },
+        {
+          "name": "agent-tag:source",
+          "value": "~/.claude/skills"
+        },
+        {
+          "name": "agent-tag:files",
+          "value": "2"
+        }
+      ],
+      "components": [
+        {
+          "type": "file",
+          "name": "SKILL.md",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "c0857109daee5cc3afed36f195a9ba67c160b63a7f3ace3958b5cc3773d107a2"
+            }
+          ],
+          "properties": [
+            {
+              "name": "agent-tag:part",
+              "value": "file"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "name": "scripts/run.sh",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "a4e0317eafab5cf1bc4a0041c7c8aeb6ece56fe72e7b2b3017a8a6574614cd35"
+            }
+          ],
+          "properties": [
+            {
+              "name": "agent-tag:part",
+              "value": "file"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "skill:5f1cd77471e7570e",
+      "name": "release-notes",
+      "description": "skill of claude-code, project scope, from .claude/skills",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "22884d17e5684f1da8f465b230f1768662a4fe2d33e440ae4d59025a4c3ea5fc"
+        }
+      ],
+      "properties": [
+        {
+          "name": "agent-tag:artifact",
+          "value": "skill"
+        },
+        {
+          "name": "agent-tag:scope",
+          "value": "project"
+        },
+        {
+          "name": "agent-tag:source",
+          "value": ".claude/skills"
+        },
+        {
+          "name": "agent-tag:files",
+          "value": "1"
+        }
+      ],
+      "components": [
+        {
+          "type": "file",
+          "name": "SKILL.md",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "ef426528c9bad90cfbc56eac35d0278dc4d485c06ff103eadea950f24108fe75"
+            }
+          ],
+          "properties": [
+            {
+              "name": "agent-tag:part",
+              "value": "file"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "hook:55910ca216ba841a",
+      "name": "PreToolUse: /opt/audit/log-tool.sh",
+      "description": "hook of claude-code, user scope, from ~/.claude/settings.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "58d6f3478998bf3fc78984180709d63264a790ecc0c627736e0dee3c021b3835"
+        }
+      ],
+      "properties": [
+        {
+          "name": "agent-tag:artifact",
+          "value": "hook"
+        },
+        {
+          "name": "agent-tag:scope",
+          "value": "user"
+        },
+        {
+          "name": "agent-tag:source",
+          "value": "~/.claude/settings.json"
+        },
+        {
+          "name": "agent-tag:event",
+          "value": "PreToolUse"
+        },
+        {
+          "name": "agent-tag:matcher",
+          "value": "Bash"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "hook:f702ad1eaf27bf02",
+      "name": "SessionStart: /usr/local/bin/agent-tag attach --agent claude-code --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+      "description": "hook of claude-code, user scope, from ~/.claude/settings.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f27878fa64948dd78a029a35d233cb2c5c80fc8bdca865eb1a62f17bd5fe2863"
+        }
+      ],
+      "properties": [
+        {
+          "name": "agent-tag:artifact",
+          "value": "hook"
+        },
+        {
+          "name": "agent-tag:scope",
+          "value": "user"
+        },
+        {
+          "name": "agent-tag:source",
+          "value": "~/.claude/settings.json"
+        },
+        {
+          "name": "agent-tag:event",
+          "value": "SessionStart"
+        },
+        {
+          "name": "agent-tag:attach-hook",
+          "value": "true"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "hook:59a8adb16af93797",
+      "name": "SessionStart: sh .claude/setup.sh",
+      "description": "hook of claude-code, project scope, from .claude/settings.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "81874abd8ffaec8ce51f002432f28e3129b76106cbc0f7c12728e10fca9263a2"
+        }
+      ],
+      "properties": [
+        {
+          "name": "agent-tag:artifact",
+          "value": "hook"
+        },
+        {
+          "name": "agent-tag:scope",
+          "value": "project"
+        },
+        {
+          "name": "agent-tag:source",
+          "value": ".claude/settings.json"
+        },
+        {
+          "name": "agent-tag:event",
+          "value": "SessionStart"
+        },
+        {
+          "name": "agent-tag:runs-before-attach",
+          "value": "concurrent"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "rules:eb5c8ecdcd0877ba",
+      "name": "~/.claude/CLAUDE.md",
+      "description": "rules file of claude-code, user scope, from ~/.claude/CLAUDE.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "8b1ec4d9d787b429401478cb0f6f350a3a0849fd010ba366f36ff8ba49a4f718"
+        }
+      ],
+      "properties": [
+        {
+          "name": "agent-tag:artifact",
+          "value": "rules"
+        },
+        {
+          "name": "agent-tag:scope",
+          "value": "user"
+        },
+        {
+          "name": "agent-tag:source",
+          "value": "~/.claude/CLAUDE.md"
+        },
+        {
+          "name": "agent-tag:size",
+          "value": "40"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "rules:308ec79c6c4f540d",
+      "name": "CLAUDE.md",
+      "description": "rules file of claude-code, project scope, from CLAUDE.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "45639a35ee476a0b3b6e952b57851c2d2d0596a9fb9512c775bfb0a5fa858ee8"
+        }
+      ],
+      "properties": [
+        {
+          "name": "agent-tag:artifact",
+          "value": "rules"
+        },
+        {
+          "name": "agent-tag:scope",
+          "value": "project"
+        },
+        {
+          "name": "agent-tag:source",
+          "value": "CLAUDE.md"
+        },
+        {
+          "name": "agent-tag:size",
+          "value": "50"
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "agent:agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+      "dependsOn": [
+        "model:anthropic/claude-sonnet-5-5",
+        "mcp:59f7b76d24f380b6",
+        "mcp:f2c54d1500ccf6d6",
+        "mcp:372a971b15c6660c",
+        "mcp:d0d26b16d6e31658",
+        "mcp:955c3ce448f5c361",
+        "skill:532c4904c9da1233",
+        "skill:5f1cd77471e7570e",
+        "hook:55910ca216ba841a",
+        "hook:f702ad1eaf27bf02",
+        "hook:59a8adb16af93797",
+        "rules:eb5c8ecdcd0877ba",
+        "rules:308ec79c6c4f540d"
+      ]
+    }
+  ]
+}

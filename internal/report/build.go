@@ -184,6 +184,9 @@ func Build(opt Options, reports []*reconcile.Report, reportNames []string, logs 
 		if rep.Configuration != nil {
 			r.Configs = append(r.Configs, Configuration{Name: src.Name, Summary: *rep.Configuration})
 		}
+		if rep.BOM != nil {
+			r.BOMs = append(r.BOMs, BOMs{Name: src.Name, Summary: *rep.BOM})
+		}
 	}
 	for _, in := range opt.Inventories {
 		r.Sources = append(r.Sources, Source{Name: in.Name, Kind: "inventory"})

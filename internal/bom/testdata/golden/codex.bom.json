@@ -1,0 +1,481 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "serialNumber": "urn:uuid:5370059d-08a9-54d1-ba33-c71740d6f646",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-06T09:00:00Z",
+    "lifecycles": [
+      {
+        "phase": "operations"
+      }
+    ],
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "agent-tag",
+          "version": "v0.52.0"
+        }
+      ]
+    },
+    "component": {
+      "type": "application",
+      "bom-ref": "agent:agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+      "name": "Fixture Agent codex",
+      "description": "the agent harness of tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef (agent release-bot, owner Example Team)",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "abababababababababababababababababababababababababababababababab"
+        }
+      ],
+      "properties": [
+        {
+          "name": "agent-tag:tag-id",
+          "value": "agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef"
+        },
+        {
+          "name": "agent-tag:agent-kind",
+          "value": "codex"
+        },
+        {
+          "name": "agent-tag:agent",
+          "value": "release-bot"
+        },
+        {
+          "name": "agent-tag:owner",
+          "value": "Example Team"
+        },
+        {
+          "name": "agent-tag:exe-source",
+          "value": "tag binding"
+        }
+      ]
+    },
+    "properties": [
+      {
+        "name": "agent-tag:bom-schema",
+        "value": "1"
+      },
+      {
+        "name": "agent-tag:device",
+        "value": "fixture-host"
+      },
+      {
+        "name": "agent-tag:os",
+        "value": "linux"
+      },
+      {
+        "name": "agent-tag:project",
+        "value": "<fixtures>/project"
+      },
+      {
+        "name": "agent-tag:inventory-time",
+        "value": "2026-12-06T09:00:00Z"
+      },
+      {
+        "name": "agent-tag:user",
+        "value": "fixture"
+      }
+    ]
+  },
+  "components": [
+    {
+      "type": "machine-learning-model",
+      "bom-ref": "model:anthropic/claude-sonnet-5-5",
+      "supplier": {
+        "name": "anthropic"
+      },
+      "name": "claude-sonnet-5-5",
+      "description": "the model the operator says the agent runs; agent-tag cannot see which model the agent calls, and the model has no hash",
+      "properties": [
+        {
+          "name": "agent-tag:declared-by",
+          "value": "operator"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "mcp:ea07c032ca33195e",
+      "name": "docs",
+      "description": "MCP server of codex, user scope, from ~/.codex/config.toml",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "d9d45c35e3d60497b3845726aedef75be3bec2bc7ce131c2277eb8bf3aac6cd6"
+        }
+      ],
+      "properties": [
+        {
+          "name": "agent-tag:artifact",
+          "value": "mcp"
+        },
+        {
+          "name": "agent-tag:scope",
+          "value": "user"
+        },
+        {
+          "name": "agent-tag:source",
+          "value": "~/.codex/config.toml"
+        },
+        {
+          "name": "agent-tag:transport",
+          "value": "stdio"
+        },
+        {
+          "name": "agent-tag:command",
+          "value": "mcp-docs"
+        },
+        {
+          "name": "agent-tag:exe",
+          "value": "~/bin/mcp-docs"
+        },
+        {
+          "name": "agent-tag:exe-sha256",
+          "value": "240348cdf492e0727793ea31f9398203110c9786606846ffcf7f7f4a5c3957c1"
+        },
+        {
+          "name": "agent-tag:args",
+          "value": "[\"--api-key\",\"<redacted>\",\"--port=7777\"]"
+        },
+        {
+          "name": "agent-tag:env",
+          "value": "LOG"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "mcp:567074442cb19d44",
+      "name": "search",
+      "description": "MCP server of codex, user scope, from ~/.codex/config.toml",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "6d46f6f0d1b3e52e46df9046cb550c43db279c0c61703e9566c4d2ffe66cb37b"
+        }
+      ],
+      "properties": [
+        {
+          "name": "agent-tag:artifact",
+          "value": "mcp"
+        },
+        {
+          "name": "agent-tag:scope",
+          "value": "user"
+        },
+        {
+          "name": "agent-tag:source",
+          "value": "~/.codex/config.toml"
+        },
+        {
+          "name": "agent-tag:transport",
+          "value": "http"
+        },
+        {
+          "name": "agent-tag:url",
+          "value": "https://search.example.com/mcp"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "mcp:fcdbe78ff4ac4238",
+      "name": "ci",
+      "description": "MCP server of codex, project scope, from .codex/config.toml",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "26b9dec556b09c213c29a8801032106958ec8ae796a765a0d4ae418bb97fdca6"
+        }
+      ],
+      "properties": [
+        {
+          "name": "agent-tag:artifact",
+          "value": "mcp"
+        },
+        {
+          "name": "agent-tag:scope",
+          "value": "project"
+        },
+        {
+          "name": "agent-tag:source",
+          "value": ".codex/config.toml"
+        },
+        {
+          "name": "agent-tag:note",
+          "value": "runs the package or image its arguments name; the hash of the runner does not cover it, the arguments pin it"
+        },
+        {
+          "name": "agent-tag:transport",
+          "value": "stdio"
+        },
+        {
+          "name": "agent-tag:command",
+          "value": "uvx"
+        },
+        {
+          "name": "agent-tag:exe",
+          "value": "~/bin/uvx"
+        },
+        {
+          "name": "agent-tag:exe-sha256",
+          "value": "c08d65afe1b51e48f7d249bcf909ca3b993bc9ad6813a519c21e378de8361175"
+        },
+        {
+          "name": "agent-tag:args",
+          "value": "[\"ci-mcp==1.4.2\"]"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "skill:81e42b9d122f76a0",
+      "name": "code-review",
+      "description": "skill of codex, user scope, from ~/.agents/skills",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "175799472fd5351ce6b958e68e8a884818f3aef81c80a1d9f15a6632e37e3f2d"
+        }
+      ],
+      "properties": [
+        {
+          "name": "agent-tag:artifact",
+          "value": "skill"
+        },
+        {
+          "name": "agent-tag:scope",
+          "value": "user"
+        },
+        {
+          "name": "agent-tag:source",
+          "value": "~/.agents/skills"
+        },
+        {
+          "name": "agent-tag:files",
+          "value": "2"
+        }
+      ],
+      "components": [
+        {
+          "type": "file",
+          "name": "SKILL.md",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "fcb998006b4b4e987715b61626d411ebdcb4b4d3cc29e3ffccc5ac61b5e9970f"
+            }
+          ],
+          "properties": [
+            {
+              "name": "agent-tag:part",
+              "value": "file"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "name": "scripts/run.sh",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "a4e0317eafab5cf1bc4a0041c7c8aeb6ece56fe72e7b2b3017a8a6574614cd35"
+            }
+          ],
+          "properties": [
+            {
+              "name": "agent-tag:part",
+              "value": "file"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "hook:e690753b78d18cc4",
+      "name": "PreToolUse: /opt/audit/log-tool.sh",
+      "description": "hook of codex, user scope, from ~/.codex/config.toml",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c984144ccfb7ca21ee4cc12ec199e8d87a82813053579364571264ab528b48fe"
+        }
+      ],
+      "properties": [
+        {
+          "name": "agent-tag:artifact",
+          "value": "hook"
+        },
+        {
+          "name": "agent-tag:scope",
+          "value": "user"
+        },
+        {
+          "name": "agent-tag:source",
+          "value": "~/.codex/config.toml"
+        },
+        {
+          "name": "agent-tag:event",
+          "value": "PreToolUse"
+        },
+        {
+          "name": "agent-tag:matcher",
+          "value": "^Bash$"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "hook:2022cf13602bfdf7",
+      "name": "SessionStart: '/usr/local/bin/agent-tag' attach --agent codex --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+      "description": "hook of codex, user scope, from ~/.codex/hooks.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "40110db016cc0ccc8b3652cfd9ed699fa33d88669d63e8a740a0c30eaaceff86"
+        }
+      ],
+      "properties": [
+        {
+          "name": "agent-tag:artifact",
+          "value": "hook"
+        },
+        {
+          "name": "agent-tag:scope",
+          "value": "user"
+        },
+        {
+          "name": "agent-tag:source",
+          "value": "~/.codex/hooks.json"
+        },
+        {
+          "name": "agent-tag:event",
+          "value": "SessionStart"
+        },
+        {
+          "name": "agent-tag:attach-hook",
+          "value": "true"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "hook:57cba35467fc7452",
+      "name": "SessionStart: python3 scripts/prepare.py",
+      "description": "hook of codex, project scope, from .codex/hooks.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "7accb2d6e24c8c28906b8977376004d703e0eb95884e9b163c96d38bf7c5dbe5"
+        }
+      ],
+      "properties": [
+        {
+          "name": "agent-tag:artifact",
+          "value": "hook"
+        },
+        {
+          "name": "agent-tag:scope",
+          "value": "project"
+        },
+        {
+          "name": "agent-tag:source",
+          "value": ".codex/hooks.json"
+        },
+        {
+          "name": "agent-tag:event",
+          "value": "SessionStart"
+        },
+        {
+          "name": "agent-tag:matcher",
+          "value": "startup"
+        },
+        {
+          "name": "agent-tag:runs-before-attach",
+          "value": "concurrent"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "rules:0918fa87194c4823",
+      "name": "~/.codex/AGENTS.md",
+      "description": "rules file of codex, user scope, from ~/.codex/AGENTS.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "12e586f5e660b24ba14e823b98f7f1f53f67c161f5befd7634cf7c9c23bd4fbc"
+        }
+      ],
+      "properties": [
+        {
+          "name": "agent-tag:artifact",
+          "value": "rules"
+        },
+        {
+          "name": "agent-tag:scope",
+          "value": "user"
+        },
+        {
+          "name": "agent-tag:source",
+          "value": "~/.codex/AGENTS.md"
+        },
+        {
+          "name": "agent-tag:size",
+          "value": "49"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "rules:94aa0598c055ccd8",
+      "name": "AGENTS.md",
+      "description": "rules file of codex, project scope, from AGENTS.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c34249e77641160d136b82b5c5236f7dd6df3c9577a67751d37bfbce4a16cbed"
+        }
+      ],
+      "properties": [
+        {
+          "name": "agent-tag:artifact",
+          "value": "rules"
+        },
+        {
+          "name": "agent-tag:scope",
+          "value": "project"
+        },
+        {
+          "name": "agent-tag:source",
+          "value": "AGENTS.md"
+        },
+        {
+          "name": "agent-tag:size",
+          "value": "36"
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "agent:agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+      "dependsOn": [
+        "model:anthropic/claude-sonnet-5-5",
+        "mcp:ea07c032ca33195e",
+        "mcp:567074442cb19d44",
+        "mcp:fcdbe78ff4ac4238",
+        "skill:81e42b9d122f76a0",
+        "hook:e690753b78d18cc4",
+        "hook:2022cf13602bfdf7",
+        "hook:57cba35467fc7452",
+        "rules:0918fa87194c4823",
+        "rules:94aa0598c055ccd8"
+      ]
+    }
+  ]
+}

@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/petrhromadka/agent-tag/catalog"
+	"github.com/petrhromadka/agent-tag/internal/bom"
 	"github.com/petrhromadka/agent-tag/internal/inventory"
 )
 
@@ -228,5 +229,36 @@ func writeScanInventory(w io.Writer, st style, sum *inventory.Summary) {
 		}
 		fmt.Fprintf(w, "  %s  %s  %s %s  %s\n", sev, f.Code, f.Agent, f.Kind, oneLine(f.Name))
 		fmt.Fprintf(w, "      %s\n", f.Detail)
+	}
+}
+
+// writeScanBOM prints the agent BOM section of 'scan --inventory': the BOMs of this machine that
+// drifted or cannot be trusted, and how many are fine.
+func writeScanBOM(w io.Writer, st style, sum *bom.Summary) {
+	fmt.Fprintf(w, "\n%s\n", st.bold("Agent BOMs"))
+	ok := 0
+	for _, e := range sum.Entries {
+		if e.Status == bom.StatusOK {
+			ok++
+		}
+	}
+	fmt.Fprintf(w, "  %d BOM%s: %d unchanged, %d drifted, %d not trusted\n", len(sum.Entries), pluralS(len(sum.Entries)), ok, sum.Drifted, sum.Invalid)
+	for _, e := range sum.Entries {
+		if e.Status == bom.StatusOK {
+			continue
+		}
+		state := e.Status
+		switch e.Status {
+		case bom.StatusInvalid, bom.StatusDrifted:
+			state = st.red(state)
+		}
+		fmt.Fprintf(w, "  %s  %s (%s)  %s\n", state, oneLine(e.Agent), e.Kind, e.Detail)
+		for i, c := range e.Changes {
+			if i == 10 {
+				fmt.Fprintf(w, "      ... and %d more ('agent-tag bom verify %s' lists them all)\n", len(e.Changes)-i, e.TagID)
+				break
+			}
+			fmt.Fprintf(w, "      %s %s\n", c.Label(), c.Describe())
+		}
 	}
 }

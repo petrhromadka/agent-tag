@@ -10,6 +10,7 @@ already know about an agent in one system can be found from the tag, and the oth
 | The agent's own telemetry to carry the tag | [`run` and `wrap`](#opentelemetry-attributes) set resource attributes | OpenTelemetry GenAI semantic conventions |
 | A passport that a relying party in the Agent Passport format can read | [`export passport`](#export-an-agent-passport) | draft-le-agent-passport-03 |
 | To check such a passport against what this machine trusts | [`export verify`](#check-a-passport) | the same, section 4.6 |
+| A signed bill of materials of the agent (harness, model, MCP servers, skills, hooks, rules files), and its digest in a passport | [`bom`](bom.md), [`export passport --bom`](#export-an-agent-passport) | CycloneDX 1.6, in-toto Statement v1, DSSE 1.0, draft-le-agent-passport-03 |
 | Your A2A Agent Card signed by the owner key, and checked on another machine without fetching anything | [`card sign` and `card verify`](#sign-an-a2a-agent-card) | A2A v1.0 section 8.4, reference library `a2acrypto` |
 | A Signature Agent Card that is also an MCP Client ID Metadata Document | [`export sig-agent-card`](#publish-a-signature-agent-card) | draft-meunier-webbotauth-registry-04, draft-ietf-oauth-client-id-metadata-document-03 |
 | A gateway or a Web Bot Auth verifier to find the keys that certify launches | [`publish`](#publish-a-key-directory) writes a key directory | Web Bot Auth key directory (draft-ietf-webbotauth-httpsig-protocol-01) |
@@ -108,6 +109,7 @@ JSON. The tag must verify on this machine: no passport is made for an expired or
 | `--holder <key.pub>` | The agent's holder key. Default: the owner key (personal mode, as in [the gateway](gateway.md)) |
 | `--config <file>` | The agent framework's own configuration object (JSON, integers only), hashed in canonical form. Default: the digest of the tag's own policy |
 | `--tool <id>[=sha256:<hex>\|<file>]` | A tool of the build, with the digest of its attestation. Repeatable |
+| `--bom <file>` | The signed [agent BOM](bom.md) of this tag: its digest (SHA-256 over the RFC 8785 form of the CycloneDX document) is listed in `agent_build.tools` as `agent-tag:bom`. The draft's validators reject an `agent_build` member they do not know, and a tool with an attestation digest is where the draft has a place for the digest of a part of the build |
 | `--ttl` | Lifetime, default 1 hour, at most 24 hours (the draft's limit), cut at the tag's expiry |
 | `--sign`, `--key` | Sign with the owner key (default: the key that signed the tag) |
 
@@ -428,6 +430,9 @@ with a message that says so.
 - The Signature Agent Card is checked against the members and rules of the two drafts (the draft's
   own example is valid and rebuilds identically). No Web Bot Auth verifier and no MCP authorization
   server that resolves Client ID Metadata Documents has read one.
+- The agent BOM (`bom`) is validated against the pinned CycloneDX 1.6 JSON schema by a validator in
+  the tests, its DSSE signing against the protocol's pre-authentication example and a round trip. No
+  CycloneDX, in-toto or DSSE tool has read one; see [limits](limits.md#agent-bom).
 - No passport has been presented to an Agent Passport relying party (none is published), the
   SPIFFE and Entra ids have not been checked against SPIRE or Entra. The status lists have been
   checked against the draft's test vectors, not read by another implementation.

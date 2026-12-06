@@ -65,6 +65,7 @@ Linux, macOS and Windows.
 | v34 | Code quality and supply-chain CI: golangci-lint, govulncheck, CodeQL, fuzzing, coverage, pinned actions, Dependabot, Scorecard (done) | 520 lint findings nobody had looked at; a standard-library vulnerability in the pinned compiler; parsers never fed hostile input; workflow actions that tags could change; no coverage figure |
 | v36 | Examples, demo lab and README visuals (done) | A README that told and never showed; no scenario a reader could run in a minute; no way to see the gateway work without a deployment; recordings and screenshots that would drift from the program |
 | v51 | A2A Agent Card and Signature Agent Card: `card sign` and `card verify`, `export sig-agent-card`, `publish --sig-agent-card` (done) | An agent that A2A and MCP clients meet through a card nobody signed with a key they can trust; a Web Bot Auth card that had to be written by hand |
+| v52 | Agent BOM and provenance statement: `agent-tag bom` and `bom verify`, a CycloneDX 1.6 BOM of the harness, the model, MCP servers, skills, hooks and rules files in an in-toto Statement and a DSSE envelope signed by the owner key; the passport lists its digest; the fleet report lists the agents whose BOM drifted (done) | An agent whose parts nobody could list, hash and sign as one document that other tools read; a passport `agent_build` with no digest of the parts; no report of an agent that changed after its owner vouched for it |
 | v40 | Revocation that reaches running agents: `watch --enforce`, `agent-tag enforce`, alerts, enforcement state in `top` and the dashboard (done) | A revoked or expired tag that changes nothing for an agent that already runs |
 | v38 | Action audit: `agent-tag hook` records the tool calls of an agent's own hooks in an action log joined to the tag and launch (done) | A tag that says whose agent it is and nothing about what it did: no record of the commands, files and MCP servers of a launch, the data that CrowdStrike Agent Graph and SentinelOne sell |
 | v46 | Defender `AgentsInfo` as a reconcile input: inventoried-untagged, tagged-not-inventoried and auto-approve findings (done) | Defender's inventory of local agents and the agent-tag verdicts were two lists that never met: no id joins an `AgentsInfo` profile to a process, so an agent Defender knows but nobody tagged, a tagged agent Defender does not know, and an agent running with auto-approve under a tag that does not allow it, were all invisible |
@@ -1555,6 +1556,33 @@ that showed.
   the log shippers that already read the log; `top` and the dashboard do not show the chain status;
   `doctor` does not check it. The format has no second implementation. Not changed: a log written
   before this version is not rewritten.
+
+### v52: Agent BOM and provenance statement
+
+- `agent-tag bom <tag> --model vendor/model-id` writes a CycloneDX 1.6 BOM of one tagged agent: the
+  harness as an `application` with the executable's SHA-256 (the tag's single `sha256:` binding, or
+  the launch recorded by `--launch`), the model as a `machine-learning-model` named by the operator,
+  and the MCP servers, skills (with one nested component per file), hooks and rules files of the
+  v39 inventory as hashed components, with the inventory's own artifact hashes. The BOM is the
+  predicate of an in-toto Statement v1 (`https://cyclonedx.org/bom`; subjects the tag and the
+  executable) in a DSSE envelope signed with the owner key, written to `bom/<tag id>.dsse.json`.
+- `agent-tag bom verify` checks the envelope, every signature against this machine's trust, the
+  statement, the tag, and then reads the configuration again as the BOM recorded it: a new, changed
+  or removed component is a failed check that names it, a changed skill the file as well.
+- `export passport --bom <file>` lists the BOM digest (SHA-256 over the RFC 8785 form) in
+  `agent_build.tools` as `agent-tag:bom`, where the draft's strict `agent_build` has a place for it;
+  `export verify --bom <file>` checks it.
+- `scan --inventory` and `report --inventory` check the BOMs of the state directory against the
+  configuration they read; the fleet report has an **Agent BOM drift** section and a "what to do"
+  entry. The reconcile JSON has a `bom` member ([schema](schema/reconcile.schema.json)).
+- Golden BOMs for the five v39 fixture homes and a signed envelope, a test that validates each
+  against the pinned CycloneDX 1.6 JSON schema (a small validator in the test, no new module), the
+  DSSE protocol's PAE vector, a round trip and tamper cases, and `TestAgentBOM`, which drives the real
+  binary through sign, verify, a changed skill file, scan, report and a passport.
+- Reviewed in Chrome at 1280 and 390 pixels in light and dark ([bom.md](bom.md)).
+- Not done: signing with a keyless (Sigstore) identity, a BOM of the harness's own dependencies
+  (SPDX or CycloneDX of the agent's code), model weights or model-card data, continuous drift
+  detection, and enforcement on drift. [Limits](limits.md#agent-bom) has the rest.
 
 ## Not planned
 
