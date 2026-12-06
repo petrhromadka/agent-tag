@@ -573,6 +573,7 @@ func (s *Server) buildScan(ctx context.Context, start time.Time) (*scanPayload, 
 		return nil, err
 	}
 	agents, launchers := Group(res.Report, res.PPID)
+	annotateEnforcement(agents, res.Enforced)
 	problems, notes := res.Report.Problems, res.Notes
 	if problems == nil {
 		problems = []string{}

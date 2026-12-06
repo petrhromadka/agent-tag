@@ -11,7 +11,7 @@
 
 (() => {
   const AT = window.AT;
-  const { h, icon, CATS, CAT, catOf, badge, tone, parse, ago, timeEl, shortId, plural, basename, api, root, pageHead, notes } = AT;
+  const { h, icon, CATS, CAT, catOf, badge, tone, enforceInfo, parse, ago, timeEl, shortId, plural, basename, api, root, pageHead, notes } = AT;
 
   const HOUR = 3600 * 1000;
   const DAY = 24 * HOUR;
@@ -59,8 +59,10 @@
     const counts = Object.fromEntries(CATS.map((c) => [c.key, 0]));
     for (const a of agents) counts[catOf(a)]++;
     const total = agents.length;
-    const accounted = ACCOUNTED.reduce((n, k) => n + counts[k], 0);
-    return { agents, counts, total, accounted, problems: scan.problems || [], notes: scan.notes || [] };
+    // An agent whose tag lapsed since the launch is no longer accounted for, whatever it was.
+    const lapsed = agents.filter((a) => a.enforce).sort((a, b) => a.pid - b.pid);
+    const accounted = ACCOUNTED.reduce((n, k) => n + counts[k], 0) - lapsed.filter((a) => ACCOUNTED.includes(catOf(a))).length;
+    return { agents, counts, total, accounted, lapsed, problems: scan.problems || [], notes: scan.notes || [] };
   }
 
   function daysLeft(iso, now) {
@@ -104,6 +106,13 @@
       return { ...out, tone: 'idle', icon: 'ring', title: 'No agents are running', sub: 'There is nothing to account for right now. A new agent shows up here within a few seconds.' };
     }
     const tally = s.accounted + ' of ' + plural(s.total, 'agent') + ' accounted for';
+    if (s.lapsed.length) {
+      const n = s.lapsed.length;
+      const idle = s.lapsed.some((x) => !x.enforce.outcome);
+      return { ...out, tone: 'bad', icon: 'x', title: plural(n, 'agent') + (n === 1 ? ' runs' : ' run') + ' on a tag that no longer holds',
+        sub: tally + '.' + (idle ? ' No "agent-tag watch --enforce" is acting on ' + (n === 1 ? 'it' : 'them') + '.' : ''),
+        action: { text: 'Review the agents', href: '#/agents?q=enforce' } };
+    }
     if (bad) {
       return { ...out, tone: 'bad', icon: 'x', title: plural(bad, 'tag claim') + (bad === 1 ? ' does' : ' do') + ' not hold',
         sub: tally + (untagged ? ', ' + untagged + ' untagged' : '') + '.',
@@ -125,7 +134,12 @@
   function attentionModel(s, th) {
     const items = [];
     for (const p of s.problems) items.push({ kind: 'tone', tone: 'bad', label: 'Problem', title: 'Verification problem', sub: p });
-    const invalid = s.agents.filter((a) => catOf(a) === 'claim-invalid').sort((a, b) => a.pid - b.pid);
+    for (const a of s.lapsed) {
+      const e = enforceInfo(a);
+      items.push({ kind: 'tone', tone: e.tone || 'warn', label: 'Enforcement', title: (a.name || 'agent') + ' (pid ' + a.pid + ')',
+        sub: e.label, detail: e.text, href: '#/agents?q=' + a.pid });
+    }
+    const invalid = s.agents.filter((a) => catOf(a) === 'claim-invalid' && !a.enforce).sort((a, b) => a.pid - b.pid);
     for (const a of invalid) {
       items.push({ kind: 'cat', cat: 'claim-invalid', title: (a.name || 'agent') + ' (pid ' + a.pid + ')',
         sub: reasonText(a.reason), detail: a.detail,
@@ -152,7 +166,7 @@
     return { items, untagged: s.counts.untagged };
   }
 
-  const EVENT_TONE = { start: 'info', stop: '', refused: 'bad', attach: 'other', 'agent-start': 'good', 'agent-change': 'warn', 'agent-stop': '' };
+  const EVENT_TONE = { start: 'info', stop: '', refused: 'bad', attach: 'other', 'agent-start': 'good', 'agent-change': 'warn', 'agent-stop': '', enforced: 'bad' };
 
   // A stop record names no agent: its name comes from the start record of the same launch, or from the tag.
   function activityModel(launches, tags) {
@@ -165,6 +179,7 @@
       const sub = [];
       if (r.event === 'refused') sub.push(reasonText(r.reason) || 'Refused to start');
       else if (r.event === 'stop') sub.push(r.exit_code != null ? 'exit code ' + r.exit_code : 'stopped');
+      else if (r.event === 'enforced') sub.push(reasonText(r.reason), r.outcome + (r.action ? ' (' + r.action + ')' : ''));
       else if (r.event.startsWith('agent-')) sub.push(r.verdict ? r.verdict + (r.reason ? ': ' + reasonText(r.reason) : '') : '');
       else sub.push(r.tag_id ? shortId(r.tag_id) : '', r.launch && r.launch !== 'run' ? r.launch : '');
       return { event: r.event, time: r.time, title: who, sub: [r.owner, ...sub].filter(Boolean).join(' · ') };

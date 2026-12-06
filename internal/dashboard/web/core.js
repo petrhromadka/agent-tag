@@ -128,6 +128,42 @@
     return h('span', { class: 'badge', 'data-cat': cat, title: c.help }, icon(c.icon, 13), text || c.label);
   }
 
+  // ---------- enforcement ----------
+
+  // An agent whose tag no longer holds while it runs carries `enforce`: why, and what 'agent-tag
+  // watch --enforce' did about it. [tone, word, sentence] per outcome; no outcome means no watch
+  // has acted.
+  const ENFORCE_STATE = {
+    reported: ['warn', 'reported', 'Report mode: it was logged and alerted on, and left running.'],
+    terminated: ['bad', 'stopped', 'It and the processes it started exited after the request to exit.'],
+    killed: ['bad', 'killed', 'It and the processes it started were ended; those that ignored the request to exit were killed after the grace period.'],
+    denied: ['bad', 'not permitted', 'agent-tag may not end it: it runs as another account. Run agent-tag as root or administrator.'],
+    failed: ['bad', 'still running', 'Processes of it still ran after they were killed.'],
+    gone: ['', 'gone first', 'It exited before it was signalled.'],
+    skipped: ['warn', 'skipped', 'The agent-tag process that enforces runs inside it, so it was not stopped.'],
+  };
+  const ENFORCE_WHY = { revoked: 'Revoked', expired: 'Expired', 'not-yet-valid': 'Not yet valid', untagged: 'Untagged' };
+
+  function enforceWhy(reason) {
+    if (!reason) return 'Not valid';
+    if (ENFORCE_WHY[reason]) return ENFORCE_WHY[reason];
+    return reason.startsWith('binding-mismatch') ? 'Binding mismatch' : reason;
+  }
+
+  // enforceInfo describes the enforcement state of an agent row for a badge: null when its tag holds.
+  // state is the word on the badge, label the whole phrase for summaries and the overview.
+  function enforceInfo(a) {
+    const e = a && a.enforce;
+    if (!e) return null;
+    const st = ENFORCE_STATE[e.outcome];
+    const why = enforceWhy(e.reason);
+    if (!st) {
+      return { tone: 'warn', state: 'not enforced', label: why + ' · not enforced', why, reason: e.reason, outcome: '',
+        text: 'The tag no longer holds while this agent runs, and no "agent-tag watch --enforce" has acted on it. Run watch with --enforce=stop, or set enforce: stop in the machine policy, to end such agents.', detail: e.detail || '' };
+    }
+    return { tone: st[0], state: st[1], label: why + ' · ' + st[1], why, reason: e.reason, outcome: e.outcome, text: st[2], detail: e.detail || '', action: e.action, time: e.time };
+  }
+
   const TONE_ICON = { good: 'check', warn: 'bang', bad: 'x', info: 'info', other: 'diamond', neutral: 'minus' };
 
   function tone(tone, text, title) {
@@ -593,6 +629,7 @@
     catOf,
     badge,
     tone,
+    enforceInfo,
     parse,
     ago,
     clock,

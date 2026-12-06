@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/petrhromadka/agent-tag/gateway"
+	"github.com/petrhromadka/agent-tag/internal/enforce"
 	"github.com/petrhromadka/agent-tag/internal/launchlog"
 	"github.com/petrhromadka/agent-tag/internal/reconcile"
 	"github.com/petrhromadka/agent-tag/internal/telemetry"
@@ -35,6 +36,10 @@ type ScanResult struct {
 	// started as a tree. Nil lists them flat.
 	PPID  map[int]int
 	Notes []string
+	// Enforced is the newest enforced launch log record of each agent that
+	// still runs, by process id: what 'agent-tag watch --enforce' did about
+	// it.
+	Enforced map[int]launchlog.Record
 }
 
 // Tag is a tag known on this machine with its status here and now. The
@@ -72,6 +77,41 @@ type Revoked struct {
 type Agent struct {
 	reconcile.Row
 	Children []Child `json:"children,omitempty"`
+	// Enforce is set on an agent whose tag no longer holds while it runs
+	// (revoked, expired, not yet valid, a binding that does not match) or
+	// that 'watch --enforce' has recorded something about.
+	Enforce *Enforcement `json:"enforce,omitempty"`
+}
+
+// Enforcement is the enforcement state of an agent: why its tag no longer
+// holds and, when a watch with --enforce has acted, what it did. Action,
+// Outcome and Time are empty while no watch has.
+type Enforcement struct {
+	// Reason is revoked, expired, not-yet-valid or binding-mismatch:<kind>.
+	Reason string `json:"reason"`
+	// Action is report or stop, Outcome one of reported, terminated, killed,
+	// denied, failed, gone and skipped.
+	Action  string `json:"action,omitempty"`
+	Outcome string `json:"outcome,omitempty"`
+	Time    string `json:"time,omitempty"`
+	Detail  string `json:"detail,omitempty"`
+}
+
+// annotateEnforcement sets Enforce on the agents whose tag no longer holds
+// or that have an enforced record (recs, by process id). The agents of a
+// report file have no live process and no records.
+func annotateEnforcement(agents []Agent, recs map[int]launchlog.Record) {
+	for i := range agents {
+		a := &agents[i]
+		f, failing := enforce.Decide(&a.Row, false)
+		rec, acted := recs[a.PID]
+		switch {
+		case acted:
+			a.Enforce = &Enforcement{Reason: rec.Reason, Action: rec.Action, Outcome: rec.Outcome, Time: rec.Time, Detail: rec.Detail}
+		case failing:
+			a.Enforce = &Enforcement{Reason: f.Reason, Detail: f.Detail}
+		}
+	}
 }
 
 // Child is a process an agent started; Depth is its level below the agent.

@@ -1,6 +1,6 @@
 .TH AGENT\-TAG\-WATCH 1 "" "agent-tag" "agent-tag manual"
 .SH NAME
-agent\-tag\-watch \- scan every interval and log agents that appear, change or stop
+agent\-tag\-watch \- scan every interval and log agents that appear, change or stop; \-\-enforce acts on revoked ones
 .SH SYNOPSIS
 .B agent\-tag
 watch [\-\-interval 10s] [flags]
@@ -10,10 +10,25 @@ Scans the running agents (as 'agent\-tag scan') every interval until stopped, an
 to the launch log when an agent appears (agent\-start), when its verdict changes (agent\-change)
 and when it is gone (agent\-stop), so log shippers, osquery and Wazuh get the verdicts as events.
 It also prints each record on stdout, as one JSON object per line with \-\-json.
+.PP
+With \-\-enforce it also checks every running agent against the revocations and expiry each interval
+(run 'agent\-tag pull' on a schedule to keep them current): an agent whose tag was revoked, expired,
+is not yet valid or fails a binding gets an 'enforced' record and, with \-\-alert\-exec or \-\-notify, an
+alert. \-\-enforce=stop also ends it and its processes (SIGTERM, then SIGKILL after \-\-grace). The
+machine policy can set enforce: stop; a command line cannot lower it.
 .SH OPTIONS
+.TP
+\fB\-\-alert\-exec\fR \fIstring\fR
+run this program for every enforced record, with the record as one JSON line on stdin (no shell; 10 s limit)
 .TP
 \fB\-\-catalog\fR \fIstring\fR
 agent catalog file (default: the built\-in catalog, catalog/agents.json)
+.TP
+\fB\-\-enforce\fR
+check the running agents against the current revocations and expiry: \-\-enforce (or =report) logs and alerts, \-\-enforce=stop also ends the agents whose tag no longer holds
+.TP
+\fB\-\-grace\fR \fIduration\fR
+with stop: how long an agent has to exit after SIGTERM before it is killed (no effect on Windows) (default 10s)
 .TP
 \fB\-\-home\fR \fIstring\fR
 state directory (default $AGENT_TAG_HOME or the user config dir)
@@ -29,10 +44,13 @@ also accept this agent\-tag build as a genuine launcher: a file or sha256:<hex> 
 .TP
 \fB\-\-me\fR \fIvalue\fR
 count tags of this key as mine: a fingerprint or short key id (repeatable; default: the owner keys in your store)
+.TP
+\fB\-\-notify\fR
+show a desktop notification for every enforced record (notify\-send, osascript or PowerShell; needs the desktop user's session)
 .SH EXAMPLES
 .nf
 .RS
-agent\-tag watch \-\-interval 30s
+agent\-tag watch \-\-interval 30s \-\-enforce=stop \-\-grace 10s
 .RE
 .fi
 .SH SEE ALSO

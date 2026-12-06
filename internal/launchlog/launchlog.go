@@ -45,6 +45,29 @@ const (
 	AgentStop   = "agent-stop"
 )
 
+// Enforced is the event type of 'agent-tag watch --enforce' and 'agent-tag
+// enforce': a running agent's tag no longer holds (Reason says why), and the
+// record says what was done about it (Action and Outcome). Like the agent-*
+// records it is an observation of a tracker, not a launch, and claims no tag.
+const Enforced = "enforced"
+
+// Actions of an enforced record: what the enforcer was set to do.
+const (
+	ActionReport = "report" // log and alert only
+	ActionStop   = "stop"   // end the agent's process tree
+)
+
+// Outcomes of an enforced record: what happened to the agent.
+const (
+	OutcomeReported   = "reported"   // report mode: nothing was signalled
+	OutcomeTerminated = "terminated" // the process tree exited after the request to exit
+	OutcomeKilled     = "killed"     // part of the tree had to be killed (Windows: always)
+	OutcomeDenied     = "denied"     // the account may not signal the agent (another user's), nothing was ended
+	OutcomeFailed     = "failed"     // signalled, and processes still run
+	OutcomeGone       = "gone"       // the agent exited before it was signalled
+	OutcomeSkipped    = "skipped"    // not signalled: this agent-tag process runs inside it
+)
+
 // Path returns $AGENT_TAG_LAUNCH_LOG, or launches.jsonl next to the marker
 // directory (".../agent-tag/launches.jsonl" for the default directories).
 func Path(markerDir string) string {
@@ -105,6 +128,13 @@ type Record struct {
 	Mine         bool   `json:"mine,omitempty"`
 	Purpose      string `json:"purpose,omitempty"`
 	CatalogAgent string `json:"catalog_agent,omitempty"`
+
+	// Action, Outcome and Pids belong to an enforced record (Reason is the
+	// reason the tag no longer holds): what the enforcer was set to do, what
+	// came of it, and the process ids of the agent's tree, the agent first.
+	Action  string `json:"action,omitempty"`
+	Outcome string `json:"outcome,omitempty"`
+	Pids    []int  `json:"pids,omitempty"`
 }
 
 // Append writes r as one line. The file is created with mode 0600 (and its

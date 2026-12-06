@@ -63,7 +63,7 @@ Reasons for `claim-invalid`, in the order they are checked. The first one that f
 | `unknown-tag` | The tag id is in no registry or store that reconcile read, or the tag is signed by a key you do not trust. |
 | `bad-signature` | A signed tag on the command line is malformed or its signature does not verify. |
 | `expired`, `not-yet-valid` | The tag was not valid when the process started. |
-| `revoked` | The tag was revoked before the process started. A revocation after the start is a note, not a failure. Revocation times have a resolution of one second, and a revocation within the second the process started counts as before it. |
+| `revoked` | The tag was revoked before the process started. A revocation after the start is a note and the row's `lapse`, not a failure. Revocation times have a resolution of one second, and a revocation within the second the process started counts as before it. |
 | `binding-mismatch:host` | The EDR's device name is not among the tag's `hosts`. |
 | `binding-mismatch:user` | The account the EDR recorded is not among the tag's `users`. |
 | `binding-mismatch:exe` | The image the EDR recorded for the launched process does not match the tag's `exe`. This is lab attack B: a stolen tag with the wrong binary. |
@@ -72,6 +72,12 @@ Reasons for `claim-invalid`, in the order they are checked. The first one that f
 Every verdict that found the tag shows its owner, agent and purpose, the failing ones included.
 `claims_my_key` marks a launch that claims one of your keys, whether or not the claim holds: an
 invalid claim to your key is someone posing as your agent.
+
+`lapse` (`revoked` or `expired`, with `lapse_at`) marks an agent whose claim held when it started
+and no longer holds now: the verdict stays the one as of the launch, and the note says what
+happened since. A live scan and `agent-tag watch --enforce` act on it
+([Enforce](scan.md#enforce-revocation-that-reaches-running-agents)); for exported telemetry it is
+information only.
 
 ## How a verdict is decided
 

@@ -205,3 +205,7 @@ func Alive(pid int) bool {
 	}
 	return code == stillActive
 }
+
+// zombie is always false on Windows: an exited process is no longer
+// Alive.
+func zombie(int) bool { return false }

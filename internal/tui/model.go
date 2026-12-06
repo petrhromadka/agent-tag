@@ -223,7 +223,7 @@ func (m *Model) agents() []*Agent {
 				return a.Start.After(b.Start)
 			}
 		default:
-			if x, y := a.Class.severity(), b.Class.severity(); x != y {
+			if x, y := a.severity(), b.severity(); x != y {
 				return x < y
 			}
 		}

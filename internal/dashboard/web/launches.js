@@ -13,7 +13,7 @@
 
   // ---------- exported helpers (used by the overview page) ----------
 
-  const EVENT_TONE = { start: 'info', stop: '', refused: 'bad', attach: 'other', 'agent-start': 'good', 'agent-change': 'warn', 'agent-stop': '' };
+  const EVENT_TONE = { start: 'info', stop: '', refused: 'bad', attach: 'other', 'agent-start': 'good', 'agent-change': 'warn', 'agent-stop': '', enforced: 'bad' };
 
   function eventBadge(ev) { return tone(EVENT_TONE[ev] || '', ev); }
 
@@ -87,7 +87,7 @@
       const isRun = r.event === 'start' || r.event === 'stop';
       let it = isRun && r.launch_id ? byId.get(r.launch_id) : null;
       if (!it) {
-        it = { kind: r.event === 'refused' ? 'refused' : r.event === 'attach' ? 'attach' : r.event.startsWith('agent-') ? 'watch' : isRun ? 'session' : 'other', start: null, stop: null, rec: r };
+        it = { kind: r.event === 'refused' ? 'refused' : r.event === 'enforced' ? 'enforced' : r.event === 'attach' ? 'attach' : r.event.startsWith('agent-') ? 'watch' : isRun ? 'session' : 'other', start: null, stop: null, rec: r };
         items.push(it);
         if (isRun && r.launch_id) byId.set(r.launch_id, it);
       }
@@ -104,7 +104,7 @@
         it.key = r.launch_id ? 'L:' + r.launch_id : 'S:' + r.event + r.time + (r.child_pid || '');
         it.sig = (it.start ? it.start.time : '') + '|' + (it.stop ? it.stop.time : '');
       } else {
-        it.status = it.kind === 'refused' ? 'refused' : it.kind === 'attach' ? 'attach' : '';
+        it.status = it.kind === 'refused' ? 'refused' : it.kind === 'attach' ? 'attach' : it.kind === 'enforced' ? 'enforced' : '';
         it.key = 'R:' + r.event + '|' + r.time + '|' + (r.agent_pid || r.launcher_pid || r.child_pid || '') + '|' + (r.launch_id || r.tag_id || '');
         it.sig = r.time;
       }
@@ -128,7 +128,7 @@
       for (const r of [it.start, it.stop, it.rec]) {
         if (!r) continue;
         parts.push(r.event, r.agent, r.catalog_agent, r.owner, r.tag_id, r.kind, r.launch, r.launch_id, r.launcher_pid, r.child_pid, r.agent_pid, r.command, r.reason, r.detail,
-          r.verdict, r.host, r.exe_path, r.exe_sha256, r.script_path, r.gateway, r.session_id, r.exit_code != null ? 'exit ' + r.exit_code : '', userText(r.user));
+          r.verdict, r.action, r.outcome, r.host, r.exe_path, r.exe_sha256, r.script_path, r.gateway, r.session_id, r.exit_code != null ? 'exit ' + r.exit_code : '', userText(r.user));
       }
       it._hay = parts.filter((p) => p != null && p !== '').join(' ').toLowerCase();
     }
@@ -139,10 +139,25 @@
 
   const WATCH_LABEL = { 'agent-start': 'Appeared', 'agent-change': 'Changed', 'agent-stop': 'Gone' };
 
+  // What enforcement did about an agent whose tag no longer holds: label, tone and icon of the badge, and a sentence.
+  const ENFORCED = {
+    reported: { label: 'Reported', tone: 'warn', ic: 'bang', text: 'Report mode: the agent was logged and alerted on, and left running.' },
+    terminated: { label: 'Stopped', tone: 'bad', ic: 'x', text: 'The agent and the processes it started exited after the request to exit (SIGTERM).' },
+    killed: { label: 'Killed', tone: 'bad', ic: 'x', text: 'The agent and the processes it started were ended; those that did not exit within the grace period were killed.' },
+    denied: { label: 'Not permitted', tone: 'bad', ic: 'x', text: 'The account that runs agent-tag may not end this agent, which runs as another account. Run it as root or administrator.' },
+    failed: { label: 'Still running', tone: 'bad', ic: 'x', text: 'Processes of the agent still ran after they were killed.' },
+    gone: { label: 'Gone first', tone: '', ic: 'ring', text: 'The agent exited before it was signalled.' },
+    skipped: { label: 'Skipped', tone: 'warn', ic: 'bang', text: 'This agent-tag process runs inside the agent, so it was not stopped.' },
+  };
+
   // describe says how a row looks: badge, outcome text and the second line.
   function describe(it, now) {
     const m = it.m;
     if (it.kind === 'refused') return { label: 'Refused', tone: 'bad', ic: 'x', out: '', line2: m.reason || 'no reason recorded', refused: true };
+    if (it.kind === 'enforced') {
+      const e = ENFORCED[m.outcome] || { label: m.outcome || 'Enforced', tone: 'warn', ic: 'bang', text: '' };
+      return { label: e.label, tone: e.tone, ic: e.ic, out: m.action ? m.action + ' mode' : '', line2: [m.reason, m.agent_pid ? 'pid ' + m.agent_pid : ''].filter(Boolean).join(' · '), enforced: true, title: e.text };
+    }
     if (it.kind === 'attach') return { label: 'Attached', tone: 'other', ic: 'diamond', out: m.agent_pid ? 'to pid ' + m.agent_pid : '', line2: m.command || m.kind || '' };
     if (it.kind === 'watch') return { label: WATCH_LABEL[it.rec.event] || it.rec.event, tone: '', ic: 'ring', out: '', line2: [m.reason, m.agent_pid ? 'pid ' + m.agent_pid : ''].filter(Boolean).join(' · '), watch: true };
     if (it.kind === 'other') return { label: it.rec.event, tone: '', ic: 'ring', out: '', line2: m.command || '' };
@@ -206,6 +221,11 @@
       when.push(['Time', absTime(it.rec.time)]);
     }
     if (it.kind === 'refused') when.push(['Why refused', h('strong', { text: m.reason || 'no reason recorded' })], ['Result', 'The agent was not started.']);
+    if (it.kind === 'enforced') {
+      const e = ENFORCED[m.outcome] || { text: '' };
+      when.push(['Outcome', h('strong', { text: m.outcome || 'unknown' })], ['What it means', e.text],
+        ['Mode', m.action], ['Why', m.reason], ['Explanation', m.detail], ['Verdict at the launch', verdictBadge(m)], ['Processes', (m.pids || []).length ? 'pid ' + m.pids.join(', ') : '']);
+    }
     if (it.kind === 'watch') when.push(['Verdict', verdictBadge(m)], ['Reason', m.reason], ['Explanation', m.detail], ['Mine', m.mine ? 'yes, a tag of one of your keys' : '']);
     when.push(['Launch mode', m.launch || (it.kind === 'watch' ? '' : 'run')], ['Gateway', m.gateway, { mono: true }]);
     if (it.kind !== 'watch') when.push(['Launch ID', m.launch_id, { mono: true, copy: m.launch_id, what: 'launch id' }]);
@@ -295,7 +315,7 @@
     makeSelect('agent', 'Agent');
     makeSelect('owner', 'Owner');
     makeSelect('tag', 'Tag');
-    const chips = chipGroup('Filter by status', [{ key: '', label: 'All' }, { key: 'running', label: 'Running' }, { key: 'ok', label: 'Exit 0' }, { key: 'failed', label: 'Non-zero exit' }, { key: 'refused', label: 'Refused' }, { key: 'attach', label: 'Attached' }],
+    const chips = chipGroup('Filter by status', [{ key: '', label: 'All' }, { key: 'running', label: 'Running' }, { key: 'ok', label: 'Exit 0' }, { key: 'failed', label: 'Non-zero exit' }, { key: 'refused', label: 'Refused' }, { key: 'attach', label: 'Attached' }, { key: 'enforced', label: 'Enforced' }],
       st.status, (k) => { st.status = k; draw(); });
     const watchN = h('span', { class: 'n', text: '0' });
     const watchBtn = h('button', { type: 'button', class: 'chip l-watch', 'aria-pressed': String(st.watch), title: 'Records written by agent-tag watch: an agent appeared, changed its verdict or is gone' }, 'Watch events ', watchN);
@@ -312,7 +332,7 @@
     const axis = h('div', { class: 'l-axis', 'aria-hidden': 'true' });
     const summary = h('p', { class: 'l-summary' });
     const legend = h('ul', { class: 'l-legend' },
-      h('li', {}, h('span', { class: 'sw sw-run' }), 'Launches'), h('li', {}, h('span', { class: 'sw sw-ref' }), 'Refused'), h('li', { class: 'l-legend-watch' }, h('span', { class: 'sw sw-watch' }), 'Watch events'));
+      h('li', {}, h('span', { class: 'sw sw-run' }), 'Launches'), h('li', {}, h('span', { class: 'sw sw-ref' }), 'Refused or enforced'), h('li', { class: 'l-legend-watch' }, h('span', { class: 'sw sw-watch' }), 'Watch events'));
     const activity = h('section', { class: 'card l-activity', 'aria-label': 'Activity over time' }, stripSvg, axis, h('div', { class: 'l-actfoot' }, summary, legend));
     let stripSig = '';
 
@@ -412,7 +432,7 @@
         h('span', { class: 'l-chev', 'aria-hidden': 'true' }, icon('chevron', 14)));
       const detail = h('div', { class: 'l-detail', id, hidden: !open });
       if (open) detail.append(buildDetail(it, now));
-      const li = h('li', { class: 'l-row' + (open ? ' is-open' : ''), 'data-kind': it.kind === 'watch' ? 'watch' : d.refused ? 'refused' : d.running ? 'running' : it.kind, 'data-key': it.key }, btn, detail);
+      const li = h('li', { class: 'l-row' + (open ? ' is-open' : ''), 'data-kind': it.kind === 'watch' ? 'watch' : d.refused ? 'refused' : d.enforced ? 'enforced' : d.running ? 'running' : it.kind, 'data-key': it.key }, btn, detail);
       btn.addEventListener('click', () => {
         const o = btn.getAttribute('aria-expanded') !== 'true';
         if (o) st.open.add(it.key); else st.open.delete(it.key);
@@ -458,10 +478,11 @@
       const base = bucketBase(t0, size);
       const n = Math.min(400, Math.floor((now - base) / size) + 1);
       const b = Array.from({ length: n }, () => ({ run: 0, ref: 0, watch: 0 }));
-      let launches = 0, attaches = 0, refused = 0, watch = 0;
+      let launches = 0, attaches = 0, refused = 0, watch = 0, enforced = 0;
       for (const it of rows) {
         const i = Math.min(n - 1, Math.max(0, Math.floor((it.t - base) / size)));
         if (it.kind === 'refused') { b[i].ref++; refused++; }
+        else if (it.kind === 'enforced') { b[i].ref++; enforced++; }
         else if (it.kind === 'watch') { b[i].watch++; watch++; }
         else { b[i].run++; if (it.kind === 'attach') attaches++; else launches++; }
       }
@@ -469,7 +490,7 @@
       b.forEach((x, i) => { if (x.run + x.ref > b[best].run + b[best].ref) best = i; });
       const bestN = b[best].run + b[best].ref;
       const unit = size === DAY ? 'day' : size === HOUR ? 'hour' : '15 minutes';
-      const parts = [plural(launches, 'launch', 'launches'), attaches ? plural(attaches, 'attach', 'attaches') : '', plural(refused, 'refused launch', 'refused launches'), st.watch ? plural(watch, 'watch event') : ''].filter(Boolean);
+      const parts = [plural(launches, 'launch', 'launches'), attaches ? plural(attaches, 'attach', 'attaches') : '', plural(refused, 'refused launch', 'refused launches'), enforced ? plural(enforced, 'enforcement') : '', st.watch ? plural(watch, 'watch event') : ''].filter(Boolean);
       const text = 'Last ' + spanText(now - t0) + ': ' + parts.join(', ') + '.' + (bestN ? ' Busiest ' + unit + ': ' + (size === DAY ? dayLabelFmt.format(new Date(base + best * size)) : bucketFmt.format(new Date(base + best * size))) + ' with ' + plural(bestN, 'launch', 'launches') + '.' : '');
       const sig = JSON.stringify([b, base, size, text, st.watch]);
       legend.querySelector('.l-legend-watch').hidden = !st.watch;
@@ -565,7 +586,7 @@
         if (!ent || ent.sig !== it.sig) { ent = buildRow(it, now); rowCache.set(it.key, ent); }
         ent.tick(now);
         group.lis.push(ent.li);
-        if (it.kind === 'refused') group.n.ref++; else if (it.kind === 'watch') group.n.w++; else group.n.run++;
+        if (it.kind === 'refused') group.n.ref++; else if (it.kind === 'enforced') group.n.enf = (group.n.enf || 0) + 1; else if (it.kind === 'watch') group.n.w++; else group.n.run++;
         if (it.status === 'running') group.n.live++;
       }
       const active = document.activeElement && document.activeElement.closest ? document.activeElement.closest('.l-row') : null;
@@ -573,7 +594,7 @@
       for (const dc of wantedDays) {
         dc.label.textContent = dayName(dc.t, now);
         dc.sub.textContent = dayLongFmt.format(new Date(dc.t));
-        dc.info.textContent = [dc.n.run ? plural(dc.n.run, 'launch', 'launches') : '', dc.n.live ? dc.n.live + ' running' : '', dc.n.ref ? dc.n.ref + ' refused' : '', dc.n.w ? plural(dc.n.w, 'watch event') : ''].filter(Boolean).join(' · ');
+        dc.info.textContent = [dc.n.run ? plural(dc.n.run, 'launch', 'launches') : '', dc.n.live ? dc.n.live + ' running' : '', dc.n.ref ? dc.n.ref + ' refused' : '', dc.n.enf ? dc.n.enf + ' enforced' : '', dc.n.w ? plural(dc.n.w, 'watch event') : ''].filter(Boolean).join(' · ');
         syncChildren(dc.list, dc.lis);
       }
       syncChildren(days, wantedDays.map((dc) => dc.sec));

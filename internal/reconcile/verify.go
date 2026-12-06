@@ -46,6 +46,10 @@ type verdict struct {
 	source                  string
 	mine, claimsMine        bool
 	notes                   []string
+	// lapse is why a launch that held when it started no longer holds now
+	// (ReasonRevoked, ReasonExpired), lapseAt when that happened.
+	lapse   string
+	lapseAt int64
 }
 
 // assign places n in a group: a launcher starts a launch, the process a
@@ -204,6 +208,7 @@ func (r *Reconciler) verifyLaunch(g *group) verdict {
 			return invalid(v, ReasonRevoked, "the tag was revoked at %s, before %s started at %s", fmtUnix(revokedAt), atWhat, telemetry.FormatTime(at))
 		}
 		v.notes = append(v.notes, sprintf("the tag was revoked at %s, after this launch", fmtUnix(revokedAt)))
+		v.lapse, v.lapseAt = ReasonRevoked, revokedAt
 	}
 	now := r.cfg.Now
 	if now.IsZero() {
@@ -211,6 +216,9 @@ func (r *Reconciler) verifyLaunch(g *group) verdict {
 	}
 	if t.ExpiresAt <= now.Unix() {
 		v.notes = append(v.notes, sprintf("the tag has expired since, at %s", fmtUnix(t.ExpiresAt)))
+		if v.lapse == "" {
+			v.lapse, v.lapseAt = ReasonExpired, t.ExpiresAt
+		}
 	}
 	if kind, why := r.bindings(t, L, C, c); kind != "" {
 		return invalid(v, ReasonBinding+kind, "%s", why)

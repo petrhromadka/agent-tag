@@ -132,3 +132,14 @@ func ExeSHA256(pid int) (string, error) {
 	}
 	return FileSHA256(p)
 }
+
+// sZomb is the process state of an exited process that waits to be reaped
+// (SZOMB in <sys/proc.h>).
+const sZomb = 5
+
+// zombie reports whether process pid has exited and only waits to be
+// reaped.
+func zombie(pid int) bool {
+	kp, err := unix.SysctlKinfoProc("kern.proc.pid", pid)
+	return err == nil && int(kp.Proc.P_pid) == pid && kp.Proc.P_stat == sZomb
+}

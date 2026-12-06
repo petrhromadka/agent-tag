@@ -169,11 +169,119 @@ detail pane wraps:
  ↑↓ select  Enter detail  s sort  f filter      ? help  q quit
 ```
 
+## Enforcement state
+
+Where a tag no longer holds while its agent runs (revoked or expired after the launch, or a
+binding that does not match), `top` says so on the agent, before and after
+[`agent-tag watch --enforce`](scan.md#enforce-revocation-that-reaches-running-agents) acted on it.
+The summary line counts them (`⚠ 3 lapsed`), they sort above everything else, and the PURPOSE /
+REASON column shows why the tag fails and what was done: `revoked: reported` (watch in report mode
+logged and alerted), `revoked: denied` (watch may not end an agent of another account),
+`revoked: terminated` (it ended it, for the moment the agent is still in the scan), and
+`expired: not enforced` when no watch has acted on it. The detail pane says it in words, with the
+time and the record's explanation.
+
+```text
+ agent-tag top  on build-1                                                        1 Agents   2 Log
+ ● 2 mine   ◐ 1 other   ✗ 2 invalid   ○ 2 untagged   ⚠ 3 lapsed                        sort verdict
+  VERDICT▾    AGENT        OWNER          PURPOSE / REASON       TAG                 PID   UPTIME
+▶ ● mine      release-bot  Platform team  revoked: reported      agt2_56475aa7…     4243    2h14m
+  ● mine      review-bot   Platform team  expired: not enforced  agt2_56475aa7…     5120   31m00s
+  ◐ other     audit-bot    Acme Security  revoked: denied        agt2_660e45fd…     6001    5m07s
+  ✗ invalid   release-bot  Platform team  launcher-not-genuine   agt2_56475aa7…     5002   14m00s
+  ✗ invalid   evil         Platform team  binding-mismatch:exe   agt2_56475aa7…     6002    3h00m
+  ○ untagged  Claude Code  –              –                      –                  7001    1d02h
+  ○ untagged  Aider        –              –                      –                  7420      48s
+
+
+
+
+
+─ detail ───────────────────────────────────────────────────────────────────────────────────── 1/7 ─
+  verdict   ● mine  the claim held when the agent started, and its tag no longer holds (verified)
+  enforce   reported (report mode) 2026-12-05 11:59:20
+  because   revoked: the tag was revoked at 2026-12-05T11:58:30Z, while the agent runs; report
+            mode: the agent was not stopped
+  tag       agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815
+  owner     Platform team · agent release-bot · for release automation
+  process   claude pid 4243 · started 2026-12-05 09:46:00 (2h14m ago) · account builder (1001)
+  launch    run · by pid 4242 agent-tag · key 56475aa75463474c0285df5dbf2bcab7
+  image     /usr/local/bin/claude
+  sha256    c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1
+  started   node 4250
+            … 2 more lines: Enter shows all
+                                                            n: 1 note · scanned 12:00:00 · every 3s
+ ↑↓ select  Enter detail  s sort  f filter  / search  Tab log  p pause  r refresh   ? help  q quit
+```
+
+```text
+ agent-tag top  on build-1                                                        1 Agents   2 Log
+ ● 2 mine   ◐ 1 other   ✗ 2 invalid   ○ 2 untagged   ⚠ 3 lapsed                        sort verdict
+─ detail (Enter or Esc goes back) ──────────────────────────────────────────────────────────── 1/7 ─
+  verdict   ● mine  the claim held when the agent started, and its tag no longer holds (verified)
+  enforce   reported (report mode) 2026-12-05 11:59:20
+  because   revoked: the tag was revoked at 2026-12-05T11:58:30Z, while the agent runs; report
+            mode: the agent was not stopped
+  tag       agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815
+  owner     Platform team · agent release-bot · for release automation
+  process   claude pid 4243 · started 2026-12-05 09:46:00 (2h14m ago) · account builder (1001)
+  launch    run · by pid 4242 agent-tag · key 56475aa75463474c0285df5dbf2bcab7
+  image     /usr/local/bin/claude
+  sha256    c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1
+  started   node 4250
+               └─ npx 4255
+            └─ git 4301
+
+
+
+
+
+
+
+
+
+
+
+
+                                                            n: 1 note · scanned 12:00:00 · every 3s
+ ↑↓ scroll  [ ] prev/next  Enter back  t theme  n notes                             ? help  q quit
+```
+
+The Log tab shows the `enforced` records next to the others; their VERDICT column is the
+outcome:
+
+```text
+ agent-tag top  on build-1                                                        1 Agents   2 Log
+ 9 launch log records            g gateway view · /home/alice/.local/state/agent-tag/launches.jsonl
+  TIME         EVENT         VERDICT     AGENT        OWNER              PID  DETAIL
+▶ 11:59:48     enforced      denied      gemini       Acme Security     6001  revoked: denied (sto…
+  11:59:30     enforced      terminated  codex        Platform team     5990  revoked: terminated …
+  11:59:20     enforced      reported    claude       Platform team     4243  revoked: reported (r…
+  11:59:12     agent-start   ○ untagged  Aider        –                 7420  no launcher
+  11:58:00     stop          –           –            –                 5990  exit 0
+  11:54:53     start         –           gemini       Acme Security     6001  tag agt2_660e45fd…
+  11:51:00     refused       ✗ refused   release-bot  Platform team        –  tag revoked: agt2_56…
+  11:46:00     agent-start   ✗ invalid   Claude Code  Platform team     5002  launcher-not-genuine…
+  09:46:00     start         –           claude       Platform team     4243  tag agt2_56475aa7…
+─ detail ───────────────────────────────────────────────────────────────────────────────────── 1/9 ─
+  event     enforced 2026-12-05 11:59:48
+  verdict   ◐ other  a tag of another trusted owner holds (other-owner)
+  why       revoked: not permitted to end process 6001, which runs as audit (1002)
+  enforce   denied (stop mode)
+  tag       agt2_660e45fdcfe7ec4e450330e0bd437be6_ff6554eed4f5ce71
+  owner     Acme Security · agent gemini
+  process   pid 6001 · host build-1
+
+
+                                                            n: 1 note · scanned 12:00:00 · every 3s
+ ↑↓ select  Enter detail  f filter  / search  g gateway  Tab agents  p pause        ? help  q quit
+```
+
 ## The Log tab
 
 Tab 2 shows the recent records of the [launch log](spec.md): when `run`, `wrap` and `attach`
 started an agent, when a launch was refused and why, when a launched agent stopped and with which
-exit status, and the `agent-start`, `agent-change` and `agent-stop` records of
+exit status, and the `agent-start`, `agent-change`, `agent-stop` and `enforced` records of
 [`watch`](scan.md). Newest first. `agent-tag top` reads the log as it grows (and the rotated
 `launches.jsonl.1` at the start), so records appear within a refresh. It never writes to the
 log: running `top` next to `watch` is fine. `--launch-log FILE` shows another file.

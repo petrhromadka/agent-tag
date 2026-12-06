@@ -159,7 +159,7 @@ The records are launch log lines (spec section 7.5), version 1, with these membe
 
 | Member | Meaning |
 | --- | --- |
-| `event` | `agent-start`, `agent-change` or `agent-stop` |
+| `event` | `agent-start`, `agent-change` or `agent-stop`; with `--enforce` also `enforced` (below) |
 | `time` | when watch saw the change |
 | `host` | the host name |
 | `agent_pid`, `agent_start` | the agent process |
@@ -168,6 +168,102 @@ The records are launch log lines (spec section 7.5), version 1, with these membe
 | `verdict`, `reason`, `detail`, `mine` | the verdict, as in reconcile |
 | `tag_id`, `kid`, `owner`, `agent`, `kind`, `purpose`, `launch` | the claimed tag and launch mode, when there is one |
 | `launcher_pid`, `launcher_start`, `launch_id` | the launcher, or the attach process of an attach |
+| `action`, `outcome`, `pids` | `enforced` records only: see [Enforce](#enforce-revocation-that-reaches-running-agents) |
+
+## Enforce: revocation that reaches running agents
+
+A tag is checked when an agent starts. Revoking it afterwards, or letting it expire, changes
+nothing for an agent that already runs: `scan` and `reconcile` say "revoked after this launch" in a
+note, and the agent goes on. `watch --enforce` and `agent-tag enforce` close that gap: every
+interval they check each running agent against the revocation lists, registries and expiry this
+machine has **now**, and act on the ones whose tag no longer holds.
+
+```sh
+agent-tag watch --enforce                        # report only: log and alert, stop nothing (the default)
+agent-tag watch --enforce=stop --grace 10s       # end the agents whose tag no longer holds
+agent-tag enforce                                # once: what would be stopped
+agent-tag enforce --stop                         # once: stop it
+agent-tag watch --enforce --alert-exec /usr/local/bin/page-oncall --notify
+```
+
+![The overview with two agents on a tag that no longer holds](img/enforce/overview-enforce-light.png)
+
+**What counts.** An agent is acted on when its tag was revoked (before the launch, or since),
+expired (before the launch, or since), is not yet valid, or fails a binding (`binding-mismatch:host`,
+`:user`, `:exe`, `:launch`). Every other failing claim is reported by the scan and **never**
+enforced: `launcher-not-genuine` (a process that writes `run --tag <id>` on its command line is not
+an agent the owner withdrew), `unknown-tag` (this machine may simply not have the owner's registry
+yet) and `bad-signature`. Untagged agents are never touched unless the machine policy says
+`untagged: stop`. Processes that are not agents are never signalled.
+
+**Fresh data.** Watch reads the registries and revocation lists from the machine's stores on every
+scan, so a `pull` (or `pull --machine` as a schedule, or a registry that arrives some other way)
+reaches the next scan. Watch does not fetch anything itself: schedule `agent-tag pull` as often as
+you want revocations to reach running agents (the interval of watch bounds the rest). A scan that
+cannot read the stores fails as a whole and enforces nothing.
+
+**Report first.** Without `--enforce=stop` (and without `enforce: stop` in the machine policy)
+nothing is ever signalled. Report mode appends one `enforced` record for the agent and the reason,
+runs `--alert-exec` and `--notify`, and says so on stdout:
+
+```
+2026-12-06T10:00:05Z enforced claude (pid 4243): revoked, reported (report), tag agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815 of Platform team
+```
+
+**Stop.** With `stop`, the agent and every process below it (read from the same snapshot, found by
+parent process id; a child counts only when it did not start before its parent) get SIGTERM. After
+`--grace` (default 10 s) what still runs gets SIGKILL, together with the processes the tree
+started in the meantime. On Windows there is no request that a process without a window honors:
+`TerminateProcess` ends each process of the tree at once, and `--grace` has no effect. Before
+every signal the process id **and its start time** are checked again, so a process id that was
+reused is never hit (on Linux kernels that have pidfd, through one, which cannot change hands). The record then says
+what happened:
+
+| `outcome` | Meaning |
+| --- | --- |
+| `reported` | report mode: nothing was signalled |
+| `terminated` | the whole tree exited after SIGTERM, within the grace period |
+| `killed` | part of the tree had to be killed (Windows: always) |
+| `denied` | the account that runs agent-tag may not signal the agent, which runs as another account: nothing was ended. Run as root or administrator |
+| `failed` | processes still ran after the kill |
+| `gone` | the agent exited before it was signalled |
+| `skipped` | this agent-tag process runs inside the agent's tree, so the agent was left alone |
+
+A record is written once per agent, reason and outcome: a report-mode watch that sees the same
+agent every interval says it once, and a restarted watch reads its earlier `enforced` records back.
+`denied` and `failed` are the exceptions that matter: they are the agents you must act on yourself,
+and `agent-tag enforce` exits 1 when it meets one.
+
+**The machine policy.** `policy.json` can set `"enforce": "report"` or `"enforce": "stop"` and
+`"untagged": "stop"` ([Machine policy](reference/policy.md)). A command line can raise the
+enforcement but never lower the policy's: `watch` started without `--enforce` on a machine whose
+policy says `stop` stops. The policy file is administrator-owned, so a user cannot turn it off.
+
+**Alerts.** `--alert-exec <program>` runs the program (no shell, no arguments, 10 s limit) for
+every `enforced` record, with the record as one JSON line on its standard input:
+
+```json
+{"v":1,"event":"enforced","time":"2026-12-06T10:00:05.6Z","host":"build-1","agent_pid":4243,"agent_start":"2026-12-06T08:46:00.3Z","reason":"revoked","action":"stop","outcome":"terminated","pids":[4243,4250],"tag_id":"agt2_...","owner":"Platform team","verdict":"verified","detail":"the tag was revoked at 2026-12-06T10:00:01Z, while the agent runs; 2 processes ended after the request to exit"}
+```
+
+`--notify` shows a desktop notification with what the operating system ships: `notify-send` on
+Linux (libnotify), `osascript` on macOS, a PowerShell toast on Windows. The text reaches the helper
+as arguments or environment variables, never inside a script. It needs the desktop user's session:
+a watch that runs as a system service or as root has none, and prints one note that the
+notification failed. Neither alert changes what enforcement does.
+
+**Where it shows.** `top` and the dashboard show the state on every agent whose tag no longer holds,
+before and after watch acted: `Revoked · not enforced` (nothing acts on it yet), `reported`,
+`stopped`, `not permitted`, `still running` ([Top](top.md#enforcement-state),
+[Dashboard](dashboard.md#enforcement-state)). The `enforced` records are in the Log tab and the Launch
+log page.
+
+![The dashboard's detail of an agent that runs on a revoked tag](img/enforce/agents-enforce-light.png)
+
+**Limits.** Enforcement here is a process that polls: an agent runs on a revoked tag for up to one
+`pull` plus one `--interval`, and a watch that is stopped, killed or run by the agent's own account
+(which can end it) enforces nothing. It does not stop what an agent already did, nor the processes
+that left the tree (a daemon that double-forked). See [Limits](limits.md), limit 7.
 
 ## A snapshot for reconcile
 
@@ -284,6 +380,7 @@ What CI checks:
   standing for a real older build, which agent-tag never had for format 2 tags) running the wrong
   binary, and an untagged stub named `claude`. `scan --json` reports them as `verified`,
   `claim-invalid` `launcher-not-genuine`, `claim-invalid` `binding-mismatch:exe` and `untagged`.
+- **enforce** (Linux, macOS, Windows; `e2e/enforce_test.go`): a stub agent with a child runs under a tag that is then revoked and pulled. `watch --enforce` records and alerts once and leaves both processes running; `--enforce=stop` ends both within the interval plus the grace period; an untagged agent next to them is untouched. `enforce` without `--stop` stops nothing, and with `--stop` kills an agent that ignores SIGTERM after the grace period. A machine policy with `enforce: stop` and `untagged: stop` stops an untagged agent. Unit tests cover the other-account case (denied, nothing signalled) and which verdicts are enforced.
 - **watch** (Linux, macOS, Windows; `e2e/watch_test.go`): `agent-start` with `unknown-tag` before
   the owner's registry is pulled, `agent-change` to `verified` after, `agent-stop`, no duplicate
   after a restart, stops recorded after a restart, and a second watch refused.

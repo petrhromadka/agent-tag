@@ -1,0 +1,51 @@
+.TH AGENT\-TAG\-ENFORCE 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-enforce \- check the running agents against the current revocations once, and optionally end the ones that fail
+.SH SYNOPSIS
+.B agent\-tag
+enforce [\-\-stop] [\-\-grace 10s] [flags]
+.SH DESCRIPTION
+.PP
+Checks the agents that run now against this machine's current revocations and tag expiry, once.
+An agent whose tag was revoked, expired, is not yet valid or fails a binding is reported (and
+appended to the launch log as an 'enforced' record). Nothing is stopped unless \-\-stop is given, or
+the machine policy says enforce: stop. With \-\-stop, the agent and the processes it started get
+SIGTERM, and SIGKILL after \-\-grace (Windows: TerminateProcess). Untagged agents are never touched
+unless the machine policy says untagged: stop. Pull the registries first ('agent\-tag pull') so
+that the revocations are current.
+.SH OPTIONS
+.TP
+\fB\-\-alert\-exec\fR \fIstring\fR
+run this program for every enforced record, with the record as one JSON line on stdin (no shell; 10 s limit)
+.TP
+\fB\-\-catalog\fR \fIstring\fR
+agent catalog file (default: the built\-in catalog, catalog/agents.json)
+.TP
+\fB\-\-grace\fR \fIduration\fR
+with stop: how long an agent has to exit after SIGTERM before it is killed (no effect on Windows) (default 10s)
+.TP
+\fB\-\-home\fR \fIstring\fR
+state directory (default $AGENT_TAG_HOME or the user config dir)
+.TP
+\fB\-\-json\fR
+print the result as JSON on stdout (no colour, stable keys); errors then go to stderr as JSON too
+.TP
+\fB\-\-launcher\fR \fIvalue\fR
+also accept this agent\-tag build as a genuine launcher: a file or sha256:<hex> (repeatable)
+.TP
+\fB\-\-me\fR \fIvalue\fR
+count tags of this key as mine: a fingerprint or short key id (repeatable; default: the owner keys in your store)
+.TP
+\fB\-\-notify\fR
+show a desktop notification for every enforced record (notify\-send, osascript or PowerShell; needs the desktop user's session)
+.TP
+\fB\-\-stop\fR
+end the agents that fail (SIGTERM to the process tree, SIGKILL after \-\-grace; Windows: TerminateProcess); without it only report them
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag enforce \-\-stop \-\-grace 5s
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

@@ -58,6 +58,15 @@ func (c Class) severity() int {
 	return 3
 }
 
+// severity orders agents for the default sort: an agent whose tag no longer
+// holds while it runs comes first, whatever its verdict was at the launch.
+func (a *Agent) severity() int {
+	if a.Lapse != "" || a.Enforce != nil {
+		return -1
+	}
+	return a.Class.severity()
+}
+
 // Symbol is the badge symbol of the class; ASCII stands in for terminals
 // that cannot draw it.
 func (c Class) Symbol(ascii bool) string {
@@ -97,6 +106,36 @@ type Agent struct {
 	Launcher string // "pid 4242 agent-tag"
 	Notes    []string
 	Tree     []TreeNode // the processes the agent started
+
+	// Lapse is why the agent's tag no longer holds while it runs (revoked,
+	// expired, not-yet-valid, binding-mismatch:<kind>), "" when it holds or
+	// the agent is not enforced. 'watch --enforce' acts on these agents.
+	Lapse string
+	// Enforce is the newest enforced record of the agent: what the
+	// enforcer did about it. Nil when watch has recorded nothing.
+	Enforce *Enforced
+}
+
+// Enforced is an enforced launch log record, as 'top' shows it on the agent.
+type Enforced struct {
+	Time time.Time
+	// Action is what the enforcer was set to do (report or stop), Outcome
+	// what came of it (reported, terminated, killed, denied, failed, gone,
+	// skipped); Reason is why the tag no longer holds.
+	Action, Outcome, Reason, Detail string
+}
+
+// Word is the short text of the enforcement state of the agent for the
+// PURPOSE / REASON column: why the tag fails and what was done, or that
+// nothing acts on it. It is "" for an agent whose tag holds.
+func (a *Agent) enforceWord() string {
+	switch {
+	case a.Enforce != nil:
+		return a.Enforce.Reason + ": " + a.Enforce.Outcome
+	case a.Lapse != "" && a.Class != ClassInvalid:
+		return a.Lapse + ": not enforced"
+	}
+	return ""
 }
 
 // TreeNode is a process below an agent.
@@ -129,7 +168,7 @@ func (a *Agent) key() agentKey { return agentKey{a.Device, a.PID, a.Start.Unix()
 // Event is one record of the launch log.
 type Event struct {
 	Time   time.Time
-	Kind   string // start, stop, refused, attach, agent-start, agent-change, agent-stop
+	Kind   string // start, stop, refused, attach, agent-start, agent-change, agent-stop, enforced
 	Host   string
 	PID    int
 	Name   string // the agent's file name, or the catalog agent
@@ -144,6 +183,8 @@ type Event struct {
 	Mine    bool
 	User    string
 	Exe     string
+	// Action and Outcome are those of an enforced record.
+	Action, Outcome string
 	// LaunchID joins the record with the gateway log.
 	LaunchID string
 	// Exit is the exit status of a stop record.
@@ -156,7 +197,7 @@ type Event struct {
 // Group says which filter group of the Log tab the event belongs to.
 func (e *Event) group() string {
 	switch e.Kind {
-	case "agent-start", "agent-change", "agent-stop":
+	case "agent-start", "agent-change", "agent-stop", "enforced":
 		return "watch"
 	case "refused":
 		return "refused"
@@ -249,7 +290,7 @@ func (e *Event) matches(q string) bool {
 		return true
 	}
 	hay := strings.ToLower(strings.Join([]string{
-		e.Kind, e.Name, e.TagID, e.Owner, e.Verdict, e.Reason, e.Detail, e.Launch, e.User, e.Exe, e.LaunchID, strconv.Itoa(e.PID),
+		e.Kind, e.Name, e.TagID, e.Owner, e.Verdict, e.Reason, e.Detail, e.Launch, e.User, e.Exe, e.LaunchID, e.Action, e.Outcome, strconv.Itoa(e.PID),
 	}, "\x00"))
 	return containsAll(hay, q)
 }

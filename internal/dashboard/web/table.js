@@ -10,7 +10,7 @@
 
 (() => {
   const AT = window.AT;
-  const { h, icon, CATS, CAT, catOf, badge, ago, timeEl, shortId, plural, app, route, copyButton, sortHeader, compare, td } = AT;
+  const { h, icon, CATS, CAT, catOf, badge, tone, enforceInfo, ago, timeEl, shortId, plural, app, route, copyButton, sortHeader, compare, td } = AT;
 
   const PAGE = 100;          // rows shown before "show more"
   const MARK_MS = 45000;     // how long a new or changed row keeps its marker
@@ -57,6 +57,11 @@
   // explain returns [title, text] for a row.
   function explain(a, cat) {
     const r = a.reason || '';
+    // The claim held when the agent started: the tag was revoked or ran out since.
+    if (!r && a.enforce && (cat === 'mine' || cat === 'verified' || cat === 'other-owner')) {
+      return ['The tag held at the launch and no longer does',
+        'A genuine agent-tag launcher started this agent with a valid tag, and the tag has been revoked or has expired since. The agent keeps running: verification at the launch cannot stop it. "agent-tag watch --enforce=stop" ends such agents.'];
+    }
     if (r && REASONS[r]) return REASONS[r];
     if (r.startsWith('binding-mismatch')) return ['The tag does not match how this process runs', 'The tag is bound to something this process does not match (' + r + ').'];
     if (r) return [r, 'The verdict check failed with this reason. See docs/reconcile.md for the list of reasons.'];
@@ -78,7 +83,8 @@
   function searchText(a) {
     const cat = catOf(a);
     return [a.name, a.pid, a.tag_id, a.owner, a.agent, a.kind, a.purpose, a.reason, a.detail, a.catalog_agent, a.image, a.launch, a.device,
-      accountName(a), a.account && a.account.upn, a.launcher && a.launcher.name, cat, CAT[cat].label, a.verdict].join(' ').toLowerCase();
+      accountName(a), a.account && a.account.upn, a.launcher && a.launcher.name, cat, CAT[cat].label, a.verdict,
+      a.enforce ? ['enforce', a.enforce.reason, a.enforce.outcome, a.enforce.action].join(' ') : ''].join(' ').toLowerCase();
   }
 
   const AGENT_SORT = {
@@ -122,8 +128,19 @@
       h('p', { class: 'why-text', text }),
       a.reason ? h('p', { class: 'why-code' }, 'Reason code ', h('code', { text: a.reason })) : null,
       a.detail ? h('p', { class: 'why-detail', text: a.detail }) : null,
+      enforceBlock(a),
       a.claims_my_key && !a.mine ? h('p', { class: 'why-warn' }, h('strong', { text: 'Poses as your agent. ' }),
         'It claims a tag of your own key, but the claim does not hold.') : null);
+  }
+
+  // enforceBlock says what enforcement did about an agent whose tag no longer holds.
+  function enforceBlock(a) {
+    const e = enforceInfo(a);
+    if (!e) return null;
+    const said = e.outcome ? [e.detail || e.text] : [e.detail, e.text];
+    return h('p', { class: 'why-enforce', 'data-tone': e.tone || null }, h('strong', { text: 'Enforcement: ' + e.label + '. ' }),
+      said.filter(Boolean).join(' '),
+      e.time ? [' (', timeEl(e.time), e.action ? ', ' + e.action + ' mode' : '', ')'] : null);
   }
 
   function tagColumn(a) {
@@ -186,7 +203,7 @@
   function summaryText(a, cat) {
     const lines = [(a.name || '?') + ' (pid ' + a.pid + ') on ' + (a.device || '?'), 'Verdict: ' + CAT[cat].label + (a.reason ? ' (' + a.reason + ')' : '')];
     const add = (k, v) => { if (v) lines.push(k + ': ' + v); };
-    add('Detail', a.detail); add('Tag', a.tag_id); add('Owner', a.owner); add('Agent', a.agent); add('Account', accountName(a));
+    add('Detail', a.detail); const enf = enforceInfo(a); if (enf) add('Enforcement', enf.label); add('Tag', a.tag_id); add('Owner', a.owner); add('Agent', a.agent); add('Account', accountName(a));
     add('Image', a.image); add('SHA-256', a.sha256); add('Started', a.start);
     return lines.join('\n');
   }
@@ -370,14 +387,16 @@
     }
 
     function rowSig(a, cat, mark) {
-      return JSON.stringify([devMode, cat, a.reason, a.name, a.pid, a.catalog_agent, accountName(a), a.tag_id, a.owner, a.agent, a.purpose, a.launch, a.start, a.device, mark && [mark.kind, mark.from]]);
+      return JSON.stringify([devMode, cat, a.reason, a.enforce, a.name, a.pid, a.catalog_agent, accountName(a), a.tag_id, a.owner, a.agent, a.purpose, a.launch, a.start, a.device, mark && [mark.kind, mark.from]]);
     }
 
     function fillRow(rec, a, cat, mark) {
       const why = explain(a, cat);
+      const enf = enforceInfo(a);
       const first = td('Verdict', [
         h('div', { class: 'vline' }, badge(cat), mark ? h('span', { class: 'mark', 'data-kind': mark.kind, text: mark.kind === 'new' ? 'New' : 'Was ' + CAT[mark.from].label }) : null),
-        a.reason ? h('div', { class: 'cell-reason', title: why[0], text: a.reason }) : null], 'cell-first');
+        enf ? h('div', { class: 'cell-enf' }, tone(enf.tone, enf.state[0].toUpperCase() + enf.state.slice(1), enf.text)) : null,
+        a.reason ? h('div', { class: 'cell-reason', title: why[0], text: a.reason }) : enf ? h('div', { class: 'cell-reason', text: enf.why + ' since the launch' }) : null], 'cell-first');
       rec.agoEl = h('div', { class: 'cell-sub', text: ago(a.start) });
       const acc = accountName(a);
       const cells = [first,

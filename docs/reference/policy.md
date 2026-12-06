@@ -12,7 +12,8 @@ administrators can write:
 
 ```
 policy.json          {"v": 1, "min_version": 2, "require_revocations": {"max_age": "7d"},
-                      "registries": ["https://example.com/alice/registry"]}
+                      "registries": ["https://example.com/alice/registry"],
+                      "enforce": "stop", "untagged": "ignore"}
 trusted/*.pub        the owner public keys this machine accepts
 org/*.pub            org keys whose trust bundles this machine accepts
 revocations/*.rl     revocation lists you distribute
@@ -33,7 +34,14 @@ the SHA-256 of other agent-tag builds that `list` should accept as genuine launc
 `default_tags` (`[{"kind": "claude-code", "users": ["uid:1001"], "tag": "agt2_..."}]`) is the tag
 `attach` and `wrap` use when given none, by agent kind and account, so one managed hook can tag
 every user's sessions with that user's tag. `attach_fail_closed: true` makes a failed attach fail
-the hook. The
+the hook. `enforce` (`"report"` or `"stop"`) sets the least that `agent-tag watch` and `agent-tag
+enforce` do about a running agent whose tag was revoked, expired or fails a binding: with `"stop"` they
+end it (SIGTERM, then SIGKILL after `--grace`; Windows: `TerminateProcess`) even when started
+without `--enforce`, and a command line cannot lower it. Without the key the command line decides,
+and its default is to report only. `untagged: "stop"` puts the agents that run without a tag in
+the scope of that enforcement; they are otherwise never touched (`"ignore"`, the default). Both keys
+and their limits are in [Scan and watch](../scan.md#enforce-revocation-that-reaches-running-agents).
+The
 directory and its files must be owned by root (Windows: SYSTEM or Administrators) and writable by
 nobody else; otherwise `verify` and `run` refuse to work rather than ignore a tampered policy. On
 Windows, remove the inherited `Users` write permission from the new folder. The location cannot

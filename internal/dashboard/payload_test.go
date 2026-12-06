@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/petrhromadka/agent-tag/internal/launchlog"
 	"github.com/petrhromadka/agent-tag/internal/reconcile"
 	"github.com/petrhromadka/agent-tag/internal/telemetry"
 )
@@ -167,6 +168,62 @@ func TestScanPayloadShape(t *testing.T) {
 	}
 	if _, ok := agents[0]["children"]; ok {
 		t.Error("an agent that started nothing has a children member")
+	}
+}
+
+// The enforcement state in the scan payload: an agent whose tag lapsed
+// while it runs carries `enforce` with why and, once a watch acted, what it
+// did; agents whose tag holds and untagged agents carry none.
+func TestScanPayloadEnforcementState(t *testing.T) {
+	rep := &reconcile.Report{V: reconcile.SchemaVersion, Counts: reconcile.Counts{Agents: 5}, Processes: []reconcile.Row{
+		{Device: "d", PID: 1, Start: "t1", Role: reconcile.RoleAgent, Verdict: reconcile.Verified, Mine: true, TagID: "agt2_a", Name: "claude", Lapse: "revoked", LapseAt: "2026-12-01T08:59:00Z"},
+		{Device: "d", PID: 2, Start: "t2", Role: reconcile.RoleAgent, Verdict: reconcile.OtherOwner, TagID: "agt2_b", Name: "codex", Lapse: "expired", LapseAt: "2026-12-01T08:00:00Z"},
+		{Device: "d", PID: 3, Start: "t3", Role: reconcile.RoleAgent, Verdict: reconcile.ClaimInvalid, Reason: "binding-mismatch:exe", Detail: "the tag allows another program", TagID: "agt2_c", Name: "evil"},
+		{Device: "d", PID: 4, Start: "t4", Role: reconcile.RoleAgent, Verdict: reconcile.ClaimInvalid, Reason: "unknown-tag", TagID: "agt2_d", Name: "claude"},
+		{Device: "d", PID: 5, Start: "t5", Role: reconcile.RoleAgent, Verdict: reconcile.Untagged, Name: "aider"},
+	}}
+	recs := map[int]launchlog.Record{
+		1: {Event: launchlog.Enforced, Time: "2026-12-01T08:59:30Z", Reason: "revoked", Action: "report", Outcome: "reported", Detail: "the tag was revoked; report mode: the agent was not stopped"},
+		3: {Event: launchlog.Enforced, Time: "2026-12-01T08:59:40Z", Reason: "binding-mismatch:exe", Action: "stop", Outcome: "denied", Detail: "not permitted to end process 3"},
+	}
+	s := newServer(t, Source{Scan: func(context.Context) (*ScanResult, error) {
+		return &ScanResult{Time: time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC), Device: "d", Report: rep, Enforced: recs}, nil
+	}})
+	var got struct {
+		Agents []struct {
+			PID     int          `json:"pid"`
+			Lapse   string       `json:"lapse"`
+			LapseAt string       `json:"lapse_at"`
+			Enforce *Enforcement `json:"enforce"`
+		} `json:"agents"`
+	}
+	decode(t, get(t, s, "/api/scan", bearer), &got)
+	want := map[int]*Enforcement{
+		1: {Reason: "revoked", Action: "report", Outcome: "reported", Time: "2026-12-01T08:59:30Z", Detail: "the tag was revoked; report mode: the agent was not stopped"},
+		2: {Reason: "expired", Detail: "the tag expired at 2026-12-01T08:00:00Z, while the agent runs"},
+		3: {Reason: "binding-mismatch:exe", Action: "stop", Outcome: "denied", Time: "2026-12-01T08:59:40Z", Detail: "not permitted to end process 3"},
+		4: nil, // a claim that fails for another reason is reported by the scan, never enforced
+		5: nil, // untagged agents are out of scope unless the machine policy says so
+	}
+	if len(got.Agents) != len(want) {
+		t.Fatalf("%d agents, want %d", len(got.Agents), len(want))
+	}
+	for _, a := range got.Agents {
+		if !reflect.DeepEqual(a.Enforce, want[a.PID]) {
+			t.Errorf("pid %d: enforce = %+v, want %+v", a.PID, a.Enforce, want[a.PID])
+		}
+	}
+	if a := got.Agents[0]; a.Lapse != "revoked" || a.LapseAt != "2026-12-01T08:59:00Z" {
+		t.Errorf("the row of pid 1 carries lapse %q at %q, want revoked at 2026-12-01T08:59:00Z", a.Lapse, a.LapseAt)
+	}
+	var raw struct {
+		Agents []map[string]any `json:"agents"`
+	}
+	decode(t, get(t, s, "/api/scan", bearer), &raw)
+	for _, a := range raw.Agents[3:] {
+		if _, ok := a["enforce"]; ok {
+			t.Errorf("pid %v has an enforce member", a["pid"])
+		}
 	}
 }
 

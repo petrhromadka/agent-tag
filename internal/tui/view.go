@@ -180,6 +180,13 @@ func (p *painter) summary() {
 		for c := Class(0); c < numClasses; c++ {
 			x = p.segs(x, 1, seg{c.Symbol(p.ascii) + " " + strconv.Itoa(n[c]) + " " + c.Label(), p.th.Class[c]}) + 3
 		}
+		if k := lapsed(m.data.Agents); k > 0 {
+			sym := "⚠"
+			if p.ascii {
+				sym = "!"
+			}
+			x = p.segs(x, 1, seg{sym + " " + strconv.Itoa(k) + " lapsed", p.th.Warn}) + 3
+		}
 		leftEnd = x
 		ls := &m.lists[listAgents]
 		info = append(info, "sort "+sortNames[m.sortBy]+map[bool]string{true: " (reversed)"}[m.sortRev])
@@ -473,6 +480,8 @@ func (p *painter) agentList(y0, listH int) {
 // fails.
 func (p *painter) purpose(a *Agent) string {
 	switch {
+	case a.enforceWord() != "":
+		return Sanitize(a.enforceWord())
 	case a.Class == ClassInvalid && a.Reason != "":
 		return Sanitize(a.Reason)
 	case a.Purpose != "":
@@ -480,6 +489,23 @@ func (p *painter) purpose(a *Agent) string {
 	}
 	return ""
 }
+
+// lapsed counts the agents whose tag no longer holds while they run.
+func lapsed(agents []Agent) int {
+	n := 0
+	for i := range agents {
+		if agents[i].Lapse != "" || agents[i].Enforce != nil {
+			n++
+		}
+	}
+	return n
+}
+
+// failed reports whether the enforcer could not do what it was set to: it
+// was not permitted to end the agent, or processes survived.
+func (e *Enforced) failed() bool { return e.Outcome == "denied" || e.Outcome == "failed" }
+
+func (e *Event) failed() bool { return e.Outcome == "denied" || e.Outcome == "failed" }
 
 func (p *painter) dash() string {
 	if p.ascii {
@@ -504,6 +530,12 @@ func (p *painter) agentCell(x, y int, c colSpec, a *Agent) {
 		text = p.purpose(a)
 		if a.Class == ClassInvalid {
 			st = p.th.Class[ClassInvalid]
+		}
+		if a.enforceWord() != "" {
+			st = p.th.Warn
+			if a.Enforce != nil && a.Enforce.failed() {
+				st = p.th.Err
+			}
 		}
 	case "TAG":
 		text, st = ShortID(Sanitize(a.TagID), p.ascii), p.th.Dim
@@ -545,6 +577,11 @@ func eventDetail(e *Event, ascii bool) string {
 		parts = append(parts, e.Reason)
 		if e.Detail != "" {
 			parts = append(parts, e.Detail)
+		}
+	case "enforced":
+		parts = append(parts, e.Reason, e.Outcome+" ("+e.Action+")")
+		if e.TagID != "" {
+			parts = append(parts, "tag "+ShortID(e.TagID, ascii))
 		}
 	case "agent-start", "agent-change", "agent-stop":
 		if e.Reason != "" {
@@ -633,9 +670,16 @@ func (p *painter) eventCell(x, y int, c colSpec, e *Event) {
 			st = p.th.Class[ClassInvalid]
 		case "stop", "agent-stop":
 			st = p.th.Dim
+		case "enforced":
+			st = p.th.Warn
 		}
 	case "VERDICT":
 		switch {
+		case e.Kind == "enforced":
+			text, st = e.Outcome, p.th.Warn
+			if e.failed() {
+				st = p.th.Badge[ClassInvalid]
+			}
 		case e.Kind == "refused":
 			text, st = ClassInvalid.Symbol(p.ascii)+" refused", p.th.Badge[ClassInvalid]
 		case e.Verdict != "":

@@ -497,7 +497,7 @@ Each line is one JSON object:
 | Member | Events | Meaning |
 | --- | --- | --- |
 | `v` | all | `1` |
-| `event` | all | `start`, `stop`, `refused` or `attach`; `agent-start`, `agent-change` or `agent-stop` (written by a tracker, see below) |
+| `event` | all | `start`, `stop`, `refused` or `attach`; `agent-start`, `agent-change`, `agent-stop` or `enforced` (written by a tracker, see below) |
 | `time` | all | RFC 3339 UTC with fractional seconds |
 | `launch_id` | start, stop, attach | as in the marker |
 | `tag_id`, `kid` | all | the tag |
@@ -530,6 +530,20 @@ Their members:
 | `catalog_agent` | the agent product the catalog recognizes in it, if any |
 | `verdict`, `reason`, `detail`, `mine` | the verdict of section 13.3, its reason and explanation, and whether the tag is signed by one of the tracker's own keys |
 | `tag_id`, `kid`, `owner`, `agent`, `kind`, `purpose`, `launch`, `launch_id`, `launcher_pid`, `launcher_start` | the launch the verdict is about, when the agent claims a tag: the launcher, or the attach process of an attach |
+
+A tracker started with `--enforce` also appends an **`enforced`** record when a running agent's tag
+no longer holds (revoked, expired, not yet valid, a binding that does not match, or untagged
+under a machine policy with `untagged: stop`), with the members above and:
+
+| Member | Meaning |
+| --- | --- |
+| `reason` | why: `revoked`, `expired`, `not-yet-valid`, `binding-mismatch:<kind>` or `untagged` |
+| `action` | what the tracker was set to do: `report` or `stop` |
+| `outcome` | `reported` (nothing signalled), `terminated` (the process tree exited after SIGTERM), `killed` (part of it was killed after the grace period; always on Windows), `denied` (another account's agent, no privileges, nothing ended), `failed`, `gone` or `skipped` |
+| `pids` | the process ids of the agent and the processes below it, the agent first |
+
+The tracker records an agent once for each reason and outcome. The machine policy keys `enforce`
+(`report`, `stop`) and `untagged` (`ignore`, `stop`) set the least it does (section 11).
 
 Only one tracker at a time appends to a log; it holds an exclusive lock on the file
 `<log>.watch-lock` while it runs. A restarted tracker reads its earlier records back, so that it
@@ -669,6 +683,8 @@ understand is never ignored:
 | `registries` | array of string | sources (section 10.3) that `agent-tag pull` without arguments fetches |
 | `default_tags` | array of object | the tag `attach` and `wrap` use when given none (section 7.6): `{"kind": <agent kind or "*">, "users": [<users entries, section 6.2>, optional], "tag": <tag id>}`. The first entry whose kind is the agent's kind or `*` and whose `users` match the account (or are absent) wins. At most 256 |
 | `attach_fail_closed` | boolean | a failed attach exits with status 2 instead of 0 (section 7.6) |
+| `enforce` | string | `"report"` or `"stop"`: the least `agent-tag watch` and `agent-tag enforce` do about a running agent whose tag was revoked, expired or fails a binding (section 7.5). A command line cannot lower it; without the member the command line decides, and its default is to report only |
+| `untagged` | string | `"ignore"` (the default) or `"stop"`: with `"stop"`, agents that run without a tag are in the scope of `enforce` |
 
 With a machine policy in force:
 

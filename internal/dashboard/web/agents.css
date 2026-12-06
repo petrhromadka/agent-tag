@@ -103,6 +103,13 @@ kbd {
 .agent-card td { overflow-wrap: anywhere; }
 
 .vline { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.cell-enf { margin-top: 6px; }
+.why-enforce {
+  margin: 10px 0 0; padding: 8px 10px; border-radius: 8px; font-size: var(--fs-sm); border-left: 3px solid var(--untagged-bar);
+  background: var(--untagged-bg); color: var(--untagged-ink);
+}
+.why-enforce[data-tone="bad"] { border-left-color: var(--invalid-bar); background: var(--invalid-bg); color: var(--invalid-ink); }
+.why-enforce .why-detail { color: inherit; opacity: 0.85; }
 .mark {
   display: inline-flex; align-items: center; font-size: var(--fs-xs); font-weight: 700; line-height: 18px; padding: 0 7px; border-radius: 4px;
   letter-spacing: 0.02em; text-transform: uppercase; white-space: nowrap;
