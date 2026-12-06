@@ -102,6 +102,10 @@ type Agent struct {
 	// UnsafeSettings are the environment variables and configuration file
 	// settings that do the same.
 	UnsafeSettings []UnsafeSetting `json:"unsafe_settings,omitempty"`
+	// Managed lists the administrator-owned settings files the vendor
+	// documents (what 'agent-tag managed' generates and verifies), per
+	// operating system.
+	Managed []ManagedFile `json:"managed,omitempty"`
 }
 
 // Classes of agent products.
@@ -327,6 +331,9 @@ func Parse(data []byte) (*Catalog, error) {
 			return nil, err
 		}
 		if err := a.checkUnsafe(); err != nil {
+			return nil, err
+		}
+		if err := a.checkManaged(); err != nil {
 			return nil, err
 		}
 	}

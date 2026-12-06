@@ -1,0 +1,58 @@
+.TH AGENT\-TAG\-MANAGED\-GENERATE 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-managed\-generate \- write the managed settings file of an agent: hooks, no bypass mode, no user hooks
+.SH SYNOPSIS
+.B agent\-tag
+managed generate \-\-agent <kind> [\-\-os linux|macos|windows] [\-\-tag <id>] [\-\-bin <path>] [\-\-fail\-closed] [\-\-record\-args] [\-\-out <dir>] [\-\-no\-sign] [\-\-key <ref>] [\-\-json]
+.SH DESCRIPTION
+.PP
+Agents: claude\-code, codex
+.PP
+Writes the administrator\-owned settings file of the agent (and, for Codex on macOS, the configuration
+profile) that runs 'agent\-tag attach' and 'agent\-tag hook', forbids the permission bypass mode of the
+catalog and ignores user and project hooks. Without \-\-out it prints the files. With \-\-out it writes them
+below that directory in the layout of the target machine (etc/codex/requirements.toml), which is what
+\&'managed verify \-\-root' reads. It records the SHA\-256 of the settings file in your signed allow\-list (kind
+managed): 'agent\-tag publish' carries it to the machines that verify. Deployment is yours: agent\-tag writes files only.
+.SH OPTIONS
+.TP
+\fB\-\-agent\fR \fIstring\fR
+the agent: claude\-code or codex (required)
+.TP
+\fB\-\-bin\fR \fIstring\fR
+absolute path of agent\-tag on the target machines (default: this executable)
+.TP
+\fB\-\-fail\-closed\fR
+make attach fail with status 2 and add the same attach to the prompt event, which can block
+.TP
+\fB\-\-home\fR \fIstring\fR
+state directory (default $AGENT_TAG_HOME or the user config dir)
+.TP
+\fB\-\-json\fR
+print the result as JSON on stdout (no colour, stable keys); errors then go to stderr as JSON too
+.TP
+\fB\-\-key\fR \fIstring\fR
+owner key id, fingerprint or key file that signs the digest (default: the only key in the store)
+.TP
+\fB\-\-no\-sign\fR
+do not record the digest of the settings file in the signed allow\-list ('managed verify' then cannot report drift)
+.TP
+\fB\-\-os\fR \fIstring\fR
+target operating system: linux, macos or windows (default: the system agent\-tag runs on)
+.TP
+\fB\-\-out\fR \fIstring\fR
+write the files below this directory instead of printing them
+.TP
+\fB\-\-record\-args\fR
+make the tool hooks record the arguments of every tool call in clear (default: a SHA\-256 digest and a short summary)
+.TP
+\fB\-\-tag\fR \fIstring\fR
+tag id to attach (default: the only tag in the state directory)
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag managed generate \-\-agent codex \-\-os linux \-\-out managed/
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

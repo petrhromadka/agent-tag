@@ -6,12 +6,21 @@ type claudeEnv struct {
 	Header string `json:"ANTHROPIC_CUSTOM_HEADERS,omitempty"`
 }
 
+// claudePermissions is the "permissions" object of Claude Code's settings.
+type claudePermissions struct {
+	// DisableBypassPermissionsMode "disable" makes bypassPermissions mode
+	// and --dangerously-skip-permissions unavailable; in managed settings
+	// a user cannot override it.
+	DisableBypassPermissionsMode string `json:"disableBypassPermissionsMode"`
+}
+
 // claudeSettings is the part of Claude Code's settings that agent-tag writes.
 type claudeSettings struct {
-	Schema                string     `json:"$schema"`
-	AllowManagedHooksOnly bool       `json:"allowManagedHooksOnly,omitempty"`
-	Env                   claudeEnv  `json:"env"`
-	Hooks                 hookEvents `json:"hooks"`
+	Schema                string             `json:"$schema"`
+	AllowManagedHooksOnly bool               `json:"allowManagedHooksOnly,omitempty"`
+	Env                   claudeEnv          `json:"env"`
+	Hooks                 hookEvents         `json:"hooks"`
+	Permissions           *claudePermissions `json:"permissions,omitempty"`
 }
 
 const claudeSchema = "https://json.schemastore.org/claude-code-settings.json"
@@ -22,12 +31,16 @@ func claudePlan(o Options) (*Plan, error) {
 	o.addToolHooks(ev, func(e string) hook {
 		return hook{Type: "command", Command: o.Bin, Args: o.toolArgs(ClaudeCode, e), Timeout: toolHookTimeout}
 	})
-	content, err := marshal(claudeSettings{
+	cs := claudeSettings{
 		Schema:                claudeSchema,
 		AllowManagedHooksOnly: o.Managed,
 		Env:                   claudeEnv{OTel: o.otelValue(), Header: o.Header},
 		Hooks:                 ev,
-	})
+	}
+	if o.ForbidBypass {
+		cs.Permissions = &claudePermissions{DisableBypassPermissionsMode: "disable"}
+	}
+	content, err := marshal(cs)
 	if err != nil {
 		return nil, err
 	}
@@ -36,6 +49,9 @@ func claudePlan(o Options) (*Plan, error) {
 		p.Enforced = true
 		p.Enforcement = "Managed settings are read from a location only an administrator can write, and allowManagedHooksOnly blocks user, project, local and plugin hooks while the managed hooks run; only managed settings can disable managed hooks. " +
 			"So a user cannot remove or replace this hook without administrator rights. What it does not do: SessionStart cannot block a session, so by itself it only records the attachment. " + unverified
+		if o.ForbidBypass {
+			p.Enforcement += " permissions.disableBypassPermissionsMode = \"disable\" removes bypassPermissions mode and --dangerously-skip-permissions, and a user setting cannot override it."
+		}
 		p.Files = append(p.Files, File{
 			Name:    "managed-settings.json",
 			Dest:    pick(o.OS, "/etc/claude-code/managed-settings.json", "/Library/Application Support/ClaudeCode/managed-settings.json", `C:\Program Files\ClaudeCode\managed-settings.json`),

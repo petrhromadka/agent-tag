@@ -19,6 +19,9 @@ Registries and revocations
 Attach hooks
   pass  agents            no supported agent found (looked for claude-code, codex, gemini-cli, copilot-cli, cursor, opencode, goose, crush, kiro, qwen-code, cline, amp, droid, kimi-cli, mistral-vibe, antigravity, windsurf)
 
+Managed settings
+  pass  agents            no agent with an administrator settings file found here (looked for claude-code, codex)
+
 Launch log
   pass  launch log        $TMP/launches.jsonl, not written yet (the first launch creates it)
   pass  markers           0 in $TMP/markers, none stale
@@ -26,4 +29,4 @@ Launch log
 Clock
   pass  system clock      0000-00-00T00:00:00Z; not before anything this machine recorded (no network time check is made)
 
-works, with warnings: 7 passed, 2 warnings, 0 failed
+works, with warnings: 8 passed, 2 warnings, 0 failed

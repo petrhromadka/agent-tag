@@ -77,6 +77,7 @@ Linux, macOS and Windows.
 | v49 | Human approval attestations: a separate approver key, `require_approval` rules for the hook and the gateway, `agent-tag approve`, a Pending tab in `top` and an Approvals page in the dashboard (done) | An agent hook that could only watch: no way to make a risky tool call or route wait for a person, and to prove afterwards who said yes to exactly that call |
 | v37 | UI redesign: dashboard shell, overview with an agent map, agent page, command palette; `top` posture bar and fleet gauge (done) | A dashboard that read as a set of pages, not a security product: no single view of fleet health, no page per agent, no search across pages; a `top` header that counted but did not judge |
 | v57 | Tool scope bound to the tag, and deny rules: a signed `scope` claim (allow and deny lists for tools, classes, commands, paths, outside_workspace, MCP servers and tools, hosts, args), enforced by `agent-tag hook` per agent dialect (exit 2, `denied:scope`, report mode with `would-deny`), `deny` rules in the hook policy that a machine policy keeps, the paths a shell command touches, delegation receipts that only narrow the scope (`scope-widened`), the gateway's route check, and the scope on the agent card, `top` and the timeline (done) | A tag that said who an agent was and how it was started and nothing about what it may do; a `require_approval` rule that only asked, and a `cat ~/.ssh/key` that no path rule saw; a sub-agent whose receipt could not be held to less than its parent's tool access |
+| v65 | Managed settings: `agent-tag managed generate` writes the administrator-owned file of Claude Code (`managed-settings.json`) and Codex (`requirements.toml`, and the macOS `.mobileconfig`) with the attach and tool hooks, the bypass mode forbidden and user and project hooks ignored; `managed verify` reports `managed-missing`, `managed-weaker` and `managed-drift` against a signed digest kept in the owner's allow-list; a "Managed settings" section in `doctor` and `scan --inventory`, and a once-only `watch` alert for a running agent with neither a hook nor a managed file (done) | A hook in a user's own settings that the user could delete, and no way to tell which machines had the vendor's file that makes it permanent, which had a weaker one, and which one somebody had changed |
 | v53 | OpenTelemetry in and out: `reconcile --input otel:`, `audit import otel:`, the `unaudited-session` finding, `reconcile --format otlp` and `report --otlp`, and the Activity tab of `top` (done) | An audit trail that only existed where an agent's hooks ran, while Claude Code and Codex already export every tool decision and result as OpenTelemetry; verdicts that only agent-tag's own files could carry into an OTLP backend; a `top` that showed who the agents are and not what they did |
 | v54 | SIEM event formats: `--format ocsf\|cef\|leef` on `reconcile`, `scan`, `audit export` (new), `report` and `evidence export`; OCSF 1.10 events checked against a vendored copy of the schema, CEF and LEEF 2.0 with the same fields and correct escaping (done) | Verdicts that left agent-tag only as lookup tables: nothing a SIEM could ingest as events, no ATLAS or OWASP ids on an event, no agent identity in the schema SIEMs are converging on |
 
@@ -2071,3 +2072,26 @@ test that finds the next one.
   fetched (no JWKS URI, no SPIFFE federation endpoint, no OIDC discovery), the launch log is the launcher's
   own record and the token is checked once at launch, no live issuer (Entra, SPIRE, AWS) was used, only
   fixtures that follow the documented claims, and Google Cloud and SAML are out.
+
+### v65: Managed settings: generate and verify the vendors' administrator files
+
+- **`agent-tag managed generate --agent claude-code|codex [--os linux|macos|windows] [--out dir]`** writes the system-level file of the vendor
+  ([Managed settings](managed.md)): Claude Code's `managed-settings.json` at its three documented paths, Codex's `requirements.toml` at
+  `/etc/codex/` and `%ProgramData%\OpenAI\Codex\`, and for Codex on macOS the `.mobileconfig` that carries the same file in
+  `requirements_toml_base64` of the `com.openai.codex` domain. Each runs `agent-tag attach` and `agent-tag hook`, forbids the catalog's
+  bypass modes (`permissions.disableBypassPermissionsMode`, `allowed_sandbox_modes` without `danger-full-access`) and ignores user
+  and project hooks (`allowManagedHooksOnly`, `allow_managed_hooks_only`). The paths and their sources are the `managed` member
+  of the catalog; the hook entries are the ones `integrate --managed --audit` writes (shared, with a new `ForbidBypass` option).
+- **`agent-tag managed verify [--root dir]`** reads the deployed files: `managed-missing`, `managed-weaker` (a hook gone, the
+  bypass mode or user hooks allowed) and `managed-drift` (not the file that was signed). The signed digest is an entry of kind
+  `managed` (`<agent>:<os>`) in the owner's allow-list, so it is signed, published, pulled, rollback-checked and trust-checked like
+  any allow-list; one from an untrusted key is refused.
+- **`doctor`** has a "Managed settings" section, `scan --inventory` a `managed` member and section, and `watch` says once per agent
+  that a running catalogued agent has neither a hook nor a managed file (the case of node9-proxy#522).
+- **Tests:** golden files per agent and OS, each generated file read by its format's rules (a second, minimal TOML reader for the
+  TOML), the catalog's bypass settings against the file, verify on temp roots (ok, weaker, drift, missing, the macOS profile),
+  an untrusted digest, the CLI success check, the `doctor` golden output and the watch alert.
+- Not done: see [Managed settings in limits](limits.md#managed-settings). No file was read by a live Claude Code or Codex, and
+  the macOS profile was not installed by an MDM; only Claude Code and Codex are generated (the other agents' system files are
+  printed by `integrate --managed` and not verified); the auto-approve modes are not forbidden; `verify` reads files, not what the
+  agent loaded; no deployment and no monitoring between two runs; the statuses have no ids in `rules/frameworks.json`.

@@ -65,6 +65,11 @@ type Options struct {
 	// the arguments in clear (Audit only).
 	Audit      bool
 	RecordArgs bool
+	// ForbidBypass (Managed only) adds the vendor's switch that keeps the
+	// permission bypass modes of the catalog from being used: Claude Code's
+	// permissions.disableBypassPermissionsMode, Codex's allowed_sandbox_modes
+	// without danger-full-access. 'agent-tag managed generate' sets it.
+	ForbidBypass bool
 }
 
 // File is one generated file.
@@ -137,6 +142,9 @@ func Generate(o Options) (*Plan, error) {
 }
 
 func (o Options) validate() error {
+	if o.ForbidBypass && !o.Managed {
+		return errors.New("forbidding the bypass modes needs managed settings: a user file cannot hold users back")
+	}
 	known := false
 	for _, a := range Agents() {
 		known = known || a == o.Agent

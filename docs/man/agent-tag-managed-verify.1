@@ -1,0 +1,41 @@
+.TH AGENT\-TAG\-MANAGED\-VERIFY 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-managed\-verify \- check the deployed managed settings: missing, weaker than generated, or not the file you signed
+.SH SYNOPSIS
+.B agent\-tag
+managed verify [\-\-root <dir>] [\-\-os linux|macos|windows] [\-\-agent <kind>]... [\-\-allow\-list <file>]... [\-\-json]
+.SH DESCRIPTION
+.PP
+Reads the deployed managed settings of the agents (Claude Code's managed\-settings.json, Codex's requirements.toml
+or the preferences of its installed profile) and reports for each: ok, managed\-missing (no file), managed\-weaker
+(a hook is gone, the bypass mode is allowed, user and project hooks run) or managed\-drift (the file is not the one
+you signed). The signed digests come from the allow\-lists of the keys this machine trusts, the registries it pulled
+and \-\-allow\-list; a list signed by a key it does not trust is refused. Without \-\-agent it checks the agents that
+are installed here, that have a managed file below the root or that a signed digest names. Exit 1 when anything is not ok.
+.SH OPTIONS
+.TP
+\fB\-\-agent\fR \fIvalue\fR
+check only this agent (claude\-code or codex; repeatable). An agent named here that has no managed file is managed\-missing
+.TP
+\fB\-\-allow\-list\fR \fIvalue\fR
+a signed allow\-list file whose managed digests to use (repeatable); one signed by a key this machine does not trust is refused
+.TP
+\fB\-\-home\fR \fIstring\fR
+state directory (default $AGENT_TAG_HOME or the user config dir)
+.TP
+\fB\-\-json\fR
+print the result as JSON on stdout (no colour, stable keys); errors then go to stderr as JSON too
+.TP
+\fB\-\-os\fR \fIstring\fR
+whose paths to read: linux, macos or windows (default: the system agent\-tag runs on)
+.TP
+\fB\-\-root\fR \fIstring\fR
+read the files below this directory, in the layout 'managed generate \-\-out' writes (default: the real file system)
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag managed verify \-\-root managed/ \-\-os linux
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

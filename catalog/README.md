@@ -110,6 +110,7 @@ Per agent:
 | `hook_order`, `hook_order_source` | How the agent runs the handlers of one hook event that several scopes define: `parallel`, `project-first`, `user-first` or `unspecified`, and where the vendor says so. Decides whether a project hook may run before agent-tag's attach hook. |
 | `unsafe_modes` | Flags that skip or lower the agent's permission prompts: see [unsafe modes](#unsafe-modes). |
 | `unsafe_settings` | Environment variables and settings keys that do the same. |
+| `managed` | The administrator-owned settings files the vendor documents, per OS: see [managed](#managed). Read by [`agent-tag managed`](../docs/managed.md). |
 | `sources` | Where the facts come from: a URL and what it proves. |
 
 ### unsafe modes
@@ -136,6 +137,25 @@ The top level member `lifecycle` names the package managers (`package_managers`,
 `go test ./rules` fails when a flag of the catalog is missing from a generated rule, when an agent
 that is not an editor has neither flags nor settings, and when a flag has no source. Read the
 vendor's document, not a blog post, when you add one, and say what you read.
+
+### managed
+
+`managed` lists the files a vendor reads from a place only an administrator can write, which `agent-tag managed generate`
+writes and `managed verify` reads. Only agents whose vendor documents a system file that holds hooks and can forbid
+the bypass mode have it (Claude Code, Codex).
+
+| Member | Meaning |
+| --- | --- |
+| `os` | `linux`, `macos` or `windows`. |
+| `role` | `settings` (the file `generate` writes and `verify` reads; JSON or TOML), `mdm-profile` (a configuration profile `generate` also writes; `path` is its preference domain) or `mdm-deployed` (where the OS keeps the preferences of an installed profile; `verify` reads it when the settings file is not there). Every OS that has an entry has a `settings` entry. |
+| `path` | The file; `%VAR%` is a Windows variable. |
+| `format` | `json` or `toml` for a settings file, `mobileconfig` or `plist` for the roles of a profile. |
+| `key` | For a profile or a plist: the member that holds the base64 encoded settings (`requirements_toml_base64`). |
+| `note` | What the file is, when the path does not say. |
+| `source` | The vendor page the fact comes from. Required, and an `http` URL. |
+
+`go test ./internal/managed` fails when the path a generated file is written to differs from the catalog's, and when
+the catalog lists a bypass setting that the generated file does not forbid.
 
 ### config
 

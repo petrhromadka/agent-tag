@@ -55,7 +55,9 @@ published yet: build from source. What is planned next, and why, is in the [road
    agent with its own configuration: that copy is `untagged`. Agents built into an editor or
    browser (VS Code agent mode, the Cursor editor's agent beyond its process) and cloud agents are
    not covered. No agent lets a session-start hook stop a session: fail-closed blocks prompts.
-   None of the hook integrations has been tested against a live agent yet.
+   None of the hook integrations has been tested against a live agent yet. For Claude Code and Codex,
+   `agent-tag managed generate` writes the administrator-owned file that keeps the hooks, and
+   `managed verify` finds the machines where it is missing, weaker or changed ([Managed settings](#managed-settings)).
 4. **Cloud and SaaS agents never appear in endpoint telemetry.** Use identity (for example
    Microsoft Entra Agent ID, bot accounts), SaaS audit logs or an LLM gateway for those. The
    agent-tag gateway does not cover them either: it sees only requests from agents that a launcher
@@ -889,3 +891,43 @@ What `agent-tag token verify`, `--identity-token`, `identity: required` and `gat
    as the agent sent it, so the upstream also sees the identity token when it is carried there.
 10. **Checked in Chrome only, at 1280 and 390 pixels in light and dark** (the dashboard agent card);
     `top` was checked in the golden screens, not in a terminal emulator of each family.
+
+## Managed settings
+
+`agent-tag managed generate` and `managed verify` ([Managed settings](managed.md)) write and check the vendors'
+administrator-owned files. What they do not do:
+
+1. **The files follow the vendors' documentation and no live agent has read them.** The formats come from Claude Code's
+   managed settings pages and from Codex's `requirements.toml` source and documentation, read on 2026-12-06; the generated
+   files are checked against the documented keys and a TOML reader, never against a running `claude` or `codex`. What
+   Codex does with a sandbox mode that `allowed_sandbox_modes` refuses (fall back to an allowed one, or stop) follows its own
+   constraint code and is not tested here. The macOS profile (a `Configuration` profile whose payload type is the
+   `com.openai.codex` domain) has not been installed by an MDM, and `/Library/Managed Preferences/com.openai.codex.plist` as the place where
+   macOS keeps an installed profile is the standard managed-preferences location, not something the vendor page says.
+2. **Only Claude Code and Codex.** The other agents have no documented system file that both holds hooks and can be
+   forbidden from bypass (some have one, such as Gemini CLI's system settings, Cursor's `hooks.json` and Copilot CLI's
+   `policy.d`): `integrate <agent> --managed` still prints their hook files, and `managed` does not generate or verify them.
+3. **`verify` reads files, not what the agent loaded.** A file that is right on disk and not read (an older Claude Code, a
+   Codex that does not know a key, a Windows path with a different `%ProgramData%`, a symbolic link the vendor refuses) is `ok`. The
+   `managed-weaker` checks look for the entries `generate` writes: a hook that runs another program with the word
+   `attach` after it would pass, and a hook command that is wrapped in a shell script is not found. A binary property list
+   (an MDM payload as macOS stores it) cannot be read: convert it with `plutil -convert xml1`.
+4. **A signed digest vouches for the file you generated, as of your last `managed generate`.** It cannot see a change that is
+   made, signed and published by the owner key's holder, and a machine that has not pulled the newest allow-list compares with
+   the older one (a rollback below a seq it has seen is refused). The digest lives in the allow-list, so removing it
+   from the list (`allow --remove`) makes `verify` stop reporting drift.
+5. **The check is a point in time and runs where you run it.** Nothing watches the file between two `verify` or `doctor` runs, and
+   `watch` says once per agent when a running agent has no hook and no managed file; it does not alert on a managed file that
+   became weaker, does not reach `--alert-exec` or `--notify` (those carry enforcement records), and sees only the agents
+   in the catalog that are running.
+6. **Deployment, permissions and merging are yours.** agent-tag writes files, never installs them, never checks that only
+   an administrator can write them (a managed file a user can edit holds nobody back), and does not merge with an existing
+   managed file.
+7. **The statuses are not reconcile findings.** `managed-missing`, `managed-weaker` and `managed-drift` come from
+   `managed verify`, `doctor` and `scan --inventory`, and carry no ids in `rules/frameworks.json`; the `--json` output has them as `status`.
+8. **Auto-approve modes are not forbidden.** Only the catalog's `bypass` modes are: `acceptEdits`, `auto` and
+   `approval_policy = "never"` still work, and the tag's `modes` binding and the `auto-approve` finding are what judge them.
+9. **An older agent-tag refuses an allow-list that holds a digest.** The digest is an entry of kind `managed` in the owner's
+   allow-list (spec section 16), and a verifier from before version 65 refuses a list with an unknown kind, as the
+   specification says it must: on such a machine every artifact then counts as not allow-listed, and the registry that carries the list
+   reports a problem. Upgrade the machines that pull your registry before the first `managed generate` (or use `--no-sign`).

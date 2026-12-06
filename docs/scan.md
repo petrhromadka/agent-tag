@@ -420,6 +420,10 @@ by default), `--agent <kind>` limits it, `--allow-list <file>` adds a signed all
 MCP server's executable, which `scan` itself does not. What it reads and what it cannot: [Inventory](inventory.md)
 and [Limits](limits.md#agent-configuration).
 
+With `--inventory` the scan also checks the administrator-owned settings files of the agents it found or that run now (Claude Code, Codex)
+as `agent-tag managed verify` does: a `Managed settings` section, and a `managed` member in `--json`. `watch` says once per agent, on stderr,
+when a running catalogued agent has neither an attach hook in its settings nor a managed file. See [Managed settings](managed.md).
+
 ## A report to hand on
 
 `agent-tag report` turns a scan into a page you can open, print or send: `agent-tag report --out fleet/`

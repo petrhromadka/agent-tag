@@ -318,6 +318,7 @@ func (a *App) scan(args []string) int {
 		if res.rep.BOM, err = a.bomSummary(t.store, run.inv); err != nil {
 			a.errorf("note: the agent BOMs were not checked: %v", err)
 		}
+		res.rep.Managed = a.scanManaged(t, res.rep, run.inv.Agents)
 	} else if invFlagsSet(fs) {
 		a.failf("add --inventory", "--project, --all-users, --agent, --path and --allow-list only apply with --inventory")
 		return exitUsage
@@ -357,6 +358,9 @@ func (a *App) scan(args []string) int {
 	}
 	if res.rep.BOM != nil {
 		writeScanBOM(a.Stdout, a.outStyle(), res.rep.BOM)
+	}
+	if res.rep.Managed != nil {
+		writeScanManaged(a.Stdout, a.outStyle(), res.rep.Managed)
 	}
 	for _, p := range res.rep.Problems {
 		a.errorf("note: %s", p)
@@ -613,6 +617,7 @@ func (a *App) watch(args []string) int {
 	}
 	defer unlock()
 	stop := watchSignals()
+	mw := a.newManagedWatch(t.cat)
 	var state []watchState
 	first := true
 	lastErr, lastNotes := "", ""
@@ -640,6 +645,7 @@ func (a *App) watch(args []string) int {
 				}
 				first = false
 			}
+			mw.check(res.rep.Processes)
 			var recs []launchlog.Record
 			state, recs = diffWatch(state, res.rep, t.device, now)
 			a.writeWatch(t.log.Path, recs)

@@ -7,6 +7,10 @@ import (
 	"unicode"
 )
 
+// ParseTOML decodes TOML as parseTOML does, for other packages that read a
+// vendor's TOML configuration (managed settings).
+func ParseTOML(data []byte) (any, error) { return parseTOML(data) }
+
 // parseTOML decodes the TOML an agent's configuration uses (tables, arrays
 // of tables, dotted keys, strings of all four kinds, numbers, booleans, dates
 // kept as text, arrays and inline tables) into generic values: tables are

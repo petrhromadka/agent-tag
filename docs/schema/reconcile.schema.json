@@ -224,6 +224,32 @@
         "invalid": {"type": "integer", "description": "BOMs that cannot be trusted: unreadable, signed by a key this machine does not trust, or changed after signing."}
       }
     },
+    "managed": {
+      "type": "object",
+      "description": "The administrator-owned settings files of the agents found on the scanned machine (Claude Code's managed-settings.json, Codex's requirements.toml), checked as 'agent-tag managed verify' does ('agent-tag scan --inventory'). Present only when such an agent is there. See docs/managed.md.",
+      "required": ["os", "items"],
+      "properties": {
+        "os": {"enum": ["linux", "macos", "windows"]},
+        "root": {"type": "string", "description": "The directory the files were read below, when not the real file system."},
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["agent", "kind", "status", "path", "digest"],
+            "properties": {
+              "agent": {"type": "string", "description": "The agent's catalog name."},
+              "kind": {"type": "string", "description": "Catalog kind of the agent."},
+              "status": {"enum": ["ok", "managed-missing", "managed-weaker", "managed-drift"], "description": "managed-missing: no managed file; managed-weaker: a hook is gone, the bypass mode is allowed or user and project hooks run; managed-drift: not the file the owner signed."},
+              "path": {"type": "string", "description": "The file that was read, or the file that should exist."},
+              "via": {"enum": ["file", "mdm"], "description": "file: the settings file; mdm: the preferences of an installed configuration profile."},
+              "problems": {"type": "array", "items": {"type": "string"}},
+              "sha256": {"type": "string", "description": "sha256:<hex> of the file that was read."},
+              "digest": {"type": "string", "description": "What the file was compared with: a signed digest, or that none is signed."}
+            }
+          }
+        }
+      }
+    },
     "llm": {
       "type": "object",
       "description": "Present when gateway logs were given (--gateway-log): the requests that went through an agent-tag gateway, joined with the launches by launch id.",

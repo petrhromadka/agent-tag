@@ -12,8 +12,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/petrhromadka/agent-tag/catalog"
 	"github.com/petrhromadka/agent-tag/internal/integrate"
 	"github.com/petrhromadka/agent-tag/internal/launchlog"
+	"github.com/petrhromadka/agent-tag/internal/managed"
 	"github.com/petrhromadka/agent-tag/internal/marker"
 	"github.com/petrhromadka/agent-tag/internal/policy"
 	"github.com/petrhromadka/agent-tag/internal/statuslist"
@@ -58,6 +60,8 @@ type doctorRun struct {
 	lookPath func(string) (string, error)
 	section  string
 	checks   []doctorCheck
+	// hooked are the agents whose attach hook doctor found, by kind.
+	hooked map[string]bool
 	// evidence are times the machine has recorded that the clock must not
 	// be earlier than: signing times of lists and indexes, the launch log's
 	// last write.
@@ -94,7 +98,8 @@ func (a *App) doctor(args []string) int {
 		fmt.Fprint(a.Stderr, "Usage: agent-tag doctor [--json] [--strict] [--home <dir>]\n\n"+
 			"Checks this machine's agent-tag setup and prints a checklist: your keys and their permissions,\n"+
 			"the trust bundle and machine policy, how fresh the pulled registries and revocation lists are,\n"+
-			"whether the attach hooks are installed for the agents found here, whether the launch log can be\n"+
+			"whether the attach hooks are installed for the agents found here, whether their managed settings\n"+
+			"files are deployed and as strong as 'agent-tag managed generate' writes them, whether the launch log can be\n"+
 			"written (and, on a machine with a Wazuh agent, collected by it), and whether the clock is sane. Every warning and failure comes with a fix.\n"+
 			"Exit status 1 when a check fails (with --strict, also when one warns).\n\nFlags:\n")
 		a.endUsage(fs)
@@ -158,6 +163,8 @@ func (r *doctorRun) run() {
 	r.registries(v)
 	r.section = "Attach hooks"
 	r.hooks()
+	r.section = "Managed settings"
+	r.managedSettings()
 	r.section = "Launch log"
 	r.launchLog()
 	r.section = "Wazuh"
@@ -501,7 +508,10 @@ var winVar = regexp.MustCompile(`%([A-Za-z]+)%`)
 // hookFiles returns the configuration files an agent reads hooks from, for
 // the per-user and the machine-wide setup, as the integration generator
 // places them.
-func (r *doctorRun) hookFiles(agent string) []string {
+func (r *doctorRun) hookFiles(agent string) []string { return hookFilesOf(r.userHome, agent) }
+
+// hookFilesOf is hookFiles for a user's home directory.
+func hookFilesOf(userHome, agent string) []string {
 	var out []string
 	for _, managed := range []bool{false, true} {
 		plan, err := integrate.Generate(integrate.Options{Agent: agent, TagID: placeholderTag, Bin: "/usr/local/bin/agent-tag", OS: runtime.GOOS, Managed: managed})
@@ -514,12 +524,12 @@ func (r *doctorRun) hookFiles(agent string) []string {
 			}
 			dest := f.Dest
 			if rest, ok := strings.CutPrefix(dest, "~/"); ok {
-				dest = filepath.Join(r.userHome, filepath.FromSlash(rest))
+				dest = filepath.Join(userHome, filepath.FromSlash(rest))
 			}
 			dest = winVar.ReplaceAllStringFunc(dest, func(m string) string {
 				name := strings.Trim(m, "%")
 				if name == "USERPROFILE" {
-					return r.userHome
+					return userHome
 				}
 				return os.Getenv(name)
 			})
@@ -529,6 +539,21 @@ func (r *doctorRun) hookFiles(agent string) []string {
 		}
 	}
 	return out
+}
+
+// attachHooked reports whether a configuration file of the agent holds an
+// attach hook, and which one.
+func attachHooked(userHome, agent string) (string, bool) {
+	for _, f := range hookFilesOf(userHome, agent) {
+		data, err := os.ReadFile(f)
+		if err != nil {
+			continue
+		}
+		if text := string(data); strings.Contains(text, "agent-tag") && strings.Contains(text, "attach") {
+			return f, true
+		}
+	}
+	return "", false
 }
 
 func (r *doctorRun) hooks() {
@@ -563,6 +588,10 @@ func (r *doctorRun) hooks() {
 			}
 		}
 		if len(hooked) > 0 {
+			if r.hooked == nil {
+				r.hooked = map[string]bool{}
+			}
+			r.hooked[name] = true
 			r.pass(name, "attach hook in %s (agent found at %s)", r.tilde(hooked[0]), installed)
 			continue
 		}
@@ -575,6 +604,35 @@ func (r *doctorRun) hooks() {
 	}
 	if found == 0 {
 		r.pass("agents", "no supported agent found (looked for %s)", agentList())
+	}
+}
+
+// managedSettings reports the administrator-owned settings of the agents
+// found here (Claude Code, Codex): whether the file that makes the hooks
+// unremovable is deployed, still as strong as 'managed generate' writes it,
+// and the file that was signed.
+func (r *doctorRun) managedSettings() {
+	rep := r.a.managedState(r.s, r.now, r.lookPath, r.userHome)
+	if len(rep.Items) == 0 {
+		r.pass("agents", "no agent with an administrator settings file found here (looked for %s)", strings.Join(managed.Agents(catalog.Default()), ", "))
+		return
+	}
+	for _, it := range rep.Items {
+		fix := fmt.Sprintf("agent-tag managed generate --agent %s --out <dir>, and deploy it with your MDM or configuration management (docs/managed.md)", it.Kind)
+		switch it.Status {
+		case managed.StatusOK:
+			r.pass(it.Kind, "managed settings in %s: attach and tool hooks, no bypass mode, no user hooks (%s)", r.tilde(it.Path), it.Digest)
+		case managed.StatusMissing:
+			if r.hooked[it.Kind] {
+				r.add(checkPass, it.Kind, "not managed: the attach hook is a user file that a user can remove; no managed settings file at "+r.tilde(it.Path), fix)
+				continue
+			}
+			r.warn(it.Kind, fix, "no managed settings file at %s: nothing here keeps its hooks", r.tilde(it.Path))
+		case managed.StatusWeaker:
+			r.fail(it.Kind, "deploy the file 'agent-tag managed generate --agent "+it.Kind+"' writes, replacing "+r.tilde(it.Path), "%s is %s: %s", r.tilde(it.Path), it.Status, strings.Join(it.Problems, "; "))
+		default:
+			r.warn(it.Kind, "deploy the file 'agent-tag managed generate --agent "+it.Kind+"' writes, or sign the one you want with a new 'managed generate'", "%s is %s: %s", r.tilde(it.Path), it.Status, strings.Join(it.Problems, "; "))
+		}
 	}
 }
 
