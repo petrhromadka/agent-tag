@@ -76,7 +76,7 @@ func (p *painter) rule(y int, left string, rightText string) {
 		line = "-"
 	}
 	p.c.Fill(0, y, p.w, 1, p.th.Rule)
-	for x := 0; x < p.w; x++ {
+	for x := range p.w {
 		p.put(x, y, line, p.th.Rule)
 	}
 	if left != "" {
@@ -172,7 +172,7 @@ func (p *painter) summary() {
 		return
 	}
 	var info []string
-	leftEnd := 1 // where the left side of the line ends
+	var leftEnd int // where the left side of the line ends
 	switch p.m.list() {
 	case listAgents:
 		n := counts(m.data.Agents)
@@ -184,7 +184,7 @@ func (p *painter) summary() {
 		ls := &m.lists[listAgents]
 		info = append(info, "sort "+sortNames[m.sortBy]+map[bool]string{true: " (reversed)"}[m.sortRev])
 		if ls.filter >= 0 {
-			info = append(info, "filter: "+Class(ls.filter).Label())
+			info = append(info, "filter: "+Class(ls.filter).Label()) //nolint:gosec // filter is below numClasses, which fits a uint8
 		}
 		if ls.query != "" {
 			info = append(info, "search: "+strconv.Quote(Sanitize(ls.query)))

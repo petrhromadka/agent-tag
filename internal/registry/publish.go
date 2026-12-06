@@ -158,7 +158,7 @@ func ReadExisting(dir string, pub ed25519.PublicKey) (*Existing, error) {
 				l, err = tag.ParseRevocationList(string(data), trustOf(pub))
 			}
 			if err != nil {
-				return nil, fmt.Errorf("the registry in %s lists a revocation list that cannot be used (%v); restore it or move the registry away", dir, err)
+				return nil, fmt.Errorf("the registry in %s lists a revocation list that cannot be used (%w); restore it or move the registry away", dir, err)
 			}
 			ex.Revocations, ex.RevSeq = strings.TrimSpace(string(data)), l.Seq
 		case known(f.Path, short) && strings.HasPrefix(f.Path, "tags/"):

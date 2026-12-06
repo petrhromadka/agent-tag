@@ -71,7 +71,7 @@ func TestRotatingFileNeverSplitsOrDropsARecord(t *testing.T) {
 	}
 	defer f.Close()
 	big := strings.Repeat("x", 50) + "\n" // larger than MaxSize: written whole into a file of its own
-	for i := 0; i < 3; i++ {
+	for i := range 3 {
 		if n, err := f.Write([]byte(big)); err != nil || n != len(big) {
 			t.Fatalf("write %d: %d, %v", i, n, err)
 		}
@@ -136,11 +136,11 @@ func TestRotatingFileConcurrentWritersKeepEveryRecord(t *testing.T) {
 		t.Fatal(err)
 	}
 	var wg sync.WaitGroup
-	for w := 0; w < 4; w++ {
+	for range 4 {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			for i := 0; i < 200; i++ {
+			for range 200 {
 				_, _ = f.Write([]byte(strings.Repeat("r", 30) + "\n"))
 			}
 		}()

@@ -2,3 +2,4 @@
 /agent-tag.exe
 /dist/
 *.key
+/coverage/

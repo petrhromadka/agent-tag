@@ -66,12 +66,3 @@ func CurrentUser() User {
 // joined Windows machine the lookup can wait for a domain controller, so
 // callers ask only when they need it.
 func CurrentUPN() string { return currentUPN() }
-
-// unixUserName returns the name of the account with the numeric id uid, or
-// "" when it has none.
-func unixUserName(uid string) string {
-	if u, err := user.LookupId(uid); err == nil {
-		return u.Username
-	}
-	return ""
-}

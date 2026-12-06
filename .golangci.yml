@@ -1,0 +1,91 @@
+# golangci-lint v2 (docs/quality.md#static-analysis). `scripts/lint.sh` pins the version and runs
+# it for Linux, Windows and macOS, locally and in CI.
+#
+# The rule for this file: every finding is fixed in the code, none is waived wholesale. What stays
+# out is listed below with its reason, and a single line that must differ carries a
+# `//nolint:<linter> // <reason>` comment (nolintlint rejects one without a reason).
+version: "2"
+
+run:
+  timeout: 10m
+  tests: true
+
+linters:
+  # `standard` is errcheck, govet, ineffassign, staticcheck and unused. The rest each catch a class
+  # of bug this code base is exposed to: it parses untrusted input, handles keys and signatures,
+  # reads and writes files, and speaks HTTP.
+  default: standard
+  enable:
+    - asasalint        # a []any passed as one value to a ...any parameter
+    - asciicheck       # non-ASCII identifiers
+    - bidichk          # bidirectional Unicode control characters in source (Trojan Source)
+    - bodyclose        # an HTTP response body that is never closed
+    - copyloopvar      # loop variable copies that Go 1.22 made unnecessary
+    - durationcheck    # two durations multiplied
+    - errname          # sentinel errors named ErrX, error types named XError
+    - errorlint        # errors compared with == or type-asserted instead of errors.Is and As
+    - exptostd         # golang.org/x/exp helpers that the standard library has now
+    - gocheckcompilerdirectives # a malformed //go: directive
+    - gosec            # security: weak crypto and randomness, file modes, subprocesses, path joins
+    - intrange         # for i := 0; i < n; i++ where a range over an int is clearer
+    - makezero         # append to a slice that was made with a non-zero length
+    - misspell         # common misspellings in comments and strings
+    - nilerr           # returning nil when err is not nil, and the reverse
+    - noctx            # HTTP requests built without a context
+    - nolintlint       # //nolint comments must name a linter and give a reason
+    - nosprintfhostport # fmt.Sprintf("%s:%d") for a host and port, which breaks IPv6
+    - perfsprint       # fmt.Sprintf where strconv or string concatenation is plain
+    - predeclared      # identifiers that shadow a predeclared one
+    - reassign         # package variables of the standard library that are reassigned
+    - unconvert        # conversions that change nothing
+    - usestdlibvars    # http.MethodGet instead of "GET", and the like
+    - wastedassign     # assignments whose value is never read
+
+  settings:
+    govet:
+      enable-all: true
+      disable:
+        - fieldalignment # struct padding, a micro-optimization that makes types harder to read
+        - shadow         # `err` is shadowed on purpose all over idiomatic Go
+    gosec:
+      excludes:
+        # This is a command line tool whose arguments and configuration name the files it reads,
+        # so every os.Open(path) is "file inclusion via variable". The files that matter (keys,
+        # trust, tags) are opened through internal/safefile, which refuses links and loose
+        # permissions; the rule has nothing left to say about the rest.
+        - G304
+        - G703
+        # Unchecked errors belong to errcheck, which reports them once and has the exclusions
+        # (fmt printing, closing) that gosec's copy of the rule does not.
+        - G104
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+
+  exclusions:
+    generated: strict
+    presets:
+      - comments
+      - std-error-handling
+    rules:
+      # Tests build throwaway fixtures in t.TempDir(), start the binary under test with computed
+      # arguments, and carry dummy keys and tokens on purpose; gosec's file mode, subprocess and
+      # credential rules describe production code, not that. Everything else is checked in tests.
+      - path: _test\.go
+        linters:
+          - gosec
+      # Tests talk to servers and processes they started themselves, on loopback, and are bounded
+      # by the test timeout; a request context would add a parameter to every helper and no
+      # behavior. Production code is held to noctx.
+      - path: _test\.go
+        linters:
+          - noctx
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

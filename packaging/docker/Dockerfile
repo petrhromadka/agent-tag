@@ -19,12 +19,12 @@
 #   docker run --rm -p 8443:8443 -v "$PWD/trust:/etc/agent-tag:ro" agent-tag-gateway \
 #     --mode require --public-url https://gw.example.com
 #
-# Pins, as of 2026-12-05. Bump them together with go.mod's toolchain line: the build refuses a Go
+# Pins, as of 2026-12-06. Bump them together with go.mod's toolchain line: the build refuses a Go
 # that go.mod does not name.
-#   golang:1.27.3                             multi-arch index digest
+#   golang:1.27.4                             multi-arch index digest
 #   gcr.io/distroless/static-debian13:nonroot multi-arch index digest
 
-FROM --platform=$BUILDPLATFORM golang:1.27.3@sha256:e519d3b0a5b285e5aa53ab9eef02bc6bbb9cb04608389b743a136a9ce75f0d1e AS build
+FROM --platform=$BUILDPLATFORM golang:1.27.4@sha256:6c84d962396dfb090cedb41e7ec9e9f979888641bb159a317a2bcb11c4f99bd5 AS build
 ARG TARGETARCH
 ARG VERSION=dev
 ARG COMMIT=unknown

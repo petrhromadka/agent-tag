@@ -33,7 +33,7 @@ func ReadReconcile(name string, data []byte) (*reconcile.Report, error) {
 	var rep reconcile.Report
 	dec := json.NewDecoder(bytes.NewReader(data))
 	if err := dec.Decode(&rep); err != nil {
-		return nil, fmt.Errorf("%s: not a reconcile report: %v", name, err)
+		return nil, fmt.Errorf("%s: not a reconcile report: %w", name, err)
 	}
 	if rep.V != reconcile.SchemaVersion {
 		return nil, fmt.Errorf("%s: not a reconcile report (v is %d, want %d)", name, rep.V, reconcile.SchemaVersion)

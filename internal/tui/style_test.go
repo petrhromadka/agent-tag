@@ -6,7 +6,7 @@ import (
 )
 
 func TestResolveThemeHonorsNoColor(t *testing.T) {
-	clear := func() {
+	reset := func() {
 		t.Setenv("NO_COLOR", "")
 		t.Setenv("AGENT_TAG_THEME", "")
 		t.Setenv("TERM", "xterm-256color")
@@ -31,7 +31,7 @@ func TestResolveThemeHonorsNoColor(t *testing.T) {
 		{"an unknown theme is reported", nil, "neon", "ansi", `unknown theme "neon"`},
 	}
 	for _, c := range cases {
-		clear()
+		reset()
 		for k, v := range c.env {
 			t.Setenv(k, v)
 		}

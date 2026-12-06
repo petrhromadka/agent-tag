@@ -221,7 +221,7 @@ func TestSysmonConfig(t *testing.T) {
 	cat := loadCatalog(t)
 	for _, h := range cat.LLMDomains() {
 		pre, post, wild := strings.Cut(h, "*")
-		ok := false
+		var ok bool
 		switch {
 		case !wild:
 			ok = cfg.has("DnsQuery", "QueryName", "is", h)

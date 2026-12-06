@@ -43,7 +43,7 @@ func WritePlain(w io.Writer, d Data, now time.Time, opt PlainOptions) error {
 		m.lists[listAgents].cur = -1 // no selection
 		p := &painter{m: m, c: NewCanvas(width, len(d.Agents)+2), th: m.th, w: width, h: len(d.Agents) + 2, ascii: opt.ASCII, now: now, plain: true}
 		p.agentList(0, len(d.Agents)+2)
-		for y := 0; y < p.c.H; y++ {
+		for y := range p.c.H {
 			// The table leaves two cells for the selection marker.
 			if row := strings.TrimPrefix(p.c.Row(y), "  "); row != "" {
 				b.WriteString(row + "\n")

@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -261,7 +262,7 @@ func TestElasticConnector(t *testing.T) {
 		if c.N == 5 {
 			dev = scenario.Device2
 		}
-		want = append(want, []string{dev, fmt.Sprint(1000*c.N + 2), c.Verdict, c.Reason})
+		want = append(want, []string{dev, strconv.Itoa(1000*c.N + 2), c.Verdict, c.Reason})
 	}
 	sort.Slice(want, func(i, j int) bool {
 		if want[i][0] != want[j][0] {

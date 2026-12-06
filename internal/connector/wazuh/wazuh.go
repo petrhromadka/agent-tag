@@ -330,7 +330,7 @@ func (s *source) Pull(ctx context.Context, w connector.Window, sink connector.Si
 		}
 		var res searchResponse
 		if err := json.Unmarshal(b, &res); err != nil {
-			return fmt.Errorf("wazuh %s: search page %d: not a search response: %v", s.name, page, err)
+			return fmt.Errorf("wazuh %s: search page %d: not a search response: %w", s.name, page, err)
 		}
 		if res.TimedOut || res.Shards.Failed > 0 {
 			msg := ""

@@ -93,7 +93,7 @@ func (q *queryServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	var body map[string]any
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		http.Error(w, err.Error(), 400)
+		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 	q.mu.Lock()
@@ -247,7 +247,7 @@ func TestPullExpiredAPIKey(t *testing.T) {
 	qs := &queryServer{t: t, fail: func(n int, w http.ResponseWriter) bool {
 		w.Header().Set("WWW-Authenticate", `ApiKey realm="security", Basic realm="security", charset="UTF-8"`)
 		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(401)
+		w.WriteHeader(http.StatusUnauthorized)
 		_, _ = io.WriteString(w, `{"error":{"root_cause":[{"type":"security_exception","reason":"unable to authenticate with provided credentials and anonymous access is not allowed for this request","header":{"WWW-Authenticate":["ApiKey realm=\"security\""]}}],"type":"security_exception","reason":"unable to authenticate"},"status":401}`)
 		return true
 	}}
@@ -281,7 +281,7 @@ func TestPullErrorKeepsEarlierSlices(t *testing.T) {
 	list, times := docs(t)
 	qs := &queryServer{t: t, list: list, times: times, fail: func(n int, w http.ResponseWriter) bool {
 		if n == 2 {
-			w.WriteHeader(500)
+			w.WriteHeader(http.StatusInternalServerError)
 			_, _ = io.WriteString(w, `{"error":{"type":"exception","reason":"boom"},"status":500}`)
 			return true
 		}
@@ -415,22 +415,22 @@ func (l *lookupServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	switch {
-	case r.Method == "GET" && path == "/agent-tag-verdicts":
+	case r.Method == http.MethodGet && path == "/agent-tag-verdicts":
 		if !l.exists {
-			w.WriteHeader(404)
+			w.WriteHeader(http.StatusNotFound)
 			_, _ = io.WriteString(w, `{"error":{"type":"index_not_found_exception","reason":"no such index [agent-tag-verdicts]"},"status":404}`)
 			return
 		}
 		_, _ = fmt.Fprintf(w, `{"agent-tag-verdicts":{"settings":{"index":{"mode":%q}}}}`, l.settings)
-	case r.Method == "PUT" && path == "/agent-tag-verdicts":
+	case r.Method == http.MethodPut && path == "/agent-tag-verdicts":
 		l.created, l.exists = body, true
 		_, _ = io.WriteString(w, `{"acknowledged":true,"shards_acknowledged":true,"index":"agent-tag-verdicts"}`)
-	case r.Method == "POST" && path == "/agent-tag-verdicts/_bulk":
+	case r.Method == http.MethodPost && path == "/agent-tag-verdicts/_bulk":
 		lines := strings.Split(strings.TrimRight(string(body), "\n"), "\n")
 		l.bulks = append(l.bulks, lines)
 		items := []any{}
 		errs := false
-		for i := 0; i < len(lines)/2; i++ {
+		for i := range len(lines) / 2 {
 			item := map[string]any{"_id": "x", "status": 201}
 			if l.failItems > 0 && len(l.bulks) == 1 && i < l.failItems {
 				item["status"] = 400
@@ -440,9 +440,9 @@ func (l *lookupServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			items = append(items, map[string]any{"index": item})
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{"took": 3, "errors": errs, "items": items})
-	case r.Method == "POST" && path == "/agent-tag-verdicts/_refresh":
+	case r.Method == http.MethodPost && path == "/agent-tag-verdicts/_refresh":
 		_, _ = io.WriteString(w, `{"_shards":{"total":2,"successful":1,"failed":0}}`)
-	case r.Method == "POST" && path == "/agent-tag-verdicts/_delete_by_query":
+	case r.Method == http.MethodPost && path == "/agent-tag-verdicts/_delete_by_query":
 		_ = json.Unmarshal(body, &l.deleteQ)
 		_, _ = io.WriteString(w, `{"took":4,"timed_out":false,"deleted":3,"version_conflicts":0,"failures":[]}`)
 	default:

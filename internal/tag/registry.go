@@ -95,7 +95,7 @@ func (x *Index) validate() error {
 	if !isHex(x.KID, 2*fingerprintBytes) {
 		return fmt.Errorf("%w: kid must be a 32 hex character fingerprint", ErrRegistryBad)
 	}
-	if err := x.Validity.check(); err != nil {
+	if err := x.check(); err != nil {
 		return err
 	}
 	if len(x.Files) > maxFiles {
@@ -275,7 +275,7 @@ func (b *Bundle) validate(owners []json.RawMessage) error {
 	if !isHex(b.KID, 2*fingerprintBytes) {
 		return fmt.Errorf("%w: kid must be a 32 hex character fingerprint", ErrRegistryBad)
 	}
-	if err := b.Validity.check(); err != nil {
+	if err := b.check(); err != nil {
 		return err
 	}
 	if b.Name != "" {
@@ -311,8 +311,8 @@ func (b *Bundle) validate(owners []json.RawMessage) error {
 
 // checkRegistryText applies the text rules of tags (length, no control
 // characters) and reports a violation as a registry error.
-func checkRegistryText(name, s string, max int) error {
-	if err := checkText(name, s, 1, max); err != nil {
+func checkRegistryText(name, s string, limit int) error {
+	if err := checkText(name, s, 1, limit); err != nil {
 		return fmt.Errorf("%w%s", ErrRegistryBad, strings.TrimPrefix(err.Error(), ErrMalformed.Error()))
 	}
 	return nil
@@ -388,7 +388,7 @@ func openDocument(typ, token string, trust TrustSet, v any, check func() (string
 		return fmt.Errorf("%w: %s", ErrUntrustedKey, kid)
 	}
 	if !ed25519.Verify(pub, j.signed, j.sig) {
-		return fmt.Errorf("%w: %v", ErrRegistryBad, ErrBadSignature)
+		return fmt.Errorf("%w: %w", ErrRegistryBad, ErrBadSignature)
 	}
 	return nil
 }

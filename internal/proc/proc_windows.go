@@ -12,7 +12,7 @@ import (
 const stillActive = 259
 
 func open(pid int) (windows.Handle, error) {
-	return windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, uint32(pid))
+	return windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, uint32(pid)) //nolint:gosec // a process id is a positive 32-bit value
 }
 
 // StartTime returns the creation time of process pid.
@@ -21,7 +21,7 @@ func StartTime(pid int) (time.Time, error) {
 	if err != nil {
 		return time.Time{}, err
 	}
-	defer windows.CloseHandle(h)
+	defer func() { _ = windows.CloseHandle(h) }()
 	return startTimeOf(h)
 }
 
@@ -39,13 +39,13 @@ func ExePath(pid int) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	defer windows.CloseHandle(h)
+	defer func() { _ = windows.CloseHandle(h) }()
 	return exePathOf(h)
 }
 
 func exePathOf(h windows.Handle) (string, error) {
 	buf := make([]uint16, windows.MAX_LONG_PATH)
-	n := uint32(len(buf))
+	n := uint32(len(buf)) //nolint:gosec // the buffer is a few KiB, far below 2^32
 	if err := windows.QueryFullProcessImageName(h, 0, &buf[0], &n); err != nil {
 		return "", err
 	}
@@ -76,7 +76,7 @@ func Inspect(pid int) (Info, error) {
 	if err != nil {
 		return Info{}, err
 	}
-	defer windows.CloseHandle(h)
+	defer func() { _ = windows.CloseHandle(h) }()
 	if in.Start, err = startTimeOf(h); err != nil {
 		return Info{}, err
 	}
@@ -96,7 +96,7 @@ func Processes() ([]Info, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer windows.CloseHandle(snap)
+	defer func() { _ = windows.CloseHandle(snap) }()
 	users := userCache{}
 	var out []Info
 	var e windows.ProcessEntry32
@@ -117,7 +117,7 @@ func Processes() ([]Info, error) {
 					in.User = users.lookup(sid.String(), func(string) string { return accountName(sid) })
 				}
 			}
-			windows.CloseHandle(h)
+			_ = windows.CloseHandle(h)
 		}
 		out = append(out, in)
 	}
@@ -165,7 +165,7 @@ func snapshotEntry(pid int) (windows.ProcessEntry32, error) {
 	if err != nil {
 		return windows.ProcessEntry32{}, err
 	}
-	defer windows.CloseHandle(snap)
+	defer func() { _ = windows.CloseHandle(snap) }()
 	var e windows.ProcessEntry32
 	e.Size = uint32(unsafe.Sizeof(e))
 	for err = windows.Process32First(snap, &e); err == nil; err = windows.Process32Next(snap, &e) {
@@ -182,10 +182,10 @@ func commandLineOf(h windows.Handle) (string, error) {
 	// The longest command line (65535 bytes) after its UNICODE_STRING header.
 	buf := make([]byte, 64<<10+64)
 	var n uint32
-	if err := windows.NtQueryInformationProcess(h, windows.ProcessCommandLineInformation, unsafe.Pointer(&buf[0]), uint32(len(buf)), &n); err != nil {
+	if err := windows.NtQueryInformationProcess(h, windows.ProcessCommandLineInformation, unsafe.Pointer(&buf[0]), uint32(len(buf)), &n); err != nil { //nolint:gosec // an NT API: the buffer is passed as an untyped pointer with its length
 		return "", err
 	}
-	us := (*windows.NTUnicodeString)(unsafe.Pointer(&buf[0]))
+	us := (*windows.NTUnicodeString)(unsafe.Pointer(&buf[0])) //nolint:gosec // the API filled the buffer with a UNICODE_STRING header
 	return us.String(), nil
 }
 
@@ -198,7 +198,7 @@ func Alive(pid int) bool {
 	if err != nil {
 		return false
 	}
-	defer windows.CloseHandle(h)
+	defer func() { _ = windows.CloseHandle(h) }()
 	var code uint32
 	if err := windows.GetExitCodeProcess(h, &code); err != nil {
 		return false

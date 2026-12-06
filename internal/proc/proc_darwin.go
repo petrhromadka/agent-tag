@@ -22,7 +22,7 @@ func StartTime(pid int) (time.Time, error) {
 		return time.Time{}, fmt.Errorf("process %d not found", pid)
 	}
 	tv := kp.Proc.P_starttime
-	return time.Unix(int64(tv.Sec), int64(tv.Usec)*1000), nil
+	return time.Unix(tv.Sec, int64(tv.Usec)*1000), nil
 }
 
 // ExePath returns the path of the executable image of process pid, as the
@@ -48,7 +48,7 @@ func procArgs(pid int) (exe string, args []string, err error) {
 	if len(buf) < 5 {
 		return "", nil, errors.New("empty process arguments")
 	}
-	argc := int(int32(binary.LittleEndian.Uint32(buf[:4])))
+	argc := int(int32(binary.LittleEndian.Uint32(buf[:4]))) //nolint:gosec // argc is a signed int the kernel stores as 32 bits
 	rest := buf[4:]
 	i := bytes.IndexByte(rest, 0)
 	if i < 0 {
@@ -109,7 +109,7 @@ func Processes() ([]Info, error) {
 func infoOf(kp *unix.KinfoProc) Info {
 	pid := int(kp.Proc.P_pid)
 	tv := kp.Proc.P_starttime
-	in := Info{PID: pid, PPID: int(kp.Eproc.Ppid), Start: time.Unix(int64(tv.Sec), int64(tv.Usec)*1000)}
+	in := Info{PID: pid, PPID: int(kp.Eproc.Ppid), Start: time.Unix(tv.Sec, int64(tv.Usec)*1000)}
 	comm := kp.Proc.P_comm[:]
 	if i := bytes.IndexByte(comm, 0); i >= 0 {
 		comm = comm[:i]

@@ -138,7 +138,7 @@ func TestGatewayOps(t *testing.T) {
 			t.Errorf("a failure was counted for valid requests:\n%s", m)
 		}
 		// An untagged request in require mode is a refusal, not a failure of a proof.
-		req, _ := http.NewRequest("POST", gw.url+"/anthropic/v1/messages", strings.NewReader(postBody))
+		req, _ := http.NewRequest(http.MethodPost, gw.url+"/anthropic/v1/messages", strings.NewReader(postBody))
 		if status, _, _ := post(t, req); status != 401 {
 			t.Fatalf("untagged: %d", status)
 		}
@@ -159,7 +159,7 @@ func TestGatewayOps(t *testing.T) {
 		if len(caps) != 1 {
 			t.Fatalf("captured %d requests", len(caps))
 		}
-		for i := 0; i < 2; i++ {
+		for i := range 2 {
 			req, err := http.NewRequest(caps[0].Method, gw.url+strings.TrimPrefix(caps[0].TargetURI, h.srv.URL), strings.NewReader(string(caps[0].Body)))
 			if err != nil {
 				t.Fatal(err)
@@ -465,7 +465,7 @@ func TestGatewayOps(t *testing.T) {
 				return false
 			}
 			defer resp.Body.Close()
-			return resp.StatusCode == 503
+			return resp.StatusCode == http.StatusServiceUnavailable
 		})
 		if code, _ := httpDo(t, "GET", gw.url+"/healthz"); code != 200 {
 			t.Errorf("healthz while draining: %d", code)
@@ -500,7 +500,7 @@ func TestGatewayOps(t *testing.T) {
 		f := newGWFixture(t, bin)
 		gw := startGateway(t, f.e, f.up.srv.URL, "observe", "--log-max-size", "1KiB", "--log-keep", "50")
 		const n = 30
-		for i := 0; i < n; i++ {
+		for i := range n {
 			if code, _ := httpDo(t, "GET", fmt.Sprintf("%s/nowhere/%d", gw.url, i)); code != 404 {
 				t.Fatalf("request %d: %d", i, code)
 			}

@@ -1,7 +1,7 @@
 package cli
 
 import (
-	"crypto/sha1"
+	"crypto/sha1" //nolint:gosec // EDRs report SHA-1 as well, so the report carries it for matching; nothing here trusts it
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -304,7 +304,7 @@ func flagSet(fs *flag.FlagSet, name string) bool {
 func parseInstant(s string) (time.Time, error) {
 	t, err := time.Parse(time.RFC3339Nano, strings.TrimSpace(s))
 	if err != nil {
-		return time.Time{}, fmt.Errorf("want an RFC 3339 time such as 2026-12-01T00:00:00Z")
+		return time.Time{}, errors.New("want an RFC 3339 time such as 2026-12-01T00:00:00Z")
 	}
 	return t.UTC(), nil
 }
@@ -365,7 +365,7 @@ func (j *reconcileJob) reconcile(cfg reconcile.Config, more func(r *reconcile.Re
 }
 
 func (j *reconcileJob) readInput(r *reconcile.Reconciler, in input) error {
-	var rd io.Reader = j.a.Stdin
+	var rd = j.a.Stdin
 	name := "stdin"
 	if in.file != "-" {
 		f, err := os.Open(in.file)
@@ -376,13 +376,13 @@ func (j *reconcileJob) readInput(r *reconcile.Reconciler, in input) error {
 		rd, name = f, filepath.Base(in.file)
 	}
 	if err := in.read(rd, r.AddInput(in.format, name, j.device)); err != nil {
-		return fmt.Errorf("%s %s: %v", in.format, in.file, err)
+		return fmt.Errorf("%s %s: %w", in.format, in.file, err)
 	}
 	return nil
 }
 
 func (j *reconcileJob) readGateway(r *reconcile.Reconciler, file string) error {
-	var rd io.Reader = j.a.Stdin
+	var rd = j.a.Stdin
 	name := "stdin"
 	if file != "-" {
 		f, err := os.Open(file)
@@ -393,7 +393,7 @@ func (j *reconcileJob) readGateway(r *reconcile.Reconciler, file string) error {
 		rd, name = f, filepath.Base(file)
 	}
 	if err := r.ReadGatewayLog(rd, name); err != nil {
-		return fmt.Errorf("%s %s: %v", reconcile.GatewayFormat, file, err)
+		return fmt.Errorf("%s %s: %w", reconcile.GatewayFormat, file, err)
 	}
 	return nil
 }
@@ -419,7 +419,7 @@ func (j *reconcileJob) write(rep *reconcile.Report, brief bool) error {
 		}
 		return rep.WriteMarkdown(a.Stdout)
 	}
-	if err := os.MkdirAll(j.out, 0o755); err != nil {
+	if err := os.MkdirAll(j.out, 0o755); err != nil { //nolint:gosec // the report directory is meant to be handed on: to a ticket, a colleague or a web server
 		return err
 	}
 	writers := []struct {
@@ -559,7 +559,7 @@ func fileHashes(path string) (h256, h1 string, err error) {
 		return "", "", err
 	}
 	defer f.Close()
-	a, b := sha256.New(), sha1.New()
+	a, b := sha256.New(), sha1.New() //nolint:gosec // see the import: an identifier EDRs print, not a security check
 	if _, err := io.Copy(io.MultiWriter(a, b), f); err != nil {
 		return "", "", err
 	}

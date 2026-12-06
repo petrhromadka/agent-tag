@@ -187,7 +187,7 @@ func (r *Reconciler) verifyLaunch(g *group) verdict {
 	// attach as of the attach, since the agent may have started long before.
 	at, atWhat := startOf(L, C)
 	if c.mode == modeAttach {
-		at, atWhat = startOf(L, nil)
+		at, _ = startOf(L, nil)
 		atWhat = "the attach"
 	}
 	if at.IsZero() {

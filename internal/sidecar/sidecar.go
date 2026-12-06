@@ -155,7 +155,7 @@ func redact(raw string) string {
 func CheckListen(addr string) error {
 	host, port, err := net.SplitHostPort(addr)
 	if err != nil {
-		return fmt.Errorf("invalid listen address %q: %v", addr, err)
+		return fmt.Errorf("invalid listen address %q: %w", addr, err)
 	}
 	if port == "" {
 		return fmt.Errorf("invalid listen address %q: no port", addr)
@@ -223,7 +223,7 @@ func New(cfg Config) (*Sidecar, error) {
 	if _, err := s.certificate(pub); err != nil {
 		return nil, err
 	}
-	if s.listener, err = net.Listen("tcp", cfg.Listen); err != nil {
+	if s.listener, err = (&net.ListenConfig{}).Listen(context.Background(), "tcp", cfg.Listen); err != nil {
 		return nil, fmt.Errorf("cannot listen on %s: %w", cfg.Listen, err)
 	}
 	s.base = "http://" + s.listener.Addr().String() + "/" + string(s.secret)
@@ -453,7 +453,7 @@ func (s *Sidecar) readBody(r *http.Request) ([]byte, int, error) {
 	}
 	body, err := io.ReadAll(io.LimitReader(r.Body, s.cfg.MaxBody+1))
 	if err != nil {
-		return nil, http.StatusBadRequest, fmt.Errorf("agent-tag sidecar: cannot read the request body: %v", err)
+		return nil, http.StatusBadRequest, fmt.Errorf("agent-tag sidecar: cannot read the request body: %w", err)
 	}
 	if int64(len(body)) > s.cfg.MaxBody {
 		return nil, http.StatusRequestEntityTooLarge, tooBig

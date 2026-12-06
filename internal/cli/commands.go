@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -405,7 +406,7 @@ func (a *App) printTag(state string, t *tag.Tag, extra []field) {
 	for _, k := range identity.Other(t.Links) {
 		fields = append(fields, field{"link", k + "=" + t.Links[k]})
 	}
-	fields = append(fields, field{"key id", t.KID}, field{"format", fmt.Sprint(t.V)})
+	fields = append(fields, field{"key id", t.KID}, field{"format", strconv.Itoa(t.V)})
 	writeFieldsMin(a.Stdout, st, "  ", 8, append(fields, extra...))
 }
 
@@ -513,7 +514,7 @@ func (a *App) revoke(args []string) int {
 		return exitInvalid
 	}
 	if *out != "" {
-		if err := os.WriteFile(*out, []byte(token+"\n"), 0o644); err != nil {
+		if err := os.WriteFile(*out, []byte(token+"\n"), 0o644); err != nil { //nolint:gosec // a tag is a signed statement, not a secret; the other accounts of the host read it
 			a.errorf("%v", err)
 			return exitInvalid
 		}

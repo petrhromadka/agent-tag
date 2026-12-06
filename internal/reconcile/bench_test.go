@@ -26,7 +26,7 @@ func BenchmarkReconcile1M(b *testing.B) {
 	data, n := benchInput(benchEvents)
 	b.SetBytes(int64(len(data)))
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		start := time.Now()
 		r := reconcile.New(scenario.Config())
 		if err := telemetry.ReadEvents(bytes.NewReader(data), r.AddInput("events", "bench.ndjson", "")); err != nil {

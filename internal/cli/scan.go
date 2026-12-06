@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"sort"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -209,7 +210,7 @@ func pidList(pids []int) string {
 			parts = append(parts, "...")
 			break
 		}
-		parts = append(parts, fmt.Sprint(p))
+		parts = append(parts, strconv.Itoa(p))
 	}
 	return strings.Join(parts, ", ")
 }
@@ -281,8 +282,8 @@ func writeEvents(path string, events []telemetry.ProcessEvent) error {
 			f.Close()
 			return err
 		}
-		w.Write(line)
-		w.WriteByte('\n')
+		_, _ = w.Write(line) // a bufio.Writer keeps its first error and Flush returns it
+		_ = w.WriteByte('\n')
 	}
 	if err := w.Flush(); err != nil {
 		f.Close()

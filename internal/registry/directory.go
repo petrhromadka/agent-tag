@@ -262,11 +262,11 @@ func VerifyDirectoryProof(keys []DirKey, body []byte, authority, contentDigest, 
 	raw, ok := strings.CutPrefix(signature, label+"=:")
 	raw, ok2 := strings.CutSuffix(raw, ":")
 	if !ok || !ok2 {
-		return errors.New("Signature does not carry the same label as Signature-Input")
+		return errors.New("the Signature does not carry the same label as Signature-Input")
 	}
 	sig, err := base64.StdEncoding.DecodeString(raw)
 	if err != nil {
-		return errors.New("Signature is not base64")
+		return errors.New("the Signature is not base64")
 	}
 	for _, k := range keys {
 		if thumbprint(k.Key) == keyid {

@@ -191,7 +191,7 @@ func (a *App) exportPassport(args []string) int {
 		result = string(b)
 	}
 	if *out != "" {
-		if err := os.WriteFile(*out, []byte(result+"\n"), 0o644); err != nil {
+		if err := os.WriteFile(*out, []byte(result+"\n"), 0o644); err != nil { //nolint:gosec // a passport is a signed statement, not a secret; the other accounts of the host read it
 			a.errorf("%v", err)
 			return exitInvalid
 		}
@@ -242,12 +242,12 @@ func parseTools(vals []string) ([]passport.Tool, error) {
 			if h, ok := strings.CutPrefix(att, "sha256:"); ok {
 				var err error
 				if d, err = passport.DigestFromHex(h); err != nil {
-					return nil, fmt.Errorf("--tool %s: %v", id, err)
+					return nil, fmt.Errorf("--tool %s: %w", id, err)
 				}
 			} else {
 				data, err := os.ReadFile(att)
 				if err != nil {
-					return nil, fmt.Errorf("--tool %s: %v", id, err)
+					return nil, fmt.Errorf("--tool %s: %w", id, err)
 				}
 				d = passport.SHA256Digest(data)
 			}
@@ -263,7 +263,7 @@ func parseTools(vals []string) ([]passport.Tool, error) {
 func findLaunch(path, launchID string) (*launchlog.Record, error) {
 	f, err := os.Open(path)
 	if err != nil {
-		return nil, fmt.Errorf("launch log: %v", err)
+		return nil, fmt.Errorf("launch log: %w", err)
 	}
 	defer f.Close()
 	var found *launchlog.Record

@@ -58,9 +58,10 @@ func mdAttachTable(c *catalog.Catalog) []string {
 			continue
 		}
 		enforced := s.Enforcement
-		if enforced == integrate.EnforcedManaged {
+		switch enforced {
+		case integrate.EnforcedManaged:
 			enforced = "yes, per vendor docs"
-		} else if enforced == integrate.Bypassable {
+		case integrate.Bypassable:
 			enforced = "**no**"
 		}
 		out = append(out, "| "+a.Name+" | "+s.Mechanism+" | `"+s.Event+"` | `"+s.Integrate+"` | "+yes(s.Machine)+" | "+enforced+" | "+yes(s.FailClosed)+" |")

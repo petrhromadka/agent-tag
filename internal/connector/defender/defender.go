@@ -283,7 +283,7 @@ func (s *source) page(ctx context.Context, w connector.Window) (connector.Page, 
 		Results []json.RawMessage `json:"results"`
 	}
 	if err := json.Unmarshal(resp.Body, &shape); err != nil {
-		return connector.Page{}, fmt.Errorf("advanced hunting response for %s: not the {\"schema\": [...], \"results\": [...]} JSON of runHuntingQuery: %v", w, err)
+		return connector.Page{}, fmt.Errorf("advanced hunting response for %s: not the {\"schema\": [...], \"results\": [...]} JSON of runHuntingQuery: %w", w, err)
 	}
 	var events []telemetry.ProcessEvent
 	if err := tdefender.Read(bytes.NewReader(resp.Body), connector.Collect(&events)); err != nil {

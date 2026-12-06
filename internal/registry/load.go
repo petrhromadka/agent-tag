@@ -156,8 +156,8 @@ func Load(caches []*Cache, opts LoadOptions) (*Set, error) {
 		all = append(all, entries...)
 	}
 	rollback := func(e cached, kid string, seq int64) error {
-		if min := seen[e.cache][e.kind+":"+kid]; seq < min {
-			return fmt.Errorf("%w: %s has seq %d, but seq %d was already pulled here", ErrRollback, e.path, seq, min)
+		if floor := seen[e.cache][e.kind+":"+kid]; seq < floor {
+			return fmt.Errorf("%w: %s has seq %d, but seq %d was already pulled here", ErrRollback, e.path, seq, floor)
 		}
 		return nil
 	}

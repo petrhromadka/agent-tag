@@ -3,6 +3,7 @@ package report
 import (
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -101,7 +102,7 @@ func (r *Report) WriteMarkdown(w io.Writer) error {
 	}
 	b.WriteString("## Inputs\n\n| File | Kind | Agents | Events |\n| --- | --- | ---: | ---: |\n")
 	for _, s := range r.Sources {
-		agents := fmt.Sprint(s.Agents)
+		agents := strconv.Itoa(s.Agents)
 		if s.Kind == "gateway-log" {
 			agents = ""
 		}
@@ -163,7 +164,7 @@ func dash(n int) string {
 	if n == 0 {
 		return "-"
 	}
-	return fmt.Sprint(n)
+	return strconv.Itoa(n)
 }
 
 func (r *Report) mdTimeline(b *strings.Builder) {

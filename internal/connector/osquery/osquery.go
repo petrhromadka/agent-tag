@@ -71,7 +71,7 @@ func NewSource(raw json.RawMessage, env *connector.Env) (connector.Source, error
 	for _, p := range c.Paths {
 		p = env.Path(p)
 		if _, err := filepath.Match(p, ""); err != nil {
-			return nil, fmt.Errorf("paths: %q: %v", p, err)
+			return nil, fmt.Errorf("paths: %q: %w", p, err)
 		}
 		s.patterns = append(s.patterns, p)
 	}

@@ -435,7 +435,7 @@ func (p *painter) box(title string, lines []seg2, width int) {
 	p.put(x0, y0+height-1, bl, p.th.Rule)
 	p.put(x0+width-1, y0+height-1, br, p.th.Rule)
 	p.put(x0+2, y0, " "+title+" ", p.th.Title)
-	for i := 0; i < height-2; i++ {
+	for i := range height - 2 {
 		l := lines[i]
 		x := p.put(x0+2, y0+1+i, Truncate(l.key, width-4, p.ascii), l.keySt)
 		if l.text != "" {

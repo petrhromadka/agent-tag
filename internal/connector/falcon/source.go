@@ -191,7 +191,7 @@ func NewSource(raw json.RawMessage, env *connector.Env) (connector.Source, error
 		return nil, err
 	}
 	s.query = q + fmt.Sprintf("\n| head(limit=%d)", s.limit)
-	if s.ep, err = cfg.Endpoint.resolve(env); err != nil {
+	if s.ep, err = cfg.resolve(env); err != nil {
 		return nil, err
 	}
 	return s, nil
@@ -368,7 +368,7 @@ func (s *source) job(ctx context.Context, w connector.Window) ([]json.RawMessage
 		}
 		var pr pollResult
 		if err := json.Unmarshal(resp.Body, &pr); err != nil {
-			return nil, fmt.Errorf("poll: the answer is not a query result: %v", err)
+			return nil, fmt.Errorf("poll: the answer is not a query result: %w", err)
 		}
 		switch {
 		case pr.Cancelled:

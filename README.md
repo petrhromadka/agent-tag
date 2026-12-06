@@ -4,6 +4,9 @@
 
 <p align="center">
   <a href="https://github.com/petrhromadka/agent-tag/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/petrhromadka/agent-tag/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://pkg.go.dev/github.com/petrhromadka/agent-tag"><img alt="Go reference" src="https://pkg.go.dev/badge/github.com/petrhromadka/agent-tag.svg"></a>
+  <a href="https://goreportcard.com/report/github.com/petrhromadka/agent-tag"><img alt="Go Report Card" src="https://goreportcard.com/badge/github.com/petrhromadka/agent-tag"></a>
+  <a href="https://scorecard.dev/viewer/?uri=github.com/petrhromadka/agent-tag"><img alt="OpenSSF Scorecard" src="https://api.scorecard.dev/projects/github.com/petrhromadka/agent-tag/badge"></a>
   <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/github/license/petrhromadka/agent-tag"></a>
   <a href="go.mod"><img alt="Go version" src="https://img.shields.io/github/go-mod/go-version/petrhromadka/agent-tag"></a>
   <img alt="Platforms: Linux, macOS, Windows" src="https://img.shields.io/badge/platforms-linux%20%7C%20macos%20%7C%20windows-blue">
@@ -150,6 +153,7 @@ the EDR sees.
 | Agent catalog (v23) | 20 coding agents with process names, install paths and model hosts, each sourced from the project's own docs; `agent-tag catalog` lists and searches them and says per agent whether its hook can be enforced or bypassed. Detection rules are generated from it. | [Agent catalog](docs/catalog.md) |
 | Fleet report (v29) | `agent-tag report` turns scan, reconcile and gateway output into one offline HTML page (print-friendly, light and dark) and a Markdown file: totals, untagged and foreign agents first, owners, hosts, timeline, what to do. | [Fleet report](docs/report.md) |
 | Release automation (v35) | A tag-triggered workflow builds the six binaries reproducibly, adds an SBOM, Sigstore signatures and SLSA build provenance, pushes a signed gateway image to ghcr.io and publishes after verifying its own draft; a dry run rehearses it. Pre-1.0, the minor version is the roadmap step. | [Releasing](docs/releasing.md) |
+| Code quality (v34) | golangci-lint, govulncheck, CodeQL, fuzzing of the tag and signature parsers, coverage in the job summary, pinned actions, Dependabot and the OpenSSF Scorecard, all in free CI. | [Code quality](docs/quality.md) |
 | Docs overhaul (v11, v12) | This landing page, the docs index and reorganised pages, and a CI link check. | [Docs index](docs/README.md) |
 | Terminal UI (v15, v16) | `agent-tag top`: a live full-screen view of the running agents and their verdicts, with the launch log and gateway on a second tab and `NO_COLOR`-aware themes. | [Top](docs/top.md) |
 | Web dashboard (v17, v18) | `agent-tag dashboard`: a read-only local web page on 127.0.0.1 with a token, in light and dark and on a phone: agents, tags, launch log, reconcile report, gateway log. | [Dashboard](docs/dashboard.md) |
@@ -202,6 +206,7 @@ what is in [GOVERNANCE.md](GOVERNANCE.md), and what changed is in the [changelog
 
 ```sh
 scripts/check.sh   # gofmt, go vet, the documentation link check and all tests; CI runs them on Linux, macOS and Windows
+scripts/lint.sh    # golangci-lint on three platforms, govulncheck, pinned workflow actions ([quality checks](docs/quality.md))
 ```
 
 ## License

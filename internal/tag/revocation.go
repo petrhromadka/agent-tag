@@ -151,7 +151,7 @@ func ParseRevocationList(token string, trust TrustSet) (*RevocationList, error) 
 	if strings.HasPrefix(token, RevocationPrefix+".") {
 		r, s, err := open(RevocationPrefix, token)
 		if err != nil {
-			return nil, fmt.Errorf("%w: %v", ErrRevocationBad, err)
+			return nil, fmt.Errorf("%w: %w", ErrRevocationBad, err)
 		}
 		raw, sig, signed, v = r, s, append([]byte(revocationDomain), r...), Version1
 	} else {
@@ -182,7 +182,7 @@ func ParseRevocationList(token string, trust TrustSet) (*RevocationList, error) 
 		return nil, fmt.Errorf("%w: %s (kid %s)", ErrUntrustedKey, "revocation list", l.KID)
 	}
 	if !ed25519.Verify(pub, signed, sig) {
-		return nil, fmt.Errorf("%w: %v", ErrRevocationBad, ErrBadSignature)
+		return nil, fmt.Errorf("%w: %w", ErrRevocationBad, ErrBadSignature)
 	}
 	if err := checkEntries(&l, pub); err != nil {
 		return nil, err

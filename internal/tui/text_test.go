@@ -14,7 +14,7 @@ func TestSanitize(t *testing.T) {
 		"a\x1b[31mred":       "a?[31mred",
 		"bell\x07":           "bell?",
 		"c1\u009bcontrol":    "c1?control",
-		"rtl‮override":       "rtl?override",
+		"rtl\u202eoverride":  "rtl?override",
 		"nul\x00byte":        "nul?byte",
 		"bad\xffutf8":        "bad?utf8",
 		"日本語 and émoji 🙂":    "日本語 and émoji 🙂",

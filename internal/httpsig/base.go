@@ -52,7 +52,7 @@ func checkComponents(components []string) error {
 		case c == "" || c[0] == '@':
 			return sfFail("unsupported derived component %q", c)
 		default:
-			for i := 0; i < len(c); i++ {
+			for i := range len(c) {
 				if !isSFTokenChar(c[i]) || c[i] >= 'A' && c[i] <= 'Z' || c[i] == ':' || c[i] == '/' {
 					return sfFail("component %q is not a lowercase header field name", c)
 				}

@@ -11,6 +11,7 @@ package integrate
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"regexp"
 	"strings"
@@ -151,10 +152,10 @@ func (o Options) validate() error {
 	}
 	if o.Header != "" {
 		if o.Agent != ClaudeCode {
-			return fmt.Errorf("--header is only available for claude-code (the other agents have no setting that sends a custom header)")
+			return errors.New("--header is only available for claude-code (the other agents have no setting that sends a custom header)")
 		}
 		if strings.ContainsAny(o.Header, "\r\n\x00") {
-			return fmt.Errorf("the header must be a single line")
+			return errors.New("the header must be a single line")
 		}
 	}
 	if o.FailClosed && !canFailClosed(o.Agent) {
@@ -203,7 +204,7 @@ func noBlock(agent string) string {
 
 func (o Options) validateBin() error {
 	if o.Bin == "" {
-		return fmt.Errorf("the agent-tag path is empty")
+		return errors.New("the agent-tag path is empty")
 	}
 	for _, r := range o.Bin {
 		if r < 0x20 || r == 0x7f {

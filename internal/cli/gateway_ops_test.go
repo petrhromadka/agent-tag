@@ -21,8 +21,8 @@ func TestGatewayOpsPlacement(t *testing.T) {
 
 	status := func(h http.Handler, path string) int {
 		rec := httptest.NewRecorder()
-		h.ServeHTTP(rec, httptest.NewRequest("GET", path, nil))
-		io.Copy(io.Discard, rec.Body)
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		_, _ = io.Copy(io.Discard, rec.Body)
 		return rec.Code
 	}
 	cases := []struct {
@@ -84,12 +84,12 @@ func TestGatewayOpsSeparateListener(t *testing.T) {
 	// The client-facing handler serves none of the endpoints; the ops handler serves all.
 	teapot := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusTeapot) })
 	rec := httptest.NewRecorder()
-	set.mainHandler(teapot).ServeHTTP(rec, httptest.NewRequest("GET", "/metrics", nil))
+	set.mainHandler(teapot).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/metrics", nil))
 	if rec.Code != http.StatusTeapot {
 		t.Errorf("/metrics on the client-facing handler: %d", rec.Code)
 	}
 	rec = httptest.NewRecorder()
-	req := httptest.NewRequest("POST", "/reload", nil)
+	req := httptest.NewRequest(http.MethodPost, "/reload", nil)
 	req.RemoteAddr = "127.0.0.1:1"
 	set.side.Handler().ServeHTTP(rec, req)
 	if rec.Code != 200 || reloads != 1 {
@@ -106,7 +106,7 @@ func TestGatewayOpsSeparateListener(t *testing.T) {
 		t.Errorf("non-loopback ops listener: note %q, stderr %q", note2, errb.String())
 	}
 	rec = httptest.NewRecorder()
-	req = httptest.NewRequest("POST", "/reload", nil)
+	req = httptest.NewRequest(http.MethodPost, "/reload", nil)
 	req.RemoteAddr = "127.0.0.1:1"
 	set2.side.Handler().ServeHTTP(rec, req)
 	if rec.Code != http.StatusNotFound {

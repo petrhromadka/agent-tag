@@ -201,25 +201,25 @@ func bucketName(d time.Duration) string {
 
 // niceTicks returns the y ticks for a maximum: whole numbers from 0 in the
 // first of the steps 1, 2, 5, 10, 20, 50 ... that gives at most five ticks.
-func niceTicks(max int) []int {
-	if max < 1 {
-		max = 1
+func niceTicks(top int) []int {
+	if top < 1 {
+		top = 1
 	}
-	step := oneTwoFive(max)
+	step := oneTwoFive(top)
 	var out []int
 	for v := 0; ; v += step {
 		out = append(out, v)
-		if v >= max {
+		if v >= top {
 			break
 		}
 	}
 	return out
 }
 
-func oneTwoFive(max int) int {
+func oneTwoFive(top int) int {
 	for mag := 1; ; mag *= 10 {
 		for _, m := range []int{1, 2, 5} {
-			if max/(m*mag) <= 4 {
+			if top/(m*mag) <= 4 {
 				return m * mag
 			}
 		}

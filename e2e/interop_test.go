@@ -1,7 +1,6 @@
 package e2e
 
 import (
-	"crypto/ed25519"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -248,7 +247,7 @@ func TestKeyDirectory(t *testing.T) {
 		t.Errorf("the first key is not the owner key")
 	}
 	devKey, err := tag.ParsePublicKey(string(readFile(t, devPub)))
-	if err != nil || !keys[1].Key.Equal(ed25519.PublicKey(devKey)) {
+	if err != nil || !keys[1].Key.Equal(devKey) {
 		t.Errorf("the second key is not the device key: %v", err)
 	}
 

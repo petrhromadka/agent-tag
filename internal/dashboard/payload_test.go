@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -21,12 +22,12 @@ import (
 // ---- scan grouping and the process tree ----
 
 func row(pid int, role, name string, parent int) reconcile.Row {
-	r := reconcile.Row{Device: "d", PID: pid, Start: "t" + fmt.Sprint(pid), Role: role, Name: name}
+	r := reconcile.Row{Device: "d", PID: pid, Start: "t" + strconv.Itoa(pid), Role: role, Name: name}
 	if role == reconcile.RoleAgent {
 		r.Verdict = reconcile.Untagged
 	}
 	if role == reconcile.RoleDescendant {
-		r.AgentProcess = &reconcile.ProcRef{PID: parent, Start: "t" + fmt.Sprint(parent)}
+		r.AgentProcess = &reconcile.ProcRef{PID: parent, Start: "t" + strconv.Itoa(parent)}
 	}
 	return r
 }
@@ -77,7 +78,7 @@ func TestGroupSurvivesCyclesDeepChainsAndReusedPids(t *testing.T) {
 	rep := &reconcile.Report{Processes: []reconcile.Row{row(1, reconcile.RoleAgent, "claude", 0)}}
 	ppid := map[int]int{}
 	const chain = 200
-	for i := 0; i < chain; i++ {
+	for i := range chain {
 		pid := 1000 + i
 		rep.Processes = append(rep.Processes, row(pid, reconcile.RoleDescendant, "p", 1))
 		ppid[pid] = pid - 1
@@ -436,11 +437,11 @@ func TestReportServedWhileTheFileIsReplaced(t *testing.T) {
 		}
 	}()
 	var readers sync.WaitGroup
-	for g := 0; g < 4; g++ {
+	for range 4 {
 		readers.Add(1)
 		go func() {
 			defer readers.Done()
-			for i := 0; i < 100; i++ {
+			for range 100 {
 				w := get(t, s, "/api/report", bearer)
 				var p ReportPayload
 				if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &p) != nil || len(p.Agents) != 1 || !strings.HasPrefix(p.Agents[0].Reason, "v") {
@@ -547,7 +548,7 @@ func TestGatewayEmptyAndCapped(t *testing.T) {
 	// More launches than the page shows: the newest are kept, the totals are not.
 	var b strings.Builder
 	n := gatewayLaunchMax + 50
-	for i := 0; i < n; i++ {
+	for i := range n {
 		b.WriteString(gwLine(i, "forwarded", fmt.Sprintf(`,"launch_id":"%032d"`, i)))
 	}
 	write(t, path, b.String())
@@ -588,9 +589,9 @@ func TestHugeLinesAreReadOrRefusedCleanly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.WriteString(gwLine(1, "forwarded", ""))
-	f.WriteString(strings.Repeat("x", maxLine+1024))
-	f.WriteString("\n")
+	_, _ = f.WriteString(gwLine(1, "forwarded", ""))
+	_, _ = f.WriteString(strings.Repeat("x", maxLine+1024))
+	_, _ = f.WriteString("\n")
 	f.Close()
 	for _, c := range []struct{ path, src string }{{"/api/gateway", "gw"}, {"/api/launches", "launches"}} {
 		src := Source{GatewayLog: over}
@@ -617,7 +618,7 @@ func TestGatewayLogReloadsWhenItGrows(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.WriteString(gwLine(2, "rejected", ""))
+	_, _ = f.WriteString(gwLine(2, "rejected", ""))
 	f.Close()
 	decode(t, get(t, s, "/api/gateway", bearer), &p)
 	if p.Requests != 2 || p.Decisions["rejected"] != 1 {
@@ -625,7 +626,7 @@ func TestGatewayLogReloadsWhenItGrows(t *testing.T) {
 	}
 	// A line that is still being written (no newline yet) is skipped, not fatal.
 	f, _ = os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0o600)
-	f.WriteString(`{"v":1,"time":"2026-12-01T10:00:09Z","deci`)
+	_, _ = f.WriteString(`{"v":1,"time":"2026-12-01T10:00:09Z","deci`)
 	f.Close()
 	decode(t, get(t, s, "/api/gateway", bearer), &p)
 	if p.Requests != 2 || p.Skipped != 1 {
@@ -733,7 +734,7 @@ func TestHostileTextComesBackAsEscapedJSON(t *testing.T) {
 
 	var launch, gw strings.Builder
 	for i := range hostile {
-		rec, _ := json.Marshal(map[string]any{"v": 1, "event": "launch", "time": "t", "command": use(next()), "owner": use(next()), "reason": use(next()), "exe_path": use(next()), "agent": use(next()), "launch_id": fmt.Sprint(i)})
+		rec, _ := json.Marshal(map[string]any{"v": 1, "event": "launch", "time": "t", "command": use(next()), "owner": use(next()), "reason": use(next()), "exe_path": use(next()), "agent": use(next()), "launch_id": strconv.Itoa(i)})
 		launch.Write(rec)
 		launch.WriteString("\n")
 		g, _ := json.Marshal(map[string]any{"v": 1, "time": time.Date(2026, 12, 1, 10, 0, i, 0, time.UTC), "decision": "rejected", "path": use(next()), "owner": use(next()), "reason": use(next()), "detail": use(next()), "agent": use(next()), "launch_id": use(next()), "host": use(next())})

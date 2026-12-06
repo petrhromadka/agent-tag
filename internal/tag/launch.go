@@ -63,7 +63,7 @@ func (c Confirmation) key(bad error) (ed25519.PublicKey, error) {
 	}
 	pub, err := ParsePublicJWK(raw)
 	if err != nil {
-		return nil, fmt.Errorf("%w: cnf: %v", bad, err)
+		return nil, fmt.Errorf("%w: cnf: %w", bad, err)
 	}
 	if c.JWK.KID == "" {
 		return nil, fmt.Errorf("%w: cnf jwk needs its fingerprint as kid", bad)
@@ -148,7 +148,7 @@ func (d *Delegation) validate() error {
 	}
 	for _, h := range d.Hosts {
 		if err := checkText("hosts entry", h, 1, maxHost); err != nil {
-			return fmt.Errorf("%w: %v", ErrDelegationBad, err)
+			return fmt.Errorf("%w: %w", ErrDelegationBad, err)
 		}
 	}
 	if len(d.Tags) > maxDelegationTags {
@@ -210,7 +210,7 @@ func ParseDelegation(token string, trust TrustSet) (*Delegation, error) {
 		return nil, fmt.Errorf("%w: %s", ErrUntrustedKey, d.KID)
 	}
 	if !ed25519.Verify(pub, j.signed, j.sig) {
-		return nil, fmt.Errorf("%w: %v", ErrDelegationBad, ErrBadSignature)
+		return nil, fmt.Errorf("%w: %w", ErrDelegationBad, ErrBadSignature)
 	}
 	d.Token = strings.TrimSpace(token)
 	return &d, nil
@@ -280,7 +280,7 @@ func (c *LaunchCert) validate() error {
 		return fmt.Errorf("%w: lifetime longer than %s", ErrLaunchCertBad, MaxLaunchCertLifetime)
 	}
 	if err := checkText("host", c.Host, 1, maxHost); err != nil {
-		return fmt.Errorf("%w: %v", ErrLaunchCertBad, err)
+		return fmt.Errorf("%w: %w", ErrLaunchCertBad, err)
 	}
 	key, err := c.Cnf.key(ErrLaunchCertBad)
 	if err != nil {

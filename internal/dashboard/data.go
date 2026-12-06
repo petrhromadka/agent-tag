@@ -184,7 +184,7 @@ func readLaunches(path string, limit int) (*LaunchesPayload, error) {
 			var rec launchlog.Record
 			if json.Unmarshal(line, &rec) != nil || rec.V != launchlog.Version || rec.Event == "" {
 				out.Skipped++
-				return nil
+				return nil //nolint:nilerr // a line that is not a launch record is counted as skipped, never fatal
 			}
 			out.Total++
 			if len(ring) < limit {
@@ -242,7 +242,7 @@ func loadReport(path string) (*ReportPayload, error) {
 	var rep reconcile.Report
 	dec := json.NewDecoder(bytes.NewReader(data))
 	if err := dec.Decode(&rep); err != nil {
-		return nil, fmt.Errorf("%s is not a reconcile report: %v", path, err)
+		return nil, fmt.Errorf("%s is not a reconcile report: %w", path, err)
 	}
 	if rep.V != reconcile.SchemaVersion {
 		return nil, fmt.Errorf("%s is a report of schema version %d, this agent-tag reads version %d", path, rep.V, reconcile.SchemaVersion)
@@ -323,7 +323,7 @@ func loadGateway(path string) (*GatewayPayload, error) {
 		var rec gateway.LogRecord
 		if json.Unmarshal(line, &rec) != nil || rec.V != gateway.LogVersion || rec.Time.IsZero() || rec.Decision == "" {
 			p.Skipped++
-			return nil
+			return nil //nolint:nilerr // a line that is not a gateway record is counted as skipped, never fatal
 		}
 		p.Requests++
 		p.Decisions[rec.Decision]++

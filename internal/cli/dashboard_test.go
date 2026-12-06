@@ -140,23 +140,26 @@ func TestDashboardServesAndStops(t *testing.T) {
 	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	if res, err := client.Get(strings.Split(link, "?")[0]); err != nil || res.StatusCode != http.StatusUnauthorized {
 		t.Errorf("without the token: %v %v, want 401", res, err)
+	} else {
+		res.Body.Close()
 	}
 	res, err := client.Get(link)
 	if err != nil || res.StatusCode != http.StatusSeeOther {
 		t.Fatalf("with the token: %v %v, want 303", res, err)
 	}
+	defer res.Body.Close()
 	var cookie *http.Cookie
 	for _, c := range res.Cookies() {
 		cookie = c
 	}
 	for _, p := range []string{"/", "/api/meta", "/api/tags", "/api/revoked", "/api/launches"} {
-		req, _ := http.NewRequest("GET", strings.Split(link, "?")[0][:strings.LastIndex(strings.Split(link, "?")[0], "/")]+p, nil)
+		req, _ := http.NewRequest(http.MethodGet, strings.Split(link, "?")[0][:strings.LastIndex(strings.Split(link, "?")[0], "/")]+p, nil)
 		req.AddCookie(cookie)
 		r, err := client.Do(req)
 		if err != nil {
 			t.Fatal(err)
 		}
-		io.Copy(io.Discard, r.Body)
+		_, _ = io.Copy(io.Discard, r.Body)
 		r.Body.Close()
 		if r.StatusCode != http.StatusOK {
 			t.Errorf("GET %s = %d, want 200", p, r.StatusCode)
@@ -381,7 +384,7 @@ func TestDashboardWithATokenFileAndRemoteListener(t *testing.T) {
 	}
 	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	get := func(path, bearer string) int {
-		req, _ := http.NewRequest("GET", base+path, nil)
+		req, _ := http.NewRequest(http.MethodGet, base+path, nil)
 		req.Host = "dashboard.example:8080" // the name a remote user would type
 		if bearer != "" {
 			req.Header.Set("Authorization", "Bearer "+bearer)
@@ -390,7 +393,7 @@ func TestDashboardWithATokenFileAndRemoteListener(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		io.Copy(io.Discard, res.Body)
+		_, _ = io.Copy(io.Discard, res.Body)
 		res.Body.Close()
 		if csp := res.Header.Get("Content-Security-Policy"); csp == "" {
 			t.Errorf("GET %s: no Content-Security-Policy", path)

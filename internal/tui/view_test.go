@@ -87,7 +87,7 @@ func TestEveryRowFitsTheScreenAtEverySize(t *testing.T) {
 						}
 					}
 					c := m.View(testNow)
-					for y := 0; y < c.H; y++ {
+					for y := range c.H {
 						if Width(c.Row(y)) > c.W {
 							t.Fatalf("%dx%d keys %q: row %d is %d cells wide", w, h, keys, y, Width(c.Row(y)))
 						}
@@ -102,7 +102,7 @@ func TestEveryRowFitsTheScreenAtEverySize(t *testing.T) {
 
 func TestExternalTextCannotInjectEscapes(t *testing.T) {
 	d := demoData()
-	evil := "\x1b[2J\x1b]0;pwned\x07\x1b[31mred‮txt"
+	evil := "\x1b[2J\x1b]0;pwned\x07\x1b[31mred\u202etxt"
 	d.Agents[0].Name = evil
 	d.Agents[0].Owner = evil
 	d.Agents[0].Purpose = evil
@@ -126,7 +126,7 @@ func TestExternalTextCannotInjectEscapes(t *testing.T) {
 			// Strip the escape sequences the canvas itself writes; none of the
 			// attacker's may remain.
 			clean := stripKnown(out)
-			if strings.ContainsAny(clean, "\x1b\x07‮") {
+			if strings.ContainsAny(clean, "\x1b\x07\u202e") {
 				t.Fatalf("theme %s keys %q: control characters from process data reach the terminal: %q", theme, keys, clean)
 			}
 			m.Key(Key{Code: KeyEsc})

@@ -73,7 +73,7 @@ func Merge(existing string, attrs []Attr) string {
 // encode percent-encodes everything but the RFC 3986 unreserved characters.
 func encode(s string) string {
 	var b strings.Builder
-	for i := 0; i < len(s); i++ {
+	for i := range len(s) {
 		c := s[i]
 		if c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '-' || c == '.' || c == '_' || c == '~' {
 			b.WriteByte(c)

@@ -84,7 +84,7 @@ func hexDecode(s string) ([]byte, error) {
 		if hi < 0 || lo < 0 {
 			return nil, errors.New("not hex")
 		}
-		out[i] = byte(hi<<4 | lo)
+		out[i] = byte(hi<<4 | lo) //nolint:gosec // hi and lo are 0 to 15 here
 	}
 	return out, nil
 }
@@ -494,10 +494,10 @@ func Parse(data string) (*Token, error) {
 		t.Signed = true
 	}
 	if err := json.Unmarshal(payload, &t.Claims); err != nil {
-		return nil, fmt.Errorf("claims do not parse: %v", err)
+		return nil, fmt.Errorf("claims do not parse: %w", err)
 	}
 	if err := json.Unmarshal(payload, &t.Raw); err != nil {
-		return nil, fmt.Errorf("claims do not parse: %v", err)
+		return nil, fmt.Errorf("claims do not parse: %w", err)
 	}
 	return t, nil
 }

@@ -170,7 +170,8 @@ func TestTopRestoresTheTerminalOnSIGTERM(t *testing.T) {
 	p.waitFor(t, "the interface", func(o string) bool { return strings.Contains(o, "agent-tag top") })
 	_ = c.Process.Signal(syscall.SIGTERM)
 	select {
-	case <-done:
+	case err := <-done:
+		t.Logf("top ended: %v", err)
 	case <-time.After(10 * time.Second):
 		t.Fatal("top did not end on SIGTERM")
 	}

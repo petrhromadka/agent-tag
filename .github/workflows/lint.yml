@@ -1,0 +1,44 @@
+name: lint
+
+# Static analysis (docs/quality.md#static-analysis). The tools and their versions live in
+# scripts/lint.sh, so a run here is the run a contributor makes locally.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lint-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  golangci-lint:
+    name: golangci-lint (linux, windows, darwin)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      # The config is .golangci.yml; the code is analyzed once per operating system, because each
+      # has files of its own (proc_windows.go, proc_darwin.go, ...).
+      - name: golangci-lint
+        run: scripts/lint.sh lint
+
+  workflows:
+    name: workflow hygiene (pinned actions, permissions)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Every `uses:` is a full commit SHA with its version in a comment (Dependabot keeps both up
+      # to date) and every workflow sets its token permissions; OpenSSF Scorecard checks the same.
+      - name: check the workflows
+        run: scripts/lint.sh workflows

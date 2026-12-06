@@ -179,12 +179,12 @@ func (p *Puller) checkSeq(kind, kid string, seq int64, doc string) (*Entry, erro
 	if err != nil {
 		return nil, err
 	}
-	if min := seen[kind+":"+kid]; seq < min {
-		return nil, fmt.Errorf("%w: seq %d is older than seq %d, already pulled here", ErrRollback, seq, min)
+	if floor := seen[kind+":"+kid]; seq < floor {
+		return nil, fmt.Errorf("%w: seq %d is older than seq %d, already pulled here", ErrRollback, seq, floor)
 	}
 	cur, err := p.Target.lookup(kind, kid)
 	if err != nil || cur == nil {
-		return nil, nil
+		return nil, nil //nolint:nilerr // an entry that cannot be read is no cached entry; the rollback check above already ran
 	}
 	if cur.Document == doc {
 		return cur, nil
@@ -328,8 +328,8 @@ func (p *Puller) checkContent(path string, data []byte, pub ed25519.PublicKey, s
 			return fmt.Errorf("%s: %w", path, err)
 		}
 		if p.RevocationSeen != nil {
-			if min := p.RevocationSeen(short); l.Seq < min {
-				return fmt.Errorf("%w: %s has seq %d, but revocation list seq %d of this key was already seen here", ErrRollback, path, l.Seq, min)
+			if floor := p.RevocationSeen(short); l.Seq < floor {
+				return fmt.Errorf("%w: %s has seq %d, but revocation list seq %d of this key was already seen here", ErrRollback, path, l.Seq, floor)
 			}
 		}
 	default: // tags/<id>.tag

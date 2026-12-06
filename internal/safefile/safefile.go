@@ -16,7 +16,7 @@ import (
 // directory, then a rename, so a reader never sees a half-written file. The
 // directory is created when missing. mode is applied where the OS supports it.
 func Write(path string, data []byte, mode os.FileMode) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil { //nolint:gosec // the directory also holds public files (tags, registries); a secret is protected by its own file mode
 		return err
 	}
 	tmp, err := os.CreateTemp(filepath.Dir(path), ".tmp-*")
@@ -71,7 +71,7 @@ func List(dir, prefix, suffix string) ([]string, error) {
 // and waits while another process holds it. The returned function releases
 // it. The lock is advisory: it orders cooperating writers.
 func Lock(path string, mode os.FileMode) (unlock func(), err error) {
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil { //nolint:gosec // the directory also holds public files (tags, registries); a secret is protected by its own file mode
 		return nil, err
 	}
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, mode)

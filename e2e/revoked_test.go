@@ -222,7 +222,7 @@ func TestListRevokedLongList(t *testing.T) {
 	e := newEnv(t, bin)
 	e.keygen()
 	var ids []string
-	for i := 0; i < 12; i++ {
+	for range 12 {
 		id, _ := e.issue("--kind", "custom", "--purpose", "e2e long list", "--ttl", "1h")
 		e.mustDo("revoke", id)
 		ids = append(ids, id)

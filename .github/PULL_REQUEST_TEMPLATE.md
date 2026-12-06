@@ -13,6 +13,7 @@
 ## Checklist
 
 - [ ] `scripts/check.sh` passes (gofmt, vet, documentation links, all tests).
+- [ ] `scripts/lint.sh lint` reports nothing (golangci-lint on three platforms); a `//nolint` carries a reason.
 - [ ] The change works on Linux, macOS and Windows, or the pull request says where it cannot.
 - [ ] Tests cover the change: a bug fix has a test that fails without it, a new behavior has an `e2e/` test where a user can see it.
 - [ ] Docs are updated with the code: the page that describes it, the [CLI reference](https://github.com/petrhromadka/agent-tag/blob/main/docs/reference/cli.md) and man pages for a command or flag (`scripts/gen-man.sh`), the [docs index](https://github.com/petrhromadka/agent-tag/blob/main/docs/README.md) for a new page.
