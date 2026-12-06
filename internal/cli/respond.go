@@ -41,7 +41,7 @@ func (a *App) respondCmd(args []string) int {
 	action := fs.String("action", respond.Flag, "flag: record that the agent was found and touch nothing; kill: stop the agent")
 	verdicts := fs.String("verdicts", "untagged", "the verdicts to act on, separated by commas: untagged, claim-invalid, other-owner")
 	grace := fs.Duration("grace", 5*time.Second, "with --action kill: how long the agent may take to exit before it is killed forcibly")
-	logFile := fs.String("log", wazuhARLog(), "the active response log of the Wazuh agent; '-' writes the line to standard output only")
+	logFile := fs.String("log", "", "the active response log of the Wazuh agent; '-' writes the line to standard output only (default: active-responses.log of the Wazuh agent on this system, /var/ossec/logs/ on Linux)")
 	catalogFile := fs.String("catalog", "", "agent catalog file (default: the built-in catalog, catalog/agents.json)")
 	pos, code, ok := a.parse(fs, args)
 	if !ok {
@@ -104,6 +104,9 @@ func (a *App) respondCmd(args []string) int {
 	res := respond.Act(req, pol, sys)
 	line := respond.LogLine(time.Now(), res)
 	fmt.Fprintln(a.Stdout, line)
+	if *logFile == "" {
+		*logFile = wazuhARLog()
+	}
 	if *logFile != "-" {
 		if err := appendLine(*logFile, line); err != nil {
 			a.errorf("cannot write the active response log: %v", err)
