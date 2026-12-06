@@ -344,6 +344,9 @@ type GatewayPayload struct {
 	// Launches are the launch ids the log names, newest first. Requests
 	// that carry none are one entry with an empty launch id.
 	Launches []GatewayLaunch `json:"launches"`
+	// LaunchCount is how many launch ids the log names: Launches stops at
+	// gatewayLaunchMax, this does not.
+	LaunchCount int `json:"launch_count"`
 	// Records are the newest requests, newest first.
 	Records []gateway.LogRecord `json:"records"`
 	// Summary is what the whole log says about refusals by reason and rule
@@ -354,6 +357,36 @@ type GatewayPayload struct {
 	// was edited. It is read once per change of the file, so the page checks
 	// the newest time (Last) against its own clock before it shows the mark.
 	Ahead *ClockAhead `json:"ahead,omitempty"`
+}
+
+// GatewayTotals is what the whole log adds up to, without a single request
+// or launch: the Overview and the counts in the navigation read this (served
+// as /api/gateway?summary=1) instead of the newest thousand requests, which
+// only the Gateway page shows.
+type GatewayTotals struct {
+	File          string         `json:"file"`
+	Modified      string         `json:"modified"`
+	Requests      int            `json:"requests"`
+	Skipped       int            `json:"skipped"`
+	Decisions     map[string]int `json:"decisions"`
+	Verdicts      map[string]int `json:"verdicts"`
+	Reasons       map[string]int `json:"reasons"`
+	RequestBytes  int64          `json:"request_bytes"`
+	ResponseBytes int64          `json:"response_bytes"`
+	First         string         `json:"first,omitempty"`
+	Last          string         `json:"last,omitempty"`
+	LaunchCount   int            `json:"launch_count"`
+	Ahead         *ClockAhead    `json:"ahead,omitempty"`
+}
+
+// Totals is the payload without its requests, launches and per-rule tables.
+func (p *GatewayPayload) Totals() *GatewayTotals {
+	return &GatewayTotals{
+		File: p.File, Modified: p.Modified, Requests: p.Requests, Skipped: p.Skipped,
+		Decisions: p.Decisions, Verdicts: p.Verdicts, Reasons: p.Reasons,
+		RequestBytes: p.RequestBytes, ResponseBytes: p.ResponseBytes,
+		First: p.First, Last: p.Last, LaunchCount: p.LaunchCount, Ahead: p.Ahead,
+	}
 }
 
 // ClockTolerance is how far ahead of the clock a time may be before the
@@ -490,6 +523,7 @@ func loadGatewayAt(path string, now time.Time) (*GatewayPayload, error) {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 	p.Summary = agg.Summary()
+	p.LaunchCount = len(byLaunch)
 	if !first.IsZero() {
 		p.First, p.Last = first.UTC().Format(time.RFC3339), last.UTC().Format(time.RFC3339)
 	}

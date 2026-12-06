@@ -217,7 +217,6 @@
 
   const dayFmt = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
   const clockFmt = window.ATTime.clockFmt;
-  const fullFmt = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'medium' });
 
   // The time helpers have no DOM and are tested under node: see timefmt.js.
   const { net, parse, unset, span, ahead, agoRaw, ago, asOfText } = window.ATTime;
@@ -250,8 +249,16 @@
     if (!t) return h('span', { text: unset(iso) ? '' : iso });
     const skew = ahead(iso);
     // A time ahead of this clock carries both clocks in its tooltip.
-    const title = fullFmt.format(t) + ' (' + iso + ')' + (skew ? '. This clock says ' + fullFmt.format(new Date()) + ': the time is ' + span(skew) + ' ahead.' : '');
+    const title = window.ATTime.full(t) + (skew ? '. This clock says ' + window.ATTime.local(new Date()) + ': the time is ' + span(skew) + ' ahead.' : '');
     return h('time', { datetime: iso, title, text: text || clock(iso), 'data-ahead': skew ? '1' : null });
+  }
+
+  // zoned puts the time zone on hover on an element that shows an absolute time without a <time> of its own
+  // (a label on a chart's axis, a day name): the same text a <time> gets. A moment that cannot be read is left alone.
+  function zoned(el, when) {
+    const t = typeof when === 'number' ? new Date(when) : parse(when);
+    if (t) el.title = window.ATTime.full(t);
+    return el;
   }
 
   function shortId(id) {
@@ -414,6 +421,34 @@
   }
 
   function toolbar(...kids) { return h('div', { class: 'toolbar' }, kids); }
+
+  // ---------- density ----------
+
+  // The log pages (Gateway, Launch log, Hosts) hold many rows: comfortable is the roomy default, compact fits
+  // about half as many rows again on a screen. The choice is the person's, so it is kept in this browser and is
+  // one setting for every page (the root element's data-density, which the CSS reads).
+  const DENSITY_KEY = 'agent-tag.density';
+  function density() {
+    try { return localStorage.getItem(DENSITY_KEY) === 'compact' ? 'compact' : 'comfortable'; } catch (e) { return 'comfortable'; }
+  }
+  document.documentElement.dataset.density = density();
+
+  // densityToggle: two buttons, comfortable and compact, one pressed. Put it in a toolbar.
+  function densityToggle() {
+    const mk = (key, label) => h('button', { type: 'button', class: 'chip density-btn', 'data-density': key, 'aria-pressed': 'false', text: label });
+    const btns = [mk('comfortable', 'Comfortable'), mk('compact', 'Compact')];
+    const el = h('div', { class: 'density', role: 'group', 'aria-label': 'Row density' }, btns);
+    const sync = () => { const d = document.documentElement.dataset.density; for (const b of btns) b.setAttribute('aria-pressed', String(b.dataset.density === d)); };
+    for (const b of btns) {
+      b.addEventListener('click', () => {
+        document.documentElement.dataset.density = b.dataset.density;
+        try { localStorage.setItem(DENSITY_KEY, b.dataset.density); } catch (e) { /* the choice lasts until the page is closed */ }
+        sync();
+      });
+    }
+    sync();
+    return el;
+  }
 
   // filterToggle: under 720px the filter controls take more room than the results. The caller keeps its
   // layout and passes the elements that may fold (chips, selects, group and sort controls); the search box
@@ -633,7 +668,7 @@
       if (err) next = 'error';
       else if (!lastOk) next = 'connecting';
       else if (paused) next = 'paused';
-      else if (Date.now() - lastOk > REFRESH_MS * 3 + 2000) next = 'stale';
+      else if (Date.now() - lastOk > (app.refreshMs || REFRESH_MS) * 3 + 2000) next = 'stale';
       let word = { live: 'Live', paused: 'Paused', stale: 'Live', connecting: 'Connecting', error: 'Offline' }[next];
       if (err && /signed out/i.test(label.textContent)) word = 'Signed out';
       let note = '';
@@ -736,6 +771,8 @@
     agoRaw,
     clock,
     timeEl,
+    zoned,
+    densityToggle,
     shortId,
     bytes,
     plural,

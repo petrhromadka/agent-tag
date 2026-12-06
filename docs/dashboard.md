@@ -157,8 +157,11 @@ as marks; the band behind it shows which rows are in view, and a press on the ch
 time. It repeats what the list says; the list is the way in for the keyboard and screen readers.
 
 **Sources that are not recorded.** A source with nothing for this launch is not left as empty
-space. A strip under the chart lists all seven with a word for each ("140", "not recorded"), and a
-box for every one that is missing says why and gives the command that records it, ready to copy:
+space. A strip under the chart lists all seven with a word for each ("140", "not recorded"), and
+a press on one that is missing (it has an arrow) opens a box under the strip that says why and gives
+the command that records it, ready to copy. The boxes are closed until asked for, so the events start
+high on the page (with three or more sources missing, the first event is above the fold of a 1,280x900
+window); the commands are:
 `agent-tag integrate <agent> --tag <tag id> --managed --audit` for tool calls,
 `agent-tag dashboard --gateway-log gateway.jsonl` for the gateway, `agent-tag inventory baseline`
 for the configuration, `agent-tag watch` for verdicts and `agent-tag watch --enforce=report` for
@@ -259,6 +262,9 @@ The dashboard shows what runs on a machine, so it is built to be unreachable by 
 - **Rebinding and cross-site reads are refused.** On loopback the `Host` header must be the address
   the dashboard listens on, so a page on another site that points its name at 127.0.0.1 gets 403,
   and a request that the browser marks `Sec-Fetch-Site: cross-site` or `same-site` gets 403.
+- **Nothing stored but a choice.** The page keeps one string in this browser's local storage: `comfortable` or
+  `compact`, the row density of the log pages. No token, no id, no data; a test fails for any other use of web
+  storage. The token lives only in the HttpOnly cookie.
 - **Read-only.** Only `GET` and `HEAD`; every other method gets 405. The dashboard never writes, and
   the files it reads are the ones named on the command line, never a path from a request.
 - **A strict Content-Security-Policy** on every response: `default-src 'none'`, scripts, styles,
@@ -286,7 +292,7 @@ page: the shape can change between versions.
 | `/api/tags`, `/api/revoked` | The same as `list --tags --json` and `list --revoked --json` |
 | `/api/launches?limit=N` | The newest N launch log records, newest first (default 500, at most 5000) |
 | `/api/report` | The `--report` file, with the agents grouped; 404 when none was given |
-| `/api/gateway` | The `--gateway-log` file added up, with the newest 1000 requests; 404 when none was given |
+| `/api/gateway` | The `--gateway-log` file added up, with the newest 1000 requests; 404 when none was given. With `?summary=1` only the totals (decisions, verdicts, reasons, bytes, first and last time, the count of launches and of requests dated ahead of the clock), about 500 bytes: what the Overview and the count in the navigation read |
 | `/api/approvals` | The requests that wait for a person first, then the approved ones, with the `approve` command of each; an empty list without any |
 | `/api/timeline?launch=ID` | The activity timeline of one launch: the agent card, the sources with what each recorded, and the events in time order. ID is a launch id (32 lowercase hex digits); 404 when no log names it and no agent runs under it |
 | `/api/fleet?days=N` | The fleet overview: totals, worst hosts, spreading agents, silent hosts, N days of trend (default 30, at most 365); 404 without `--fleet` |
@@ -343,6 +349,30 @@ No page is wider than its window, down to 320 pixels: a command (in an empty sta
 source) wraps in its box, a long path or id breaks at the edge of its card, a badge in a heading may run to
 two lines, and a wide table scrolls inside its card. A Chrome check loads every page at 1280, 390 and 320
 pixels, with data and without ([Limits](limits.md#dashboard-layout)).
+
+## Dense logs
+
+The Gateway log, the Launch log and Hosts can hold thousands of rows, so they have a **Comfortable | Compact**
+switch (in the toolbar of each; one setting for the three, kept in this browser). Compact makes a row one line of
+about 30 pixels: on the Gateway page a 1,280x900 window shows the first 25 requests (comfortable shows 6 or 7),
+and what a row drops (the age under a time, the tag id, the upstream, the duration) is in its hover text and its
+detail. A phone has no compact mode: its rows are cards. The header of a table stays under the top of the window
+while the rows scroll (from 1,100 pixels; see [Limits](limits.md#dense-logs-and-time-zones)), and so does the day
+of the Launch log.
+
+A column with nothing in it in any loaded row is left out, and the line above the table says which: a gateway log
+without paths has no Request column, one without tags no Agent column, and the Hosts table has no Gateway column
+when no host sent gateway traffic.
+
+The Overview asks `/api/gateway?summary=1`, not the newest thousand requests, every few seconds; a page that shows
+a file that changes now and then (Fleet, Hosts, Changes every 30 seconds, Tags and the reconcile report every 15)
+asks less often than the process table and the logs (5), and a page asks for its own data only. The Gateway page
+is not fetched ahead of a visit; only its totals are, for the count in the navigation.
+
+**Time zones.** Every absolute time has its zone on hover: the local time with the zone's name, the zone, and the
+same moment in UTC (`Dec 6, 2026, 10:00:00 AM CET · Europe/Prague · 2026-12-06 09:00:00 UTC`), and a line with a
+clock in it ("written 10:33 PM", the Gateway and report headers) says in which zone its times are. The timeline names the
+zone next to its sources. The Fleet and Changes pages work in UTC days and say so.
 
 | Page | Desktop, light | Desktop, dark | Phone, light | Phone, dark |
 | --- | --- | --- | --- | --- |

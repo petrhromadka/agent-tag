@@ -61,12 +61,12 @@
       api('/api/tags').catch(() => null),
       api('/api/revoked').catch(() => null),
       optional('/api/report'),
-      optional('/api/gateway'),
+      // The overview needs the gateway's totals, not its newest thousand requests (180 KB and more, polled
+      // every few seconds): the server answers the totals alone for ?summary=1.
+      optional('/api/gateway?summary=1'),
       api('/api/approvals').catch(() => null),
     ]);
-    // The overview needs the gateway's totals, not its newest thousand requests.
-    const gw = gateway && gateway.records ? { ...gateway, records: undefined, launches: (gateway.launches || []).length } : gateway;
-    return { scan, launches, tags, revoked, approvals, report: report && report.agents ? { ...report, agents: undefined, launchers: undefined } : report, gateway: gw };
+    return { scan, launches, tags, revoked, approvals, report: report && report.agents ? { ...report, agents: undefined, launchers: undefined } : report, gateway };
   }
 
   // ---------- the model: plain data computed from the payloads ----------
@@ -579,7 +579,7 @@
       const stat = (n, label, cls) => h('span', { class: 'ov-ts ' + (cls || '') }, h('strong', { text: n.toLocaleString() }), ' ' + label);
       const peakAt = tm.peak >= 0 ? new Date(tm.from + tm.peak * HOUR) : null;
       trendSum.replaceChildren(...[stat(tm.starts, tm.starts === 1 ? 'launch' : 'launches'), stat(tm.refused, 'refused', tm.refused ? 'bad' : ''),
-        peakAt ? h('span', { class: 'ov-ts muted' }, 'busiest from ' + hourFmt.format(peakAt)) : h('span', { class: 'ov-ts muted', text: 'none in the last 24 hours' })]);
+        peakAt ? h('span', { class: 'ov-ts muted', title: window.ATTime.full(peakAt) }, 'busiest from ' + hourFmt.format(peakAt)) : h('span', { class: 'ov-ts muted', text: 'none in the last 24 hours' })]);
       const W = 480, H = 96, gap = 4, bw = (W - gap * 23) / 24;
       const max = Math.max(1, ...tm.hours.map((b) => b.starts + b.refused));
       const g = svg('svg', { viewBox: '0 0 ' + W + ' ' + H, preserveAspectRatio: 'none', class: 'ov-bars', role: 'img',
@@ -593,7 +593,7 @@
         const from = new Date(tm.from + i * HOUR);
         const grp = svg('g', {});
         const tip = svg('title', {});
-        tip.textContent = hourFmt.format(from) + ': ' + plural(b.starts, 'launch', 'launches') + (b.refused ? ', ' + b.refused + ' refused' : '');
+        tip.textContent = hourFmt.format(from) + ' ' + window.ATTime.zoneShort(from) + ': ' + plural(b.starts, 'launch', 'launches') + (b.refused ? ', ' + b.refused + ' refused' : '');
         grp.append(tip, svg('rect', { x, y: 0, width: bw, height: H, class: 'ov-bar-hit' }));
         if (!total) grp.append(svg('rect', { x, y: H - 2, width: bw, height: 2, rx: 1, class: 'ov-bar-zero' }));
         if (b.starts) grp.append(svg('rect', { x, y: H - hAll + hRef, width: bw, height: hAll - hRef, rx: 2, class: 'ov-bar' + (i === 23 ? ' now' : '') }));
@@ -659,7 +659,7 @@
         plural(skew.requests, 'request') + (skew.requests === 1 ? ' is' : ' are') + ' dated ahead of this machine’s clock.')) : null,
       miniStats([['neutral', 'Requests', g.requests || 0], ['through', 'Let through', ok], ['refused', 'Refused', ref], ['error', 'Errors', err]]),
       h('p', { class: 'ov-src-verdict' }, ref ? tone('bad', plural(ref, 'request') + ' refused') : tone('good', 'Nothing refused'), ' ',
-        h('span', { class: 'muted', text: plural(g.launches || 0, 'launch', 'launches') + ' · ' + bytes((g.request_bytes || 0) + (g.response_bytes || 0)) })));
+        h('span', { class: 'muted', text: plural(g.launch_count || 0, 'launch', 'launches') + ' · ' + bytes((g.request_bytes || 0) + (g.response_bytes || 0)) })));
   }
 
   function tagStats(th) {

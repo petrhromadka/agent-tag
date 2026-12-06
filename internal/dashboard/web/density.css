@@ -1,0 +1,97 @@
+/* agent-tag dashboard: row density of the log pages (Gateway log, Launch log, Hosts).
+   Loaded after the page styles so that these rules win. The toggle (AT.densityToggle in core.js) sets
+   data-density on the root element: "comfortable" is the default look of every page and needs no rule here;
+   "compact" turns a row into one line of about 30px, so that a screen holds the first 25 rows of a log
+   instead of the first 7. What compact drops from a row it keeps in the hover text (title) and in the
+   row's detail, so nothing is lost, only moved. A phone has no compact mode: its rows are cards. */
+
+/* ---------- the toggle ---------- */
+
+.gw-reqhead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin: 4px 0 12px; }
+.gw-reqhead .gw-h2 { margin: 0; }
+.density { display: inline-flex; flex: none; border: 1px solid var(--border-strong); border-radius: 999px; overflow: hidden; background: var(--surface); }
+.density-btn { border: 0; border-radius: 0; height: 30px; padding: 0 12px; background: transparent; }
+.density-btn:hover { background: var(--surface-2); }
+.density-btn[aria-pressed="true"] { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+.density-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.density-btn + .density-btn { border-left: 1px solid var(--border-strong); }
+@media (max-width: 720px) { .density { display: none; } }
+
+@media (min-width: 721px) {
+
+  /* ---------- Gateway log: the request table ---------- */
+
+  html[data-density="compact"] .gw-table { table-layout: fixed; }
+  html[data-density="compact"] .gw-table th[data-col="decision"] { width: 156px; }
+  html[data-density="compact"] .gw-table th[data-col="time"] { width: 96px; }
+  html[data-density="compact"] .gw-table th[data-col="verdict"] { width: 184px; }
+  html[data-density="compact"] .gw-table th[data-col="agent"] { width: 112px; }
+  html[data-density="compact"] .gw-table th[data-col="size"] { width: 128px; }
+  html[data-density="compact"] .gw-table th[data-col="more"] { width: 40px; }
+  html[data-density="compact"] .gw-table .gw-http, html[data-density="compact"] .gw-table .gw-owner { display: none; }
+  html[data-density="compact"] .gw-table thead th { padding: 6px 8px; }
+  html[data-density="compact"] .gw-table tbody tr:not(.detail) > td { padding: 3px 8px; vertical-align: middle; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  html[data-density="compact"] .gw-table tbody tr:not(.detail) .cv { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  html[data-density="compact"] .gw-table .cell-sub, html[data-density="compact"] .gw-table .cell-reason { margin: 0; white-space: nowrap; }
+  /* the second line of a cell goes: the time's "ago", the tag id, the upstream, the duration. They are in the hover text and the detail. */
+  html[data-density="compact"] .gw-table td:nth-child(2) .cell-sub,
+  html[data-density="compact"] .gw-table .gw-c-agent .cell-sub,
+  html[data-density="compact"] .gw-table .gw-c-request .cell-sub,
+  html[data-density="compact"] .gw-table .gw-dur { display: none; }
+  html[data-density="compact"] .gw-table .cell-reason { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  html[data-density="compact"] .gw-table .gw-c-agent .cell-main,
+  html[data-density="compact"] .gw-table .gw-path { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
+  html[data-density="compact"] .gw-table .gw-path { font-size: var(--fs-sm); }
+  html[data-density="compact"] .gw-table .gw-status { font-size: var(--fs-note); }
+  html[data-density="compact"] .gw-table .badge { flex: none; }
+  html[data-density="compact"] .gw-table .expand { width: 24px; height: 24px; }
+  html[data-density="compact"] .gw-reqhead { margin-bottom: 8px; }
+  html[data-density="compact"] .gw-toolbar { margin-bottom: 6px; }
+
+  /* ---------- Launch log: the rows of a day ---------- */
+
+  html[data-density="compact"] .l-rowbtn { grid-template-columns: 6.4em 7.4em minmax(0, 1fr) auto 1.4em; gap: 0 12px; padding: 4px 14px; align-items: center; }
+  html[data-density="compact"] .l-when { display: block; }
+  html[data-density="compact"] .l-ago, html[data-density="compact"] .l-newtag { display: none; }
+  html[data-density="compact"] .l-main { display: flex; align-items: baseline; gap: 10px; min-width: 0; overflow: hidden; white-space: nowrap; }
+  html[data-density="compact"] .l-who { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+  html[data-density="compact"] .l-who .tagid { display: none; }
+  html[data-density="compact"] .l-line2 { flex: 1 1 0; }
+  html[data-density="compact"] .l-line2.is-refused { white-space: nowrap; overflow-wrap: normal; }
+  html[data-density="compact"] .l-outcol { flex-direction: row; align-items: center; gap: 8px; }
+  html[data-density="compact"] .l-day-head { padding-bottom: 4px; }
+  html[data-density="compact"] .l-day { margin-top: 12px; }
+
+  /* ---------- Hosts ---------- */
+
+  html[data-density="compact"] .fl-hosts { table-layout: fixed; }
+  html[data-density="compact"] .fl-hosts th:nth-child(2) { width: 122px; }
+  html[data-density="compact"] .fl-hosts th:nth-child(3) { width: 108px; }
+  html[data-density="compact"] .fl-hosts th:nth-child(4) { width: 236px; }
+  html[data-density="compact"] .fl-hosts th:nth-child(5) { width: 100px; }
+  html[data-density="compact"] .fl-hosts th:nth-child(6) { width: 152px; }
+  html[data-density="compact"] .fl-page thead th { height: 36px; }
+  html[data-density="compact"] .fl-hosts td:nth-child(2) .cell-sub { display: none; }
+  html[data-density="compact"] .fl-hosts tbody td { padding: 3px 10px; vertical-align: middle; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  html[data-density="compact"] .fl-hosts tbody .cv { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  html[data-density="compact"] .fl-host { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+  html[data-density="compact"] .fl-host a { flex: none; }
+  html[data-density="compact"] .fl-host .cell-sub { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  html[data-density="compact"] .fl-hosts .cell-sub { margin: 0; white-space: nowrap; }
+  html[data-density="compact"] .fl-verdicts { flex-direction: row; align-items: center; gap: 10px; min-width: 0; }
+  html[data-density="compact"] .fl-verdicts > :last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+
+/* ---------- sticky headers ---------- */
+
+/* A table header stays under the top of the window while a long table scrolls (app.css, thead th). The day
+   of the launch log does the same: the day you are reading is always named. */
+.l-day-head { position: sticky; top: var(--top-h); z-index: 3; background: var(--bg); padding-top: 4px; }
+
+/* ---------- empty columns ---------- */
+
+/* A column with nothing in any row is left out (the page says which): the Gateway column of the hosts when no host
+   sent gateway traffic. The Gateway log page does the same in script, because its columns are drawn from the data. */
+.fl-hosts.no-gw th:nth-child(6), .fl-hosts.no-gw td:nth-child(6) { display: none; }
+.fl-hiddencols { margin: 0; padding: 8px 16px; border-top: 1px solid var(--border); }
+.fl-hiddencols[hidden] { display: none; }

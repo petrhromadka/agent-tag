@@ -543,5 +543,5 @@
     };
   }
 
-  AT.routes.tags = { title: 'Tags and revocations', load: loadTags, mount: mountTags };
+  AT.routes.tags = { title: 'Tags and revocations', load: loadTags, refreshMs: 15000, mount: mountTags };
 })();

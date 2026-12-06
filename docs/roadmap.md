@@ -89,6 +89,7 @@ Linux, macOS and Windows.
 | v76 | Dashboard layout containment: no page wider than its window at 1280, 390 and 320 pixels, one command block that wraps, heading badges that wrap, a timeline list that shows its last row or says there is more, and a Chrome check of every page (done) | A first-run Overview 1,682 pixels wide in a 1,280 window, approval commands that stretched a phone to 534 pixels, a Changes heading that did the same, a Hosts table that stuck out of its card, long paths that widened every page that showed one, and no test that would have noticed |
 | v50 | Agent activity timeline: `#/agent/<launch id>` in the dashboard joins the launch, `watch` verdicts, tool calls, configuration and drift, gateway minutes, processes and enforcement, with filters, an activity chart and the command for every source that is not recorded; the report draws its top agents' timelines as static SVG (done) | A tag that says whose agent it is, a log that says what it did, and no view that joined them: the launch, the tool calls and the gateway requests of one session were three files, and a source that was not recorded looked like nothing happened |
 | v77 | Honest data states: no zero time (an empty fleet has no newest report), restarted untagged agents counted as "restarted" and not as new plus resolved, "clock ahead (7 h)" for gateway times in the future, "as of HH:MM:SS" and dimmed data when the dashboard stops answering, "Nothing to look at yet" on an account with no agents, and the count and reason of the gateway lines `top` skipped (done) | A dashboard that showed Go's zero time as "739955d ago", the same restarted agents as new and resolved at once, requests "in 7h" with no warning, "scanned just now" after the server was gone, a green check for an account that had checked nothing, and an empty gateway view for a log whose 1,000 lines were skipped |
+| v81 | Dense logs and a timeline that starts high: a Comfortable and Compact switch for the Gateway log, the Launch log and Hosts (a row of about 30 pixels, so 25 gateway requests fit a 1,280x900 window instead of 6), the day of the Launch log and the header of each table staying while the rows scroll, columns with nothing in them left out (and said so), `/api/gateway?summary=1` (about 500 bytes) for the Overview and the count in the navigation instead of the newest thousand requests, a page that polls for its own data at the pace its data changes, the sources of the timeline that are not recorded folded into the strip (one press shows how to record each), and the time zone on hover of every absolute time (done) | A Gateway page of 7,673 pixels with 64-pixel rows and a header that left the window, an Overview that downloaded 180 KB of requests it never showed every five seconds, three teaching cards that pushed the first event of a timeline below the fold, and times with no zone next to pages that count days in UTC |
 | v39 | MCP, skill, hook and rules-file inventory with artifact hashes, a signed allow-list published through the registry, and drift: `agent-tag inventory`, `allow`, `scan --inventory` (done) | Agent inventory that stopped at the process: no view of the MCP servers, skills, hooks and rules files an agent loads, no hash of the artifact itself, no way to say which are approved, and no finding for a hook a repository plants |
 | v42 | Tamper-evident logs and an evidence bundle: `seq` and `prev` on the launch, action and gateway logs, signed checkpoints, `agent-tag audit verify`, `evidence export` and `evidence verify` (done) | Logs that anyone with the account could edit, delete, reorder or cut off without a trace; no way to hand an auditor the logs, the reconcile output and the tags as one file that checks offline |
 | v69 | Flaky Windows tests fixed at the cause: an approval lasts at least its `--ttl` (its end was truncated to the second), the attach test tells a reused process id's records apart by session, a CLI clock for tests, and a weekly and on-demand `-count` flake hunt on Windows that keeps failures (done) | Three tests that failed `main` on the Windows runner: `TestApprovalHook/after_its_time`, `TestApprovalEndsAfterItsTime`, `TestAttachContract/amp`; a shipped rounding bug (`--ttl 1s` could end in milliseconds); no job that looked for the next flake before CI did |
@@ -2039,6 +2040,50 @@ owner-binding vocabulary.
 - Not done: see [Tool scope in limits](limits.md#tool-scope). No script-file or shell glob reading, `apply_patch` paths unread,
   the hook is fail-open without a verifiable tag, a call to a tool that opens files by itself is judged by its text only, no
   Cedar, CEL or AuthZEN, and nothing here has run against a live agent.
+
+### v81: Dense logs and timeline first
+
+The UI review of 2026-12-06 (findings 14, 20 and 29 and the time rules of its section 8) found that the pages
+meant for reading many rows showed few of them, that the Overview paid for data it did not show, and that a time
+said nothing about its zone.
+
+- **Compact density.** `AT.densityToggle` (`core.js`, styles in `density.css`) puts a Comfortable | Compact switch in the
+  toolbar of the Gateway log, the Launch log and Hosts; `data-density` on the root element is the one setting, kept in
+  local storage under one key. Compact is one line per row (fixed column widths, an ellipsis, the second line of a
+  cell in its hover text), about 30 pixels: 25 requests fit 1,280x900 where comfortable rows of 118 pixels showed 6.
+  Not on a phone, where rows are cards. A test (`TestScriptsBuildPagesOnlyFromText`) used to forbid all web storage;
+  it now allows this one use (`DENSITY_KEY`, the string "comfortable" or "compact") and nothing else.
+- **Sticky headers.** The table header already stuck from 1,100 pixels (v76 noted it); it is kept and checked
+  (`TestDashboardDenseLogs` scrolls 1,500 pixels and looks for it). The day of the Launch log sticks as well.
+- **Empty columns.** The Gateway request table is drawn from a list of columns and leaves out a column no loaded request
+  has anything in (Verdict, Agent, Request, Size), and Hosts leaves out Gateway; each says so in a line above the table.
+- **Lighter polling.** `GET /api/gateway?summary=1` answers `GatewayTotals` (about 500 bytes for 1,500 requests, 530 KB
+  for the full payload; each answer has its own cache entry and ETag). The Overview uses it, the navigation count is
+  fed from it, and the Gateway page is no longer prefetched (a route can say it is `heavy`). A route can say how
+  often its data changes (`refreshMs`): Fleet, Hosts and Changes 30 seconds, Tags and the report 15, the rest 5. The live
+  pill waits three of that page's refreshes before it says the data is stale.
+- **Timeline.** A source that is not recorded is a chip with an arrow in the strip; a press shows why and the command
+  under the strip (the commands are the same text, in `AT.cmdBlock`). With three or more sources missing the first event
+  starts at 745 pixels of a 900-pixel window (it started below it). "Since the start -0:22" reads "22s before the start".
+  The strip says "Times in CET".
+- **Time zones.** `ATTime.full` (`timefmt.js`) is the hover text of every `<time>` and of the labels of the charts: the
+  local time with the zone's name, the zone and the UTC time. A line with a clock in it has `ATTime.note` ("Times are in
+  Europe/Prague (CET)") on hover. `TestTimeHelpersRunUnderNode` runs the helpers under `TZ=Europe/Prague`; the browser
+  test visits eleven pages and fails for a `<time>` without a zone.
+- **Go to the requests.** A button in the head of the Gateway page scrolls to the table, with its header at the top.
+- **Tests:** `TestGatewaySummaryHasTheTotalsAndNoRequests`, the time-zone cases of `TestTimeHelpersRunUnderNode` and
+  `TestDashboardDenseLogs` (a Chrome run at 1,280x900 over a log of 1,200 requests: 25 rows, the header, the Overview's
+  requests, a missing column, the timeline's first event, a zone on every time), asked for by the brief's acceptance.
+- Screenshots (from the demo, after the change): [Gateway, compact](img/dashboard/v81/gateway-compact-1280-light.png),
+  [Gateway, comfortable](img/dashboard/v81/gateway-comfortable-1280-light.png),
+  [timeline with sources folded](img/dashboard/v81/timeline-1280-light.png),
+  [Hosts, compact, dark](img/dashboard/v81/hosts-compact-1280-dark.png),
+  [Gateway requests, phone, dark](img/dashboard/v81/gateway-requests-390-dark.png),
+  [timeline, phone](img/dashboard/v81/timeline-390-light.png).
+- Not done: see [limits](limits.md#dense-logs-and-time-zones). The hover text is for a pointer, the zone is the browser's and
+  not on a touch screen, the empty-column rule looks at the loaded rows only, the Overview still asks for seven endpoints
+  every five seconds, compact has no phone form, other browsers and Windows were not run, and the review's other findings
+  (one verdict language v78, vocabulary v79, approvals joined v80, `top` v82, report v83) are not part of this version.
 
 ### v77: Honest data states
 

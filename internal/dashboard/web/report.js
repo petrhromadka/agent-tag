@@ -358,6 +358,7 @@
       const egressFinds = data.egress ? (data.egress.findings || []).filter((f) => !view.device || !f.device || f.device === view.device) : [];
 
       const t = new Date(data.modified);
+      head.sub.title = window.ATTime.note();
       head.sub.textContent = data.file + ' · written ' + (isNaN(t) ? 'at an unknown time' : clock(data.modified) + ' (' + ago(data.modified) + ')') + ' · '
         + plural(data.counts.events, 'event') + ' on ' + plural(data.counts.devices, 'device');
 
@@ -405,5 +406,5 @@
     };
   }
 
-  AT.routes.report = { title: 'Reconcile report', load: () => api('/api/report'), mount: mountReport };
+  AT.routes.report = { title: 'Reconcile report', load: () => api('/api/report'), refreshMs: 15000, mount: mountReport };
 })();

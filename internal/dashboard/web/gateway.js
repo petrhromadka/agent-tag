@@ -124,7 +124,15 @@
     const st = app.filters.gateway;
     if (!GROUPS.some((g) => g.key === st.decision)) st.decision = '';
     for (const k of ['verdict', 'reason', 'agent', 'launch', 'deny']) if (typeof st[k] !== 'string') st[k] = '';
-    const head = pageHead('Gateway log', '');
+    // The requests are the last block of the page: one button goes to them, with the table's header at the top of the window.
+    const goRequests = AT.button('Go to the requests', () => {
+      if (!shell) return;
+      (shell.requests.querySelector('table') || shell.requests).scrollIntoView({ block: 'start' });
+      shell.requests.querySelector('#gw-h-req').focus({ preventScroll: true });
+    }, { icon: 'chevron', title: 'Scroll to the table of requests' });
+    goRequests.hidden = true;
+    goRequests.classList.add('gw-go');
+    const head = pageHead('Gateway log', '', goRequests);
     const slot = h('div', { class: 'gw' });
     root.append(head.el, slot);
 
@@ -170,9 +178,9 @@
 
     // ---------- summary ----------
 
-    function tile(cat, ic, n, label, sub) {
+    function tile(cat, ic, n, label, sub, title) {
       return h('div', { class: 'tile gw-tile', 'data-cat': cat }, h('div', { class: 'tile-n', text: n }),
-        h('div', { class: 'tile-l' }, ic ? icon(ic, 14) : null, label), h('div', { class: 'cell-sub', text: sub || ' ' }));
+        h('div', { class: 'tile-l' }, ic ? icon(ic, 14) : null, label), h('div', { class: 'cell-sub', title: title || null, text: sub || ' ' }));
     }
 
     function renderSummary() {
@@ -185,7 +193,7 @@
       }
       const span = g.first ? dt(Date.parse(g.first)) + ' to ' + dt(Date.parse(g.last)) : '';
       shell.tiles.replaceChildren(
-        tile('', null, g.requests, 'Requests', span),
+        tile('', null, g.requests, 'Requests', span, span ? window.ATTime.note() : ''),
         tile('through', 'check', ok, 'Let through', pct(ok, g.requests) + ' of requests'),
         tile('refused', 'x', no, 'Refused', pct(no, g.requests) + ' of requests'),
         tile('error', 'bang', err, 'Errors', 'no route, too large, upstream'),
@@ -330,7 +338,7 @@
         'aria-label': 'Requests over time, ' + plural(rows.length, 'request') + ' from ' + dt(min) + ' to ' + dt(max)
           + ', in bars of ' + sizeLabel(size) + '. Busiest bar: ' + plural(peak, 'request') + '. ' + refused + ' refused.' });
       buckets.forEach((b, i) => {
-        const col = h('div', { class: 'gw-b', title: dt(start + i * size) + ' for ' + sizeLabel(size) + ': ' + plural(b.total, 'request')
+        const col = h('div', { class: 'gw-b', title: dt(start + i * size) + ' ' + window.ATTime.zoneShort(new Date(start + i * size)) + ' for ' + sizeLabel(size) + ': ' + plural(b.total, 'request')
           + (b.total ? ' (' + b.ok + ' let through, ' + b.refused + ' refused, ' + b.error + ' errors)' : '') });
         for (const g of ['ok', 'error', 'refused']) {
           if (!b[g]) continue;
@@ -340,8 +348,8 @@
         }
         bars.append(col);
       });
-      const scale = h('div', { class: 'gw-scale' }, h('span', { text: dt(start) }), h('span', { class: 'gw-peak', text: 'busiest bar: ' + plural(peak, 'request') + ' per ' + sizeLabel(size) }),
-        h('span', { text: dt(Math.min(start + n * size, max + 1000)) }));
+      const scale = h('div', { class: 'gw-scale' }, AT.zoned(h('span', { text: dt(start) }), start), h('span', { class: 'gw-peak', text: 'busiest bar: ' + plural(peak, 'request') + ' per ' + sizeLabel(size) }),
+        AT.zoned(h('span', { text: dt(Math.min(start + n * size, max + 1000)) }), Math.min(start + n * size, max + 1000)));
       const legend = h('ul', { class: 'gw-legend' }, [['ok', 'Let through'], ['refused', 'Refused'], ['error', 'Error']].map(([g, l]) => h('li', {}, h('span', { class: 'gw-sw gw-seg', 'data-g': g }), l)));
       box.replaceChildren(bars, scale, legend);
     }
@@ -465,6 +473,46 @@
       return h('tr', { class: 'detail', id: detailId(cols, r) }, h('td', { colspan: cols }, h('div', { class: 'gw-detail' }, cells)));
     }
 
+    // ---------- columns ----------
+
+    // The columns of the request table. A column that no loaded request has anything in (a log without paths, or
+    // without tags) is left out instead of reserving its width for a row of dashes; the note above the table says
+    // which. The test is on every loaded request, not on the filtered rows, so the columns do not jump about while
+    // the person filters. In compact mode the second line of a cell is a hover text (title), so a row is one line.
+    const COLS = [
+      { key: 'decision', label: 'Decision', always: true,
+        cell: (r) => td('Decision', [decBadge(r), r.status ? h('div', { class: 'cell-sub gw-status' }, h('span', { class: 'gw-http', text: 'HTTP ' }), String(r.status)) : null], 'cell-first') },
+      { key: 'time', label: 'Time', always: true,
+        cell: (r) => td('Time', [timeEl(r.time), AT.subAgo(r.time)], 'nowrap') },
+      { key: 'verdict', label: 'Verdict', has: (r) => !!(r.verdict || r.reason),
+        cell: (r) => { const c = td('Verdict', [verdictBadge(r.verdict), r.reason ? h('div', { class: 'cell-reason', text: r.reason }) : null]); if (r.reason) c.title = r.reason; return c; } },
+      { key: 'agent', label: 'Agent', has: (r) => !!(r.tag_id || r.agent),
+        cell: (r) => (r.tag_id || r.agent
+          ? td('Agent', [h('div', { class: 'cell-main' }, r.agent || r.owner || shortId(r.tag_id), r.agent && r.owner ? h('span', { class: 'gw-owner', text: ' · ' + r.owner }) : null),
+            h('div', { class: 'cell-sub mono', title: r.tag_id, text: shortId(r.tag_id) })], 'gw-c-agent')
+          : td('Agent', h('span', { class: 'muted', text: 'no tag' }))) },
+      { key: 'request', label: 'Request', has: (r) => !!(r.method || r.path || r.upstream),
+        cell: (r) => {
+          const line = ((r.method || '') + ' ' + (r.path || '')).trim();
+          const c = td('Request', [h('div', { class: 'mono gw-path', text: line }), r.upstream ? h('div', { class: 'cell-sub gw-path', text: 'to ' + r.upstream }) : null], 'gw-c-request');
+          c.title = line + (r.upstream ? ' to ' + r.upstream : '');
+          return c;
+        } },
+      { key: 'size', label: 'Size', has: (r) => !!(r.request_bytes || r.response_bytes || r.duration_ms),
+        cell: (r) => td('Size', [h('span', { class: 'num nowrap', text: bytes(r.request_bytes) + ' / ' + bytes(r.response_bytes) }), r.duration_ms ? h('div', { class: 'cell-sub gw-dur', text: r.duration_ms + ' ms' }) : null], 'gw-c-size') },
+    ];
+
+    let colsOf = null; // the payload the memo below is for
+    let colsMemo = null;
+    function visibleColumns() {
+      if (colsOf !== data) { colsOf = data; colsMemo = COLS.filter((c) => c.always || data.records.some(c.has)); }
+      const cols = colsMemo;
+      const hidden = COLS.filter((c) => !cols.includes(c)).map((c) => c.label);
+      shell.hiddenCols.textContent = hidden.length ? 'Not shown, because no loaded request has anything in it: ' + hidden.join(', ') + '.' : '';
+      shell.hiddenCols.hidden = !hidden.length;
+      return cols;
+    }
+
     function draw() {
       const prev = document.activeElement;
       const fk = prev && prev.dataset ? prev.dataset.fk : null;
@@ -489,7 +537,7 @@
           h('p', { text: total ? 'Change the search or the filters.' : 'Lines that are not gateway log records are skipped. The gateway writes one line per request.' })));
         return;
       }
-      const cols = ['Decision', 'Time', 'Verdict', 'Agent', 'Request', 'Size'];
+      const cols = visibleColumns();
       const body = h('tbody');
       for (const r of rows.slice(0, limit)) {
         const k = recKey(r);
@@ -499,17 +547,11 @@
         if (isOpen) btn.setAttribute('aria-controls', detailId(cols.length + 1, r));
         btn.addEventListener('click', () => { if (open.has(k)) open.delete(k); else open.add(k); draw(); refocus('row-' + k); });
         body.append(h('tr', { class: [d.group === 'refused' ? 'gw-refused' : '', isOpen ? 'has-detail' : ''].join(' ').trim() || null },
-          td('Decision', [decBadge(r), r.status ? h('div', { class: 'cell-sub gw-status', text: 'HTTP ' + r.status }) : null], 'cell-first'),
-          td('Time', [timeEl(r.time), AT.subAgo(r.time)], 'nowrap'),
-          td('Verdict', [verdictBadge(r.verdict), r.reason ? h('div', { class: 'cell-reason', text: r.reason }) : null]),
-          td('Agent', r.tag_id || r.agent ? [h('div', { class: 'cell-main', text: [r.agent, r.owner].filter(Boolean).join(' · ') || shortId(r.tag_id) }), h('div', { class: 'cell-sub mono', title: r.tag_id, text: shortId(r.tag_id) })] : h('span', { class: 'muted', text: 'no tag' })),
-          td('Request', [h('div', { class: 'mono gw-path', text: (r.method || '') + ' ' + (r.path || '') }), r.upstream ? h('div', { class: 'cell-sub gw-path', text: 'to ' + r.upstream }) : null]),
-          td('Size', [h('span', { class: 'num nowrap', text: bytes(r.request_bytes) + ' / ' + bytes(r.response_bytes) }), r.duration_ms ? h('div', { class: 'cell-sub', text: r.duration_ms + ' ms' }) : null]),
-          td('', btn, 'cell-act ta-r')));
+          ...cols.map((c) => c.cell(r)), td('', btn, 'cell-act ta-r')));
         if (isOpen) body.append(detail(r, cols.length + 1));
       }
-      shell.table.append(h('div', { class: 'table-wrap' }, h('table', {}, h('caption', { class: 'sr-only', text: 'Gateway requests, newest first' }),
-        h('thead', {}, h('tr', {}, cols.map((c) => h('th', { scope: 'col', text: c })), h('th', { scope: 'col' }, h('span', { class: 'sr-only', text: 'All fields' })))), body)));
+      shell.table.append(h('div', { class: 'table-wrap' }, h('table', { class: 'gw-table' }, h('caption', { class: 'sr-only', text: 'Gateway requests, newest first' }),
+        h('thead', {}, h('tr', {}, cols.map((c) => h('th', { scope: 'col', 'data-col': c.key, text: c.label })), h('th', { scope: 'col', 'data-col': 'more' }, h('span', { class: 'sr-only', text: 'All fields' })))), body)));
       if (rows.length > limit) {
         const more = Math.min(PAGE, rows.length - limit);
         shell.table.append(h('div', { class: 'card-body gw-more' }, h('span', { class: 'small muted', text: 'Showing ' + limit + ' of ' + rows.length + '. ' }),
@@ -554,9 +596,11 @@
         launches: h('div', {}),
         pills: h('div', { class: 'gw-pills', hidden: true }),
         note: h('p', { class: 'small muted gw-note', hidden: true }),
+        hiddenCols: h('p', { class: 'small muted gw-note', hidden: true }),
         table: h('div', {}),
       };
-      shell.requests = h('section', { class: 'gw-requests', 'aria-labelledby': 'gw-h-req' }, h('h2', { class: 'gw-h2', id: 'gw-h-req', tabindex: '-1', text: 'Requests' }), bar, shell.pills, shell.note, h('div', { class: 'card' }, shell.table));
+      shell.requests = h('section', { class: 'gw-requests', 'aria-labelledby': 'gw-h-req' },
+        h('div', { class: 'gw-reqhead' }, h('h2', { class: 'gw-h2', id: 'gw-h-req', tabindex: '-1', text: 'Requests' }), AT.densityToggle()), bar, shell.pills, shell.note, shell.hiddenCols, h('div', { class: 'card' }, shell.table));
       slot.replaceChildren(shell.clock, shell.tiles, h('section', { class: 'card', 'aria-labelledby': 'gw-ht' },
         h('div', { class: 'card-head' }, h('h2', { id: 'gw-ht', text: 'Requests over time' })), shell.strip), shell.breakdown, shell.denials, shell.quotas, shell.launches, shell.requests);
     }
@@ -569,15 +613,18 @@
           h('p', { text: 'The dashboard shows a gateway log file you name when you start it. The gateway writes one as it runs; then start the dashboard with it:' }),
           h('pre', { class: 'gw-cmd', text: MAKE_LOG }), h('p', { class: 'small', text: 'The dashboard reads the file again whenever it changes. Restart it with --gateway-log and reload this page.' })));
         shell = null; data = null;
+        goRequests.hidden = true;
         return;
       }
       data = g;
       for (const r of data.records) r._text = [r.decision, r.status, r.verdict, r.reason, r.detail, r.tag_id, r.kid, r.owner, r.agent, r.kind, r.purpose, r.launch_id, r.launch, r.host, r.device, r.session_id, r.path, r.route, r.upstream, r.method, r.remote, r.gateway,
         r.deny_reason, r.deny_rule, r.quota, r.quota_rule, r.policy_rule, r.policy_reason].join(' ').toLowerCase();
       const t = new Date(g.modified);
+      head.sub.title = window.ATTime.note();
       head.sub.textContent = g.file + ' · written ' + (isNaN(t) ? 'at an unknown time' : clock(g.modified) + ' (' + ago(g.modified) + ')') + ' · ' + plural(g.requests, 'request')
         + (g.skipped ? ' · ' + plural(g.skipped, 'line') + ' skipped as not records' : '');
       if (!shell) build();
+      goRequests.hidden = false;
       renderClock();
       renderSummary();
       renderBreakdown();
@@ -589,5 +636,7 @@
     };
   }
 
-  AT.routes.gateway = { title: 'Gateway log', load: () => api('/api/gateway'), mount: mountGateway };
+  // heavy: the page holds the newest thousand requests, so main.js does not prefetch it; it asks for the totals
+  // alone (summary) to keep the count in the navigation.
+  AT.routes.gateway = { title: 'Gateway log', load: () => api('/api/gateway'), summary: () => api('/api/gateway?summary=1'), heavy: true, mount: mountGateway };
 })();

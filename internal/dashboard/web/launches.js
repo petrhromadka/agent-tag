@@ -35,7 +35,6 @@
 
   const dayLabelFmt = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
   const dayLongFmt = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
-  const fullFmt = new Intl.DateTimeFormat(undefined, { dateStyle: 'full', timeStyle: 'long' });
   const msFmt = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit', fractionalSecondDigits: 3 });
   const bucketFmt = new Intl.DateTimeFormat(undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit' });
   const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -48,7 +47,7 @@
   function clockEl(iso, fmt) {
     const t = parse(iso);
     if (!t) return h('span', { text: iso || '' });
-    return h('time', { datetime: iso, title: fullFmt.format(t) + ' - ' + utcText(iso), text: (fmt || clockFmt).format(t) });
+    return h('time', { datetime: iso, title: window.ATTime.full(t), text: (fmt || clockFmt).format(t) });
   }
 
   function dur(n) {
@@ -370,7 +369,7 @@
     const count = h('p', { class: 'count', role: 'status', 'aria-live': 'polite' });
     const folds = AT.filterToggle([sels.agent.el, sels.owner.el, sels.tag.el, chips.el, watchBtn]);
     const bar1 = h('div', { class: 'toolbar l-bar' }, search, folds.el, sels.agent.el, sels.owner.el, sels.tag.el);
-    const bar2 = h('div', { class: 'toolbar l-bar' }, chips.el, watchBtn, clearBtn, count);
+    const bar2 = h('div', { class: 'toolbar l-bar' }, chips.el, watchBtn, clearBtn, count, AT.densityToggle());
 
     // activity strip
     const stripSvg = h('div', { class: 'l-strip' });
@@ -542,6 +541,7 @@
       if (sig === stripSig) return;
       stripSig = sig;
       summary.textContent = text;
+      summary.title = window.ATTime.note();
       const max = Math.max(1, ...b.map((x) => x.run + x.ref + x.watch));
       const W = n * 10;
       const root2 = svg('svg', { viewBox: '0 0 ' + W + ' 100', preserveAspectRatio: 'none', 'aria-hidden': 'true', focusable: 'false' });
