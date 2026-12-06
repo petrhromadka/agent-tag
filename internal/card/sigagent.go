@@ -189,6 +189,11 @@ func (s SigAgent) Validate() error {
 	if t := s.WebBotAuth.Trigger; t != "" && t != "fetcher" && t != "crawler" {
 		p = append(p, fmt.Sprintf("web_bot_auth.trigger: %q is neither fetcher nor crawler", t))
 	}
+	if len(s.WebBotAuth.members()) == 0 {
+		// Without a member Build would leave web_bot_auth out, and a card without it is only an
+		// OAuth client document (registry draft, section 3.2): CheckSigAgent refuses it.
+		p = append(p, "web_bot_auth: at least one member is required, for example purpose")
+	}
 	if len(p) > 0 {
 		return errors.New(strings.Join(p, "; "))
 	}
