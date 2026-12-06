@@ -687,3 +687,26 @@ What the dashboard, `top` and the report say about missing, future, old and repe
 3. **"As of" means "the server stopped answering".** It is set when a request fails without an answer (the server is gone, the network is cut), to the time of the last answer the browser got, not to the time inside the data. A server that answers with an error, a file that cannot be read, or a rejected token show their own message, not "as of". The page is drawn again once when the state changes, so a filter that is not in the address (an open row, a scroll position inside a table) is lost. The data is dimmed with a CSS opacity (a printout is not dimmed).
 4. **Only the gateway log of `top` says how many lines were skipped.** The count is exact (the list of problems is capped at 1000), the reason is the commonest one with its value taken out (`unknown verdict`), and the message replaces the empty-log text only when no launch row could be built. A log with some valid lines and some skipped ones lists the skipped lines in the notes (`n`) and says nothing on the table itself. The same fields (`skipped`, `skipped_why` on the gateway input) are in the reconcile JSON, and are not shown by the report or the dashboard.
 5. **"Nothing to look at yet" covers the Overview and the Agents page.** An account with no tags, no agents and no logs shows it there. The other pages keep their own empty states, and `top`, the report and the Markdown summary were not changed.
+
+## Dashboard layout
+
+v76 keeps the dashboard inside its window ([Dashboard](dashboard.md#look-and-accessibility)). What that does and
+does not show:
+
+1. **Three widths, one browser.** `TestDashboardLayout` loads every route at 1280x900, 390x844 and 320x640 in
+   Chrome (headless, no touch, no browser zoom, the platform's default fonts). A width between them, a
+   larger text size, Firefox and Safari were not measured; a page can still be wider there. The test uses
+   the window's inner width, not a phone's layout viewport, so it cannot see a browser that zooms out.
+2. **The data is the test's.** The check runs on a demo account (agents under tags and without, a revoked tag,
+   a report, a gateway log, a fleet of 14 hosts, a launch with 43 tool calls and approvals waiting) and on an
+   empty one. A tag id, a path or a host name of another shape can still have no place to break; `body` cuts
+   it at the edge of its box, which keeps the page narrow and the text readable but not whole in a very
+   narrow card.
+3. **Windows is not covered.** Chrome's DevTools pipes are file descriptors 3 and 4 of the child, which
+   Windows does not hand over; the test skips there. CI sets `AGENT_TAG_REQUIRE_CHROME` on Linux and macOS, so
+   a runner image without Chrome fails the job instead of passing it silently.
+4. **Sticky table headers** work from 1,100 pixels (the header sticks under the app bar). Between 721 and
+   1,099 pixels a wide table scrolls inside its box and its header goes with the page.
+5. **The "more below" shadow** is a CSS technique (`background-attachment: local`); a browser without it
+   shows the list without the shadow, still as tall as its rows up to the limit and scrollable.
+

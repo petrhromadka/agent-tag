@@ -37,12 +37,9 @@ td.cell-act2 .gw-tl { min-height: 32px; }
 .tl-missing:empty { display: none; }
 .tl-miss { min-width: 0; padding: var(--sp-3); border: 1px dashed var(--border-strong); border-radius: var(--radius-sm); background: var(--surface-2); }
 .tl-miss p { margin: var(--sp-1) 0 0; color: var(--muted); }
-.tl-miss .cmd { display: flex; align-items: flex-start; gap: var(--sp-2); margin-top: var(--sp-2); }
-.tl-miss .cmd pre {
-  flex: 1; min-width: 0; margin: 0; padding: 6px 8px; font-size: var(--fs-sm); white-space: pre-wrap; overflow-wrap: anywhere;
-  background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
-}
-.tl-miss .cmd .copy { flex: none; margin: 0; }
+.tl-miss .cmd { margin-top: var(--sp-2); }
+.tl-miss .cmd > pre { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; }
+.tl-miss .cmd > .copy { margin: 0; }
 
 /* ---------- the chart ---------- */
 
@@ -81,8 +78,16 @@ td.cell-act2 .gw-tl { min-height: 32px; }
 
 .tl-scroll {
   --tl-row: 40px;
-  position: relative; height: clamp(380px, 64vh, 760px); overflow: auto; overscroll-behavior: contain;
-  border-top: 1px solid var(--border); background: var(--surface);
+  /* as tall as its rows (the inner box has the height of all of them), up to a limit: the last row is never cut off */
+  position: relative; max-height: clamp(380px, 64vh, 760px); overflow: auto; overscroll-behavior: contain;
+  border-top: 1px solid var(--border);
+  /* a shadow at the edge that has more behind it: it goes away when the scroller is at that end */
+  background:
+    linear-gradient(var(--surface) 30%, transparent) top / 100% 28px no-repeat local,
+    linear-gradient(transparent, var(--surface) 70%) bottom / 100% 28px no-repeat local,
+    radial-gradient(farthest-side at 50% 0, color-mix(in srgb, var(--text) 22%, transparent), transparent) top / 100% 10px no-repeat scroll,
+    radial-gradient(farthest-side at 50% 100%, color-mix(in srgb, var(--text) 22%, transparent), transparent) bottom / 100% 10px no-repeat scroll,
+    var(--surface);
 }
 .tl-scroll:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: 0; }
 .tl-inner { position: relative; width: 100%; }
@@ -157,7 +162,7 @@ td.cell-act2 .gw-tl { min-height: 32px; }
   .tl-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2) var(--sp-3); }
   .tl-fact[data-wide] { grid-column: 1 / -1; }
   .tl-missing { grid-template-columns: minmax(0, 1fr); }
-  .tl-scroll { --tl-row: 60px; height: clamp(360px, 62vh, 640px); }
+  .tl-scroll { --tl-row: 60px; max-height: clamp(360px, 62vh, 640px); }
   .tl-row { grid-template-columns: 60px 26px minmax(0, 1fr) auto; column-gap: var(--sp-1); padding: 0 var(--sp-2) 0 var(--sp-2); }
   .tl-dot { width: 20px; height: 20px; }
   .tl-row[data-tone="bad"] .tl-dot { width: 20px; height: 20px; border-width: 3px; }
@@ -188,7 +193,7 @@ td.cell-act2 .gw-tl { min-height: 32px; }
 }
 
 @media print {
-  .tl-scroll { height: auto; overflow: visible; }
+  .tl-scroll { max-height: none; overflow: visible; background: none; }
   .tl-win { position: static; transform: none !important; }
   .tl-detail { display: none; }
 }

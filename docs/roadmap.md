@@ -81,6 +81,7 @@ Linux, macOS and Windows.
 | v54 | SIEM event formats: `--format ocsf\|cef\|leef` on `reconcile`, `scan`, `audit export` (new), `report` and `evidence export`; OCSF 1.10 events checked against a vendored copy of the schema, CEF and LEEF 2.0 with the same fields and correct escaping (done) | Verdicts that left agent-tag only as lookup tables: nothing a SIEM could ingest as events, no ATLAS or OWASP ids on an event, no agent identity in the schema SIEMs are converging on |
 
 | v45 | Threat framework mapping on every verdict, finding, rule and report: `rules/frameworks.json`, MITRE ATLAS v2026.11 and OWASP Agentic, LLM and NHI ids in `reconcile`, `report`, the dashboard, `top` and the generated rules, a coverage table in [the threat model](threat-model.md) (done) | Verdicts, findings and rules that auditors and SOC tickets could not tie to a framework: no ATLAS technique, no OWASP risk on a revoked tag, a permission bypass or an untagged agent, rules with no tags a SIEM could group by, and no honest statement of what agent-tag does not cover |
+| v76 | Dashboard layout containment: no page wider than its window at 1280, 390 and 320 pixels, one command block that wraps, heading badges that wrap, a timeline list that shows its last row or says there is more, and a Chrome check of every page (done) | A first-run Overview 1,682 pixels wide in a 1,280 window, approval commands that stretched a phone to 534 pixels, a Changes heading that did the same, a Hosts table that stuck out of its card, long paths that widened every page that showed one, and no test that would have noticed |
 | v50 | Agent activity timeline: `#/agent/<launch id>` in the dashboard joins the launch, `watch` verdicts, tool calls, configuration and drift, gateway minutes, processes and enforcement, with filters, an activity chart and the command for every source that is not recorded; the report draws its top agents' timelines as static SVG (done) | A tag that says whose agent it is, a log that says what it did, and no view that joined them: the launch, the tool calls and the gateway requests of one session were three files, and a source that was not recorded looked like nothing happened |
 | v77 | Honest data states: no zero time (an empty fleet has no newest report), restarted untagged agents counted as "restarted" and not as new plus resolved, "clock ahead (7 h)" for gateway times in the future, "as of HH:MM:SS" and dimmed data when the dashboard stops answering, "Nothing to look at yet" on an account with no agents, and the count and reason of the gateway lines `top` skipped (done) | A dashboard that showed Go's zero time as "739955d ago", the same restarted agents as new and resolved at once, requests "in 7h" with no warning, "scanned just now" after the server was gone, a green check for an account that had checked nothing, and an empty gateway view for a log whose 1,000 lines were skipped |
 | v39 | MCP, skill, hook and rules-file inventory with artifact hashes, a signed allow-list published through the registry, and drift: `agent-tag inventory`, `allow`, `scan --inventory` (done) | Agent inventory that stopped at the process: no view of the MCP servers, skills, hooks and rules files an agent loads, no hash of the artifact itself, no way to say which are approved, and no finding for a hook a repository plants |
@@ -1963,3 +1964,48 @@ found places where the pages said something the data did not.
   of this version. The pages were checked in Chrome at 1280 and 390 pixels in light and dark; the
   Overview of an account with no tags and the Changes page still widen the page past their viewport
   (findings 1 and 11, v76).
+
+### v76: Layout containment and reflow
+
+The UI review of 2026-12-06 found four pages that were wider than their window (first-run Overview, the
+approval cards on a phone, a Changes heading, the Hosts table), all with one cause: text that cannot wrap
+inside a flex or grid item whose minimum width is its content. v76 fixes them at the cause and adds the
+test that finds the next one.
+
+- **One command block.** `AT.cmdBlock` and `.cmd` in `app.css` (a grid of `minmax(0, 1fr) auto`, `pre-wrap`,
+  `overflow-wrap: anywhere`, a 24 pixel Copy button) replace the four copies (`.ov-cmd`, `.ap-cmd`, the
+  empty state's and the timeline's). A command wraps; it never scrolls.
+- **Containment rules.** Grid and flex items that hold text may shrink (`min-width: 0` on card heads and
+  page heads, `minmax(0, 1fr)` on the setup steps and the approval how-to, `align-items: stretch` in the
+  phone layout of an approval); `body` has `overflow-wrap: break-word` and `.page-sub` `anywhere`, so a long
+  path (the state directory, a log file) is cut at the edge of its box. A heading badge may run to two lines
+  (`:is(h1, h2, h3) .badge`); a card heading may wrap under 720 pixels.
+- **Smaller fixes.** Hosts: the gateway cell breaks after the dot, not inside "139 req", so the table fits
+  its card at 1,280. Overview: the stat labels wrap instead of ending in "Let thr...". Agents: one cut of a
+  tag id (the script's middle cut), not a second one by CSS. Fleet and Changes: host names do not break at
+  their hyphen on a wide screen. Tags: the Owner column keeps "Platform team" on one line. The host history
+  and the gateway "By launch" verdict pairs fit a 320 pixel window.
+- **The timeline list** is as tall as its rows up to its limit, so the last row is never cut by a few pixels,
+  and a list that goes on shows a shadow at the edge that has more behind it (scroll shadows, pure CSS).
+- **The check.** `go test ./e2e -run TestDashboardLayout` starts headless Chrome (`--remote-debugging-pipe`,
+  a small DevTools client in `e2e/chrome_test.go`, no new module), loads every route of a dashboard with
+  data and of an account that never ran agent-tag at 1280x900, 390x844 and 320x640, and runs
+  `e2e/testdata/overflow.js` on each: the document may not be wider than the window, no element may end past
+  the window or past its card outside a box that scrolls or clips, no box may hold text wider than itself, no
+  command may scroll. It finds Chrome through `AGENT_TAG_CHROME` or the usual names, skips without one, and
+  fails instead when `AGENT_TAG_REQUIRE_CHROME` is set (CI sets it on Linux and macOS). `AGENT_TAG_E2E_SHOTS=<dir>`
+  keeps a screenshot of the timeline at each size. A test in `internal/dashboard` fails for a `white-space: pre`
+  rule without `overflow` and for a command box built outside `cmdBlock`.
+- Screenshots (from the demo, after the change):
+  [first-run Overview, 1280](img/dashboard/v76/overview-empty-1280-light.png),
+  [first-run Overview, phone, dark](img/dashboard/v76/overview-empty-390-dark.png),
+  [Approvals, phone](img/dashboard/v76/approvals-390-light.png),
+  [Changes, phone](img/dashboard/v76/changes-390-light.png),
+  [Hosts, dark](img/dashboard/v76/hosts-1280-dark.png),
+  [timeline with the shadow at its foot](img/dashboard/v76/timeline-1280-light.png).
+- Not done: the Windows run of the browser check (Chrome's pipes cannot be passed to a child there; CI skips
+  it), other browsers (Firefox, Safari), widths between the three checked ones, zoom and text-size changes,
+  and the `#/hosts` header that sticks under the app bar only from 1,100 pixels (below that the table sits in
+  its scroll box). The Gateway request table already keeps its header at 1,280. The Fleet "Let through"
+  colour, the vocabulary of reason codes and the density toggle are v78, v79 and v81. See
+  [Dashboard layout in limits](limits.md#dashboard-layout).

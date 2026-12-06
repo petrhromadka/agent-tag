@@ -335,7 +335,7 @@
     return h('li', { class: 'tl-miss' },
       h('strong', { text: s.label + ': not recorded' }),
       h('p', { class: 'small', text: s.why || '' }),
-      s.command ? h('div', { class: 'cmd' }, h('pre', { text: s.command }), copyButton(s.command, 'the command')) : null);
+      s.command ? AT.cmdBlock(s.command, 'the command') : null);
   }
 
   function mount() {
@@ -420,11 +420,12 @@
 
     function draw(force) {
       const total = st.rows.length;
+      // The box is as tall as its rows, up to a limit, so its height is read after the rows' height is set.
+      inner.style.height = total * st.rowH + 'px';
       const [a, b] = M.windowRange(scroller.scrollTop, scroller.clientHeight, st.rowH, total, 6);
       const sig = a + ':' + b + ':' + st.active + ':' + st.tick;
       if (!force && sig === st.drawn) return;
       st.drawn = sig;
-      inner.style.height = total * st.rowH + 'px';
       win.style.transform = 'translateY(' + a * st.rowH + 'px)';
       const kids = [];
       for (let i = a; i < b; i++) kids.push(rowEl(st.rows[i], i));

@@ -103,7 +103,8 @@ func TestDashboard(t *testing.T) {
 
 	var link string
 	waitFor(t, "the dashboard to print its URL", func() bool {
-		if m := regexp.MustCompile(`Open\s+(http://\S+)`).FindStringSubmatch(out.String()); m != nil {
+		// The banner is written line by line: it is whole when its last line, the read-only note, is in.
+		if m := regexp.MustCompile(`Open\s+(http://\S+)`).FindStringSubmatch(out.String()); m != nil && strings.Contains(out.String(), "Read-only") {
 			link = m[1]
 			return true
 		}

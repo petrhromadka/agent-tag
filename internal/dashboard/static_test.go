@@ -233,3 +233,29 @@ func TestSVGIconIsPassive(t *testing.T) {
 		}
 	}
 }
+
+// A box of preformatted text ("white-space: pre") does not wrap, so in a flex or grid item it makes the item
+// as wide as its longest line and widens the page: it must scroll or clip itself. A command is shown with
+// the one component made for it (cmdBlock, the .cmd box of app.css), which wraps.
+// The browser check of e2e/dashboard_layout_test.go loads every page in a real Chrome to see the rest.
+func TestPreformattedTextScrollsAndCommandsHaveOneComponent(t *testing.T) {
+	files := webFiles(t)
+	rule := regexp.MustCompile(`([^{}]+)\{([^{}]*)\}`)
+	comment := regexp.MustCompile(`(?s)/\*.*?\*/`)
+	pre := regexp.MustCompile(`white-space:\s*pre\s*(;|$)`)
+	for name, src := range files {
+		if strings.HasSuffix(name, ".css") {
+			for _, m := range rule.FindAllStringSubmatch(comment.ReplaceAllString(src, ""), -1) {
+				if pre.MatchString(m[2]) && !strings.Contains(m[2], "overflow") {
+					t.Errorf("%s: %q has white-space: pre and no overflow: it will widen a flex or grid parent (use pre-wrap, or overflow: auto)", name, strings.TrimSpace(m[1]))
+				}
+			}
+		}
+		if strings.HasSuffix(name, ".js") && name != "core.js" && regexp.MustCompile(`class:\s*'(ov-cmd|ap-cmd|cmd)'`).MatchString(src) {
+			t.Errorf("%s builds a command box of its own: use AT.cmdBlock", name)
+		}
+	}
+	if !strings.Contains(files["core.js"], "function cmdBlock(") || !strings.Contains(files["app.css"], ".cmd {") {
+		t.Error("the shared command block (cmdBlock in core.js, .cmd in app.css) is missing")
+	}
+}

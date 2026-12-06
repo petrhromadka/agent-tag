@@ -46,7 +46,7 @@
   }
 
   function hostHref(key) { return '#/hosts?host=' + encodeURIComponent(key); }
-  function hostLink(key, name) { return h('a', { href: hostHref(key), text: name }); }
+  function hostLink(key, name) { return h('a', { class: 'fl-hostlink', href: hostHref(key), text: name }); }
 
   function attention(t) { return (t.invalid || 0) + (t.untagged || 0) + (t.other || 0); }
 

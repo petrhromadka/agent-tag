@@ -189,7 +189,7 @@ a.ov-row:hover .ov-row-go { color: var(--text); }
 .ov-stat[data-tone="bad"] { --s: var(--invalid-ink); }
 .ov-stat-n { font-size: var(--fs-xl); font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; color: var(--s); }
 .ov-stat[data-zero="1"] .ov-stat-n { color: var(--muted); font-weight: 600; }
-.ov-stat-l { font-size: var(--fs-xs); color: var(--muted); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ov-stat-l { font-size: var(--fs-xs); color: var(--muted); font-weight: 500; overflow-wrap: anywhere; }
 @container (max-width: 380px) {
   .ov-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); border-bottom: 0; }
   .ov-stat { flex-direction: row-reverse; justify-content: space-between; align-items: baseline; gap: var(--sp-2); padding: 8px 10px 8px 0; border-bottom: 1px solid var(--border); }
@@ -204,16 +204,11 @@ a.ov-row:hover .ov-row-go { color: var(--text); }
 .ov-fail { display: flex; gap: var(--sp-2); align-items: flex-start; margin: 0; color: var(--invalid-ink); }
 .ov-fail svg { flex: none; margin-top: 3px; }
 .ov-teach > p { margin: 0 0 var(--sp-3); font-size: var(--fs-sm); }
-.ov-teach .ov-cmd { margin-top: 0; }
-.ov-cmd { display: flex; align-items: flex-start; gap: var(--sp-2); margin-top: auto; }
-.ov-cmd code {
-  flex: 1; min-width: 0; display: block; padding: 9px 11px; white-space: pre; overflow-x: auto;
-  font-size: var(--fs-xs); line-height: 1.6; background: var(--surface-2); border-radius: 8px;
-}
-.ov-cmd .copy { margin: 4px 0 0; flex: none; }
+.ov-card .cmd { margin-top: auto; }
+.ov-teach .cmd { margin-top: 0; }
 .ov-setup > p { margin: 0 0 var(--sp-3); font-size: var(--fs-sm); }
 .ov-steps { margin: 0; padding: 0; list-style: none; counter-reset: s; display: grid; gap: var(--sp-3); }
-.ov-steps li { counter-increment: s; display: grid; gap: 4px; }
+.ov-steps li { counter-increment: s; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
 .ov-step-t { font-weight: 600; font-size: var(--fs-sm); }
 .ov-step-t::before { content: counter(s) ". "; color: var(--muted); }
 .ov-skel { display: block; padding: var(--sp-1) 0; }
@@ -273,5 +268,5 @@ a.ov-row:hover .ov-row-go { color: var(--text); }
   .ov-posture, .ov-kpis, .ov-card { break-inside: avoid; }
   .ov-cell, .ov-sw, .ov-bar, .ov-bar-ref, .ov-p-icon { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .ov-band-main, .ov-band-src { grid-template-columns: minmax(0, 1fr); }
-  .ov-cmd .copy, .ov-card-link svg { display: none; }
+  .ov-card .cmd > .copy, .ov-card-link svg { display: none; }
 }

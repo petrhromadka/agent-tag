@@ -81,7 +81,9 @@ kbd {
 .with-device th[data-col="started"] { width: 11%; }
 .agent-card td { overflow-wrap: anywhere; }
 .agent-card th, .agent-card td { padding-left: 12px; padding-right: 12px; }
-.agent-card td .tagid { display: block; overflow: hidden; text-overflow: ellipsis; }
+/* The id is cut once, in the middle, by the script (its two ends tell tags of one owner apart): the column keeps room for it. */
+.agent-card td .tagid { display: block; }
+@media (min-width: 721px) { .agent-card td[data-label="Tag"] { min-width: 19ch; } }
 .agent-card .cell-first .cell-reason { font-family: var(--mono); font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .agent-card .cell-first .cell-reason.cell-prose { font-family: inherit; font-size: var(--fs-sm); white-space: normal; }
 .agent-card td[data-label="Account"] .cv > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
