@@ -233,7 +233,8 @@ func Generate(root string, write bool) ([]string, error) {
 	put := func(rel string, want []byte) error {
 		path := filepath.Join(root, filepath.FromSlash(rel))
 		have, err := os.ReadFile(path)
-		if err == nil && bytes.Equal(have, want) {
+		// A checkout on Windows may have CRLF line ends, which gofmt'd Go source does not: the same text is current.
+		if err == nil && (bytes.Equal(have, want) || bytes.Equal(bytes.ReplaceAll(have, []byte("\r\n"), []byte("\n")), want)) {
 			return nil
 		}
 		stale = append(stale, rel)
