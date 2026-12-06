@@ -1150,7 +1150,7 @@ What `agent-tag ssf`, and the events `revoke` and `watch --enforce` send (v59), 
 What the test of the quick start pages and of the CLI reference (v67, [Development](development.md#executable-docs)) does not do.
 
 1. **Four pages, and parts of one.** Only "Try it in 60 seconds" and "Quick start" of the README,
-   `getting-started.md` and `onboarding.md` are run (and `quickstart.md` once it exists). The other pages
+   `getting-started.md`, `onboarding.md` and `quickstart.md` are run. The other pages
    with commands (`install.md`, `doctor.md`, `scan.md`, `report.md`, the integration pages) are not, and
    a block there can drift unnoticed.
 2. **Skipped blocks are skipped.** `go install`, the `install.sh` download, `docker compose`, `agent-tag top`,
@@ -1252,3 +1252,24 @@ What the fuzz targets of v71 ([Code quality](quality.md#fuzzing)) do not do.
 7. **`approval.Lookup` with an empty token and a digest shorter than 16 characters panics** in `tag.RequestID`.
    Every caller passes a 64-character digest the program computed, so the target asks for no other; the function
    still trusts its caller.
+
+## Examples and the quickstart (v72)
+
+1. **Stand-ins, not the products.** The examples run a small program called `claude` or `codex` (`examples/sample-agent`) and call the
+   hooks of example 6 by hand with a tool call in the JSON shape the vendor documents. A real Claude Code was not driven through them: whether
+   it runs the hooks `integrate --audit` writes, passes the input as shown and honours exit status 2 is what [Attach](attach.md) and the
+   [limits above](#emergency-halt-and-approved-calls) say, and has not been tested live.
+2. **POSIX only.** The scripts need `sh`, `ps` and `kill`; on Windows use WSL. Example 5 reads the process table with `ps -o pid= -o ppid= -A`,
+   which Linux and macOS accept. `TestExamples` skips on Windows.
+3. **Time, not a measurement.** "Under 90 seconds" is a limit that the test enforces on a loaded CI runner; the scripts take five to ten
+   seconds on a laptop, most of it building the helpers. The enforcement examples wait for a one-second watch interval and a two-second
+   grace period.
+4. **Example 5 is the single-machine path.** The owner and the watcher share one store, so the revocation reaches the watcher at once. On
+   separate machines `publish` and `pull` carry it, and the watcher acts at its next scan after the pull ([Registry](registry.md)).
+5. **Example 6 keeps the approver key in the agent's reach.** One account holds the owner key, the approver key and the agent, so the example
+   shows the flow and not the separation that makes it a control: [Approvals](approvals.md#what-it-is-not) says where the key has to live.
+6. **Example 7's "attack" is files.** The planted hook and server are shell scripts that nothing runs. The inventory hashes what the files
+   say; it does not show what a program does, and a server that is only reachable by URL is not covered by a hash of its content.
+7. **The quickstart's output is matched, not byte-compared.** Ids, times, process ids and the host are placeholders and extra lines are
+   allowed ([Executable docs](development.md#executable-docs)); the page is as good as that comparison. It needs Go to install, or a release
+   installer, and neither is run by the test (the network).

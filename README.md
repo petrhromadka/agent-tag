@@ -54,9 +54,11 @@ until the next release; to try it, install `main` instead:
 go install github.com/petrhromadka/agent-tag/cmd/agent-tag@main
 ```
 
-Prefer to look first? From a checkout, [`examples/`](examples/README.md) has four scenarios that run
-in a minute each (tag a session, verify and scan, reconcile sample EDR telemetry, the gateway with a
-fake model API), and the [demo lab](docs/demo-lab.md) starts the gateway, a fake model endpoint and a
+Prefer to look first? The [five-minute quickstart](docs/quickstart.md) shows every command with its
+output. From a checkout, [`examples/`](examples/README.md) has seven scenarios that run in a minute
+each (tag a session, verify and scan, reconcile sample EDR telemetry, the gateway with a fake model
+API, a revocation that ends a running agent, a human approval of a held tool call, drift of an
+agent's configuration), and the [demo lab](docs/demo-lab.md) starts the gateway, a fake model endpoint and a
 sample agent in containers with one command:
 
 <!-- doctest: skip needs Docker; CI builds and runs the demo lab in its own job -->
@@ -268,7 +270,7 @@ numbers are steps of the [roadmap](docs/roadmap.md), not versions you can instal
 | Code quality (v34) | `v0.35.0` | golangci-lint, govulncheck, CodeQL, fuzzing of the tag and signature parsers, coverage in the job summary, pinned actions, Dependabot and the OpenSSF Scorecard, all in free CI. | [Code quality](docs/quality.md) |
 | Code scanning clean, Best Practices evidence (v70) | `main` | The CodeQL findings of the first scan are fixed in the code, the CodeQL job fails on an open high or critical alert, and [every criterion](docs/openssf-best-practices.md) of the OpenSSF Best Practices passing level has its evidence and a [Security Insights](SECURITY-INSIGHTS.yml) file; the project is not registered for the badge. | [Best Practices evidence](docs/openssf-best-practices.md) |
 | Fuzzed parsers (v71) | `main` | Native fuzz targets for the telemetry exports `reconcile` reads, the launch, action, gateway and chain logs, receipts, BOMs, status lists, approval records and agent configuration files: never a panic, never a write, never `verified` without a trusted signature; three defects found and fixed. | [Fuzzing](docs/quality.md#fuzzing) |
-| Examples and demo lab (v36) | `main` | Four runnable scenarios in [`examples/`](examples/README.md), a one-command Docker Compose lab (gateway, fake model API, sample agent) checked in CI, and the recordings and screenshots above. | [Demo lab](docs/demo-lab.md), [Recordings](docs/recordings.md) |
+| Examples and demo lab (v36) | `main` | Seven runnable scenarios in [`examples/`](examples/README.md) and a [five-minute quickstart](docs/quickstart.md), a one-command Docker Compose lab (gateway, fake model API, sample agent) checked in CI, and the recordings and screenshots above. | [Demo lab](docs/demo-lab.md), [Recordings](docs/recordings.md) |
 | Docs overhaul (v11, v12) | `v0.35.0` | This landing page, the docs index and reorganised pages, and a CI link check. | [Docs index](docs/README.md) |
 | Terminal UI (v15, v16) | `v0.35.0` | `agent-tag top`: a live full-screen view of the running agents and their verdicts, with the launch log and gateway on a second tab and `NO_COLOR`-aware themes. | [Top](docs/top.md) |
 | Web dashboard (v17, v18, v37) | `v0.35.0`; redesign on `main` | `agent-tag dashboard`: a read-only local web page on 127.0.0.1 with a token, in light and dark and on a phone: an overview with a map of every running agent, a page per agent, Ctrl+K search, tags, launch log, reconcile report, gateway log. | [Dashboard](docs/dashboard.md) |

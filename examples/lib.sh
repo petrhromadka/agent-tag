@@ -8,7 +8,9 @@
 #     when the script ends; set AGENT_TAG_EXAMPLE_KEEP=1 to keep the directory and read what the
 #     script wrote;
 #   - points AGENT_TAG_HOME, AGENT_TAG_MARKER_DIR and AGENT_TAG_LAUNCH_LOG into it, so no example
-#     touches your own keys, tags, markers or launch log;
+#     touches your own keys, tags, markers or launch log, and HOME and XDG_CONFIG_HOME too (after
+#     the builds), so that none reads or writes the configuration of your agents; the script runs in
+#     the scratch directory, where a project of its own can be made;
 #   - builds agent-tag and the two helpers (examples/fake-model-api and examples/sample-agent) into
 #     it with the Go toolchain and puts them first on PATH. Set AGENT_TAG_BIN to the path of a built
 #     agent-tag to use that one instead of building it.
@@ -68,6 +70,18 @@ else
 fi
 build sample-agent examples/sample-agent
 build fake-model-api examples/fake-model-api
+
+# From here on the agent's own configuration (~/.claude, ~/.codex, ~/.cursor, the user config
+# directory) is a scratch directory too: a command that reads it ('inventory', 'scan --inventory',
+# the config note of 'run') sees the same machine on every run and never reads yours, and one that
+# writes it ('integrate --write') cannot touch it. The builds above ran with the real HOME, which
+# the Go toolchain needs for its caches.
+export HOME="$WORK/user"
+export XDG_CONFIG_HOME="$HOME/.config"
+mkdir -p "$HOME"
+# The project of a session is the working directory, and the agent's project files (.claude/,
+# .mcp.json, AGENTS.md) are read from it: a scratch directory keeps a checkout's own out of it.
+cd "$WORK"
 
 # title <text>: a heading in the transcript.
 title() {
