@@ -60,6 +60,7 @@ Linux, macOS and Windows.
 | v33 | Community and project health files (done) | A public repository with no contribution guide, security policy, code of conduct, issue forms, pull request template, owners file or changelog |
 | v35 | Release automation: a tag-triggered workflow with reproducible builds, SBOM, Sigstore signatures, build provenance, the gateway image on ghcr.io, release notes from the changelog, a dry run, and the version scheme (done) | Releases made by hand with nothing to check them against; roadmap steps that map to no version; `agent-tag version` that cannot say which step a binary is |
 | v34 | Code quality and supply-chain CI: golangci-lint, govulncheck, CodeQL, fuzzing, coverage, pinned actions, Dependabot, Scorecard (done) | 520 lint findings nobody had looked at; a standard-library vulnerability in the pinned compiler; parsers never fed hostile input; workflow actions that tags could change; no coverage figure |
+| v36 | Examples, demo lab and README visuals (done) | A README that told and never showed; no scenario a reader could run in a minute; no way to see the gateway work without a deployment; recordings and screenshots that would drift from the program |
 
 ### v2: Honest baseline
 
@@ -1015,6 +1016,33 @@ Details and how to run each check: [Code quality and supply-chain checks](qualit
   prints a table per package into its summary and attaches the profile and an HTML report. The
   whole suite reads 79 percent.
 - README badges: CI, Go reference, Go Report Card, OpenSSF Scorecard, license.
+
+### v36: Examples, demo lab and README visuals
+
+- [`examples/`](../examples/README.md) has four scenarios in POSIX shell that run from a checkout with
+  Go and nothing else, in a scratch directory that is removed afterwards and with the state of
+  `agent-tag` (home, markers, launch log) kept out of yours: tag a Claude Code and a Codex session
+  (`run`, what a launch leaves for an EDR, the hook, revocation); verify a bound tag and scan the
+  machine; reconcile sample EDR telemetry (a genuine launch, a fake launcher, a revoked tag, an
+  agent without a launcher); and the gateway in `require` mode in front of a fake model API.
+  `examples/fake-model-api` and `examples/sample-agent` are the two small Go programs they use,
+  and `go test ./e2e -run TestExamples` runs all four on Linux and macOS so that they cannot rot.
+- The [demo lab](demo-lab.md), `deploy/demo/compose.yaml`: the gateway, the fake model API and a sample
+  agent started with one `docker compose up --build`, an agent under its tag that reaches the model
+  and one without that is refused, with only `127.0.0.1:8443` published. The `demo-lab` job of CI
+  runs `scripts/validate-demo.sh`, which checks the claims and removes everything it created.
+- Recordings and screenshots ([Recordings](recordings.md)): three VHS tapes (`init`, `top`,
+  `report`) with their GIFs under 1 MB each, and the dashboard overview in light and dark. The shell
+  of a recording runs in a bubblewrap sandbox (`scripts/demo-sandbox.sh`) with its own process
+  table, host name and account, so that nothing of the machine it was made on is shown, and
+  `scripts/render-demo.sh` redoes them and refuses a file of 1 MB or more.
+- The README opens with the `top` recording and a 60-second quick start.
+- Not done: the lab was written where no container runtime was usable, so CI is where it runs
+  (two failures of its first runs, a health check on the wrong listener and a too loose check of
+  the fake model's log, were fixed there). The recordings are
+  rendered on Linux only (`top` reads the Linux process table in the sandbox), and the older
+  dashboard screenshots in `docs/img/dashboard/` were taken on a busy build machine and still show
+  its agents; the new overview pair in `docs/assets/` is the clean one.
 
 ## Not planned
 

@@ -1,0 +1,8 @@
+.git
+dist
+*.key
+/agent-tag
+/agent-tag.exe
+/dist/
+docs
+e2e

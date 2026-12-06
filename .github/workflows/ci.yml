@@ -414,3 +414,15 @@ jobs:
       # on a release signed with a throwaway key: nothing is published and nothing is uploaded.
       - name: version, release notes and release verification
         run: scripts/test-release.sh
+
+  # v36: the demo lab (deploy/demo, docs/demo-lab.md) starts with one command: the gateway, a fake
+  # model API and a sample agent. The script checks that the agent under agent-tag reaches the model
+  # through the gateway, that an agent started by hand is refused, that the one published port is
+  # bound to loopback, and removes every container, network and volume. Nothing is pushed.
+  demo-lab:
+    name: demo lab (docker compose)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: start the lab, check what it shows, remove it
+        run: scripts/validate-demo.sh

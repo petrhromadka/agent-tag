@@ -1,0 +1,102 @@
+# The agent-tag demo lab: the gateway, a fake model API and a sample agent, started with one command
+#
+#   docker compose -f deploy/demo/compose.yaml up --build
+#
+# What happens: `setup` creates an owner key and a tag; the `gateway` (require mode) trusts that key;
+# the `agent` runs under the tag with `agent-tag run --proxy` and reaches the `fake-model` through the
+# gateway; `rogue` is the same agent without agent-tag and is refused. The agent, the fake model and
+# the gateway share one network namespace (network_mode), so they talk over 127.0.0.1: the gateway
+# allows plain http to a loopback upstream only. Nothing needs a real API key or the internet, and
+# the only port published is 127.0.0.1:8443 on the host.
+#
+# docs/demo-lab.md has the walk-through; `down -v` removes everything, volume included.
+
+name: agent-tag-demo
+
+x-lab: &lab
+  build:
+    context: ../..
+    dockerfile: deploy/demo/Dockerfile
+  image: agent-tag-demo:local
+
+services:
+  setup:
+    <<: *lab
+    command: ["/demo/setup.sh"]
+    network_mode: none
+    volumes:
+      - state:/state
+
+  gateway:
+    <<: *lab
+    command:
+      - agent-tag
+      - gateway
+      - --home=/state/gateway
+      - --listen=0.0.0.0:8443
+      - --mode=require
+      - --route=/anthropic/=http://127.0.0.1:9000/
+      - --route=/openai/=http://127.0.0.1:9000/
+      - --ops-listen=127.0.0.1:9464
+      - --log=-
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+    # The gateway container owns the network namespace; fake-model, agent and rogue join it.
+    ports:
+      - "127.0.0.1:8443:8443"
+    volumes:
+      - state:/state
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9464/healthz"]
+      interval: 1s
+      timeout: 2s
+      retries: 30
+
+  fake-model:
+    <<: *lab
+    command: ["fake-model-api", "--listen", "127.0.0.1:9000"]
+    network_mode: "service:gateway"
+    depends_on:
+      gateway:
+        condition: service_healthy
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9000/healthz"]
+      interval: 1s
+      timeout: 2s
+      retries: 30
+
+  agent:
+    <<: *lab
+    command: ["/demo/agent.sh"]
+    network_mode: "service:gateway"
+    depends_on:
+      fake-model:
+        condition: service_healthy
+    volumes:
+      - state:/state
+    tmpfs:
+      - /tmp
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  rogue:
+    <<: *lab
+    command: ["/demo/rogue.sh"]
+    network_mode: "service:gateway"
+    depends_on:
+      agent:
+        condition: service_completed_successfully
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+volumes:
+  state:

@@ -119,6 +119,12 @@ repository (see [Documentation](#documentation) below).
   (`scripts/gen-man.sh` regenerates the pages). CI runs `scripts/validate-init.sh` (a scripted
   first run of `agent-tag init`) on all three operating systems, and loads the completion scripts
   into zsh, fish and PowerShell. See [Onboarding](onboarding.md#adding-a-command).
+- Examples, demo lab and recordings (v36): `examples/` holds four POSIX shell scenarios and the two
+  small programs they use (`fake-model-api`, `sample-agent`); `e2e/examples_test.go` runs them on
+  Linux and macOS. `deploy/demo/` is the Docker Compose lab, and the `demo-lab` job of CI runs
+  `scripts/validate-demo.sh` against it ([Demo lab](demo-lab.md#ci)). The README recordings are VHS
+  tapes in `docs/assets/tapes/`, rendered in a sandbox by `scripts/render-demo.sh`
+  ([Recordings](recordings.md)); they are committed, and nothing in CI renders them.
 - CI also cross-builds static binaries for Linux, macOS and Windows on amd64 and arm64, and
   checks the release machinery of [Install](install.md): the `reproducible` job builds every
   target twice (`scripts/check-reproducible.sh`) and requires the same bytes, `install-sh` and
