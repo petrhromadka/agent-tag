@@ -24,6 +24,7 @@
   const SOON_DAYS = 14; // a tag that expires within this many days is flagged
   const ATTN_MAX = 7;
   const RECENT_MAX = 5;
+  const APPR_MAX = 3;   // requests listed on the approvals card
   const MAP_MAX = 600;  // squares drawn on the agent map; the rest are counted
   const ACCOUNTED = ['mine', 'verified', 'other-owner'];
 
@@ -53,17 +54,18 @@
   }
 
   async function loadOverview() {
-    const [scan, launches, tags, revoked, report, gateway] = await Promise.all([
+    const [scan, launches, tags, revoked, report, gateway, approvals] = await Promise.all([
       api('/api/scan'),
       api('/api/launches?limit=500').catch(() => null),
       api('/api/tags').catch(() => null),
       api('/api/revoked').catch(() => null),
       optional('/api/report'),
       optional('/api/gateway'),
+      api('/api/approvals').catch(() => null),
     ]);
     // The overview needs the gateway's totals, not its newest thousand requests.
     const gw = gateway && gateway.records ? { ...gateway, records: undefined, launches: (gateway.launches || []).length } : gateway;
-    return { scan, launches, tags, revoked, report: report && report.agents ? { ...report, agents: undefined, launchers: undefined } : report, gateway: gw };
+    return { scan, launches, tags, revoked, approvals, report: report && report.agents ? { ...report, agents: undefined, launchers: undefined } : report, gateway: gw };
   }
 
   // ---------- the model: plain data computed from the payloads ----------
@@ -170,13 +172,17 @@
 
   // attention lists what to look at, worst first. Untagged agents are grouped by product so that
   // twenty shells of one tool are one row.
-  function attentionModel(s, th) {
+  function attentionModel(s, th, ap) {
     const items = [];
     for (const p of s.problems) items.push({ kind: 'tone', tone: 'bad', label: 'Problem', title: 'Verification problem', sub: p });
     for (const a of s.lapsed) {
       const e = enforceInfo(a);
       items.push({ kind: 'tone', tone: e.tone || 'warn', label: 'Enforcement', title: (a.name || 'agent') + ' (pid ' + a.pid + ')',
         sub: e.label, detail: e.text, href: '#/agent?k=' + encodeURIComponent(AT.agentKey(a)) });
+    }
+    if (ap && ap.pending) {
+      items.push({ kind: 'tone', tone: 'warn', label: 'Approval', title: plural(ap.pending, 'request') + ' waiting for a person',
+        sub: 'A rule holds the call until someone runs agent-tag approve', href: '#/approvals' });
     }
     const invalid = s.agents.filter((a) => catOf(a) === 'claim-invalid' && !a.enforce).sort((a, b) => a.pid - b.pid);
     for (const a of invalid) {
@@ -381,6 +387,15 @@
     act.body.append(trendSum, h('div', { class: 'ov-trend' }, chart, axis), trendNote, actList, actMsg);
     const trendR = region();
 
+    // approvals: shown only while a request waits or an approval is in force
+    const appr = card('ov-h-appr', 'Approvals', 'approval', { href: '#/approvals', text: 'All approvals' });
+    appr.el.classList.add('ov-appr');
+    appr.el.hidden = true;
+    const apprList = h('ul', { class: 'ap-list' });
+    const apprMore = h('div', { class: 'ov-more', hidden: true });
+    appr.body.append(apprList, apprMore);
+    const apprR = region();
+
     // reconcile, gateway, tags
     const rep = card('ov-h-rep', 'Last reconcile', 'shield', { href: '#/report', text: 'Report' });
     rep.el.classList.add('ov-src');
@@ -400,6 +415,7 @@
 
     const page = h('div', { class: 'ov-page', 'aria-busy': 'true' }, posture, kpis,
       h('div', { class: 'ov-band ov-band-main' }, attn.el, act.el),
+      appr.el,
       h('div', { class: 'ov-band ov-band-src' }, rep.el, gw.el, tagsCard.el),
       notesSlot);
     root.append(head.el, page);
@@ -466,7 +482,7 @@
       });
 
       // needs attention
-      const am = attentionModel(s, th);
+      const am = attentionModel(s, th, d.approvals);
       const hasAttn = am.items.length > 0;
       attnSkel.hidden = true;
       attnClear.hidden = hasAttn || !s.total;
@@ -506,6 +522,19 @@
         const msg = !recent ? 'The launch log cannot be read.' : 'No launches recorded yet. Every agent-tag run and attach writes a record to ' + ((d.launches && d.launches.path) || 'the launch log') + '.';
         if (actMsg.textContent !== msg) actMsg.replaceChildren(h('p', { class: 'muted', text: msg }));
       }
+
+      // approvals
+      const ap = d.approvals;
+      const apReqs = ap && ap.requests ? ap.requests : [];
+      appr.el.hidden = !apReqs.length;
+      apprR.set(apReqs, () => {
+        const shown = apReqs.slice(0, APPR_MAX);
+        apprList.replaceChildren(...shown.map((r) => AT.approvalRow(r)));
+        const more = apReqs.length - shown.length;
+        apprMore.hidden = more <= 0;
+        if (more > 0) apprMore.replaceChildren(h('a', { href: '#/approvals', text: plural(more, 'more request') + ' in Approvals' }));
+      });
+      setTitle(appr, ap && ap.pending ? 'Approvals (' + ap.pending + ' waiting)' : 'Approvals');
 
       // reconcile, gateway, tags
       repR.set(d.report, () => rep.body.replaceChildren(reportBody(d.report)));

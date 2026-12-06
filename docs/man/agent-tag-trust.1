@@ -9,8 +9,12 @@ trust <public key file>
 Trust another owner's public key, or an org key with \-\-org.
 .PP
 Trusts a public key: tags it signed then verify on this machine. With \-\-org the key may sign trust
-bundles instead.
+bundles instead; with \-\-approver it is an approver key: its approvals of held tool calls and routes
+count on this machine.
 .SH OPTIONS
+.TP
+\fB\-\-approver\fR
+trust the key as an approver (a public key written by 'agent\-tag keygen \-\-approver'): its approvals count for the hook and the gateway
 .TP
 \fB\-\-home\fR \fIstring\fR
 state directory (default $AGENT_TAG_HOME or the user config dir)

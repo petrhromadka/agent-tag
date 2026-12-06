@@ -1,0 +1,613 @@
+package approval
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"unicode"
+
+	"github.com/petrhromadka/agent-tag/internal/audit"
+)
+
+// PolicyFileName is the hook policy file: in the machine policy directory
+// (administrator-owned, so a user cannot remove a rule) and in the user's
+// store directory. Rules of both apply.
+const PolicyFileName = "hook-policy.json"
+
+// PolicyVersion is the value of the "v" member of the hook policy.
+const PolicyVersion = 1
+
+// Modes of a hook policy.
+const (
+	// ModeReport (the default): a call that a rule gates is allowed and
+	// logged as approval "required"; nothing is held and no request is
+	// written. It shows what enforce mode would hold.
+	ModeReport = "report"
+	// ModeEnforce: a call that a rule gates is denied until it is approved.
+	ModeEnforce = "enforce"
+)
+
+const (
+	maxPolicySize = 1 << 20
+	maxRules      = 1000
+	maxEntries    = 256
+)
+
+// Rule is one require_approval rule of the hook policy. A rule matches a tool
+// call when every matcher it sets matches (a list matches when any of its
+// entries does); a rule must set at least one matcher, so that no rule gates
+// everything by accident.
+type Rule struct {
+	// ID names the rule in the log and in the request. Required, unique.
+	ID string `json:"id"`
+	// Message is the operator's note to the person who is refused and to the
+	// approver: why the call is gated, who approves.
+	Message string `json:"message,omitempty"`
+	// Tools match the tool's name as the agent reports it ("*" in an entry
+	// matches any run of characters; case does not matter).
+	Tools []string `json:"tools,omitempty"`
+	// Classes match what kind of tool it is: shell, file, mcp, web or other.
+	Classes []string `json:"classes,omitempty"`
+	// Commands match a shell command by its start, word by word: "git push"
+	// matches "git push origin main" and "sudo git push", not "git pushx".
+	// Each command of a line ("a && b | c") is checked, and the command of a
+	// "bash -c" is read. It is a guardrail against an agent that does not try
+	// to hide the command, not a sandbox.
+	Commands []string `json:"commands,omitempty"`
+	// Paths match the absolute path a file tool names ("*" in an entry
+	// matches any run of characters, "/" included).
+	Paths []string `json:"paths,omitempty"`
+	// OutsideWorkspace matches a file tool whose path is outside the
+	// workspace: the policy's workspace, else the working directory the hook
+	// input names, else the one the hook runs in. Shell commands are not
+	// checked for the paths they touch.
+	OutsideWorkspace bool `json:"outside_workspace,omitempty"`
+	// MCPServers and MCPTools match the MCP server and tool of an MCP call.
+	MCPServers []string `json:"mcp_servers,omitempty"`
+	MCPTools   []string `json:"mcp_tools,omitempty"`
+	// Hosts match the host of a web tool's URL.
+	Hosts []string `json:"hosts,omitempty"`
+}
+
+// HookPolicy is a loaded hook policy.
+type HookPolicy struct {
+	// Mode is ModeReport or ModeEnforce.
+	Mode string
+	// Workspace overrides the directory OutsideWorkspace measures from.
+	Workspace string
+	Rules     []Rule
+	// Sources are the files it was read from.
+	Sources []string
+}
+
+// Enforced reports whether a matching call is held.
+func (p *HookPolicy) Enforced() bool { return p != nil && p.Mode == ModeEnforce }
+
+type policyFile struct {
+	V               int    `json:"v"`
+	Mode            string `json:"mode,omitempty"`
+	Workspace       string `json:"workspace,omitempty"`
+	RequireApproval []Rule `json:"require_approval"`
+}
+
+var ruleIDRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
+
+// ParsePolicy parses and checks one hook policy file: unknown members, a wrong
+// version, a missing or repeated rule id, a rule without a matcher and an
+// empty entry are errors.
+func ParsePolicy(data []byte) (*HookPolicy, error) {
+	var f policyFile
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&f); err != nil {
+		return nil, fmt.Errorf("hook policy: %w", err)
+	}
+	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
+		return nil, errors.New("hook policy: more than one JSON value")
+	}
+	if f.V != PolicyVersion {
+		return nil, fmt.Errorf("hook policy: v must be %d", PolicyVersion)
+	}
+	p := &HookPolicy{Mode: ModeReport, Workspace: f.Workspace, Rules: f.RequireApproval}
+	switch f.Mode {
+	case "", ModeReport:
+	case ModeEnforce:
+		p.Mode = ModeEnforce
+	default:
+		return nil, fmt.Errorf("hook policy: mode must be %q or %q, not %q", ModeReport, ModeEnforce, f.Mode)
+	}
+	if f.Workspace != "" && !filepath.IsAbs(f.Workspace) {
+		return nil, fmt.Errorf("hook policy: workspace %q must be an absolute path", f.Workspace)
+	}
+	if len(p.Rules) > maxRules {
+		return nil, fmt.Errorf("hook policy: more than %d rules", maxRules)
+	}
+	seen := map[string]bool{}
+	for i := range p.Rules {
+		r := &p.Rules[i]
+		if !ruleIDRe.MatchString(r.ID) {
+			return nil, fmt.Errorf("hook policy: rule %d needs an id of letters, digits, '.', '_' and '-' (at most 64)", i+1)
+		}
+		if seen[r.ID] {
+			return nil, fmt.Errorf("hook policy: rule id %q is used twice", r.ID)
+		}
+		seen[r.ID] = true
+		if err := r.check(); err != nil {
+			return nil, fmt.Errorf("hook policy: rule %q: %w", r.ID, err)
+		}
+	}
+	return p, nil
+}
+
+func (r *Rule) check() error {
+	n := len(r.Tools) + len(r.Classes) + len(r.Commands) + len(r.Paths) + len(r.MCPServers) + len(r.MCPTools) + len(r.Hosts)
+	if n == 0 && !r.OutsideWorkspace {
+		return errors.New("sets no tools, classes, commands, paths, outside_workspace, mcp_servers, mcp_tools or hosts")
+	}
+	if len(r.Message) > MaxMessage {
+		return fmt.Errorf("message is longer than %d bytes", MaxMessage)
+	}
+	for name, list := range map[string][]string{"tools": r.Tools, "classes": r.Classes, "commands": r.Commands, "paths": r.Paths,
+		"mcp_servers": r.MCPServers, "mcp_tools": r.MCPTools, "hosts": r.Hosts} {
+		if len(list) > maxEntries {
+			return fmt.Errorf("%s has more than %d entries", name, maxEntries)
+		}
+		for _, v := range list {
+			if strings.TrimSpace(v) == "" || strings.IndexFunc(v, unicode.IsControl) >= 0 {
+				return fmt.Errorf("%s has an empty entry or one with a control character", name)
+			}
+		}
+	}
+	for _, c := range r.Classes {
+		switch c {
+		case audit.ClassShell, audit.ClassFile, audit.ClassMCP, audit.ClassWeb, audit.ClassOther:
+		default:
+			return fmt.Errorf("class %q is not shell, file, mcp, web or other", c)
+		}
+	}
+	for _, p := range r.Paths {
+		if !filepath.IsAbs(p) && !strings.HasPrefix(p, "*") && !strings.HasPrefix(p, "/") {
+			return fmt.Errorf("path %q must be absolute (or start with \"*\")", p)
+		}
+	}
+	return nil
+}
+
+// Source is a place a hook policy is read from.
+type Source struct {
+	Path string
+	// Check, when set, is called for the file before it is read, if it
+	// exists: the machine policy's ownership check.
+	Check func(path string) error
+}
+
+// LoadPolicy reads the hook policy files of the sources (missing files are
+// skipped) and merges them: the rules of every file apply, and the mode is
+// enforce when any file says enforce, so that a user's file cannot relax the
+// machine policy's. It returns nil when none of the files exists.
+func LoadPolicy(sources ...Source) (*HookPolicy, error) {
+	var merged *HookPolicy
+	seen := map[string]string{}
+	for _, src := range sources {
+		p := src.Path
+		if _, err := os.Lstat(p); errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if src.Check != nil {
+			if err := src.Check(p); err != nil {
+				return nil, err
+			}
+		}
+		f, err := os.Open(p)
+		if err != nil {
+			return nil, fmt.Errorf("hook policy: %w", err)
+		}
+		data, err := io.ReadAll(io.LimitReader(f, maxPolicySize+1))
+		f.Close()
+		if err != nil {
+			return nil, fmt.Errorf("hook policy: %w", err)
+		}
+		if len(data) > maxPolicySize {
+			return nil, fmt.Errorf("hook policy: %s is larger than %d bytes", p, maxPolicySize)
+		}
+		pol, err := ParsePolicy(data)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", p, err)
+		}
+		if merged == nil {
+			merged = &HookPolicy{Mode: ModeReport}
+		}
+		if pol.Mode == ModeEnforce {
+			merged.Mode = ModeEnforce
+		}
+		if merged.Workspace == "" {
+			merged.Workspace = pol.Workspace
+		}
+		for _, r := range pol.Rules {
+			if other, dup := seen[r.ID]; dup {
+				return nil, fmt.Errorf("hook policy: rule id %q is in %s and in %s", r.ID, other, p)
+			}
+			seen[r.ID] = p
+			merged.Rules = append(merged.Rules, r)
+		}
+		merged.Sources = append(merged.Sources, p)
+	}
+	return merged, nil
+}
+
+// Match returns the first rule that matches the call, or nil. workspace is the
+// directory a relative path and OutsideWorkspace are measured from, "" for the
+// working directory of the process.
+func (p *HookPolicy) Match(c audit.Call, workspace string) *Rule {
+	if p == nil {
+		return nil
+	}
+	ws := p.Workspace
+	if ws == "" {
+		ws = workspace
+	}
+	for i := range p.Rules {
+		if p.Rules[i].matches(c, ws) {
+			return &p.Rules[i]
+		}
+	}
+	return nil
+}
+
+func (r *Rule) matches(c audit.Call, workspace string) bool {
+	if len(r.Tools) > 0 && !anyGlobFold(r.Tools, c.Tool) {
+		return false
+	}
+	if len(r.Classes) > 0 && !anyEqual(r.Classes, c.Class) {
+		return false
+	}
+	if len(r.Commands) > 0 && !commandMatches(c.Command(), r.Commands) {
+		return false
+	}
+	if len(r.MCPServers) > 0 && (c.MCPServer == "" || !anyGlobFold(r.MCPServers, c.MCPServer)) {
+		return false
+	}
+	if len(r.MCPTools) > 0 && (c.MCPTool == "" || !anyGlobFold(r.MCPTools, c.MCPTool)) {
+		return false
+	}
+	if len(r.Hosts) > 0 && !anyGlobFold(r.Hosts, hostOf(c.URL())) {
+		return false
+	}
+	if len(r.Paths) > 0 || r.OutsideWorkspace {
+		p := c.Path()
+		if p == "" {
+			return false
+		}
+		abs := absPath(workspace, p)
+		if len(r.Paths) > 0 && !anyGlob(r.Paths, filepath.ToSlash(abs)) {
+			return false
+		}
+		if r.OutsideWorkspace && !outside(workspace, abs) {
+			return false
+		}
+	}
+	return true
+}
+
+func anyEqual(list []string, s string) bool {
+	for _, v := range list {
+		if v == s {
+			return true
+		}
+	}
+	return false
+}
+
+func anyGlob(list []string, s string) bool {
+	for _, g := range list {
+		if glob(g, s) {
+			return true
+		}
+	}
+	return false
+}
+
+func anyGlobFold(list []string, s string) bool {
+	s = strings.ToLower(s)
+	for _, g := range list {
+		if glob(strings.ToLower(g), s) {
+			return true
+		}
+	}
+	return false
+}
+
+// glob matches s against a pattern in which "*" stands for any run of
+// characters (including none) and every other character for itself.
+func glob(pattern, s string) bool {
+	parts := strings.Split(pattern, "*")
+	if len(parts) == 1 {
+		return pattern == s
+	}
+	if !strings.HasPrefix(s, parts[0]) {
+		return false
+	}
+	s = s[len(parts[0]):]
+	last := parts[len(parts)-1]
+	for _, mid := range parts[1 : len(parts)-1] {
+		i := strings.Index(s, mid)
+		if i < 0 {
+			return false
+		}
+		s = s[i+len(mid):]
+	}
+	return strings.HasSuffix(s, last)
+}
+
+// hostOf returns the lower case host of a URL, "" for anything else.
+func hostOf(s string) string {
+	s = strings.TrimSpace(s)
+	_, rest, ok := strings.Cut(s, "://")
+	if !ok {
+		return ""
+	}
+	host, _, _ := strings.Cut(rest, "/")
+	host, _, _ = strings.Cut(host, "?")
+	if i := strings.LastIndex(host, "@"); i >= 0 {
+		host = host[i+1:]
+	}
+	if h, _, ok := strings.Cut(host, ":"); ok && !strings.Contains(host[len(h):], "]") {
+		host = h
+	}
+	return strings.ToLower(host)
+}
+
+// absPath makes p absolute against base (the current directory when base is
+// empty) and cleans it, resolving the symbolic links of the part that exists,
+// so that a link inside the workspace that points out of it does not hide the
+// path.
+func absPath(base, p string) string {
+	if !filepath.IsAbs(p) {
+		if base == "" {
+			base, _ = os.Getwd()
+		}
+		if p != "" && (p[0] == '/' || p[0] == '\\') && filepath.VolumeName(p) == "" {
+			// Rooted without a drive (Windows: "/etc/hosts" is on the current drive, not inside the workspace).
+			p = filepath.VolumeName(base) + p
+		} else {
+			p = filepath.Join(base, p)
+		}
+	}
+	return resolve(filepath.Clean(p))
+}
+
+// resolve evaluates the symbolic links of the longest existing prefix of p.
+func resolve(p string) string {
+	rest := ""
+	cur := p
+	for {
+		if resolved, err := filepath.EvalSymlinks(cur); err == nil {
+			return filepath.Join(resolved, rest)
+		}
+		parent := filepath.Dir(cur)
+		if parent == cur {
+			return p
+		}
+		rest = filepath.Join(filepath.Base(cur), rest)
+		cur = parent
+	}
+}
+
+// outside reports whether the absolute path abs is outside the workspace.
+func outside(workspace, abs string) bool {
+	if workspace == "" {
+		workspace, _ = os.Getwd()
+	}
+	ws := resolve(filepath.Clean(workspace))
+	rel, err := filepath.Rel(ws, abs)
+	if err != nil {
+		return true
+	}
+	return rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator))
+}
+
+// wrappers are the programs that run what follows them: a command behind one
+// of them is the command that runs.
+var wrappers = map[string]bool{"sudo": true, "doas": true, "env": true, "command": true, "exec": true, "nohup": true, "time": true, "nice": true, "xargs": true, "builtin": true}
+
+// wrapperOptionArgs lists the options of the wrappers that take a value, which is not part of the
+// command either.
+var wrapperOptionArgs = map[string]map[string]bool{
+	"sudo":  {"-u": true, "-g": true, "-h": true, "-p": true, "-C": true, "-D": true, "-r": true, "-t": true, "-U": true, "-T": true, "--user": true, "--group": true},
+	"doas":  {"-u": true, "-C": true},
+	"env":   {"-u": true, "-C": true, "--unset": true, "--chdir": true},
+	"nice":  {"-n": true},
+	"xargs": {"-n": true, "-I": true, "-P": true, "-L": true, "-d": true, "-E": true, "-s": true},
+}
+
+// shells are the programs whose -c argument (or /c, -Command) is a command
+// line of its own.
+var shells = map[string]bool{"sh": true, "bash": true, "zsh": true, "dash": true, "ksh": true, "fish": true, "cmd": true, "cmd.exe": true,
+	"powershell": true, "powershell.exe": true, "pwsh": true, "pwsh.exe": true}
+
+// commandMatches reports whether any command of the line starts with one of
+// the prefixes, word by word.
+func commandMatches(line string, prefixes []string) bool {
+	if line == "" {
+		return false
+	}
+	var norm [][]string
+	for _, p := range prefixes {
+		if w := strings.Fields(p); len(w) > 0 {
+			norm = append(norm, w)
+		}
+	}
+	return anyCommand(line, norm, 0)
+}
+
+func anyCommand(line string, prefixes [][]string, depth int) bool {
+	for _, seg := range splitCommands(line) {
+		words := commandWords(seg)
+		if len(words) == 0 {
+			continue
+		}
+		for _, p := range prefixes {
+			if hasWordPrefix(words, p) {
+				return true
+			}
+		}
+		if depth < 3 {
+			if inner := shellArgument(words); inner != "" && anyCommand(inner, prefixes, depth+1) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func hasWordPrefix(words, prefix []string) bool {
+	if len(words) < len(prefix) {
+		return false
+	}
+	for i, p := range prefix {
+		if words[i] != p {
+			return false
+		}
+	}
+	return true
+}
+
+// commandWords reads the words of one command: quotes removed, leading
+// variable assignments and wrapper programs (sudo, env, ...) skipped, and a
+// directory in front of the program name dropped ("/usr/bin/git" is "git").
+func commandWords(seg string) []string {
+	words := splitWords(seg)
+	for len(words) > 0 {
+		w := words[0]
+		if i := strings.IndexByte(w, '='); i > 0 && isIdent(w[:i]) {
+			words = words[1:]
+			continue
+		}
+		base := strings.ToLower(path.Base(strings.ReplaceAll(w, `\`, "/")))
+		if wrappers[base] {
+			words = words[1:]
+			// the options of the wrapper (sudo -u root, env -i) are not part of the command
+			for len(words) > 0 && strings.HasPrefix(words[0], "-") {
+				if wrapperOptionArgs[base][words[0]] && len(words) > 1 {
+					words = words[1:]
+				}
+				words = words[1:]
+			}
+			continue
+		}
+		break
+	}
+	if len(words) > 0 && strings.ContainsAny(words[0], `/\`) {
+		words[0] = path.Base(strings.ReplaceAll(words[0], `\`, "/"))
+	}
+	return words
+}
+
+func isIdent(s string) bool {
+	for i, r := range s {
+		if r != '_' && !unicode.IsLetter(r) && (i == 0 || !unicode.IsDigit(r)) {
+			return false
+		}
+	}
+	return s != ""
+}
+
+// shellArgument returns the command line a shell is told to run: the word
+// after -c, /c or -Command.
+func shellArgument(words []string) string {
+	if !shells[strings.ToLower(strings.TrimSuffix(words[0], ".exe"))] && !shells[strings.ToLower(words[0])] {
+		return ""
+	}
+	for i := 1; i < len(words)-1; i++ {
+		switch strings.ToLower(words[i]) {
+		case "-c", "/c", "-command", "-lc", "-ic", "-ec":
+			return words[i+1]
+		}
+	}
+	return ""
+}
+
+// splitCommands splits a command line at the separators that start another
+// command: ; & | ( ) { } ` and a newline, outside quotes.
+func splitCommands(line string) []string {
+	var out []string
+	var b strings.Builder
+	var quote rune
+	esc := false
+	flush := func() {
+		if s := strings.TrimSpace(b.String()); s != "" {
+			out = append(out, s)
+		}
+		b.Reset()
+	}
+	for _, r := range line {
+		switch {
+		case esc:
+			esc = false
+			b.WriteRune(r)
+		case r == '\\' && quote != '\'':
+			esc = true
+			b.WriteRune(r)
+		case quote != 0:
+			if r == quote {
+				quote = 0
+			}
+			b.WriteRune(r)
+		case r == '\'' || r == '"':
+			quote = r
+			b.WriteRune(r)
+		case strings.ContainsRune(";&|(){}`\n\r", r):
+			flush()
+		default:
+			b.WriteRune(r)
+		}
+	}
+	flush()
+	return out
+}
+
+// splitWords splits a command into words at white space outside quotes and
+// removes the quotes.
+func splitWords(seg string) []string {
+	var out []string
+	var b strings.Builder
+	var quote rune
+	esc, inWord := false, false
+	for _, r := range seg {
+		switch {
+		case esc:
+			esc = false
+			b.WriteRune(r)
+		case r == '\\' && quote != '\'':
+			esc, inWord = true, true
+		case quote != 0:
+			if r == quote {
+				quote = 0
+			} else {
+				b.WriteRune(r)
+			}
+		case r == '\'' || r == '"':
+			quote, inWord = r, true
+		case unicode.IsSpace(r):
+			if inWord {
+				out = append(out, b.String())
+				b.Reset()
+				inWord = false
+			}
+		default:
+			b.WriteRune(r)
+			inWord = true
+		}
+	}
+	if inWord {
+		out = append(out, b.String())
+	}
+	return out
+}

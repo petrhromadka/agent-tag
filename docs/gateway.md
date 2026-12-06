@@ -135,7 +135,7 @@ agent-tag gateway [--listen 127.0.0.1:8443] [--mode observe|require] [--route /p
                   [--max-body 64MiB] [--max-nonces N] [--session-header H]... [--me KID]...
                   [--pub F]... [--revocations F]... [--reload 1m] [--authz] [--authz-prefix P]
                   [--trust-forwarded] [--home DIR]
-                  [--policy FILE] [--ops-listen ADDR] [--reload-file FILE]
+                  [--policy FILE] [--approvals DIR] [--ops-listen ADDR] [--reload-file FILE]
                   [--log-max-size SIZE] [--log-keep N] [--checkpoint-every N] [--checkpoint-interval D] [--drain-delay D] [--shutdown-timeout D]
                   [--check]
 ```
@@ -231,6 +231,7 @@ logged. Members that are empty are left out.
 | `quota`, `quota_rule`, `quota_limit`, `retry_after` | with [quotas](#quotas), for a request with a valid proof that a quota rule matches: `ok` or `exceeded`; the rule that is used up and which of its limits (`requests` or `tokens`); the seconds a refused client is told to wait. In observe mode an `exceeded` is logged and the request forwarded |
 | `quota_use` | a list with one entry for each quota rule that applied: `rule`, `requests_left` and `rpm` (the bucket after this request), `tokens_used` and `tokens_limit` (the UTC day, after this response) |
 | `tokens_in`, `tokens_out`, `usage` | for a request a token quota applies to: the tokens read from the `usage` object of the response and `usage` = `read`, or `unknown` when the response had none that could be read |
+| `approval`, `approval_rule`, `approval_request`, `approval_id`, `approved_by` | with [`require_approval`](#require-approval) rules, for a request a rule matched: `required` (no valid approval; in `require` mode the request was refused, in `observe` mode forwarded) or `granted`; the rule, the request id (`apr_...`), and for a granted request the approval id and the short key id of the approver |
 | `deny_reason`, `deny_rule` | when the gateway answered the request itself with an error: the value of the `Agent-Tag-Deny-Reason` field (see [Refusals](#refusals)) and the policy or quota rule that decided |
 | `upstream_identity` | `header`, `body` or `header,body` when the verified identity was passed on (see [Upstream identity](#upstream-identity)) |
 | `tag_id`, `kid`, `owner`, `agent`, `kind`, `purpose` | from the tag, when it parsed (also for failed proofs) |
@@ -619,6 +620,43 @@ The policy narrows what a verified agent may do; it does not make the proof stro
 only traffic that reaches the gateway, and the owner name it matches is the display name the
 owner signed into the tag.
 
+### Require approval
+
+A route can wait for a person. A `require_approval` rule in the same policy file matches like a deny
+or allow rule (`owners`, `owner_keys`, `agents`, `kinds`, `purposes`, `routes`; it may carry a
+`message`, not a `reason`) and holds the requests it matches that the deny and allow rules let
+through, until they come with a valid human approval ([Human approvals](approvals.md)):
+
+```json
+{
+  "version": 1,
+  "require_approval": [
+    {"id": "large-model", "agents": ["release-bot"], "routes": ["/anthropic/v1/messages"],
+     "message": "The release bot may call this route only with a person's yes. Ask in #platform."}
+  ]
+}
+```
+
+- **The approval is for a tag and a rule.** Its digest is the tag id and the rule id, and the
+  request id is `apr_` and 16 hex digits of that digest. An approval for the route of another rule,
+  another tag, or signed by a key that is not a trusted approver is refused. It is valid for
+  at most 24 hours (`--ttl`, default 10 minutes) and can be limited to one request (`--once`).
+- **Where it comes from.** The `Agent-Tag-Approval` request header, which
+  `agent-tag approve --out` and the command's output print, else the gateway's approvals directory
+  (`--approvals DIR`, default `$AGENT_TAG_APPROVALS` or `approvals/` next to the action log), where
+  `agent-tag approve` writes when it runs as the gateway's account and where `approve --install`
+  puts an approval signed elsewhere. The header is a proof field: the gateway removes it before
+  it forwards the request, and never logs it.
+- **The refusal** is `403` with the reason `approval-required`, the request id and the command to
+  approve it in the message, and a pending request in the approvals directory, which `top` and the
+  dashboard list. After the approval, the client's retry passes.
+- **Observe mode** logs `approval` `required` and forwards the request; no request is written.
+- The approver keys are the ones of `agent-tag trust --approver`, a trust bundle or the machine
+  policy directory, loaded when a request needs them and cached for 30 seconds.
+
+A client that never sends the header and a gateway that cannot share its directory with the
+approver: sign on the approver's machine with `--out` and send the token in the header.
+
 ### Quotas
 
 Quotas limit what a verified agent may use. They are rules in the same policy file, under
@@ -718,6 +756,7 @@ Content-Type: application/json
 | `untagged` | 401 | no proof (also asks for one with `Accept-Signature`) |
 | a verification reason (`digest-mismatch`, `stale`, `unknown-tag`, `replay`, ...) | 403, or 503 for `nonce-cache-full` and `verifier-unavailable` | the proof fails; [the list](#the-chain) |
 | `policy-denied` | 403 | a deny rule matched, or no allow rule did; `rule` names the deny rule |
+| `approval-required` | 403 | a `require_approval` rule holds the route and no valid approval came; `rule` names the rule, the message the request id and the command to approve it |
 | `quota-exceeded` | 429 | a quota is used up; `Retry-After` says when to try again |
 | `no-route` | 404 | the path is not one of the routes |
 | `body-too-large` | 413 | the body is over `--max-body` |

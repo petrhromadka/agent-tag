@@ -14,10 +14,12 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/petrhromadka/agent-tag/internal/approval"
 	"github.com/petrhromadka/agent-tag/internal/dashboard"
 	"github.com/petrhromadka/agent-tag/internal/launchlog"
 	"github.com/petrhromadka/agent-tag/internal/reconcile"
 	"github.com/petrhromadka/agent-tag/internal/store"
+	"github.com/petrhromadka/agent-tag/internal/tag"
 )
 
 // dashboardOptions are the flags of 'agent-tag dashboard'.
@@ -30,6 +32,7 @@ type dashboardOptions struct {
 	gatewayLog  string
 	fleet       string
 	staleAfter  time.Duration
+	approvals   string // the approvals directory ("": the default)
 }
 
 func (a *App) dashboard(args []string) int {
@@ -53,6 +56,7 @@ func (a *App) dashboard(args []string) int {
 	fs.StringVar(&o.report, "report", "", "show this reconcile report (JSON: 'agent-tag reconcile --format json', 'scan --json') on the Reconcile page; it is read again when it changes")
 	fs.StringVar(&o.gatewayLog, "gateway-log", "", "show this gateway log (JSON lines of 'agent-tag gateway --log') on the Gateway page; it is read again when it changes")
 	fs.StringVar(&o.fleet, "fleet", "", "show this directory of reports that hosts drop (snapshots from 'agent-tag snapshot', scan and reconcile JSON, gateway logs) on the Fleet, Hosts and Changes pages; it is read again when it changes")
+	fs.StringVar(&o.approvals, "approvals", "", "approvals directory to show on the Approvals page (default $AGENT_TAG_APPROVALS or approvals/ next to the action log)")
 	fs.DurationVar(&o.staleAfter, "stale-after", 48*time.Hour, "with --fleet: a host that has not reported for this long is silent (it is late after half of it)")
 	tf := addTrackerFlags(fs, home)
 	pos, code, ok := a.parse(fs, args)
@@ -212,6 +216,7 @@ func (a *App) dashboardSource(t *tracker, o dashboardOptions) dashboard.Source {
 			}
 			return &dashboard.ScanResult{Time: res.snap.Time, Device: t.device, Report: res.rep, PPID: ppid, Notes: res.notes, Enforced: enforced}, nil
 		},
+		Approvals: a.dashboardApprovals(t.store, o.approvals),
 		Tags: func() ([]dashboard.Tag, error) {
 			s, v, err := a.freshVerifier(t.store.Root)
 			if err != nil {
@@ -295,4 +300,38 @@ func openBrowser(url string) error {
 		name, args = "rundll32", []string{"url.dll,FileProtocolHandler", url}
 	}
 	return exec.CommandContext(context.Background(), name, args...).Start() //nolint:gosec // the program is one of three fixed names and the argument is the URL this process built
+}
+
+// dashboardApprovals reads the approvals directory for the Approvals page: the
+// requests that wait for a person and the approvals in force, with the command
+// that approves each. It reads only.
+func (a *App) dashboardApprovals(s *store.Store, dirFlag string) dashboard.ApprovalsFunc {
+	approvers := cachedApprovers(s)
+	return func(now time.Time) (*dashboard.ApprovalsPayload, error) {
+		dir, err := approvalDir(dirFlag)
+		if err != nil {
+			return nil, err
+		}
+		p := &dashboard.ApprovalsPayload{Dir: dir}
+		trust, err := approvers()
+		if err != nil {
+			p.Notes = append(p.Notes, "approver keys: "+err.Error()+" (no approval counts as in force)")
+			trust = tag.TrustSet{}
+		}
+		entries, err := approval.Scan(dir, now, trust)
+		if err != nil {
+			return nil, err
+		}
+		for _, e := range entries {
+			r := e.Request
+			ap := dashboard.Approval{Request: r.ID, Surface: r.Surface, State: e.State, Tool: r.Tool, Class: r.Class, Detail: r.Detail, Rule: r.Rule,
+				Message: r.Message, TagID: r.Tag, Kind: r.Kind, Host: r.Host, Launch: r.Launch, Session: r.Session, Count: r.Count,
+				Created: r.Created, Last: r.Last, Previous: e.Previous, Command: r.Command()}
+			if e.Approval != nil {
+				ap.Expires, ap.Once, ap.ApprovedBy = e.Approval.Expires().UTC().Format(time.RFC3339), e.Approval.Once, tag.ShortKeyID(e.Approval.KID)
+			}
+			p.Requests = append(p.Requests, ap)
+		}
+		return p, nil
+	}
 }

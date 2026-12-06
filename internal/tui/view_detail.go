@@ -267,6 +267,11 @@ func (p *painter) detailLines() []dline {
 		if ls := m.lists[listActivity]; ls.cur >= 0 && ls.cur < len(rows) {
 			return p.activityDetail(rows[ls.cur])
 		}
+	case listPending:
+		rows := m.pendingRows()
+		if ls := m.lists[listPending]; ls.cur >= 0 && ls.cur < len(rows) {
+			return p.pendingDetail(rows[ls.cur])
+		}
 	default:
 		rows := m.gwRows()
 		if ls := m.lists[listGateway]; ls.cur >= 0 && ls.cur < len(rows) {
@@ -428,6 +433,8 @@ func (p *painter) helpBar() {
 	case m.tab == tabAgents:
 		items = []hint{{arrows, "select"}, {enter, "detail"}, {"s", "sort"}, {"f", "filter"}, {"/", "search"}, {"Tab", "log"}, {"p", "pause"}, {"r", "refresh"}, {"t", "theme"}}
 	case m.tab == tabActivity:
+		items = []hint{{arrows, "select"}, {enter, "detail"}, {"f", "filter"}, {"/", "search"}, {"Tab", "pending"}, {"p", "pause"}, {"r", "refresh"}, {"t", "theme"}}
+	case m.tab == tabPending:
 		items = []hint{{arrows, "select"}, {enter, "detail"}, {"f", "filter"}, {"/", "search"}, {"Tab", "agents"}, {"p", "pause"}, {"r", "refresh"}, {"t", "theme"}}
 	default:
 		items = []hint{{arrows, "select"}, {enter, "detail"}, {"f", "filter"}, {"/", "search"}, {"Tab", "activity"}, {"p", "pause"}, {"r", "refresh"}, {"t", "theme"}}
@@ -540,11 +547,11 @@ func (p *painter) helpBox() {
 	moveFind := []seg2{
 		head("Move"),
 		k(arrows, "select a row; PgUp PgDn page, Home End jump"),
-		k("Tab  1  2  3", "Agents, Log and Activity tabs"),
+		k("Tab  1 2 3 4", "Agents, Log, Activity and Pending tabs"),
 		k("Enter  d", "full detail of the selected row; [ ] step through rows"),
 		head("Find"),
 		k("s  S", "sort the agents by the next column; reverse it"),
-		k("f", "filter by verdict, kind (log) or tool class (activity)"),
+		k("f", "filter by verdict, kind (log), tool class (activity) or state (pending)"),
 		k("/", "search; Esc clears the search and the filter"),
 		k("g  u", "Log tab: gateway view; u: quota use and refusals"),
 	}

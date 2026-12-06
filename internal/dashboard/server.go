@@ -87,6 +87,9 @@ type Source struct {
 	Scan    func(ctx context.Context) (*ScanResult, error)
 	Tags    func() ([]Tag, error)
 	Revoked func() ([]Revoked, error)
+	// Approvals reads the requests that wait for a human approval and the
+	// approvals in force (nil: the page says how to set them up).
+	Approvals ApprovalsFunc
 
 	// LaunchLog is the launch log file (launches.jsonl).
 	LaunchLog string
@@ -115,7 +118,7 @@ type Server struct {
 
 	// scanMemo, tagsMemo and revokedMemo share one result among concurrent
 	// requests for scanTTL.
-	scanMemo, tagsMemo, revokedMemo memo
+	scanMemo, tagsMemo, revokedMemo, approvalsMemo memo
 	// lastGood is the newest scan that succeeded (read only inside the scan
 	// memo's single flight).
 	lastGood   *scanPayload
@@ -353,6 +356,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		serveList(s, w, r, &s.tagsMemo, s.src.Tags, []Tag{})
 	case "/api/revoked":
 		serveList(s, w, r, &s.revokedMemo, s.src.Revoked, []Revoked{})
+	case "/api/approvals":
+		s.serveApprovals(w, r)
 	case "/api/launches":
 		s.serveLaunches(w, r)
 	case "/api/report":

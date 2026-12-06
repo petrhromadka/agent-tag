@@ -1,4 +1,4 @@
- agent-tag top  on build-1  │ ✗ 0/7 accounted for                    1 Agents   2 Log   3 Activity
+ agent-tag top  on build-1  │ ✗ 0/7 accounted for      1 Agents   2 Log   3 Activity   4 Pending 3
  9 launch log records            g gateway view · /home/alice/.local/state/agent-tag/launches.jsonl
   TIME         EVENT         VERDICT     AGENT        OWNER              PID  DETAIL
 ▶ 11:59:48     enforced      denied      gemini       Acme Security     6001  revoked: denied (sto…

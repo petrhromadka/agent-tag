@@ -9,8 +9,12 @@ bundle [flags]
 Sign an org trust bundle: owner keys to trust, registries to pull.
 .PP
 Signs an org trust bundle: the owner keys that machines should trust and the registries they should
-pull. Machines that trust your org key then follow the bundle.
+pull. Machines that trust your org key then follow the bundle. \-\-approver (repeatable) adds approver
+public keys, whose approvals those machines accept.
 .SH OPTIONS
+.TP
+\fB\-\-approver\fR \fIvalue\fR
+approver public key file (from 'keygen \-\-approver') whose approvals machines should accept (repeatable)
 .TP
 \fB\-\-home\fR \fIstring\fR
 state directory (default $AGENT_TAG_HOME or the user config dir)

@@ -10,7 +10,12 @@ Create an owner key pair.
 .PP
 Creates the Ed25519 key pair that signs your tags and trusts its public key on this machine. The
 private key is written readable by you only. Share the public key so others can verify your tags.
+With \-\-approver it creates an approver key instead, the key of a person who approves tool calls and
+routes that a require_approval rule holds ('agent\-tag approve'); it cannot sign a tag.
 .SH OPTIONS
+.TP
+\fB\-\-approver\fR
+create an approver key pair instead: the key of a person who approves tool calls and gateway routes ('agent\-tag approve'); it cannot sign tags
 .TP
 \fB\-\-home\fR \fIstring\fR
 state directory (default $AGENT_TAG_HOME or the user config dir)

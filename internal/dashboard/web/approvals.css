@@ -1,0 +1,49 @@
+/* agent-tag dashboard: approvals page and the overview card. Shared tokens and components live in app.css. */
+
+.ap-card[hidden] { display: none; }
+.ap-card + .ap-card { margin-top: var(--gap); }
+.ap-sub { margin: 2px 0 0; font-size: var(--fs-sm); }
+
+.ap-list { list-style: none; margin: 0; padding: 0; }
+.ap-row { display: flex; align-items: flex-start; gap: var(--sp-4); padding: 14px var(--sp-4); }
+.ap-row + .ap-row { border-top: 1px solid var(--border); }
+.ap-badges { flex: none; width: 128px; display: grid; gap: 6px; justify-items: start; }
+.ap-surface { font-size: var(--fs-xs); }
+.ap-text { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.ap-what { font-family: var(--mono); font-size: var(--fs-sm); font-weight: 600; overflow-wrap: anywhere; }
+.ap-meta, .ap-asked, .ap-prev { font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.ap-note { font-size: var(--fs-sm); color: var(--text); }
+.ap-until { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px; font-size: var(--fs-sm); color: var(--mine-ink); }
+.ap-until svg { flex: none; }
+.ap-until.ending { color: var(--untagged-ink); }
+.ap-cmd { display: flex; align-items: flex-start; gap: var(--sp-2); margin-top: 4px; }
+.ap-cmd code {
+  flex: 1; min-width: 0; display: block; padding: 8px 11px; white-space: pre; overflow-x: auto;
+  font-size: var(--fs-xs); line-height: 1.6; background: var(--surface-2); border-radius: 8px;
+}
+.ap-cmd .copy { flex: none; margin: 3px 0 0; }
+
+.ap-how { padding: var(--sp-4) var(--sp-5) var(--sp-5); display: grid; gap: var(--sp-3); max-width: 70ch; margin: 0 auto; text-align: left; }
+.ap-how p { margin: 0; }
+
+/* the overview card */
+.ov-appr .ov-body { padding: 0; }
+.ov-appr .ap-row { padding: 10px var(--sp-4); }
+.ov-appr .ap-badges { width: 96px; }
+.ov-appr .ov-more { border-top: 1px solid var(--border); }
+.ov-appr .ov-teach { padding: var(--sp-4); }
+
+@media (max-width: 720px) {
+  .ap-row { flex-direction: column; gap: var(--sp-2); padding: 12px 14px; }
+  .ap-badges { width: auto; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+  .ov-appr .ap-badges { width: auto; }
+}
+
+@media (forced-colors: active) {
+  .ap-row[data-state="pending"] { border-left: 3px solid Highlight; }
+}
+
+@media print {
+  .ap-cmd .copy { display: none; }
+  .ap-row { break-inside: avoid; }
+}

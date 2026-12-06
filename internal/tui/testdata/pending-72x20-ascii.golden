@@ -1,0 +1,20 @@
+ agent-tag top  on bu...   1 Agents   2 Log   3 Activity   4 Pending 3
+ 3 pending, 1 approved     /home/alice/.local/state/agent-tag/approvals
+  ASKED        STATE       WHERE    WHAT            RULE          TIMES
+> 11:59:20     ! pending   hook     Bash: git p...  git-push          3
+  11:58:00     ! pending   hook     Write: /etc...  outside-w...      1
+  11:57:00     ! pending   gateway  gateway: PO...  opus-need...      5
+  11:52:00     + approved  hook     Bash: terra...  infra             2
+
+
+
+- detail --------------------------------------------------------- 1/4 -
+  state     ! pending  the hook refused the call until a person
+            approves it
+  call      Bash: git push origin main --force-with-lease
+  approve   agent-tag approve apr_9c65b1b00a3c4cd3 --ttl 10m
+            run it with your approver key; --once makes it good for one
+            use. This screen never approves.
+            ... 8 more lines: Enter shows all
+                                n: 1 note | scanned 12:00:00 | every 3s
+ j/k select  Enter detail  f filter  / search           ? help  q quit

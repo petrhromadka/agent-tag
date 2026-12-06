@@ -39,6 +39,9 @@ type base struct {
 	policy   *PolicyStore // nil: no policy
 	limiter  *Limiter     // the buckets of the policy's quotas
 	identity UpstreamIdentity
+	// approvals is where approvals of gated requests are looked up and
+	// refused requests are written; nil: no approvals directory.
+	approvals *Approvals
 }
 
 func newBase(v *Verifier, mode string, authz bool, maxBody int64, log Logger, hostname string, sessions []string, now func() time.Time) (base, error) {

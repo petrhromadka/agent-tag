@@ -307,6 +307,50 @@ type GWFinding struct {
 	Requests int
 }
 
+// Approval is a request that waits for a human approval, or has one: a tool
+// call or a gateway route that a require_approval rule holds. The screen only
+// shows it, with the command a person runs to approve it.
+type Approval struct {
+	Request string // apr_...
+	Surface string // hook or gateway
+	// State is "pending" or "approved".
+	State  string
+	Tool   string
+	Detail string
+	Rule   string
+	// Message is the operator's note of the rule.
+	Message string
+	TagID   string
+	Kind    string
+	Host    string
+	Launch  string
+	Session string
+	Count   int
+	Created time.Time
+	Last    time.Time
+	// Expires, Once and ApprovedBy are those of an approved request's
+	// approval (the key is a short key id).
+	Expires    time.Time
+	Once       bool
+	ApprovedBy string
+	// Previous says why an earlier approval of a pending request no longer
+	// counts: expired, used, or an error.
+	Previous string
+	// Command is what a person runs to approve the request.
+	Command string
+}
+
+// pendingGroups are the filters of the Pending tab.
+var pendingGroups = []string{"all", "pending", "approved"}
+
+func (a *Approval) matches(q string) bool {
+	if q == "" {
+		return true
+	}
+	hay := strings.ToLower(strings.Join([]string{a.Request, a.Surface, a.State, a.Tool, a.Detail, a.Rule, a.TagID, a.Kind, a.Host, a.Message}, "\x00"))
+	return containsAll(hay, q)
+}
+
 // Data is what one refresh found.
 type Data struct {
 	Time   time.Time
@@ -323,6 +367,10 @@ type Data struct {
 	ActivityFiles []string
 	// Gateway is set when gateway logs were given.
 	Gateway *Gateway
+	// Approvals are the requests of the approvals directory that wait for a
+	// person or are approved, newest first; ApprovalDir is that directory.
+	Approvals   []Approval
+	ApprovalDir string
 	// Notes are things worth knowing about this refresh: unreadable
 	// processes, log lines that were skipped.
 	Notes []string

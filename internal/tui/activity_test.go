@@ -45,14 +45,14 @@ func TestGoldenActivityEmpty(t *testing.T) {
 
 func TestTabsCycleThroughActivity(t *testing.T) {
 	m := loaded(t, 100, 30, Options{})
-	for i, want := range []int{tabLog, tabActivity, tabAgents} {
+	for i, want := range []int{tabLog, tabActivity, tabPending, tabAgents} {
 		m.Key(Key{Code: KeyTab})
 		if m.tab != want {
 			t.Fatalf("Tab %d: tab %d, want %d", i+1, m.tab, want)
 		}
 	}
 	m.Key(Key{Code: KeyBackTab})
-	if m.tab != tabActivity {
+	if m.tab != tabPending {
 		t.Errorf("Shift-Tab goes back: tab %d", m.tab)
 	}
 	m.Key(R('1'))

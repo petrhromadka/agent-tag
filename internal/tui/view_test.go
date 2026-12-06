@@ -340,3 +340,33 @@ func TestEventTimeShowsTheDateForOlderRecords(t *testing.T) {
 		t.Errorf("yesterday: %q", got)
 	}
 }
+
+// The Pending tab: requests that a require_approval rule holds, the
+// approved one after them, and the command that approves each, as text.
+func TestGoldenPendingTab(t *testing.T) {
+	m := loaded(t, 100, 24, Options{})
+	m.Key(R('4'))
+	golden(t, "pending-100x24", screen(m))
+}
+
+func TestGoldenPendingDetail(t *testing.T) {
+	m := loaded(t, 100, 30, Options{})
+	m.Key(R('4'))
+	m.Key(Key{Code: KeyEnter})
+	golden(t, "pending-detail-100x30", screen(m))
+}
+
+func TestGoldenPendingASCII(t *testing.T) {
+	m := loaded(t, 72, 20, Options{ASCII: true})
+	m.Key(R('4'))
+	golden(t, "pending-72x20-ascii", screen(m))
+}
+
+func TestGoldenPendingEmpty(t *testing.T) {
+	m := NewModel(Options{Theme: ThemeByName("mono")}, 100, 16)
+	d := demoData()
+	d.Approvals, d.ApprovalDir = nil, "/home/alice/.local/state/agent-tag/approvals"
+	m.Apply(d, nil, testNow)
+	m.Key(R('4'))
+	golden(t, "pending-empty-100x16", screen(m))
+}

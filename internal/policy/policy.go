@@ -252,6 +252,30 @@ func absoluteSource(s string) bool {
 // Trust loads the machine's trusted owner keys, the public keys in trusted/.
 func (p *Policy) Trust() (tag.TrustSet, error) { return p.keys("trusted") }
 
+// ApproverTrust loads the approver keys whose approvals this machine accepts,
+// the approver public keys in approvers/.
+func (p *Policy) ApproverTrust() (tag.TrustSet, error) {
+	set := tag.TrustSet{}
+	files, err := p.files("approvers", ".pub")
+	if err != nil {
+		return nil, err
+	}
+	for _, f := range files {
+		data, err := os.ReadFile(f)
+		if err != nil {
+			return nil, err
+		}
+		pub, err := tag.ParseApproverPublicKey(string(data))
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", f, err)
+		}
+		if err := set.Add(pub); err != nil {
+			return nil, err
+		}
+	}
+	return set, nil
+}
+
 // OrgTrust loads the org keys whose trust bundles this machine accepts, the
 // public keys in org/.
 func (p *Policy) OrgTrust() (tag.TrustSet, error) { return p.keys("org") }
@@ -263,6 +287,16 @@ func (p *Policy) CacheDir() string { return filepath.Join(p.Dir, "registries") }
 // Check fails unless path is administrator-owned and writable by nobody
 // else, as every file the policy uses must be.
 func (p *Policy) Check(path string) error {
+	if err := secure(path); err != nil {
+		return fmt.Errorf("machine policy: %w", err)
+	}
+	return nil
+}
+
+// CheckFile fails unless path is administrator-owned and writable by nobody
+// else: the check every file of the machine policy directory must pass, for
+// a file that is read without a loaded Policy (the hook policy).
+func CheckFile(path string) error {
 	if err := secure(path); err != nil {
 		return fmt.Errorf("machine policy: %w", err)
 	}

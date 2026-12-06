@@ -37,6 +37,15 @@ func WritePlain(w io.Writer, d Data, now time.Time, opt PlainOptions) error {
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "%d agents%s: %s\n", len(d.Agents), dev, strings.Join(parts, ", "))
+	pending := 0
+	for i := range d.Approvals {
+		if d.Approvals[i].State == statePending {
+			pending++
+		}
+	}
+	if pending > 0 {
+		fmt.Fprintf(&b, "%s waiting for an approval: agent-tag approve --list\n", plural(pending, "request", "requests"))
+	}
 	if len(d.Agents) > 0 {
 		m := NewModel(Options{Theme: ThemeByName("mono"), ASCII: opt.ASCII}, width, len(d.Agents)+2)
 		m.data, m.loaded, m.now = d, true, now

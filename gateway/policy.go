@@ -83,6 +83,14 @@ type PolicyFile struct {
 	// QuotaRule. They apply to requests with a valid proof that the deny and
 	// allow rules let through.
 	Quotas []QuotaRule `json:"quotas,omitempty"`
+	// RequireApproval rules hold the requests they match until a person with
+	// an approver key has approved them ('agent-tag approve'): the first
+	// matching rule gates the request, which goes on only with a valid
+	// approval for its tag and that rule, in the Agent-Tag-Approval field or
+	// in the gateway's approvals directory. Only requests that the deny and
+	// allow rules let through are asked for one. A rule's message is the
+	// operator's note to the person who is refused.
+	RequireApproval []PolicyRule `json:"require_approval,omitempty"`
 }
 
 // Policy decides, for a request with a valid proof, whether the owner, the
@@ -95,6 +103,7 @@ type Policy struct {
 	quotas      []QuotaRule
 	noAllowMsg  string
 	tokenQuotas bool // a quota has a daily token budget
+	approval    []PolicyRule
 }
 
 // PolicyDecision is the outcome of Policy.Eval.
@@ -145,6 +154,9 @@ func ParsePolicy(data []byte) (*Policy, error) {
 			if kind == "allow" && r.Reason != "" {
 				return fmt.Errorf("policy: allow rule %q has a reason (only deny rules have one)", r.ID)
 			}
+			if kind == "require_approval" && r.Reason != "" {
+				return fmt.Errorf("policy: require_approval rule %q has a reason (only deny rules have one; message is the note to the person refused)", r.ID)
+			}
 			if kind == "allow" && r.Message != "" {
 				return fmt.Errorf("policy: allow rule %q has a message (only deny rules and quotas have one; no_allow_message covers a request no allow rule matches)", r.ID)
 			}
@@ -167,6 +179,9 @@ func ParsePolicy(data []byte) (*Policy, error) {
 		return nil, err
 	}
 	if err := check("allow", f.Allow); err != nil {
+		return nil, err
+	}
+	if err := check("require_approval", f.RequireApproval); err != nil {
 		return nil, err
 	}
 	if len(f.NoAllowMessage) > maxMessage {
@@ -195,7 +210,7 @@ func ParsePolicy(data []byte) (*Policy, error) {
 		}
 		tokens = tokens || q.TokensPerDay > 0
 	}
-	return &Policy{deny: f.Deny, allow: f.Allow, quotas: f.Quotas, noAllowMsg: f.NoAllowMessage, tokenQuotas: tokens}, nil
+	return &Policy{deny: f.Deny, allow: f.Allow, quotas: f.Quotas, noAllowMsg: f.NoAllowMessage, tokenQuotas: tokens, approval: f.RequireApproval}, nil
 }
 
 // maxMessage bounds an operator message: it goes into every refusal.
@@ -245,6 +260,20 @@ func LoadPolicy(path string) (*Policy, error) {
 
 // Rules returns the number of rules, deny and allow.
 func (p *Policy) Rules() (deny, allow int) { return len(p.deny), len(p.allow) }
+
+// ApprovalRules returns the number of require_approval rules.
+func (p *Policy) ApprovalRules() int { return len(p.approval) }
+
+// ApprovalRule returns the first require_approval rule that matches a request
+// whose proof is valid, or nil.
+func (p *Policy) ApprovalRule(res Result, path string) *PolicyRule {
+	for i := range p.approval {
+		if p.approval[i].matches(res, path) {
+			return &p.approval[i]
+		}
+	}
+	return nil
+}
 
 // Quotas returns the number of quota rules.
 func (p *Policy) Quotas() int { return len(p.quotas) }

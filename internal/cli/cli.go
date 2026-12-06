@@ -67,6 +67,7 @@ Commands:
   hook       record an agent's tool call in the action log, from its tool hooks
   audit      check the hash chain and signed checkpoints of the logs; import OpenTelemetry tool events
   evidence   write and check a signed evidence bundle of the logs, the reconcile output and the tags
+  approve    sign a short-lived human approval for a tool call or gateway route that a rule holds
   integrate  print the hook and wrapper configuration for an agent
   catalog    list and search the AI agents agent-tag knows, and how each can be attached
   list       show running tagged agents, known tags with --tags, revoked ids with --revoked
@@ -142,6 +143,8 @@ func (a *App) Run(args []string) int {
 		return a.audit(rest)
 	case "evidence":
 		return a.evidenceCmd(rest)
+	case "approve":
+		return a.approve(rest)
 	case "integrate":
 		return a.integrate(rest)
 	case "catalog":

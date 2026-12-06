@@ -53,6 +53,7 @@ func (a *App) gateway(args []string) int {
 	fs.Var(&me, "me", "count tags of this key as mine: a fingerprint or short key id (repeatable; default: the owner keys in the store)")
 	fs.Var(&pub, "pub", "trust only this public key file instead of the store's trusted keys (repeatable)")
 	fs.Var(&revs, "revocations", "also read this revocation list file (repeatable)")
+	approvalsDir := fs.String("approvals", "", "directory of the approvals for the policy's require_approval rules: refused requests are written there and approvals read from it (default $AGENT_TAG_APPROVALS or approvals/ next to the action log)")
 	reload := fs.Duration("reload", time.Minute, "rebuild the trust (keys, registries, revocation lists) this often; 0 loads it once")
 	authz := fs.Bool("authz", false, "serve the authorization endpoint instead of proxying: 200 allow, 401/403/503 deny")
 	authzPrefix := fs.String("authz-prefix", "", "path prefix the front proxy adds to the original path (Envoy path_prefix); removed before verifying (needs --authz)")
@@ -185,7 +186,7 @@ func (a *App) gateway(args []string) int {
 		fmt.Fprintf(a.Stdout, "gateway configuration ok (%s): %d trusted owner keys", label, len(t.Keys))
 		if p := policies.Load(); p != nil {
 			d, al := p.Rules()
-			fmt.Fprintf(a.Stdout, ", policy with %d deny and %d allow rules%s", d, al, quotaNote(p.Quotas(), " and "))
+			fmt.Fprintf(a.Stdout, ", policy with %d deny and %d allow rules%s%s", d, al, quotaNote(p.Quotas(), " and "), approvalNote(p.ApprovalRules(), " and "))
 		}
 		fmt.Fprintln(a.Stdout)
 		return exitOK
@@ -218,13 +219,18 @@ func (a *App) gateway(args []string) int {
 	}
 	logger := gateway.MultiLogger(lw, metrics)
 
+	approvals, err := a.gatewayApprovals(s, *approvalsDir)
+	if err != nil {
+		a.errorf("gateway: --approvals: %v", err)
+		return exitInvalid
+	}
 	var handler http.Handler
 	if *authz {
 		handler, err = gateway.NewAuthz(gateway.AuthzConfig{Verifier: verifier, Mode: *mode, Prefix: *authzPrefix,
-			TrustForwarded: *trustForwarded, MaxBody: bodyLimit, Policy: policies, UpstreamIdentity: identity, Log: logger, SessionHeaders: sessions})
+			TrustForwarded: *trustForwarded, MaxBody: bodyLimit, Policy: policies, UpstreamIdentity: identity, Approvals: approvals, Log: logger, SessionHeaders: sessions})
 	} else {
 		handler, err = gateway.NewProxy(gateway.ProxyConfig{Verifier: verifier, Routes: parsed, Mode: *mode,
-			MaxBody: bodyLimit, Policy: policies, UpstreamIdentity: identity, Log: logger, SessionHeaders: sessions})
+			MaxBody: bodyLimit, Policy: policies, UpstreamIdentity: identity, Approvals: approvals, Log: logger, SessionHeaders: sessions})
 	}
 	if err != nil {
 		a.errorf("gateway: %v", err)
@@ -283,7 +289,7 @@ func (a *App) gateway(args []string) int {
 	}
 	if p := policies.Load(); p != nil {
 		d, al := p.Rules()
-		fmt.Fprintf(a.Stderr, "agent-tag gateway: policy %s (%d deny, %d allow rules%s)\n", *policyFile, d, al, quotaNote(p.Quotas(), ", "))
+		fmt.Fprintf(a.Stderr, "agent-tag gateway: policy %s (%d deny, %d allow rules%s%s)\n", *policyFile, d, al, quotaNote(p.Quotas(), ", "), approvalNote(p.ApprovalRules(), ", "))
 	}
 	if opsNote != "" {
 		fmt.Fprintf(a.Stderr, "agent-tag gateway: %s\n", opsNote)
@@ -322,6 +328,26 @@ func (a *App) gateway(args []string) int {
 		_ = srv.Close() // long streams still open after the grace period
 	}
 	return exitOK
+}
+
+// approvalNote returns sep and the number of require_approval rules, or
+// nothing when the policy has none.
+func approvalNote(n int, sep string) string {
+	if n == 0 {
+		return ""
+	}
+	return sep + plural(n, "require_approval rule")
+}
+
+// gatewayApprovals returns where the gateway keeps approvals: the approvals
+// directory, and the approver keys read from the store, the machine policy and
+// the pulled trust bundles, at most once every 30 seconds.
+func (a *App) gatewayApprovals(s *store.Store, dirFlag string) (*gateway.Approvals, error) {
+	dir, err := approvalDir(dirFlag)
+	if err != nil {
+		return nil, err
+	}
+	return &gateway.Approvals{Dir: dir, Approvers: cachedApprovers(s)}, nil
 }
 
 // quotaNote returns sep and the number of quota rules, or nothing when the

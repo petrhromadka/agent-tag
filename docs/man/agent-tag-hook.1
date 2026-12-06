@@ -7,8 +7,10 @@ hook <pre|post|event> [\-\-agent <kind>] [\-\-tag <id>] [\-\-record\-args]
 .SH DESCRIPTION
 .PP
 Run from an agent's tool hooks ('agent\-tag integrate <agent> \-\-audit' prints the configuration).
-Reads the hook input on stdin and appends one record per tool call to the action log. It never
-blocks a tool call, writes nothing to stdout and always exits 0.
+Reads the hook input on stdin and appends one record per tool call to the action log. Without a
+hook policy it never blocks a tool call, writes nothing to stdout and always exits 0. With a
+require_approval rule in enforce mode (hook\-policy.json) it refuses a gated call that no person
+approved: the message goes to stderr, the exit status is 2.
 .SH OPTIONS
 .TP
 \fB\-\-agent\fR \fIstring\fR

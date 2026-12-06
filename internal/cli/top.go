@@ -14,11 +14,14 @@ import (
 	"time"
 
 	"github.com/petrhromadka/agent-tag/gateway"
+	"github.com/petrhromadka/agent-tag/internal/approval"
 	"github.com/petrhromadka/agent-tag/internal/audit"
 	"github.com/petrhromadka/agent-tag/internal/enforce"
 	"github.com/petrhromadka/agent-tag/internal/launchlog"
 	"github.com/petrhromadka/agent-tag/internal/marker"
 	"github.com/petrhromadka/agent-tag/internal/reconcile"
+	"github.com/petrhromadka/agent-tag/internal/store"
+	"github.com/petrhromadka/agent-tag/internal/tag"
 	"github.com/petrhromadka/agent-tag/internal/telemetry"
 	"github.com/petrhromadka/agent-tag/internal/tui"
 )
@@ -44,6 +47,10 @@ type topSource struct {
 	// tab; named are the paths the user gave, whose absence is worth a note.
 	feed  *activityFeed
 	named map[string]bool
+	// approvalDir is the approvals directory the Pending tab reads, and
+	// approvers the keys whose approvals count (nil: none do).
+	approvalDir string
+	approvers   func() (tag.TrustSet, error)
 }
 
 // Fetch scans once. The launch log records it returns are only those
@@ -81,7 +88,40 @@ func (s *topSource) Fetch(now time.Time) (tui.Data, error) {
 		d.ActivityFiles = s.feed.names
 		d.Notes = append(d.Notes, notes...)
 	}
+	d.ApprovalDir = s.approvalDir
+	if s.approvalDir != "" {
+		var trust tag.TrustSet
+		if s.approvers != nil {
+			var terr error
+			if trust, terr = s.approvers(); terr != nil {
+				d.Notes = append(d.Notes, "approver keys: "+terr.Error()+" (no approval counts as in force)")
+			}
+		}
+		entries, err := approval.Scan(s.approvalDir, now, trust)
+		if err != nil {
+			d.Notes = append(d.Notes, "approvals: "+err.Error())
+		}
+		d.Approvals = topApprovals(entries)
+	}
 	return d, nil
+}
+
+// topApprovals reshapes the requests of the approvals directory for the
+// Pending tab.
+func topApprovals(entries []approval.Entry) []tui.Approval {
+	out := make([]tui.Approval, 0, len(entries))
+	for _, e := range entries {
+		r := e.Request
+		created, _ := time.Parse(time.RFC3339Nano, r.Created)
+		a := tui.Approval{Request: r.ID, Surface: r.Surface, State: e.State, Tool: r.Tool, Detail: r.Detail, Rule: r.Rule, Message: r.Message,
+			TagID: r.Tag, Kind: r.Kind, Host: r.Host, Launch: r.Launch, Session: r.Session, Count: r.Count,
+			Created: created, Last: r.LastTime(), Previous: e.Previous, Command: r.Command()}
+		if e.Approval != nil {
+			a.Expires, a.Once, a.ApprovedBy = e.Approval.Expires(), e.Approval.Once, tag.ShortKeyID(e.Approval.KID)
+		}
+		out = append(out, a)
+	}
+	return out
 }
 
 // gatewayStamp identifies the state of the gateway log files.
@@ -344,6 +384,7 @@ func (a *App) top(args []string) int {
 	var actionLogs, otelLogs multi
 	fs.Var(&actionLogs, "action-log", "action log ('agent-tag hook') shown in tab 3 (repeatable; default: actions.jsonl next to the launch log, or $AGENT_TAG_ACTION_LOG)")
 	fs.Var(&otelLogs, "otel-log", "also show in tab 3 the tool calls in this OTLP JSON logs file of an agent's own OpenTelemetry export (Claude Code, Codex; repeatable)")
+	approvals := fs.String("approvals", "", "approvals directory to show in tab 4 (default $AGENT_TAG_APPROVALS or approvals/ next to the action log)")
 	tf := addTrackerFlags(fs, home)
 	pos, code, ok := a.parse(fs, args)
 	if !ok {
@@ -401,6 +442,12 @@ func (a *App) top(args []string) int {
 		}
 	}
 	src.feed = newActivityFeed(actionLogs, otelLogs)
+	if dir, err := approvalDir(*approvals); err == nil {
+		src.approvalDir = dir
+		if st, err := store.Open(*home); err == nil {
+			src.approvers = cachedApprovers(st)
+		}
+	}
 	if a.jsonMode() {
 		return a.topJSON(t)
 	}

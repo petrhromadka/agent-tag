@@ -71,6 +71,18 @@ type LogRecord struct {
 	TokensOut int64  `json:"tokens_out,omitempty"`
 	Usage     string `json:"usage,omitempty"`
 
+	// Approval is "required" or "granted" when a require_approval rule of the
+	// policy matched the request (valid proof). ApprovalRule is the rule,
+	// ApprovalRequest the request id ('agent-tag approve' takes it) and, for
+	// a granted request, ApprovalID and ApprovedBy name the approval and the
+	// short key id of the approver. In observe mode "required" is logged and
+	// the request is forwarded.
+	Approval        string `json:"approval,omitempty"`
+	ApprovalRule    string `json:"approval_rule,omitempty"`
+	ApprovalRequest string `json:"approval_request,omitempty"`
+	ApprovalID      string `json:"approval_id,omitempty"`
+	ApprovedBy      string `json:"approved_by,omitempty"`
+
 	// DenyReason is the Agent-Tag-Deny-Reason of a request the gateway
 	// refused (or could not serve), and DenyRule the policy or quota rule
 	// that decided, when one did.

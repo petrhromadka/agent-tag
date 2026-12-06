@@ -37,6 +37,7 @@ const (
 	tabAgents = iota
 	tabLog
 	tabActivity
+	tabPending
 	numTabs
 )
 
@@ -46,6 +47,7 @@ const (
 	listLog
 	listGateway
 	listActivity
+	listPending
 	numLists
 )
 
@@ -198,6 +200,8 @@ func (m *Model) list() int {
 		return listAgents
 	case m.tab == tabActivity:
 		return listActivity
+	case m.tab == tabPending:
+		return listPending
 	case m.gwView:
 		return listGateway
 	}
@@ -268,6 +272,41 @@ func (m *Model) logRows() []*Event {
 		out = append(out, e)
 	}
 	return out
+}
+
+// pendingRows returns the requests to show: those that wait for a person
+// first, then the approved ones, each newest first.
+func (m *Model) pendingRows() []*Approval {
+	ls := &m.lists[listPending]
+	var out []*Approval
+	for i := range m.data.Approvals {
+		a := &m.data.Approvals[i]
+		if g := pendingGroups[ls.filter]; g != "all" && a.State != g {
+			continue
+		}
+		if !a.matches(ls.query) {
+			continue
+		}
+		out = append(out, a)
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if pi, pj := out[i].State == "pending", out[j].State == "pending"; pi != pj {
+			return pi
+		}
+		return out[i].Last.After(out[j].Last)
+	})
+	return out
+}
+
+// pendingCount is the number of requests that wait for a person.
+func (m *Model) pendingCount() int {
+	n := 0
+	for i := range m.data.Approvals {
+		if m.data.Approvals[i].State == "pending" {
+			n++
+		}
+	}
+	return n
 }
 
 // gwRow is a row of the gateway view: a launch, or a finding; in the use
@@ -355,6 +394,13 @@ func (m *Model) keys(i int) []string {
 		out := make([]string, len(rows))
 		for j, c := range rows {
 			out[j] = strconv.Itoa(c.seq)
+		}
+		return out
+	case listPending:
+		rows := m.pendingRows()
+		out := make([]string, len(rows))
+		for j, a := range rows {
+			out[j] = a.Request
 		}
 		return out
 	}
@@ -469,7 +515,7 @@ func (m *Model) hasFilter() bool {
 	if m.list() == listAgents {
 		return ls.filter >= 0
 	}
-	return (m.list() == listLog || m.list() == listActivity) && ls.filter != 0
+	return (m.list() == listLog || m.list() == listActivity || m.list() == listPending) && ls.filter != 0
 }
 
 func (m *Model) clearFilter() {
@@ -529,6 +575,8 @@ func (m *Model) runeKey(r rune) Action {
 		m.setTab(tabLog)
 	case '3':
 		m.setTab(tabActivity)
+	case '4':
+		m.setTab(tabPending)
 	case 'g':
 		if m.opt.Gateway && m.tab == tabLog {
 			m.gwView, m.zoom, m.dscroll = !m.gwView, false, 0
@@ -571,6 +619,9 @@ func (m *Model) runeKey(r rune) Action {
 			m.reselect(i)
 		case listActivity:
 			ls.filter = (ls.filter + 1) % len(actGroups)
+			m.reselect(i)
+		case listPending:
+			ls.filter = (ls.filter + 1) % len(pendingGroups)
 			m.reselect(i)
 		}
 	case '/':

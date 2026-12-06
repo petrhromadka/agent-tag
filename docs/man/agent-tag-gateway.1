@@ -17,6 +17,9 @@ Operations: /healthz, /readyz and /metrics (Prometheus text) are served on the l
 trust, the \-\-policy file and the log file; SIGINT and SIGTERM drain and stop. See docs/gateway.md.
 .SH OPTIONS
 .TP
+\fB\-\-approvals\fR \fIstring\fR
+directory of the approvals for the policy's require_approval rules: refused requests are written there and approvals read from it (default $AGENT_TAG_APPROVALS or approvals/ next to the action log)
+.TP
 \fB\-\-authz\fR
 serve the authorization endpoint instead of proxying: 200 allow, 401/403/503 deny
 .TP

@@ -18,6 +18,9 @@ Stop it with Ctrl+C.
 \fB\-\-allow\-remote\fR
 accept a \-\-listen address that is not on the loopback interface; needs \-\-token\-file. The dashboard speaks plain HTTP: put TLS in front of it, or use an SSH tunnel
 .TP
+\fB\-\-approvals\fR \fIstring\fR
+approvals directory to show on the Approvals page (default $AGENT_TAG_APPROVALS or approvals/ next to the action log)
+.TP
 \fB\-\-catalog\fR \fIstring\fR
 agent catalog file (default: the built\-in catalog, catalog/agents.json)
 .TP

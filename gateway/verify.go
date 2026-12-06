@@ -83,7 +83,7 @@ var errNoTrust = errors.New("no trust loaded yet")
 // ProofFields are the request fields the gateway consumes. A forwarded
 // request never carries them; Authz lists them for the front proxy to remove.
 var ProofFields = []string{"signature", "signature-input", "content-digest",
-	"agent-tag-token", "agent-tag-launch", "agent-tag-delegation", "agent-tag-receipts", "x-agent-tag"}
+	"agent-tag-token", "agent-tag-launch", "agent-tag-delegation", "agent-tag-receipts", "agent-tag-approval", "x-agent-tag"}
 
 // Result is the outcome of verifying one request: the verdict and, for
 // claim-invalid, the reason, plus the claims that could be read from the
