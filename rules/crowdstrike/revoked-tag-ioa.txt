@@ -1,5 +1,14 @@
 agent-tag: CrowdStrike Falcon Custom IOA rule for revoked tag ids - how to create and update it
 
+# GENERATED BEGIN frameworks: threat framework ids (go run ./cmd/rulegen; edit rules/frameworks.json)
+# MITRE ATLAS v2026.11 techniques: AML.T0012 Valid Accounts
+# MITRE ATLAS v2026.11 mitigations: AML.M0026 Manage AI Agent Service Access
+# OWASP Agentic Top 10 2026: ASI03 Identity and Privilege Abuse
+# OWASP NHI Top 10 2025: NHI1:2025 Improper Offboarding
+# Why: The Custom IOA rule for revoked tag ids.
+# Mapping: rules/frameworks.json; what is and is not covered: docs/threat-model.md
+# GENERATED END frameworks
+
 STATUS: NOT tested against a live Falcon tenant; JSON validated in go test only. Everything below
 was read from the sources named in the last section and never run. Treat each API call as a draft
 to check against your tenant (the Falcon API swagger and the console) before you rely on it.

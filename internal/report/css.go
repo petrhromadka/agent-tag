@@ -74,6 +74,16 @@ td .badge{white-space:nowrap}
 .finding{margin:8px 0 0;font-size:14px}
 .finding .badge{background:var(--untagged-t);color:var(--untagged)}
 .finding.allowed .badge{background:var(--soft);color:var(--muted)}
+.fw{margin:8px 0 0;font-size:13px}
+.fw-label{color:var(--muted);margin-right:2px}
+.fw-id{display:inline-block;margin:0 2px 2px 0;padding:0 6px;border-radius:4px;background:var(--soft);color:var(--text);text-decoration:none}
+.findings .fw{margin:0}
+.fw-groups h3{margin:14px 0 6px;font-size:13px;font-weight:600;color:var(--muted)}
+.fw-groups h3:first-child{margin-top:4px}
+.fw-chips{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px 8px}
+.fw-chips li{border:1px solid var(--line);border-radius:6px;background:var(--soft);padding:3px 9px;font-size:13px;overflow-wrap:anywhere}
+.fw-chips code{font-weight:600}
+.fw-chips .n{color:var(--muted);font-size:12px;margin-left:4px}
 .facts{display:flex;flex-wrap:wrap;gap:4px 22px;margin:10px 0 0;font-size:13px}
 .facts>div{display:flex;gap:6px;min-width:0}
 .facts .wide{flex-basis:100%}

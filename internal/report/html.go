@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/petrhromadka/agent-tag/internal/framework"
 	"github.com/petrhromadka/agent-tag/internal/reconcile"
 )
 
@@ -29,6 +30,7 @@ func (r *Report) WriteHTML(w io.Writer) error {
 	b.WriteString("<main id=\"main\">\n")
 	if r.GatewayOnly {
 		r.htmlActions(&b)
+		r.htmlFrameworks(&b)
 		r.htmlTraffic(&b)
 		r.htmlConfigs(&b)
 	} else {
@@ -36,6 +38,7 @@ func (r *Report) WriteHTML(w io.Writer) error {
 		r.htmlAttention(&b)
 		r.htmlDiff(&b)
 		r.htmlActions(&b)
+		r.htmlFrameworks(&b)
 		r.htmlEntities(&b, "owners", "By owner", "Owner", r.Owners, "Hosts", "who the agents belong to")
 		r.htmlEntities(&b, "hosts", "By host", "Host", r.Hosts, "Owners", "where the agents run")
 		r.htmlTimeline(&b)
@@ -80,6 +83,9 @@ func (r *Report) htmlHeader(b *strings.Builder) {
 		}
 	}
 	b.WriteString("<a href=\"#actions\">What to do</a>")
+	if len(r.Frameworks) > 0 {
+		b.WriteString("<a href=\"#frameworks\">Frameworks</a>")
+	}
 	if !r.GatewayOnly {
 		b.WriteString("<a href=\"#owners\">Owners</a><a href=\"#hosts\">Hosts</a><a href=\"#timeline\">Timeline</a>")
 	}
@@ -195,6 +201,9 @@ func card(a *Agent) string {
 			cls += " allowed"
 		}
 		fmt.Fprintf(&b, "<p class=\"%s\"><span class=\"badge\">%s</span> %s</p>\n", cls, esc(findingLabel(f)), esc(oneLine(f.Detail)))
+	}
+	if row.Frameworks != nil {
+		fmt.Fprintf(&b, "<p class=\"fw\"><span class=\"fw-label\">Frameworks</span>%s</p>\n", fwChips(row.Frameworks))
 	}
 	b.WriteString("<dl class=\"facts\">")
 	fact := func(k, v string) {
@@ -442,7 +451,7 @@ func (r *Report) htmlTraffic(b *strings.Builder) {
 	if len(t.Findings) > 0 {
 		b.WriteString("<h3>Findings</h3>\n<ul class=\"findings\">\n")
 		for _, f := range t.Findings {
-			fmt.Fprintf(b, "<li><span class=\"badge %s\">%s</span> <code>%s</code> %s</li>\n", findingClass(f.Finding), esc(f.Finding), esc(shortID(f.LaunchID)), esc(sentence(f.Detail)))
+			fmt.Fprintf(b, "<li><span class=\"badge %s\">%s</span> <code>%s</code> %s%s</li>\n", findingClass(f.Finding), esc(f.Finding), esc(shortID(f.LaunchID)), esc(sentence(f.Detail)), fwInline(f.Frameworks))
 		}
 		b.WriteString("</ul>\n")
 	}
@@ -487,7 +496,7 @@ func (r *Report) htmlToolCalls(b *strings.Builder) {
 			if f.Finding == reconcile.FindingActionHostMismatch || f.Finding == reconcile.FindingUnauditedSession {
 				class = "g-untagged"
 			}
-			fmt.Fprintf(b, "<li><span class=\"badge %s\">%s</span> <code>%s</code> %s</li>\n", class, esc(f.Finding), esc(shortID(f.LaunchID)), esc(sentence(f.Detail)))
+			fmt.Fprintf(b, "<li><span class=\"badge %s\">%s</span> <code>%s</code> %s%s</li>\n", class, esc(f.Finding), esc(shortID(f.LaunchID)), esc(sentence(f.Detail)), fwInline(f.Frameworks))
 		}
 		b.WriteString("</ul>\n")
 	}
@@ -671,4 +680,65 @@ func findingLabel(f reconcile.RowFinding) string {
 		return "package script"
 	}
 	return f.Finding
+}
+
+// fwChips writes framework ids as small labelled codes: the name of an id is
+// its tooltip. The report is one self-contained file, so no id is a link.
+func fwChips(r *framework.Refs) string {
+	if r == nil {
+		return ""
+	}
+	d := framework.Default()
+	var b strings.Builder
+	for _, id := range r.IDs() {
+		fmt.Fprintf(&b, " <code class=\"fw-id\" title=\"%s\">%s</code>", esc(d.Name(id)), esc(id))
+	}
+	return b.String()
+}
+
+// fwInline is fwChips for the end of a line of a list.
+func fwInline(r *framework.Refs) string {
+	if r == nil || r.IsZero() {
+		return ""
+	}
+	return " <span class=\"fw\">" + fwChips(r) + "</span>"
+}
+
+// htmlFrameworks lists the framework ids of the report, a group per framework,
+// each id with its name and the number of agents and findings that carry it.
+func (r *Report) htmlFrameworks(b *strings.Builder) {
+	if len(r.Frameworks) == 0 {
+		return
+	}
+	b.WriteString("<section id=\"frameworks\" aria-labelledby=\"h-frameworks\">\n<h2 id=\"h-frameworks\">Threat frameworks</h2>\n")
+	b.WriteString("<p class=\"sub\">The MITRE ATLAS and OWASP ids of what this report found, for audits and tickets. An id says what a result is evidence of, not that agent-tag covers the item: <code>docs/threat-model.md</code> has the coverage.</p>\n")
+	b.WriteString("<div class=\"fw-groups\">\n")
+	group := ""
+	open := false
+	for _, u := range r.Frameworks {
+		if u.Framework != group {
+			if open {
+				b.WriteString("</ul>\n")
+			}
+			group, open = u.Framework, true
+			fmt.Fprintf(b, "<h3>%s</h3>\n<ul class=\"fw-chips\">\n", esc(u.Framework))
+		}
+		count := plural1(u.Agents, "agent")
+		if u.Findings > 0 {
+			count += ", " + plural1(u.Findings, "finding")
+		}
+		fmt.Fprintf(b, "<li><code>%s</code> %s <span class=\"n\">%s</span></li>\n", esc(u.ID), esc(u.Name), esc(count))
+	}
+	if open {
+		b.WriteString("</ul>\n")
+	}
+	b.WriteString("</div>\n</section>\n")
+}
+
+// plural1 writes "1 agent" and "3 agents".
+func plural1(n int, noun string) string {
+	if n == 1 {
+		return "1 " + noun
+	}
+	return strconv.Itoa(n) + " " + noun + "s"
 }

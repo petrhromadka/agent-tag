@@ -5,16 +5,16 @@
   why       launcher-not-genuine: the launcher /tmp/x/agent-tag (sha256
             ffff0000ffff0000ffff0000ffff0000ffff0000ffff0000ffff0000ffff0000) is not a known
             agent-tag build
+  atlas     AML.T0074 Masquerading
+  mitigate  AML.M0013 Code Signing; AML.M0014 Verify AI Artifacts
+  owasp     ASI03 Identity and Privilege Abuse; ASI04 Agentic Supply Chain Vulnerabilities;
+            LLM03:2025 Supply Chain; NHI4:2025 Insecure Authentication
   tag       agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815 [claims your key]
   owner     Platform team · agent release-bot · for release automation
   process   claude pid 5002 · started 2026-12-05 11:46:00 (14m00s ago) · account builder (1001)
   launch    run · by pid 5001 agent-tag · key 56475aa75463474c0285df5dbf2bcab7
   image     /usr/local/bin/claude
   started   no other process
-
-
-
-
 
 
 

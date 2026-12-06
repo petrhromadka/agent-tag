@@ -1,0 +1,712 @@
+{
+  "v": 1,
+  "title": "Golden fleet report",
+  "generated": "2026-12-06T12:00:00Z",
+  "totals": {
+    "agents": 6,
+    "claim_invalid": 0,
+    "untagged": 6,
+    "other_owner": 0,
+    "verified": 0
+  },
+  "mine": 0,
+  "hosts": 1,
+  "agents": [
+    {
+      "group": "Untagged",
+      "device": "dev-laptop.example.com",
+      "pid": 503,
+      "start": "2026-12-02T13:00:06.1Z",
+      "process": "claude",
+      "agent": "Claude Code",
+      "owner": "(untagged)",
+      "verdict": "untagged",
+      "detail": "Claude Code (by process name) with no agent-tag launcher among its recorded ancestors",
+      "mine": false,
+      "findings": [
+        {
+          "finding": "lifecycle-ancestor",
+          "detail": "claude was started below pnpm install (pid 501), which runs the install scripts of packages -> dash",
+          "frameworks": {
+            "atlas": [
+              "AML.T0010.001",
+              "AML.T0011.001"
+            ],
+            "atlas_mitigations": [
+              "AML.M0014"
+            ],
+            "owasp_agentic": [
+              "ASI04",
+              "ASI05"
+            ],
+            "owasp_llm": [
+              "LLM03:2025"
+            ],
+            "owasp_nhi": [
+              "NHI3:2025"
+            ]
+          }
+        }
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0010.001",
+          "AML.T0011.001",
+          "AML.T0103"
+        ],
+        "atlas_mitigations": [
+          "AML.M0014",
+          "AML.M0024",
+          "AML.M0026"
+        ],
+        "owasp_agentic": [
+          "ASI03",
+          "ASI04",
+          "ASI05",
+          "ASI10"
+        ],
+        "owasp_llm": [
+          "LLM03:2025"
+        ],
+        "owasp_nhi": [
+          "NHI3:2025",
+          "NHI4:2025"
+        ]
+      }
+    },
+    {
+      "group": "Untagged",
+      "device": "dev-laptop.example.com",
+      "pid": 403,
+      "start": "2026-12-02T12:00:06.1Z",
+      "process": "claude",
+      "agent": "Claude Code",
+      "owner": "(untagged)",
+      "verdict": "untagged",
+      "detail": "Claude Code (by process name) with no agent-tag launcher among its recorded ancestors",
+      "mine": false,
+      "frameworks": {
+        "atlas": [
+          "AML.T0103"
+        ],
+        "atlas_mitigations": [
+          "AML.M0024",
+          "AML.M0026"
+        ],
+        "owasp_agentic": [
+          "ASI03",
+          "ASI10"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
+    },
+    {
+      "group": "Untagged",
+      "device": "dev-laptop.example.com",
+      "pid": 301,
+      "start": "2026-12-02T11:00:05Z",
+      "process": "claude",
+      "agent": "Claude Code",
+      "owner": "(untagged)",
+      "verdict": "untagged",
+      "detail": "Claude Code (by process name) with no agent-tag launcher among its recorded ancestors",
+      "mine": false,
+      "frameworks": {
+        "atlas": [
+          "AML.T0103"
+        ],
+        "atlas_mitigations": [
+          "AML.M0024",
+          "AML.M0026"
+        ],
+        "owasp_agentic": [
+          "ASI03",
+          "ASI10"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
+    },
+    {
+      "group": "Untagged",
+      "device": "dev-laptop.example.com",
+      "pid": 201,
+      "start": "2026-12-02T10:00:05Z",
+      "process": "node",
+      "agent": "Claude Code",
+      "owner": "(untagged)",
+      "verdict": "untagged",
+      "detail": "Claude Code (by interpreter command line) with no agent-tag launcher among its recorded ancestors",
+      "mine": false,
+      "frameworks": {
+        "atlas": [
+          "AML.T0103"
+        ],
+        "atlas_mitigations": [
+          "AML.M0024",
+          "AML.M0026"
+        ],
+        "owasp_agentic": [
+          "ASI03",
+          "ASI10"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
+    },
+    {
+      "group": "Untagged",
+      "device": "dev-laptop.example.com",
+      "pid": 105,
+      "start": "2026-12-02T09:00:22Z",
+      "process": "gemini",
+      "agent": "Gemini CLI",
+      "owner": "(untagged)",
+      "verdict": "untagged",
+      "detail": "Gemini CLI (by process name) with no agent-tag launcher among its recorded ancestors",
+      "mine": false,
+      "findings": [
+        {
+          "finding": "unsafe-mode",
+          "mode": "bypass",
+          "flags": [
+            "--yolo"
+          ],
+          "detail": "gemini was started in bypass mode (--yolo) and no valid tag allows it",
+          "frameworks": {
+            "atlas": [
+              "AML.T0011.001",
+              "AML.T0053"
+            ],
+            "atlas_mitigations": [
+              "AML.M0029",
+              "AML.M0037"
+            ],
+            "owasp_agentic": [
+              "ASI02",
+              "ASI05"
+            ],
+            "owasp_llm": [
+              "LLM06:2025"
+            ],
+            "owasp_nhi": [
+              "NHI5:2025"
+            ]
+          }
+        },
+        {
+          "finding": "lifecycle-ancestor",
+          "detail": "gemini was started below npm install (pid 101), which runs the install scripts of packages -> dash -> node",
+          "frameworks": {
+            "atlas": [
+              "AML.T0010.001",
+              "AML.T0011.001"
+            ],
+            "atlas_mitigations": [
+              "AML.M0014"
+            ],
+            "owasp_agentic": [
+              "ASI04",
+              "ASI05"
+            ],
+            "owasp_llm": [
+              "LLM03:2025"
+            ],
+            "owasp_nhi": [
+              "NHI3:2025"
+            ]
+          }
+        }
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0010.001",
+          "AML.T0011.001",
+          "AML.T0053",
+          "AML.T0103"
+        ],
+        "atlas_mitigations": [
+          "AML.M0014",
+          "AML.M0024",
+          "AML.M0026",
+          "AML.M0029",
+          "AML.M0037"
+        ],
+        "owasp_agentic": [
+          "ASI02",
+          "ASI03",
+          "ASI04",
+          "ASI05",
+          "ASI10"
+        ],
+        "owasp_llm": [
+          "LLM03:2025",
+          "LLM06:2025"
+        ],
+        "owasp_nhi": [
+          "NHI3:2025",
+          "NHI4:2025",
+          "NHI5:2025"
+        ]
+      }
+    },
+    {
+      "group": "Untagged",
+      "device": "dev-laptop.example.com",
+      "pid": 104,
+      "start": "2026-12-02T09:00:21Z",
+      "process": "claude",
+      "agent": "Claude Code",
+      "owner": "(untagged)",
+      "verdict": "untagged",
+      "detail": "Claude Code (by process name) with no agent-tag launcher among its recorded ancestors",
+      "mine": false,
+      "findings": [
+        {
+          "finding": "unsafe-mode",
+          "mode": "bypass",
+          "flags": [
+            "--dangerously-skip-permissions"
+          ],
+          "detail": "claude was started in bypass mode (--dangerously-skip-permissions) and no valid tag allows it",
+          "frameworks": {
+            "atlas": [
+              "AML.T0011.001",
+              "AML.T0053"
+            ],
+            "atlas_mitigations": [
+              "AML.M0029",
+              "AML.M0037"
+            ],
+            "owasp_agentic": [
+              "ASI02",
+              "ASI05"
+            ],
+            "owasp_llm": [
+              "LLM06:2025"
+            ],
+            "owasp_nhi": [
+              "NHI5:2025"
+            ]
+          }
+        },
+        {
+          "finding": "lifecycle-ancestor",
+          "detail": "claude was started below npm install (pid 101), which runs the install scripts of packages -> dash -> node",
+          "frameworks": {
+            "atlas": [
+              "AML.T0010.001",
+              "AML.T0011.001"
+            ],
+            "atlas_mitigations": [
+              "AML.M0014"
+            ],
+            "owasp_agentic": [
+              "ASI04",
+              "ASI05"
+            ],
+            "owasp_llm": [
+              "LLM03:2025"
+            ],
+            "owasp_nhi": [
+              "NHI3:2025"
+            ]
+          }
+        }
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0010.001",
+          "AML.T0011.001",
+          "AML.T0053",
+          "AML.T0103"
+        ],
+        "atlas_mitigations": [
+          "AML.M0014",
+          "AML.M0024",
+          "AML.M0026",
+          "AML.M0029",
+          "AML.M0037"
+        ],
+        "owasp_agentic": [
+          "ASI02",
+          "ASI03",
+          "ASI04",
+          "ASI05",
+          "ASI10"
+        ],
+        "owasp_llm": [
+          "LLM03:2025",
+          "LLM06:2025"
+        ],
+        "owasp_nhi": [
+          "NHI3:2025",
+          "NHI4:2025",
+          "NHI5:2025"
+        ]
+      }
+    }
+  ],
+  "owners": [
+    {
+      "name": "(untagged)",
+      "agents": 6,
+      "claim_invalid": 0,
+      "untagged": 6,
+      "other_owner": 0,
+      "verified": 0,
+      "others": [
+        "dev-laptop.example.com"
+      ]
+    }
+  ],
+  "by_host": [
+    {
+      "name": "dev-laptop.example.com",
+      "agents": 6,
+      "claim_invalid": 0,
+      "untagged": 6,
+      "other_owner": 0,
+      "verified": 0,
+      "others": [
+        "(untagged)"
+      ]
+    }
+  ],
+  "timeline": {
+    "bucket_seconds": 900,
+    "buckets": [
+      {
+        "start": "2026-12-02T09:00:00Z",
+        "launches": 2,
+        "agents": 2,
+        "claim_invalid": 0,
+        "untagged": 2,
+        "other_owner": 0,
+        "verified": 0
+      },
+      {
+        "start": "2026-12-02T09:15:00Z",
+        "launches": 0,
+        "agents": 0,
+        "claim_invalid": 0,
+        "untagged": 0,
+        "other_owner": 0,
+        "verified": 0
+      },
+      {
+        "start": "2026-12-02T09:30:00Z",
+        "launches": 0,
+        "agents": 0,
+        "claim_invalid": 0,
+        "untagged": 0,
+        "other_owner": 0,
+        "verified": 0
+      },
+      {
+        "start": "2026-12-02T09:45:00Z",
+        "launches": 0,
+        "agents": 0,
+        "claim_invalid": 0,
+        "untagged": 0,
+        "other_owner": 0,
+        "verified": 0
+      },
+      {
+        "start": "2026-12-02T10:00:00Z",
+        "launches": 1,
+        "agents": 1,
+        "claim_invalid": 0,
+        "untagged": 1,
+        "other_owner": 0,
+        "verified": 0
+      },
+      {
+        "start": "2026-12-02T10:15:00Z",
+        "launches": 0,
+        "agents": 0,
+        "claim_invalid": 0,
+        "untagged": 0,
+        "other_owner": 0,
+        "verified": 0
+      },
+      {
+        "start": "2026-12-02T10:30:00Z",
+        "launches": 0,
+        "agents": 0,
+        "claim_invalid": 0,
+        "untagged": 0,
+        "other_owner": 0,
+        "verified": 0
+      },
+      {
+        "start": "2026-12-02T10:45:00Z",
+        "launches": 0,
+        "agents": 0,
+        "claim_invalid": 0,
+        "untagged": 0,
+        "other_owner": 0,
+        "verified": 0
+      },
+      {
+        "start": "2026-12-02T11:00:00Z",
+        "launches": 1,
+        "agents": 1,
+        "claim_invalid": 0,
+        "untagged": 1,
+        "other_owner": 0,
+        "verified": 0
+      },
+      {
+        "start": "2026-12-02T11:15:00Z",
+        "launches": 0,
+        "agents": 0,
+        "claim_invalid": 0,
+        "untagged": 0,
+        "other_owner": 0,
+        "verified": 0
+      },
+      {
+        "start": "2026-12-02T11:30:00Z",
+        "launches": 0,
+        "agents": 0,
+        "claim_invalid": 0,
+        "untagged": 0,
+        "other_owner": 0,
+        "verified": 0
+      },
+      {
+        "start": "2026-12-02T11:45:00Z",
+        "launches": 0,
+        "agents": 0,
+        "claim_invalid": 0,
+        "untagged": 0,
+        "other_owner": 0,
+        "verified": 0
+      },
+      {
+        "start": "2026-12-02T12:00:00Z",
+        "launches": 1,
+        "agents": 1,
+        "claim_invalid": 0,
+        "untagged": 1,
+        "other_owner": 0,
+        "verified": 0
+      },
+      {
+        "start": "2026-12-02T12:15:00Z",
+        "launches": 0,
+        "agents": 0,
+        "claim_invalid": 0,
+        "untagged": 0,
+        "other_owner": 0,
+        "verified": 0
+      },
+      {
+        "start": "2026-12-02T12:30:00Z",
+        "launches": 0,
+        "agents": 0,
+        "claim_invalid": 0,
+        "untagged": 0,
+        "other_owner": 0,
+        "verified": 0
+      },
+      {
+        "start": "2026-12-02T12:45:00Z",
+        "launches": 0,
+        "agents": 0,
+        "claim_invalid": 0,
+        "untagged": 0,
+        "other_owner": 0,
+        "verified": 0
+      },
+      {
+        "start": "2026-12-02T13:00:00Z",
+        "launches": 1,
+        "agents": 1,
+        "claim_invalid": 0,
+        "untagged": 1,
+        "other_owner": 0,
+        "verified": 0
+      }
+    ]
+  },
+  "configuration": [],
+  "bom": [],
+  "actions": [
+    {
+      "severity": 4,
+      "count": 6,
+      "title": "6 agents without a tag on dev-laptop.example.com",
+      "detail": "Known agents that no agent-tag launcher started and nothing attached to. Start them through agent-tag so that they carry your tag, or set up the agent's own hook, and stop them if they should not run at all.",
+      "command": "agent-tag integrate <agent> --tag <tag id>"
+    }
+  ],
+  "frameworks": [
+    {
+      "id": "AML.T0010.001",
+      "name": "Software",
+      "framework": "ATLAS technique",
+      "list": "atlas",
+      "agents": 3,
+      "findings": 0
+    },
+    {
+      "id": "AML.T0011.001",
+      "name": "Malicious Package",
+      "framework": "ATLAS technique",
+      "list": "atlas",
+      "agents": 3,
+      "findings": 0
+    },
+    {
+      "id": "AML.T0053",
+      "name": "AI Agent Tool Invocation",
+      "framework": "ATLAS technique",
+      "list": "atlas",
+      "agents": 2,
+      "findings": 0
+    },
+    {
+      "id": "AML.T0103",
+      "name": "Deploy AI Agent",
+      "framework": "ATLAS technique",
+      "list": "atlas",
+      "agents": 6,
+      "findings": 0
+    },
+    {
+      "id": "AML.M0014",
+      "name": "Verify AI Artifacts",
+      "framework": "ATLAS mitigation",
+      "list": "atlas_mitigations",
+      "agents": 3,
+      "findings": 0
+    },
+    {
+      "id": "AML.M0024",
+      "name": "AI Telemetry Logging and Monitoring",
+      "framework": "ATLAS mitigation",
+      "list": "atlas_mitigations",
+      "agents": 6,
+      "findings": 0
+    },
+    {
+      "id": "AML.M0026",
+      "name": "Manage AI Agent Service Access",
+      "framework": "ATLAS mitigation",
+      "list": "atlas_mitigations",
+      "agents": 6,
+      "findings": 0
+    },
+    {
+      "id": "AML.M0029",
+      "name": "Human In-the-Loop for AI Agent Actions",
+      "framework": "ATLAS mitigation",
+      "list": "atlas_mitigations",
+      "agents": 2,
+      "findings": 0
+    },
+    {
+      "id": "AML.M0037",
+      "name": "AI Agent Authority Expansion Controls",
+      "framework": "ATLAS mitigation",
+      "list": "atlas_mitigations",
+      "agents": 2,
+      "findings": 0
+    },
+    {
+      "id": "ASI02",
+      "name": "Tool Misuse and Exploitation",
+      "framework": "OWASP Agentic",
+      "list": "owasp_agentic",
+      "agents": 2,
+      "findings": 0
+    },
+    {
+      "id": "ASI03",
+      "name": "Identity and Privilege Abuse",
+      "framework": "OWASP Agentic",
+      "list": "owasp_agentic",
+      "agents": 6,
+      "findings": 0
+    },
+    {
+      "id": "ASI04",
+      "name": "Agentic Supply Chain Vulnerabilities",
+      "framework": "OWASP Agentic",
+      "list": "owasp_agentic",
+      "agents": 3,
+      "findings": 0
+    },
+    {
+      "id": "ASI05",
+      "name": "Unexpected Code Execution",
+      "framework": "OWASP Agentic",
+      "list": "owasp_agentic",
+      "agents": 3,
+      "findings": 0
+    },
+    {
+      "id": "ASI10",
+      "name": "Rogue Agents",
+      "framework": "OWASP Agentic",
+      "list": "owasp_agentic",
+      "agents": 6,
+      "findings": 0
+    },
+    {
+      "id": "LLM03:2025",
+      "name": "Supply Chain",
+      "framework": "OWASP LLM",
+      "list": "owasp_llm",
+      "agents": 3,
+      "findings": 0
+    },
+    {
+      "id": "LLM06:2025",
+      "name": "Excessive Agency",
+      "framework": "OWASP LLM",
+      "list": "owasp_llm",
+      "agents": 2,
+      "findings": 0
+    },
+    {
+      "id": "NHI3:2025",
+      "name": "Vulnerable Third-Party NHI",
+      "framework": "OWASP NHI",
+      "list": "owasp_nhi",
+      "agents": 3,
+      "findings": 0
+    },
+    {
+      "id": "NHI4:2025",
+      "name": "Insecure Authentication",
+      "framework": "OWASP NHI",
+      "list": "owasp_nhi",
+      "agents": 6,
+      "findings": 0
+    },
+    {
+      "id": "NHI5:2025",
+      "name": "Overprivileged NHI",
+      "framework": "OWASP NHI",
+      "list": "owasp_nhi",
+      "agents": 2,
+      "findings": 0
+    }
+  ],
+  "problems": [],
+  "sources": [
+    {
+      "name": "s1ngularity.json",
+      "kind": "reconcile",
+      "agents": 6,
+      "events": 20
+    }
+  ]
+}

@@ -11,9 +11,9 @@ Verified means the launcher is a known agent-tag build, the tag's signature veri
 
 ## Untagged agents
 
-| Device | PID | Started | Process | Agent | Account | Detail |
-| --- | --- | --- | --- | --- | --- | --- |
-| build-2.example.com | 9001 | 2026-12-01T10:21:00Z | gemini.exe | Gemini CLI | EXAMPLE\builder / S-1-5-21-1000-1000-1000-1001 | Gemini CLI (by process name) with no agent-tag launcher among its recorded ancestors |
+| Device | PID | Started | Process | Agent | Account | Frameworks | Detail |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| build-2.example.com | 9001 | 2026-12-01T10:21:00Z | gemini.exe | Gemini CLI | EXAMPLE\builder / S-1-5-21-1000-1000-1000-1001 | AML.T0103 AML.M0024 AML.M0026 ASI03 ASI10 NHI4:2025 | Gemini CLI (by process name) with no agent-tag launcher among its recorded ancestors |
 
 ## Verified agents
 

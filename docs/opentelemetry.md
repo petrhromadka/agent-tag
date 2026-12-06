@@ -136,6 +136,7 @@ the action correlation (`agent_tag.finding`). `reconcile --out DIR --format otlp
 | `agent_tag.reason` | verdict | why a claim does not hold |
 | `agent_tag.mine` | verdict | the tag is of one of your keys |
 | `agent_tag.claimed_tag_id`, `agent_tag.claims_my_key` | `claim-invalid` verdicts | the tag id the process claims; instead of `gen_ai.agent.id`, because the claim is the process's word, not the agent's identity |
+| `agent_tag.frameworks` | verdict, finding | the MITRE ATLAS and OWASP ids of the record (`AML.T0012 AML.M0026 ASI03 NHI1:2025`), space separated; absent when it has none ([threat model](threat-model.md)) |
 | `agent_tag.owner`, `agent_tag.kid`, `agent_tag.launch_id`, `agent_tag.launch`, `agent_tag.lapse`, `agent_tag.catalog_agent` | verdict | owner, key id, launch id, launch mode (`run`, `wrap`, `attach:<kind>`), why a held tag no longer holds (`revoked`, `expired`), the catalog agent |
 | `process.pid`, `process.executable.path`, `process.creation.time` | verdict | the agent process |
 | `agent_tag.finding`, `agent_tag.detail`, `agent_tag.calls` | finding | the finding (`unknown-launch`, `tag-mismatch`, `host-mismatch`, `unaudited-session`), its text and the calls it covers |

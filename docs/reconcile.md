@@ -627,7 +627,10 @@ not show what the agent did around its hooks ([limits](limits.md), limit 20).
   role (`launcher`, `agent` or `descendant`), the verdict, reason and detail, and the tag (id, key,
   owner, agent, kind, purpose, and `links` such as `entra_agent_id`). It also has the image,
   hash, signer, account, catalog agent, launch id, the launcher and agent process it belongs to,
-  the sources and any notes;
+  the sources and any notes, and `frameworks`: the MITRE ATLAS and OWASP ids of its verdict reason
+  and findings (`atlas`, `atlas_mitigations`, `owasp_agentic`, `owasp_llm`, `owasp_nhi`), also on
+  each finding of the row and of the `llm`, `actions` and `inventory` members. They say what a result
+  is evidence of, not what agent-tag covers: [threat model](threat-model.md);
 - the input problems.
 
 The output contains no command lines, because they can hold secrets. Schema version 1.
@@ -638,6 +641,12 @@ with the fixed columns
 ```
 device,pid,start,verdict,reason,tag_id,owner,agent,purpose,mine
 ```
+
+With `--frameworks` the table has one more column, `frameworks`: the MITRE ATLAS and OWASP ids of the
+row (`AML.T0012 AML.M0026 ASI03 NHI1:2025`), space separated, empty for a verified agent with no
+lapse and no finding. It is off by default because the ten columns are what the EDR joins name; a
+reader that checks the number of columns would break on an eleventh. See
+[the threat model](threat-model.md).
 
 `start` is RFC 3339 UTC, as the EDR recorded it. Join it with the EDR's process events on device,
 process id and creation time:
@@ -704,6 +713,7 @@ agent-tag reconcile --from <source> [--from ...] [--push <target>]... [--connect
 | `--gateway-log` | A gateway log (JSON lines, `-` for stdin) to join with the launches; see [Gateway logs](#gateway-logs). Repeatable. |
 | `--action-log` | An action log (`actions.jsonl` of `agent-tag hook`, `-` for stdin) to join with the launches; see [Action logs](#action-logs). Repeatable. |
 | `--out` | Write `reconcile.json`, `lookup.csv` and `summary.md` into a directory. |
+| `--frameworks` | Add the `frameworks` column (MITRE ATLAS and OWASP ids) to the CSV lookup table; the JSON always has the ids. |
 | `--format` | What to print on stdout without `--out`: `md`, `json`, `csv` or `otlp` (the verdicts as OpenTelemetry log records). |
 
 Exit status 0 means the reconciliation ran, whatever the verdicts. 1 means an input, registry or

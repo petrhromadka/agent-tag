@@ -30,6 +30,9 @@ device name for events that name none (osqueryi output)
 \fB\-\-format\fR \fIstring\fR
 what to print on stdout without \-\-out: md, json, csv or otlp, the verdicts as OpenTelemetry log records (\-\-json is \-\-format json) (default md)
 .TP
+\fB\-\-frameworks\fR
+add a frameworks column (MITRE ATLAS and OWASP ids, space separated) to the CSV lookup table; the JSON always has them
+.TP
 \fB\-\-from\fR \fIvalue\fR
 pull telemetry from this source of the connector configuration (repeatable)
 .TP

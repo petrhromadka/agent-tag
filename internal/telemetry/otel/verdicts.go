@@ -43,6 +43,9 @@ const (
 	KeyFinding      = "agent_tag.finding"
 	KeyDetail       = "agent_tag.detail"
 	KeyCalls        = "agent_tag.calls"
+	// KeyFrameworks holds the MITRE ATLAS and OWASP ids of the record, space
+	// separated (rules/frameworks.json, docs/threat-model.md).
+	KeyFrameworks = "agent_tag.frameworks"
 )
 
 // OTLP severity numbers the records use.
@@ -75,6 +78,8 @@ type Verdict struct {
 	CatalogAgent     string
 	// Lapse is why the tag no longer holds while the agent runs.
 	Lapse string
+	// Frameworks are the threat framework ids of the verdict, space separated.
+	Frameworks string
 }
 
 // Finding is something about the audit inputs that does not add up
@@ -87,6 +92,8 @@ type Finding struct {
 	TagID    string
 	Detail   string
 	Calls    int
+	// Frameworks are the threat framework ids of the finding, space separated.
+	Frameworks string
 }
 
 // The members of the OTLP JSON encoding that are written. The order of the
@@ -195,6 +202,7 @@ func (v Verdict) record() outLogRecord {
 	a.str(KeyLaunch, v.Launch)
 	a.str(KeyLapse, v.Lapse)
 	a.str(KeyCatalogAgent, v.CatalogAgent)
+	a.str(KeyFrameworks, v.Frameworks)
 	if v.PID > 0 {
 		a = append(a, kvInt("process.pid", v.PID))
 	}
@@ -222,6 +230,7 @@ func (f Finding) record() outLogRecord {
 	a.str(KeyFinding, f.Finding)
 	a.str(KeyLaunchID, f.LaunchID)
 	a.str(KeyDetail, f.Detail)
+	a.str(KeyFrameworks, f.Frameworks)
 	if f.Calls > 0 {
 		a = append(a, kvInt(KeyCalls, f.Calls))
 	}

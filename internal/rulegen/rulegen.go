@@ -31,6 +31,7 @@ import (
 	"strings"
 
 	"github.com/petrhromadka/agent-tag/catalog"
+	"github.com/petrhromadka/agent-tag/internal/framework"
 )
 
 // Files are the rule files that hold generated blocks, relative to the
@@ -112,28 +113,78 @@ var beginRe = regexp.MustCompile(`^(\s*)(?://|#|<!--)\s*GENERATED BEGIN (\S+?)(?
 // without any block is an error, so a rule cannot lose its markers
 // unnoticed.
 func Sync(root string, cat *catalog.Catalog, write bool) ([]string, error) {
-	var changed []string
+	fwBytes, err := os.ReadFile(filepath.Join(root, "rules", framework.DataFile))
+	if err != nil {
+		return nil, err
+	}
+	fw, err := framework.Parse(fwBytes)
+	if err != nil {
+		return nil, fmt.Errorf("rules/%s: %w", framework.DataFile, err)
+	}
+	// The files with catalog blocks, then the other files that carry
+	// framework ids, then the documents with the generated framework tables.
+	rels := append([]string{}, Files...)
+	have := map[string]bool{}
+	for _, rel := range rels {
+		have[rel] = true
+	}
+	for _, rel := range append(frameworkFiles(fw), FrameworkDocs...) {
+		if !have[rel] {
+			rels = append(rels, rel)
+			have[rel] = true
+		}
+	}
+	isCatalog := map[string]bool{}
 	for _, rel := range Files {
+		isCatalog[rel] = true
+	}
+	isDoc := map[string]bool{}
+	for _, rel := range FrameworkDocs {
+		isDoc[rel] = true
+	}
+	isFramework := map[string]bool{}
+	for _, rel := range frameworkFiles(fw) {
+		isFramework[rel] = true
+	}
+
+	var changed []string
+	for _, rel := range rels {
 		path := filepath.Join(root, filepath.FromSlash(rel))
 		data, err := os.ReadFile(path)
 		if err != nil {
 			return changed, err
 		}
-		var out string
-		switch rel {
-		case "rules/osquery/agent-tag.conf":
-			if out, err = rewriteOsquery(string(data), cat); err == nil {
-				out, err = rewriteOsqueryUnsafe(out, cat)
+		out := string(data)
+		if isCatalog[rel] {
+			switch rel {
+			case "rules/osquery/agent-tag.conf":
+				if out, err = rewriteOsquery(out, cat); err == nil {
+					out, err = rewriteOsqueryUnsafe(out, cat)
+				}
+			case "rules/elastic/llm-egress.ndjson":
+				out, err = rewriteElastic(out, cat)
+			case "rules/elastic/unsafe-permission-bypass.ndjson":
+				out, err = rewriteElasticUnsafe(out, cat)
+			default:
+				out, err = Render(out, cat)
 			}
-		case "rules/elastic/llm-egress.ndjson":
-			out, err = rewriteElastic(string(data), cat)
-		case "rules/elastic/unsafe-permission-bypass.ndjson":
-			out, err = rewriteElasticUnsafe(string(data), cat)
-		default:
-			out, err = Render(string(data), cat)
+			if err != nil {
+				return changed, fmt.Errorf("%s: %w", rel, err)
+			}
 		}
-		if err != nil {
-			return changed, fmt.Errorf("%s: %w", rel, err)
+		if isFramework[rel] {
+			if out, err = renderFrameworks(rel, out, fw); err != nil {
+				return changed, fmt.Errorf("%s: %w", rel, err)
+			}
+		}
+		if isDoc[rel] {
+			extra := map[string]func() []string{}
+			for id, f := range frameworkDocBlocks {
+				extra[id] = func() []string { return f(fw) }
+			}
+			if out, _, err = render(out, nil, extra, false); err != nil {
+				return changed, fmt.Errorf("%s: %w", rel, err)
+			}
 		}
 		if out == string(data) {
 			continue
@@ -148,8 +199,20 @@ func Sync(root string, cat *catalog.Catalog, write bool) ([]string, error) {
 	return changed, nil
 }
 
-// Render returns text with every generated block rewritten for cat.
+// Render returns text with every generated block rewritten for cat. The
+// framework blocks (see frameworks.go) are left as they are.
 func Render(text string, cat *catalog.Catalog) (string, error) {
+	out, _, err := render(text, cat, nil, true)
+	return out, err
+}
+
+// render rewrites the generated blocks of text: a block id in extra is written
+// by the function there, any other from the catalog blocks when cat is set.
+// A block that neither can write is copied as it is, so that the catalog pass
+// and the framework pass can each run on a file that holds both kinds. With
+// need set, a text without any block is an error. The result says how many
+// blocks it wrote.
+func render(text string, cat *catalog.Catalog, extra map[string]func() []string, need bool) (string, int, error) {
 	lines := strings.Split(text, "\n")
 	var out []string
 	found := 0
@@ -160,9 +223,13 @@ func Render(text string, cat *catalog.Catalog) (string, error) {
 			continue
 		}
 		indent, id := m[1], m[2]
-		emit := blocks[id]
-		if emit == nil {
-			return "", fmt.Errorf("line %d: unknown generated block %q", i+1, id)
+		var emit func() []string
+		if f := extra[id]; f != nil {
+			emit = f
+		} else if f := blocks[id]; f != nil && cat != nil {
+			emit = func() []string { return f(cat) }
+		} else if cat != nil && !isFrameworkBlock(id) {
+			return "", 0, fmt.Errorf("line %d: unknown generated block %q", i+1, id)
 		}
 		end := -1
 		for j := i + 1; j < len(lines); j++ {
@@ -172,10 +239,15 @@ func Render(text string, cat *catalog.Catalog) (string, error) {
 			}
 		}
 		if end < 0 {
-			return "", fmt.Errorf("line %d: block %q has no GENERATED END line", i+1, id)
+			return "", 0, fmt.Errorf("line %d: block %q has no GENERATED END line", i+1, id)
+		}
+		if emit == nil {
+			out = append(out, lines[i:end+1]...)
+			i = end
+			continue
 		}
 		out = append(out, lines[i])
-		for _, l := range emit(cat) {
+		for _, l := range emit() {
 			if l == "" {
 				out = append(out, "")
 			} else {
@@ -186,10 +258,20 @@ func Render(text string, cat *catalog.Catalog) (string, error) {
 		i = end
 		found++
 	}
-	if found == 0 {
-		return "", errors.New("no GENERATED BEGIN block (were the markers removed?)")
+	if need && found == 0 {
+		return "", 0, errors.New("no GENERATED BEGIN block (were the markers removed?)")
 	}
-	return strings.Join(out, "\n"), nil
+	return strings.Join(out, "\n"), found, nil
+}
+
+// isFrameworkBlock says whether a block id belongs to the framework data
+// (rules/frameworks.json) and not to the catalog.
+func isFrameworkBlock(id string) bool {
+	if id == frameworksID {
+		return true
+	}
+	_, ok := frameworkDocBlocks[id]
+	return ok
 }
 
 // BlockIDs returns the block ids a rule file may use, sorted.

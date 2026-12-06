@@ -1,0 +1,295 @@
+mitigation	AML.M0000	Limit Public Release of Information	
+mitigation	AML.M0001	Limit Model Artifact Release	
+mitigation	AML.M0002	Predictive AI Output Obfuscation	
+mitigation	AML.M0003	Predictive AI Model Hardening	
+mitigation	AML.M0004	Limit AI Service Query Volume and Rate	
+mitigation	AML.M0005	Control Access to AI Models and Data at Rest	
+mitigation	AML.M0006	Predictive AI Ensembles	
+mitigation	AML.M0007	Sanitize Training Data	
+mitigation	AML.M0008	Validate AI Model	
+mitigation	AML.M0009	Predictive AI Multi-Sensor Fusion	
+mitigation	AML.M0010	Predictive AI Input Restoration	
+mitigation	AML.M0011	Restrict Library Loading	
+mitigation	AML.M0012	Encrypt Sensitive Information	
+mitigation	AML.M0013	Code Signing	
+mitigation	AML.M0014	Verify AI Artifacts	
+mitigation	AML.M0015	Predictive AI Adversarial Input Detection	
+mitigation	AML.M0016	Vulnerability Scanning	
+mitigation	AML.M0017	AI Model Distribution Methods	
+mitigation	AML.M0018	User Training	
+mitigation	AML.M0019	Control Access to AI Models and Data in Production	
+mitigation	AML.M0020	Generative AI Guardrails	
+mitigation	AML.M0021	Generative AI Guidelines	
+mitigation	AML.M0022	Generative AI Model Alignment	
+mitigation	AML.M0023	Maintain an AI Bill of Materials	
+mitigation	AML.M0024	AI Telemetry Logging and Monitoring	
+mitigation	AML.M0025	Maintain AI Dataset Provenance	
+mitigation	AML.M0026	Manage AI Agent Service Access	
+mitigation	AML.M0027	Manage User-Delegated AI Agent Access	
+mitigation	AML.M0028	Enforce Access Controls for AI Agent Tools	
+mitigation	AML.M0029	Human In-the-Loop for AI Agent Actions	
+mitigation	AML.M0030	Restrict AI Agent Tool Invocation on Untrusted Data	
+mitigation	AML.M0031	Memory Hardening	
+mitigation	AML.M0032	Segmentation of AI Agent Components	
+mitigation	AML.M0033	Input and Output Validation for AI Agent Components	
+mitigation	AML.M0034	Deepfake Detection	
+mitigation	AML.M0035	AI Red Team	
+mitigation	AML.M0036	Limit AI Workload Resource Consumption	
+mitigation	AML.M0037	AI Agent Authority Expansion Controls	
+mitigation	AML.M0038	AI Agent Scope Drift Detection	
+mitigation	AML.M0039	AI Honeypots	
+mitigation	AML.M0040	Adaptive AI Response Degradation	
+mitigation	AML.M0041	Privacy-Preserving AI Training and Inference	
+mitigation	AML.M0042	Threat Intelligence Program	
+mitigation	AML.M0043	AI Agent External Resource Lifecycle Management	
+tactic	AML.TA0000	AI Model Access	
+tactic	AML.TA0001	AI Attack Adaptation	
+tactic	AML.TA0002	Reconnaissance	
+tactic	AML.TA0003	Resource Development	
+tactic	AML.TA0004	Initial Access	
+tactic	AML.TA0005	Execution	
+tactic	AML.TA0006	Persistence	
+tactic	AML.TA0007	Defense Evasion	
+tactic	AML.TA0008	Discovery	
+tactic	AML.TA0009	Collection	
+tactic	AML.TA0010	Exfiltration	
+tactic	AML.TA0011	Impact	
+tactic	AML.TA0012	Privilege Escalation	
+tactic	AML.TA0013	Credential Access	
+tactic	AML.TA0014	Command and Control	
+tactic	AML.TA0015	Lateral Movement	
+technique	AML.T0000	Search Open Technical Databases	AML.TA0002
+technique	AML.T0000.000	Journals and Conference Proceedings	AML.TA0002
+technique	AML.T0000.001	Pre-Print Repositories	AML.TA0002
+technique	AML.T0000.002	Technical Blogs	AML.TA0002
+technique	AML.T0000.003	Scan Databases	AML.TA0002
+technique	AML.T0001	Search Open AI Vulnerability Analysis	AML.TA0002
+technique	AML.T0002	Acquire Public AI Artifacts	AML.TA0003
+technique	AML.T0002.000	Datasets	AML.TA0003
+technique	AML.T0002.001	Models	AML.TA0003
+technique	AML.T0002.002	AI Agent Configuration	AML.TA0003
+technique	AML.T0003	Search Victim-Owned Websites	AML.TA0002
+technique	AML.T0004	Search Application Repositories	AML.TA0002
+technique	AML.T0005	Replicate AI Model Behavior	AML.TA0001,AML.TA0003
+technique	AML.T0005.000	Replicate Behavior from Gathered AI Artifacts	AML.TA0001,AML.TA0003
+technique	AML.T0005.001	Replicate Behavior from Model Outputs	AML.TA0001,AML.TA0003
+technique	AML.T0005.002	Adapt Existing Model to Replicate Behavior	AML.TA0001,AML.TA0003
+technique	AML.T0006	Active Scanning	AML.TA0002
+technique	AML.T0006.000	Enumerate Hosted AI Resources	AML.TA0002
+technique	AML.T0006.001	Query Platform Metadata APIs	AML.TA0002
+technique	AML.T0006.002	Scan for Exposed AI Infrastructure	AML.TA0002
+technique	AML.T0006.003	Probe AI Agent Trigger Channels	AML.TA0002
+technique	AML.T0007	Discover AI Artifacts	AML.TA0008
+technique	AML.T0008	Acquire Infrastructure	AML.TA0003
+technique	AML.T0008.000	AI Development Workspaces	AML.TA0003
+technique	AML.T0008.001	Consumer Hardware	AML.TA0003
+technique	AML.T0008.002	Domains	AML.TA0003
+technique	AML.T0008.003	Physical Countermeasures	AML.TA0003
+technique	AML.T0008.004	Serverless	AML.TA0003
+technique	AML.T0008.005	AI Service Proxies	AML.TA0003
+technique	AML.T0010	Supply Chain Compromise	AML.TA0004
+technique	AML.T0010.000	Hardware	AML.TA0004
+technique	AML.T0010.001	Software	AML.TA0004
+technique	AML.T0010.002	Data Repository	AML.TA0004
+technique	AML.T0010.003	Model Repository	AML.TA0004
+technique	AML.T0010.004	Container Registry	AML.TA0004
+technique	AML.T0010.005	AI Agent Tool	AML.TA0004
+technique	AML.T0011	User Execution	AML.TA0005
+technique	AML.T0011.000	Unsafe AI Artifacts	AML.TA0005
+technique	AML.T0011.001	Malicious Package	AML.TA0005
+technique	AML.T0011.002	Poisoned AI Agent Tool	AML.TA0005
+technique	AML.T0011.003	Malicious Link	AML.TA0005
+technique	AML.T0012	Valid Accounts	AML.TA0004,AML.TA0012,AML.TA0015
+technique	AML.T0013	Discover AI Model Ontology	AML.TA0008
+technique	AML.T0014	Discover AI Model Family	AML.TA0008
+technique	AML.T0015	Evade AI Model	AML.TA0004,AML.TA0007,AML.TA0011
+technique	AML.T0016	Obtain Capabilities	AML.TA0003
+technique	AML.T0016.000	Adversarial AI Attack Implementations	AML.TA0003
+technique	AML.T0016.001	Software Tools	AML.TA0003
+technique	AML.T0016.002	Generative AI	AML.TA0003
+technique	AML.T0016.003	Exploits	AML.TA0003
+technique	AML.T0016.004	Agentic AI	AML.TA0003
+technique	AML.T0017	Develop Capabilities	AML.TA0003
+technique	AML.T0017.000	Adversarial AI Attacks	AML.TA0003
+technique	AML.T0017.001	Autonomous Exploit Development	AML.TA0003
+technique	AML.T0017.002	AI Agent Tools	AML.TA0003
+technique	AML.T0017.003	Malware	AML.TA0003
+technique	AML.T0017.004	Hardware Trojans	AML.TA0003
+technique	AML.T0018	Manipulate AI Model Artifact	AML.TA0001,AML.TA0006
+technique	AML.T0018.000	Modify AI Model Weights	AML.TA0001,AML.TA0006
+technique	AML.T0018.001	Modify AI Model Architecture	AML.TA0001,AML.TA0006
+technique	AML.T0018.003	Modify AI Model Input/Output Processing	AML.TA0001,AML.TA0006
+technique	AML.T0020	Training Data Poisoning	AML.TA0006
+technique	AML.T0021	Establish Accounts	AML.TA0003
+technique	AML.T0024	Exfiltration via AI Inference API	AML.TA0010
+technique	AML.T0025	Exfiltration via Cyber Means	AML.TA0010
+technique	AML.T0029	Denial of AI Service	AML.TA0011
+technique	AML.T0031	Erode AI Model Integrity	AML.TA0011
+technique	AML.T0034	Cost Harvesting	AML.TA0011
+technique	AML.T0034.000	Excessive Queries	AML.TA0011
+technique	AML.T0034.001	Resource-Intensive Queries	AML.TA0011
+technique	AML.T0034.002	Agentic Resource Consumption	AML.TA0011
+technique	AML.T0035	AI Artifact Collection	AML.TA0009
+technique	AML.T0036	Data from Information Repositories	AML.TA0009
+technique	AML.T0037	Data from Local System	AML.TA0009
+technique	AML.T0040	AI Model Inference API Access	AML.TA0000
+technique	AML.T0041	Physical Environment Access	AML.TA0000
+technique	AML.T0042	Verify Attack	AML.TA0001
+technique	AML.T0043	Craft Adversarial Data	AML.TA0001
+technique	AML.T0043.000	White-Box Optimization	AML.TA0001
+technique	AML.T0043.001	Black-Box Optimization	AML.TA0001
+technique	AML.T0043.002	Black-Box Transfer	AML.TA0001
+technique	AML.T0043.003	Manual Modification	AML.TA0001
+technique	AML.T0043.004	Insert Backdoor Trigger	AML.TA0001
+technique	AML.T0044	Full AI Model Access	AML.TA0000
+technique	AML.T0046	Spamming AI System with Chaff Data	AML.TA0011
+technique	AML.T0047	AI-Enabled Product or Service	AML.TA0000
+technique	AML.T0048	External Harms	AML.TA0011
+technique	AML.T0048.000	Financial Harm	AML.TA0011
+technique	AML.T0048.001	Reputational Harm	AML.TA0011
+technique	AML.T0048.002	Societal Harm	AML.TA0011
+technique	AML.T0048.003	User Harm	AML.TA0011
+technique	AML.T0048.004	AI Intellectual Property Theft	AML.TA0011
+technique	AML.T0049	Exploit Public-Facing Application	AML.TA0004
+technique	AML.T0050	Command and Scripting Interpreter	AML.TA0005
+technique	AML.T0051	LLM Prompt Injection	AML.TA0005
+technique	AML.T0051.000	Direct	AML.TA0005
+technique	AML.T0051.001	Indirect	AML.TA0005
+technique	AML.T0051.002	Triggered	AML.TA0005
+technique	AML.T0052	Phishing	AML.TA0004,AML.TA0015
+technique	AML.T0052.000	Spearphishing via Social Engineering LLM	AML.TA0004,AML.TA0015
+technique	AML.T0052.001	Deepfake-Assisted Phishing	AML.TA0004,AML.TA0015
+technique	AML.T0053	AI Agent Tool Invocation	AML.TA0005,AML.TA0012,AML.TA0015
+technique	AML.T0054	LLM Jailbreak	AML.TA0007,AML.TA0012
+technique	AML.T0055	Unsecured Credentials	AML.TA0013
+technique	AML.T0059	Erode Dataset Integrity	AML.TA0011
+technique	AML.T0060	Publish Hallucinated Entities	AML.TA0003
+technique	AML.T0061	LLM Prompt Self-Replication	AML.TA0006
+technique	AML.T0062	Discover LLM Hallucinations	AML.TA0008
+technique	AML.T0063	Discover AI Model Outputs	AML.TA0008
+technique	AML.T0064	Gather RAG-Indexed Targets	AML.TA0002
+technique	AML.T0065	LLM Prompt Crafting	AML.TA0001
+technique	AML.T0066	Retrieval Content Crafting	AML.TA0001
+technique	AML.T0067	LLM Response Components Manipulation	AML.TA0007
+technique	AML.T0067.000	Source Attribution	AML.TA0007
+technique	AML.T0067.001	Links	AML.TA0007
+technique	AML.T0067.002	Action Summaries	AML.TA0007
+technique	AML.T0067.003	Recommended Actions	AML.TA0007
+technique	AML.T0068	LLM Prompt Obfuscation	AML.TA0007
+technique	AML.T0069	Discover LLM System Information	AML.TA0008
+technique	AML.T0069.000	Special Character Sets	AML.TA0008
+technique	AML.T0069.001	System Instruction Keywords	AML.TA0008
+technique	AML.T0069.002	System Prompt	AML.TA0008
+technique	AML.T0070	RAG Poisoning	AML.TA0006
+technique	AML.T0071	False RAG Entry Injection	AML.TA0007
+technique	AML.T0072	Cyber Communication Channel	AML.TA0014
+technique	AML.T0073	Impersonation	AML.TA0007
+technique	AML.T0074	Masquerading	AML.TA0007
+technique	AML.T0075	Enterprise Resource Discovery	AML.TA0008
+technique	AML.T0076	Corrupt AI Model Files to Impair Scanning	AML.TA0007
+technique	AML.T0077	LLM Response Rendering	AML.TA0010
+technique	AML.T0078	Drive-by Compromise	AML.TA0004
+technique	AML.T0079	Stage Capabilities	AML.TA0003
+technique	AML.T0080	AI Agent Context Poisoning	AML.TA0006
+technique	AML.T0080.000	Memory	AML.TA0006
+technique	AML.T0080.001	Thread	AML.TA0006
+technique	AML.T0081	Modify AI Agent Configuration	AML.TA0006,AML.TA0007
+technique	AML.T0082	RAG Credential Harvesting	AML.TA0013
+technique	AML.T0083	Credentials from AI Agent Configuration	AML.TA0013
+technique	AML.T0084	Discover AI Agent Configuration	AML.TA0008
+technique	AML.T0084.000	Embedded Knowledge	AML.TA0008
+technique	AML.T0084.001	Tool Definitions	AML.TA0008
+technique	AML.T0084.002	Activation Triggers	AML.TA0008
+technique	AML.T0084.003	Call Chains	AML.TA0008
+technique	AML.T0085	Data from AI Services	AML.TA0009
+technique	AML.T0085.000	RAG Databases	AML.TA0009
+technique	AML.T0085.001	AI Agent Tools	AML.TA0009
+technique	AML.T0085.002	Conversation Context and Memory	AML.TA0009
+technique	AML.T0085.003	System Instructions	AML.TA0009
+technique	AML.T0086	Exfiltration via AI Agent Tool Invocation	AML.TA0010
+technique	AML.T0087	Gather Victim Identity Information	AML.TA0002
+technique	AML.T0088	Generate Deepfakes	AML.TA0001
+technique	AML.T0089	Enterprise Environment Discovery	AML.TA0008
+technique	AML.T0090	OS Credential Dumping	AML.TA0013
+technique	AML.T0091	Use Alternate Authentication Material	AML.TA0015
+technique	AML.T0091.000	Application Access Token	AML.TA0015
+technique	AML.T0091.001	Web Session Cookie	AML.TA0015
+technique	AML.T0092	Manipulate User LLM Chat History	AML.TA0007
+technique	AML.T0093	Prompt Infiltration via Public-Facing Application	AML.TA0004,AML.TA0006
+technique	AML.T0094	Delay Execution of LLM Instructions	AML.TA0007
+technique	AML.T0095	Search Open Websites/Domains	AML.TA0002
+technique	AML.T0095.000	Code Repositories	AML.TA0002
+technique	AML.T0096	AI Service API	AML.TA0014
+technique	AML.T0097	Virtualization/Sandbox Evasion	AML.TA0007
+technique	AML.T0098	AI Agent Tool Credential Harvesting	AML.TA0013
+technique	AML.T0099	AI Agent Tool Data Poisoning	AML.TA0006
+technique	AML.T0100	AI Agent Clickbait	AML.TA0005
+technique	AML.T0101	Data Destruction via AI Agent Tool Invocation	AML.TA0011
+technique	AML.T0102	Generate Malicious Commands	AML.TA0001
+technique	AML.T0103	Deploy AI Agent	AML.TA0005
+technique	AML.T0105	Escape to Host	AML.TA0012
+technique	AML.T0106	Exploitation for Credential Access	AML.TA0013
+technique	AML.T0107	Exploitation for Defense Evasion	AML.TA0007
+technique	AML.T0108	AI Agent	AML.TA0014
+technique	AML.T0109	AI Supply Chain Rug Pull	AML.TA0007
+technique	AML.T0110	AI Agent Tool Poisoning	AML.TA0006
+technique	AML.T0110.000	Definition and Instructions	AML.TA0006
+technique	AML.T0110.001	Implementation	AML.TA0006
+technique	AML.T0110.002	Runtime Response	AML.TA0006
+technique	AML.T0111	AI Supply Chain Reputation Inflation	AML.TA0007
+technique	AML.T0112	Machine Compromise	AML.TA0011
+technique	AML.T0112.000	Local AI Agent	AML.TA0011
+technique	AML.T0112.001	AI Artifacts	AML.TA0011
+technique	AML.T0113	Steal Web Session Cookie	AML.TA0013
+technique	AML.T0114	AI Service Web Interface	AML.TA0014
+technique	AML.T0115	Publish Poisoned AI Artifacts	AML.TA0003
+technique	AML.T0115.000	Datasets	AML.TA0003
+technique	AML.T0115.001	Models	AML.TA0003
+technique	AML.T0115.002	AI Agent Tools	AML.TA0003
+technique	AML.T0116	Autonomous Reconnaissance	AML.TA0002
+technique	AML.T0117	Autonomous Attack-Path Adaptation	AML.TA0001
+technique	AML.T0118	Autonomous AI Agent Communication	AML.TA0001
+technique	AML.T0118.000	Communication via Shared Artifacts	AML.TA0001
+technique	AML.T0118.001	Direct Agent Communication	AML.TA0001
+technique	AML.T0119	Exploit Automated Artifact Processing Pipeline	AML.TA0004
+technique	AML.T0120	AI Artifact Repository	AML.TA0014
+technique	AML.T0121	AI Agent Environment Reconstruction	AML.TA0006
+technique	AML.T0122	Exploitation of Remote Services	AML.TA0015
+technique	AML.T0123	Obfuscated Files or Information	AML.TA0007
+technique	AML.T0124	Autonomous Attack Orchestration	AML.TA0001
+technique	AML.T0125	Create Account	AML.TA0006
+technique	AML.T0126	Automated Collection	AML.TA0009
+technique	AML.T0127	Data Staged	AML.TA0009
+technique	AML.T0128	Compromise Infrastructure	AML.TA0003
+technique	AML.T0129	Triggers in Multimodal Inputs	AML.TA0007
+technique	AML.T0130	AI Agent Response Biasing	AML.TA0011
+technique	AML.T0131	Crafted AI Assistant Links	AML.TA0004
+technique	AML.T0132	Misconfigured or Publicly Exposed AI Services	AML.TA0004
+technique	AML.T0133	Discover AI Agent Runtime Capabilities	AML.TA0008
+technique	AML.T0134	AI Targeted Cloaking	AML.TA0007
+technique	AML.T0135	Outputs from AI Models	AML.TA0009
+technique	AML.T0136	Exfiltration via AI User Interface	AML.TA0010
+technique	AML.T0137	Training Data Information from AI Models	AML.TA0009
+technique	AML.T0137.000	Infer Membership	AML.TA0009
+technique	AML.T0137.001	Infer Properties	AML.TA0009
+technique	AML.T0137.002	Invert AI Model	AML.TA0009
+technique	AML.T0137.003	Extract Memorized Data	AML.TA0009
+technique	AML.T0138	Indicator Removal	AML.TA0007
+technique	AML.T0139	Compromise Accounts	AML.TA0003
+technique	AML.T0140	Centralized AI Service Request Routing	AML.TA0007
+technique	AML.T0141	AI Service Request Metadata Sanitization	AML.TA0007
+technique	AML.T0142	Event Triggered Execution	AML.TA0006
+technique	AML.T0143	LLM Prompt Propagation	AML.TA0015
+technique	AML.T0144	Recover AI Model Internals	AML.TA0008,AML.TA0009
+technique	AML.T0145	Poison AI Agent Learning Environment	AML.TA0006
+technique	AML.T0146	Transform AI Model for Attack Development	AML.TA0001
+technique	AML.T0147	Poison AI Model	AML.TA0001,AML.TA0006
+technique	AML.T0147.000	Training on Poisoned Data	AML.TA0001,AML.TA0006
+technique	AML.T0147.001	Training Process Tampering	AML.TA0001,AML.TA0006
+technique	AML.T0147.002	Model Update Poisoning	AML.TA0001,AML.TA0006
+technique	AML.T0148	Embed Malicious Code in AI Artifacts	AML.TA0001,AML.TA0006
+technique	AML.T0149	Manipulate AI Model at Runtime	AML.TA0001,AML.TA0006
+technique	AML.T0150	Analyze AI Side Channels	AML.TA0008,AML.TA0009
+technique	AML.T0151	Induce Hardware Faults	AML.TA0011,AML.TA0012
+technique	AML.T0152	Activate Hardware Trojan	AML.TA0005
+technique	AML.T0153	Collect Data from Accelerator Memory	AML.TA0009

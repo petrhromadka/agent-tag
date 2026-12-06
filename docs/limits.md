@@ -501,8 +501,9 @@ logs the dashboard already reads and decides nothing; these add to the limits of
    launch has none, and a process that started and ended between two scans is not listed.
 6. **The chain is what the start record says.** The card shows the sub-agent's name and the ids of the
    delegation receipts that the launch log's start record names (root to leaf, at most 16), without
-   checking them; `agent-tag verify --chain` and `reconcile` do that. Framework ids appear when a
-   tag carries them, and no tag format this version issues does, so they do not appear yet.
+   checking them; `agent-tag verify --chain` and `reconcile` do that. Framework ids are those of the
+   launch's verdict and reason (see [Threat framework mapping](#threat-framework-mapping)), not a
+   claim of the tag.
 7. **Cut.** A launch shows at most its newest 20,000 tool calls and 20,000 gateway minutes (the page
    says how many it cut), and reads the launch log for at most 5,000 records of the launch. A very
    long log is read through once per change, which takes as long as reading the file.
@@ -517,3 +518,39 @@ logs the dashboard already reads and decides nothing; these add to the limits of
     tried in Firefox or Safari or with a screen reader; the tree roles and states were read from
     Chrome's accessibility tree. The model (windowing, grouping, keyboard moves) is tested under
     node; the row layout is not.
+
+## Threat framework mapping
+
+What the MITRE ATLAS and OWASP ids on verdicts, findings, rules and reports ([threat model](threat-model.md))
+do not say.
+
+1. **A mapping is a judgement, not a coverage claim.** Each entry of
+   [`rules/frameworks.json`](../rules/frameworks.json) says in one line why an id applies. Two reviewers
+   may choose differently, and no authority (MITRE, OWASP, a vendor) has reviewed it. The coverage
+   table rates **no item as full**: `revoked` is evidence of *AML.T0012 Valid Accounts*, and agent-tag
+   does not stop valid-account abuse.
+2. **The ids follow the releases named in the data file, and nothing tracks newer ones.** The ATLAS ids
+   are checked against a pinned copy of ATLAS v2026.11 (released 2026-11-27); OWASP publishes one page
+   per list and no machine-readable id list, so the OWASP ids were typed from the 2026 Agentic, 2025
+   LLM and 2025 NHI lists and their names are checked only against this repository's own data. A new
+   release of any list needs a person to remap.
+3. **Where the ids are not.** The osquery pack (JSON without comments) and the Sysmon configuration
+   carry none: the pack is listed in the table of [the threat model](threat-model.md#mapping-of-every-rule).
+   The lookup table `lookup.csv` has the ids only with `reconcile --frameworks`, because its ten
+   columns are a fixed contract of the EDR joins (reading a table with an extra column in Defender's
+   `externaldata` was not tested). The Wazuh file has them as one comment for the whole file, not per
+   rule: its rules already carry ATT&CK ids in `<mitre>`, which Wazuh does not allow for ATLAS.
+4. **Sigma `tags` use namespaces the Sigma tag appendix does not list** (`atlas.`, `owasp.agentic2026.`,
+   `owasp.llm2025.`, `owasp.nhi2025.`), so `scripts/validate-sigma.sh` leaves out the one validator
+   (`namespace_tag`) that rejects them; the format, ATT&CK name and duplicate checks still run. A
+   SIEM that maps Sigma tags only from the standard namespaces ignores them.
+5. **The Elastic `threat` member is not tested in Kibana.** Elastic documents the framework `MITRE
+   ATLAS` for its own AI rules (9.6); this repository's rules were checked to parse as JSON and for
+   their ids, and never imported into a tenant.
+6. **A code without ids says so.** Operational denials (`no-route`, `bad-path`, `body-unreadable`,
+   `upstream-error`, `verifier-unavailable`) are listed as *unmapped* with the reason: an outage is
+   not a technique. A new reason code fails `go test ./internal/framework` until it has ids or an
+   entry there.
+7. **Checked in Chrome only, at 1280 and 390 pixels in light and dark** (the report, the dashboard
+   detail view and the agent card); `top` was checked in the golden screens at 100x30 and 64x20, not
+   in a terminal emulator of each family.

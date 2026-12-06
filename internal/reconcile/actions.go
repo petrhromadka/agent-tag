@@ -9,6 +9,7 @@ import (
 
 	"github.com/petrhromadka/agent-tag/internal/audit"
 	"github.com/petrhromadka/agent-tag/internal/chain"
+	"github.com/petrhromadka/agent-tag/internal/framework"
 	"github.com/petrhromadka/agent-tag/internal/telemetry"
 	"github.com/petrhromadka/agent-tag/internal/telemetry/otel"
 )
@@ -118,6 +119,8 @@ type ActionFinding struct {
 	TagID    string   `json:"tag_id,omitempty"`
 	Calls    int      `json:"calls,omitempty"`
 	Detail   string   `json:"detail"`
+	// Frameworks are the threat framework ids of the finding (rules/frameworks.json).
+	Frameworks *framework.Refs `json:"frameworks,omitempty"`
 }
 
 // actAgg is everything the records of one launch id add up to.

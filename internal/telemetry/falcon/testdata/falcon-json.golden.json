@@ -169,7 +169,26 @@
       },
       "sources": [
         "falcon"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0074"
+        ],
+        "atlas_mitigations": [
+          "AML.M0013",
+          "AML.M0014"
+        ],
+        "owasp_agentic": [
+          "ASI03",
+          "ASI04"
+        ],
+        "owasp_llm": [
+          "LLM03:2025"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
     },
     {
       "device": "build-1",
@@ -208,7 +227,26 @@
       },
       "sources": [
         "falcon"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0074"
+        ],
+        "atlas_mitigations": [
+          "AML.M0013",
+          "AML.M0014"
+        ],
+        "owasp_agentic": [
+          "ASI03",
+          "ASI04"
+        ],
+        "owasp_llm": [
+          "LLM03:2025"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
     },
     {
       "device": "build-1",
@@ -246,7 +284,27 @@
       },
       "sources": [
         "falcon"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0010.001",
+          "AML.T0074"
+        ],
+        "atlas_mitigations": [
+          "AML.M0013",
+          "AML.M0014"
+        ],
+        "owasp_agentic": [
+          "ASI03",
+          "ASI04"
+        ],
+        "owasp_llm": [
+          "LLM03:2025"
+        ],
+        "owasp_nhi": [
+          "NHI9:2025"
+        ]
+      }
     },
     {
       "device": "build-1",
@@ -285,7 +343,27 @@
       },
       "sources": [
         "falcon"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0010.001",
+          "AML.T0074"
+        ],
+        "atlas_mitigations": [
+          "AML.M0013",
+          "AML.M0014"
+        ],
+        "owasp_agentic": [
+          "ASI03",
+          "ASI04"
+        ],
+        "owasp_llm": [
+          "LLM03:2025"
+        ],
+        "owasp_nhi": [
+          "NHI9:2025"
+        ]
+      }
     },
     {
       "device": "build-1",
@@ -323,7 +401,23 @@
       },
       "sources": [
         "falcon"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0012",
+          "AML.T0091"
+        ],
+        "atlas_mitigations": [
+          "AML.M0027"
+        ],
+        "owasp_agentic": [
+          "ASI03"
+        ],
+        "owasp_nhi": [
+          "NHI9:2025",
+          "NHI10:2025"
+        ]
+      }
     },
     {
       "device": "build-1",
@@ -362,7 +456,23 @@
       },
       "sources": [
         "falcon"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0012",
+          "AML.T0091"
+        ],
+        "atlas_mitigations": [
+          "AML.M0027"
+        ],
+        "owasp_agentic": [
+          "ASI03"
+        ],
+        "owasp_nhi": [
+          "NHI9:2025",
+          "NHI10:2025"
+        ]
+      }
     },
     {
       "device": "build-1",
@@ -397,7 +507,21 @@
       },
       "sources": [
         "falcon"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0012"
+        ],
+        "atlas_mitigations": [
+          "AML.M0026"
+        ],
+        "owasp_agentic": [
+          "ASI03"
+        ],
+        "owasp_nhi": [
+          "NHI1:2025"
+        ]
+      }
     },
     {
       "device": "build-1",
@@ -433,7 +557,21 @@
       },
       "sources": [
         "falcon"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0012"
+        ],
+        "atlas_mitigations": [
+          "AML.M0026"
+        ],
+        "owasp_agentic": [
+          "ASI03"
+        ],
+        "owasp_nhi": [
+          "NHI1:2025"
+        ]
+      }
     },
     {
       "device": "build-1",
@@ -463,7 +601,22 @@
       },
       "sources": [
         "falcon"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0073",
+          "AML.T0074"
+        ],
+        "atlas_mitigations": [
+          "AML.M0026"
+        ],
+        "owasp_agentic": [
+          "ASI03"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
     },
     {
       "device": "build-1",
@@ -494,7 +647,22 @@
       },
       "sources": [
         "falcon"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0073",
+          "AML.T0074"
+        ],
+        "atlas_mitigations": [
+          "AML.M0026"
+        ],
+        "owasp_agentic": [
+          "ASI03"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
     },
     {
       "device": "build-1",
@@ -515,7 +683,23 @@
       "catalog_agent": "Claude Code",
       "sources": [
         "falcon"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0103"
+        ],
+        "atlas_mitigations": [
+          "AML.M0024",
+          "AML.M0026"
+        ],
+        "owasp_agentic": [
+          "ASI03",
+          "ASI10"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
     },
     {
       "device": "build-1",
@@ -541,7 +725,23 @@
       },
       "sources": [
         "falcon"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0103"
+        ],
+        "atlas_mitigations": [
+          "AML.M0024",
+          "AML.M0026"
+        ],
+        "owasp_agentic": [
+          "ASI03",
+          "ASI10"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
     },
     {
       "device": "build-1",
@@ -573,7 +773,15 @@
       },
       "sources": [
         "falcon"
-      ]
+      ],
+      "frameworks": {
+        "atlas_mitigations": [
+          "AML.M0026"
+        ],
+        "owasp_agentic": [
+          "ASI03"
+        ]
+      }
     },
     {
       "device": "build-1",
@@ -606,7 +814,15 @@
       },
       "sources": [
         "falcon"
-      ]
+      ],
+      "frameworks": {
+        "atlas_mitigations": [
+          "AML.M0026"
+        ],
+        "owasp_agentic": [
+          "ASI03"
+        ]
+      }
     },
     {
       "device": "build-2",
@@ -644,7 +860,24 @@
       },
       "sources": [
         "falcon"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0012",
+          "AML.T0091"
+        ],
+        "atlas_mitigations": [
+          "AML.M0026",
+          "AML.M0027"
+        ],
+        "owasp_agentic": [
+          "ASI03"
+        ],
+        "owasp_nhi": [
+          "NHI8:2025",
+          "NHI9:2025"
+        ]
+      }
     },
     {
       "device": "build-2",
@@ -683,7 +916,24 @@
       },
       "sources": [
         "falcon"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0012",
+          "AML.T0091"
+        ],
+        "atlas_mitigations": [
+          "AML.M0026",
+          "AML.M0027"
+        ],
+        "owasp_agentic": [
+          "ASI03"
+        ],
+        "owasp_nhi": [
+          "NHI8:2025",
+          "NHI9:2025"
+        ]
+      }
     }
   ]
 }

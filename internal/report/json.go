@@ -7,6 +7,7 @@ import (
 
 	"github.com/petrhromadka/agent-tag/internal/bom"
 	"github.com/petrhromadka/agent-tag/internal/fleet"
+	"github.com/petrhromadka/agent-tag/internal/framework"
 	"github.com/petrhromadka/agent-tag/internal/inventory"
 	"github.com/petrhromadka/agent-tag/internal/reconcile"
 )
@@ -46,6 +47,8 @@ type jsonAgent struct {
 	// Findings are what the reconciler found about the process besides its verdict: a permission
 	// bypass flag, a package lifecycle script as an ancestor.
 	Findings []jsonAgentFinding `json:"findings,omitempty"`
+	// Frameworks are the MITRE ATLAS and OWASP ids of the verdict reason, a lapse and the findings.
+	Frameworks *framework.Refs `json:"frameworks,omitempty"`
 }
 
 type jsonAgentFinding struct {
@@ -54,12 +57,14 @@ type jsonAgentFinding struct {
 	Flags   []string `json:"flags,omitempty"`
 	Allowed bool     `json:"allowed,omitempty"`
 	Detail  string   `json:"detail"`
+
+	Frameworks *framework.Refs `json:"frameworks,omitempty"`
 }
 
 func agentFindings(row *reconcile.Row) []jsonAgentFinding {
 	var out []jsonAgentFinding
 	for _, f := range row.Findings {
-		out = append(out, jsonAgentFinding{Finding: f.Finding, Mode: f.Mode, Flags: f.Flags, Allowed: f.Allowed, Detail: strip(oneLine(f.Detail))})
+		out = append(out, jsonAgentFinding{Finding: f.Finding, Mode: f.Mode, Flags: f.Flags, Allowed: f.Allowed, Detail: strip(oneLine(f.Detail)), Frameworks: f.Frameworks})
 	}
 	return out
 }
@@ -105,9 +110,22 @@ type jsonConfig struct {
 }
 
 type jsonFinding struct {
-	Finding  string `json:"finding"`
-	LaunchID string `json:"launch_id"`
-	Detail   string `json:"detail"`
+	Finding    string          `json:"finding"`
+	LaunchID   string          `json:"launch_id"`
+	Detail     string          `json:"detail"`
+	Frameworks *framework.Refs `json:"frameworks,omitempty"`
+}
+
+// jsonFramework is one framework id of the report with the agents and
+// findings that carry it.
+type jsonFramework struct {
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	Framework string `json:"framework"`
+	// List is the member of the "frameworks" objects the id is listed in.
+	List     string `json:"list"`
+	Agents   int    `json:"agents"`
+	Findings int    `json:"findings"`
 }
 
 type jsonToolLaunch struct {
@@ -164,8 +182,10 @@ func (r *Report) WriteJSON(w io.Writer) error {
 		Changes  *fleet.Diff  `json:"changes,omitempty"`
 		Compared []string     `json:"compared,omitempty"`
 		Actions  []jsonAction `json:"actions"`
-		Problems []string     `json:"problems"`
-		Sources  []Source     `json:"sources"`
+		// Frameworks lists the MITRE ATLAS and OWASP ids of the report with the agents and findings that carry them.
+		Frameworks []jsonFramework `json:"frameworks"`
+		Problems   []string        `json:"problems"`
+		Sources    []Source        `json:"sources"`
 	}{V: SchemaVersion, Title: r.Title, Generated: r.Generated.Format(time.RFC3339), Totals: tallyJSON(r.Totals), Mine: r.Mine, Hosts: r.Devices}
 	doc.Agents = []jsonAgent{}
 	for _, a := range r.Agents {
@@ -174,7 +194,7 @@ func (r *Report) WriteJSON(w io.Writer) error {
 			Group: a.Group.Name(), Device: row.Device, PID: row.PID, Start: row.Start, Process: strip(row.Name),
 			Agent: strip(AgentLabel(row)), Owner: strip(OwnerLabel(row)), Verdict: row.Verdict, Reason: row.Reason,
 			Detail: oneLine(row.Detail), TagID: row.TagID, Launch: row.Launch, Mine: row.Mine, ClaimsMyKey: row.ClaimsMyKey,
-			Findings: agentFindings(row),
+			Findings: agentFindings(row), Frameworks: row.Frameworks,
 		})
 	}
 	entities := func(es []Entity) []jsonEntity {
@@ -207,7 +227,7 @@ func (r *Report) WriteJSON(w io.Writer) error {
 			jt.Owners = []OwnerTraffic{}
 		}
 		for _, f := range t.Findings {
-			jt.Findings = append(jt.Findings, jsonFinding{Finding: f.Finding, LaunchID: f.LaunchID, Detail: oneLine(f.Detail)})
+			jt.Findings = append(jt.Findings, jsonFinding{Finding: f.Finding, LaunchID: f.LaunchID, Detail: oneLine(f.Detail), Frameworks: f.Frameworks})
 		}
 		doc.Traffic = jt
 	}
@@ -240,7 +260,7 @@ func (r *Report) WriteJSON(w io.Writer) error {
 				TagID: l.TagID, Sources: sources, Calls: l.Calls, Failed: l.Failed, Tools: tools, MCPServers: servers, First: l.First, Last: l.Last})
 		}
 		for _, f := range t.Findings {
-			jt.Findings = append(jt.Findings, jsonFinding{Finding: f.Finding, LaunchID: f.LaunchID, Detail: oneLine(f.Detail)})
+			jt.Findings = append(jt.Findings, jsonFinding{Finding: f.Finding, LaunchID: f.LaunchID, Detail: oneLine(f.Detail), Frameworks: f.Frameworks})
 		}
 		doc.ToolCalls = jt
 	}
@@ -260,6 +280,10 @@ func (r *Report) WriteJSON(w io.Writer) error {
 			sum.Entries = []bom.Entry{}
 		}
 		doc.BOMs = append(doc.BOMs, jsonBOM{Name: strip(in.Name), Summary: sum})
+	}
+	doc.Frameworks = []jsonFramework{}
+	for _, u := range r.Frameworks {
+		doc.Frameworks = append(doc.Frameworks, jsonFramework{ID: u.ID, Name: u.Name, Framework: u.Framework, List: u.Key, Agents: u.Agents, Findings: u.Findings})
 	}
 	doc.Actions = []jsonAction{}
 	for _, a := range r.Actions {

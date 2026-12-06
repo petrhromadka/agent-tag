@@ -244,7 +244,7 @@ func TestTimelineJoinsOneSessionInOrder(t *testing.T) {
 	}
 	// The card and the span.
 	c := p.Card
-	if c.Owner != "Platform team" || c.Agent != "release-bot" || c.TagID != tlTag || c.Launch != "run" || c.State != "ended" || c.ExitCode == nil || c.Verdict != "claim-invalid" {
+	if c.Owner != "Platform team" || c.Agent != "release-bot" || c.TagID != tlTag || c.Launch != "run" || c.State != "ended" || c.ExitCode == nil || c.Verdict != "claim-invalid" || len(c.Frameworks) == 0 || c.Frameworks[0] != "AML.T0012" {
 		t.Errorf("card %+v", c)
 	}
 	if c.SubAgent != "reviewer" || strings.Join(c.Chain, ",") != "rcpt_aa,rcpt_bb" {

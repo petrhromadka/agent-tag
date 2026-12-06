@@ -27,6 +27,15 @@
 // Defender did not record is not matched. A custom detection raises at most 150 alerts per run.
 //
 // REPLACE: the URL of the revoked-ids CSV below, and lookback.
+//
+// GENERATED BEGIN frameworks: threat framework ids (go run ./cmd/rulegen; edit rules/frameworks.json)
+// MITRE ATLAS v2026.11 techniques: AML.T0012 Valid Accounts
+// MITRE ATLAS v2026.11 mitigations: AML.M0026 Manage AI Agent Service Access
+// OWASP Agentic Top 10 2026: ASI03 Identity and Privilege Abuse
+// OWASP NHI Top 10 2025: NHI1:2025 Improper Offboarding
+// Why: A launch of a revoked tag id.
+// Mapping: rules/frameworks.json; what is and is not covered: docs/threat-model.md
+// GENERATED END frameworks
 let lookback = 30d;
 let Revoked = externaldata(tag_id: string, kid: string, revoked_at: datetime, reason: string)
     [@"https://REPLACE-ME.example.com/agent-tag/revoked.csv"]

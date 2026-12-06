@@ -16,6 +16,7 @@ import (
 
 	"github.com/petrhromadka/agent-tag/gateway"
 	"github.com/petrhromadka/agent-tag/internal/audit"
+	"github.com/petrhromadka/agent-tag/internal/framework"
 	"github.com/petrhromadka/agent-tag/internal/inventory"
 	"github.com/petrhromadka/agent-tag/internal/launchlog"
 	"github.com/petrhromadka/agent-tag/internal/telemetry"
@@ -184,8 +185,9 @@ type TimelineCard struct {
 	ExitCode *int   `json:"exit_code,omitempty"`
 	// Chain is the ids of the delegation receipts the launch says it ran
 	// under (root to leaf) and SubAgent the sub-agent's name, from the start
-	// record: self-reported, not checked here. Frameworks are the framework
-	// ids of the tag, shown when the tag has them (none does yet).
+	// record: self-reported, not checked here. Frameworks are the MITRE ATLAS
+	// and OWASP ids of the verdict and its reason (rules/frameworks.json); a
+	// verified launch has none.
 	Chain      []string `json:"chain,omitempty"`
 	SubAgent   string   `json:"sub_agent,omitempty"`
 	Frameworks []string `json:"frameworks,omitempty"`
@@ -1195,6 +1197,9 @@ func (s *Server) assembleTimeline(launch string, b *timelineBase, live []Agent) 
 	}
 	if p.Card.Agent == "" {
 		p.Card.Agent = firstNonEmpty(p.Card.Kind, "agent")
+	}
+	if p.Card.Verdict != "" {
+		p.Card.Frameworks = framework.Default().Verdict(p.Card.Verdict, p.Card.Reason).IDs()
 	}
 	return p
 }

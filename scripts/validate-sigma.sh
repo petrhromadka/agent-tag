@@ -49,10 +49,14 @@ fail() {
 new() { uvx "${cli_new[@]}" sigma "$@"; }
 old() { uvx "${cli_old[@]}" sigma "$@"; }
 
+# The rules carry MITRE ATLAS and OWASP ids as tags (atlas.aml.t0074, owasp.agentic2026.asi03; rules/frameworks.json,
+# docs/threat-model.md). pySigma allows only the namespaces of the Sigma tag appendix (attack, car, cve, d3fend,
+# detection, stp, tlp), so its namespace_tag validator is the one validator left out; the tag format, the ATT&CK
+# names and the duplicate tags are still checked.
 echo "== sigma check (sigma-cli 4.1.1, pySigma 2.3.0)"
-new check --fail-on-error --fail-on-issues "$rules" || fail "sigma check with sigma-cli 4.1.1"
+new check --fail-on-error --fail-on-issues --exclude namespace_tag "$rules" || fail "sigma check with sigma-cli 4.1.1"
 echo "== sigma check (sigma-cli 3.1.0, pySigma 1.5.1, the Kusto environment)"
-old check --fail-on-error --fail-on-issues "$rules" || fail "sigma check with sigma-cli 3.1.0"
+old check --fail-on-error --fail-on-issues --exclude namespace_tag "$rules" || fail "sigma check with sigma-cli 3.1.0"
 
 count=0
 for rule in "$rules"/*.yml; do

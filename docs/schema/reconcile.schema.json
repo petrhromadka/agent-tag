@@ -95,11 +95,13 @@
                 "mode": {"enum": ["auto-approve", "bypass"], "description": "unsafe-mode: the loosest mode the command line asks for."},
                 "flags": {"type": "array", "items": {"type": "string"}, "description": "unsafe-mode: the flags of the catalog that were found."},
                 "allowed": {"type": "boolean", "description": "unsafe-mode: a valid tag of the launch allows the mode."},
-                "detail": {"type": "string"}
+                "detail": {"type": "string"},
+                "frameworks": {"$ref": "#/$defs/frameworks"}
               }
             }
           },
           "tag_source": {"type": "string", "description": "Where the signed tag came from: store, a registry source, or command line."},
+          "frameworks": {"$ref": "#/$defs/frameworks", "description": "Threat framework ids of the row: those of its verdict reason (of the verdict for untagged and other-owner), of a lapse and of its findings. Absent for a verified agent with none of them."},
           "links": {"type": "object", "additionalProperties": {"type": "string"}, "description": "The tag's links to the same agent in other systems (entra_agent_id, spiffe_id, ...)."},
           "name": {"type": "string"},
           "image": {"type": "string"},
@@ -276,7 +278,8 @@
               "gateway": {"type": "string", "description": "no-gateway-traffic: the gateway URL the launch reported."},
               "tag_id": {"type": "string"},
               "requests": {"type": "integer", "description": "Gateway records of the launch."},
-              "detail": {"type": "string"}
+              "detail": {"type": "string"},
+              "frameworks": {"$ref": "#/$defs/frameworks"}
             }
           }
         }
@@ -342,7 +345,8 @@
               "hosts": {"type": "array", "items": {"type": "string"}},
               "tag_id": {"type": "string"},
               "calls": {"type": "integer"},
-              "detail": {"type": "string"}
+              "detail": {"type": "string"},
+              "frameworks": {"$ref": "#/$defs/frameworks"}
             }
           }
         }
@@ -413,7 +417,8 @@
               "tag_id": {"type": "string"},
               "owner": {"type": "string"},
               "processes": {"type": "integer"},
-              "detail": {"type": "string"}
+              "detail": {"type": "string"},
+              "frameworks": {"$ref": "#/$defs/frameworks"}
             }
           }
         }
@@ -421,6 +426,18 @@
     }
   },
   "$defs": {
+    "frameworks": {
+      "type": "object",
+      "description": "Threat framework ids that a result is evidence of (rules/frameworks.json, docs/threat-model.md). A mapping is not a coverage claim. Each list is in id order.",
+      "additionalProperties": false,
+      "properties": {
+        "atlas": {"type": "array", "items": {"type": "string", "pattern": "^AML\\.T[0-9]{4}(\\.[0-9]{3})?$"}, "description": "MITRE ATLAS technique ids (release v2026.11)."},
+        "atlas_mitigations": {"type": "array", "items": {"type": "string", "pattern": "^AML\\.M[0-9]{4}$"}, "description": "MITRE ATLAS mitigation ids."},
+        "owasp_agentic": {"type": "array", "items": {"type": "string", "pattern": "^ASI(0[1-9]|10)$"}, "description": "OWASP Top 10 for Agentic Applications 2026."},
+        "owasp_llm": {"type": "array", "items": {"type": "string", "pattern": "^LLM(0[1-9]|10):2025$"}, "description": "OWASP Top 10 for LLM Applications 2025."},
+        "owasp_nhi": {"type": "array", "items": {"type": "string", "pattern": "^NHI([1-9]|10):2025$"}, "description": "OWASP Non-Human Identities Top 10 2025."}
+      }
+    },
     "procref": {
       "type": "object",
       "required": ["pid"],

@@ -9,10 +9,11 @@ import "embed"
 // FS holds the rule files the connectors of 'agent-tag reconcile --from' and
 // '--push' use as they are shipped: the export queries they run by default,
 // the Defender verdict rules they deploy and the Elastic lookup index they
-// create. Paths are relative to this directory, e.g.
+// create, and frameworks.json (the mapping to threat frameworks, see package
+// internal/framework). Paths are relative to this directory, e.g.
 // "kql/reconcile-export.kql".
 //
-//go:embed kql/*.kql kql/verdicts/*.kql elastic/*.json elastic/*.ndjson crowdstrike/*.txt
+//go:embed frameworks.json kql/*.kql kql/verdicts/*.kql elastic/*.json elastic/*.ndjson crowdstrike/*.txt
 var FS embed.FS
 
 // File returns a shipped rule file by its path relative to this directory. It

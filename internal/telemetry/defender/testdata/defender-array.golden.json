@@ -38,7 +38,23 @@
       "catalog_agent": "Claude Code",
       "sources": [
         "defender"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0103"
+        ],
+        "atlas_mitigations": [
+          "AML.M0024",
+          "AML.M0026"
+        ],
+        "owasp_agentic": [
+          "ASI03",
+          "ASI10"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
     },
     {
       "device": "build-1.example.com",
@@ -65,7 +81,23 @@
       },
       "sources": [
         "defender"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0103"
+        ],
+        "atlas_mitigations": [
+          "AML.M0024",
+          "AML.M0026"
+        ],
+        "owasp_agentic": [
+          "ASI03",
+          "ASI10"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
     },
     {
       "device": "build-1.example.com",
@@ -97,7 +129,15 @@
       },
       "sources": [
         "defender"
-      ]
+      ],
+      "frameworks": {
+        "atlas_mitigations": [
+          "AML.M0026"
+        ],
+        "owasp_agentic": [
+          "ASI03"
+        ]
+      }
     },
     {
       "device": "build-1.example.com",
@@ -131,7 +171,15 @@
       },
       "sources": [
         "defender"
-      ]
+      ],
+      "frameworks": {
+        "atlas_mitigations": [
+          "AML.M0026"
+        ],
+        "owasp_agentic": [
+          "ASI03"
+        ]
+      }
     }
   ]
 }

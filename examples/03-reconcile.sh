@@ -58,7 +58,7 @@ awk -F'|' '
 echo
 echo "summary.md says why, for each claim that does not hold:"
 sed -n '/^## Claims that do not hold/,/^## Untagged/p' "$WORK/verdicts/summary.md" |
-  awk -F'|' '/^\| build/ { gsub(/^ +| +$/, "", $3); gsub(/^ +| +$/, "", $10); print "  pid " $3 ": " $10 }' | cut -c1-200
+  awk -F'|' '/^\| build/ { gsub(/^ +| +$/, "", $3); gsub(/^ +| +$/, "", $11); print "  pid " $3 ": " $11 }' | cut -c1-200
 echo
 echo "lookup.csv holds the same verdicts as a table that an EDR or a SIEM can load as a lookup"
 echo "(docs/reconcile.md and docs/connectors.md show how):"

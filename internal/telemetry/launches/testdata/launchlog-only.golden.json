@@ -53,7 +53,26 @@
       },
       "sources": [
         "launchlog"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0074"
+        ],
+        "atlas_mitigations": [
+          "AML.M0013",
+          "AML.M0014"
+        ],
+        "owasp_agentic": [
+          "ASI03",
+          "ASI04"
+        ],
+        "owasp_llm": [
+          "LLM03:2025"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
     },
     {
       "device": "build-1",
@@ -91,7 +110,26 @@
       },
       "sources": [
         "launchlog"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0074"
+        ],
+        "atlas_mitigations": [
+          "AML.M0013",
+          "AML.M0014"
+        ],
+        "owasp_agentic": [
+          "ASI03",
+          "ASI04"
+        ],
+        "owasp_llm": [
+          "LLM03:2025"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
     },
     {
       "device": "build-1",
@@ -126,7 +164,26 @@
       },
       "sources": [
         "launchlog"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0074"
+        ],
+        "atlas_mitigations": [
+          "AML.M0013",
+          "AML.M0014"
+        ],
+        "owasp_agentic": [
+          "ASI03",
+          "ASI04"
+        ],
+        "owasp_llm": [
+          "LLM03:2025"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
     },
     {
       "device": "build-1",
@@ -164,7 +221,26 @@
       },
       "sources": [
         "launchlog"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0074"
+        ],
+        "atlas_mitigations": [
+          "AML.M0013",
+          "AML.M0014"
+        ],
+        "owasp_agentic": [
+          "ASI03",
+          "ASI04"
+        ],
+        "owasp_llm": [
+          "LLM03:2025"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
     },
     {
       "device": "build-1",
@@ -199,7 +275,26 @@
       },
       "sources": [
         "launchlog"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0074"
+        ],
+        "atlas_mitigations": [
+          "AML.M0013",
+          "AML.M0014"
+        ],
+        "owasp_agentic": [
+          "ASI03",
+          "ASI04"
+        ],
+        "owasp_llm": [
+          "LLM03:2025"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
     },
     {
       "device": "build-1",
@@ -237,7 +332,26 @@
       },
       "sources": [
         "launchlog"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0074"
+        ],
+        "atlas_mitigations": [
+          "AML.M0013",
+          "AML.M0014"
+        ],
+        "owasp_agentic": [
+          "ASI03",
+          "ASI04"
+        ],
+        "owasp_llm": [
+          "LLM03:2025"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
     },
     {
       "device": "build-1",
@@ -272,7 +386,26 @@
       },
       "sources": [
         "launchlog"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0074"
+        ],
+        "atlas_mitigations": [
+          "AML.M0013",
+          "AML.M0014"
+        ],
+        "owasp_agentic": [
+          "ASI03",
+          "ASI04"
+        ],
+        "owasp_llm": [
+          "LLM03:2025"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
     },
     {
       "device": "build-1",
@@ -310,7 +443,26 @@
       },
       "sources": [
         "launchlog"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0074"
+        ],
+        "atlas_mitigations": [
+          "AML.M0013",
+          "AML.M0014"
+        ],
+        "owasp_agentic": [
+          "ASI03",
+          "ASI04"
+        ],
+        "owasp_llm": [
+          "LLM03:2025"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
     },
     {
       "device": "build-1",
@@ -342,7 +494,26 @@
       },
       "sources": [
         "launchlog"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0074"
+        ],
+        "atlas_mitigations": [
+          "AML.M0013",
+          "AML.M0014"
+        ],
+        "owasp_agentic": [
+          "ASI03",
+          "ASI04"
+        ],
+        "owasp_llm": [
+          "LLM03:2025"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
     },
     {
       "device": "build-1",
@@ -377,7 +548,26 @@
       },
       "sources": [
         "launchlog"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0074"
+        ],
+        "atlas_mitigations": [
+          "AML.M0013",
+          "AML.M0014"
+        ],
+        "owasp_agentic": [
+          "ASI03",
+          "ASI04"
+        ],
+        "owasp_llm": [
+          "LLM03:2025"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
     },
     {
       "device": "build-1",
@@ -404,7 +594,26 @@
       },
       "sources": [
         "launchlog"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0074"
+        ],
+        "atlas_mitigations": [
+          "AML.M0013",
+          "AML.M0014"
+        ],
+        "owasp_agentic": [
+          "ASI03",
+          "ASI04"
+        ],
+        "owasp_llm": [
+          "LLM03:2025"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
     },
     {
       "device": "build-1",
@@ -434,7 +643,26 @@
       },
       "sources": [
         "launchlog"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0074"
+        ],
+        "atlas_mitigations": [
+          "AML.M0013",
+          "AML.M0014"
+        ],
+        "owasp_agentic": [
+          "ASI03",
+          "ASI04"
+        ],
+        "owasp_llm": [
+          "LLM03:2025"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
     },
     {
       "device": "build-1",
@@ -465,7 +693,26 @@
       },
       "sources": [
         "launchlog"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0074"
+        ],
+        "atlas_mitigations": [
+          "AML.M0013",
+          "AML.M0014"
+        ],
+        "owasp_agentic": [
+          "ASI03",
+          "ASI04"
+        ],
+        "owasp_llm": [
+          "LLM03:2025"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
     },
     {
       "device": "build-1",
@@ -499,7 +746,26 @@
       },
       "sources": [
         "launchlog"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0074"
+        ],
+        "atlas_mitigations": [
+          "AML.M0013",
+          "AML.M0014"
+        ],
+        "owasp_agentic": [
+          "ASI03",
+          "ASI04"
+        ],
+        "owasp_llm": [
+          "LLM03:2025"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
     },
     {
       "device": "build-1",
@@ -525,7 +791,26 @@
       },
       "sources": [
         "launchlog"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0074"
+        ],
+        "atlas_mitigations": [
+          "AML.M0013",
+          "AML.M0014"
+        ],
+        "owasp_agentic": [
+          "ASI03",
+          "ASI04"
+        ],
+        "owasp_llm": [
+          "LLM03:2025"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
     },
     {
       "device": "build-2",
@@ -560,7 +845,26 @@
       },
       "sources": [
         "launchlog"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0074"
+        ],
+        "atlas_mitigations": [
+          "AML.M0013",
+          "AML.M0014"
+        ],
+        "owasp_agentic": [
+          "ASI03",
+          "ASI04"
+        ],
+        "owasp_llm": [
+          "LLM03:2025"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
     },
     {
       "device": "build-2",
@@ -598,7 +902,26 @@
       },
       "sources": [
         "launchlog"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0074"
+        ],
+        "atlas_mitigations": [
+          "AML.M0013",
+          "AML.M0014"
+        ],
+        "owasp_agentic": [
+          "ASI03",
+          "ASI04"
+        ],
+        "owasp_llm": [
+          "LLM03:2025"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
     }
   ]
 }

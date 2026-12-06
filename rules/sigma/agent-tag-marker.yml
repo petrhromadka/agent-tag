@@ -17,6 +17,11 @@ references:
     - https://github.com/petrhromadka/agent-tag
 author: agent-tag contributors
 date: 2026-12-04
+tags:
+    # GENERATED BEGIN frameworks: threat framework ids (go run ./cmd/rulegen; edit rules/frameworks.json)
+    - atlas.aml.m0024
+    - owasp.agentic2026.asi10
+    # GENERATED END frameworks
 logsource:
     category: file_event
 detection:

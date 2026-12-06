@@ -57,11 +57,15 @@ What each page adds beyond the table:
   [Agent timeline](#agent-timeline) below. Open it from an agent's page ("Activity timeline"), from
   a launch in the Launch log, or from a launch of the Gateway page.
 - **Agents** searches name, pid, tag, owner, reason and account; filters by verdict; sorts; groups by
-  verdict, owner or agent product; explains each reason code in plain words in the detail view; shows
+  verdict, owner or agent product; explains each reason code in plain words in the detail view, with
+  the MITRE ATLAS and OWASP ids of the reason and findings and their names (from `/api/frameworks`;
+  [threat model](threat-model.md)); shows
   the processes an agent started as a tree; marks agents that appeared, changed verdict or are gone since
   the last scan; and stays fast with thousands of rows. Filters live in the URL hash
   (`#/agents?cat=untagged&q=claude`), so a view can be bookmarked or linked from another page.
   Keys: `/` search, `j` `k` or the arrow keys between rows, Enter opens a row, `o` opens its page.
+
+  ![The detail view of an agent whose claim does not hold, with its threat frameworks](img/frameworks/dash-1280-light.png)
 - **Tags** shows each tag's status with an issue-to-expiry bar, joins revocations to their tags with the
   reason, filters by status, owner, key and source, and shows the command to renew or revoke as text
   (the dashboard itself never changes anything).

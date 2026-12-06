@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/petrhromadka/agent-tag/internal/framework"
 )
 
 var update = flag.Bool("update", false, "rewrite the golden screens in testdata")
@@ -39,11 +41,12 @@ func demoData() Data {
 				Detail: "the launcher /tmp/x/agent-tag (sha256 ffff0000ffff0000ffff0000ffff0000ffff0000ffff0000ffff0000ffff0000) is not a known agent-tag build",
 				Name:   "claude", Agent: "release-bot", Owner: "Platform team", Purpose: "release automation", ClaimsMyKey: true,
 				TagID: "agt2_" + mineKID + "_9f2c41d07be3a815", KID: mineKID, Launch: "run", Launcher: "pid 5001 agent-tag",
-				Account: "builder (1001)", Image: "/usr/local/bin/claude"},
+				Account: "builder (1001)", Image: "/usr/local/bin/claude", Frameworks: framework.Default().Verdict("claim-invalid", "launcher-not-genuine")},
 			{Device: "build-1", PID: 6002, Start: ago(3 * time.Hour), Class: ClassInvalid, Verdict: "claim-invalid", Reason: "binding-mismatch:exe",
 				Detail: "the launched process runs /tmp/x/evil (sha256:e1e1...; signature not recorded); the tag allows sha256:c1c1...",
 				Name:   "evil", Owner: "Platform team", TagID: "agt2_" + mineKID + "_9f2c41d07be3a815", KID: mineKID, Launch: "run", ClaimsMyKey: true,
-				Account: "builder (1001)", Image: "/tmp/x/evil", Notes: []string{"the tag expired after the launch"}},
+				Account: "builder (1001)", Image: "/tmp/x/evil", Notes: []string{"the tag expired after the launch"},
+				Frameworks: framework.Default().Verdict("claim-invalid", "binding-mismatch:exe")},
 			{Device: "build-1", PID: 7001, Start: ago(26*time.Hour + 3*time.Minute), Class: ClassUntagged, Verdict: "untagged",
 				Detail: "Claude Code (by process name) with no agent-tag launcher among its recorded ancestors",
 				Name:   "claude", CatalogAgent: "Claude Code", Account: "builder (1001)", Image: "/home/builder/.local/bin/claude"},

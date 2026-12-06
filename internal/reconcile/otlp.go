@@ -17,12 +17,13 @@ func (row *Row) OTLPVerdict(now time.Time) otel.Verdict {
 		Verdict: row.Verdict, Reason: row.Reason, Mine: row.Mine, ClaimsMyKey: row.ClaimsMyKey,
 		TagID: row.TagID, KID: row.KID, Owner: row.Owner, Agent: row.Agent,
 		LaunchID: row.LaunchID, Launch: row.Launch, CatalogAgent: row.CatalogAgent, Lapse: row.Lapse,
+		Frameworks: frameworksCell(row.Frameworks),
 	}
 }
 
 // OTLP is the finding in the form the OTLP writer takes.
 func (f ActionFinding) OTLP(now time.Time) otel.Finding {
-	return otel.Finding{Time: now, Device: f.Device, Finding: f.Finding, LaunchID: f.LaunchID, TagID: f.TagID, Detail: f.Detail, Calls: f.Calls}
+	return otel.Finding{Time: now, Device: f.Device, Finding: f.Finding, LaunchID: f.LaunchID, TagID: f.TagID, Detail: f.Detail, Calls: f.Calls, Frameworks: frameworksCell(f.Frameworks)}
 }
 
 // WriteOTLP writes the verdicts of the agents, and the findings of the action

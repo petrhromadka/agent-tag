@@ -93,7 +93,9 @@ type reconcileJob struct {
 	cat                      *catalog.Catalog
 	device, out, format      string
 	jsonl                    string
-	ins                      []input
+	// frameworks adds the framework ids column to the CSV lookup table.
+	frameworks bool
+	ins        []input
 	// gateways are the --gateway-log files, read again on every run.
 	gateways []string
 	// actionLogs are the --action-log files, read again on every run.
@@ -141,6 +143,7 @@ func (a *App) reconcile(args []string) int {
 	interval := fs.String("interval", "", "with --from: run again every interval (e.g. 1h) until stopped; without it, run once")
 	since := fs.String("since", "", "with --from: pull exactly the window from this time (RFC 3339), without checkpoints")
 	until := fs.String("until", "", "with --since: the end of the window (RFC 3339; default: now)")
+	frameworks := fs.Bool("frameworks", false, "add a frameworks column (MITRE ATLAS and OWASP ids, space separated) to the CSV lookup table; the JSON always has them")
 	asJSON := a.jsonFlag(fs)
 	pos, code, ok := a.parse(fs, args)
 	if !ok {
@@ -179,7 +182,7 @@ func (a *App) reconcile(args []string) int {
 	}
 	job := &reconcileJob{a: a, pub: pub, revs: revs, registries: registries, signers: signers,
 		launchSHA256: map[string]bool{}, launchSHA1: map[string]bool{}, aliases: map[string]string{},
-		device: *device, out: *out, format: *format, jsonl: *jsonl}
+		device: *device, out: *out, format: *format, jsonl: *jsonl, frameworks: *frameworks}
 	stdin := 0
 	for _, in := range inputs {
 		f, file, ok := strings.Cut(in, ":")
@@ -493,7 +496,7 @@ func (j *reconcileJob) write(rep *reconcile.Report, brief bool) error {
 		case "json":
 			return rep.WriteJSON(a.Stdout)
 		case "csv":
-			return rep.WriteCSV(a.Stdout)
+			return rep.WriteCSVWith(a.Stdout, j.frameworks)
 		case "otlp":
 			return rep.WriteOTLP(a.Stdout, a.Version, time.Now())
 		}
@@ -505,7 +508,7 @@ func (j *reconcileJob) write(rep *reconcile.Report, brief bool) error {
 	writers := []struct {
 		name  string
 		write func(io.Writer) error
-	}{{outJSON, rep.WriteJSON}, {outCSV, rep.WriteCSV}, {outMD, rep.WriteMarkdown}}
+	}{{outJSON, rep.WriteJSON}, {outCSV, func(w io.Writer) error { return rep.WriteCSVWith(w, j.frameworks) }}, {outMD, rep.WriteMarkdown}}
 	files := []string{outJSON, outCSV, outMD}
 	if j.format == "otlp" {
 		writers = append(writers, struct {

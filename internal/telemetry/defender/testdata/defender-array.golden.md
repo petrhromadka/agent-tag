@@ -10,9 +10,9 @@ Verified means the launcher is a known agent-tag build, the tag's signature veri
 
 ## Untagged agents
 
-| Device | PID | Started | Process | Agent | Account | Detail |
-| --- | --- | --- | --- | --- | --- | --- |
-| build-1.example.com | 8001 | 2026-12-01T10:08:00Z | cmd.exe | Claude Code | EXAMPLE\builder / S-1-5-21-1000-1000-1000-1001 / builder@example.com | Claude Code (by shim script) with no agent-tag launcher among its recorded ancestors |
+| Device | PID | Started | Process | Agent | Account | Frameworks | Detail |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| build-1.example.com | 8001 | 2026-12-01T10:08:00Z | cmd.exe | Claude Code | EXAMPLE\builder / S-1-5-21-1000-1000-1000-1001 / builder@example.com | AML.T0103 AML.M0024 AML.M0026 ASI03 ASI10 NHI4:2025 | Claude Code (by shim script) with no agent-tag launcher among its recorded ancestors |
 
 ## Verified agents
 

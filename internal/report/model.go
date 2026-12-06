@@ -211,6 +211,21 @@ type Action struct {
 	Count int
 }
 
+// FrameworkUse is one threat framework id as the report lists it: how many
+// agents carry it through their verdict reason, their lapse or a finding, and
+// how many findings of the traffic and tool-call sections do.
+type FrameworkUse struct {
+	ID string
+	// Name is the id's name, "Masquerading".
+	Name string
+	// Framework is the list the id belongs to, as framework.Groups names it.
+	Framework string
+	// Key is the member of the JSON form the id is in.
+	Key      string
+	Agents   int
+	Findings int
+}
+
 // Report is everything the renderers show.
 type Report struct {
 	Title     string
@@ -232,10 +247,14 @@ type Report struct {
 	// order.
 	Configs []Configuration
 	// BOMs are the agent BOM states of the inputs that carry them.
-	BOMs     []BOMs
-	Actions  []Action
-	Problems []string
-	Notes    []string
+	BOMs    []BOMs
+	Actions []Action
+	// Frameworks lists the threat framework ids of the report: MITRE ATLAS
+	// techniques and mitigations first, then OWASP Agentic, LLM and NHI, each
+	// in id order, with how many agents and findings carry them.
+	Frameworks []FrameworkUse
+	Problems   []string
+	Notes      []string
 	// GatewayOnly is true when the inputs hold gateway logs and no process
 	// verdicts: the report then has no agent sections.
 	GatewayOnly bool

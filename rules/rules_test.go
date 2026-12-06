@@ -109,7 +109,8 @@ func TestRulesListEveryAgent(t *testing.T) {
 
 // Every rule file must say that it is untested against a live tenant: every
 // file under rules/ except Go tests, READMEs, test data and the osquery pack
-// (JSON has no comments; docs/scan.md states its status).
+// (JSON has no comments; docs/scan.md states its status). frameworks.json is
+// data, not a rule: it maps the rules to threat frameworks (docs/threat-model.md).
 func TestRulesAreHonest(t *testing.T) {
 	count := 0
 	err := filepath.WalkDir(".", func(path string, d fs.DirEntry, err error) error {
@@ -123,7 +124,7 @@ func TestRulesAreHonest(t *testing.T) {
 			return nil
 		}
 		slash := filepath.ToSlash(path)
-		if strings.HasSuffix(slash, ".go") || d.Name() == "README.md" || slash == "osquery/agent-tag.conf" {
+		if strings.HasSuffix(slash, ".go") || d.Name() == "README.md" || slash == "osquery/agent-tag.conf" || slash == "frameworks.json" {
 			return nil
 		}
 		count++

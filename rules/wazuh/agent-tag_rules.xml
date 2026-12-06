@@ -37,6 +37,21 @@
   Token), and an untagged agent that runs commands is T1059 (Command and Scripting Interpreter). Rules
   about foreign owners and routine events carry none.
 -->
+<!-- GENERATED BEGIN frameworks: threat framework ids (go run ./cmd/rulegen; edit rules/frameworks.json)
+  MITRE ATLAS v2026.11 techniques: AML.T0012 Valid Accounts; AML.T0053 AI Agent Tool Invocation;
+    AML.T0073 Impersonation; AML.T0074 Masquerading;
+    AML.T0091 Use Alternate Authentication Material; AML.T0103 Deploy AI Agent
+  MITRE ATLAS v2026.11 mitigations: AML.M0024 AI Telemetry Logging and Monitoring;
+    AML.M0026 Manage AI Agent Service Access; AML.M0029 Human In-the-Loop for AI Agent Actions
+  OWASP Agentic Top 10 2026: ASI02 Tool Misuse and Exploitation; ASI03 Identity and Privilege Abuse;
+    ASI10 Rogue Agents
+  OWASP LLM Top 10 2025: LLM06:2025 Excessive Agency
+  OWASP NHI Top 10 2025: NHI1:2025 Improper Offboarding; NHI4:2025 Insecure Authentication;
+    NHI5:2025 Overprivileged NHI; NHI9:2025 NHI Reuse
+  Why: Rules for the launch log, the verdicts, the gateway log and the active response: every
+    verdict, enforcement and gateway denial agent-tag writes.
+  Mapping: rules/frameworks.json; what is and is not covered: docs/threat-model.md
+GENERATED END frameworks -->
 <group name="agent_tag,">
 
   <!-- Launch log and verdict records: v, event, time. -->

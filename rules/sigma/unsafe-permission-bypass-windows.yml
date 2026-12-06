@@ -33,6 +33,17 @@ references:
     - https://github.com/elastic/detection-rules/blob/main/rules/cross-platform/defense_evasion_genai_cli_unsafe_permission_bypass.toml
 author: agent-tag contributors
 date: 2026-12-06
+tags:
+    # GENERATED BEGIN frameworks: threat framework ids (go run ./cmd/rulegen; edit rules/frameworks.json)
+    - atlas.aml.t0011.001
+    - atlas.aml.t0053
+    - atlas.aml.m0029
+    - atlas.aml.m0037
+    - owasp.agentic2026.asi02
+    - owasp.agentic2026.asi05
+    - owasp.llm2025.llm06
+    - owasp.nhi2025.nhi5
+    # GENERATED END frameworks
 logsource:
     category: process_creation
     product: windows

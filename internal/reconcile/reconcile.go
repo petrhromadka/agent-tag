@@ -12,6 +12,7 @@ import (
 
 	"github.com/petrhromadka/agent-tag/catalog"
 	"github.com/petrhromadka/agent-tag/internal/bom"
+	"github.com/petrhromadka/agent-tag/internal/framework"
 	"github.com/petrhromadka/agent-tag/internal/identity"
 	"github.com/petrhromadka/agent-tag/internal/inventory"
 	"github.com/petrhromadka/agent-tag/internal/proc"
@@ -234,6 +235,11 @@ type Row struct {
 	// verdict does not: an unsafe permission mode, a package manager's
 	// install script as an ancestor (see RowFinding).
 	Findings []RowFinding `json:"findings,omitempty"`
+	// Frameworks are the threat framework ids (MITRE ATLAS, OWASP Agentic,
+	// LLM and NHI Top 10) of the row's verdict reason, of a lapse and of its
+	// findings; absent for a verified agent with none of them. The mapping is
+	// rules/frameworks.json and docs/threat-model.md says what it means.
+	Frameworks *framework.Refs `json:"frameworks,omitempty"`
 }
 
 // Identities returns the SPIFFE and Microsoft Entra ids the agent's tag
@@ -403,6 +409,7 @@ func (r *Reconciler) Finish() *Report {
 	if r.inv.given {
 		rep.Inventory = r.joinInventory(rep, tags)
 	}
+	rep.annotateFrameworks()
 	return rep
 }
 
@@ -478,5 +485,67 @@ func (r *Reconciler) row(n *node) Row {
 	if row.LaunchID == "" && g.launcher != nil {
 		row.LaunchID = g.launcher.launchID
 	}
+	row.Frameworks = FrameworksOf(&row)
 	return row
+}
+
+// FrameworksOf returns the framework ids of a row: those of its verdict (of
+// its reason for a claim that fails), of a lapse and of each finding, or nil.
+// A verified agent without a lapse or a finding has none. It also sets the ids
+// of each finding of the row. The report uses it for rows of a reconcile.json
+// that an older agent-tag wrote.
+func FrameworksOf(row *Row) *framework.Refs {
+	d := framework.Default()
+	refs := []framework.Refs{d.Verdict(row.Verdict, row.Reason)}
+	if row.Lapse != "" {
+		refs = append(refs, d.Reason(row.Lapse))
+	}
+	for i := range row.Findings {
+		f := d.Finding(row.Findings[i].Finding)
+		refs = append(refs, f)
+		if !f.IsZero() {
+			row.Findings[i].Frameworks = &f
+		}
+	}
+	u := framework.Union(refs...)
+	if u.IsZero() {
+		return nil
+	}
+	return &u
+}
+
+// annotateFrameworks sets the framework ids of every finding of the gateway,
+// action and inventory correlations.
+func (rep *Report) annotateFrameworks() {
+	d := framework.Default()
+	of := func(name string) *framework.Refs {
+		r := d.Finding(name)
+		if r.IsZero() {
+			return nil
+		}
+		return &r
+	}
+	if rep.LLM != nil {
+		for i := range rep.LLM.Findings {
+			rep.LLM.Findings[i].Frameworks = of(rep.LLM.Findings[i].Finding)
+		}
+	}
+	if rep.Actions != nil {
+		for i := range rep.Actions.Findings {
+			rep.Actions.Findings[i].Frameworks = of(rep.Actions.Findings[i].Finding)
+		}
+	}
+	if rep.Inventory != nil {
+		for i := range rep.Inventory.Findings {
+			f := &rep.Inventory.Findings[i]
+			refs := []framework.Refs{d.Finding(f.Finding)}
+			if f.Reason != "" {
+				// the reason is a reason code, or the verdict of the agent's processes
+				refs = append(refs, d.Reason(f.Reason), d.Verdict(f.Reason, ""))
+			}
+			if u := framework.Union(refs...); !u.IsZero() {
+				f.Frameworks = &u
+			}
+		}
+	}
 }

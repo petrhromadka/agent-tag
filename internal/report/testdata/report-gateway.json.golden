@@ -1,0 +1,1430 @@
+{
+  "v": 1,
+  "title": "Golden fleet report",
+  "generated": "2026-12-06T12:00:00Z",
+  "totals": {
+    "agents": 19,
+    "claim_invalid": 11,
+    "untagged": 2,
+    "other_owner": 1,
+    "verified": 5
+  },
+  "mine": 5,
+  "hosts": 2,
+  "agents": [
+    {
+      "group": "Claim invalid",
+      "device": "build-1.example.com",
+      "pid": 18002,
+      "start": "2026-12-01T10:18:00.25Z",
+      "process": "claude",
+      "agent": "review-bot",
+      "owner": "Platform team",
+      "verdict": "claim-invalid",
+      "reason": "binding-mismatch:mode",
+      "detail": "the agent is started in bypass mode (--dangerously-skip-permissions); the tag allows interactive (the default: the tag has no modes binding)",
+      "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000007",
+      "launch": "run",
+      "mine": false,
+      "claims_my_key": true,
+      "findings": [
+        {
+          "finding": "unsafe-mode",
+          "mode": "bypass",
+          "flags": [
+            "--dangerously-skip-permissions"
+          ],
+          "detail": "claude was started in bypass mode (--dangerously-skip-permissions); the tag allows interactive (the tag has no modes binding)",
+          "frameworks": {
+            "atlas": [
+              "AML.T0011.001",
+              "AML.T0053"
+            ],
+            "atlas_mitigations": [
+              "AML.M0029",
+              "AML.M0037"
+            ],
+            "owasp_agentic": [
+              "ASI02",
+              "ASI05"
+            ],
+            "owasp_llm": [
+              "LLM06:2025"
+            ],
+            "owasp_nhi": [
+              "NHI5:2025"
+            ]
+          }
+        }
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0011.001",
+          "AML.T0053"
+        ],
+        "atlas_mitigations": [
+          "AML.M0029",
+          "AML.M0037"
+        ],
+        "owasp_agentic": [
+          "ASI02",
+          "ASI03",
+          "ASI05"
+        ],
+        "owasp_llm": [
+          "LLM06:2025"
+        ],
+        "owasp_nhi": [
+          "NHI5:2025"
+        ]
+      }
+    },
+    {
+      "group": "Claim invalid",
+      "device": "build-1.example.com",
+      "pid": 16002,
+      "start": "2026-12-01T10:16:00.25Z",
+      "process": "claude",
+      "agent": "release-bot",
+      "owner": "Platform team",
+      "verdict": "claim-invalid",
+      "reason": "launcher-not-genuine",
+      "detail": "no telemetry records the launcher process; only the launch log claims it",
+      "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001",
+      "launch": "run",
+      "mine": false,
+      "claims_my_key": true,
+      "frameworks": {
+        "atlas": [
+          "AML.T0074"
+        ],
+        "atlas_mitigations": [
+          "AML.M0013",
+          "AML.M0014"
+        ],
+        "owasp_agentic": [
+          "ASI03",
+          "ASI04"
+        ],
+        "owasp_llm": [
+          "LLM03:2025"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
+    },
+    {
+      "group": "Claim invalid",
+      "device": "build-1.example.com",
+      "pid": 14002,
+      "start": "2026-12-01T10:14:00.25Z",
+      "process": "claude",
+      "agent": "Claude Code",
+      "owner": "(unknown owner)",
+      "verdict": "claim-invalid",
+      "reason": "unknown-tag",
+      "detail": "tag agt2_519cae93e93ad011d785355894405ed8_0000000000000014 is signed by key 519cae93e93a, which the reconciler does not trust",
+      "tag_id": "agt2_519cae93e93ad011d785355894405ed8_0000000000000014",
+      "launch": "run",
+      "mine": false,
+      "frameworks": {
+        "atlas": [
+          "AML.T0073",
+          "AML.T0074"
+        ],
+        "atlas_mitigations": [
+          "AML.M0026"
+        ],
+        "owasp_agentic": [
+          "ASI03"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
+    },
+    {
+      "group": "Claim invalid",
+      "device": "build-1.example.com",
+      "pid": 13002,
+      "start": "2026-12-01T10:13:00.25Z",
+      "process": "claude",
+      "agent": "Claude Code",
+      "owner": "(unknown owner)",
+      "verdict": "claim-invalid",
+      "reason": "bad-signature",
+      "detail": "the signature of tag agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001 does not verify with key 56475aa75463",
+      "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001",
+      "launch": "run",
+      "mine": false,
+      "claims_my_key": true,
+      "frameworks": {
+        "atlas": [
+          "AML.T0073",
+          "AML.T0074"
+        ],
+        "atlas_mitigations": [
+          "AML.M0013",
+          "AML.M0014"
+        ],
+        "owasp_agentic": [
+          "ASI03"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
+    },
+    {
+      "group": "Claim invalid",
+      "device": "build-1.example.com",
+      "pid": 11002,
+      "start": "2026-12-01T10:11:00.25Z",
+      "process": "claude",
+      "agent": "old-bot",
+      "owner": "Platform team",
+      "verdict": "claim-invalid",
+      "reason": "expired",
+      "detail": "the tag expired at 2026-11-15T00:00:00Z, before the launched process started at 2026-12-01T10:11:00.25Z",
+      "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000004",
+      "launch": "run",
+      "mine": false,
+      "claims_my_key": true,
+      "frameworks": {
+        "atlas": [
+          "AML.T0012"
+        ],
+        "atlas_mitigations": [
+          "AML.M0026"
+        ],
+        "owasp_agentic": [
+          "ASI03"
+        ],
+        "owasp_nhi": [
+          "NHI1:2025",
+          "NHI7:2025"
+        ]
+      }
+    },
+    {
+      "group": "Claim invalid",
+      "device": "build-1.example.com",
+      "pid": 7002,
+      "start": "2026-12-01T10:07:00.25Z",
+      "process": "claude",
+      "agent": "Claude Code",
+      "owner": "(unknown owner)",
+      "verdict": "claim-invalid",
+      "reason": "unknown-tag",
+      "detail": "tag agt2_56475aa75463474c0285df5dbf2bcab7_deadbeefdeadbeef is in no trusted registry or store the reconciler read",
+      "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_deadbeefdeadbeef",
+      "launch": "run",
+      "mine": false,
+      "claims_my_key": true,
+      "frameworks": {
+        "atlas": [
+          "AML.T0073",
+          "AML.T0074"
+        ],
+        "atlas_mitigations": [
+          "AML.M0026"
+        ],
+        "owasp_agentic": [
+          "ASI03"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
+    },
+    {
+      "group": "Claim invalid",
+      "device": "build-1.example.com",
+      "pid": 6002,
+      "start": "2026-12-01T10:06:00.25Z",
+      "process": "claude",
+      "agent": "triage-bot",
+      "owner": "Platform team",
+      "verdict": "claim-invalid",
+      "reason": "revoked",
+      "detail": "the tag was revoked at 2026-11-20T00:00:00Z, before the launched process started at 2026-12-01T10:06:00.25Z",
+      "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000002",
+      "launch": "run",
+      "mine": false,
+      "claims_my_key": true,
+      "frameworks": {
+        "atlas": [
+          "AML.T0012"
+        ],
+        "atlas_mitigations": [
+          "AML.M0026"
+        ],
+        "owasp_agentic": [
+          "ASI03"
+        ],
+        "owasp_nhi": [
+          "NHI1:2025"
+        ]
+      }
+    },
+    {
+      "group": "Claim invalid",
+      "device": "build-2.example.com",
+      "pid": 5002,
+      "start": "2026-12-01T10:05:00.25Z",
+      "process": "claude",
+      "agent": "release-bot",
+      "owner": "Platform team",
+      "verdict": "claim-invalid",
+      "reason": "binding-mismatch:host",
+      "detail": "the launch ran on build-2.example.com; the tag allows build-1.example.com",
+      "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001",
+      "launch": "run",
+      "mine": false,
+      "claims_my_key": true,
+      "frameworks": {
+        "atlas": [
+          "AML.T0012",
+          "AML.T0091"
+        ],
+        "atlas_mitigations": [
+          "AML.M0026",
+          "AML.M0027"
+        ],
+        "owasp_agentic": [
+          "ASI03"
+        ],
+        "owasp_nhi": [
+          "NHI8:2025",
+          "NHI9:2025"
+        ]
+      }
+    },
+    {
+      "group": "Claim invalid",
+      "device": "build-1.example.com",
+      "pid": 4002,
+      "start": "2026-12-01T10:04:00.25Z",
+      "process": "claude",
+      "agent": "release-bot",
+      "owner": "Platform team",
+      "verdict": "claim-invalid",
+      "reason": "binding-mismatch:user",
+      "detail": "the launched process runs as intruder / 1002; the tag allows sid:S-1-5-21-1000-1000-1000-1001; uid:1001; user:EXAMPLE\\builder",
+      "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001",
+      "launch": "run",
+      "mine": false,
+      "claims_my_key": true,
+      "frameworks": {
+        "atlas": [
+          "AML.T0012",
+          "AML.T0091"
+        ],
+        "atlas_mitigations": [
+          "AML.M0027"
+        ],
+        "owasp_agentic": [
+          "ASI03"
+        ],
+        "owasp_nhi": [
+          "NHI9:2025",
+          "NHI10:2025"
+        ]
+      }
+    },
+    {
+      "group": "Claim invalid",
+      "device": "build-1.example.com",
+      "pid": 3002,
+      "start": "2026-12-01T10:03:00.25Z",
+      "process": "claude",
+      "agent": "release-bot",
+      "owner": "Platform team",
+      "verdict": "claim-invalid",
+      "reason": "binding-mismatch:exe",
+      "detail": "the launched process runs /opt/claude/bin/claude (sha256:e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1; signature not recorded); the tag allows sha256:c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+      "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001",
+      "launch": "run",
+      "mine": false,
+      "claims_my_key": true,
+      "frameworks": {
+        "atlas": [
+          "AML.T0010.001",
+          "AML.T0074"
+        ],
+        "atlas_mitigations": [
+          "AML.M0013",
+          "AML.M0014"
+        ],
+        "owasp_agentic": [
+          "ASI03",
+          "ASI04"
+        ],
+        "owasp_llm": [
+          "LLM03:2025"
+        ],
+        "owasp_nhi": [
+          "NHI9:2025"
+        ]
+      }
+    },
+    {
+      "group": "Claim invalid",
+      "device": "build-1.example.com",
+      "pid": 2002,
+      "start": "2026-12-01T10:02:00.25Z",
+      "process": "claude",
+      "agent": "release-bot",
+      "owner": "Platform team",
+      "verdict": "claim-invalid",
+      "reason": "launcher-not-genuine",
+      "detail": "the launcher /usr/local/bin/agent-tag (sha256 ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff) is not a known agent-tag build",
+      "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001",
+      "launch": "run",
+      "mine": false,
+      "claims_my_key": true,
+      "frameworks": {
+        "atlas": [
+          "AML.T0074"
+        ],
+        "atlas_mitigations": [
+          "AML.M0013",
+          "AML.M0014"
+        ],
+        "owasp_agentic": [
+          "ASI03",
+          "ASI04"
+        ],
+        "owasp_llm": [
+          "LLM03:2025"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
+    },
+    {
+      "group": "Untagged",
+      "device": "build-1.example.com",
+      "pid": 19002,
+      "start": "2026-12-01T10:19:00.25Z",
+      "process": "claude",
+      "agent": "Claude Code",
+      "owner": "(untagged)",
+      "verdict": "untagged",
+      "detail": "Claude Code (by process name) with no agent-tag launcher among its recorded ancestors",
+      "mine": false,
+      "findings": [
+        {
+          "finding": "unsafe-mode",
+          "mode": "bypass",
+          "flags": [
+            "--dangerously-skip-permissions"
+          ],
+          "detail": "claude was started in bypass mode (--dangerously-skip-permissions) and no valid tag allows it",
+          "frameworks": {
+            "atlas": [
+              "AML.T0011.001",
+              "AML.T0053"
+            ],
+            "atlas_mitigations": [
+              "AML.M0029",
+              "AML.M0037"
+            ],
+            "owasp_agentic": [
+              "ASI02",
+              "ASI05"
+            ],
+            "owasp_llm": [
+              "LLM06:2025"
+            ],
+            "owasp_nhi": [
+              "NHI5:2025"
+            ]
+          }
+        }
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0011.001",
+          "AML.T0053",
+          "AML.T0103"
+        ],
+        "atlas_mitigations": [
+          "AML.M0024",
+          "AML.M0026",
+          "AML.M0029",
+          "AML.M0037"
+        ],
+        "owasp_agentic": [
+          "ASI02",
+          "ASI03",
+          "ASI05",
+          "ASI10"
+        ],
+        "owasp_llm": [
+          "LLM06:2025"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025",
+          "NHI5:2025"
+        ]
+      }
+    },
+    {
+      "group": "Untagged",
+      "device": "build-1.example.com",
+      "pid": 8002,
+      "start": "2026-12-01T10:08:00.25Z",
+      "process": "node",
+      "agent": "Claude Code",
+      "owner": "(untagged)",
+      "verdict": "untagged",
+      "detail": "Claude Code (by interpreter command line) with no agent-tag launcher among its recorded ancestors",
+      "mine": false,
+      "frameworks": {
+        "atlas": [
+          "AML.T0103"
+        ],
+        "atlas_mitigations": [
+          "AML.M0024",
+          "AML.M0026"
+        ],
+        "owasp_agentic": [
+          "ASI03",
+          "ASI10"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
+    },
+    {
+      "group": "Other owner",
+      "device": "build-1.example.com",
+      "pid": 10002,
+      "start": "2026-12-01T10:10:00.25Z",
+      "process": "codex",
+      "agent": "etl-bot",
+      "owner": "Data team",
+      "verdict": "other-owner",
+      "tag_id": "agt2_03396219237f75a64f12aeb7f39723ab_0000000000000003",
+      "launch": "run",
+      "mine": false,
+      "frameworks": {
+        "atlas_mitigations": [
+          "AML.M0026"
+        ],
+        "owasp_agentic": [
+          "ASI03"
+        ]
+      }
+    },
+    {
+      "group": "Verified",
+      "device": "build-1.example.com",
+      "pid": 20002,
+      "start": "2026-12-01T10:20:00.25Z",
+      "process": "claude",
+      "agent": "refactor-bot",
+      "owner": "Platform team",
+      "verdict": "verified",
+      "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000008",
+      "launch": "run",
+      "mine": true,
+      "claims_my_key": true,
+      "findings": [
+        {
+          "finding": "unsafe-mode",
+          "mode": "auto-approve",
+          "flags": [
+            "--permission-mode acceptEdits"
+          ],
+          "allowed": true,
+          "detail": "claude was started in auto-approve mode (--permission-mode acceptEdits); the tag allows it",
+          "frameworks": {
+            "atlas": [
+              "AML.T0011.001",
+              "AML.T0053"
+            ],
+            "atlas_mitigations": [
+              "AML.M0029",
+              "AML.M0037"
+            ],
+            "owasp_agentic": [
+              "ASI02",
+              "ASI05"
+            ],
+            "owasp_llm": [
+              "LLM06:2025"
+            ],
+            "owasp_nhi": [
+              "NHI5:2025"
+            ]
+          }
+        }
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0011.001",
+          "AML.T0053"
+        ],
+        "atlas_mitigations": [
+          "AML.M0029",
+          "AML.M0037"
+        ],
+        "owasp_agentic": [
+          "ASI02",
+          "ASI05"
+        ],
+        "owasp_llm": [
+          "LLM06:2025"
+        ],
+        "owasp_nhi": [
+          "NHI5:2025"
+        ]
+      }
+    },
+    {
+      "group": "Verified",
+      "device": "build-1.example.com",
+      "pid": 17002,
+      "start": "2026-12-01T10:17:00.25Z",
+      "process": "claude",
+      "agent": "sandbox-bot",
+      "owner": "Platform team",
+      "verdict": "verified",
+      "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000006",
+      "launch": "run",
+      "mine": true,
+      "claims_my_key": true,
+      "findings": [
+        {
+          "finding": "unsafe-mode",
+          "mode": "bypass",
+          "flags": [
+            "--dangerously-skip-permissions"
+          ],
+          "allowed": true,
+          "detail": "claude was started in bypass mode (--dangerously-skip-permissions); the tag allows it",
+          "frameworks": {
+            "atlas": [
+              "AML.T0011.001",
+              "AML.T0053"
+            ],
+            "atlas_mitigations": [
+              "AML.M0029",
+              "AML.M0037"
+            ],
+            "owasp_agentic": [
+              "ASI02",
+              "ASI05"
+            ],
+            "owasp_llm": [
+              "LLM06:2025"
+            ],
+            "owasp_nhi": [
+              "NHI5:2025"
+            ]
+          }
+        }
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0011.001",
+          "AML.T0053"
+        ],
+        "atlas_mitigations": [
+          "AML.M0029",
+          "AML.M0037"
+        ],
+        "owasp_agentic": [
+          "ASI02",
+          "ASI05"
+        ],
+        "owasp_llm": [
+          "LLM06:2025"
+        ],
+        "owasp_nhi": [
+          "NHI5:2025"
+        ]
+      }
+    },
+    {
+      "group": "Verified",
+      "device": "build-1.example.com",
+      "pid": 15002,
+      "start": "2026-12-01T10:15:00.25Z",
+      "process": "claude",
+      "agent": "release-bot",
+      "owner": "Platform team",
+      "verdict": "verified",
+      "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001",
+      "launch": "run",
+      "mine": true,
+      "claims_my_key": true
+    },
+    {
+      "group": "Verified",
+      "device": "build-1.example.com",
+      "pid": 12002,
+      "start": "2026-12-01T10:12:00.25Z",
+      "process": "claude",
+      "agent": "docs-bot",
+      "owner": "Platform team",
+      "verdict": "verified",
+      "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000005",
+      "launch": "run",
+      "mine": true,
+      "claims_my_key": true,
+      "frameworks": {
+        "atlas": [
+          "AML.T0012"
+        ],
+        "atlas_mitigations": [
+          "AML.M0026"
+        ],
+        "owasp_agentic": [
+          "ASI03"
+        ],
+        "owasp_nhi": [
+          "NHI1:2025"
+        ]
+      }
+    },
+    {
+      "group": "Verified",
+      "device": "build-1.example.com",
+      "pid": 1002,
+      "start": "2026-12-01T10:01:00.25Z",
+      "process": "claude",
+      "agent": "release-bot",
+      "owner": "Platform team",
+      "verdict": "verified",
+      "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001",
+      "launch": "run",
+      "mine": true,
+      "claims_my_key": true
+    }
+  ],
+  "owners": [
+    {
+      "name": "Platform team",
+      "agents": 13,
+      "claim_invalid": 8,
+      "untagged": 0,
+      "other_owner": 0,
+      "verified": 5,
+      "requests": 5,
+      "rejected": 1,
+      "others": [
+        "build-1.example.com",
+        "build-2.example.com"
+      ]
+    },
+    {
+      "name": "(unknown owner)",
+      "agents": 3,
+      "claim_invalid": 3,
+      "untagged": 0,
+      "other_owner": 0,
+      "verified": 0,
+      "others": [
+        "build-1.example.com"
+      ]
+    },
+    {
+      "name": "(untagged)",
+      "agents": 2,
+      "claim_invalid": 0,
+      "untagged": 2,
+      "other_owner": 0,
+      "verified": 0,
+      "others": [
+        "build-1.example.com"
+      ]
+    },
+    {
+      "name": "Data team",
+      "agents": 1,
+      "claim_invalid": 0,
+      "untagged": 0,
+      "other_owner": 1,
+      "verified": 0,
+      "others": [
+        "build-1.example.com"
+      ]
+    }
+  ],
+  "by_host": [
+    {
+      "name": "build-1.example.com",
+      "agents": 18,
+      "claim_invalid": 10,
+      "untagged": 2,
+      "other_owner": 1,
+      "verified": 5,
+      "requests": 4,
+      "rejected": 1,
+      "others": [
+        "(unknown owner)",
+        "(untagged)",
+        "Data team",
+        "Platform team"
+      ]
+    },
+    {
+      "name": "build-2.example.com",
+      "agents": 1,
+      "claim_invalid": 1,
+      "untagged": 0,
+      "other_owner": 0,
+      "verified": 0,
+      "requests": 1,
+      "rejected": 0,
+      "others": [
+        "Platform team"
+      ]
+    }
+  ],
+  "timeline": {
+    "bucket_seconds": 60,
+    "buckets": [
+      {
+        "start": "2026-12-01T10:01:00Z",
+        "launches": 1,
+        "agents": 1,
+        "claim_invalid": 0,
+        "untagged": 0,
+        "other_owner": 0,
+        "verified": 1
+      },
+      {
+        "start": "2026-12-01T10:02:00Z",
+        "launches": 1,
+        "agents": 1,
+        "claim_invalid": 1,
+        "untagged": 0,
+        "other_owner": 0,
+        "verified": 0
+      },
+      {
+        "start": "2026-12-01T10:03:00Z",
+        "launches": 1,
+        "agents": 1,
+        "claim_invalid": 1,
+        "untagged": 0,
+        "other_owner": 0,
+        "verified": 0
+      },
+      {
+        "start": "2026-12-01T10:04:00Z",
+        "launches": 1,
+        "agents": 1,
+        "claim_invalid": 1,
+        "untagged": 0,
+        "other_owner": 0,
+        "verified": 0
+      },
+      {
+        "start": "2026-12-01T10:05:00Z",
+        "launches": 1,
+        "agents": 1,
+        "claim_invalid": 1,
+        "untagged": 0,
+        "other_owner": 0,
+        "verified": 0
+      },
+      {
+        "start": "2026-12-01T10:06:00Z",
+        "launches": 1,
+        "agents": 1,
+        "claim_invalid": 1,
+        "untagged": 0,
+        "other_owner": 0,
+        "verified": 0
+      },
+      {
+        "start": "2026-12-01T10:07:00Z",
+        "launches": 1,
+        "agents": 1,
+        "claim_invalid": 1,
+        "untagged": 0,
+        "other_owner": 0,
+        "verified": 0
+      },
+      {
+        "start": "2026-12-01T10:08:00Z",
+        "launches": 1,
+        "agents": 1,
+        "claim_invalid": 0,
+        "untagged": 1,
+        "other_owner": 0,
+        "verified": 0
+      },
+      {
+        "start": "2026-12-01T10:09:00Z",
+        "launches": 0,
+        "agents": 0,
+        "claim_invalid": 0,
+        "untagged": 0,
+        "other_owner": 0,
+        "verified": 0
+      },
+      {
+        "start": "2026-12-01T10:10:00Z",
+        "launches": 1,
+        "agents": 1,
+        "claim_invalid": 0,
+        "untagged": 0,
+        "other_owner": 1,
+        "verified": 0
+      },
+      {
+        "start": "2026-12-01T10:11:00Z",
+        "launches": 1,
+        "agents": 1,
+        "claim_invalid": 1,
+        "untagged": 0,
+        "other_owner": 0,
+        "verified": 0
+      },
+      {
+        "start": "2026-12-01T10:12:00Z",
+        "launches": 1,
+        "agents": 1,
+        "claim_invalid": 0,
+        "untagged": 0,
+        "other_owner": 0,
+        "verified": 1
+      },
+      {
+        "start": "2026-12-01T10:13:00Z",
+        "launches": 1,
+        "agents": 1,
+        "claim_invalid": 1,
+        "untagged": 0,
+        "other_owner": 0,
+        "verified": 0
+      },
+      {
+        "start": "2026-12-01T10:14:00Z",
+        "launches": 1,
+        "agents": 1,
+        "claim_invalid": 1,
+        "untagged": 0,
+        "other_owner": 0,
+        "verified": 0
+      },
+      {
+        "start": "2026-12-01T10:15:00Z",
+        "launches": 1,
+        "agents": 1,
+        "claim_invalid": 0,
+        "untagged": 0,
+        "other_owner": 0,
+        "verified": 1
+      },
+      {
+        "start": "2026-12-01T10:16:00Z",
+        "launches": 1,
+        "agents": 1,
+        "claim_invalid": 1,
+        "untagged": 0,
+        "other_owner": 0,
+        "verified": 0
+      },
+      {
+        "start": "2026-12-01T10:17:00Z",
+        "launches": 1,
+        "agents": 1,
+        "claim_invalid": 0,
+        "untagged": 0,
+        "other_owner": 0,
+        "verified": 1
+      },
+      {
+        "start": "2026-12-01T10:18:00Z",
+        "launches": 1,
+        "agents": 1,
+        "claim_invalid": 1,
+        "untagged": 0,
+        "other_owner": 0,
+        "verified": 0
+      },
+      {
+        "start": "2026-12-01T10:19:00Z",
+        "launches": 1,
+        "agents": 1,
+        "claim_invalid": 0,
+        "untagged": 1,
+        "other_owner": 0,
+        "verified": 0
+      },
+      {
+        "start": "2026-12-01T10:20:00Z",
+        "launches": 1,
+        "agents": 1,
+        "claim_invalid": 0,
+        "untagged": 0,
+        "other_owner": 0,
+        "verified": 1
+      }
+    ]
+  },
+  "traffic": {
+    "requests": 9,
+    "forwarded": 4,
+    "rejected": 1,
+    "untagged": 4,
+    "bytes": 25600,
+    "verdicts": {
+      "claim-invalid": 2,
+      "untagged": 3,
+      "verified": 4
+    },
+    "owners": [
+      {
+        "owner": "Platform team",
+        "requests": 5,
+        "rejected": 1
+      },
+      {
+        "owner": "(untagged)",
+        "requests": 4,
+        "rejected": 0
+      }
+    ],
+    "findings": [
+      {
+        "finding": "unknown-launch",
+        "launch_id": "9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d",
+        "detail": "the gateway saw 2 requests under launch id 9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d, and no launch log record or telemetry knows that launch: a valid chain used from a process the endpoint never recorded launching",
+        "frameworks": {
+          "atlas": [
+            "AML.T0074"
+          ],
+          "atlas_mitigations": [
+            "AML.M0024"
+          ],
+          "owasp_agentic": [
+            "ASI03",
+            "ASI10"
+          ],
+          "owasp_nhi": [
+            "NHI4:2025"
+          ]
+        }
+      },
+      {
+        "finding": "host-mismatch",
+        "launch_id": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+        "detail": "the gateway recorded the launch on build-1.example.com, the telemetry on build-2.example.com",
+        "frameworks": {
+          "atlas": [
+            "AML.T0091"
+          ],
+          "atlas_mitigations": [
+            "AML.M0027"
+          ],
+          "owasp_agentic": [
+            "ASI03"
+          ],
+          "owasp_nhi": [
+            "NHI8:2025",
+            "NHI9:2025"
+          ]
+        }
+      },
+      {
+        "finding": "no-gateway-traffic",
+        "launch_id": "7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c",
+        "detail": "the launch (launcher pid 12001) says it pointed its agent at https://gw.example.com/anthropic, and no gateway record names launch id 7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c",
+        "frameworks": {
+          "atlas_mitigations": [
+            "AML.M0019",
+            "AML.M0024"
+          ],
+          "owasp_agentic": [
+            "ASI02",
+            "ASI10"
+          ]
+        }
+      }
+    ],
+    "from_log": false
+  },
+  "timelines": [
+    {
+      "launch_id": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+      "device": "build-2.example.com",
+      "agent": "release-bot",
+      "group": "Claim invalid",
+      "start": "2026-12-01T10:05:00Z",
+      "gateway": {
+        "count": 1,
+        "first": "2026-12-01T10:05:20Z",
+        "last": "2026-12-01T10:05:20Z"
+      }
+    },
+    {
+      "launch_id": "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a",
+      "device": "build-1.example.com",
+      "agent": "release-bot",
+      "group": "Verified",
+      "start": "2026-12-01T10:01:00Z",
+      "gateway": {
+        "count": 4,
+        "refused": 1,
+        "first": "2026-12-01T10:01:30.1Z",
+        "last": "2026-12-01T10:03:00.9Z"
+      }
+    }
+  ],
+  "configuration": [],
+  "bom": [],
+  "actions": [
+    {
+      "severity": 1,
+      "count": 10,
+      "title": "10 agents claim one of your keys and fail the check",
+      "detail": "Someone is posing as your agent, or one of your tags was copied. Find the processes below, check how they started, and revoke the tag if it was stolen.",
+      "command": "agent-tag revoke <tag id>"
+    },
+    {
+      "severity": 2,
+      "count": 2,
+      "title": "2 agents launched through a program that is not a known agent-tag build on build-1.example.com",
+      "detail": "Either the program is a fake launcher that only writes a tag id on its command line, or it is your own build that this verifier does not know. Stop the processes if you do not recognize the build; vouch for it if you do.",
+      "command": "agent-tag publish --launcher /path/to/agent-tag"
+    },
+    {
+      "severity": 2,
+      "count": 1,
+      "title": "1 agent with a tag whose signature does not verify on build-1.example.com",
+      "detail": "The tag on the command line is malformed or was altered. Treat it as forged."
+    },
+    {
+      "severity": 2,
+      "count": 4,
+      "title": "4 agents running a valid tag outside its bindings on build-1.example.com, build-2.example.com",
+      "detail": "The tag is genuine but was used with another host, account, program or launch mode than the one it names. That is what a stolen tag looks like. Find out who started the process and revoke the tag.",
+      "command": "agent-tag revoke <tag id>"
+    },
+    {
+      "severity": 2,
+      "count": 1,
+      "title": "1 agent running under a revoked tag on build-1.example.com",
+      "detail": "The tag was revoked before these processes started. Stop them and issue a new tag if the agent is still wanted.",
+      "command": "agent-tag issue --agent <name> --ttl 30d"
+    },
+    {
+      "severity": 2,
+      "count": 1,
+      "title": "Gateway traffic from launch 9d9d9d9d9d9d that no launcher record explains",
+      "detail": "The gateway saw 2 requests under launch id 9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d, and no launch log record or telemetry knows that launch: a valid chain used from a process the endpoint never recorded launching. Check the host named in the gateway log."
+    },
+    {
+      "severity": 2,
+      "count": 1,
+      "title": "Gateway saw launch 5a5a5a5a5a5a from a host other than the launch's",
+      "detail": "The gateway recorded the launch on build-1.example.com, the telemetry on build-2.example.com. A launch proof used on another machine is a sign of a copied credential."
+    },
+    {
+      "severity": 3,
+      "count": 2,
+      "title": "2 agents with a tag this verifier does not know on build-1.example.com",
+      "detail": "The tag is in no registry that was read, or its key is not trusted. If the owner is a colleague or your organization, pull their registry or trust their key; otherwise the agent is foreign.",
+      "command": "agent-tag pull <registry URL>"
+    },
+    {
+      "severity": 3,
+      "count": 1,
+      "title": "1 agent started outside the validity of its tag on build-1.example.com",
+      "detail": "The tag had expired (or was not yet valid) when the process started. Issue a fresh tag and start the agent again through it.",
+      "command": "agent-tag issue --agent <name> --ttl 30d"
+    },
+    {
+      "severity": 4,
+      "count": 2,
+      "title": "2 agents without a tag on build-1.example.com",
+      "detail": "Known agents that no agent-tag launcher started and nothing attached to. Start them through agent-tag so that they carry your tag, or set up the agent's own hook, and stop them if they should not run at all.",
+      "command": "agent-tag integrate <agent> --tag <tag id>"
+    },
+    {
+      "severity": 5,
+      "count": 1,
+      "title": "1 agent under a valid tag of another owner on build-1.example.com",
+      "detail": "The tags verify, so these are not forgeries, but they are not yours. Check that you meant to trust that owner; if not, remove their key from the trust store.",
+      "command": "agent-tag list --tags"
+    },
+    {
+      "severity": 5,
+      "count": 1,
+      "title": "Launch 7c7c7c7c7c7c was started with a gateway but sent no requests",
+      "detail": "The launch (launcher pid 12001) says it pointed its agent at https://gw.example.com/anthropic, and no gateway record names launch id 7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c. Check that the agent honors the proxy base URL; one that does not is talking to the vendor directly."
+    },
+    {
+      "severity": 6,
+      "count": 3,
+      "title": "3 input problems",
+      "detail": "Some telemetry could not be read or placed, so the verdicts above may be incomplete. See Input problems at the end of the report."
+    }
+  ],
+  "frameworks": [
+    {
+      "id": "AML.T0010.001",
+      "name": "Software",
+      "framework": "ATLAS technique",
+      "list": "atlas",
+      "agents": 1,
+      "findings": 0
+    },
+    {
+      "id": "AML.T0011.001",
+      "name": "Malicious Package",
+      "framework": "ATLAS technique",
+      "list": "atlas",
+      "agents": 4,
+      "findings": 0
+    },
+    {
+      "id": "AML.T0012",
+      "name": "Valid Accounts",
+      "framework": "ATLAS technique",
+      "list": "atlas",
+      "agents": 5,
+      "findings": 0
+    },
+    {
+      "id": "AML.T0053",
+      "name": "AI Agent Tool Invocation",
+      "framework": "ATLAS technique",
+      "list": "atlas",
+      "agents": 4,
+      "findings": 0
+    },
+    {
+      "id": "AML.T0073",
+      "name": "Impersonation",
+      "framework": "ATLAS technique",
+      "list": "atlas",
+      "agents": 3,
+      "findings": 0
+    },
+    {
+      "id": "AML.T0074",
+      "name": "Masquerading",
+      "framework": "ATLAS technique",
+      "list": "atlas",
+      "agents": 6,
+      "findings": 1
+    },
+    {
+      "id": "AML.T0091",
+      "name": "Use Alternate Authentication Material",
+      "framework": "ATLAS technique",
+      "list": "atlas",
+      "agents": 2,
+      "findings": 1
+    },
+    {
+      "id": "AML.T0103",
+      "name": "Deploy AI Agent",
+      "framework": "ATLAS technique",
+      "list": "atlas",
+      "agents": 2,
+      "findings": 0
+    },
+    {
+      "id": "AML.M0013",
+      "name": "Code Signing",
+      "framework": "ATLAS mitigation",
+      "list": "atlas_mitigations",
+      "agents": 4,
+      "findings": 0
+    },
+    {
+      "id": "AML.M0014",
+      "name": "Verify AI Artifacts",
+      "framework": "ATLAS mitigation",
+      "list": "atlas_mitigations",
+      "agents": 4,
+      "findings": 0
+    },
+    {
+      "id": "AML.M0019",
+      "name": "Control Access to AI Models and Data in Production",
+      "framework": "ATLAS mitigation",
+      "list": "atlas_mitigations",
+      "agents": 0,
+      "findings": 1
+    },
+    {
+      "id": "AML.M0024",
+      "name": "AI Telemetry Logging and Monitoring",
+      "framework": "ATLAS mitigation",
+      "list": "atlas_mitigations",
+      "agents": 2,
+      "findings": 2
+    },
+    {
+      "id": "AML.M0026",
+      "name": "Manage AI Agent Service Access",
+      "framework": "ATLAS mitigation",
+      "list": "atlas_mitigations",
+      "agents": 9,
+      "findings": 0
+    },
+    {
+      "id": "AML.M0027",
+      "name": "Manage User-Delegated AI Agent Access",
+      "framework": "ATLAS mitigation",
+      "list": "atlas_mitigations",
+      "agents": 2,
+      "findings": 1
+    },
+    {
+      "id": "AML.M0029",
+      "name": "Human In-the-Loop for AI Agent Actions",
+      "framework": "ATLAS mitigation",
+      "list": "atlas_mitigations",
+      "agents": 4,
+      "findings": 0
+    },
+    {
+      "id": "AML.M0037",
+      "name": "AI Agent Authority Expansion Controls",
+      "framework": "ATLAS mitigation",
+      "list": "atlas_mitigations",
+      "agents": 4,
+      "findings": 0
+    },
+    {
+      "id": "ASI02",
+      "name": "Tool Misuse and Exploitation",
+      "framework": "OWASP Agentic",
+      "list": "owasp_agentic",
+      "agents": 4,
+      "findings": 1
+    },
+    {
+      "id": "ASI03",
+      "name": "Identity and Privilege Abuse",
+      "framework": "OWASP Agentic",
+      "list": "owasp_agentic",
+      "agents": 15,
+      "findings": 2
+    },
+    {
+      "id": "ASI04",
+      "name": "Agentic Supply Chain Vulnerabilities",
+      "framework": "OWASP Agentic",
+      "list": "owasp_agentic",
+      "agents": 3,
+      "findings": 0
+    },
+    {
+      "id": "ASI05",
+      "name": "Unexpected Code Execution",
+      "framework": "OWASP Agentic",
+      "list": "owasp_agentic",
+      "agents": 4,
+      "findings": 0
+    },
+    {
+      "id": "ASI10",
+      "name": "Rogue Agents",
+      "framework": "OWASP Agentic",
+      "list": "owasp_agentic",
+      "agents": 2,
+      "findings": 2
+    },
+    {
+      "id": "LLM03:2025",
+      "name": "Supply Chain",
+      "framework": "OWASP LLM",
+      "list": "owasp_llm",
+      "agents": 3,
+      "findings": 0
+    },
+    {
+      "id": "LLM06:2025",
+      "name": "Excessive Agency",
+      "framework": "OWASP LLM",
+      "list": "owasp_llm",
+      "agents": 4,
+      "findings": 0
+    },
+    {
+      "id": "NHI1:2025",
+      "name": "Improper Offboarding",
+      "framework": "OWASP NHI",
+      "list": "owasp_nhi",
+      "agents": 3,
+      "findings": 0
+    },
+    {
+      "id": "NHI4:2025",
+      "name": "Insecure Authentication",
+      "framework": "OWASP NHI",
+      "list": "owasp_nhi",
+      "agents": 7,
+      "findings": 1
+    },
+    {
+      "id": "NHI5:2025",
+      "name": "Overprivileged NHI",
+      "framework": "OWASP NHI",
+      "list": "owasp_nhi",
+      "agents": 4,
+      "findings": 0
+    },
+    {
+      "id": "NHI7:2025",
+      "name": "Long-Lived Secrets",
+      "framework": "OWASP NHI",
+      "list": "owasp_nhi",
+      "agents": 1,
+      "findings": 0
+    },
+    {
+      "id": "NHI8:2025",
+      "name": "Environment Isolation",
+      "framework": "OWASP NHI",
+      "list": "owasp_nhi",
+      "agents": 1,
+      "findings": 1
+    },
+    {
+      "id": "NHI9:2025",
+      "name": "NHI Reuse",
+      "framework": "OWASP NHI",
+      "list": "owasp_nhi",
+      "agents": 3,
+      "findings": 1
+    },
+    {
+      "id": "NHI10:2025",
+      "name": "Human Use of NHI",
+      "framework": "OWASP NHI",
+      "list": "owasp_nhi",
+      "agents": 1,
+      "findings": 0
+    }
+  ],
+  "problems": [
+    "gatewaylog gateway.jsonl: line 5: skipped: not a gateway log record: invalid character 'h' in literal true (expecting 'r')",
+    "gatewaylog gateway.jsonl: line 10: skipped: unsupported gateway log record version 2",
+    "gatewaylog gateway.jsonl: line 11: skipped: launch_id \"NOT-A-LAUNCH-ID\" is not 32 lowercase hex digits"
+  ],
+  "sources": [
+    {
+      "name": "gateway.json",
+      "kind": "reconcile",
+      "agents": 19,
+      "events": 74
+    }
+  ]
+}

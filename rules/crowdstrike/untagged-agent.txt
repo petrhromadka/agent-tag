@@ -12,6 +12,16 @@
 //
 // Limit: EDR cannot verify the Ed25519 signature. A launcher proves only that `agent-tag run`
 // verified the tag before starting the agent.
+//
+// GENERATED BEGIN frameworks: threat framework ids (go run ./cmd/rulegen; edit rules/frameworks.json)
+// MITRE ATLAS v2026.11 techniques: AML.T0103 Deploy AI Agent
+// MITRE ATLAS v2026.11 mitigations: AML.M0024 AI Telemetry Logging and Monitoring;
+//   AML.M0026 Manage AI Agent Service Access
+// OWASP Agentic Top 10 2026: ASI03 Identity and Privilege Abuse; ASI10 Rogue Agents
+// OWASP NHI Top 10 2025: NHI4:2025 Insecure Authentication
+// Why: A known agent started without an agent-tag launcher.
+// Mapping: rules/frameworks.json; what is and is not covered: docs/threat-model.md
+// GENERATED END frameworks
 
 // ---- Query 1: direct parent -------------------------------------------------------
 // The agent filter below is generated from catalog/agents.json (go run ./cmd/rulegen); edit the catalog, not the lists.

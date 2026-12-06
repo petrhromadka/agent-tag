@@ -49,14 +49,14 @@ The [help overlay](img/top/top-help.png) on a wide terminal.
   why       launcher-not-genuine: the launcher /tmp/x/agent-tag (sha256
             ffff0000ffff0000ffff0000ffff0000ffff0000ffff0000ffff0000ffff0000) is not a known
             agent-tag build
+  atlas     AML.T0074 Masquerading
+  mitigate  AML.M0013 Code Signing; AML.M0014 Verify AI Artifacts
+  owasp     ASI03 Identity and Privilege Abuse; ASI04 Agentic Supply Chain Vulnerabilities;
+            LLM03:2025 Supply Chain; NHI4:2025 Insecure Authentication
   tag       agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815 [claims your key]
   owner     Platform team · agent release-bot · for release automation
   process   claude pid 5002 · started 2026-12-05 11:46:00 (14m00s ago) · account builder (1001)
-  launch    run · by pid 5001 agent-tag · key 56475aa75463474c0285df5dbf2bcab7
-  image     /usr/local/bin/claude
-  started   no other process
-
-
+            … 3 more lines: Enter shows all
                                                             n: 1 note · scanned 12:00:00 · every 3s
  ↑↓ select  Enter detail  s sort  f filter  / search  Tab log  p pause  r refresh   ? help  q quit
 ```
@@ -76,8 +76,10 @@ The [help overlay](img/top/top-help.png) on a wide terminal.
   the `PURPOSE / REASON` column shows why (`launcher-not-genuine`, `binding-mismatch:exe`,
   `revoked`, ...). `TAG` is the tag id cut short; the detail pane has the whole id.
 - **The detail pane** describes the selected row: the verdict and what it means, why a claim
-  fails, the whole tag id (with `[claims your key]` when a claim you cannot trust names a key of
-  yours), owner, agent and purpose, the process with its start time and account, how it was
+  fails, the MITRE ATLAS and OWASP ids of the reason and the findings (`atlas`, `mitigate` and
+  `owasp` lines, each id with its name; [threat-model.md](threat-model.md) says what they mean and
+  what agent-tag does not cover), the whole tag id (with `[claims your key]` when a claim you
+  cannot trust names a key of yours), owner, agent and purpose, the process with its start time and account, how it was
   launched and by which process, the image path and hash, notes of the reconciler, and the
   processes the agent started as a tree. Enter shows it full screen:
 
@@ -89,16 +91,16 @@ The [help overlay](img/top/top-help.png) on a wide terminal.
   why       launcher-not-genuine: the launcher /tmp/x/agent-tag (sha256
             ffff0000ffff0000ffff0000ffff0000ffff0000ffff0000ffff0000ffff0000) is not a known
             agent-tag build
+  atlas     AML.T0074 Masquerading
+  mitigate  AML.M0013 Code Signing; AML.M0014 Verify AI Artifacts
+  owasp     ASI03 Identity and Privilege Abuse; ASI04 Agentic Supply Chain Vulnerabilities;
+            LLM03:2025 Supply Chain; NHI4:2025 Insecure Authentication
   tag       agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815 [claims your key]
   owner     Platform team · agent release-bot · for release automation
   process   claude pid 5002 · started 2026-12-05 11:46:00 (14m00s ago) · account builder (1001)
   launch    run · by pid 5001 agent-tag · key 56475aa75463474c0285df5dbf2bcab7
   image     /usr/local/bin/claude
   started   no other process
-
-
-
-
 
 
 
@@ -142,15 +144,15 @@ A claim that does not hold, selected:
   verdict   ✗ invalid  it claims a tag, and the claim does not hold (claim-invalid)
   why       binding-mismatch:exe: the launched process runs /tmp/x/evil (sha256:e1e1...; signature
             not recorded); the tag allows sha256:c1c1...
+  atlas     AML.T0010.001 Software; AML.T0074 Masquerading
+  mitigate  AML.M0013 Code Signing; AML.M0014 Verify AI Artifacts
+  owasp     ASI03 Identity and Privilege Abuse; ASI04 Agentic Supply Chain Vulnerabilities;
+            LLM03:2025 Supply Chain; NHI9:2025 NHI Reuse
   tag       agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815 [claims your key]
   owner     Platform team
   process   evil pid 6002 · started 2026-12-05 09:00:00 (3h00m ago) · account builder (1001)
   launch    run · key 56475aa75463474c0285df5dbf2bcab7
-  image     /tmp/x/evil
-  note      the tag expired after the launch
-  started   no other process
-
-
+            … 3 more lines: Enter shows all
                                                             n: 1 note · scanned 12:00:00 · every 3s
  ↑↓ select  Enter detail  s sort  f filter  / search  Tab log  p pause  r refresh   ? help  q quit
 ```
@@ -176,7 +178,7 @@ detail pane wraps:
             (sha256
             ffff0000ffff0000ffff0000ffff0000ffff0000ffff0000fff
             f0000ffff0000) is not a known agent-tag build
-            … 10 more lines: Enter shows all
+            … 16 more lines: Enter shows all
                         n: 1 note · scanned 12:00:00 · every 3s
  ↑↓ select  Enter detail  s sort  f filter      ? help  q quit
 ```
@@ -624,14 +626,14 @@ columns; any key closes it.
   why       │ n             notes of the last scan; Ctrl-L redraws                     │
             │ q             quit                                                       │nown
             │ Verdicts                                                                 │
-  tag       │ ● mine        a tag of your key holds                                    │
-  owner     │ ◐ other       a tag of another trusted owner holds                       │
-  process   │ ✗ invalid     it claims a tag, and the claim does not hold               │ (1001)
-  launch    │ ○ untagged    a known agent with no agent-tag launcher                   │
-  image     ├──────────────────────────────────────────────────────────────────────────┤
-  started   │ any key closes, q quits · line 2 draws the fleet, worst first            │
-            └──────────────────────────────────────────────────────────────────────────┘
-
+  atlas     │ ● mine        a tag of your key holds                                    │
+  mitigate  │ ◐ other       a tag of another trusted owner holds                       │
+  owasp     │ ✗ invalid     it claims a tag, and the claim does not hold               │es;
+            │ ○ untagged    a known agent with no agent-tag launcher                   │
+  tag       ├──────────────────────────────────────────────────────────────────────────┤
+  owner     │ any key closes, q quits · line 2 draws the fleet, worst first            │
+  process   └──────────────────────────────────────────────────────────────────────────┘ (1001)
+            … 3 more lines: Enter shows all
                                                             n: 1 note · scanned 12:00:00 · every 3s
  ↑↓ select  Enter detail  s sort  f filter  / search  Tab log  p pause  r refresh   ? help  q quit
 ```

@@ -177,7 +177,26 @@
       },
       "sources": [
         "defender"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0074"
+        ],
+        "atlas_mitigations": [
+          "AML.M0013",
+          "AML.M0014"
+        ],
+        "owasp_agentic": [
+          "ASI03",
+          "ASI04"
+        ],
+        "owasp_llm": [
+          "LLM03:2025"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
     },
     {
       "device": "build-1.example.com",
@@ -217,7 +236,26 @@
       },
       "sources": [
         "defender"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0074"
+        ],
+        "atlas_mitigations": [
+          "AML.M0013",
+          "AML.M0014"
+        ],
+        "owasp_agentic": [
+          "ASI03",
+          "ASI04"
+        ],
+        "owasp_llm": [
+          "LLM03:2025"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
     },
     {
       "device": "build-1.example.com",
@@ -255,7 +293,27 @@
       },
       "sources": [
         "defender"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0010.001",
+          "AML.T0074"
+        ],
+        "atlas_mitigations": [
+          "AML.M0013",
+          "AML.M0014"
+        ],
+        "owasp_agentic": [
+          "ASI03",
+          "ASI04"
+        ],
+        "owasp_llm": [
+          "LLM03:2025"
+        ],
+        "owasp_nhi": [
+          "NHI9:2025"
+        ]
+      }
     },
     {
       "device": "build-1.example.com",
@@ -295,7 +353,27 @@
       },
       "sources": [
         "defender"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0010.001",
+          "AML.T0074"
+        ],
+        "atlas_mitigations": [
+          "AML.M0013",
+          "AML.M0014"
+        ],
+        "owasp_agentic": [
+          "ASI03",
+          "ASI04"
+        ],
+        "owasp_llm": [
+          "LLM03:2025"
+        ],
+        "owasp_nhi": [
+          "NHI9:2025"
+        ]
+      }
     },
     {
       "device": "build-1.example.com",
@@ -333,7 +411,23 @@
       },
       "sources": [
         "defender"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0012",
+          "AML.T0091"
+        ],
+        "atlas_mitigations": [
+          "AML.M0027"
+        ],
+        "owasp_agentic": [
+          "ASI03"
+        ],
+        "owasp_nhi": [
+          "NHI9:2025",
+          "NHI10:2025"
+        ]
+      }
     },
     {
       "device": "build-1.example.com",
@@ -373,7 +467,23 @@
       },
       "sources": [
         "defender"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0012",
+          "AML.T0091"
+        ],
+        "atlas_mitigations": [
+          "AML.M0027"
+        ],
+        "owasp_agentic": [
+          "ASI03"
+        ],
+        "owasp_nhi": [
+          "NHI9:2025",
+          "NHI10:2025"
+        ]
+      }
     },
     {
       "device": "build-1.example.com",
@@ -408,7 +518,21 @@
       },
       "sources": [
         "defender"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0012"
+        ],
+        "atlas_mitigations": [
+          "AML.M0026"
+        ],
+        "owasp_agentic": [
+          "ASI03"
+        ],
+        "owasp_nhi": [
+          "NHI1:2025"
+        ]
+      }
     },
     {
       "device": "build-1.example.com",
@@ -445,7 +569,21 @@
       },
       "sources": [
         "defender"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0012"
+        ],
+        "atlas_mitigations": [
+          "AML.M0026"
+        ],
+        "owasp_agentic": [
+          "ASI03"
+        ],
+        "owasp_nhi": [
+          "NHI1:2025"
+        ]
+      }
     },
     {
       "device": "build-1.example.com",
@@ -475,7 +613,22 @@
       },
       "sources": [
         "defender"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0073",
+          "AML.T0074"
+        ],
+        "atlas_mitigations": [
+          "AML.M0026"
+        ],
+        "owasp_agentic": [
+          "ASI03"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
     },
     {
       "device": "build-1.example.com",
@@ -507,7 +660,22 @@
       },
       "sources": [
         "defender"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0073",
+          "AML.T0074"
+        ],
+        "atlas_mitigations": [
+          "AML.M0026"
+        ],
+        "owasp_agentic": [
+          "ASI03"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
     },
     {
       "device": "build-1.example.com",
@@ -528,7 +696,23 @@
       "catalog_agent": "Claude Code",
       "sources": [
         "defender"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0103"
+        ],
+        "atlas_mitigations": [
+          "AML.M0024",
+          "AML.M0026"
+        ],
+        "owasp_agentic": [
+          "ASI03",
+          "ASI10"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
     },
     {
       "device": "build-1.example.com",
@@ -555,7 +739,23 @@
       },
       "sources": [
         "defender"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0103"
+        ],
+        "atlas_mitigations": [
+          "AML.M0024",
+          "AML.M0026"
+        ],
+        "owasp_agentic": [
+          "ASI03",
+          "ASI10"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
     },
     {
       "device": "build-1.example.com",
@@ -587,7 +787,15 @@
       },
       "sources": [
         "defender"
-      ]
+      ],
+      "frameworks": {
+        "atlas_mitigations": [
+          "AML.M0026"
+        ],
+        "owasp_agentic": [
+          "ASI03"
+        ]
+      }
     },
     {
       "device": "build-1.example.com",
@@ -621,7 +829,15 @@
       },
       "sources": [
         "defender"
-      ]
+      ],
+      "frameworks": {
+        "atlas_mitigations": [
+          "AML.M0026"
+        ],
+        "owasp_agentic": [
+          "ASI03"
+        ]
+      }
     },
     {
       "device": "build-2.example.com",
@@ -659,7 +875,24 @@
       },
       "sources": [
         "defender"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0012",
+          "AML.T0091"
+        ],
+        "atlas_mitigations": [
+          "AML.M0026",
+          "AML.M0027"
+        ],
+        "owasp_agentic": [
+          "ASI03"
+        ],
+        "owasp_nhi": [
+          "NHI8:2025",
+          "NHI9:2025"
+        ]
+      }
     },
     {
       "device": "build-2.example.com",
@@ -699,7 +932,24 @@
       },
       "sources": [
         "defender"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0012",
+          "AML.T0091"
+        ],
+        "atlas_mitigations": [
+          "AML.M0026",
+          "AML.M0027"
+        ],
+        "owasp_agentic": [
+          "ASI03"
+        ],
+        "owasp_nhi": [
+          "NHI8:2025",
+          "NHI9:2025"
+        ]
+      }
     }
   ],
   "inventory": {
@@ -841,7 +1091,23 @@
         "agent": "Claude Code",
         "agent_id": "a1000000-0000-0000-0000-000000000001",
         "processes": 6,
-        "detail": "Defender lists the agent, and 1 of its 6 agent processes ran without an agent-tag launcher and 4 claim a tag that does not hold"
+        "detail": "Defender lists the agent, and 1 of its 6 agent processes ran without an agent-tag launcher and 4 claim a tag that does not hold",
+        "frameworks": {
+          "atlas": [
+            "AML.T0103"
+          ],
+          "atlas_mitigations": [
+            "AML.M0024",
+            "AML.M0026"
+          ],
+          "owasp_agentic": [
+            "ASI03",
+            "ASI10"
+          ],
+          "owasp_nhi": [
+            "NHI4:2025"
+          ]
+        }
       },
       {
         "finding": "inventoried-untagged",
@@ -851,7 +1117,26 @@
         "agent": "Claude Code",
         "agent_id": "a1000000-0000-0000-0000-000000000003",
         "processes": 1,
-        "detail": "Defender lists the agent, and no valid tag stands behind it: each of its 1 agent processes claims a tag that does not hold"
+        "detail": "Defender lists the agent, and no valid tag stands behind it: each of its 1 agent processes claims a tag that does not hold",
+        "frameworks": {
+          "atlas": [
+            "AML.T0073",
+            "AML.T0074",
+            "AML.T0103"
+          ],
+          "atlas_mitigations": [
+            "AML.M0013",
+            "AML.M0024",
+            "AML.M0026"
+          ],
+          "owasp_agentic": [
+            "ASI03",
+            "ASI10"
+          ],
+          "owasp_nhi": [
+            "NHI4:2025"
+          ]
+        }
       },
       {
         "finding": "inventoried-untagged",
@@ -860,7 +1145,22 @@
         "account": "EXAMPLE\\builder",
         "agent": "Cursor",
         "agent_id": "a1000000-0000-0000-0000-000000000006",
-        "detail": "Defender lists the agent, and the telemetry has no process of it for this device and account, so no tag can be shown (an agent that has not run in the window, or telemetry that does not cover the device)"
+        "detail": "Defender lists the agent, and the telemetry has no process of it for this device and account, so no tag can be shown (an agent that has not run in the window, or telemetry that does not cover the device)",
+        "frameworks": {
+          "atlas": [
+            "AML.T0103"
+          ],
+          "atlas_mitigations": [
+            "AML.M0024",
+            "AML.M0026"
+          ],
+          "owasp_agentic": [
+            "ASI10"
+          ],
+          "owasp_nhi": [
+            "NHI4:2025"
+          ]
+        }
       },
       {
         "finding": "inventoried-untagged",
@@ -869,7 +1169,22 @@
         "account": "EXAMPLE\\builder",
         "agent": "Gemini CLI",
         "agent_id": "a1000000-0000-0000-0000-000000000005",
-        "detail": "Defender lists the agent, and the telemetry has no process of it for this device and account, so no tag can be shown (an agent that has not run in the window, or telemetry that does not cover the device)"
+        "detail": "Defender lists the agent, and the telemetry has no process of it for this device and account, so no tag can be shown (an agent that has not run in the window, or telemetry that does not cover the device)",
+        "frameworks": {
+          "atlas": [
+            "AML.T0103"
+          ],
+          "atlas_mitigations": [
+            "AML.M0024",
+            "AML.M0026"
+          ],
+          "owasp_agentic": [
+            "ASI10"
+          ],
+          "owasp_nhi": [
+            "NHI4:2025"
+          ]
+        }
       },
       {
         "finding": "inventoried-untagged",
@@ -879,7 +1194,26 @@
         "agent": "Claude Code",
         "agent_id": "a1000000-0000-0000-0000-000000000004",
         "processes": 1,
-        "detail": "Defender lists the agent, and no valid tag stands behind it: each of its 1 agent processes claims a tag that does not hold"
+        "detail": "Defender lists the agent, and no valid tag stands behind it: each of its 1 agent processes claims a tag that does not hold",
+        "frameworks": {
+          "atlas": [
+            "AML.T0073",
+            "AML.T0074",
+            "AML.T0103"
+          ],
+          "atlas_mitigations": [
+            "AML.M0013",
+            "AML.M0024",
+            "AML.M0026"
+          ],
+          "owasp_agentic": [
+            "ASI03",
+            "ASI10"
+          ],
+          "owasp_nhi": [
+            "NHI4:2025"
+          ]
+        }
       },
       {
         "finding": "auto-approve",
@@ -891,7 +1225,26 @@
         "tag_id": "agt2_03396219237f75a64f12aeb7f39723ab_0000000000000003",
         "owner": "Data team",
         "processes": 1,
-        "detail": "Defender records auto-approve for this agent, and the tag of one of its processes does not allow it (a tag that declares no modes allows interactive runs only)"
+        "detail": "Defender records auto-approve for this agent, and the tag of one of its processes does not allow it (a tag that declares no modes allows interactive runs only)",
+        "frameworks": {
+          "atlas": [
+            "AML.T0053"
+          ],
+          "atlas_mitigations": [
+            "AML.M0029",
+            "AML.M0037"
+          ],
+          "owasp_agentic": [
+            "ASI02",
+            "ASI03"
+          ],
+          "owasp_llm": [
+            "LLM06:2025"
+          ],
+          "owasp_nhi": [
+            "NHI5:2025"
+          ]
+        }
       }
     ]
   }

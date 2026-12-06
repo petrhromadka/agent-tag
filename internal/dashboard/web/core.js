@@ -275,6 +275,7 @@
   const root = document.getElementById('main');
   const app = {
     meta: null,
+    frameworks: null,
     live: true,
     timer: null,
     view: null,
