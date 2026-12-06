@@ -22,8 +22,11 @@ IDLE=${LAB_IDLE:-300s}
 rm -rf "$WORK"
 mkdir -p "$WORK"
 TAG=$(cat "$STATE/tag-id")
-UNAME=$(id -un 2>/dev/null || echo lab)
 UID_=$(id -u)
+# The lab's user has no entry in /etc/passwd; busybox `id -un` then prints the number and fails.
+if ! UNAME=$(id -un 2>/dev/null) || [ "$UNAME" = "$UID_" ]; then
+  UNAME=lab
+fi
 BTIME=$(awk '/^btime/ { print $2 }' /proc/stat)
 
 jstr() { sed 's/\\/\\\\/g; s/"/\\"/g'; }
