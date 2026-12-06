@@ -71,6 +71,13 @@ type Rule struct {
 	// input names, else the one the hook runs in. For a shell command the
 	// paths are the ones ShellTouch reads from it.
 	OutsideWorkspace bool `json:"outside_workspace,omitempty"`
+	// Sensitive matches a call that touches a file of the sensitive path
+	// classifier's credential classes (catalog/sensitive-paths.json: SSH
+	// keys, cloud credentials, .npmrc, .netrc, browser credential stores,
+	// the login files of AI tools, ...). For a shell command the paths are
+	// the ones ShellTouch reads from it; with strict a command that cannot be
+	// read counts as matching.
+	Sensitive bool `json:"sensitive,omitempty"`
 	// MCPServers and MCPTools match the MCP server and tool of an MCP call.
 	MCPServers []string `json:"mcp_servers,omitempty"`
 	MCPTools   []string `json:"mcp_tools,omitempty"`
@@ -81,7 +88,8 @@ type Rule struct {
 	Args []tag.ArgEntry `json:"args,omitempty"`
 	// Strict makes a shell command whose paths or hosts cannot be read
 	// (command substitution, "${x:-$(cmd)}", eval, a pipe into a shell)
-	// count as matching the paths, outside_workspace and hosts matchers.
+	// count as matching the paths, outside_workspace, sensitive and hosts
+	// matchers.
 	// Without it such a command matches them only by the paths that can be
 	// read.
 	Strict bool `json:"strict,omitempty"`
@@ -194,8 +202,8 @@ func ParsePolicy(data []byte) (*HookPolicy, error) {
 
 func (r *Rule) check() error {
 	n := len(r.Tools) + len(r.Classes) + len(r.Commands) + len(r.Paths) + len(r.MCPServers) + len(r.MCPTools) + len(r.Hosts) + len(r.Args)
-	if n == 0 && !r.OutsideWorkspace {
-		return errors.New("sets no tools, classes, commands, paths, outside_workspace, mcp_servers, mcp_tools, hosts or args")
+	if n == 0 && !r.OutsideWorkspace && !r.Sensitive {
+		return errors.New("sets no tools, classes, commands, paths, outside_workspace, sensitive, mcp_servers, mcp_tools, hosts or args")
 	}
 	if len(r.Args) > maxEntries {
 		return fmt.Errorf("args has more than %d entries", maxEntries)
@@ -368,6 +376,9 @@ func (r *Rule) matches(f *Facts) bool {
 		return false
 	}
 	if len(r.Hosts) > 0 && !f.anyHost(r.Hosts) && (!r.Strict || !f.cannotTell()) {
+		return false
+	}
+	if r.Sensitive && !f.anySensitive() && (!r.Strict || !f.cannotTell()) {
 		return false
 	}
 	if len(r.Paths) > 0 || r.OutsideWorkspace {

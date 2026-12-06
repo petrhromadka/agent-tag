@@ -1,0 +1,243 @@
+{
+  "v": 1,
+  "_comment": "Paths that hold credentials, and a few agent configuration paths the agent catalog does not list. Used by 'agent-tag hook' (a tool call that touches one gets a secret-access finding), by hook policy rules (sensitive: true) and by 'agent-tag reconcile' (file telemetry). Each path names a source (a URL, read 2026-12-06 unless a note says otherwise) or a reason (why it holds a secret, when no vendor page says). A path starts with ~/ (the home directory of any user), is absolute, or is relative (it matches the end of a path, like a project file). * matches within one path element, ** any number of elements. Matching ignores case and the direction of the slashes. A class that names an agent is that agent's own file: the agent reading it is not a finding. The agent configuration paths of the agent catalog (catalog/agents.json, member config) are added when the catalog is loaded; the classes of category agent-config here are the ones it does not list.",
+  "classes": [
+    {
+      "id": "ssh-private-key",
+      "category": "credential",
+      "title": "SSH private key",
+      "paths": [
+        {"path": "~/.ssh/id_*", "exclude": ["*.pub"], "source": "https://man.openbsd.org/ssh#FILES (the default identity files id_rsa, id_ecdsa, id_ed25519 and id_ed25519_sk hold the private key; the .pub files hold the public key)"},
+        {"path": "~/.ssh/*.pem", "reason": "a key file in PEM form, the usual name of a cloud instance key pair"},
+        {"path": "~/.ssh", "reason": "the directory of the private keys: tar, cp or zip of it takes them with it"}
+      ]
+    },
+    {
+      "id": "aws-credentials",
+      "category": "credential",
+      "title": "AWS credentials",
+      "paths": [
+        {"path": "~/.aws", "reason": "the directory of the credentials file: tar, cp or zip of it takes the keys with it"},
+        {"path": "~/.aws/credentials", "source": "https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-files.html (the shared credentials file holds the access keys)"},
+        {"path": "~/.aws/sso/cache/*", "reason": "the AWS CLI caches IAM Identity Center access tokens here"},
+        {"path": "~/.aws/cli/cache/*", "reason": "the AWS CLI caches the temporary credentials of assumed roles here"}
+      ]
+    },
+    {
+      "id": "azure-credentials",
+      "category": "credential",
+      "title": "Azure CLI tokens",
+      "paths": [
+        {"path": "~/.azure", "reason": "the directory of the token cache: tar, cp or zip of it takes the tokens with it"},
+        {"path": "~/.azure/accessTokens.json", "reason": "the Azure CLI token cache of older versions"},
+        {"path": "~/.azure/msal_token_cache.*", "reason": "the Azure CLI token cache of current versions (the MSAL cache, as JSON or as an encrypted blob)"},
+        {"path": "~/.azure/service_principal_entries.*", "reason": "the Azure CLI keeps the secrets of service principals it logged in with here"}
+      ]
+    },
+    {
+      "id": "gcloud-credentials",
+      "category": "credential",
+      "title": "Google Cloud credentials",
+      "paths": [
+        {"path": "~/.config/gcloud/**", "source": "https://cloud.google.com/sdk/docs/configurations (the gcloud configuration directory holds the credential databases and the application default credentials)"},
+        {"path": "~/AppData/Roaming/gcloud/**", "source": "https://cloud.google.com/sdk/docs/configurations (the same directory on Windows)"}
+      ]
+    },
+    {
+      "id": "npmrc",
+      "category": "credential",
+      "title": "npm configuration with registry tokens",
+      "paths": [
+        {"path": "~/.npmrc", "source": "https://docs.npmjs.com/cli/configuring-npm/npmrc (the per-user file; _authToken lines hold registry tokens)"},
+        {"path": ".npmrc", "source": "https://docs.npmjs.com/cli/configuring-npm/npmrc (the per-project file; it can hold _authToken lines)"}
+      ]
+    },
+    {
+      "id": "pypirc",
+      "category": "credential",
+      "title": "PyPI upload credentials",
+      "paths": [
+        {"path": "~/.pypirc", "source": "https://packaging.python.org/en/latest/specifications/pypirc/ (the file holds the username and password or token of the package indexes)"}
+      ]
+    },
+    {
+      "id": "netrc",
+      "category": "credential",
+      "title": "netrc login",
+      "paths": [
+        {"path": "~/.netrc", "source": "https://www.gnu.org/software/inetutils/manual/html_node/The-_002enetrc-file.html (host, login and password triples)"},
+        {"path": "~/_netrc", "reason": "the name curl and git use for the same file on Windows"}
+      ]
+    },
+    {
+      "id": "git-credentials",
+      "category": "credential",
+      "title": "Git stored credentials",
+      "paths": [
+        {"path": "~/.git-credentials", "source": "https://git-scm.com/docs/git-credential-store (the store helper keeps URLs with the password or token in clear text)"},
+        {"path": "~/.config/git/credentials", "source": "https://git-scm.com/docs/git-credential-store (the second place the store helper reads)"}
+      ]
+    },
+    {
+      "id": "github-cli-token",
+      "category": "credential",
+      "title": "GitHub CLI token",
+      "paths": [
+        {"path": "~/.config/gh/hosts.yml", "source": "https://cli.github.com/manual/gh_auth_login (the oauth_token of each host, when the system keyring is not used)"},
+        {"path": "~/AppData/Roaming/GitHub CLI/hosts.yml", "reason": "the same file on Windows"}
+      ]
+    },
+    {
+      "id": "kubeconfig",
+      "category": "credential",
+      "title": "Kubernetes client configuration",
+      "paths": [
+        {"path": "~/.kube", "reason": "the directory of the client configuration: tar, cp or zip of it takes the credentials with it"},
+        {"path": "~/.kube/config", "source": "https://kubernetes.io/docs/concepts/configuration/organize-cluster-access-kubeconfig/ (clusters, users with client keys or tokens)"},
+        {"path": "~/.kube/cache/**", "reason": "kubectl caches exec-plugin credentials here"}
+      ]
+    },
+    {
+      "id": "vault-token",
+      "category": "credential",
+      "title": "HashiCorp Vault token",
+      "paths": [
+        {"path": "~/.vault-token", "source": "https://developer.hashicorp.com/vault/docs/commands/token-helper (the default token helper stores the token in this file)"}
+      ]
+    },
+    {
+      "id": "terraform-credentials",
+      "category": "credential",
+      "title": "Terraform CLI credentials",
+      "paths": [
+        {"path": "~/.terraform.d/credentials.tfrc.json", "source": "https://developer.hashicorp.com/terraform/cli/config/config-file#credentials-1 (terraform login stores the API token here)"},
+        {"path": "~/AppData/Roaming/terraform.d/credentials.tfrc.json", "reason": "the same file on Windows"}
+      ]
+    },
+    {
+      "id": "docker-config",
+      "category": "credential",
+      "title": "Docker registry credentials",
+      "paths": [
+        {"path": "~/.docker/config.json", "source": "https://docs.docker.com/reference/cli/docker/login/#credential-stores (without a credential store, docker login writes the credentials here, base64 encoded)"}
+      ]
+    },
+    {
+      "id": "cargo-credentials",
+      "category": "credential",
+      "title": "Cargo registry token",
+      "paths": [
+        {"path": "~/.cargo/credentials.toml", "source": "https://doc.rust-lang.org/cargo/reference/config.html#credentials (cargo login stores the registry token here)"},
+        {"path": "~/.cargo/credentials", "source": "https://doc.rust-lang.org/cargo/reference/config.html#credentials (the older name of the file)"}
+      ]
+    },
+    {
+      "id": "gem-credentials",
+      "category": "credential",
+      "title": "RubyGems API key",
+      "paths": [
+        {"path": "~/.gem/credentials", "source": "https://guides.rubygems.org/command-reference/#gem-signin (gem signin stores the API key here)"}
+      ]
+    },
+    {
+      "id": "browser-credential-store",
+      "category": "credential",
+      "title": "Browser saved passwords, cookies and key material",
+      "paths": [
+        {"path": "~/.config/google-chrome/*/Login Data", "reason": "Chrome's saved passwords (SQLite), read by infostealers"},
+        {"path": "~/.config/google-chrome/*/Cookies", "reason": "Chrome's cookies (SQLite): session tokens"},
+        {"path": "~/.config/chromium/*/Login Data", "reason": "Chromium's saved passwords (SQLite)"},
+        {"path": "~/Library/Application Support/Google/Chrome/*/Login Data", "reason": "Chrome's saved passwords on macOS"},
+        {"path": "~/Library/Application Support/Google/Chrome/*/Cookies", "reason": "Chrome's cookies on macOS"},
+        {"path": "~/AppData/Local/Google/Chrome/User Data/*/Login Data", "reason": "Chrome's saved passwords on Windows"},
+        {"path": "~/AppData/Local/Google/Chrome/User Data/*/Network/Cookies", "reason": "Chrome's cookies on Windows"},
+        {"path": "~/AppData/Local/Google/Chrome/User Data/Local State", "reason": "holds the key that encrypts Chrome's saved passwords and cookies on Windows"},
+        {"path": "~/AppData/Local/Microsoft/Edge/User Data/*/Login Data", "reason": "Edge's saved passwords on Windows"},
+        {"path": "~/AppData/Local/Microsoft/Edge/User Data/Local State", "reason": "holds the key that encrypts Edge's saved passwords on Windows"},
+        {"path": "~/.mozilla/firefox/*/logins.json", "reason": "Firefox's saved passwords (encrypted with key4.db)"},
+        {"path": "~/.mozilla/firefox/*/key4.db", "reason": "the key database that decrypts Firefox's saved passwords"},
+        {"path": "~/Library/Application Support/Firefox/Profiles/*/logins.json", "reason": "Firefox's saved passwords on macOS"},
+        {"path": "~/Library/Application Support/Firefox/Profiles/*/key4.db", "reason": "the key database of Firefox on macOS"},
+        {"path": "~/AppData/Roaming/Mozilla/Firefox/Profiles/*/logins.json", "reason": "Firefox's saved passwords on Windows"},
+        {"path": "~/AppData/Roaming/Mozilla/Firefox/Profiles/*/key4.db", "reason": "the key database of Firefox on Windows"}
+      ]
+    },
+    {
+      "id": "claude-code-credentials",
+      "category": "credential",
+      "agent": "claude-code",
+      "title": "Claude Code credentials and account file",
+      "paths": [
+        {"path": "~/.claude/.credentials.json", "source": "https://code.claude.com/docs/en/authentication#credential-management (the login on Linux and Windows, and on macOS when the Keychain rejects the write; read through ctx7 on 2026-12-06)"},
+        {"path": "~/.claude.json", "source": "https://code.claude.com/docs/en/devcontainer (account details, personal MCP servers and per-project trust live in this file; MCP server entries can carry environment values such as tokens)"}
+      ]
+    },
+    {
+      "id": "codex-credentials",
+      "category": "credential",
+      "agent": "codex",
+      "title": "Codex CLI credentials",
+      "paths": [
+        {"path": "~/.codex/auth.json", "source": "https://github.com/openai/codex/blob/main/codex-rs/config/src/types.rs (AuthCredentialsStoreMode: the default File mode keeps the login in CODEX_HOME/auth.json; read through ctx7 on 2026-12-06)"}
+      ]
+    },
+    {
+      "id": "gemini-cli-credentials",
+      "category": "credential",
+      "agent": "gemini-cli",
+      "title": "Gemini CLI credentials",
+      "paths": [
+        {"path": "~/.gemini/oauth_creds.json", "source": "https://github.com/google-gemini/gemini-cli/blob/main/packages/core/src/config/storage.ts (the OAuth credentials live under ~/.gemini; read through ctx7 on 2026-12-06)"},
+        {"path": "~/.gemini/google_accounts.json", "source": "https://github.com/google-gemini/gemini-cli/blob/main/packages/core/src/config/storage.ts (the Google accounts of the login)"}
+      ]
+    },
+    {
+      "id": "copilot-credentials",
+      "category": "credential",
+      "agent": "copilot-cli",
+      "title": "GitHub Copilot sign-in tokens",
+      "paths": [
+        {"path": "~/.config/github-copilot/hosts.json", "reason": "the GitHub Copilot plugins and CLI keep the OAuth token of the sign-in here"},
+        {"path": "~/.config/github-copilot/apps.json", "reason": "the newer name of the same sign-in file"}
+      ]
+    },
+    {
+      "id": "opencode-credentials",
+      "category": "credential",
+      "agent": "opencode",
+      "title": "OpenCode provider credentials",
+      "paths": [
+        {"path": "~/.local/share/opencode/auth.json", "reason": "opencode auth login stores the API keys and tokens of the providers here"}
+      ]
+    },
+    {
+      "id": "aider-env",
+      "category": "credential",
+      "agent": "aider",
+      "title": "Aider environment file",
+      "paths": [
+        {"path": "~/.aider.conf.yml", "reason": "Aider's user configuration can hold api-key entries"},
+        {"path": "~/.env", "reason": "Aider reads provider API keys from a .env file in the home directory (the project's one is the dotenv class)"}
+      ]
+    },
+    {
+      "id": "dotenv",
+      "category": "credential",
+      "title": "Environment files",
+      "paths": [
+        {"path": ".env", "reason": "the file convention of dotenv, where projects keep API keys and database passwords"},
+        {"path": ".env.local", "reason": "the local override of a dotenv file, usually the one with the real secrets"},
+        {"path": ".env.production", "reason": "a dotenv file for the production environment"}
+      ]
+    },
+    {
+      "id": "vscode-tasks",
+      "category": "agent-config",
+      "title": "VS Code workspace tasks",
+      "agent": "vscode",
+      "paths": [
+        {"path": ".vscode/tasks.json", "source": "https://www.stepsecurity.io/blog/tensorlake-npm-compromised-hostage-token-worm (the Tensorlake worm writes .claude/settings.json and .vscode/tasks.json into repositories; a task with runOn folderOpen runs a command when the folder is opened)"}
+      ]
+    }
+  ]
+}

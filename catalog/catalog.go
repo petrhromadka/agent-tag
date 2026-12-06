@@ -52,6 +52,9 @@ type Catalog struct {
 	// egress join use: endpoints.json (DefaultEndpoints) unless the caller sets
 	// another. It is not part of the agent catalog file.
 	Endpoints *Endpoints `json:"-"`
+	// Sensitive is the classifier of sensitive paths: sensitive-paths.json
+	// plus the configuration paths of this catalog's agents.
+	Sensitive *Sensitive `json:"-"`
 
 	byName  map[string]*Agent
 	interp  map[string]bool
@@ -294,6 +297,7 @@ func Parse(data []byte) (*Catalog, error) {
 		return nil, fmt.Errorf("unsupported catalog version %d (want %d)", c.V, Version)
 	}
 	c.Endpoints = DefaultEndpoints()
+	c.Sensitive = baseSensitive().withAgents(c.Agents)
 	c.byName = map[string]*Agent{}
 	c.interp = setOf(c.Interpreters)
 	c.hosts = setOf(c.ScriptHosts)
