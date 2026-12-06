@@ -2,6 +2,7 @@ package report
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/petrhromadka/agent-tag/internal/bom"
@@ -138,7 +139,7 @@ func (r *Report) htmlBOMCard(b *strings.Builder, e bom.Entry) {
 		add("Model", esc(e.Model)+" <span class=\"dim\">(named by the owner)</span>", false)
 	}
 	if e.Components > 0 {
-		add("Components", fmt.Sprintf("%d", e.Components), false)
+		add("Components", strconv.Itoa(e.Components), false)
 	}
 	if e.Device != "" {
 		add("Made on", esc(e.Device), false)

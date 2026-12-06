@@ -2,6 +2,7 @@ package bom
 
 import (
 	"crypto/ed25519"
+	"errors"
 	"fmt"
 	"sort"
 
@@ -139,7 +140,7 @@ func Evaluate(file string, data []byte, trusted []ed25519.PublicKey, cur *invent
 	}
 	if !verified {
 		if last == nil {
-			last = fmt.Errorf("no signature verified")
+			last = errors.New("no signature verified")
 		}
 		e.Detail = "not trusted: " + last.Error()
 		return e

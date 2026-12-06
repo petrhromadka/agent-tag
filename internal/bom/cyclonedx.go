@@ -14,6 +14,7 @@ package bom
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 )
@@ -157,7 +158,7 @@ func ParseDocument(data []byte) (*Document, error) {
 	case d.SpecVersion != SpecVersion:
 		return nil, fmt.Errorf("a CycloneDX %s document, not %s (this version reads %s only)", d.SpecVersion, SpecVersion, SpecVersion)
 	case d.Metadata.Component == nil:
-		return nil, fmt.Errorf("the document does not say which agent it describes (metadata.component)")
+		return nil, errors.New("the document does not say which agent it describes (metadata.component)")
 	}
 	return &d, nil
 }
@@ -205,7 +206,7 @@ func strictJSON(data []byte, v any) error {
 		return err
 	}
 	if dec.More() {
-		return fmt.Errorf("more than one JSON value")
+		return errors.New("more than one JSON value")
 	}
 	return nil
 }

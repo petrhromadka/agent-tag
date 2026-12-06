@@ -229,7 +229,7 @@ func (a *App) bomMake(args []string) int {
 			a.errorf("%v", err)
 			return exitInvalid
 		}
-	} else if err := safefile.Write(dest, signed, 0o644); err != nil { //nolint:gosec // a BOM is a signed statement, not a secret; the other accounts of the host read it
+	} else if err := safefile.Write(dest, signed, 0o644); err != nil {
 		a.errorf("%v", err)
 		return exitInvalid
 	}
@@ -447,9 +447,7 @@ func (a *App) bomVerify(args []string) int {
 	}
 
 	if len(signers) > 0 {
-		for _, c := range a.bomTagChecks(s, v, doc, st, *tagRef, signers, &res) {
-			res.Checks = append(res.Checks, c)
-		}
+		res.Checks = append(res.Checks, a.bomTagChecks(s, v, doc, st, *tagRef, signers, &res)...)
 	} else {
 		add("tag", passport.Skip, "no signature verified, so no tag is looked for")
 	}

@@ -566,7 +566,7 @@ func TestEvaluate(t *testing.T) {
 		e.Model != fixtureModel || e.Digest == "" || e.Owner != "Example Team" {
 		t.Errorf("unchanged: %+v", e)
 	}
-	if e := Evaluate("a.json", data, nil, m.collect()); e.Status != StatusInvalid || !strings.Contains(e.Detail, "signature") {
+	if e := Evaluate("a.json", data, nil, m.collect()); e.Status != StatusInvalid || !strings.Contains(e.Detail, "not a trusted key") {
 		t.Errorf("no trusted key: %+v", e)
 	}
 	other := []ed25519.PublicKey{seedKey(0x40).Public().(ed25519.PublicKey)}
