@@ -286,3 +286,4 @@ reviews) and publishes the result to the badge in the README and to Security > C
 Checks that read repository settings need an administrator token that the workflow does not have,
 and show `?`; that is expected. The score is advice about the repository's practices, not a
 statement about the code.
+
