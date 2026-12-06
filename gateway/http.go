@@ -1,15 +1,12 @@
 package gateway
 
 import (
-	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
 	"os"
 	"strings"
 	"time"
-
-	"github.com/petrhromadka/agent-tag/internal/httpsig"
 )
 
 // Modes of a Proxy or Authz handler.
@@ -40,6 +37,8 @@ type base struct {
 	sessions []string
 	now      func() time.Time
 	policy   *PolicyStore // nil: no policy
+	limiter  *Limiter     // the buckets of the policy's quotas
+	identity UpstreamIdentity
 }
 
 func newBase(v *Verifier, mode string, authz bool, maxBody int64, log Logger, hostname string, sessions []string, now func() time.Time) (base, error) {
@@ -52,7 +51,7 @@ func newBase(v *Verifier, mode string, authz bool, maxBody int64, log Logger, ho
 	if mode != ModeObserve && mode != ModeRequire {
 		return base{}, errors.New("gateway: mode must be observe or require")
 	}
-	b := base{verifier: v, require: mode == ModeRequire, mode: mode, maxBody: maxBody, log: log, host: hostname, sessions: sessions, now: now}
+	b := base{verifier: v, require: mode == ModeRequire, mode: mode, maxBody: maxBody, log: log, host: hostname, sessions: sessions, now: now, limiter: NewLimiter()}
 	if authz {
 		b.mode = "authz-" + mode
 	}
@@ -107,47 +106,6 @@ func (b *base) readBody(w http.ResponseWriter, r *http.Request) (body []byte, to
 		return nil, true, nil
 	}
 	return body, false, err
-}
-
-// errorBody is the JSON body of every refusal and error. Anthropic and
-// OpenAI shaped clients both print error.message.
-type errorBody struct {
-	Type  string      `json:"type"`
-	Error errorDetail `json:"error"`
-}
-
-type errorDetail struct {
-	Type    string `json:"type"`
-	Code    string `json:"code"`
-	Message string `json:"message"`
-}
-
-var codeReplacer = strings.NewReplacer("-", "_", ":", "_")
-
-// writeError answers with a JSON error. For a 401 it asks for a proof with
-// Accept-Signature.
-func writeError(w http.ResponseWriter, status int, errType, reason, message string) {
-	h := w.Header()
-	h.Set("Content-Type", "application/json")
-	h.Set("Cache-Control", "no-store")
-	if status == http.StatusUnauthorized {
-		h.Set("Accept-Signature", httpsig.AcceptSignature())
-	}
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(errorBody{Type: "error", Error: errorDetail{
-		Type: errType, Code: "agent_tag_" + codeReplacer.Replace(reason), Message: "agent-tag gateway: " + message,
-	}})
-}
-
-// writeRefusal answers a require-mode refusal of a verification result.
-func writeRefusal(w http.ResponseWriter, res Result) {
-	reason, msg := res.Reason, res.Verdict
-	if reason == "" {
-		reason = res.Verdict
-	} else {
-		msg += " (" + res.Reason + ")"
-	}
-	writeError(w, res.Status(), "permission_error", reason, msg+": "+res.Detail)
 }
 
 // stripProof removes the proof fields from a header. Hop-by-hop and

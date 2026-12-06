@@ -1,6 +1,7 @@
 package gateway
 
 import (
+	"errors"
 	"net/http"
 	"strings"
 	"time"
@@ -10,6 +11,25 @@ import (
 // an allowing Authz answer carries: Envoy removes these request fields before
 // it forwards the request upstream.
 var HeadersToRemove = strings.Join(ProofFields, ", ")
+
+// headersToRemove is the list an Authz answers with. With the verified
+// identity in the answer (UpstreamIdentity.Header) it leaves out
+// agent-tag-launch: the answer sets that field to the launch id, and Envoy
+// applies the removals after it sets headers, which would remove the
+// identity again. A front proxy that copies the field replaces the launch
+// certificate of the request with it.
+func (b *base) headersToRemove() string {
+	if !b.identity.Header {
+		return HeadersToRemove
+	}
+	var keep []string
+	for _, f := range ProofFields {
+		if f != "agent-tag-launch" {
+			keep = append(keep, f)
+		}
+	}
+	return strings.Join(keep, ", ")
+}
 
 // AuthzConfig configures an Authz handler. Only Verifier is required.
 type AuthzConfig struct {
@@ -34,6 +54,11 @@ type AuthzConfig struct {
 	// Policy is as in ProxyConfig; the routes of its rules match the start of
 	// the original request path (after Prefix).
 	Policy *PolicyStore
+	// UpstreamIdentity.Header adds the Agent-Tag-Verified-Owner,
+	// Agent-Tag-Verified-Tag and Agent-Tag-Launch fields to the 200 answer
+	// of a request with a valid proof, for the front proxy to pass on. Body
+	// is not possible here: the front proxy forwards the body itself.
+	UpstreamIdentity UpstreamIdentity
 	// Log, Hostname, SessionHeaders and Now are as in ProxyConfig.
 	Log            Logger
 	Hostname       string
@@ -60,7 +85,10 @@ func NewAuthz(cfg AuthzConfig) (*Authz, error) {
 	if err != nil {
 		return nil, err
 	}
-	b.policy = cfg.Policy
+	if cfg.UpstreamIdentity.Body {
+		return nil, errors.New("gateway: the authz endpoint cannot rewrite the body (the front proxy forwards it); use UpstreamIdentity.Header")
+	}
+	b.policy, b.identity = cfg.Policy, cfg.UpstreamIdentity
 	return &Authz{base: b, prefix: cfg.Prefix, forward: cfg.TrustForwarded}, nil
 }
 
@@ -81,11 +109,11 @@ func (a *Authz) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case tooLarge:
 		rec.Decision = DecisionDenied
-		writeError(sw, http.StatusRequestEntityTooLarge, "invalid_request_error", "body-too-large", "the request body is larger than the limit of "+byteSize(a.maxBody))
+		refuseError(sw, rec, http.StatusRequestEntityTooLarge, "invalid_request_error", "body-too-large", "the request body is larger than the limit of "+byteSize(a.maxBody))
 		return
 	case err != nil:
 		rec.Decision = DecisionDenied
-		writeError(sw, http.StatusBadRequest, "invalid_request_error", "body-unreadable", "the request body could not be read")
+		refuseError(sw, rec, http.StatusBadRequest, "invalid_request_error", "body-unreadable", "the request body could not be read")
 		return
 	}
 	reqBytes = int64(len(body))
@@ -98,7 +126,7 @@ func (a *Authz) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		rest, ok := strings.CutPrefix(uri, a.prefix)
 		if !ok || !strings.HasPrefix(rest, "/") {
 			rec.Decision = DecisionDenied
-			writeError(sw, http.StatusBadRequest, "invalid_request_error", "bad-path", "the check request path does not start with "+a.prefix)
+			refuseError(sw, rec, http.StatusBadRequest, "invalid_request_error", "bad-path", "the check request path does not start with "+a.prefix)
 			return
 		}
 		uri = rest
@@ -117,7 +145,7 @@ func (a *Authz) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	if a.require && !res.OK() {
 		rec.Decision = DecisionDenied
-		writeRefusal(sw, res)
+		refuseVerification(sw, rec, res)
 		return
 	}
 	// A policy matches path prefixes, and the front proxy may not normalize
@@ -127,16 +155,27 @@ func (a *Authz) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		rec.Policy, rec.PolicyReason = PolicyDeny, "the request path has a . or .. segment"
 		if a.require {
 			rec.Decision = DecisionDenied
-			writeError(sw, http.StatusBadRequest, "invalid_request_error", "bad-path", "the request path has a . or .. segment")
+			refuseError(sw, rec, http.StatusBadRequest, "invalid_request_error", "bad-path", "the request path has a . or .. segment")
 			return
 		}
-	} else if a.applyPolicy(rec, res, rec.Path) {
+	} else if d := a.applyPolicy(rec, res, rec.Path); d != nil {
 		rec.Decision = DecisionDenied
-		writePolicyDenied(sw, rec)
+		refuse(sw, rec, *d)
+		return
+	}
+	// The endpoint sees the request, not the response: it limits requests
+	// per minute, and a token budget is never charged.
+	if _, d := a.applyQuota(rec, res, rec.Path, start); d != nil {
+		rec.Decision = DecisionDenied
+		refuse(sw, rec, *d)
 		return
 	}
 	rec.Decision = DecisionAllowed
-	sw.Header().Set("x-envoy-auth-headers-to-remove", HeadersToRemove)
+	sw.Header().Set("x-envoy-auth-headers-to-remove", a.headersToRemove())
+	if res.OK() && a.identity.Header {
+		setIdentityHeaders(sw.Header(), res)
+		rec.UpstreamIdentity = a.identity.via(true, false)
+	}
 	sw.WriteHeader(http.StatusOK)
 }
 

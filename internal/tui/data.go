@@ -214,6 +214,40 @@ type Gateway struct {
 	// Untagged counts the requests that named no launch.
 	Untagged int
 	Err      string
+	// Quotas and Denials are what the logs say about quota use and about
+	// refusals by rule: the use view of the gateway.
+	Quotas  []GWQuota
+	Denials []GWDenial
+	// TokensIn and TokensOut add up the usage read from responses; Unknown
+	// counts the metered responses whose usage was not read.
+	TokensIn, TokensOut int64
+	Unknown             int
+}
+
+// GWQuota is the use of one quota rule by one tag, as the newest request in
+// the log shows it.
+type GWQuota struct {
+	Rule, TagID, Owner, Agent string
+	Requests                  int
+	Refused, Observed         int
+	// HasRate is set when the rule has a rate: RequestsLeft of RPM a minute.
+	HasRate      bool
+	RequestsLeft int
+	RPM          int
+	// TokensLimit is the daily budget (0: none), TokensUsed what is used.
+	TokensUsed, TokensLimit int64
+	TokensIn, TokensOut     int64
+	Unknown                 int
+	Last                    time.Time
+}
+
+// GWDenial counts the requests refused (or, in observe mode, that would be)
+// for one reason and rule.
+type GWDenial struct {
+	Reason, Rule      string
+	Refused, Observed int
+	Status            int
+	Last              time.Time
 }
 
 // GWLaunch is the gateway traffic of one launch.

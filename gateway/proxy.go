@@ -27,6 +27,10 @@ type ProxyConfig struct {
 	// and purposes may use which routes (see Policy). Only requests with a
 	// valid proof are evaluated.
 	Policy *PolicyStore
+	// UpstreamIdentity, when on, tells the upstream who the verified agent
+	// is: by request fields, by the end-user field of the body, or both.
+	// Requests without a valid proof get neither.
+	UpstreamIdentity UpstreamIdentity
 	// Log receives one record per request (none when nil).
 	Log Logger
 	// Hostname is the gateway's name in log records (default os.Hostname).
@@ -74,7 +78,7 @@ func NewProxy(cfg ProxyConfig) (*Proxy, error) {
 			return nil, errors.New("gateway: route prefixes must start and end with \"/\": " + r.Prefix)
 		}
 	}
-	b.policy = cfg.Policy
+	b.policy, b.identity = cfg.Policy, cfg.UpstreamIdentity
 	p := &Proxy{base: b, routes: sortRoutes(routes), transport: cfg.Transport}
 	if p.transport == nil {
 		p.transport = NewTransport()
@@ -116,10 +120,10 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	body, tooLarge, err := p.readBody(sw, r)
 	switch {
 	case tooLarge:
-		writeError(sw, http.StatusRequestEntityTooLarge, "invalid_request_error", "body-too-large", "the request body is larger than the limit of "+byteSize(p.maxBody))
+		refuseError(sw, rec, http.StatusRequestEntityTooLarge, "invalid_request_error", "body-too-large", "the request body is larger than the limit of "+byteSize(p.maxBody))
 		return
 	case err != nil:
-		writeError(sw, http.StatusBadRequest, "invalid_request_error", "body-unreadable", "the request body could not be read")
+		refuseError(sw, rec, http.StatusBadRequest, "invalid_request_error", "body-unreadable", "the request body could not be read")
 		return
 	}
 	reqBytes = int64(len(body))
@@ -130,28 +134,48 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	route, rest, ok := MatchRoute(p.routes, r.URL.EscapedPath())
 	switch {
 	case !ok:
-		writeError(sw, http.StatusNotFound, "not_found_error", "no-route", "no route for "+r.URL.Path)
+		refuseError(sw, rec, http.StatusNotFound, "not_found_error", "no-route", "no route for "+r.URL.Path)
 		return
 	case hasDotSegment(rest):
-		writeError(sw, http.StatusBadRequest, "invalid_request_error", "bad-path", "the request path has a . or .. segment")
+		refuseError(sw, rec, http.StatusBadRequest, "invalid_request_error", "bad-path", "the request path has a . or .. segment")
 		return
 	}
 	rec.Route, rec.Upstream = route.Prefix, route.Upstream.String()
 
 	if p.require && !res.OK() {
 		rec.Decision = DecisionRejected
-		writeRefusal(sw, res)
+		refuseVerification(sw, rec, res)
 		return
 	}
-	if p.applyPolicy(rec, res, r.URL.Path) {
+	if d := p.applyPolicy(rec, res, r.URL.Path); d != nil {
 		rec.Decision = DecisionRejected
-		writePolicyDenied(sw, rec)
+		refuse(sw, rec, *d)
+		return
+	}
+	check, d := p.applyQuota(rec, res, r.URL.Path, start)
+	if d != nil {
+		rec.Decision = DecisionRejected
+		refuse(sw, rec, *d)
 		return
 	}
 	target, err := route.target(rest, r.URL.RawQuery)
 	if err != nil {
-		writeError(sw, http.StatusBadRequest, "invalid_request_error", "bad-path", "the request path cannot be forwarded")
+		refuseError(sw, rec, http.StatusBadRequest, "invalid_request_error", "bad-path", "the request path cannot be forwarded")
 		return
+	}
+
+	// The identity of a verified request goes upstream after the proof is
+	// checked. The signed digest covers the body the client sent, which the
+	// gateway has read; the rewrite changes only what is forwarded.
+	var viaHeader, viaBody bool
+	if res.OK() && p.identity.On() {
+		viaHeader = p.identity.Header
+		if p.identity.Body {
+			if nb, changed := identityBody(r, body, res.TagID); changed {
+				body, viaBody = nb, true
+			}
+		}
+		rec.UpstreamIdentity = p.identity.via(viaHeader, viaBody)
 	}
 
 	out := r.Clone(r.Context())
@@ -160,20 +184,54 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		out.Body = http.NoBody
 	}
 	rec.Decision = DecisionForwarded
+	metered := check.Metered()
+	var tap *usageTap
 	(&httputil.ReverseProxy{
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			pr.Out.URL = target
 			pr.Out.Host = target.Host
 			stripProof(pr.Out.Header)
 			pr.Out.Header.Del("Expect")
+			if viaHeader {
+				setIdentityHeaders(pr.Out.Header, res)
+			}
+			if metered { // the usage object can be read only from a response that is not compressed
+				pr.Out.Header.Del("Accept-Encoding")
+			}
+		},
+		ModifyResponse: func(resp *http.Response) error {
+			if metered {
+				tap = newUsageTap(resp, func(n int64) { p.limiter.Charge(check, n, p.now()) })
+			}
+			return nil
 		},
 		Transport:     p.transport,
 		FlushInterval: -1,
 		ErrorHandler: func(w http.ResponseWriter, _ *http.Request, err error) {
 			rec.Decision = DecisionError
-			writeError(w, http.StatusBadGateway, "api_error", "upstream-error", "the upstream could not be reached")
+			rec.DenyReason = DenyUpstream
+			writeError(w, http.StatusBadGateway, "api_error", DenyUpstream, "the upstream could not be reached")
 		},
 	}).ServeHTTP(sw, out)
+	if metered {
+		p.finishUsage(rec, check, tap)
+	}
+}
+
+// finishUsage records the usage of a response that has been sent in the log
+// record. Its tokens were added to the budgets of the request while it was
+// read.
+func (b *base) finishUsage(rec *LogRecord, c *QuotaCheck, tap *usageTap) {
+	if tap == nil { // not a successful response: no tokens were billed that could be read
+		return
+	}
+	u, ok := tap.Result()
+	if !ok {
+		rec.Usage = UsageUnknown
+		return
+	}
+	rec.Usage, rec.TokensIn, rec.TokensOut = UsageRead, u.In, u.Out
+	rec.QuotaUse = c.Uses // the tokens were charged as they were read
 }
 
 // byteSize formats a byte count for a message.

@@ -317,6 +317,9 @@ type GatewayPayload struct {
 	Launches []GatewayLaunch `json:"launches"`
 	// Records are the newest requests, newest first.
 	Records []gateway.LogRecord `json:"records"`
+	// Summary is what the whole log says about refusals by reason and rule
+	// and about quota use by tag.
+	Summary gateway.Summary `json:"summary"`
 }
 
 // GatewayLaunch is the traffic of one launch id.
@@ -356,6 +359,7 @@ func loadGateway(path string) (*GatewayPayload, error) {
 		Launches: []GatewayLaunch{}, Records: []gateway.LogRecord{},
 	}
 	byLaunch := map[string]*GatewayLaunch{}
+	agg := gateway.NewAggregator()
 	var first, last time.Time
 	var tail []gateway.LogRecord // a ring of the newest gatewayRecords
 	next := 0
@@ -366,6 +370,7 @@ func loadGateway(path string) (*GatewayPayload, error) {
 			return nil //nolint:nilerr // a line that is not a gateway record is counted as skipped, never fatal
 		}
 		p.Requests++
+		agg.Add(rec)
 		p.Decisions[rec.Decision]++
 		verdict := rec.Verdict
 		if verdict == "" {
@@ -425,6 +430,7 @@ func loadGateway(path string) (*GatewayPayload, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
+	p.Summary = agg.Summary()
 	if !first.IsZero() {
 		p.First, p.Last = first.UTC().Format(time.RFC3339), last.UTC().Format(time.RFC3339)
 	}

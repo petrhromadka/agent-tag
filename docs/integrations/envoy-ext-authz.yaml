@@ -84,12 +84,31 @@ static_resources:
                     patterns:
                     - exact: accept-signature
                     - exact: content-type
+                    # The reason of a refusal and, for a 429 from a quota,
+                    # how long to wait.
+                    - exact: agent-tag-deny-reason
+                    - exact: retry-after
+                  # With --upstream-identity header the gateway adds the
+                  # verified owner, tag and launch id to its 200 answer.
+                  # Envoy copies these to the request it forwards (and, being
+                  # set by the authorization service, they replace what the
+                  # client sent under the same names). Leave this out when
+                  # the gateway runs without --upstream-identity.
+                  allowed_upstream_headers:
+                    patterns:
+                    - exact: agent-tag-verified-owner
+                    - exact: agent-tag-verified-tag
+                    - exact: agent-tag-launch
               # On a 200 answer the authorization service sends
               # x-envoy-auth-headers-to-remove: signature, signature-input,
               # content-digest, agent-tag-token, agent-tag-launch,
               # agent-tag-delegation, x-agent-tag. Envoy removes those request
               # fields before it forwards the request, so the model provider
               # never sees the proof. No extra configuration is needed.
+              # With --upstream-identity header, agent-tag-launch is not in
+              # that list: the answer sets it to the launch id instead, and
+              # Envoy applies removals after it sets fields, so listing it
+              # would remove the launch id again.
           - name: envoy.filters.http.router
             typed_config:
               "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router

@@ -43,6 +43,39 @@ type LogRecord struct {
 	PolicyRule   string `json:"policy_rule,omitempty"`
 	PolicyReason string `json:"policy_reason,omitempty"`
 
+	// Quota is "ok" or "exceeded" when a quota of the policy applied to the
+	// request (valid proof, a quota rule that matches). In observe mode an
+	// "exceeded" is logged but the request is forwarded. QuotaRule is the
+	// rule that is used up and QuotaLimit says which of its limits ("requests"
+	// or "tokens"). QuotaUse has an entry for every rule that applied: the
+	// requests left in its bucket and the tokens used today (after the
+	// response, when it was read). RetryAfter is the number of seconds a
+	// refused client is told to wait.
+	Quota      string     `json:"quota,omitempty"`
+	QuotaRule  string     `json:"quota_rule,omitempty"`
+	QuotaLimit string     `json:"quota_limit,omitempty"`
+	QuotaUse   []QuotaUse `json:"quota_use,omitempty"`
+	RetryAfter int64      `json:"retry_after,omitempty"`
+
+	// TokensIn and TokensOut are the tokens the upstream reported in the
+	// usage object of the response, and Usage says how: "read" or "unknown"
+	// (a response without a usage object that could be read, such as a
+	// stream that ended before its last event). They are set only for
+	// requests a token quota applies to.
+	TokensIn  int64  `json:"tokens_in,omitempty"`
+	TokensOut int64  `json:"tokens_out,omitempty"`
+	Usage     string `json:"usage,omitempty"`
+
+	// DenyReason is the Agent-Tag-Deny-Reason of a request the gateway
+	// refused (or could not serve), and DenyRule the policy or quota rule
+	// that decided, when one did.
+	DenyReason string `json:"deny_reason,omitempty"`
+	DenyRule   string `json:"deny_rule,omitempty"`
+
+	// UpstreamIdentity says how the verified identity was passed on:
+	// "header", "body" or "header+body". Empty when it was not.
+	UpstreamIdentity string `json:"upstream_identity,omitempty"`
+
 	Method   string `json:"method,omitempty"`
 	Path     string `json:"path,omitempty"`
 	Route    string `json:"route,omitempty"`

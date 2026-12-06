@@ -63,7 +63,7 @@ observe: forward everything and log the verdict; require: refuse untagged and in
 serve /healthz, /readyz, /metrics (and POST /reload on a loopback address) on this address instead of the gateway listener
 .TP
 \fB\-\-policy\fR \fIstring\fR
-JSON policy file: which owners, agents and purposes may use which routes in require mode (reloaded on SIGHUP)
+JSON policy file: which owners, agents and purposes may use which routes, and their quotas, in require mode (reloaded on SIGHUP)
 .TP
 \fB\-\-pub\fR \fIvalue\fR
 trust only this public key file instead of the store's trusted keys (repeatable)
@@ -97,6 +97,9 @@ private key file of \-\-tls\-cert
 .TP
 \fB\-\-trust\-forwarded\fR
 take the scheme of the signed URL from X\-Forwarded\-Proto when \-\-public\-url is not set (needs \-\-authz)
+.TP
+\fB\-\-upstream\-identity\fR \fIstring\fR
+tell the upstream who the verified agent is: header (Agent\-Tag\-Verified\-Owner, \-Tag and Agent\-Tag\-Launch fields), body (the end\-user field of the request body: user and safety_identifier, metadata.user_id), header,body or off (default off)
 .SH EXAMPLES
 .nf
 .RS

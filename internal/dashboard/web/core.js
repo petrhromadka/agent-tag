@@ -260,7 +260,7 @@
     sig: '',
     expanded: new Set(),
     filters: { agents: { q: '', cat: '', sort: 'verdict', dir: 'asc' }, report: { q: '', cat: '', sort: 'verdict', dir: 'asc' },
-      tags: { q: '', status: '' }, launches: { q: '', event: '' }, gateway: { q: '', decision: '' } },
+      tags: { q: '', status: '' }, launches: { q: '', event: '' }, gateway: { q: '', decision: '', deny: '' } },
   };
 
   function route() {

@@ -58,6 +58,7 @@ Linux, macOS and Windows.
 | v29 | Fleet report: `agent-tag report` (done) | Verdicts nobody could open, print or hand to a colleague: JSON and a terminal listing only |
 | v30 | End-to-end hardening: one scenario across the whole CLI on three OSes (done) | A full life cycle (issue, publish, pull, run, scan, reconcile, report) that no single test exercised; flaky tests |
 | v33 | Community and project health files (done) | A public repository with no contribution guide, security policy, code of conduct, issue forms, pull request template, owners file or changelog |
+| v48 | Gateway quotas, structured refusals and verified identity upstream (done) | A gateway that could allow or refuse but not limit: no rate or token budget per tag, owner or purpose; refusals with a message and no reason a script could read; no way to give LiteLLM or a vendor the verified tag for spend reports |
 | v35 | Release automation: a tag-triggered workflow with reproducible builds, SBOM, Sigstore signatures, build provenance, the gateway image on ghcr.io, release notes from the changelog, a dry run, and the version scheme (done) | Releases made by hand with nothing to check them against; roadmap steps that map to no version; `agent-tag version` that cannot say which step a binary is |
 | v34 | Code quality and supply-chain CI: golangci-lint, govulncheck, CodeQL, fuzzing, coverage, pinned actions, Dependabot, Scorecard (done) | 520 lint findings nobody had looked at; a standard-library vulnerability in the pinned compiler; parsers never fed hostile input; workflow actions that tags could change; no coverage figure |
 | v36 | Examples, demo lab and README visuals (done) | A README that told and never showed; no scenario a reader could run in a minute; no way to see the gateway work without a deployment; recordings and screenshots that would drift from the program |
@@ -1172,6 +1173,39 @@ Details and how to run each check: [Code quality and supply-chain checks](qualit
   it); CI is its first run in the emulator.
 - Conflicts: v41 (modes), v45 (framework mapping of the new findings; whichever lands second adds
   them).
+
+### v48: Gateway quotas, structured refusals and verified identity upstream
+
+- **Quotas** in the v28 policy file (`quotas`): per tag, owner, purpose or all, a token bucket of
+  `requests_per_minute` (with a `burst`) and a budget of `tokens_per_day` (UTC day). Tokens are read
+  from the `usage` object of OpenAI chat completions and Responses, Anthropic messages and Gemini
+  responses, and from the usage events of streams; a response without one is counted `unknown`. The
+  tokens are charged as they are read, before the last bytes reach the client. A breach is `429`
+  `agent_tag_quota_exceeded` with `Retry-After`; observe mode only logs. The log has `quota`,
+  `quota_rule`, `quota_limit`, `quota_use`, `retry_after`, `tokens_in`, `tokens_out` and `usage`.
+- **Refusals** all have the same JSON body (`error`, `verdict`, `reason`, `rule`, `fix`) and an
+  `Agent-Tag-Deny-Reason` field; deny and quota rules and the policy carry an operator `message`.
+  The log has `deny_reason` and `deny_rule`.
+- **`--upstream-identity header|body|header,body`**: `Agent-Tag-Verified-Owner`, `-Tag` and
+  `Agent-Tag-Launch` on the forwarded request, and the end-user field of the body (`user` and
+  `safety_identifier`, `metadata.user_id`) set to the tag id, only after a valid proof and without
+  touching the signed digest. The LiteLLM hook returns the identity as `end_user_id` and request
+  tags, so LiteLLM's spend reports group by tag.
+- Metrics: `denials_total`, `quota_denials_total`, `tokens_total`, `usage_unknown_total`,
+  `upstream_identity_total`, `quota_rules`. The dashboard's Gateway page has "Refusals by rule"
+  and "Quota use" (with a Tokens tile and the new fields in the request detail), and `agent-tag top`
+  has a use view on the gateway tab (`u`). A shared `gateway.Aggregator` adds up both.
+- Decisions and deviations: quotas are per gateway process and in memory (a shared store is a
+  larger step); the token budget is soft, because a response's tokens are known only after it;
+  with `--authz` only the rate is enforced; the day is the UTC day; the OpenAI body mode sets both
+  `user` and `safety_identifier` (OpenAI is replacing the first by the second); with the identity
+  header the authz answer leaves `agent-tag-launch` out of the removal list because Envoy applies
+  removals after it sets fields (read in the Envoy v1.40.2 source). The response fixtures follow
+  the vendors' documentation; none was recorded from live traffic, and the LiteLLM hook was tested
+  against stubs of its types.
+- Not done: quotas shared between gateway instances, a quota over money or per model, an
+  `Retry-After` for streams already running, and counting tokens of a response that is compressed
+  or over 8 MiB.
 
 ## Not planned
 

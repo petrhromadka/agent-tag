@@ -202,7 +202,11 @@ The last two lines are the operations flags; see [Operations](#operations) and [
 Whatever the verdict, the request that goes upstream has no `Signature`, `Signature-Input`,
 `Content-Digest`, `Agent-Tag-*` or `X-Agent-Tag` field, no hop-by-hop fields and no `Forwarded`,
 `X-Forwarded-*` fields; `Host` is the upstream's. Every other field (`Authorization`, `x-api-key`,
-`anthropic-version`, `anthropic-beta`, session fields) and the body pass unchanged.
+`anthropic-version`, `anthropic-beta`, session fields) and the body pass unchanged. Two things are
+opt-in and happen only after a valid proof: `--upstream-identity` adds the verified owner and tag
+(see [Upstream identity](#upstream-identity)), and a token quota asks the upstream for an
+uncompressed body (`Accept-Encoding` is removed from requests that a token budget applies to, see
+[Quotas](#quotas)).
 
 ## The log
 
@@ -223,6 +227,11 @@ logged. Members that are empty are left out.
 | `verdict`, `reason`, `detail`, `mine` | the verification result; `mine` is false for `other-owner` |
 | `method`, `path`, `route`, `upstream`, `remote` | the request; `path` has no query |
 | `policy`, `policy_rule`, `policy_reason` | with a [policy](#policy), for a request with a valid proof: `allow` or `deny`, the id of the rule that decided and the reason of a denial |
+| `quota`, `quota_rule`, `quota_limit`, `retry_after` | with [quotas](#quotas), for a request with a valid proof that a quota rule matches: `ok` or `exceeded`; the rule that is used up and which of its limits (`requests` or `tokens`); the seconds a refused client is told to wait. In observe mode an `exceeded` is logged and the request forwarded |
+| `quota_use` | a list with one entry for each quota rule that applied: `rule`, `requests_left` and `rpm` (the bucket after this request), `tokens_used` and `tokens_limit` (the UTC day, after this response) |
+| `tokens_in`, `tokens_out`, `usage` | for a request a token quota applies to: the tokens read from the `usage` object of the response and `usage` = `read`, or `unknown` when the response had none that could be read |
+| `deny_reason`, `deny_rule` | when the gateway answered the request itself with an error: the value of the `Agent-Tag-Deny-Reason` field (see [Refusals](#refusals)) and the policy or quota rule that decided |
+| `upstream_identity` | `header`, `body` or `header,body` when the verified identity was passed on (see [Upstream identity](#upstream-identity)) |
 | `tag_id`, `kid`, `owner`, `agent`, `kind`, `purpose` | from the tag, when it parsed (also for failed proofs) |
 | `launch_id`, `launch`, `host`, `device`, `delegation`, `launch_key` | from the launch certificate; `device` is the fingerprint of the key that signed it (the owner key in personal mode) |
 | `session_id` | the first present of `--session-header` (default `x-claude-code-session-id`, `session-id`, `session_id`) |
@@ -241,6 +250,9 @@ alerts and joins:
 - `verdict` = `other-owner`: a valid proof from a trusted key that is not yours;
 - `policy` = `deny`, grouped by `owner`, `policy_rule` and `policy_reason`: who runs into the policy
   (in observe mode these requests were still forwarded: the list to fix before `require`);
+- `quota` = `exceeded`, grouped by `quota_rule` and `owner`: who runs into a quota (in observe mode
+  these requests were still forwarded); `deny_reason`, grouped by `deny_rule`, is every refusal in
+  one query. The dashboard's Gateway page and the use view of `agent-tag top` show both;
 - `launch_id` is the join key with the launch log and, through the launcher process, with EDR telemetry;
   `host` and `device` identify the machine and the key that certified the launch.
 
@@ -280,6 +292,16 @@ configuration. The parts that matter:
   and Envoy removes those fields before the request goes upstream. Anything else is a denial: 401,
   403 or 503 with the JSON error body (`Accept-Signature` too, which `allowed_client_headers` lets
   through). In observe mode every request gets 200 and the verdict is logged.
+- Quotas and refusals work as with the proxy, with one difference: the endpoint sees the request,
+  not the response, so it enforces `requests_per_minute` and never charges a `tokens_per_day`
+  budget. A refusal's `Retry-After` and `Agent-Tag-Deny-Reason` reach the client when
+  `allowed_client_headers` lists them (the example does).
+- With `--upstream-identity header` the 200 answer carries `Agent-Tag-Verified-Owner`,
+  `Agent-Tag-Verified-Tag` and `Agent-Tag-Launch`; list them in `allowed_upstream_headers` for
+  Envoy to put them on the forwarded request. Then the answer no longer lists `agent-tag-launch` in
+  `x-envoy-auth-headers-to-remove` (Envoy applies removals after it sets fields, and the field now
+  holds the launch id, not the launch certificate). Without `allowed_upstream_headers` the launch
+  certificate of the client stays on the request.
 - The scheme of the signed URL: set `--public-url`. Without it the gateway uses `http`, or the
   `X-Forwarded-Proto` field when `--trust-forwarded` is given and `x-forwarded-proto` is in
   `allowed_headers`; only trust that field when Envoy sets it itself.
@@ -311,7 +333,26 @@ LiteLLM's custom auth documentation) posts the method, the request-target as rec
 and the raw body to the endpoint (`AGENT_TAG_AUTHZ_URL`, default `http://127.0.0.1:8444`), and raises
 `ProxyException` with the endpoint's status (401, 403, 503) and message when it does not answer 200.
 It fails closed when the endpoint is unreachable. A custom auth hook replaces LiteLLM's own key
-check: add yours to the hook if you need it. The sidecar signs `<gateway URL>/anthropic/v1/messages`
+check: add yours to the hook if you need it.
+
+**Spend by tag.** Start the endpoint with `--upstream-identity header` and its 200 answer carries
+the verified `Agent-Tag-Verified-Owner`, `Agent-Tag-Verified-Tag` and `Agent-Tag-Launch`. The hook
+returns them to LiteLLM as `UserAPIKeyAuth(end_user_id=<tag id>, metadata={"tags": ["agent-tag:<tag
+id>", "agent-tag-owner:<owner>"]})`. LiteLLM then records the tag id as the customer (end user) of
+each request and the two tags as request tags, so its spend reports group by the verified tag and
+owner instead of by a field the client chose:
+
+```
+curl -s "$LITELLM/spend/report?group_by=customer&start_date=2026-12-01&end_date=2026-12-07" -H "Authorization: Bearer $KEY"
+curl -s "$LITELLM/spend/tags" -H "Authorization: Bearer $KEY"
+```
+
+These are the endpoints and fields of LiteLLM's documentation and source (the main branch,
+v1.113.0, read on 2026-12-06: `end_user_id` of the object a custom auth hook returns becomes
+`LiteLLM_SpendLogs.end_user`, and the `tags` of its `metadata` become the request tags). The hook
+was tested against stubs of the LiteLLM types, not against a running LiteLLM. A 429 from a quota
+reaches the client with its message; tokens are still counted by LiteLLM, because the endpoint only
+sees requests (see [Quotas](#quotas)). The sidecar signs `<gateway URL>/anthropic/v1/messages`
 style paths, so LiteLLM must serve the routes the agents use under the same paths (its
 `/anthropic` and `/openai` pass-through routes, for example). Only the base URL variables the
 sidecar sets and the paths below them are signed; verify with an observe-mode run first.
@@ -357,12 +398,17 @@ warning (its endpoints have no authentication: restrict it by network) and no `/
 | `agent_tag_gateway_request_duration_seconds` | histogram | `route` | Arrival of the request to the end of its response, including a streamed answer. Buckets from 10 ms to 5 minutes. |
 | `agent_tag_gateway_verification_failures_total` | counter | `reason` | Failed proofs by reason (`replay`, `expired`, `signature-invalid`, ...), also in observe mode. |
 | `agent_tag_gateway_policy_denials_total` | counter | `rule`, `reason`, `enforced` | Requests the [policy](#policy) denies. `reason` is `deny-rule` or `no-allow-rule`; `enforced` is `false` in observe mode. |
+| `agent_tag_gateway_denials_total` | counter | `reason` | Requests the gateway answered itself with a refusal or an error, by the `Agent-Tag-Deny-Reason` (see [Refusals](#refusals)). |
+| `agent_tag_gateway_quota_denials_total` | counter | `rule`, `limit`, `enforced` | Requests that used up a [quota](#quotas): `limit` is `requests` or `tokens`; `enforced` is `false` in observe mode. |
+| `agent_tag_gateway_tokens_total` | counter | `owner`, `direction` | Tokens read from the `usage` objects of responses to requests a token quota applies to; `direction` is `input` or `output`. |
+| `agent_tag_gateway_usage_unknown_total` | counter | `route` | Successful responses to those requests whose usage could not be read (a stream without a usage event, a compressed or oversized body). |
+| `agent_tag_gateway_upstream_identity_total` | counter | `via` | Requests that carried the [verified identity](#upstream-identity) upstream. |
 | `agent_tag_gateway_request_bytes_total`, `agent_tag_gateway_response_bytes_total` | counter | | Body bytes. |
 | `agent_tag_gateway_requests_in_flight` | gauge | | Requests being served now (the probes and the scrape are not counted). |
 | `agent_tag_gateway_reloads_total` | counter | `trigger`, `result` | `trigger` is `signal`, `file`, `http` or `timer`; `result` is `ok` or `error`. |
 | `agent_tag_gateway_trust_loaded` | gauge | | 1 when the last trust load succeeded, 0 when proofs are refused. |
 | `agent_tag_gateway_trust_last_success_timestamp_seconds` | gauge | | Time of the last successful trust load. |
-| `agent_tag_gateway_policy_rules`, `agent_tag_gateway_policy_last_success_timestamp_seconds` | gauge | | Rules of the loaded policy and when it loaded; 0 without one. |
+| `agent_tag_gateway_policy_rules`, `agent_tag_gateway_quota_rules`, `agent_tag_gateway_policy_last_success_timestamp_seconds` | gauge | | Allow and deny rules and quota rules of the loaded policy, and when it loaded; 0 without one. |
 | `agent_tag_gateway_log_write_errors_total`, `agent_tag_gateway_log_rotations_total` | counter | | Failed log writes and size rotations. |
 | `agent_tag_gateway_info`, `agent_tag_gateway_start_time_seconds` | gauge | `version`, `mode` | Build and start. |
 
@@ -517,7 +563,8 @@ SIGHUP and the other triggers above):
   list matches when one entry does. The members are `owners`, `owner_keys`, `agents`, `kinds`,
   `purposes` (all from the tag the proof verified) and `routes`. A rule needs at least one of
   them, an `id` that is unique in the file, and, for a deny rule, optionally a `reason` (shown to
-  the client; default `denied by policy`).
+  the client; default `denied by policy`) and a `message` for the operator's note (see
+  [Refusals](#refusals)).
 - **Names.** `owners`, `agents`, `kinds` and `purposes` compare exactly, with `*` standing for any
   run of characters (`Partner *`). Two trusted owners can use the same display name, so name a
   key with `owner_keys` (the 32-hex fingerprint or the 12-hex short key id of the owner key,
@@ -526,8 +573,8 @@ SIGHUP and the other triggers above):
 - **Routes** are prefixes of the request path, so `/anthropic/` is a whole route and
   `/gemini/v1beta/models/gemini-2.5-pro` is one model of it. Paths with `.` or `..` segments never
   match (the proxy answers 400; with `--authz`, a policy denies them).
-- **Refusals.** A denied request gets 403 with the error code `agent_tag_policy_denied` and the
-  reason in the message, is not forwarded, and is logged with `decision` `rejected` (`denied` with
+- **Refusals.** A denied request gets 403 with the error code `agent_tag_policy_denied`, the
+  reason in the message and the structured body of [Refusals](#refusals), is not forwarded, and is logged with `decision` `rejected` (`denied` with
   `--authz`), `verdict` `verified` (the proof was fine) and `policy` `deny` with the rule and the
   reason. A request that matches no allow rule has no `policy_rule` and the reason `no allow rule
   matches this owner, agent, purpose and route`.
@@ -541,6 +588,153 @@ SIGHUP and the other triggers above):
 The policy narrows what a verified agent may do; it does not make the proof stronger. It covers
 only traffic that reaches the gateway, and the owner name it matches is the display name the
 owner signed into the tag.
+
+### Quotas
+
+Quotas limit what a verified agent may use. They are rules in the same policy file, under
+`quotas`, and they apply in `require` mode to requests with a valid proof that the deny and allow
+rules let through:
+
+```json
+{
+  "version": 1,
+  "quotas": [
+    {"id": "per-tag-rate", "requests_per_minute": 60, "burst": 20},
+    {"id": "daily-tokens", "per": "tag", "tokens_per_day": 2000000,
+     "message": "Ask #ai-platform for a larger budget: https://wiki.example.com/ai-quota"},
+    {"id": "partners", "owners": ["Partner *"], "per": "owner",
+     "requests_per_minute": 30, "tokens_per_day": 500000},
+    {"id": "ci-purpose", "purposes": ["ci"], "per": "purpose", "tokens_per_day": 10000000}
+  ]
+}
+```
+
+- **Which requests.** A quota rule matches like a policy rule (`owners`, `owner_keys`, `agents`,
+  `kinds`, `purposes`, `routes`) plus `tags`, which match the tag id. A rule that sets none
+  applies to every verified request. A request counts against every rule that matches it and is
+  refused when any of them is used up; a refused request counts nowhere.
+- **Whose usage.** `per` says what shares a bucket: `tag` (the default; each tag has its own),
+  `owner` (everything signed by one owner key), `purpose`, or `all` (one bucket for all the rule
+  matches).
+- **`requests_per_minute`** is a token bucket. It holds `burst` requests (default: the rate),
+  refills at the rate, and every admitted request takes one. With a rate of 60 and a burst of 20
+  an agent can send 20 requests at once, then one a second.
+- **`tokens_per_day`** is a budget of model tokens, input plus output, for the UTC day (it resets
+  at 00:00 UTC). The gateway reads the tokens from the `usage` object of each successful response:
+  `prompt_tokens`/`completion_tokens` (OpenAI chat completions), `input_tokens`/`output_tokens`
+  (OpenAI Responses, Anthropic; Anthropic's cache reads and writes count as input) and
+  `usageMetadata` (Gemini; thinking tokens count as output). For a stream it reads the usage
+  events: the final chunk of an OpenAI stream that asked for `stream_options.include_usage`, the
+  `message_start` and `message_delta` events of an Anthropic stream, `response.completed` of an
+  OpenAI Responses stream. A response without a usage object it can read (a stream with no usage
+  event, a body over 8 MiB, an error body) adds nothing and is logged with `usage` = `unknown` and
+  counted in `agent_tag_gateway_usage_unknown_total`. The tokens are added as soon as they are read,
+  before the last bytes reach the client.
+- **A soft budget.** The tokens of a response are known only when it ends, so the request that
+  crosses the budget completes and the next one is refused. Set the budget with that overshoot in
+  mind: one long request, not an unbounded amount.
+- **Refusal.** A quota that is used up answers `429` with the error code
+  `agent_tag_quota_exceeded`, a `Retry-After` in whole seconds (until the bucket has a request
+  again; until 00:00 UTC for tokens) and the rule in the body (see [Refusals](#refusals)). The
+  optional `message` of the rule is added to the error message and is the `fix` of the body.
+- **Observe mode** counts and logs but never refuses: `quota` is `exceeded` in the log and
+  `agent_tag_gateway_quota_denials_total` has `enforced="false"`. Run it first to size the limits.
+- **State.** Buckets are in memory, per gateway process: a restart empties them, and several
+  gateways each have their own (a quota of 60 a minute behind three gateways allows up to 180).
+  A reload keeps them, and a changed limit applies to the buckets that exist. At most 50,000
+  buckets are kept; idle ones are dropped first.
+- **Token counting needs a readable body.** For a request a token budget applies to, the gateway
+  removes `Accept-Encoding` before it forwards, so the upstream answers uncompressed. A compressed
+  response is passed on and counted `unknown`.
+- **With `--authz`** the endpoint sees only the request. It enforces `requests_per_minute`;
+  a `tokens_per_day` budget is never charged (tell your front proxy's own accounting, or LiteLLM's
+  budgets, to count tokens).
+
+The log has `quota`, `quota_rule`, `quota_limit`, `quota_use` and `retry_after` for such requests,
+and `tokens_in`, `tokens_out` and `usage` for the responses that were read. The dashboard's Gateway
+page and the use view of `agent-tag top` show the newest use of every rule and tag and the
+refusals by rule (see [dashboard.md](dashboard.md#pages) and [top.md](top.md#quota-use-and-refusals)).
+
+### Refusals
+
+Every answer the gateway gives itself (a refusal in `require` mode, a policy or a quota, and the
+errors: no route, a body too large, an upstream it cannot reach) has the same shape: an
+`Agent-Tag-Deny-Reason` field with a short word and a JSON body that Anthropic and OpenAI clients
+already know how to print (`error.message`), with four more members:
+
+```
+HTTP/1.1 429 Too Many Requests
+Agent-Tag-Deny-Reason: quota-exceeded
+Retry-After: 37
+Content-Type: application/json
+
+{"type":"error",
+ "error":{"type":"rate_limit_error","code":"agent_tag_quota_exceeded",
+          "message":"agent-tag gateway: quota per-tag-rate exceeded: the limit of 60 requests a minute is used up. Retry in 37 seconds"},
+ "verdict":"verified","reason":"quota-exceeded","rule":"per-tag-rate",
+ "fix":"Wait for the time in Retry-After, or ask the gateway operator for a larger quota."}
+```
+
+| Member | Meaning |
+| --- | --- |
+| `error` | `type`, `code` (`agent_tag_` and the reason with `_` for `-` and `:`) and `message`, as before |
+| `verdict` | the verification verdict: `verified`, `other-owner`, `claim-invalid`, `untagged`, or `none` when the request failed before a proof was checked |
+| `reason` | the same word as the `Agent-Tag-Deny-Reason` field |
+| `rule` | the policy or quota rule that decided; absent when none did |
+| `fix` | what to change, in a sentence; the `message` of the rule when the operator wrote one |
+
+| `reason` | Status | Meaning |
+| --- | --- | --- |
+| `untagged` | 401 | no proof (also asks for one with `Accept-Signature`) |
+| a verification reason (`digest-mismatch`, `stale`, `unknown-tag`, `replay`, ...) | 403, or 503 for `nonce-cache-full` and `verifier-unavailable` | the proof fails; [the list](#the-chain) |
+| `policy-denied` | 403 | a deny rule matched, or no allow rule did; `rule` names the deny rule |
+| `quota-exceeded` | 429 | a quota is used up; `Retry-After` says when to try again |
+| `no-route` | 404 | the path is not one of the routes |
+| `body-too-large` | 413 | the body is over `--max-body` |
+| `body-unreadable` | 400 | the body could not be read |
+| `bad-path` | 400 | a `.` or `..` segment, or a path that cannot be forwarded |
+| `upstream-error` | 502 | the gateway could not reach the model provider |
+
+**Operator messages.** A deny rule and a quota rule can carry a `message`, and the policy a
+`no_allow_message` for a request that no allow rule matches. The message is added to
+`error.message` (the part an SDK prints) and replaces the standard `fix`. Use it to say who to ask
+and where the form is. Messages are up to 1 KiB and are shown to every client the rule refuses:
+do not put anything in them that is not for the agent's user.
+
+The members `rule` and `fix` go to the client. The log has the same `deny_reason` and `deny_rule`,
+and `agent_tag_gateway_denials_total{reason}` counts them.
+
+### Upstream identity
+
+By default the gateway forwards a request as it is, minus the proof. With `--upstream-identity`
+it tells the upstream who the verified agent is, so that a layer behind it (LiteLLM, an API
+management product, a vendor's usage reports) can attribute spend and usage to a tag:
+
+| Value | What is added to the forwarded request |
+| --- | --- |
+| `header` | `Agent-Tag-Verified-Owner` (the owner name, with `%XX` for anything but printable ASCII), `Agent-Tag-Verified-Tag` (the tag id) and `Agent-Tag-Launch` (the launch id, not the certificate that field carries in a proof) |
+| `body` | the end-user field of the JSON body, set to the tag id: `user` and `safety_identifier` of an OpenAI chat completions, completions or responses request (paths ending in `/chat/completions`, `/completions`, `/responses`), `metadata.user_id` of an Anthropic messages request (a path ending in `/messages`) |
+| `header,body` | both |
+
+- **Only after a valid proof.** A request in observe mode with an untagged or failed proof is
+  forwarded without any of this. Fields with these names that the client sent never pass: the
+  gateway removes every `Agent-Tag-*` field first, so a client cannot claim an identity.
+- **The signed digest is not affected.** The proof covers the body the client sent, which the
+  gateway has verified and read; the body that goes upstream is a different message and its
+  `Content-Digest` was removed with the rest of the proof.
+- **The body mode replaces** a `user`, `safety_identifier` or `metadata.user_id` the client set, as
+  the verified id must win. Other members and their text are kept; the key order of the object
+  changes. A body that is not a JSON object, is compressed, or is on another path is not touched.
+  Use the header mode where the upstream reads it: some clients set `metadata.user_id` for their
+  own use (it carries a session or account id in some tools) and lose it here.
+- **`--authz`** supports `header` only (the front proxy forwards the body). The 200 answer carries
+  the three fields for the proxy to copy; see the Envoy section above.
+- The log has `upstream_identity` for these requests.
+
+The OpenAI fields follow the API reference of the `user` parameter, which OpenAI says is being
+replaced by `safety_identifier` (read on 2026-12-06); setting both covers older and newer
+upstreams and OpenAI-compatible servers that read `user`. A strict compatible server that rejects
+`safety_identifier` needs `header` instead.
 
 ## Limits
 
@@ -576,6 +770,20 @@ State these to the people who rely on the gateway.
   its trust (`--reload`, default 1 minute) with the owner's new list. Launch certificates expire
   after 1 hour by default, and a certificate of a revoked delegation is refused as soon as the list
   reaches the gateway.
+- **Quotas are per gateway process and in memory.** A restart empties the buckets and the day's
+  token counts, and several gateways do not share them. The token budget is soft (the request
+  that crosses it completes) and counts only what the `usage` object of a response says: a stream
+  that ends without a usage event, a compressed or oversized body and an error add nothing (they
+  are counted as `unknown`). The day is the UTC day. Tokens are not a measure of money: prices
+  differ by model, and the gateway does not know them.
+- **A quota limits an identity, not a person.** An agent that can launch with another tag of its
+  owner gets that tag's quota; use `per: owner` for a limit the tags of one owner share.
+- **Refusal text is shown to the client.** The `rule` and `fix` of a refusal, and an operator
+  `message`, are visible to the agent and its user. A rule id is a name, not a secret.
+- **The identity upstream is the gateway's word.** `Agent-Tag-Verified-*` fields are trustworthy
+  only if the upstream accepts them from the gateway alone (a network path or mutual TLS that no
+  other client can use); the body mode only fills a field the upstream may also take from other
+  clients.
 - **Not tested against live vendor APIs.** The gateway was tested only against local fake
   upstreams, including streamed responses. Each vendor's API, its clients and its failure
   modes can differ; run observe mode first.

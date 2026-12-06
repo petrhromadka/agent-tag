@@ -69,6 +69,20 @@ func demoData() Data {
 					Hosts: []string{"build-1"}, Requests: 9, Forwarded: 9, First: ago(5 * time.Minute), Last: ago(3 * time.Minute), Findings: []string{"host-mismatch"}},
 			},
 			Findings: []GWFinding{{Finding: "unknown-launch", LaunchID: "deadbeefcafe0001", Detail: "the gateway saw 4 requests of a launch no launch log or telemetry record knows", Requests: 4}},
+			Quotas: []GWQuota{
+				{Rule: "daily-tokens", TagID: "agt2_" + mineKID + "_9f2c41d07be3a815", Owner: "Platform team", Agent: "release-bot", Requests: 148, Refused: 2,
+					TokensUsed: 1_012_400, TokensLimit: 1_000_000, TokensIn: 842_100, TokensOut: 170_300, Unknown: 3, Last: ago(40 * time.Second)},
+				{Rule: "per-tag-rpm", TagID: "agt2_" + mineKID + "_9f2c41d07be3a815", Owner: "Platform team", Agent: "release-bot", Requests: 148, Observed: 5,
+					HasRate: true, RequestsLeft: 4, RPM: 60, Last: ago(40 * time.Second)},
+				{Rule: "per-tag-rpm", TagID: "agt2_660e45fdcfe7ec4e450330e0bd437be6_ff6554eed4f5ce71", Owner: "Acme Security", Agent: "audit-bot", Requests: 9,
+					HasRate: true, RequestsLeft: 51, RPM: 60, Last: ago(3 * time.Minute)},
+			},
+			Denials: []GWDenial{
+				{Reason: "quota-exceeded", Rule: "daily-tokens", Refused: 2, Status: 429, Last: ago(40 * time.Second)},
+				{Reason: "untagged", Refused: 12, Status: 401, Last: ago(9 * time.Minute)},
+				{Reason: "quota-exceeded", Rule: "per-tag-rpm", Observed: 5, Last: ago(2 * time.Minute)},
+			},
+			TokensIn: 842_100, TokensOut: 170_300, Unknown: 3,
 		},
 	}
 	return d

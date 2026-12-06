@@ -1,0 +1,24 @@
+ agent-tag top  on build-1                                                    1 Agents   2 Gateway
+ 3 quota uses, 3 refusal reasons, 842k tokens in, 170k out (3 unread)     u launches · g launch log
+  QUOTA         AGENT        REQUESTS          TOKENS TODAY           REFUSED  WOULD  LAST
+▶ daily-tokens  release-bot  –                 ████████ 1.01M/1M            2      –  11:59:20
+  per-tag-rpm   release-bot  ███████░ 4/60     –                            –      5  11:59:20
+  per-tag-rpm   audit-bot    █░░░░░░░ 51/60    –                            –      –  11:57:00
+  ✗ refused   quota-exceeded  daily-tokens                                                2 refused
+  ✗ refused   untagged                                                                   12 refused
+  ! observed  quota-exceeded  per-tag-rpm                                        5 would be refused
+
+
+
+─ detail ───────────────────────────────────────────────────────────────────────────────────── 1/6 ─
+  quota     daily-tokens
+  agent     release-bot · Platform team
+  tag       agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815
+  tokens    1,012,400 of 1,000,000 used today (UTC); the log shows 842,100 in and 170,300 out
+  unread    3 responses had no usage that could be read and are not counted
+  requests  148 counted, 2 refused, 0 would be refused in require mode
+  newest    2026-12-05 11:59:20
+
+
+ quota use and refusals by rule                             n: 1 note · scanned 12:00:00 · every 3s
+ ↑↓ select  Enter detail  f filter  / search  g gateway  u use  Tab agents          ? help  q quit

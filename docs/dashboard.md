@@ -52,9 +52,13 @@ What each page adds beyond the table:
   request. `watch` events are behind a toggle.
 - **Reconcile** leads with findings grouped by reason, each with what it means, flags agents that claim
   your own key, breaks the report down per device and shows the gateway usage it joined.
-- **Gateway** adds up the log (let through, refused, errors, bytes), shows requests over time with
-  refusals hatched so they do not rely on colour, and filters requests by decision, verdict, reason and
-  agent.
+- **Gateway** adds up the log (let through, refused, errors, bytes, tokens), shows requests over time
+  with refusals hatched so they do not rely on colour, and filters requests by decision, verdict, reason
+  and agent. "Refusals by rule" counts what the gateway refused by its `Agent-Tag-Deny-Reason` and the
+  policy or quota rule that decided (and, in observe mode, what it would have refused); a press filters
+  the requests. "Quota use" shows, for each quota rule and tag, the requests left in the bucket, the
+  tokens of the UTC day against the budget, the tokens read from the responses and the requests refused.
+  The request detail has the quota and token fields. See [Quotas](gateway.md#quotas).
 
 ## Enforcement state
 
@@ -170,3 +174,5 @@ embedded files are served compressed with ETags, so a refresh of unchanged data 
 | Launch log | [view](img/dashboard/launches-desktop-light.png) | [view](img/dashboard/launches-desktop-dark.png) | [view](img/dashboard/launches-phone-light.png) | [view](img/dashboard/launches-phone-dark.png) |
 | Reconcile | [view](img/dashboard/report-desktop-light.png) | [view](img/dashboard/report-desktop-dark.png) | [view](img/dashboard/report-phone-light.png) | [view](img/dashboard/report-phone-dark.png) |
 | Gateway | [view](img/dashboard/gateway-desktop-light.png) | [view](img/dashboard/gateway-desktop-dark.png) | [view](img/dashboard/gateway-phone-light.png) | [view](img/dashboard/gateway-phone-dark.png) |
+| Gateway, refusals by rule | [view](img/dashboard/gateway-refusals-desktop-light.png) | [view](img/dashboard/gateway-refusals-desktop-dark.png) | [view](img/dashboard/gateway-refusals-phone-light.png) | [view](img/dashboard/gateway-refusals-phone-dark.png) |
+| Gateway, quota use | [view](img/dashboard/gateway-quotas-desktop-light.png) | [view](img/dashboard/gateway-quotas-desktop-dark.png) | [view](img/dashboard/gateway-quotas-phone-light.png) | [view](img/dashboard/gateway-quotas-phone-dark.png) |
