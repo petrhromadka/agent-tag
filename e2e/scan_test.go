@@ -103,17 +103,23 @@ type scanReport struct {
 		Mine         int `json:"mine"`
 		ClaimInvalid int `json:"claim_invalid"`
 		Untagged     int `json:"untagged"`
+		UnsafeMode   int `json:"unsafe_mode"`
 	} `json:"counts"`
 	Processes []struct {
-		PID     int    `json:"pid"`
-		Role    string `json:"role"`
-		Verdict string `json:"verdict"`
-		Reason  string `json:"reason"`
-		Detail  string `json:"detail"`
-		TagID   string `json:"tag_id"`
-		Mine    bool   `json:"mine"`
-		Launch  string `json:"launch"`
-		SHA256  string `json:"sha256"`
+		PID      int    `json:"pid"`
+		Role     string `json:"role"`
+		Verdict  string `json:"verdict"`
+		Reason   string `json:"reason"`
+		Detail   string `json:"detail"`
+		TagID    string `json:"tag_id"`
+		Mine     bool   `json:"mine"`
+		Launch   string `json:"launch"`
+		SHA256   string `json:"sha256"`
+		Findings []struct {
+			Finding string `json:"finding"`
+			Mode    string `json:"mode"`
+			Allowed bool   `json:"allowed"`
+		} `json:"findings"`
 	} `json:"processes"`
 }
 
@@ -231,5 +237,52 @@ func TestScan(t *testing.T) {
 		if n := strings.Count(text, w); n != 1 {
 			t.Errorf("scan output has %d lines %q, want 1:\n%s", n, w, text)
 		}
+	}
+}
+
+// A running agent with a permission bypass flag is a finding of the scan: for the untagged one that
+// nothing signed for, and for the launch whose tag allows the mode, where the finding says so.
+func TestScanUnsafeMode(t *testing.T) {
+	bin := buildBinary(t)
+	e := newEnv(t, bin)
+	e.keygen()
+	const flag = "--dangerously-skip-permissions"
+	claude := fakeAgent(t, "claude")
+	allowed, _ := e.issue("--kind", "claude-code", "--purpose", "e2e", "--ttl", "1h", "--exe-file", claude, "--mode", "bypass")
+	fake := buildStub(t, "fake", "agent-tag")
+
+	s := newStubs(t)
+	good := s.start("allowed", e.cmd("run", "--tag", allowed, "--", claude, flag))
+	bad := s.start("untagged", detached(fake, claude, flag))
+	quiet := s.start("quiet", detached(fake, fakeAgent(t, "claude")))
+
+	rep := e.scan()
+	if rep.Counts.UnsafeMode < 2 {
+		t.Errorf("counts.unsafe_mode is %d, want at least 2", rep.Counts.UnsafeMode)
+	}
+	for _, p := range rep.Processes {
+		var got []string
+		for _, f := range p.Findings {
+			if f.Finding == "unsafe-mode" {
+				got = append(got, f.Mode)
+			}
+		}
+		switch p.PID {
+		case good:
+			if p.Verdict != "verified" || len(got) != 1 || got[0] != "bypass" || !p.Findings[0].Allowed {
+				t.Errorf("the allowed bypass launch: verdict %s, findings %+v, want verified with an allowed bypass finding", p.Verdict, p.Findings)
+			}
+		case bad:
+			if p.Verdict != "untagged" || len(got) != 1 || got[0] != "bypass" || p.Findings[0].Allowed {
+				t.Errorf("the untagged bypass agent: verdict %s, findings %+v, want untagged with a bypass finding", p.Verdict, p.Findings)
+			}
+		case quiet:
+			if len(p.Findings) != 0 {
+				t.Errorf("the agent without a flag has findings: %+v", p.Findings)
+			}
+		}
+	}
+	if text := e.mustDo("scan"); !strings.Contains(text, "finding unsafe-mode") || !strings.Contains(text, flag) {
+		t.Errorf("scan output lacks the unsafe-mode finding:\n%s", text)
 	}
 }

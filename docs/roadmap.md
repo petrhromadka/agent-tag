@@ -66,6 +66,7 @@ Linux, macOS and Windows.
 | v36 | Examples, demo lab and README visuals (done) | A README that told and never showed; no scenario a reader could run in a minute; no way to see the gateway work without a deployment; recordings and screenshots that would drift from the program |
 | v51 | A2A Agent Card and Signature Agent Card: `card sign` and `card verify`, `export sig-agent-card`, `publish --sig-agent-card` (done) | An agent that A2A and MCP clients meet through a card nobody signed with a key they can trust; a Web Bot Auth card that had to be written by hand |
 | v52 | Agent BOM and provenance statement: `agent-tag bom` and `bom verify`, a CycloneDX 1.6 BOM of the harness, the model, MCP servers, skills, hooks and rules files in an in-toto Statement and a DSSE envelope signed by the owner key; the passport lists its digest; the fleet report lists the agents whose BOM drifted (done) | An agent whose parts nobody could list, hash and sign as one document that other tools read; a passport `agent_build` with no digest of the parts; no report of an agent that changed after its owner vouched for it |
+| v41 | Unsafe launch modes: permission bypass as a tag binding, a finding and generated open rules (done) | A tag that said who owns an agent and nothing about how much the agent may do on its own: `--dangerously-skip-permissions` and `--yolo` ran as freely as an interactive start, the s1ngularity attack on the Nx build system drove the AI CLIs of every developer machine with those flags, and no open rule knew the flags |
 | v40 | Revocation that reaches running agents: `watch --enforce`, `agent-tag enforce`, alerts, enforcement state in `top` and the dashboard (done) | A revoked or expired tag that changes nothing for an agent that already runs |
 | v38 | Action audit: `agent-tag hook` records the tool calls of an agent's own hooks in an action log joined to the tag and launch (done) | A tag that says whose agent it is and nothing about what it did: no record of the commands, files and MCP servers of a launch, the data that CrowdStrike Agent Graph and SentinelOne sell |
 | v46 | Defender `AgentsInfo` as a reconcile input: inventoried-untagged, tagged-not-inventoried and auto-approve findings (done) | Defender's inventory of local agents and the agent-tag verdicts were two lists that never met: no id joins an `AgentsInfo` profile to a process, so an agent Defender knows but nobody tagged, a tagged agent Defender does not know, and an agent running with auto-approve under a tag that does not allow it, were all invisible |
@@ -1062,6 +1063,37 @@ Details and how to run each check: [Code quality and supply-chain checks](qualit
   dashboard screenshots in `docs/img/dashboard/` were taken on a busy build machine and still show
   its agents; the new overview pair in `docs/assets/` is the clean one.
 
+### v41: Unsafe launch modes
+
+- The [catalog](../catalog/README.md#unsafe-modes) lists, per agent, the flags that skip or lower
+  its permission prompts (`unsafe_modes`: flag, optional short form, optional value, mode, the
+  vendor document it comes from) and the environment variables and settings keys that do the same
+  (`unsafe_settings`). Modes are `interactive`, `auto-approve` (the agent asks less: accept edits,
+  a classifier, a list of tools) and `bypass` (it does not ask, or it leaves its sandbox). The
+  vendor facts were read on 2026-12-06.
+- A tag gets an optional binding `modes` ([bindings](reference/bindings.md), spec section 6.7):
+  `agent-tag issue --mode auto-approve|bypass` (repeatable). A tag allows its loosest listed mode
+  and everything below it; without the binding only `interactive`.
+- `run` and `attach` refuse (exit 125, a `refused` record) when the command line or the environment
+  asks for a looser mode than the tag allows. `reconcile`, `scan` and `watch` report the finding
+  `unsafe-mode` on an agent row: allowed by its tag, or not. A tag that forbids the mode makes the
+  verdict `claim-invalid` with the reason `binding-mismatch:mode`. The `auto-approve` finding of the
+  Defender inventory (v46) now asks the same question.
+- The finding `lifecycle-ancestor` marks an untagged agent that a package manager's lifecycle
+  script started (npm, pnpm, yarn or node running an install, a `postinstall`, and so on): the
+  s1ngularity shape. It reads the recorded parents, and is reported next to the `untagged` verdict.
+- `go run ./cmd/rulegen` writes open rules from the catalog's flag lists: three Sigma rules
+  (Windows, Linux, macOS), a KQL rule and its two verdict variants (which drop exactly the verified
+  launches the reconciler found), two Elastic rules (EQL, and ES|QL with the verdicts lookup) and an
+  osquery query. `go test ./rules` fails when a rule file differs from what the catalog generates,
+  and when a flag of the catalog is missing from a rule.
+- Tests: golden reconcile rows for an allowing tag, a forbidding tag and an untagged agent, the
+  s1ngularity replay, `run` refusing every forbidden mode before the start, `scan` end to end, the
+  KQL rules in the Kusto emulator (CI), the Sigma rule on real Sysmon events (CI): it fires for a
+  stub started with the flag and stays silent for the verified launch.
+- Not validated: no flag was run against the live agent (the catalog states what the vendor
+  documents), and nothing ran against a live EDR tenant.
+
 ### v40: Revocation that reaches running agents
 
 - `agent-tag watch --enforce[=report|stop]` and `agent-tag enforce [--stop]` check every running
@@ -1203,8 +1235,8 @@ Details and how to run each check: [Code quality and supply-chain checks](qualit
   section of `summary.md`.
 - Findings: `inventoried-untagged` (reasons `untagged`, `claim-invalid`, `no-process`),
   `tagged-not-inventoried` (reasons `agent-not-listed`, `device-not-in-inventory`) and `auto-approve`
-  on an agent whose valid tag does not allow it. A tag cannot declare modes yet (v41), so until then
-  none allows auto-approve; v41 replaces one function (`modesAllowAutoApprove`).
+  on an agent whose valid tag does not allow it. A tag allows auto-approve when its `modes`
+  binding (v41) names `auto-approve` or `bypass`.
 - The connector `defender-agentsinfo` pulls the same query through the existing Graph
   `runHuntingQuery` endpoint and app registration, as a snapshot (no checkpoint): a hash of `AgentId`
   splits the inventory into parts, and a part that comes back full is read again as two. A part that

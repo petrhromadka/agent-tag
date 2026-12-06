@@ -43,6 +43,25 @@ type jsonAgent struct {
 	Mine    bool   `json:"mine"`
 	// ClaimsMyKey marks a claim that names one of the reader's keys.
 	ClaimsMyKey bool `json:"claims_my_key,omitempty"`
+	// Findings are what the reconciler found about the process besides its verdict: a permission
+	// bypass flag, a package lifecycle script as an ancestor.
+	Findings []jsonAgentFinding `json:"findings,omitempty"`
+}
+
+type jsonAgentFinding struct {
+	Finding string   `json:"finding"`
+	Mode    string   `json:"mode,omitempty"`
+	Flags   []string `json:"flags,omitempty"`
+	Allowed bool     `json:"allowed,omitempty"`
+	Detail  string   `json:"detail"`
+}
+
+func agentFindings(row *reconcile.Row) []jsonAgentFinding {
+	var out []jsonAgentFinding
+	for _, f := range row.Findings {
+		out = append(out, jsonAgentFinding{Finding: f.Finding, Mode: f.Mode, Flags: f.Flags, Allowed: f.Allowed, Detail: strip(oneLine(f.Detail))})
+	}
+	return out
 }
 
 type jsonEntity struct {
@@ -155,6 +174,7 @@ func (r *Report) WriteJSON(w io.Writer) error {
 			Group: a.Group.Name(), Device: row.Device, PID: row.PID, Start: row.Start, Process: strip(row.Name),
 			Agent: strip(AgentLabel(row)), Owner: strip(OwnerLabel(row)), Verdict: row.Verdict, Reason: row.Reason,
 			Detail: oneLine(row.Detail), TagID: row.TagID, Launch: row.Launch, Mine: row.Mine, ClaimsMyKey: row.ClaimsMyKey,
+			Findings: agentFindings(row),
 		})
 	}
 	entities := func(es []Entity) []jsonEntity {

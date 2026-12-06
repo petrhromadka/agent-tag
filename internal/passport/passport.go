@@ -299,6 +299,7 @@ func ConfigObject(t *tag.Tag) map[string]any {
 	list("users", t.Users)
 	list("exe", t.Exe)
 	list("launch", t.Launch)
+	list("modes", t.Modes)
 	return m
 }
 

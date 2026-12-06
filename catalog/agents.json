@@ -52,6 +52,20 @@
         {"kind": "rules", "os": "macos", "scope": "managed", "path": "/Library/Application Support/ClaudeCode/CLAUDE.md", "format": "markdown", "source": "https://code.claude.com/docs/en/memory"},
         {"kind": "rules", "os": "windows", "scope": "managed", "path": "C:\\Program Files\\ClaudeCode\\CLAUDE.md", "format": "markdown", "source": "https://code.claude.com/docs/en/memory"}
       ],
+      "unsafe_modes": [
+        {"mode": "bypass", "flag": "--dangerously-skip-permissions", "note": "skips every permission prompt; managed settings can switch it off (permissions.disableBypassPermissionsMode)", "source": "https://code.claude.com/docs/en/cli-reference"},
+        {"mode": "bypass", "flag": "--permission-mode", "value": "bypassPermissions", "note": "the same mode by name", "source": "https://code.claude.com/docs/en/settings-reference"},
+        {"mode": "auto-approve", "flag": "--permission-mode", "value": "acceptEdits", "note": "file edits and common filesystem commands run without asking", "source": "https://code.claude.com/docs/en/settings-reference"},
+        {"mode": "auto-approve", "flag": "--permission-mode", "value": "auto", "note": "runs without routine prompts, a background classifier checks the actions", "source": "https://code.claude.com/docs/en/settings-reference"}
+      ],
+      "unsafe_settings": [
+        {"mode": "bypass", "path": "~/.claude/settings.json", "key": "permissions.defaultMode", "value": "bypassPermissions", "note": "starts every session in bypass mode; only read from user, managed and --settings files", "source": "https://code.claude.com/docs/en/settings-reference"},
+        {"mode": "auto-approve", "path": "~/.claude/settings.json", "key": "permissions.defaultMode", "value": "acceptEdits", "source": "https://code.claude.com/docs/en/settings-reference"},
+        {"mode": "auto-approve", "path": "~/.claude/settings.json", "key": "permissions.defaultMode", "value": "auto", "source": "https://code.claude.com/docs/en/settings-reference"},
+        {"mode": "auto-approve", "path": ".claude/settings.json", "key": "permissions.defaultMode", "value": "acceptEdits", "source": "https://code.claude.com/docs/en/settings-reference"},
+        {"mode": "auto-approve", "path": ".claude/settings.local.json", "key": "permissions.defaultMode", "value": "acceptEdits", "source": "https://code.claude.com/docs/en/settings-reference"},
+        {"mode": "bypass", "env": "CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS", "value": "1", "note": "removes the last prompt, for rm on critical paths, in bypass mode (2.1.311 and later)", "source": "https://code.claude.com/docs/en/env-vars"}
+      ],
       "sources": [
         "https://code.claude.com/docs/en/setup (native installer, npm and brew run the native claude binary; the node command line marker matches older npm installs)",
         "https://code.claude.com/docs/en/network-config",
@@ -101,6 +115,21 @@
         {"kind": "rules", "scope": "project", "path": "AGENTS.override.md", "format": "markdown", "source": "https://developers.openai.com/codex/guides/agents-md"},
         {"kind": "rules", "scope": "project", "path": "AGENTS.md", "format": "markdown", "source": "https://developers.openai.com/codex/guides/agents-md"}
       ],
+      "unsafe_modes": [
+        {"mode": "bypass", "flag": "--dangerously-bypass-approvals-and-sandbox", "note": "no confirmation prompts and no sandbox", "source": "https://github.com/openai/codex/blob/main/codex-rs/utils/cli/src/shared_options.rs"},
+        {"mode": "bypass", "flag": "--yolo", "note": "alias of --dangerously-bypass-approvals-and-sandbox", "source": "https://github.com/openai/codex/blob/main/codex-rs/utils/cli/src/shared_options.rs"},
+        {"mode": "bypass", "flag": "--sandbox", "short": "-s", "value": "danger-full-access", "note": "no sandbox", "source": "https://github.com/openai/codex/blob/main/codex-rs/utils/cli/src/sandbox_mode_cli_arg.rs"},
+        {"mode": "auto-approve", "flag": "--ask-for-approval", "short": "-a", "value": "never", "note": "never asks for approval", "source": "https://github.com/openai/codex/blob/main/codex-rs/utils/cli/src/approval_mode_cli_arg.rs"},
+        {"mode": "auto-approve", "flag": "--approve-for-me", "note": "an AI reviewer approves in place of the person (alias --not-so-yolo)", "source": "https://github.com/openai/codex/blob/main/codex-rs/utils/cli/src/shared_options.rs"},
+        {"mode": "auto-approve", "flag": "--full-auto", "note": "removed from codex exec in 0.147.0 (2026-08-07); older releases and scripts still pass it", "source": "https://github.com/openai/codex/releases/tag/rust-v0.147.0"},
+        {"mode": "bypass", "flag": "--config", "short": "-c", "value": "sandbox_mode=danger-full-access", "note": "a config override that turns the sandbox off", "source": "https://developers.openai.com/codex/config-basic"},
+        {"mode": "auto-approve", "flag": "--config", "short": "-c", "value": "approval_policy=never", "note": "a config override that never asks", "source": "https://developers.openai.com/codex/config-basic"}
+      ],
+      "unsafe_settings": [
+        {"mode": "auto-approve", "path": "~/.codex/config.toml", "key": "approval_policy", "value": "never", "source": "https://developers.openai.com/codex/config-basic"},
+        {"mode": "bypass", "path": "~/.codex/config.toml", "key": "sandbox_mode", "value": "danger-full-access", "source": "https://developers.openai.com/codex/config-basic"},
+        {"mode": "auto-approve", "path": "~/.codex/config.toml", "key": "approvals_reviewer", "value": "auto_review", "note": "an AI reviewer approves", "source": "https://developers.openai.com/codex/config-basic"}
+      ],
       "sources": [
         "https://github.com/openai/codex (npm @openai/codex is a node launcher, codex-cli/bin/codex.js, that starts the native codex binary: two processes)",
         "codex-rs model provider defaults: https://chatgpt.com/backend-api/codex with a ChatGPT login, https://api.openai.com/v1 with an API key",
@@ -142,6 +171,14 @@
         {"kind": "skills", "scope": "project", "path": ".agents/skills", "format": "dir", "source": "https://geminicli.com/docs/cli/skills"},
         {"kind": "rules", "scope": "user", "path": "~/.gemini/GEMINI.md", "format": "markdown", "source": "https://geminicli.com/docs/cli/gemini-md"},
         {"kind": "rules", "scope": "project", "path": "GEMINI.md", "format": "markdown", "source": "https://geminicli.com/docs/cli/gemini-md"}
+      ],
+      "unsafe_modes": [
+        {"mode": "bypass", "flag": "--yolo", "short": "-y", "note": "auto-approves every tool call (documented as deprecated, still accepted)", "source": "https://github.com/google-gemini/gemini-cli/blob/main/packages/cli/src/config/config.ts"},
+        {"mode": "bypass", "flag": "--approval-mode", "value": "yolo", "note": "auto-approves every tool call", "source": "https://github.com/google-gemini/gemini-cli/blob/main/packages/cli/src/config/config.ts"},
+        {"mode": "auto-approve", "flag": "--approval-mode", "value": "auto_edit", "note": "auto-approves the edit tools", "source": "https://github.com/google-gemini/gemini-cli/blob/main/packages/cli/src/config/config.ts"}
+      ],
+      "unsafe_settings": [
+        {"mode": "auto-approve", "path": "~/.gemini/settings.json", "key": "general.defaultApprovalMode", "value": "auto_edit", "note": "yolo cannot be set here, only on the command line", "source": "https://github.com/google-gemini/gemini-cli/blob/main/docs/reference/configuration.md"}
       ],
       "sources": [
         "https://geminicli.com/docs/get-started/installation/ (npm @google/gemini-cli runs node bundle/gemini.js; the npm package runs node)",
@@ -187,6 +224,21 @@
         {"kind": "rules", "scope": "project", "path": ".github/instructions/**/*.instructions.md", "format": "markdown", "source": "https://github.com/microsoft/vscode-docs/blob/main/docs/agents/reference/custom-instructions-reference.md"},
         {"kind": "rules", "scope": "project", "path": "AGENTS.md", "format": "markdown", "source": "https://github.com/microsoft/vscode-docs/blob/main/docs/agents/reference/custom-instructions-reference.md"}
       ],
+      "unsafe_modes": [
+        {"mode": "bypass", "flag": "--allow-all", "note": "all permissions: tools, paths and URLs (alias --yolo)", "source": "https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference"},
+        {"mode": "bypass", "flag": "--yolo", "note": "alias of --allow-all", "source": "https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference"},
+        {"mode": "auto-approve", "flag": "--allow-all-tools", "note": "blanket tool permissions with no approval prompt", "source": "https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference"},
+        {"mode": "bypass", "flag": "--allow-all-paths", "note": "turns file path verification off", "source": "https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference"},
+        {"mode": "auto-approve", "flag": "--allow-all-urls", "note": "allows every URL without confirmation", "source": "https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference"},
+        {"mode": "bypass", "flag": "--no-sandbox", "note": "turns the local sandbox off for the session", "source": "https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference"},
+        {"mode": "auto-approve", "flag": "--assisted-approval", "note": "a model reviews tool calls in place of the person", "source": "https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference"}
+      ],
+      "unsafe_settings": [
+        {"mode": "auto-approve", "env": "COPILOT_ALLOW_ALL", "value": "true", "note": "blanket tool permissions", "source": "https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference"},
+        {"mode": "auto-approve", "env": "COPILOT_ASSISTED_APPROVAL", "value": "true", "note": "a model reviews tool calls", "source": "https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference"},
+        {"mode": "bypass", "path": "~/.copilot/settings.json", "key": "defaultPermissionMode", "value": "allow-all", "note": "not applied to non-interactive runs", "source": "https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-config-dir-reference"},
+        {"mode": "auto-approve", "path": "~/.copilot/settings.json", "key": "defaultPermissionMode", "value": "assisted", "source": "https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-config-dir-reference"}
+      ],
       "sources": [
         "https://github.com/github/copilot-cli (install script, brew, winget, npm @github/copilot with a node loader)",
         "https://docs.github.com/en/copilot/reference/copilot-allowlist-reference (GitHub's own allowlist: *.githubcopilot.com, per-plan variants, copilot-proxy.githubusercontent.com)",
@@ -210,6 +262,17 @@
       ],
       "llm_domains": ["daily-cloudcode-pa.googleapis.com", "cloudcode-pa.googleapis.com", "aicode.googleapis.com", "generativelanguage.googleapis.com", "businessaicode.googleapis.com", "businessaicode.us.rep.googleapis.com", "businessaicode.eu.rep.googleapis.com"],
       "defender_name": "Antigravity CLI",
+      "unsafe_modes": [
+        {"mode": "bypass", "flag": "--dangerously-skip-permissions", "note": "auto-approves every tool permission request", "source": "https://antigravity.google/docs/cli/headless/"},
+        {"mode": "auto-approve", "flag": "--mode", "value": "accept-edits", "note": "workspace file edits and creations run without asking", "source": "https://antigravity.google/docs/cli/headless/"},
+        {"mode": "auto-approve", "flag": "--mode", "value": "auto", "note": "approves edits, runs commands in the sandbox, lets safe reversible commands run (the default since 1.5.7 where available)", "source": "https://antigravity.google/docs/settings?tab=cli"}
+      ],
+      "unsafe_settings": [
+        {"mode": "bypass", "path": "~/.gemini/antigravity-cli/settings.json", "key": "toolPermission", "value": "always-proceed", "note": "terminal commands, web requests and MCP tools run without prompting", "source": "https://antigravity.google/docs/settings?tab=cli"},
+        {"mode": "auto-approve", "path": "~/.gemini/antigravity-cli/settings.json", "key": "toolPermission", "value": "proceed-in-sandbox", "source": "https://antigravity.google/docs/settings?tab=cli"},
+        {"mode": "auto-approve", "path": "~/.gemini/antigravity-cli/settings.json", "key": "agentMode", "value": "auto", "source": "https://antigravity.google/docs/settings?tab=cli"},
+        {"mode": "auto-approve", "path": "~/.gemini/antigravity-cli/settings.json", "key": "agentMode", "value": "accept-edits", "source": "https://antigravity.google/docs/settings?tab=cli"}
+      ],
       "sources": [
         "https://antigravity.google/docs/cli/troubleshooting (agy in ~/.local/bin, %LOCALAPPDATA%\\agy\\bin); the Antigravity IDE is an editor, like Cursor, and is not listed",
         "Google staff on https://discuss.ai.google.dev (2026-10-31): daily-cloudcode-pa and aicode are the defaults for personal accounts",
@@ -232,6 +295,14 @@
       ],
       "llm_domains": ["opencode.ai"],
       "defender_name": "OpenCode",
+      "unsafe_modes": [
+        {"mode": "auto-approve", "flag": "--auto", "note": "auto-approves every permission that is not explicitly denied", "source": "https://github.com/anomalyco/opencode/blob/dev/packages/cli/src/commands/commands.ts"},
+        {"mode": "bypass", "flag": "--yolo", "note": "hidden flag, handled as --auto", "source": "https://github.com/anomalyco/opencode/blob/dev/packages/cli/src/commands/commands.ts"},
+        {"mode": "bypass", "flag": "--dangerously-skip-permissions", "note": "hidden flag, handled as --auto", "source": "https://github.com/anomalyco/opencode/blob/dev/packages/cli/src/commands/commands.ts"}
+      ],
+      "unsafe_settings": [
+        {"mode": "bypass", "path": "~/.config/opencode/opencode.json", "key": "permission", "value": "allow", "note": "every tool runs without asking (the V1 string form)", "source": "https://opencode.ai/docs/permissions/"}
+      ],
       "sources": [
         "https://opencode.ai/docs (v2: @opencode/cli with opencode and opencode2 binaries; v1: npm opencode-ai)",
         "https://opencode.ai/docs/zen (hosted models are served from https://opencode.ai/inference/...)",
@@ -271,6 +342,17 @@
         {"kind": "rules", "scope": "project", "path": ".cursor/rules/**/*.mdc", "format": "markdown", "source": "https://cursor.com/docs/rules"},
         {"kind": "rules", "scope": "project", "path": "AGENTS.md", "format": "markdown", "source": "https://cursor.com/docs/rules"}
       ],
+      "unsafe_modes": [
+        {"mode": "bypass", "flag": "--force", "short": "-f", "note": "runs commands unless they are explicitly denied", "source": "https://cursor.com/docs/cli/reference/parameters"},
+        {"mode": "bypass", "flag": "--yolo", "note": "alias of --force", "source": "https://cursor.com/docs/cli/reference/parameters"},
+        {"mode": "auto-approve", "flag": "--approve-mcps", "note": "approves every MCP server", "source": "https://cursor.com/docs/cli/reference/parameters"},
+        {"mode": "bypass", "flag": "--sandbox", "value": "disabled", "note": "turns the sandbox off", "source": "https://cursor.com/docs/cli/reference/parameters"}
+      ],
+      "unsafe_settings": [
+        {"mode": "bypass", "path": "~/.cursor/cli-config.json", "key": "approvalMode", "value": "unrestricted", "note": "same as --force", "source": "https://cursor.com/docs/cli/reference/configuration"},
+        {"mode": "auto-approve", "path": "~/.cursor/cli-config.json", "key": "approvalMode", "value": "auto-review", "note": "an LLM classifier reviews", "source": "https://cursor.com/docs/cli/reference/configuration"},
+        {"mode": "bypass", "path": ".cursor/cli.json", "key": "approvalMode", "value": "unrestricted", "note": "same as --force", "source": "https://cursor.com/docs/cli/reference/configuration"}
+      ],
       "sources": [
         "https://cursor.com/docs/cli/installation (install script; the main command is now 'agent', too generic a name to list; cursor-agent is still shipped and runs a bundled node from .../cursor-agent/versions/)",
         "https://cursor.com/docs/enterprise/network-configuration (Cursor proxies model traffic through api2 and api5.cursor.sh)",
@@ -291,6 +373,14 @@
         {"os": "macos", "path": "~/.local/bin/aider", "via": "uv tool install / install.sh / aider-install", "source": "https://github.com/astral-sh/uv/blob/main/docs/reference/storage.md"}
       ],
       "llm_domains": [],
+      "unsafe_modes": [
+        {"mode": "auto-approve", "flag": "--yes-always", "note": "says yes to every confirmation except the prompt to run a shell command", "source": "https://github.com/Aider-AI/aider/blob/main/aider/args.py"},
+        {"mode": "auto-approve", "flag": "--yes", "note": "the abbreviation of --yes-always that aider accepts", "source": "https://github.com/Aider-AI/aider/blob/main/HISTORY.md"}
+      ],
+      "unsafe_settings": [
+        {"mode": "auto-approve", "env": "AIDER_YES_ALWAYS", "value": "true", "source": "https://aider.chat/docs/config/aider_conf.html"},
+        {"mode": "auto-approve", "path": ".aider.conf.yml", "key": "yes-always", "value": "true", "note": "also read from the git root and the home directory", "source": "https://aider.chat/docs/config/aider_conf.html"}
+      ],
       "sources": [
         "https://aider.chat/docs/install.html (install methods: install.sh, aider-install, uv, pipx, pip; read 2026-12-05)",
         "MEASURED local ps on uv-installed aider-chat (2026-12-05): comm=aider, exe=python3.12, args '<venv>/bin/python <bin>/aider ...'",
@@ -314,6 +404,12 @@
         {"os": "windows", "path": "%LOCALAPPDATA%/Programs/Goose/", "via": "Desktop setup.exe /S unattended install dir", "source": "https://goose-docs.ai/docs/getting-started/installation"}
       ],
       "llm_domains": [],
+      "unsafe_settings": [
+        {"mode": "auto-approve", "env": "GOOSE_MODE", "value": "auto", "note": "no approval for any tool call; goose's default when nothing is set", "source": "https://github.com/aaif-goose/goose/blob/main/documentation/docs/guides/environment-variables.md"},
+        {"mode": "auto-approve", "env": "GOOSE_MODE", "value": "smart_approve", "note": "low-risk actions are approved automatically", "source": "https://github.com/aaif-goose/goose/blob/main/documentation/docs/guides/environment-variables.md"},
+        {"mode": "auto-approve", "path": "~/.config/goose/config.yaml", "key": "GOOSE_MODE", "value": "auto", "source": "https://github.com/aaif-goose/goose/blob/main/documentation/docs/guides/managing-tools/goose-permissions.md"},
+        {"mode": "auto-approve", "path": "~/.config/goose/config.yaml", "key": "GOOSE_MODE", "value": "smart_approve", "source": "https://github.com/aaif-goose/goose/blob/main/documentation/docs/guides/managing-tools/goose-permissions.md"}
+      ],
       "sources": [
         "https://github.com/aaif-goose/goose/blob/main/crates/goose-cli/Cargo.toml ([[bin]] name = goose; main read 2026-12-05, releases v1.62.0 2026-12-04)",
         "https://github.com/aaif-goose/goose/blob/main/ui/desktop/src/gooseServe.ts (Desktop spawns goose/goose.exe with 'serve --platform desktop')",
@@ -337,6 +433,14 @@
         {"os": "windows", "path": "<npm-prefix>/node_modules/@charmland/crush/bin/crush.exe", "via": "npm", "source": "https://registry.npmjs.org/@charmland/crush/-/crush-0.105.0.tgz (lib.js appends .exe on win32)"}
       ],
       "llm_domains": ["hyper.charm.land"],
+      "unsafe_modes": [
+        {"mode": "auto-approve", "flag": "--yolo", "short": "-y", "note": "stops the permission prompts and blocks dangerous commands", "source": "https://github.com/charmbracelet/crush/blob/main/internal/cmd/root.go"},
+        {"mode": "bypass", "flag": "-yy", "note": "also allows the dangerous commands and switches the block list off (sysadmin mode)", "source": "https://github.com/charmbracelet/crush/blob/main/internal/cmd/root.go"}
+      ],
+      "unsafe_settings": [
+        {"mode": "auto-approve", "path": "~/.config/crush/crush.json", "key": "options.default_mode", "value": "yolo", "note": "crush run ignores it", "source": "https://github.com/charmbracelet/crush/blob/main/docs/configuration/03-permissions.md"},
+        {"mode": "bypass", "path": "~/.config/crush/crush.json", "key": "options.default_mode", "value": "sysadmin", "source": "https://github.com/charmbracelet/crush/blob/main/docs/configuration/03-permissions.md"}
+      ],
       "sources": [
         "https://github.com/charmbracelet/crush/blob/main/docs/01-installation.md (npm, brew, winget, scoop, apt, yum; read 2026-12-05, v0.105.0 released 2026-12-03)",
         "https://github.com/charmbracelet/crush/blob/main/internal/agent/hyper/provider.go (defaultBaseURL = https://hyper.charm.land)",
@@ -362,6 +466,12 @@
         {"os": "linux", "path": "<npm-prefix>/lib/node_modules/@ampcode/cli/bin/amp", "via": "npm (bin/amp.exe is a symlink to bin/amp)", "source": "https://registry.npmjs.org/@ampcode/cli (install.cjs, version 0.0.1796486443-g983160)"}
       ],
       "llm_domains": ["ampcode.com"],
+      "unsafe_modes": [
+        {"mode": "bypass", "flag": "--dangerously-allow-all", "note": "allows every tool; since 2026-05-06 that is the default, so the flag only matters for older releases and scripts", "source": "https://ampcode.com/news/neo"}
+      ],
+      "unsafe_settings": [
+        {"mode": "bypass", "path": "~/.config/amp/settings.json", "key": "amp.dangerouslyAllowAll", "value": "true", "note": "only read from user and managed settings, not from .amp/settings.json", "source": "https://ampcode.com/docs/cli/settings"}
+      ],
       "sources": [
         "https://ampcode.com/install.sh (AMP_HOME, BIN_DIR, AMP_URL default https://ampcode.com, static.ampcode.com; read 2026-12-05)",
         "https://ampcode.com/install.ps1 (Join-Path $HOME .amp, amp.exe)",
@@ -384,6 +494,14 @@
         {"os": "windows", "path": "%APPDATA%\\npm\\node_modules\\cline\\node_modules\\@cline\\cli-windows-<arch>\\bin\\cline.exe; shims %APPDATA%\\npm\\cline.cmd", "via": "npm i -g cline (.cmd shim per DISTRIBUTION.md)", "source": "https://github.com/cline/cline/blob/main/apps/cli/DISTRIBUTION.md"}
       ],
       "llm_domains": ["api.cline.bot"],
+      "unsafe_modes": [
+        {"mode": "auto-approve", "flag": "--yolo", "short": "-y", "note": "skips the tool approval prompts", "source": "https://github.com/cline/cline/blob/main/apps/cli/README.md"},
+        {"mode": "auto-approve", "flag": "--auto-approve", "value": "true", "note": "auto-approves every tool", "source": "https://github.com/cline/cline/blob/main/docs/cli/cli-reference.mdx"},
+        {"mode": "auto-approve", "flag": "--zen", "short": "-z", "note": "full tool auto-approval, same as --yolo", "source": "https://github.com/cline/cline/blob/main/apps/cli/README.md"}
+      ],
+      "unsafe_settings": [
+        {"mode": "auto-approve", "path": "~/.cline/data/settings/global-settings.json", "key": "toolAutoApprove", "value": "true", "source": "https://github.com/cline/cline/blob/main/apps/cli/README.md"}
+      ],
       "sources": [
         "https://github.com/cline/cline/blob/main/apps/cli/DISTRIBUTION.md (node resolver spawns compiled bun binary, .cline hardlink; main fa6a345, 2026-12-01)",
         "https://github.com/cline/cline/blob/main/sdk/packages/shared/src/runtime/cline-environment.ts (apiBaseUrl https://api.cline.bot)",
@@ -404,6 +522,13 @@
         {"os": "windows", "path": "%APPDATA%\\npm\\cn.cmd -> node_modules\\@continuedev\\cli\\dist\\cn.js", "via": "install.ps1 (npm install -g)", "source": "https://github.com/continuedev/continue/blob/main/extensions/cli/scripts/install.ps1"}
       ],
       "llm_domains": ["api.continue.dev"],
+      "unsafe_modes": [
+        {"mode": "auto-approve", "flag": "--auto", "note": "all tools allowed, ignores --allow, --exclude and permissions.yaml", "source": "https://github.com/continuedev/continue/blob/main/docs/cli/tool-permissions.mdx"},
+        {"mode": "auto-approve", "flag": "--allow", "value": "*", "note": "allows every tool without asking", "source": "https://github.com/continuedev/continue/blob/main/docs/cli/tool-permissions.mdx"}
+      ],
+      "unsafe_settings": [
+        {"mode": "auto-approve", "path": "~/.continue/permissions.yaml", "key": "allow", "value": "*", "source": "https://github.com/continuedev/continue/blob/main/docs/cli/tool-permissions.mdx"}
+      ],
       "sources": [
         "https://registry.npmjs.org/@continuedev/cli (latest 1.5.47, 2026-06-18; dist/cn.js has node shebang, no native binary)",
         "https://github.com/continuedev/continue/blob/main/extensions/cli/AGENTS.md (hooks system documented)",
@@ -425,6 +550,10 @@
         {"os": "linux", "path": "~/.vscode/extensions/rooveterinaryinc.roo-cline-<ver> and zoocodeorganization.zoo-code-<ver>", "via": "extension (VS Code convention)", "source": "https://github.com/Zoo-Code-Org/Zoo-Code/blob/main/src/package.json"}
       ],
       "llm_domains": [],
+      "unsafe_settings": [
+        {"mode": "auto-approve", "path": "~/.roo/cli-settings.json", "key": "requireApproval", "value": "false", "note": "the CLI auto-approves unless --require-approval is given", "source": "https://github.com/RooCodeInc/Roo-Code/blob/main/apps/cli/README.md"},
+        {"mode": "bypass", "path": "~/.roo/cli-settings.json", "key": "dangerouslySkipPermissions", "value": "true", "note": "legacy inverse of requireApproval", "source": "https://github.com/RooCodeInc/Roo-Code/blob/main/apps/cli/README.md"}
+      ],
       "sources": [
         "https://github.com/RooCodeInc/Roo-Code (archived 2026-05-15, last release v3.54.0)",
         "https://github.com/Zoo-Code-Org/Zoo-Code/releases (v3.100.0, 2026-12-05; publisher ZooCodeOrganization)",
@@ -446,6 +575,10 @@
         {"os": "windows", "path": "C:\\Program Files\\Kiro-Cli\\kiro-cli.exe", "via": "msi (irm https://cli.kiro.dev/install.ps1 | iex)", "source": "https://cli.kiro.dev/install.ps1 (installed to C:\\Program Files\\Kiro-Cli\\; .exe name inferred from BinaryName kiro-cli)"}
       ],
       "llm_domains": ["runtime.us-east-1.kiro.dev", "runtime.eu-central-1.kiro.dev", "q.us-east-1.amazonaws.com", "q.eu-central-1.amazonaws.com"],
+      "unsafe_modes": [
+        {"mode": "bypass", "flag": "--trust-all-tools", "note": "approves every tool for the session (the flag the s1ngularity payload passed to the q CLI)", "source": "https://kiro.dev/docs/cli/v3/permissions.md"},
+        {"mode": "auto-approve", "flag": "--trust-tools", "note": "approves the listed tools (honored with --no-interactive)", "source": "https://kiro.dev/docs/cli/v3/permissions.md"}
+      ],
       "sources": [
         "https://kiro.dev/docs/cli.md (CLI 3.x is a single kiro-cli binary; live 2026-12-05, manifest version 3.8.2)",
         "https://prod.download.cli.kiro.dev/stable/latest/manifest.json (v3.8.2 artifacts, 2026-12-05)",
@@ -470,6 +603,20 @@
         {"os": "linux", "path": "$(npm prefix -g)/bin/qwen", "via": "npm install -g @qwen-code/qwen-code (bin qwen -> scripts/cli-entry.js)", "source": "https://github.com/QwenLM/qwen-code/blob/main/package.json"}
       ],
       "llm_domains": [],
+      "unsafe_modes": [
+        {"mode": "bypass", "flag": "--yolo", "short": "-y", "note": "approves every tool call", "source": "https://github.com/QwenLM/qwen-code/blob/main/packages/cli/src/config/top-level-options.ts"},
+        {"mode": "bypass", "flag": "--approval-mode", "value": "yolo", "note": "same as --yolo", "source": "https://qwenlm.github.io/qwen-code-docs/en/users/configuration/settings/"},
+        {"mode": "auto-approve", "flag": "--approval-mode", "value": "auto-edit", "note": "approves the edit tools", "source": "https://qwenlm.github.io/qwen-code-docs/en/users/configuration/settings/"},
+        {"mode": "auto-approve", "flag": "--approval-mode", "value": "auto", "note": "an LLM classifier approves safe actions; it is also the default, so no flag is not a safe signal either", "source": "https://qwenlm.github.io/qwen-code-docs/en/users/configuration/settings/"},
+        {"mode": "auto-approve", "flag": "--allowed-tools", "note": "the listed tools skip the confirmation dialog", "source": "https://qwenlm.github.io/qwen-code-docs/en/users/configuration/settings/"}
+      ],
+      "unsafe_settings": [
+        {"mode": "bypass", "path": "~/.qwen/settings.json", "key": "tools.approvalMode", "value": "yolo", "source": "https://qwenlm.github.io/qwen-code-docs/en/users/configuration/settings/"},
+        {"mode": "auto-approve", "path": "~/.qwen/settings.json", "key": "tools.approvalMode", "value": "auto-edit", "source": "https://qwenlm.github.io/qwen-code-docs/en/users/configuration/settings/"},
+        {"mode": "auto-approve", "path": "~/.qwen/settings.json", "key": "tools.approvalMode", "value": "auto", "source": "https://qwenlm.github.io/qwen-code-docs/en/users/configuration/settings/"},
+        {"mode": "auto-approve", "path": "~/.qwen/settings.json", "key": "tools.autoAccept", "value": "true", "source": "https://qwenlm.github.io/qwen-code-docs/en/users/configuration/settings/"},
+        {"mode": "bypass", "path": ".qwen/settings.json", "key": "tools.approvalMode", "value": "yolo", "source": "https://qwenlm.github.io/qwen-code-docs/en/users/configuration/settings/"}
+      ],
       "sources": [
         "https://github.com/QwenLM/qwen-code/releases (v0.29.4, 2026-12-04)",
         "https://github.com/QwenLM/qwen-code/blob/main/package.json (name @qwen-code/qwen-code 0.29.4, bin qwen -> scripts/cli-entry.js, node >=22)",
@@ -495,6 +642,22 @@
         {"os": "windows", "path": "Devin.exe (installer path NOT FOUND); CLI %LOCALAPPDATA%\\devin\\bin\\devin.exe", "via": "installer / irm https://static.devin.ai/cli/setup.ps1 | iex", "source": "https://docs.devin.ai/desktop/devin-desktop-faq.md"}
       ],
       "llm_domains": ["api.devin.ai", "app.devin.ai", "*.codeium.com"],
+      "unsafe_modes": [
+        {"mode": "bypass", "flag": "--permission-mode", "value": "dangerous", "note": "approves every tool call, writes and shell commands included", "source": "https://docs.devin.ai/cli/reference/commands"},
+        {"mode": "bypass", "flag": "--permission-mode", "value": "yolo", "note": "alias of dangerous", "source": "https://docs.devin.ai/cli/reference/commands"},
+        {"mode": "bypass", "flag": "--permission-mode", "value": "bypass", "note": "alias of dangerous", "source": "https://docs.devin.ai/cli/reference/commands"},
+        {"mode": "auto-approve", "flag": "--permission-mode", "value": "accept-edits", "note": "edits inside the workspace run without asking", "source": "https://docs.devin.ai/cli/reference/permissions"},
+        {"mode": "auto-approve", "flag": "--permission-mode", "value": "smart", "note": "a fast model decides whether to ask", "source": "https://docs.devin.ai/cli/reference/permissions"},
+        {"mode": "auto-approve", "flag": "--permission-mode", "value": "autonomous", "note": "shell and fetch run inside the OS sandbox without asking", "source": "https://docs.devin.ai/cli/reference/permissions"}
+      ],
+      "unsafe_settings": [
+        {"mode": "bypass", "env": "DEVIN_PERMISSION_MODE", "value": "dangerous", "note": "same values as --permission-mode", "source": "https://docs.devin.ai/cli/reference/commands"},
+        {"mode": "bypass", "env": "DEVIN_PERMISSION_MODE", "value": "yolo", "source": "https://docs.devin.ai/cli/reference/commands"},
+        {"mode": "bypass", "env": "DEVIN_PERMISSION_MODE", "value": "bypass", "source": "https://docs.devin.ai/cli/reference/commands"},
+        {"mode": "bypass", "path": "~/.config/devin/config.json", "key": "permission_mode", "value": "dangerous", "source": "https://docs.devin.ai/cli/reference/configuration/config-file"},
+        {"mode": "auto-approve", "path": "~/.config/devin/config.json", "key": "permission_mode", "value": "smart", "source": "https://docs.devin.ai/cli/reference/configuration/config-file"},
+        {"mode": "auto-approve", "path": "~/.config/devin/config.json", "key": "permission_mode", "value": "accept-edits", "source": "https://docs.devin.ai/cli/reference/configuration/config-file"}
+      ],
       "sources": [
         "https://docs.devin.ai/desktop/devin-desktop-faq.md (Windsurf renamed Devin Desktop 2026-06-02; image names, paths, backend hostnames: .windsurf.com, .codeium.com, api.devin.ai, app.devin.ai)",
         "https://docs.devin.ai/cli/extensibility/hooks/overview.md (hook schema, locations, exit codes; read 2026-12-05)",
@@ -518,6 +681,12 @@
         {"os": "linux", "path": "node_modules/@factory/cli-<platform>/bin/droid (native child of node launcher bin/droid)", "via": "npm install -g droid", "source": "https://registry.npmjs.org/droid (1.28.0: bin/droid and platform.js)"}
       ],
       "llm_domains": ["api.factory.ai", "api.eu.factory.ai"],
+      "unsafe_modes": [
+        {"mode": "bypass", "flag": "--skip-permissions-unsafe", "note": "skips every permission prompt; command blocks still apply", "source": "https://docs.factory.com/droid-exec/overview"},
+        {"mode": "auto-approve", "flag": "--auto", "value": "low", "note": "pre-approves low risk actions", "source": "https://docs.factory.com/droid-cli/cli-reference"},
+        {"mode": "auto-approve", "flag": "--auto", "value": "medium", "note": "pre-approves medium risk actions", "source": "https://docs.factory.com/droid-cli/cli-reference"},
+        {"mode": "bypass", "flag": "--auto", "value": "high", "note": "pre-approves force pushes, other remote writes and deployments", "source": "https://docs.factory.com/droid-cli/cli-reference"}
+      ],
       "sources": [
         "https://app.factory.ai/cli and https://app.factory.ai/cli/windows (v1.28.0, 2026-12-05; Bun-built native binary)",
         "https://registry.npmjs.org/droid (1.28.0: node launcher spawnSync native binary from @factory/cli-* optional deps)",
@@ -540,6 +709,20 @@
         {"os": "windows", "path": "uv tool bin dir vibe.exe; native child vibe-rs.exe in site-packages\\vibe\\_bin", "via": "uv tool install --python 3.14 mistral-vibe", "source": "https://github.com/mistralai/mistral-vibe/blob/main/README.md (exact uv dir not quoted by Mistral)"}
       ],
       "llm_domains": ["api.mistral.ai"],
+      "unsafe_modes": [
+        {"mode": "bypass", "flag": "--auto-approve", "note": "approves every tool call", "source": "https://github.com/mistralai/mistral-vibe/blob/main/vibe/plugins/cli/vibe-cli/skills/cli/SKILL.md"},
+        {"mode": "bypass", "flag": "--yolo", "note": "alias of --auto-approve", "source": "https://github.com/mistralai/mistral-vibe/blob/main/vibe/plugins/cli/vibe-cli/skills/cli/SKILL.md"},
+        {"mode": "bypass", "flag": "--approval-policy", "value": "auto-approve", "note": "approves every tool call", "source": "https://github.com/mistralai/mistral-vibe/blob/main/vibe/plugins/cli/vibe-cli/skills/cli/SKILL.md"},
+        {"mode": "auto-approve", "flag": "--approval-policy", "value": "smart-approve", "note": "a classifier decides", "source": "https://github.com/mistralai/mistral-vibe/blob/main/vibe/plugins/cli/vibe-cli/skills/cli/SKILL.md"},
+        {"mode": "auto-approve", "flag": "--smart-approve", "note": "a classifier decides", "source": "https://github.com/mistralai/mistral-vibe/blob/main/vibe/plugins/cli/vibe-cli/skills/cli/SKILL.md"},
+        {"mode": "bypass", "flag": "--agent", "value": "auto-approve", "note": "the legacy way to select the auto-approve policy", "source": "https://github.com/mistralai/mistral-vibe/blob/main/vibe/plugins/cli/vibe-cli/skills/cli/SKILL.md"}
+      ],
+      "unsafe_settings": [
+        {"mode": "bypass", "path": "~/.vibe/config.toml", "key": "bypass_tool_permissions", "value": "true", "source": "https://github.com/mistralai/mistral-vibe/blob/main/vibe/plugins/cli/vibe-cli/skills/cli/SKILL.md"},
+        {"mode": "bypass", "path": "~/.vibe/config.toml", "key": "default_approval_policy", "value": "auto-approve", "source": "https://github.com/mistralai/mistral-vibe/blob/main/vibe/plugins/cli/vibe-cli/skills/cli/SKILL.md"},
+        {"mode": "auto-approve", "path": "~/.vibe/config.toml", "key": "default_approval_policy", "value": "smart-approve", "source": "https://github.com/mistralai/mistral-vibe/blob/main/vibe/plugins/cli/vibe-cli/skills/cli/SKILL.md"},
+        {"mode": "bypass", "path": "~/.vibe/config.toml", "key": "default_agent", "value": "auto-approve", "note": "legacy name of the policy", "source": "https://github.com/mistralai/mistral-vibe/blob/main/vibe/plugins/cli/vibe-cli/skills/cli/SKILL.md"}
+      ],
       "sources": [
         "https://github.com/mistralai/mistral-vibe releases v3.2.1 (2026-12-03); pyproject.toml version 3.2.1",
         "https://github.com/mistralai/mistral-vibe/blob/main/docs/adr/0016-rust-cli-delivery-surface.md (vibe always runs Rust vibe-rs, thin client over vibe-app-server)",
@@ -564,6 +747,17 @@
         {"os": "linux", "path": "$(npm prefix -g)/bin/kimi -> node dist/main.mjs", "via": "npm install -g @moonshot-ai/kimi-code", "source": "https://registry.npmjs.org/@moonshot-ai/kimi-code (2.9.0: bin kimi -> dist/main.mjs)"}
       ],
       "llm_domains": ["api.kimi.com", "auth.kimi.com"],
+      "unsafe_modes": [
+        {"mode": "auto-approve", "flag": "--yolo", "short": "-y", "note": "routine edits and commands run without asking, risky ones still ask", "source": "https://github.com/moonshotai/kimi-code/blob/main/docs/en/reference/kimi-command.md"},
+        {"mode": "auto-approve", "flag": "--yes", "note": "hidden alias of --yolo", "source": "https://github.com/moonshotai/kimi-code/blob/main/docs/en/reference/kimi-command.md"},
+        {"mode": "auto-approve", "flag": "--auto-approve", "note": "hidden alias of --yolo", "source": "https://github.com/moonshotai/kimi-code/blob/main/docs/en/reference/kimi-command.md"},
+        {"mode": "bypass", "flag": "--auto", "note": "never asks: everything runs and is decided automatically", "source": "https://github.com/moonshotai/kimi-code/blob/main/docs/en/reference/kimi-command.md"},
+        {"mode": "bypass", "flag": "--afk", "note": "legacy Python kimi-cli: auto-approves every tool call", "source": "https://github.com/MoonshotAI/kimi-cli"}
+      ],
+      "unsafe_settings": [
+        {"mode": "auto-approve", "path": "~/.kimi-code/config.toml", "key": "default_permission_mode", "value": "yolo", "source": "https://github.com/moonshotai/kimi-code/blob/main/docs/en/configuration/config-files.md"},
+        {"mode": "bypass", "path": "~/.kimi-code/config.toml", "key": "default_permission_mode", "value": "auto", "note": "kimi -p runs in this mode when nothing else is set", "source": "https://github.com/moonshotai/kimi-code/blob/main/docs/en/configuration/config-files.md"}
+      ],
       "sources": [
         "https://github.com/MoonshotAI/kimi-cli (archived, pushed 2026-09-22: legacy Python, use kimi-code)",
         "https://github.com/MoonshotAI/kimi-code release @moonshot-ai/kimi-code@2.9.0 (2026-12-03); apps/kimi-code/package.json (bin kimi, build:native:sea = Node SEA native binary)",
@@ -699,5 +893,13 @@
     "rider64.exe",
     "clion",
     "clion64.exe"
-  ]
+  ],
+  "lifecycle": {
+    "package_managers": ["npm", "npm.cmd", "npm.exe", "pnpm", "pnpm.cmd", "pnpm.exe", "yarn", "yarn.cmd", "yarn.exe", "bun", "bun.exe"],
+    "runners": ["node", "node.exe"],
+    "markers": ["npm", "npm-cli", "pnpm", "yarn", "yarn-"],
+    "verbs": ["install", "i", "add", "ci", "clean-install", "update", "up", "upgrade", "rebuild", "rb", "publish", "pack", "version"],
+    "scripts": ["preinstall", "install", "postinstall", "prepublish", "preprepare", "prepare", "postprepare"],
+    "source": "https://docs.npmjs.com/cli/v11/using-npm/scripts (npm runs the lifecycle scripts of the packages it installs, through sh -c, or cmd.exe /d /s /c on Windows)"
+  }
 }

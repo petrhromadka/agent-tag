@@ -46,6 +46,9 @@ allow only these launch modes: run (agent\-tag run), wrap, gateway, attach or at
 \fB\-\-link\fR \fIvalue\fR
 record an id of this agent in another system as name=value, e.g. oidc_sub=<id> (repeatable)
 .TP
+\fB\-\-mode\fR \fIvalue\fR
+allow the agent to run in this permission mode and the ones below it: interactive (default), auto\-approve or bypass (repeatable). 'run' refuses a command line that asks for a looser mode ('agent\-tag catalog show <kind>' lists the flags)
+.TP
 \fB\-\-no\-status\fR
 leave out the status claim: the tag can then only be revoked through the revocation list
 .TP

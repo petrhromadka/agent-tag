@@ -396,6 +396,9 @@ func writeScanText(w io.Writer, st style, res *scanResult, device string) {
 	c := rep.Counts
 	fmt.Fprintf(w, "%d agents on %s at %s: %d verified (%d mine), %d other owner, %d claim invalid, %d untagged\n",
 		c.Agents, device, res.snap.Time.UTC().Format(time.RFC3339), c.Verified, c.Mine, c.OtherOwner, c.ClaimInvalid, c.Untagged)
+	if c.UnsafeMode > 0 || c.LifecycleAncestor > 0 {
+		fmt.Fprintf(w, "findings: %d in an unsafe permission mode, %d started below a package manager's install script\n", c.UnsafeMode, c.LifecycleAncestor)
+	}
 	ppid := map[int]int{}
 	for _, p := range res.snap.Procs {
 		ppid[p.PID] = p.PPID
@@ -458,6 +461,9 @@ func writeScanAgent(w io.Writer, rep *reconcile.Report, r *reconcile.Row, ppid m
 	}
 	for _, n := range r.Notes {
 		fmt.Fprintf(w, "    note: %s\n", oneLine(n))
+	}
+	for _, f := range r.Findings {
+		fmt.Fprintf(w, "    finding %s: %s\n", f.Finding, oneLine(f.Detail))
 	}
 	// The processes below the agent, as a tree by parent process id.
 	below := map[int][]*reconcile.Row{}
@@ -754,6 +760,12 @@ func watchRecord(row *reconcile.Row, device string, now time.Time) launchlog.Rec
 	if row.Launcher != nil {
 		rec.LauncherPID, rec.LauncherStart = row.Launcher.PID, row.Launcher.Start
 	}
+	for _, f := range row.Findings {
+		rec.Findings = append(rec.Findings, f.Finding)
+		if f.Finding == reconcile.FindingUnsafeMode {
+			rec.Mode = f.Mode
+		}
+	}
 	return rec
 }
 
@@ -786,6 +798,18 @@ func describeWatch(r launchlog.Record) string {
 		s += ", tag " + r.TagID
 	case r.CatalogAgent != "":
 		s += " (" + r.CatalogAgent + ")"
+	}
+	if r.Mode != "" {
+		s += ", " + r.Mode + " mode"
+	}
+	var others []string
+	for _, f := range r.Findings {
+		if f != reconcile.FindingUnsafeMode {
+			others = append(others, f)
+		}
+	}
+	if len(others) > 0 {
+		s += ", " + strings.Join(others, ", ")
 	}
 	return s
 }

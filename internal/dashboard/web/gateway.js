@@ -34,6 +34,7 @@
     'revoked': 'The tag is revoked.',
     'binding-mismatch:host': 'The host of the launch is not among the hosts the tag is bound to.',
     'binding-mismatch:launch': 'The tag does not allow the way the launch was started.',
+    'binding-mismatch:mode': 'The tag does not allow the permission mode the agent was started in.',
     'revocations-stale': 'The owner revocation list is older than the gateway accepts.',
     'launch-cert-invalid': 'The launch certificate does not verify, or is for another tag.',
     'launch-cert-expired': 'The launch certificate expired, often a long session whose renewal stopped.',

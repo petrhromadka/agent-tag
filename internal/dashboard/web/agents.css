@@ -111,6 +111,15 @@ kbd {
 }
 .why-enforce[data-tone="bad"] { border-color: color-mix(in srgb, var(--invalid-bar) 40%, transparent); background: var(--invalid-bg); color: var(--invalid-ink); }
 .why-enforce .why-detail { color: inherit; opacity: 0.85; }
+.why-findings { margin: 10px 0 0; display: grid; gap: 6px; }
+.why-finding {
+  margin: 0; padding: 8px 10px; border-radius: 8px; font-size: var(--fs-sm); overflow-wrap: anywhere;
+  border: 1px solid color-mix(in srgb, var(--untagged-bar) 40%, transparent);
+  background: var(--untagged-bg); color: var(--untagged-ink);
+}
+.why-finding .mark { background: var(--untagged-ink); color: var(--untagged-bg); }
+.why-finding[data-allowed="yes"] .mark { background: var(--muted); color: var(--surface); }
+.why-finding[data-allowed="yes"] { border-color: var(--border); background: var(--surface); color: var(--muted); }
 .mark {
   display: inline-flex; align-items: center; font-size: var(--fs-xs); font-weight: 700; line-height: 18px; padding: 0 7px; border-radius: 4px;
   letter-spacing: 0.02em; text-transform: uppercase; white-space: nowrap;

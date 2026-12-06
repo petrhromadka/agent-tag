@@ -476,7 +476,7 @@ process for the name Defender gives (an editor, an extension: they have none on 
 | | `no-process` | Defender lists the agent, and the telemetry has no process of it for the device and account, so no tag can be shown. An agent that has not run in the window gives this, and so does telemetry that does not cover the device. |
 | `tagged-not-inventoried` | `agent-not-listed` | A verified agent whose product Defender inventories, and Defender has no profile of it for the device and account, though it has other agents of the device. |
 | | `device-not-in-inventory` | The same, and the inventory has no profile of the device at all (not onboarded, no local agent discovery, or an export that does not cover it). |
-| `auto-approve` | `tag-does-not-allow` | Defender records `autoApprove` for the agent, and the valid tag of one of its processes does not allow it. A tag that declares no modes allows interactive runs only. |
+| `auto-approve` | `tag-does-not-allow` | Defender records `autoApprove` for the agent, and the valid tag of one of its processes does not allow it. A tag whose `modes` binding (v41) names neither `auto-approve` nor `bypass` does not allow it: without the binding a tag allows interactive runs only. |
 
 A verified agent of a product Defender's inventory does not name (it has no `defender_name`) cannot
 be joined; the summary counts these instead of reporting them. Defender does not list the agents of
@@ -495,6 +495,22 @@ Sources (read 2026-12-06):
   reference: [ZeroToTrust](https://zerototrust.tech/discover-local-ai-agents-microsoft-defender-endpoint/),
   [securesein](https://securesein.com/blog/defender-local-ai-agent-protection/),
   [IT trip](https://en.ittrip.xyz/windows-defender/defender-ai-agent-discovery).
+
+## Findings of an agent
+
+Besides its verdict an agent row can carry findings (`findings` in `reconcile.json`, a section of
+`summary.md`; `lookup.csv` is unchanged). They are about how the agent was started, not about
+whether its claim holds.
+
+| Finding | Meaning |
+| --- | --- |
+| `unsafe-mode` | The agent's command line has a flag of the [catalog](../catalog/README.md#unsafe-modes) that skips or lowers its permission prompts (`--dangerously-skip-permissions`, `--yolo`, `--trust-all-tools`, ...). `mode` is `bypass` or `auto-approve`, `flags` are the flags found and `allowed` says that the tag of a valid launch allows the mode (its `modes` binding, [bindings](reference/bindings.md#permission-modes)). A launch whose tag forbids the mode is `claim-invalid` with the reason `binding-mismatch:mode`, and the finding is not allowed. |
+| `lifecycle-ancestor` | An agent without a valid launch whose ancestors, in the recorded parents, include a package manager that runs the lifecycle scripts of packages (`npm install`, `pnpm add`, `yarn`, `node` running npm's CLI, ...) with the agent directly below it or below a shell or a runner. This is the shape of the s1ngularity attack on the Nx build system (August 2025): a `postinstall` script started the AI CLIs of the machine with permission bypass flags. `npm exec`, `npx`, `dlx` and `npm run` of a script are a person's choice and are not reported. |
+
+Both appear in `counts` (`unsafe_mode`, `lifecycle_ancestor`, left out when 0), in `scan`'s header,
+and in the [report](report.md). They hold image names and flag names, never command lines. The
+detection rules generated from the same catalog flag lists are in
+[detection](detection.md).
 
 ## Gateway logs
 
@@ -705,6 +721,12 @@ trust problem (or, with connectors, a source or target that failed), and 2 a usa
   (or on the schedule of the connectors). Running agents keep running.
 - **The adapters have not seen live tenant data.** Field names and formats follow the vendors'
   documentation as of 2026-12-04. Check the first run against your own data.
+- **Findings read command lines, and only flags.** `unsafe-mode` finds the flags of the catalog as
+  they stand in a process's command line, and the environment variables only where the telemetry
+  has them (`scan`, `run`). A flag written in quotes, a flag after `--` that the agent hands on, a
+  mode set in a settings file and an agent that approves tools by default (Amp, Cline CLI, Goose,
+  Qwen Code) give no finding. `lifecycle-ancestor` needs the package manager in the telemetry
+  and in the recorded parents; a parent the EDR did not record breaks the chain.
 - **Only processes are judged.** Agents that run inside an editor, in a browser or in the cloud
   never appear in endpoint process telemetry.
 - **The inventory join is by names.** Defender gives local agents no id that matches a process, so

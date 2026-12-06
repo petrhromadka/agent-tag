@@ -150,6 +150,11 @@ type Record struct {
 	Mine         bool   `json:"mine,omitempty"`
 	Purpose      string `json:"purpose,omitempty"`
 	CatalogAgent string `json:"catalog_agent,omitempty"`
+	// Findings name the findings of the agent's verdict row ("unsafe-mode",
+	// "lifecycle-ancestor"); Mode is the loosest permission mode its command
+	// line asked for when that was not the default.
+	Findings []string `json:"findings,omitempty"`
+	Mode     string   `json:"mode,omitempty"`
 
 	// Action, Outcome and Pids belong to an enforced record (Reason is the
 	// reason the tag no longer holds): what the enforcer was set to do, what

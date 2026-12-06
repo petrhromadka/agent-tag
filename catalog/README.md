@@ -108,7 +108,34 @@ Per agent:
 | `defender_name` | The name Microsoft Defender's `AgentsInfo` table gives the agent, when it lists it. |
 | `config` | The files and directories the agent reads MCP servers, skills, hooks and rules from, per OS and scope: see [config](#config). Read by [`agent-tag inventory`](../docs/inventory.md). |
 | `hook_order`, `hook_order_source` | How the agent runs the handlers of one hook event that several scopes define: `parallel`, `project-first`, `user-first` or `unspecified`, and where the vendor says so. Decides whether a project hook may run before agent-tag's attach hook. |
+| `unsafe_modes` | Flags that skip or lower the agent's permission prompts: see [unsafe modes](#unsafe-modes). |
+| `unsafe_settings` | Environment variables and settings keys that do the same. |
 | `sources` | Where the facts come from: a URL and what it proves. |
+
+### unsafe modes
+
+`unsafe_modes` is read by `agent-tag run` and `attach` (a tag's `modes` binding limits them), by
+`reconcile`, `scan` and `watch` (the finding `unsafe-mode`) and by the generated detection rules.
+
+| Member | Meaning |
+| --- | --- |
+| `mode` | `auto-approve` (the agent asks less: accept edits, a classifier, a list of tools) or `bypass` (it does not ask, or it leaves its sandbox). |
+| `flag` | The long flag as the agent spells it, `--dangerously-skip-permissions`. |
+| `short` | An optional short flag (`-y`). It counts only as a whole argument, so `-yes` is not it. |
+| `value` | An optional value the flag needs, as `--permission-mode bypassPermissions` or `--permission-mode=bypassPermissions`. A flag without `value` matches whatever follows it. |
+| `note` | What it does, when the name does not say. |
+| `source` | The vendor document the fact comes from. Required, and an `http` URL. |
+
+`unsafe_settings` has `mode`, `env` (a variable) or `path` and `key` (a settings file and a dotted
+member), `value`, `note` and `source`. The command line and the environment of a launch are read,
+not the settings files (they are listed so that a person and a later version of the inventory can).
+The top level member `lifecycle` names the package managers (`package_managers`, the `runners` such as
+`node` and the `markers` that identify the package manager's CLI script behind a runner), the
+`verbs` that run the lifecycle scripts of packages and the `scripts` that are lifecycle scripts.
+
+`go test ./rules` fails when a flag of the catalog is missing from a generated rule, when an agent
+that is not an editor has neither flags nor settings, and when a flag has no source. Read the
+vendor's document, not a blog post, when you add one, and say what you read.
 
 ### config
 

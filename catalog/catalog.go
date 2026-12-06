@@ -43,6 +43,9 @@ type Catalog struct {
 	// connections to model APIs alone.
 	Browsers []string `json:"browsers"`
 	Editors  []string `json:"editors"`
+	// Lifecycle says how package managers start install scripts, for the
+	// lifecycle-ancestor finding; nil turns the finding off.
+	Lifecycle *Lifecycle `json:"lifecycle,omitempty"`
 
 	byName  map[string]*Agent
 	interp  map[string]bool
@@ -92,6 +95,13 @@ type Agent struct {
 	HookOrder string `json:"hook_order,omitempty"`
 	// HookOrderSource says where HookOrder comes from.
 	HookOrderSource string `json:"hook_order_source,omitempty"`
+	// UnsafeModes are the command line flags that skip or lower the agent's
+	// permission prompts: what 'run' refuses and what the unsafe-mode finding
+	// and the permission-bypass detection rules look for.
+	UnsafeModes []UnsafeMode `json:"unsafe_modes,omitempty"`
+	// UnsafeSettings are the environment variables and configuration file
+	// settings that do the same.
+	UnsafeSettings []UnsafeSetting `json:"unsafe_settings,omitempty"`
 }
 
 // Classes of agent products.
@@ -316,6 +326,12 @@ func Parse(data []byte) (*Catalog, error) {
 		if err := a.checkConfig(); err != nil {
 			return nil, err
 		}
+		if err := a.checkUnsafe(); err != nil {
+			return nil, err
+		}
+	}
+	if err := c.Lifecycle.check(); err != nil {
+		return nil, err
 	}
 	for _, d := range c.LLMAPIDomains {
 		if err := checkHost(d.Host); err != nil {

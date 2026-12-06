@@ -74,7 +74,7 @@ func TestDashboard(t *testing.T) {
 	mine := s.start("mine", e.cmd("run", "--tag", id, "--", claude))
 	untagged := s.start("untagged", detached(fake, claude))
 
-	// The fixtures of the reconcile tests: a report of 15 agents and a gateway log.
+	// The fixtures of the reconcile tests: a report of 19 agents and a gateway log.
 	data := t.TempDir()
 	report, gwlog := filepath.Join(data, "report.json"), filepath.Join(data, "gateway.jsonl")
 	copyFile(t, filepath.Join("..", "internal", "reconcile", "testdata", "events.golden.json"), report)
@@ -326,8 +326,8 @@ func TestDashboard(t *testing.T) {
 		} `json:"agents"`
 	}
 	getJSON("/api/report", &rep)
-	if rep.File != report || rep.Counts.Agents != 15 || rep.Counts.Verified != 3 || rep.Counts.Mine != 3 || rep.Counts.OtherOwner != 1 || rep.Counts.ClaimInvalid != 10 || rep.Counts.Untagged != 1 || len(rep.Agents) != 15 {
-		t.Errorf("/api/report: %d agents, counts %+v (want 15 agents: 3 verified, 3 mine, 1 other-owner, 10 claim-invalid, 1 untagged)", len(rep.Agents), rep.Counts)
+	if rep.File != report || rep.Counts.Agents != 19 || rep.Counts.Verified != 5 || rep.Counts.Mine != 5 || rep.Counts.OtherOwner != 1 || rep.Counts.ClaimInvalid != 11 || rep.Counts.Untagged != 2 || len(rep.Agents) != 19 {
+		t.Errorf("/api/report: %d agents, counts %+v (want 19 agents: 5 verified, 5 mine, 1 other-owner, 11 claim-invalid, 2 untagged)", len(rep.Agents), rep.Counts)
 	}
 
 	wantDecisions := map[string]int{}

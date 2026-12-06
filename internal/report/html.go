@@ -189,6 +189,13 @@ func card(a *Agent) string {
 	if d := cardDetail(a); d != "" {
 		fmt.Fprintf(&b, "<p class=\"detail\">%s</p>\n", esc(d))
 	}
+	for _, f := range row.Findings {
+		cls := "finding"
+		if f.Allowed {
+			cls += " allowed"
+		}
+		fmt.Fprintf(&b, "<p class=\"%s\"><span class=\"badge\">%s</span> %s</p>\n", cls, esc(findingLabel(f)), esc(oneLine(f.Detail)))
+	}
 	b.WriteString("<dl class=\"facts\">")
 	fact := func(k, v string) {
 		if v != "" {
@@ -650,4 +657,18 @@ func findingClass(f string) string {
 		return "g-untagged"
 	}
 	return "g-invalid"
+}
+
+// findingLabel is the short name of a finding of an agent row, as the card and the Markdown show it.
+func findingLabel(f reconcile.RowFinding) string {
+	switch f.Finding {
+	case reconcile.FindingUnsafeMode:
+		if f.Allowed {
+			return f.Mode + " mode, allowed"
+		}
+		return f.Mode + " mode"
+	case reconcile.FindingLifecycleAncestor:
+		return "package script"
+	}
+	return f.Finding
 }
