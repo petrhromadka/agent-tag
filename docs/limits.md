@@ -1029,7 +1029,6 @@ joins a daemon that left its launcher to its launch ([Runners](runners.md)). Wha
     fleet report carry the counts in `reconcile.json` and nothing more; there is no `listen` column in the Agents table of
     the dashboard (the agent page has it).
 
-
 ## AuthZEN
 
 `authzen` in the hook and gateway policy and `agent-tag pdp serve` ([AuthZEN](authzen.md)) speak the AuthZEN Authorization API 1.0.
