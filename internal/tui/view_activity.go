@@ -21,6 +21,9 @@ func (p *painter) activitySummary() (leftEnd int, info []string) {
 	if denied > 0 {
 		x = p.put(x, 1, strconv.Itoa(denied)+" refused", p.th.Warn) + 3
 	}
+	if n := m.wouldDenyCount(); n > 0 {
+		x = p.put(x, 1, strconv.Itoa(n)+" would be refused", p.th.Warn) + 3
+	}
 	if prompts > 0 {
 		x = p.put(x, 1, plural(prompts, "prompt", "prompts"), p.th.Dim) + 3
 	}
@@ -52,7 +55,7 @@ func (p *painter) resultStyle(word string) Style {
 	switch word {
 	case "error", "denied":
 		return p.th.Badge[ClassInvalid]
-	case "undecided":
+	case "undecided", "would deny":
 		return p.th.Warn
 	case "ok":
 		return p.th.Normal
@@ -78,7 +81,7 @@ func (p *painter) activityList(y0, listH int) {
 		{title: "TOOL", flex: true, min: 8},
 		{title: "CLASS", fixed: 6},
 		{title: "WHAT", flex: true, min: 10},
-		{title: "RESULT", fixed: 9},
+		{title: "RESULT", fixed: 10},
 		{title: "TOOK", fixed: 6, right: true},
 	}
 	for _, c := range rows {
@@ -171,6 +174,13 @@ func (p *painter) activityDetail(c *call) []dline {
 	}
 	if c.pre != nil {
 		out = append(out, dline{label: "decision", value: p.join(c.pre.Decision, labeled("event", c.pre.Event)), st: n})
+		if c.pre.Scope != "" {
+			st := p.th.Warn
+			if c.denied() {
+				st = p.th.Class[ClassInvalid]
+			}
+			out = append(out, dline{label: "scope", value: p.join(scopeWord(c.pre.Scope), Sanitize(c.pre.ScopeMatcher), labeled("by", Sanitize(c.pre.ScopeBy)), Sanitize(c.pre.ScopeDetail)), st: st})
+		}
 	}
 	if ag := m.agentOf(a); ag != nil {
 		out = append(out, dline{label: "agent", badge: ag.Class.Symbol(p.ascii) + " " + ag.Class.Label(), badgeSt: p.th.Badge[ag.Class],
@@ -224,4 +234,17 @@ func exitOf(c *call) string {
 		return ""
 	}
 	return strconv.Itoa(c.post.Exit)
+}
+
+// scopeWord says in words what the record's scope state means.
+func scopeWord(s string) string {
+	switch s {
+	case "denied":
+		return "refused by the tool scope"
+	case "would-deny":
+		return "would be refused (report mode, the call ran)"
+	case "cannot-tell":
+		return "part of the command could not be read"
+	}
+	return Sanitize(s)
 }

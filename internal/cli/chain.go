@@ -180,6 +180,7 @@ type hopInfo struct {
 	Purposes []string        `json:"purposes,omitempty"`
 	Routes   []string        `json:"routes,omitempty"`
 	Hosts    []string        `json:"hosts,omitempty"`
+	Scope    *tag.ToolScope  `json:"scope,omitempty"`
 	Depth    int             `json:"depth,omitempty"`
 	MaxDepth int             `json:"max_depth,omitempty"`
 	Issued   string          `json:"issued"`
@@ -190,24 +191,25 @@ type hopInfo struct {
 
 // chainInfo is a chain in JSON.
 type chainInfo struct {
-	Valid     bool      `json:"valid"`
-	Error     string    `json:"error,omitempty"`
-	Reason    string    `json:"reason,omitempty"`
-	FailedHop *int      `json:"failed_hop,omitempty"`
-	Fix       string    `json:"fix,omitempty"`
-	Owner     string    `json:"owner,omitempty"`
-	KID       string    `json:"kid,omitempty"`
-	Agent     string    `json:"agent,omitempty"`
-	Depth     int       `json:"depth"`
-	Hash      string    `json:"chain_hash,omitempty"`
-	Expires   string    `json:"expires,omitempty"`
-	Purposes  []string  `json:"purposes,omitempty"`
-	Routes    []string  `json:"routes,omitempty"`
-	Hosts     []string  `json:"hosts,omitempty"`
-	Registry  string    `json:"registry,omitempty"`
-	Policy    string    `json:"policy,omitempty"`
-	Hops      []hopInfo `json:"hops"`
-	Checked   string    `json:"checked_at"`
+	Valid     bool           `json:"valid"`
+	Error     string         `json:"error,omitempty"`
+	Reason    string         `json:"reason,omitempty"`
+	FailedHop *int           `json:"failed_hop,omitempty"`
+	Fix       string         `json:"fix,omitempty"`
+	Owner     string         `json:"owner,omitempty"`
+	KID       string         `json:"kid,omitempty"`
+	Agent     string         `json:"agent,omitempty"`
+	Depth     int            `json:"depth"`
+	Hash      string         `json:"chain_hash,omitempty"`
+	Expires   string         `json:"expires,omitempty"`
+	Purposes  []string       `json:"purposes,omitempty"`
+	Routes    []string       `json:"routes,omitempty"`
+	Hosts     []string       `json:"hosts,omitempty"`
+	ToolScope *tag.ToolScope `json:"scope,omitempty"`
+	Registry  string         `json:"registry,omitempty"`
+	Policy    string         `json:"policy,omitempty"`
+	Hops      []hopInfo      `json:"hops"`
+	Checked   string         `json:"checked_at"`
 }
 
 // chainInfoOf describes a chain that verified (err == nil) or the part of it
@@ -253,17 +255,18 @@ func chainInfoOf(chain *tag.Chain, refs *chainRefs, err error, now time.Time) ch
 	scope := tag.ScopeOf(root)
 	info.Owner, info.KID, info.Agent = root.Owner, root.KID, root.Agent
 	info.Expires = root.Expires().Format(time.RFC3339)
-	info.Hops = append(info.Hops, hopInfo{Hop: 0, Kind: "tag", ID: root.ID, Agent: root.Agent, Purposes: scope.Purposes, Hosts: scope.Hosts,
+	info.Hops = append(info.Hops, hopInfo{Hop: 0, Kind: "tag", ID: root.ID, Agent: root.Agent, Purposes: scope.Purposes, Hosts: scope.Hosts, Scope: nonEmptyScope(root.ToolScope),
 		Issued: root.Issued().Format(time.RFC3339), Expires: root.Expires().Format(time.RFC3339), Status: state(0), Entry: root.StatusRef()})
 	for i, r := range receipts {
 		info.Hops = append(info.Hops, hopInfo{Hop: i + 1, Kind: "receipt", ID: r.ID, Agent: r.Agent, Parent: r.Parent,
-			Purposes: r.Purposes, Routes: r.Routes, Hosts: r.Hosts, Depth: r.Depth, MaxDepth: r.MaxDepth,
+			Purposes: r.Purposes, Routes: r.Routes, Hosts: r.Hosts, Scope: nonEmptyScope(r.ToolScope), Depth: r.Depth, MaxDepth: r.MaxDepth,
 			Issued: r.Issued().Format(time.RFC3339), Expires: r.Expires().Format(time.RFC3339), Status: state(i + 1), Entry: r.StatusRef()})
 	}
 	if err == nil && chain != nil {
 		info.Valid, info.Depth, info.Hash, info.Agent = true, chain.Depth(), chain.Hash(), chain.Agent()
 		s := chain.Scope()
 		info.Purposes, info.Routes, info.Hosts = s.Purposes, s.Routes, s.Hosts
+		info.ToolScope = nonEmptyScope(chain.ToolScope())
 		info.Expires = chain.Expires().Format(time.RFC3339)
 	} else {
 		info.Depth = len(receipts)

@@ -183,9 +183,16 @@ func TestWorkspaceRules(t *testing.T) {
 			t.Errorf("%s (%s): rule %q, want %q", name, c.path, got, c.rule)
 		}
 	}
-	// A call without a path is not gated by a path rule, and a policy workspace overrides the hook input's.
-	if r := p.Match(bash(t, "ls /etc"), ws); r != nil {
-		t.Errorf("a shell command was gated by a path rule: %s", r.ID)
+	// A shell command is gated by the paths it touches (version 57); one that touches none is not,
+	// and a policy workspace overrides the hook input's.
+	if r := p.Match(bash(t, "ls /etc"), ws); r == nil || r.ID != "outside" {
+		t.Errorf("a shell command that lists /etc was not gated by the outside rule: %v", r)
+	}
+	if r := p.Match(bash(t, "ls src"), ws); r != nil {
+		t.Errorf("a shell command inside the workspace was gated by a path rule: %s", r.ID)
+	}
+	if r := p.Match(bash(t, "echo hello"), ws); r != nil {
+		t.Errorf("a shell command without a path was gated by a path rule: %s", r.ID)
 	}
 	pw := mustPolicy(t, `{"v":1,"workspace":`+jsonString(outside)+`,"require_approval":[{"id":"outside","outside_workspace":true}]}`)
 	if r := pw.Match(write(filepath.Join(outside, "x")), ws); r != nil {

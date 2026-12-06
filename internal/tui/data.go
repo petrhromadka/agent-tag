@@ -98,8 +98,11 @@ type Agent struct {
 	TagID        string
 	KID          string
 	Launch       string // run, wrap or attach:<kind>
-	TagSource    string
-	ClaimsMyKey  bool
+	// ToolScope describes the tool scope the tag signs, one line per matcher
+	// ("tools: allow Read, Grep"); empty for a tag without one.
+	ToolScope   []string
+	TagSource   string
+	ClaimsMyKey bool
 
 	Account  string
 	Image    string
@@ -227,12 +230,16 @@ type Activity struct {
 	// Summary is the command's program, the file path, the web host or the
 	// MCP server and tool.
 	Summary string
-	// Decision is allow, deny or ask; Status ok, error or unknown (post
-	// records only).
+	// Decision is allow, deny, denied:scope, denied:rule or ask; Status ok,
+	// error or unknown (post records only).
 	Decision, Status string
-	Exit             int
-	HasExit          bool
-	ArgsBytes        int
+	// Scope is denied, would-deny or cannot-tell when the tag's tool scope or
+	// a deny rule found something in the call; ScopeBy, ScopeMatcher and
+	// ScopeDetail say whose, which matcher and the value.
+	Scope, ScopeBy, ScopeMatcher, ScopeDetail string
+	Exit                                      int
+	HasExit                                   bool
+	ArgsBytes                                 int
 
 	seq int // the order the model read the record in
 }

@@ -68,7 +68,7 @@
     for (const ev of events) {
       const name = ev.mcp_server ? 'mcp ' + ev.mcp_server : ev.tool || 'tool';
       by.set(name, (by.get(name) || 0) + 1);
-      if (ev.decision === 'deny') denied++;
+      if (ev.decision === 'deny' || (ev.decision || '').startsWith('denied:')) denied++;
       else if (ev.status === 'error') failed++;
     }
     const tools = [...by.entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));

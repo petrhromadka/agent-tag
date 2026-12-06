@@ -14,6 +14,7 @@ import (
 	"unicode"
 
 	"github.com/petrhromadka/agent-tag/internal/audit"
+	"github.com/petrhromadka/agent-tag/internal/tag"
 )
 
 // PolicyFileName is the hook policy file: in the machine policy directory
@@ -64,25 +65,41 @@ type Rule struct {
 	// Paths match the absolute path a file tool names ("*" in an entry
 	// matches any run of characters, "/" included).
 	Paths []string `json:"paths,omitempty"`
-	// OutsideWorkspace matches a file tool whose path is outside the
+	// OutsideWorkspace matches a call that touches a path outside the
 	// workspace: the policy's workspace, else the working directory the hook
-	// input names, else the one the hook runs in. Shell commands are not
-	// checked for the paths they touch.
+	// input names, else the one the hook runs in. For a shell command the
+	// paths are the ones ShellTouch reads from it.
 	OutsideWorkspace bool `json:"outside_workspace,omitempty"`
 	// MCPServers and MCPTools match the MCP server and tool of an MCP call.
 	MCPServers []string `json:"mcp_servers,omitempty"`
 	MCPTools   []string `json:"mcp_tools,omitempty"`
-	// Hosts match the host of a web tool's URL.
+	// Hosts match the host of a web tool's URL, and of the URLs a shell
+	// command names.
 	Hosts []string `json:"hosts,omitempty"`
+	// Args match a member of the tool's input: a JSON pointer and a glob.
+	Args []tag.ArgEntry `json:"args,omitempty"`
+	// Strict makes a shell command whose paths or hosts cannot be read
+	// (command substitution, "${x:-$(cmd)}", eval, a pipe into a shell)
+	// count as matching the paths, outside_workspace and hosts matchers.
+	// Without it such a command matches them only by the paths that can be
+	// read.
+	Strict bool `json:"strict,omitempty"`
 }
 
 // HookPolicy is a loaded hook policy.
 type HookPolicy struct {
-	// Mode is ModeReport or ModeEnforce.
+	// Mode is ModeReport or ModeEnforce: whether a call that a
+	// require_approval rule gates is held.
 	Mode string
+	// ScopeMode is ModeReport or ModeEnforce: whether a call outside the tag's
+	// scope, or one that a deny rule matches, is refused. In report mode it
+	// runs and the record says "would-deny".
+	ScopeMode string
 	// Workspace overrides the directory OutsideWorkspace measures from.
 	Workspace string
-	Rules     []Rule
+	// Rules are the require_approval rules, Deny the deny rules.
+	Rules []Rule
+	Deny  []Rule
 	// Sources are the files it was read from.
 	Sources []string
 }
@@ -90,11 +107,17 @@ type HookPolicy struct {
 // Enforced reports whether a matching call is held.
 func (p *HookPolicy) Enforced() bool { return p != nil && p.Mode == ModeEnforce }
 
+// ScopeEnforced reports whether a call outside the scope, or one that a deny
+// rule matches, is refused.
+func (p *HookPolicy) ScopeEnforced() bool { return p != nil && p.ScopeMode == ModeEnforce }
+
 type policyFile struct {
 	V               int    `json:"v"`
 	Mode            string `json:"mode,omitempty"`
+	ScopeMode       string `json:"scope_mode,omitempty"`
 	Workspace       string `json:"workspace,omitempty"`
 	RequireApproval []Rule `json:"require_approval"`
+	Deny            []Rule `json:"deny,omitempty"`
 }
 
 var ruleIDRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
@@ -115,7 +138,7 @@ func ParsePolicy(data []byte) (*HookPolicy, error) {
 	if f.V != PolicyVersion {
 		return nil, fmt.Errorf("hook policy: v must be %d", PolicyVersion)
 	}
-	p := &HookPolicy{Mode: ModeReport, Workspace: f.Workspace, Rules: f.RequireApproval}
+	p := &HookPolicy{Mode: ModeReport, ScopeMode: ModeReport, Workspace: f.Workspace, Rules: f.RequireApproval, Deny: f.Deny}
 	switch f.Mode {
 	case "", ModeReport:
 	case ModeEnforce:
@@ -123,33 +146,53 @@ func ParsePolicy(data []byte) (*HookPolicy, error) {
 	default:
 		return nil, fmt.Errorf("hook policy: mode must be %q or %q, not %q", ModeReport, ModeEnforce, f.Mode)
 	}
+	switch f.ScopeMode {
+	case "", ModeReport:
+	case ModeEnforce:
+		p.ScopeMode = ModeEnforce
+	default:
+		return nil, fmt.Errorf("hook policy: scope_mode must be %q or %q, not %q", ModeReport, ModeEnforce, f.ScopeMode)
+	}
 	if f.Workspace != "" && !filepath.IsAbs(f.Workspace) {
 		return nil, fmt.Errorf("hook policy: workspace %q must be an absolute path", f.Workspace)
 	}
-	if len(p.Rules) > maxRules {
+	if len(p.Rules)+len(p.Deny) > maxRules {
 		return nil, fmt.Errorf("hook policy: more than %d rules", maxRules)
 	}
 	seen := map[string]bool{}
-	for i := range p.Rules {
-		r := &p.Rules[i]
-		if !ruleIDRe.MatchString(r.ID) {
-			return nil, fmt.Errorf("hook policy: rule %d needs an id of letters, digits, '.', '_' and '-' (at most 64)", i+1)
-		}
-		if seen[r.ID] {
-			return nil, fmt.Errorf("hook policy: rule id %q is used twice", r.ID)
-		}
-		seen[r.ID] = true
-		if err := r.check(); err != nil {
-			return nil, fmt.Errorf("hook policy: rule %q: %w", r.ID, err)
+	for _, list := range []struct {
+		kind  string
+		rules []Rule
+	}{{"require_approval", p.Rules}, {"deny", p.Deny}} {
+		for i := range list.rules {
+			r := &list.rules[i]
+			if !ruleIDRe.MatchString(r.ID) {
+				return nil, fmt.Errorf("hook policy: %s rule %d needs an id of letters, digits, '.', '_' and '-' (at most 64)", list.kind, i+1)
+			}
+			if seen[r.ID] {
+				return nil, fmt.Errorf("hook policy: rule id %q is used twice", r.ID)
+			}
+			seen[r.ID] = true
+			if err := r.check(); err != nil {
+				return nil, fmt.Errorf("hook policy: rule %q: %w", r.ID, err)
+			}
 		}
 	}
 	return p, nil
 }
 
 func (r *Rule) check() error {
-	n := len(r.Tools) + len(r.Classes) + len(r.Commands) + len(r.Paths) + len(r.MCPServers) + len(r.MCPTools) + len(r.Hosts)
+	n := len(r.Tools) + len(r.Classes) + len(r.Commands) + len(r.Paths) + len(r.MCPServers) + len(r.MCPTools) + len(r.Hosts) + len(r.Args)
 	if n == 0 && !r.OutsideWorkspace {
-		return errors.New("sets no tools, classes, commands, paths, outside_workspace, mcp_servers, mcp_tools or hosts")
+		return errors.New("sets no tools, classes, commands, paths, outside_workspace, mcp_servers, mcp_tools, hosts or args")
+	}
+	if len(r.Args) > maxEntries {
+		return fmt.Errorf("args has more than %d entries", maxEntries)
+	}
+	for _, a := range r.Args {
+		if err := (&tag.ToolScope{Args: &tag.ArgList{Allow: []tag.ArgEntry{a}}}).Validate(); err != nil {
+			return fmt.Errorf("args: %s", strings.TrimPrefix(err.Error(), tag.ErrScopeBad.Error()+": args allow: "))
+		}
 	}
 	if len(r.Message) > MaxMessage {
 		return fmt.Errorf("message is longer than %d bytes", MaxMessage)
@@ -173,8 +216,8 @@ func (r *Rule) check() error {
 		}
 	}
 	for _, p := range r.Paths {
-		if !filepath.IsAbs(p) && !strings.HasPrefix(p, "*") && !strings.HasPrefix(p, "/") {
-			return fmt.Errorf("path %q must be absolute (or start with \"*\")", p)
+		if !filepath.IsAbs(p) && !strings.HasPrefix(p, "*") && !strings.HasPrefix(p, "/") && !strings.HasPrefix(p, "~/") {
+			return fmt.Errorf("path %q must be absolute (or start with \"*\" or \"~/\")", p)
 		}
 	}
 	return nil
@@ -222,74 +265,106 @@ func LoadPolicy(sources ...Source) (*HookPolicy, error) {
 			return nil, fmt.Errorf("%s: %w", p, err)
 		}
 		if merged == nil {
-			merged = &HookPolicy{Mode: ModeReport}
+			merged = &HookPolicy{Mode: ModeReport, ScopeMode: ModeReport}
 		}
 		if pol.Mode == ModeEnforce {
 			merged.Mode = ModeEnforce
 		}
+		if pol.ScopeMode == ModeEnforce {
+			merged.ScopeMode = ModeEnforce
+		}
 		if merged.Workspace == "" {
 			merged.Workspace = pol.Workspace
 		}
-		for _, r := range pol.Rules {
+		for _, r := range append(append([]Rule(nil), pol.Rules...), pol.Deny...) {
 			if other, dup := seen[r.ID]; dup {
 				return nil, fmt.Errorf("hook policy: rule id %q is in %s and in %s", r.ID, other, p)
 			}
 			seen[r.ID] = p
-			merged.Rules = append(merged.Rules, r)
 		}
+		merged.Rules = append(merged.Rules, pol.Rules...)
+		merged.Deny = append(merged.Deny, pol.Deny...)
 		merged.Sources = append(merged.Sources, p)
 	}
 	return merged, nil
 }
 
-// Match returns the first rule that matches the call, or nil. workspace is the
-// directory a relative path and OutsideWorkspace are measured from, "" for the
-// working directory of the process.
+// Match returns the first require_approval rule that matches the call, or
+// nil. workspace is the directory a relative path and OutsideWorkspace are
+// measured from, "" for the working directory of the process.
 func (p *HookPolicy) Match(c audit.Call, workspace string) *Rule {
-	if p == nil {
+	if p == nil || len(p.Rules) == 0 {
 		return nil
 	}
-	ws := p.Workspace
-	if ws == "" {
-		ws = workspace
+	return firstMatch(p.Rules, p.factsOf(c, workspace))
+}
+
+// MatchDeny returns the first deny rule that matches the call, or nil. f are
+// the facts of the call (FactsOf), which the caller shares with the scope
+// check.
+func (p *HookPolicy) MatchDeny(f *Facts) *Rule {
+	if p == nil || len(p.Deny) == 0 {
+		return nil
 	}
-	for i := range p.Rules {
-		if p.Rules[i].matches(c, ws) {
-			return &p.Rules[i]
+	return firstMatch(p.Deny, f)
+}
+
+// factsOf reads a call's facts against the workspace the policy names, else
+// the one given.
+func (p *HookPolicy) factsOf(c audit.Call, workspace string) *Facts {
+	if p != nil && p.Workspace != "" {
+		workspace = p.Workspace
+	}
+	return FactsOf(c, workspace)
+}
+
+// Facts reads a call's facts against the policy's workspace, else workspace.
+func (p *HookPolicy) Facts(c audit.Call, workspace string) *Facts { return p.factsOf(c, workspace) }
+
+func firstMatch(rules []Rule, f *Facts) *Rule {
+	for i := range rules {
+		if rules[i].matches(f) {
+			return &rules[i]
 		}
 	}
 	return nil
 }
 
-func (r *Rule) matches(c audit.Call, workspace string) bool {
-	if len(r.Tools) > 0 && !anyGlobFold(r.Tools, c.Tool) {
+func (r *Rule) matches(f *Facts) bool {
+	if len(r.Tools) > 0 && !anyGlobFold(r.Tools, f.Tool) {
 		return false
 	}
-	if len(r.Classes) > 0 && !anyEqual(r.Classes, c.Class) {
+	if len(r.Classes) > 0 && !anyEqual(r.Classes, f.Class) {
 		return false
 	}
-	if len(r.Commands) > 0 && !commandMatches(c.Command(), r.Commands) {
+	if len(r.Commands) > 0 && !f.commandStartsWith(r.Commands) {
 		return false
 	}
-	if len(r.MCPServers) > 0 && (c.MCPServer == "" || !anyGlobFold(r.MCPServers, c.MCPServer)) {
+	if len(r.MCPServers) > 0 && (f.MCPServer == "" || !anyGlobFold(r.MCPServers, f.MCPServer)) {
 		return false
 	}
-	if len(r.MCPTools) > 0 && (c.MCPTool == "" || !anyGlobFold(r.MCPTools, c.MCPTool)) {
+	if len(r.MCPTools) > 0 && (f.MCPTool == "" || !anyGlobFold(r.MCPTools, f.MCPTool)) {
 		return false
 	}
-	if len(r.Hosts) > 0 && !anyGlobFold(r.Hosts, hostOf(c.URL())) {
+	if len(r.Args) > 0 && !f.anyArg(r.Args) {
+		return false
+	}
+	if len(r.Hosts) > 0 && !f.anyHost(r.Hosts) && (!r.Strict || !f.cannotTell()) {
 		return false
 	}
 	if len(r.Paths) > 0 || r.OutsideWorkspace {
-		p := c.Path()
-		if p == "" {
-			return false
+		ok := false
+		for _, p := range f.Paths {
+			if len(r.Paths) > 0 && !f.pathMatches(r.Paths, p) {
+				continue
+			}
+			if r.OutsideWorkspace && !outside(f.Workspace, p.Abs) {
+				continue
+			}
+			ok = true
+			break
 		}
-		abs := absPath(workspace, p)
-		if len(r.Paths) > 0 && !anyGlob(r.Paths, filepath.ToSlash(abs)) {
-			return false
-		}
-		if r.OutsideWorkspace && !outside(workspace, abs) {
+		if !ok && (!r.Strict || !f.cannotTell()) {
 			return false
 		}
 	}
@@ -299,15 +374,6 @@ func (r *Rule) matches(c audit.Call, workspace string) bool {
 func anyEqual(list []string, s string) bool {
 	for _, v := range list {
 		if v == s {
-			return true
-		}
-	}
-	return false
-}
-
-func anyGlob(list []string, s string) bool {
-	for _, g := range list {
-		if glob(g, s) {
 			return true
 		}
 	}
@@ -432,39 +498,44 @@ var wrapperOptionArgs = map[string]map[string]bool{
 var shells = map[string]bool{"sh": true, "bash": true, "zsh": true, "dash": true, "ksh": true, "fish": true, "cmd": true, "cmd.exe": true,
 	"powershell": true, "powershell.exe": true, "pwsh": true, "pwsh.exe": true}
 
-// commandMatches reports whether any command of the line starts with one of
+// commandsStartWith reports whether any of the commands starts with one of
 // the prefixes, word by word.
-func commandMatches(line string, prefixes []string) bool {
-	if line == "" {
-		return false
-	}
-	var norm [][]string
+func commandsStartWith(cmds [][]string, prefixes []string) bool {
 	for _, p := range prefixes {
-		if w := strings.Fields(p); len(w) > 0 {
-			norm = append(norm, w)
-		}
-	}
-	return anyCommand(line, norm, 0)
-}
-
-func anyCommand(line string, prefixes [][]string, depth int) bool {
-	for _, seg := range splitCommands(line) {
-		words := commandWords(seg)
-		if len(words) == 0 {
+		w := strings.Fields(p)
+		if len(w) == 0 {
 			continue
 		}
-		for _, p := range prefixes {
-			if hasWordPrefix(words, p) {
-				return true
-			}
-		}
-		if depth < 3 {
-			if inner := shellArgument(words); inner != "" && anyCommand(inner, prefixes, depth+1) {
+		for _, c := range cmds {
+			if hasWordPrefix(c, w) {
 				return true
 			}
 		}
 	}
 	return false
+}
+
+// allCommands returns the words of every command of the line, the command of
+// a "bash -c" (to a depth of 3) included next to the shell's own words.
+func allCommands(line string) [][]string {
+	var out [][]string
+	collectCommands(line, 0, &out)
+	return out
+}
+
+func collectCommands(line string, depth int, out *[][]string) {
+	for _, seg := range splitCommands(line) {
+		words := commandWords(seg)
+		if len(words) == 0 {
+			continue
+		}
+		*out = append(*out, words)
+		if depth < 3 {
+			if inner := shellArgument(words); inner != "" {
+				collectCommands(inner, depth+1, out)
+			}
+		}
+	}
 }
 
 func hasWordPrefix(words, prefix []string) bool {
@@ -535,7 +606,8 @@ func shellArgument(words []string) string {
 }
 
 // splitCommands splits a command line at the separators that start another
-// command: ; & | ( ) { } ` and a newline, outside quotes.
+// command: ; & | ( ) { } ` and a newline, outside quotes. A "${...}"
+// parameter expansion is not split.
 func splitCommands(line string) []string {
 	var out []string
 	var b strings.Builder
@@ -547,7 +619,9 @@ func splitCommands(line string) []string {
 		}
 		b.Reset()
 	}
-	for _, r := range line {
+	runes := []rune(line)
+	for i := 0; i < len(runes); i++ {
+		r := runes[i]
 		switch {
 		case esc:
 			esc = false
@@ -563,6 +637,18 @@ func splitCommands(line string) []string {
 		case r == '\'' || r == '"':
 			quote = r
 			b.WriteRune(r)
+		case r == '$' && i+1 < len(runes) && runes[i+1] == '{':
+			depth := 0
+			for ; i < len(runes); i++ {
+				b.WriteRune(runes[i])
+				if runes[i] == '{' {
+					depth++
+				} else if runes[i] == '}' {
+					if depth--; depth == 0 {
+						break
+					}
+				}
+			}
 		case strings.ContainsRune(";&|(){}`\n\r", r):
 			flush()
 		default:

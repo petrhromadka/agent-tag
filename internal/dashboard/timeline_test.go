@@ -87,6 +87,11 @@ func newTimelineFixture(t *testing.T, calls int) tlFixture {
 			decision = audit.Deny
 		case i == 13:
 			status = audit.StatusError
+		case i == 17:
+			tool, class, sum = "Read", audit.ClassFile, "/home/b/.secrets/key"
+			decision = audit.DeniedScope
+		case i == 19:
+			tool, class, sum = "WebFetch", audit.ClassWeb, "evil.example"
 		case i%5 == 0:
 			tool, class, sum = "mcp__memory__create_entities", audit.ClassMCP, "memory/create_entities"
 		}
@@ -95,6 +100,12 @@ func newTimelineFixture(t *testing.T, calls int) tlFixture {
 			Tool: tool, Class: class, Summary: sum, Decision: decision, ArgsSHA256: strings.Repeat("a", 64), ArgsBytes: 22}
 		if class == audit.ClassMCP {
 			base.MCPServer, base.MCPTool = "memory", "create_entities"
+		}
+		switch i {
+		case 17:
+			base.Scope, base.ScopeBy, base.ScopeMatcher, base.ScopeDetail = audit.ScopeDenied, "tag", "paths.deny", "/home/b/.secrets/key matches the deny entry \"~/.secrets/*\""
+		case 19:
+			base.Scope, base.ScopeBy, base.ScopeMatcher, base.ScopeDetail = audit.ScopeWouldDeny, "tag", "tools.deny", "WebFetch matches the deny entry \"WebFetch\""
 		}
 		pre, post := base, base
 		pre.Time, pre.Phase = tlAt(at), audit.Pre
@@ -217,6 +228,13 @@ func TestTimelineJoinsOneSessionInOrder(t *testing.T) {
 	}
 	if tools[11].Decision != audit.Deny || tools[11].Tone != "bad" {
 		t.Errorf("the refused call is %+v", tools[11])
+	}
+	// A call outside the tool scope is refused and marked with the matcher; one that would be refused in report mode is flagged.
+	if e := tools[17]; e.Decision != audit.DeniedScope || e.Tone != "bad" || e.Scope != audit.ScopeDenied || e.ScopeMatcher != "paths.deny" || e.ScopeBy != "tag" || !strings.Contains(e.ScopeDetail, "~/.secrets/*") {
+		t.Errorf("the call outside the scope is %+v", e)
+	}
+	if e := tools[19]; e.Decision != audit.Allow || e.Tone != "warn" || e.Scope != audit.ScopeWouldDeny || e.ScopeMatcher != "tools.deny" {
+		t.Errorf("the call that would be refused is %+v", e)
 	}
 	if tools[13].Status != audit.StatusError || tools[13].Tone != "warn" {
 		t.Errorf("the failed call is %+v", tools[13])

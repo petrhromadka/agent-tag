@@ -281,8 +281,8 @@ published yet: build from source. What is planned next, and why, is in the [road
     ([Human approvals](approvals.md)). The `commands` matcher reads the command the agent reports,
     word by word, through `&&`, `;`, pipes, `sudo`/`env` wrappers and `bash -c`; a command that
     is built at run time (`eval`, an encoded string, a script file, a tool that pushes on its own)
-    is not held, and a shell command is not checked for the paths it touches (only file tools are,
-    by `paths` and `outside_workspace`). An agent that runs as the account that holds the approver
+    is not held, and the paths a shell command touches are read from its text only (see
+    [Tool scope](#tool-scope)). An agent that runs as the account that holds the approver
     private key can read it and approve itself: keep the key in another account, on another
     machine (`approve --out` there, `approve --install` here) or in a signer the agent cannot
     reach. An approval is bound to the digest of one call and one tag, expires (at most 24 hours),
@@ -576,3 +576,37 @@ What the repeated Windows runs of [flake hunt](quality.md#flake-hunt) do not sho
    second (the token has no finer unit), so `--ttl 1s` may hold for 1.9 s. A longer approval than
    the human wanted is the safe direction to be wrong in only by that second; the other signed
    lifetimes (`issue --ttl`, `publish --ttl`) still truncate.
+
+## Tool scope
+
+What a signed tool scope and the deny rules ([Scope and deny rules](approvals.md#scope-and-deny-rules)) do not do.
+
+1. **It is a check of the agent's hook, not a sandbox.** The scope is enforced by `agent-tag hook` where the
+   agent runs it and by the gateway for the routes that reach it. An agent started with hooks off, with its hook file
+   removed, or an agent product whose hook ignores exit status 2 is not held (use `--managed`; blocking is as strong
+   as the vendor's documented hook contract, and **none of it has run against a live agent**: the tests feed the
+   documented PreToolUse payload of each of the 17 integrations to the real binary).
+2. **Paths of a shell command are read from its text.** The hook reads arguments, redirections, option values and
+   the command of `bash -c` and `eval` (three levels deep). It does not read a script file, expand a shell glob
+   (`rm -rf /etc/*` is the path `/etc/*`), know what a program opens by itself (`git`, `make`, `python script.py`
+   open files the line does not name), or follow a variable other than `HOME`. A line it cannot read is "cannot
+   tell": judged on what could be read and, without `strict`, let through. With `strict` it is refused, and an
+   agent can often do the same thing another way, so `strict` makes a scope noisier, not complete. `apply_patch` and
+   other tools that carry paths inside a patch text are not read.
+3. **The hook is fail-open when it cannot find or verify the tag.** The scope is read from the tag in the user's store
+   (or `AGENT_TAG_TOKEN`) and its signature is checked against the trusted owner keys. A hook run without a tag id, with
+   a tag that is not in the store, or with a scope that does not verify applies no tag scope (a note goes to stderr; a
+   deny rule of the policy still applies). Report mode is the default, so nothing is refused until `scope_mode` is
+   `enforce`.
+4. **An allow list judges only the calls that have a value for it.** A `hosts` allow list does not refuse a shell command
+   that names no URL; a call to a tool that reaches the network by itself is not seen by `hosts`. The gateway judges
+   `hosts` as the host of the route's upstream and `mcp_servers` from the route prefix `/mcp/<server>/`, and sees no tool
+   call.
+5. **Narrowing by globs is conservative.** A receipt entry has to equal, or be covered by, an entry of the parent by a
+   check that treats `*` as a plain character in the child; a glob that is narrower but not provably so (`/src/*.go`
+   under `/src/*`) is accepted, and one the check cannot place (`/a*/b` under `/a*`) is refused as `scope-widened`.
+   The owner key signs every receipt, so the check protects against a mistake and a tool, not against the key's owner.
+6. **No policy language.** The matchers are the ones of the hook policy (globs, word prefixes and one JSON pointer per
+   `args` entry). There is no Cedar, CEL or OPA, no condition over two members and no rate or quota.
+7. **Checked in Chrome only, at 1280 and 390 pixels in light and dark** (the agent card and the timeline); `top`
+   was checked in the golden screens at 100x30 and 64x20 and in ASCII.

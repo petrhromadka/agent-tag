@@ -406,6 +406,14 @@
       "owasp_llm": ["LLM06:2025"],
       "owasp_nhi": ["NHI5:2025"]
     },
+    "receipt-scope-widened": {
+      "why": "A sub-agent's receipt allows more tools, paths, hosts or MCP servers than its parent's tool scope: an attempt to widen what the agent may do down the chain.",
+      "atlas": ["AML.T0053"],
+      "atlas_mitigations": ["AML.M0037", "AML.M0028"],
+      "owasp_agentic": ["ASI02", "ASI03", "ASI07"],
+      "owasp_llm": ["LLM06:2025"],
+      "owasp_nhi": ["NHI5:2025"]
+    },
     "receipt-outlives-parent": {
       "why": "A sub-agent's receipt expires after its parent's: authority that outlives its grantor.",
       "atlas_mitigations": ["AML.M0037"],
@@ -476,6 +484,14 @@
       "atlas": ["AML.T0053"],
       "atlas_mitigations": ["AML.M0037", "AML.M0028"],
       "owasp_agentic": ["ASI02", "ASI07"],
+      "owasp_llm": ["LLM06:2025"],
+      "owasp_nhi": ["NHI5:2025"]
+    },
+    "tool-scope": {
+      "why": "The host or MCP server of the route is outside the tool scope that the tag, or the delegation receipt of the sub-agent, signs.",
+      "atlas": ["AML.T0053"],
+      "atlas_mitigations": ["AML.M0028", "AML.M0026"],
+      "owasp_agentic": ["ASI02"],
       "owasp_llm": ["LLM06:2025"],
       "owasp_nhi": ["NHI5:2025"]
     },

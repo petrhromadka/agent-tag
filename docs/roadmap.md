@@ -75,6 +75,7 @@ Linux, macOS and Windows.
 | v47 | Fleet view with history: `agent-tag snapshot`, `dashboard --fleet <dir>` (Fleet, Hosts, Changes), stable device ids, `report --compare` (done) | A report with no history; reports of hosts that name themselves differently counted twice; no view of many hosts, of change over time or of hosts that went silent |
 | v49 | Human approval attestations: a separate approver key, `require_approval` rules for the hook and the gateway, `agent-tag approve`, a Pending tab in `top` and an Approvals page in the dashboard (done) | An agent hook that could only watch: no way to make a risky tool call or route wait for a person, and to prove afterwards who said yes to exactly that call |
 | v37 | UI redesign: dashboard shell, overview with an agent map, agent page, command palette; `top` posture bar and fleet gauge (done) | A dashboard that read as a set of pages, not a security product: no single view of fleet health, no page per agent, no search across pages; a `top` header that counted but did not judge |
+| v57 | Tool scope bound to the tag, and deny rules: a signed `scope` claim (allow and deny lists for tools, classes, commands, paths, outside_workspace, MCP servers and tools, hosts, args), enforced by `agent-tag hook` per agent dialect (exit 2, `denied:scope`, report mode with `would-deny`), `deny` rules in the hook policy that a machine policy keeps, the paths a shell command touches, delegation receipts that only narrow the scope (`scope-widened`), the gateway's route check, and the scope on the agent card, `top` and the timeline (done) | A tag that said who an agent was and how it was started and nothing about what it may do; a `require_approval` rule that only asked, and a `cat ~/.ssh/key` that no path rule saw; a sub-agent whose receipt could not be held to less than its parent's tool access |
 | v53 | OpenTelemetry in and out: `reconcile --input otel:`, `audit import otel:`, the `unaudited-session` finding, `reconcile --format otlp` and `report --otlp`, and the Activity tab of `top` (done) | An audit trail that only existed where an agent's hooks ran, while Claude Code and Codex already export every tool decision and result as OpenTelemetry; verdicts that only agent-tag's own files could carry into an OTLP backend; a `top` that showed who the agents are and not what they did |
 
 | v45 | Threat framework mapping on every verdict, finding, rule and report: `rules/frameworks.json`, MITRE ATLAS v2026.11 and OWASP Agentic, LLM and NHI ids in `reconcile`, `report`, the dashboard, `top` and the generated rules, a coverage table in [the threat model](threat-model.md) (done) | Verdicts, findings and rules that auditors and SOC tickets could not tie to a framework: no ATLAS technique, no OWASP risk on a revoked tag, a permission bypass or an untagged agent, rules with no tags a SIEM could group by, and no honest statement of what agent-tag does not cover |
@@ -1819,3 +1820,32 @@ owner-binding vocabulary.
   not run on macOS or Linux; the gateway test of an approval that ran out (`TestGatewayRequireApproval`)
   still sleeps 2.2 s for real; and a flake that needs a busier runner than the shared one may not
   show in 50 runs. See [limits](limits.md#flaky-test-hunt).
+
+### v57: Tool scope bound to the tag, and deny rules
+
+- **A signed `scope` claim** in the tag payload (format 2), made with `agent-tag issue --scope FILE`: allow and
+  deny lists for `tools`, `classes`, `commands`, `paths`, `mcp_servers`, `mcp_tools`, `hosts` and `args` (JSON
+  pointer and glob), and the booleans `outside_workspace` and `strict`. At most 64 entries per list; validated at signing
+  and when parsed. `verify`, `list`, `reconcile` rows and the dashboard show it.
+- **`agent-tag hook` enforces it** on PreToolUse: out of scope exits 2 with the matcher and the command to ask for a wider
+  tag on stderr, and the action record gets `decision: denied:scope`, `scope`, `scope_by`, `scope_matcher` and
+  `scope_detail`. `scope_mode: report` (default) lets the call run and records `would-deny`. A contract test feeds the
+  documented payload of each of the 17 integrations (`internal/cli/testdata/hook-contract.json`) for out of scope,
+  in scope and report mode.
+- **`deny` rules** in `hook-policy.json` beside `require_approval`, with the same matchers and `args`; a machine policy
+  `deny` rule and `scope_mode: enforce` cannot be relaxed by the user's file.
+- **Paths of a shell command:** `paths` and `outside_workspace` now also see what a shell command touches (arguments,
+  redirections, option values, `bash -c`, `eval`, `$(...)`), with `~`, `$HOME`, `cd`, symbolic links, quotes and escapes handled,
+  and a line that cannot be read (`${x:-$(cmd)}`, the shape of CVE-2026-29783) is "cannot tell", refused with `strict`.
+- **Receipts** carry a `scope` of their own that may narrow and never widen the parent's (`receipt issue --scope`,
+  `verify --chain` reason `scope-widened`, enforced by the hook for the receipt of a launch).
+- **The gateway** holds the route against the scope: `hosts` against the upstream host, `mcp_servers` against `/mcp/<server>/`;
+  403 `tool-scope` in `require` mode, `scope_route: deny` in `observe` mode.
+- **UI:** the scope on the agent card and in Tags (dashboard) and the agent detail of `top`; denied calls and `would deny`
+  in the Activity tab and on the timeline.
+- Tests: per-dialect contract tests, extraction vectors (`cat ~/.ssh/id_ed25519`, `cp a /etc/x`, `bash -c 'rm -rf ~/'`, quoted
+  and escaped paths), the narrowing table, the machine deny rule, and real-binary e2e tests of the hook (exactly the seeded
+  calls refused), the gateway and a widening receipt.
+- Not done: see [Tool scope in limits](limits.md#tool-scope). No script-file or shell glob reading, `apply_patch` paths unread,
+  the hook is fail-open without a verifiable tag, a call to a tool that opens files by itself is judged by its text only, no
+  Cedar, CEL or AuthZEN, and nothing here has run against a live agent.

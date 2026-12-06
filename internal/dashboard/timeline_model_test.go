@@ -81,6 +81,9 @@ assert.strictEqual(M.filterEvents(events.map((e) => (e.decision === 'deny' ? Obj
 assert.strictEqual(M.filterEvents(events, { kinds: new Set(['tool']), q: 'bash call 4243' }).length, 1, 'every word has to match');
 assert.strictEqual(M.filterEvents(events, { kinds: new Set(['tool']), q: 'read call 4243' }).length, 0, 'every word has to match');
 
+// A call the hook refused for being outside the tool scope, or for a deny rule, counts as refused.
+assert.strictEqual(M.summarize([ev(1, 'tool', { decision: 'denied:scope' }), ev(2, 'tool', { decision: 'denied:rule' }), ev(3, 'tool', { decision: 'allow' })]).denied, 2);
+
 // Hostile text is only ever data to the model: it is matched, never interpreted.
 assert.strictEqual(M.filterEvents([ev(1, 'tool', { summary: '<img src=x onerror=alert(1)>' })], { kinds: null, q: 'onerror' }).length, 1);
 

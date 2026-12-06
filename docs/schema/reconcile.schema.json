@@ -82,6 +82,7 @@
           "agent": {"type": "string"},
           "kind": {"type": "string"},
           "purpose": {"type": "string"},
+          "tool_scope": {"type": "object", "description": "The tool scope the tag signs, once its signature verified: allow and deny lists over tools, classes, commands, paths, mcp_servers, mcp_tools, hosts and args, outside_workspace and strict (docs/approvals.md#scope-and-deny-rules). Absent for a tag without one."},
           "mine": {"type": "boolean", "description": "Verified, and the tag's key is in the caller's set (--me, default the owner keys in the store)."},
           "claims_my_key": {"type": "boolean", "description": "The claimed tag id names a key in the caller's set, whether or not the claim holds."},
           "findings": {

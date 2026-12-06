@@ -55,6 +55,32 @@ const (
 	Allow = "allow"
 	Deny  = "deny"
 	Ask   = "ask"
+	// DeniedScope is a call the hook refused because it is outside the scope
+	// the tag (or the delegation receipt) signs; DeniedRule one that a deny
+	// rule of the hook policy refused (docs/approvals.md, "Scope and deny
+	// rules"). Both are decisions of enforce mode (scope_mode); in report mode
+	// the decision is Allow and Record.Scope says ScopeWouldDeny.
+	DeniedScope = "denied:scope"
+	DeniedRule  = "denied:rule"
+)
+
+// IsDenied reports whether a decision refused the call: Deny, DeniedScope
+// or DeniedRule.
+func IsDenied(decision string) bool {
+	return decision == Deny || decision == DeniedScope || decision == DeniedRule
+}
+
+// Scope states of a record (Record.Scope): what the tool scope of the tag, or
+// a deny rule of the hook policy, found for the call.
+const (
+	// ScopeDenied: the call is outside the scope (or a deny rule matched)
+	// and the hook refused it (decision denied:scope or denied:rule).
+	ScopeDenied = "denied"
+	// ScopeWouldDeny: the same, in report mode: the call ran.
+	ScopeWouldDeny = "would-deny"
+	// ScopeCannotTell: part of the shell command could not be read, and the
+	// scope restricts what that part names; without "strict" the call ran.
+	ScopeCannotTell = "cannot-tell"
 )
 
 // Approval states of a record (Record.Approval): what a require_approval rule
@@ -168,14 +194,23 @@ type Record struct {
 	// request ("apr_...", the id 'agent-tag approve' takes), and for a
 	// granted call which approval ("apv_...") and which approver key
 	// (a short key id) let it through.
-	Approval        string   `json:"approval,omitempty"`
-	ApprovalRule    string   `json:"approval_rule,omitempty"`
-	ApprovalRequest string   `json:"approval_request,omitempty"`
-	ApprovalID      string   `json:"approval_id,omitempty"`
-	ApprovedBy      string   `json:"approved_by,omitempty"`
-	Status          string   `json:"status,omitempty"`
-	ExitCode        *int     `json:"exit_code,omitempty"`
-	Truncated       []string `json:"truncated,omitempty"`
+	Approval        string `json:"approval,omitempty"`
+	ApprovalRule    string `json:"approval_rule,omitempty"`
+	ApprovalRequest string `json:"approval_request,omitempty"`
+	ApprovalID      string `json:"approval_id,omitempty"`
+	ApprovedBy      string `json:"approved_by,omitempty"`
+	// Scope is ScopeDenied, ScopeWouldDeny or ScopeCannotTell when the tool
+	// scope of the tag or a deny rule found something in the call; ScopeBy
+	// says whose ("tag", "receipt agr_...", "rule <id>"), ScopeMatcher which
+	// matcher failed ("paths.deny", "tools.allow", "commands.cannot-tell") and
+	// ScopeDetail the value, redacted and bounded.
+	Scope        string   `json:"scope,omitempty"`
+	ScopeBy      string   `json:"scope_by,omitempty"`
+	ScopeMatcher string   `json:"scope_matcher,omitempty"`
+	ScopeDetail  string   `json:"scope_detail,omitempty"`
+	Status       string   `json:"status,omitempty"`
+	ExitCode     *int     `json:"exit_code,omitempty"`
+	Truncated    []string `json:"truncated,omitempty"`
 
 	// Seq and Prev chain the record to the one before it (internal/chain):
 	// its number in the log, and the SHA-256 of the previous line. Records
@@ -243,7 +278,7 @@ func Decode(line []byte) (Record, time.Time, error) {
 	switch {
 	case r.Phase != Pre && r.Phase != Post:
 		return r, at, fmt.Errorf("unknown phase %q", r.Phase)
-	case r.Decision != Allow && r.Decision != Deny && r.Decision != Ask:
+	case r.Decision != Allow && !IsDenied(r.Decision) && r.Decision != Ask:
 		return r, at, fmt.Errorf("unknown decision %q", r.Decision)
 	case r.Tool == "":
 		return r, at, errors.New("no tool name")
@@ -257,6 +292,8 @@ func Decode(line []byte) (Record, time.Time, error) {
 		return r, at, fmt.Errorf("unknown source %q", r.Source)
 	case r.Approval != "" && r.Approval != ApprovalRequired && r.Approval != ApprovalGranted:
 		return r, at, fmt.Errorf("unknown approval state %q", r.Approval)
+	case r.Scope != "" && r.Scope != ScopeDenied && r.Scope != ScopeWouldDeny && r.Scope != ScopeCannotTell:
+		return r, at, fmt.Errorf("unknown scope state %q", r.Scope)
 	case r.Status != "" && r.Status != StatusOK && r.Status != StatusError && r.Status != StatusUnknown:
 		return r, at, fmt.Errorf("unknown status %q", r.Status)
 	}

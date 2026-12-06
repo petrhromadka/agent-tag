@@ -47,3 +47,32 @@ later is not seen. [`scan`, `watch` and `reconcile`](../reconcile.md#findings-of
 what they find as the finding `unsafe-mode`, and the rules in [rules/](../../rules/README.md)
 (`unsafe-permission-bypass`) alert on the flags of the catalog for agents that no launcher with a tag
 started. Verifiers from before v41 ignore `modes` (spec section 6.7).
+
+## Tool scope
+
+The bindings above say who may run the agent and how it is started. A **tool scope** says what the agent may
+do once it runs: the owner signs allow and deny lists over its tools, shell commands, paths, MCP servers,
+hosts and tool arguments, and `agent-tag hook` enforces them on every tool call. It is a JSON file:
+
+```json
+{
+  "tools": {"deny": ["WebFetch"]},
+  "paths": {"deny": ["~/.ssh/*", "*/.env"]},
+  "commands": {"deny": ["git push", "rm"]},
+  "hosts": {"allow": ["*.example.com"]},
+  "outside_workspace": false,
+  "strict": true
+}
+```
+
+```sh
+agent-tag issue --owner "Platform team" --agent ci-bot --kind claude-code --scope scope.json
+```
+
+`agent-tag verify <tag>` prints a summary (`scope  tools deny 1; paths deny 2; ...`) and `--json` the whole
+scope; `top` and the [dashboard](../dashboard.md) show it on the agent. What each member judges, how a call is
+found out of scope, what `strict` does for a command the hook cannot read, and how to roll it out in report mode
+first are in [Approvals: scope and deny rules](../approvals.md#scope-and-deny-rules); the claim itself is
+[section 6.8 of the specification](../spec.md#68-tool-scope). A delegation receipt may
+[narrow it](../receipts.md#narrow-what-a-sub-agent-may-do). Verifiers from before v57 ignore `scope`
+(spec section 4.1): a tag with a scope is enforced only by a hook and a gateway of this version.

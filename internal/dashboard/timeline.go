@@ -19,6 +19,7 @@ import (
 	"github.com/petrhromadka/agent-tag/internal/framework"
 	"github.com/petrhromadka/agent-tag/internal/inventory"
 	"github.com/petrhromadka/agent-tag/internal/launchlog"
+	"github.com/petrhromadka/agent-tag/internal/tag"
 	"github.com/petrhromadka/agent-tag/internal/telemetry"
 )
 
@@ -80,19 +81,27 @@ type TimelineEvent struct {
 	Tone string `json:"tone,omitempty"`
 
 	// Tool calls.
-	Tool       string   `json:"tool,omitempty"`
-	Class      string   `json:"class,omitempty"`
-	Decision   string   `json:"decision,omitempty"`
-	Status     string   `json:"status,omitempty"`
-	ExitCode   *int     `json:"exit_code,omitempty"`
-	MCPServer  string   `json:"mcp_server,omitempty"`
-	MCPTool    string   `json:"mcp_tool,omitempty"`
-	CallID     string   `json:"call_id,omitempty"`
-	DurationMS int64    `json:"ms,omitempty"`
-	ArgsSHA256 string   `json:"args_sha256,omitempty"`
-	ArgsBytes  int      `json:"args_bytes,omitempty"`
-	Args       string   `json:"args,omitempty"`
-	Cut        []string `json:"truncated,omitempty"`
+	Tool     string `json:"tool,omitempty"`
+	Class    string `json:"class,omitempty"`
+	Decision string `json:"decision,omitempty"`
+	// Scope is denied or would-deny when the tool scope of the tag, or a deny
+	// rule of the hook policy, found the call outside what is allowed;
+	// ScopeBy, ScopeMatcher and ScopeDetail say whose, which matcher and the
+	// value (docs/approvals.md#scope-and-deny-rules).
+	Scope        string   `json:"scope,omitempty"`
+	ScopeBy      string   `json:"scope_by,omitempty"`
+	ScopeMatcher string   `json:"scope_matcher,omitempty"`
+	ScopeDetail  string   `json:"scope_detail,omitempty"`
+	Status       string   `json:"status,omitempty"`
+	ExitCode     *int     `json:"exit_code,omitempty"`
+	MCPServer    string   `json:"mcp_server,omitempty"`
+	MCPTool      string   `json:"mcp_tool,omitempty"`
+	CallID       string   `json:"call_id,omitempty"`
+	DurationMS   int64    `json:"ms,omitempty"`
+	ArgsSHA256   string   `json:"args_sha256,omitempty"`
+	ArgsBytes    int      `json:"args_bytes,omitempty"`
+	Args         string   `json:"args,omitempty"`
+	Cut          []string `json:"truncated,omitempty"`
 
 	// Verdicts and launches.
 	Verdict string `json:"verdict,omitempty"`
@@ -191,6 +200,8 @@ type TimelineCard struct {
 	Chain      []string `json:"chain,omitempty"`
 	SubAgent   string   `json:"sub_agent,omitempty"`
 	Frameworks []string `json:"frameworks,omitempty"`
+	// ToolScope is the tool scope the tag signs (spec 6.8), from the tag in the store.
+	ToolScope *tag.ToolScope `json:"tool_scope,omitempty"`
 	// Running names the process, when the agent runs now.
 	Running *TimelineRunning `json:"running,omitempty"`
 }
@@ -664,6 +675,7 @@ func (s *Server) fillCardFromTags(c *TimelineCard) {
 		if c.KID == "" {
 			c.KID = clean(t.KID, 64)
 		}
+		c.ToolScope = t.Scope
 		return
 	}
 }
@@ -763,6 +775,7 @@ func toolEvent(r *audit.Record, at time.Time, n int) TimelineEvent {
 	}
 	ev.Title = ev.Tool
 	ev.Event = r.Phase
+	setScope(&ev, r)
 	toolTone(&ev)
 	return ev
 }
@@ -777,9 +790,10 @@ func finishTool(ev *TimelineEvent, r *audit.Record, at time.Time) {
 		ev.Status, ev.ExitCode = r.Status, r.ExitCode
 	}
 	ev.Event = "call"
-	if r.Decision == audit.Deny || r.Decision == audit.Ask {
+	if audit.IsDenied(r.Decision) || r.Decision == audit.Ask {
 		ev.Decision = r.Decision
 	}
+	setScope(ev, r)
 	if ev.Summary == "" {
 		ev.Summary = clean(r.Summary, maxTimelineText)
 	}
@@ -789,11 +803,22 @@ func finishTool(ev *TimelineEvent, r *audit.Record, at time.Time) {
 	toolTone(ev)
 }
 
+// setScope copies what the tool scope found in the call, bounded and cleaned.
+func setScope(ev *TimelineEvent, r *audit.Record) {
+	if r.Scope == "" {
+		return
+	}
+	ev.Scope = r.Scope
+	ev.ScopeBy = clean(r.ScopeBy, audit.MaxTool)
+	ev.ScopeMatcher = clean(r.ScopeMatcher, audit.MaxTool)
+	ev.ScopeDetail = clean(r.ScopeDetail, audit.MaxSummary)
+}
+
 func toolTone(ev *TimelineEvent) {
 	switch {
-	case ev.Decision == audit.Deny:
+	case audit.IsDenied(ev.Decision):
 		ev.Tone = "bad"
-	case ev.Decision == audit.Ask:
+	case ev.Decision == audit.Ask, ev.Scope == audit.ScopeWouldDeny:
 		ev.Tone = "warn"
 	case ev.Status == audit.StatusError:
 		ev.Tone = "warn"

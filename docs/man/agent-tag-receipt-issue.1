@@ -55,6 +55,9 @@ also read this revocation list file (repeatable)
 \fB\-\-route\fR \fIvalue\fR
 a gateway path prefix the sub\-agent may use, such as /anthropic/ (repeatable; default: the parent's)
 .TP
+\fB\-\-scope\fR \fIstring\fR
+narrow the tool scope of the parent with this JSON file (the same members as 'issue \-\-scope'; default: the parent's); a scope that widens the parent's is refused
+.TP
 \fB\-\-ttl\fR \fIstring\fR
 validity, e.g. 2h; default: the rest of the parent's life, at most 24h; never past the parent's end
 .SH EXAMPLES

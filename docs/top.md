@@ -496,19 +496,19 @@ MCP server and tool), the result and how long the tool ran.
 ```text
  agent-tag top  on build-1  │ ✗ 3/7 accounted for      1 Agents   2 Log   3 Activity   4 Pending 3
  10 tool calls   1 failed   1 refused   2 prompts                         hook 7 · otel 4 · 2 files
-  TIME         SRC    AGENT        TOOL               CLASS   WHAT               RESULT       TOOK
-▶ 11:59:55     hook   release-bot  Bash               shell   go                 running         –
-  11:59:40     hook   release-bot  mcp__memory__cre…  mcp     memory/create_en…  ok          600ms
-  11:59:15     hook   release-bot  Edit               file    /work/src/releas…  ok          100ms
-  11:58:50     otel   review-bot   create_entities    mcp     memory/create_en…  ok          100ms
-  11:58:30     hook   release-bot  Bash               shell   npm                ✗ error       32s
-  11:58:20     hook   audit-bot    web_fetch          web     docs.example.com   running         –
-  11:58:10     hook   release-bot  Read               file    /work/README.md    ok          200ms
-  11:57:58     both   release-bot  Bash               shell   git                ok             3s
-  11:57:40     otel   release-bot  user_prompt        prompt  62 characters      –               –
-  11:56:10     otel   review-bot   shell              shell   –                  ✗ denied        –
-  11:55:02     otel   review-bot   shell              shell   git                ok          300ms
-  11:55:00     otel   review-bot   user_prompt        prompt  28 characters      –               –
+  TIME         SRC    AGENT        TOOL               CLASS   WHAT               RESULT        TOOK
+▶ 11:59:55     hook   release-bot  Bash               shell   go                 running          –
+  11:59:40     hook   release-bot  mcp__memory__cre…  mcp     memory/create_en…  ok           600ms
+  11:59:15     hook   release-bot  Edit               file    /work/src/releas…  ok           100ms
+  11:58:50     otel   review-bot   create_entities    mcp     memory/create_en…  ok           100ms
+  11:58:30     hook   release-bot  Bash               shell   npm                ✗ error        32s
+  11:58:20     hook   audit-bot    web_fetch          web     docs.example.com   running          –
+  11:58:10     hook   release-bot  Read               file    /work/README.md    ok           200ms
+  11:57:58     both   release-bot  Bash               shell   git                ok              3s
+  11:57:40     otel   release-bot  user_prompt        prompt  62 characters      –                –
+  11:56:10     otel   review-bot   shell              shell   –                  ✗ denied         –
+  11:55:02     otel   review-bot   shell              shell   git                ok           300ms
+  11:55:00     otel   review-bot   user_prompt        prompt  28 characters      –                –
 ─ detail ──────────────────────────────────────────────────────────────────────────────────── 1/12 ─
   call      Bash · class shell · summary go
   result    running
@@ -547,6 +547,117 @@ ids, and the launch id that joins it to the launch log, the gateway log and the 
   call id   toolu_5
   launch id 0f3a9c5e17d24b68a1b2c3d4e5f60718
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                                                            n: 1 note · scanned 12:00:00 · every 3s
+ ↑↓ scroll  [ ] prev/next  Enter back  t theme  n notes                             ? help  q quit
+```
+
+### Tool scope: what the tag allows, and what the hook refused
+
+When a tag signs a [tool scope](approvals.md#scope-and-deny-rules) the Agents tab shows it in the
+detail of the agent, one line per matcher: what the owner allowed and denied. It is the owner's text,
+read from the signed tag, shown after the signature verified.
+
+```text
+ agent-tag top  on build-1  │ ✗ 3/7 accounted for      1 Agents   2 Log   3 Activity   4 Pending 3
+ ● 2 mine   ◐ 1 other   ✗ 2 invalid   ○ 2 untagged   ▒▒▒▒░░░▓▓████    sort verdict · search: "4243"
+─ detail (Enter or Esc goes back) ──────────────────────────────────────────────────────────── 1/1 ─
+  verdict   ● mine  a tag of your key holds (verified)
+  tag       agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815
+  owner     Platform team · agent release-bot · for release automation
+  scope     tools: deny WebFetch
+            paths: deny ~/.ssh/*, */.env
+            hosts: allow *.example.com
+            outside_workspace: forbidden
+  process   claude pid 4243 · started 2026-12-05 09:46:00 (2h14m ago) · account builder (1001)
+  launch    run · by pid 4242 agent-tag · key 56475aa75463474c0285df5dbf2bcab7
+  image     /usr/local/bin/claude
+  sha256    c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1
+  started   node 4250
+               └─ npx 4255
+            └─ git 4301
+
+
+
+
+
+
+
+
+
+
+
+                                                            n: 1 note · scanned 12:00:00 · every 3s
+ ↑↓ scroll  [ ] prev/next  Enter back  t theme  n notes                             ? help  q quit
+```
+
+On the Activity tab a call that the hook refused for being outside the scope (or for a deny rule of the
+hook policy) has the result `denied`, and a call that ran in report mode but would have been refused
+has the result `would deny`; the summary line counts both. The detail of a call says which matcher
+failed (`paths.deny`), whose scope it is (the tag, a receipt, or a rule of the hook policy) and the
+value, redacted and cut.
+
+```text
+ agent-tag top  on build-1  │ ✗ 3/7 accounted for      1 Agents   2 Log   3 Activity   4 Pending 3
+ 3 tool calls   1 refused   1 would be refused                                     hook 3 · 2 files
+  TIME         SRC    AGENT        TOOL      CLASS   WHAT          RESULT        TOOK
+▶ 11:59:50     hook   release-bot  Bash      shell   cat           running          –
+  11:59:40     hook   release-bot  WebFetch  web     evil.example  would deny   500ms
+  11:59:30     hook   release-bot  Bash      shell   cat           ✗ denied         –
+
+
+
+
+
+
+
+
+
+─ detail ───────────────────────────────────────────────────────────────────────────────────── 1/3 ─
+  call      Bash · class shell · summary cat
+  result    running
+  decision  allow · event PreToolUse
+  scope     part of the command could not be read · shell.cannot-tell · by tag · parameter
+            expansion
+  agent     ● mine  release-bot · owner Platform team · pid 4243
+  tag       agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815
+  time      2026-12-05 11:59:50
+  source    the agent's tool hook · host build-1
+  session   sess-rb
+  call id   toolu_s3
+
+                                                            n: 1 note · scanned 12:00:00 · every 3s
+ ↑↓ select  Enter detail  f filter  / search  Tab pending  p pause  r refresh       ? help  q quit
+```
+
+```text
+ agent-tag top  on build-1  │ ✗ 3/7 accounted for      1 Agents   2 Log   3 Activity   4 Pending 3
+ 3 tool calls   1 refused   1 would be refused                                     hook 3 · 2 files
+─ detail (Enter or Esc goes back) ──────────────────────────────────────────────────────────── 3/3 ─
+  call      Bash · class shell · summary cat
+  result    denied
+  decision  denied:scope · event PreToolUse
+  scope     refused by the tool scope · paths.deny · by tag · /home/builder/.ssh/id_ed25519 matches
+            the deny entry "~/.ssh/*"
+  agent     ● mine  release-bot · owner Platform team · pid 4243
+  tag       agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815
+  time      2026-12-05 11:59:30
+  source    the agent's tool hook · host build-1
+  session   sess-rb
+  call id   toolu_s1
 
 
 

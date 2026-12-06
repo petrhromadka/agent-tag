@@ -327,7 +327,7 @@ func (s *actionState) add(rec audit.Record, at time.Time) {
 			a.failed++
 		}
 	}
-	if rec.Decision == audit.Deny {
+	if audit.IsDenied(rec.Decision) {
 		a.denied++
 	}
 	if rec.Class != "" && rec.Phase == audit.Pre {

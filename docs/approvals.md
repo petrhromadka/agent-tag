@@ -77,6 +77,8 @@ Read `actions.jsonl` (`approval` is `required` on every call a rule would have h
 | `mode` | `report` (default) or `enforce`. In **report** mode a gated call runs, its record says `approval: required`, and no request is written. In **enforce** mode a gated call is refused until it is approved. A machine policy that says `enforce` cannot be relaxed by the user's file: the strictest mode of the files wins. |
 | `workspace` | An absolute path, the workspace for `outside_workspace`. Default: the working directory the hook input names, else the one the hook runs in. |
 | `require_approval` | The rules. The first that matches gates the call. |
+| `deny` | Rules that refuse a call outright, with the same matchers ([scope and deny rules](#scope-and-deny-rules)). |
+| `scope_mode` | `report` (default) or `enforce`: whether a call outside the tag's scope, or one that a `deny` rule matches, is refused. Separate from `mode`; the strictest of the files wins. |
 
 A rule has an `id` (unique across both files), an optional `message` (up to 512 bytes; the
 operator's note to the agent's user and to the approver) and at least one matcher. A rule
@@ -88,10 +90,12 @@ without a matcher is an error, so that no rule gates everything by accident.
 | `tools` | The tool name as the agent reports it (`Bash`, `Write`, `mcp__prod__query`). `*` matches any run of characters; case does not matter. |
 | `classes` | `shell`, `file`, `mcp`, `web` or `other`. |
 | `commands` | A shell command by its start, **word by word**: `git push` matches `git push origin main` and `sudo git push`, not `git pushx` and not `echo git push`. Each command of a line (`a && b \| c`, `;`, newlines, `(...)`) is checked; leading `VAR=value` words and the wrappers `sudo`, `doas`, `env`, `command`, `exec`, `nohup`, `time`, `nice`, `xargs` and `builtin` (and their options) are skipped; the command of `bash -c '...'` (also `sh`, `zsh`, with `-lc`) is read, to a depth of 3. |
-| `paths` | The absolute path a file tool names. `*` matches any run of characters, `/` included. |
-| `outside_workspace` | `true`: a file tool names a path outside the workspace. The path is made absolute and symbolic links are resolved first, so a link in the workspace that leads out does not hide it. |
+| `paths` | Every absolute path the call touches: the path a file tool names, and for a shell command the paths it reads from the line ([what it reads](#paths-a-shell-command-touches)). `*` matches any run of characters, `/` included; an entry may start with `~/`. |
+| `outside_workspace` | `true`: the call touches a path outside the workspace. The path is made absolute and symbolic links are resolved first, so a link in the workspace that leads out does not hide it. |
 | `mcp_servers`, `mcp_tools` | The MCP server and tool of an MCP call. |
-| `hosts` | The host of a web tool's URL. |
+| `hosts` | The host of a web tool's URL, and of the URLs a shell command names (`curl`, `wget`, `git clone`). |
+| `args` | One member of the tool's input: `{"pointer": "/command", "glob": "*--force*"}`. The pointer is an [RFC 6901](https://www.rfc-editor.org/rfc/rfc6901) JSON pointer into the input, the glob matches the member's value (a string as it is, a number or boolean as JSON, an object or array as compact JSON); `*` matches any run of characters. |
+| `strict` | `true`: a shell command whose paths or hosts cannot be read counts as matching `paths`, `outside_workspace` and `hosts` ([cannot tell](#when-the-hook-cannot-tell)). |
 
 The policy file is read on every call (the hook is a short process), at most 1 MiB, with unknown
 members, a wrong version and bad rules refused. The machine file is checked like the machine
@@ -151,6 +155,130 @@ are records of its log, so they are in the [hash chain](audit.md#tamper-evident-
 export` carries them. The requests and the approvals themselves (the files in the approvals
 directory) are not chained: an approval is a signed token, and a request is a note that `approve`
 reads and that is rewritten on every refusal.
+
+## Scope and deny rules
+
+An approval answers "may it do this once?". Two more things answer "what may it do at all?", and neither
+needs a person: the **scope** the owner signs into the tag, and the **deny rules** an administrator writes in
+the hook policy. Both use the matchers above, and the hook checks them on every call before it looks at
+`require_approval`.
+
+```
+agent runs `cat ~/.ssh/id_ed25519`
+        │  PreToolUse hook: agent-tag hook
+        ▼
+the tag's scope denies paths ~/.ssh/* ──► exit 2, and on stderr:
+   agent-tag: this tool call was not run: it is outside the tool scope of its tag
+   (paths.deny: /home/me/.ssh/id_ed25519 matches the deny entry "~/.ssh/*").
+     call:    Bash: cat ~/.ssh/id_ed25519
+   The scope is signed in the agent's tag. Ask its owner for a tag or a delegation
+   receipt whose scope covers this call.
+```
+
+### The scope in the tag
+
+```sh
+agent-tag issue --owner "Platform team" --agent ci-bot --kind claude-code --scope scope.json
+```
+
+The file has the members `tools`, `classes`, `commands`, `paths`, `mcp_servers`, `mcp_tools`, `hosts` and `args`,
+each as `{"allow": [...], "deny": [...]}` (`args` entries are `{"pointer", "glob"}`), and `outside_workspace`
+and `strict` ([the claim](spec.md#68-tool-scope), [an example](reference/bindings.md#tool-scope)). A call is
+**out of scope** when
+
+- an entry of a `deny` list matches a value of the call: the tool, a command, a path, an MCP server, a host or an
+  argument; or
+- a matcher has an `allow` list, the call has a value for that matcher, and no entry matches it. A matcher judges
+  only the calls that have a value for it: an allow list of `hosts` does not refuse a shell command that names no
+  URL, an allow list of `mcp_servers` judges MCP calls only, an allow list of `commands` judges shell commands
+  (every command of the line has to be allowed, `cd` and `&&` included) and an allow list of `paths` every path a call
+  touches. `tools` and `classes` judge every call, so `{"tools": {"allow": ["Read", "Grep"]}}` is a read-only agent;
+- `outside_workspace` is `false` and the call touches a path outside the workspace.
+
+The hook finds the tag by its id (`AGENT_TAG_ID`, `--tag`, or the attach marker) in the user's store, or in
+`AGENT_TAG_TOKEN` when the launch exported the token, and checks its signature against the trusted owner keys
+before it applies the scope. A scope it cannot verify is not applied, and the hook says so on stderr (the hook is
+fail-open, see [what it is not](#what-it-is-not)). For a launch under a
+[delegation receipt](receipts.md#narrow-what-a-sub-agent-may-do) (`AGENT_TAG_RECEIPT`) the scope of the receipt applies
+as well, so the narrower of the two holds.
+
+### Deny rules in the hook policy
+
+```json
+{
+  "v": 1,
+  "scope_mode": "report",
+  "deny": [
+    {"id": "no-force-push", "commands": ["git push"], "args": [{"pointer": "/command", "glob": "*--force*"}], "message": "Force pushes are not allowed here."},
+    {"id": "keys", "paths": ["~/.ssh/*", "*/.env"], "strict": true},
+    {"id": "prod-mcp", "mcp_servers": ["prod-*"]}
+  ]
+}
+```
+
+A `deny` rule is a `require_approval` rule that no approval lifts: the same matchers (`tools`, `classes`,
+`commands`, `paths`, `outside_workspace`, `mcp_servers`, `mcp_tools`, `hosts`, `args`, `strict`), the same
+`id`, the same `message`, and an administrator can write it without touching any tag. The first rule that
+matches refuses the call, and it is checked before the tag's scope. Rule ids are unique across both lists and
+both files.
+
+### Report first, then enforce
+
+`scope_mode` is `report` unless a file says `enforce`; it applies to the tag's scope and to the deny rules, and
+the approvals' `mode` stays separate. In **report** mode the call runs and its record says what would have
+happened (`scope: would-deny`, with the matcher); in **enforce** mode the call is refused with exit status 2 and the
+reason on stderr, the way an approval is, and the record says `decision: denied:scope` (the tag's scope or a
+receipt's) or `denied:rule` (a deny rule). Put `"scope_mode": "enforce"` in the machine policy to make it
+final: **the user's file cannot relax it, and it cannot remove a deny rule of the machine's.** The rules of both
+files apply together, the strictest `scope_mode` wins, and a user file that cannot be read (a syntax error, or a rule id
+that the machine file already uses) is dropped with a note on stderr while the machine file still applies.
+
+Read `actions.jsonl` for `scope: would-deny` for a week (the [Activity tab of `top`](top.md#tool-scope-what-the-tag-allows-and-what-the-hook-refused)
+and the dashboard timeline mark them), then change `scope_mode`.
+
+### Paths a shell command touches
+
+Version 49 matched only the path a file tool names, so `cat ~/.ssh/id_ed25519` slipped past a rule on
+`~/.ssh/*`. The hook now reads the paths and URLs out of a shell command with the word splitter the `commands`
+matcher uses:
+
+| Read from the line | Examples |
+| --- | --- |
+| The arguments of programs that take paths | `cat ~/.ssh/key`, `cp a /etc/x`, `rm -rf ~/`, `ls`, `mv`, `chmod`, `tar -C /opt`, `sed`, `grep`, `ssh -i key` |
+| Path-like arguments of any other program (a word with a `/`, starting with `~` or `.`) | `python3 /opt/x/run.py`, `git -C /srv/repo status` |
+| Redirections | `> /etc/motd`, `>>log`, `2> err`, `< file`, `&>out` (`2>&1` and `/dev/null` are no paths) |
+| Options that take a file or a directory | `curl -o`, `-T`, `-d @file`, `--output=...`, `wget -O`, `dd of=`, `tar -f`, `cp -t` |
+| The command of a `bash -c`, `sh -c`, `eval` (to a depth of 3), and what is inside `$(...)` and backticks | `bash -c 'rm -rf ~/'` |
+| URLs, for the `hosts` matcher | `curl https://example.com/x.sh` |
+
+`~` and `$HOME` are expanded, relative paths are made absolute against the workspace (and against the directory a
+`cd` of the line changed to), symbolic links are followed, and quotes, escapes and the bodies of here-documents are
+handled (`cat "/etc/my file"`, `cat /etc/my\ file`). A shell glob is matched as the text it is: `rm -rf /etc/*` has the
+path `/etc/*`.
+
+### When the hook cannot tell
+
+Some command lines cannot be read before the shell runs them: a command or process substitution (`$(cmd)`,
+`` `cmd` ``, `<(cmd)`), a parameter expansion with an operator (`${x:-$(cmd)}`, the shape of CVE-2026-29783,
+`${!name}`), a variable other than `HOME` in a path, ANSI-C quoting (`$'\x2fetc'`), `eval`, `source` and a pipe into a
+shell (`curl ... | sh`). The hook judges what it can read of such a line (the inner commands of a substitution are
+read too) and then:
+
+- **without `strict`**, lets the call through if nothing it read is denied, and records `scope: cannot-tell` when the
+  scope restricts paths, hosts, commands or the workspace, so the unreadable lines can be found in the log;
+- **with `strict`** (`"strict": true` in the scope or in a deny rule), counts the unreadable line as matching the
+  `paths`, `hosts` and `outside_workspace` matchers: a scope or rule that is strict refuses it, in enforce mode.
+
+### What the records say
+
+The action record gets `decision` `denied:scope` or `denied:rule` for a refused call, and `scope` (`denied`, `would-deny`
+or `cannot-tell`), `scope_by` (`tag`, `receipt <id>` or `rule <id>`), `scope_matcher` (`paths.deny`, `tools.allow`,
+`hosts.allow`, `args.deny`, `outside_workspace`, `paths.cannot-tell`; for a deny rule the matchers it sets, joined with `+`)
+and `scope_detail` (the value, redacted and cut) for any call the scope or a rule found fault with. They are in the
+[hash chain](audit.md#tamper-evident-logs) like every record, and in the [schema](schema/action-record.schema.json).
+`agent-tag top` shows the scope on the agent and marks the refused calls (`denied`) and those that would be (`would deny`)
+on the Activity tab; the dashboard shows the scope on the agent's card and in Tags, and marks the calls on the
+timeline. A [gateway](gateway.md#tool-scope-on-the-route) maps the `hosts` and `mcp_servers` of the scope onto its routes.
 
 ## What it is not
 

@@ -146,6 +146,15 @@ enforcement. The tag id and the agent kind in the command are the launch's own.
 
 ![A launch with only the launch log: every other source says what is missing and how to record it](img/timeline/missing-desktop-light.png)
 
+**Tool scope.** The agent's page and the Tags page show the [tool scope](approvals.md#scope-and-deny-rules) the tag
+signs, one line per matcher with what it allows and denies. On the timeline a call that the hook refused for being
+outside the scope is marked *Outside scope* (a deny rule: *Denied by rule*), and the details name the matcher, whose
+scope it is and the value; in report mode a call that would be refused is marked *Would be refused* and counts for
+*Needs a look*.
+
+![The agent card with its tool scope, light](img/scope/scope-card-desktop-light.png)
+![The refused calls on the timeline, with the matcher in the details, dark](img/scope/scope-list-desktop-dark.png)
+
 **Filters.** The kind chips (with their counts) show only the kinds you press, *Needs a look* keeps
 what was refused, failed, changed, new or enforced, and the search box takes words that every
 matching event must contain (a tool, a target, a reason, an MCP server, a pid). Filters are in the

@@ -16,6 +16,9 @@ import (
 // a require_approval rule holds it and whether a person has approved it.
 type Gate struct {
 	Policy *HookPolicy
+	// Facts are the facts of the call, when the caller has read them already
+	// (HookPolicy.Facts); nil reads them.
+	Facts *Facts
 	// Dir is the approvals directory.
 	Dir string
 	// Approvers returns the approver keys to trust; it is called only for a
@@ -57,7 +60,12 @@ type Outcome struct {
 // determined; the outcome then says to deny (the call is gated and nobody
 // vouched for it).
 func (g Gate) Check(c audit.Call, rec audit.Record, who Who) (Outcome, error) {
-	rule := g.Policy.Match(c, WorkspaceOf(c))
+	var rule *Rule
+	if g.Facts != nil && g.Policy != nil {
+		rule = firstMatch(g.Policy.Rules, g.Facts)
+	} else {
+		rule = g.Policy.Match(c, WorkspaceOf(c))
+	}
 	if rule == nil {
 		return Outcome{}, nil
 	}

@@ -186,6 +186,7 @@
     field(kv, 'Agent', a.agent ? a.agent + (a.kind ? ' (' + a.kind + ')' : '') : a.kind);
     field(kv, 'Purpose', a.purpose);
     field(kv, 'Launch', a.launch);
+    field(kv, 'Tool scope', AT.scopeView(a.tool_scope));
     field(kv, 'Launch id', a.launch_id, { mono: true, copy: true, what: 'the launch id' });
     field(kv, 'Tag found in', a.tag_source);
     if (a.links) for (const [k, v] of Object.entries(a.links)) field(kv, k, v, { mono: true, copy: true });

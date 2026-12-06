@@ -380,6 +380,18 @@ the summary). The check runs before the policy, so a refused request uses no quo
 still sees the tag's owner, agent and purpose. A gateway older than v43 does not know the certificate's
 `chain` member and enforces nothing of the chain.
 
+## Tool scope on the route
+
+A tag or a leaf receipt may sign a [tool scope](approvals.md#scope-and-deny-rules). The gateway cannot see tool
+calls, but it holds each request against the two matchers it can: `hosts` judges the host of the route's upstream
+and `mcp_servers` judges the server of a route with the prefix `/mcp/<server>/`. In `require` mode a request outside
+the scope is a 403 with the reason `tool-scope` (code `agent_tag_tool_scope`) and the matcher as the rule
+(`hosts.allow`, `hosts.deny`, `mcp_servers.deny`); in `observe` mode it is forwarded and logged with
+`scope_route: "deny"` and counted as not enforced in the summary. The log has `scope_route`, `scope_matcher` and
+`scope_by` (`tag` or `receipt <id>`). The check runs after the proof and the receipts and before the policy, so a
+refused request uses no quota. A gateway older than v57 ignores the scope. The authorization endpoint (`--authz`)
+knows no upstream: it judges only the MCP server of the path.
+
 ## Operations
 
 This is what to run the gateway in production with: probes for the load balancer, metrics for the

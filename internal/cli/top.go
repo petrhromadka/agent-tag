@@ -175,7 +175,8 @@ func topData(res *scanResult, device, logPath string) tui.Data {
 			Name: r.Name, CatalogAgent: r.CatalogAgent, Agent: r.Agent, Owner: r.Owner, Purpose: r.Purpose,
 			TagID: r.TagID, KID: r.KID, Launch: r.Launch, TagSource: r.TagSource, ClaimsMyKey: r.ClaimsMyKey,
 			Image: r.Image, SHA256: r.SHA256, Signer: r.Signer, Notes: r.Notes,
-			Tree: agentTree(rep, r, ppid),
+			ToolScope: r.ToolScope.Lines(),
+			Tree:      agentTree(rep, r, ppid),
 		}
 		if r.Frameworks != nil {
 			a.Frameworks = *r.Frameworks
