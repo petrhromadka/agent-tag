@@ -11,6 +11,8 @@ import (
 	"strings"
 	"time"
 	"unicode"
+
+	"github.com/petrhromadka/agent-tag/internal/statuslist"
 )
 
 const (
@@ -69,11 +71,15 @@ var (
 	ErrRevoked       = errors.New("tag revoked")
 	ErrHostNotAllow  = errors.New("host not allowed by tag")
 	ErrRevocationBad = errors.New("revocation list invalid")
+	ErrStatusBad     = errors.New("status list cannot be used")
 	ErrOldVersion    = errors.New("tag format version not allowed")
 )
 
-// Payload is the signed content of a tag. Users, Exe, Launch and Links are
-// version 2 members; a version 1 tag never has them.
+// Payload is the signed content of a tag. Users, Exe, Launch, Links and Status
+// are version 2 members; a version 1 tag never has them. Status is the
+// Token Status List claim (RFC-to-be 10100): where the owner's status list
+// keeps the bit that says whether this tag is revoked. Verifiers that do not
+// know the claim ignore it.
 type Payload struct {
 	V         int               `json:"v"`
 	ID        string            `json:"id"`
@@ -89,6 +95,15 @@ type Payload struct {
 	Exe       []string          `json:"exe,omitempty"`
 	Launch    []string          `json:"launch,omitempty"`
 	Links     map[string]string `json:"links,omitempty"`
+	Status    *statuslist.Claim `json:"status,omitempty"`
+}
+
+// StatusRef returns the status list entry the tag points at, or nil.
+func (p *Payload) StatusRef() *statuslist.Ref {
+	if p.Status == nil {
+		return nil
+	}
+	return p.Status.StatusList
 }
 
 // HasBindings reports whether the payload restricts users, executables or
@@ -150,8 +165,8 @@ func (p *Payload) Validate() error {
 		if !IDPattern.MatchString(p.ID) {
 			return fmt.Errorf("%w: invalid version 1 id %q", ErrMalformed, p.ID)
 		}
-		if len(p.Users) > 0 || len(p.Exe) > 0 || len(p.Launch) > 0 || len(p.Links) > 0 {
-			return fmt.Errorf("%w: bindings and links need format version 2", ErrMalformed)
+		if len(p.Users) > 0 || len(p.Exe) > 0 || len(p.Launch) > 0 || len(p.Links) > 0 || p.Status != nil {
+			return fmt.Errorf("%w: bindings, links and a status claim need format version 2", ErrMalformed)
 		}
 	case Version:
 		if !IDPatternV2.MatchString(p.ID) {
@@ -210,6 +225,9 @@ func (p *Payload) Validate() error {
 		if err := checkText("link "+k, v, 1, maxLinkVal); err != nil {
 			return err
 		}
+	}
+	if err := p.Status.Validate(); err != nil {
+		return fmt.Errorf("%w: %w", ErrMalformed, err)
 	}
 	return nil
 }
@@ -340,7 +358,7 @@ func decodePayload(raw []byte, v int) (Payload, error) {
 		return p, fmt.Errorf("%w: this serialization must carry version %d, not %d", ErrMalformed, v, p.V)
 	}
 	if v == Version1 {
-		p.Users, p.Exe, p.Launch, p.Links = nil, nil, nil, nil
+		p.Users, p.Exe, p.Launch, p.Links, p.Status = nil, nil, nil, nil, nil
 	}
 	if err := p.Validate(); err != nil {
 		return p, err
@@ -363,6 +381,11 @@ type VerifyOptions struct {
 	Revocations RevocationChecker
 	// MinVersion refuses tags of an older format version (0 accepts all).
 	MinVersion int
+	// Statuses, when non-nil, is consulted for a tag with a status claim. A
+	// list that says the tag is not valid refuses it as revoked; a list that
+	// cannot answer (expired, too short) refuses it with ErrStatusBad; no list
+	// at all says nothing, and the tag is judged by the revocation lists.
+	Statuses statuslist.Source
 }
 
 // Verify parses a tag and checks, in order: format, signing key trust,
@@ -400,7 +423,33 @@ func Verify(token string, trust TrustSet, opts VerifyOptions) (*Tag, error) {
 	if opts.Revocations != nil && opts.Revocations.IsRevoked(t.ID) {
 		return t, fmt.Errorf("%w: %s", ErrRevoked, t.ID)
 	}
+	if err := checkStatus(t, opts.Statuses, now); err != nil {
+		return t, err
+	}
 	return t, nil
+}
+
+// checkStatus asks the status lists about a tag with a status claim.
+func checkStatus(t *Tag, src statuslist.Source, now time.Time) error {
+	ref := t.StatusRef()
+	if ref == nil || src == nil {
+		return nil
+	}
+	res, err := src.Lookup(t.KID, *ref, now)
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrStatusBad, err)
+	}
+	if res.Found && res.Value != statuslist.Valid {
+		return fmt.Errorf("%w: %s (the status list %s says %s at index %d)", ErrRevoked, t.ID, ref.URI, statuslist.Name(res.Value), ref.Idx)
+	}
+	return nil
+}
+
+// CheckStatus checks a parsed tag against status lists alone: nil when the tag
+// has no status claim or no list knows it, ErrRevoked when a list says it is
+// not valid.
+func CheckStatus(t *Tag, src statuslist.Source, now time.Time) error {
+	return checkStatus(t, src, now)
 }
 
 // HostAllowed matches host against the allowed list, case-insensitively.

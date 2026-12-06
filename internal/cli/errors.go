@@ -79,6 +79,7 @@ var fixRules = []fixRule{
 	rule(`no device key|device key: none`, "create this device's key with 'agent-tag device init'"),
 	rule(`device key exists already`, "keep the existing device key, or remove the file named above to start over (delegations made for it stop working)"),
 	rule(`tag not found|is not in .*tags`, "check the id with 'agent-tag list --tags', or fetch the owner's registry with 'agent-tag pull <registry URL or directory>'"),
+	rule(`status list (cannot be used|invalid|seq \d+ of this key was already seen)`, "get the owner's current status list with 'agent-tag pull <registry>'; the owner re-signs it with 'agent-tag revoke --refresh' and publishes it with 'agent-tag publish'"),
 	rule(`rollback`, "the revocation list on this machine is newer than the one offered; get the owner's current list with 'agent-tag pull', or ask them to re-sign with 'agent-tag revoke --refresh'"),
 	rule(`no revocation list for key`, "pull the owner's registry with 'agent-tag pull <registry>', or pass the owner's list with --revocations <file>"),
 	rule(`machine policy requires a current revocation list`, "ask the owner to re-publish ('agent-tag publish') or re-sign ('agent-tag revoke --refresh'), then run 'agent-tag pull'"),

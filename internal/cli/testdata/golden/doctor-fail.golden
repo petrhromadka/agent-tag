@@ -15,6 +15,7 @@ Trust
 Registries and revocations
   pass  registry cache            no registry pulled (only needed to trust other owners' tags)
   pass  revocations kkkkkkkkkkkk  seq 1, 1 revoked, signed 47h in the future
+  pass  status list kkkkkkkkkkkk  seq 2, 1 of 131072 entries revoked, signed 47h in the future (urn:agent-tag:status-list:kkkkkkkkkkkk)
 
 Attach hooks
   pass  claude-code               attach hook in ~/.claude/settings.json (agent found at /usr/bin/claude)
@@ -27,4 +28,4 @@ Clock
   FAIL  system clock              0000-00-00T00:00:00Z, but revocation list kkkkkkkkkkkk signed at 0000-00-00T00:00:00Z: the clock is behind by at least 47h
                                   fix: sync the clock (timedatectl set-ntp true, or Date & Time settings); with a clock behind, tags that are valid show as not yet valid
 
-needs attention: 8 passed, 0 warnings, 2 failed
+needs attention: 9 passed, 0 warnings, 2 failed

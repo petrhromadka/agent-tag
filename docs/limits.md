@@ -210,3 +210,17 @@ published yet: build from source. What is planned next, and why, is in the [road
     enforced. Tokens are not money. The OpenAI and Anthropic body fields and the LiteLLM hook follow
     the vendors' documentation, not a live account; the identity headers can be trusted by the
     upstream only if nothing but the gateway can send them.
+23. **The status list is read from files, never fetched, and no other implementation has read
+    it.** The `uri` of a tag's status claim is an identifier that verifiers match to the list of
+    the same `sub`; by default a URN, which no HTTP client can resolve. An owner who wants an
+    SD-JWT or passport validator elsewhere to fetch the list serves `statuslists/<key id>.sl` at
+    the URL and issues with `--status-uri`; the file is served as it is, without the
+    `application/statuslist+jwt` content type, until the web server sets it. Only EdDSA lists
+    are read (other algorithms are refused), the CBOR form is not written, and only `VALID` and
+    `INVALID` are written (`SUSPENDED` is read, not written). The encoding is tested against the
+    draft's published vectors and example, not against a second implementation. A status list
+    is exactly as current as the last `pull`, like the revocation list (limit 7); `reconcile`
+    dates a revocation by the list's signing time when no revocation list dates it, so a
+    revocation can look later than it was. Registries published by an agent-tag older than v44
+    carry no status list, and a machine policy with `require_revocations` refuses their tags that
+    have a status claim.

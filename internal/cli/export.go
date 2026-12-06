@@ -15,6 +15,7 @@ import (
 	"github.com/petrhromadka/agent-tag/internal/launchlog"
 	"github.com/petrhromadka/agent-tag/internal/marker"
 	"github.com/petrhromadka/agent-tag/internal/passport"
+	"github.com/petrhromadka/agent-tag/internal/statuslist"
 	"github.com/petrhromadka/agent-tag/internal/store"
 	"github.com/petrhromadka/agent-tag/internal/tag"
 )
@@ -224,12 +225,17 @@ func (a *App) passportSummary(c *passport.Claims, signed bool) {
 	if c.AgentTag.LaunchID != "" {
 		fields = append(fields, field{"launch", fmt.Sprintf("%s on %s (%s)", c.AgentTag.LaunchID, c.AgentTag.Host, c.AgentTag.Launch)})
 	}
+	if len(c.Status) > 0 {
+		if ref, err := statuslist.ParseClaim(c.Status); err == nil {
+			fields = append(fields, field{"status", fmt.Sprintf("entry %d of %s (revoking the tag revokes the passport)", ref.StatusList.Idx, ref.StatusList.URI)})
+		}
+	}
 	writeFields(a.Stderr, st, "  ", fields)
 	if !signed {
 		a.errorf("note: not signed; add --sign to sign it with the owner key (the draft wants a JWT)")
 	}
 	if len(c.Status) == 0 {
-		a.errorf("note: no status claim; agent-tag has no token status list to point to, and the draft recommends one")
+		a.errorf("note: no status claim: the tag was issued without a status list entry (issue a new tag; without --no-status it gets one), so nothing says whether the passport is revoked")
 	}
 }
 
@@ -308,6 +314,8 @@ func (a *App) exportVerify(args []string) int {
 	var pub repeated
 	fs.Var(&pub, "pub", "trust only this public key file instead of the store's trusted keys (repeatable)")
 	ctrl := fs.String("controller-doc", "", "the controller's /.well-known/agent-controller document, saved as a file, to check iss against")
+	var statusFiles repeated
+	fs.Var(&statusFiles, "status-list", "also read this status list file (RFC-to-be 10100), to check the passport's status claim offline (repeatable)")
 	asJSON := a.jsonFlag(fs)
 	pos, code, ok := a.parse(fs, args)
 	if !ok {
@@ -334,7 +342,7 @@ func (a *App) exportVerify(args []string) int {
 	now := time.Now()
 	res := exportResult{Signed: tok.Signed, Claims: &tok.Claims}
 	res.Checks = tok.Checks(now)
-	v, verr := a.loadVerifier(s, pub, nil)
+	v, verr := a.loadVerifier(s, pub, statusFiles)
 
 	// Signature: the passport's kid must name a key this machine trusts.
 	switch {
@@ -369,11 +377,7 @@ func (a *App) exportVerify(args []string) int {
 	res.Checks = append(res.Checks, a.tagChecks(s, v, verr, tok, &res, now)...)
 	sort.SliceStable(res.Checks, func(i, j int) bool { return checkOrder[res.Checks[i].Name] < checkOrder[res.Checks[j].Name] })
 
-	if len(tok.Claims.Status) == 0 {
-		res.Checks = append(res.Checks, passport.Check{Name: "status", State: passport.Skip, Detail: "no status claim; nothing to check for revocation of the passport itself"})
-	} else {
-		res.Checks = append(res.Checks, passport.Check{Name: "status", State: passport.Skip, Detail: "status list not fetched (offline)"})
-	}
+	res.Checks = append(res.Checks, statusCheck(v, verr, tok, now))
 
 	res.Valid = true
 	for _, c := range res.Checks {
@@ -390,6 +394,50 @@ func (a *App) exportVerify(args []string) int {
 		return exitInvalid
 	}
 	return exitOK
+}
+
+// statusCheck is the draft's status step, run offline: the passport's status
+// claim names an entry of the owner's Token Status List, and a list this
+// machine holds (from a pulled registry, the store, or --status-list) says
+// whether the entry is still valid. Without such a list the step is skipped,
+// not passed.
+func statusCheck(v *verifier, verr error, tok *passport.Token, now time.Time) passport.Check {
+	c := passport.Check{Name: "status"}
+	if len(tok.Claims.Status) == 0 {
+		c.State, c.Detail = passport.Skip, "no status claim; the tag was issued without a status list entry, so nothing says whether the passport is revoked"
+		return c
+	}
+	claim, err := statuslist.ParseClaim(tok.Claims.Status)
+	if err != nil {
+		c.State, c.Detail = passport.Fail, err.Error()
+		return c
+	}
+	ref := *claim.StatusList
+	if verr != nil {
+		c.State, c.Detail = passport.Skip, "no status lists could be loaded: "+verr.Error()
+		return c
+	}
+	kid := tok.Kid
+	if key, ok := v.trust.Lookup(tok.Kid); ok {
+		kid = tag.Fingerprint(key)
+	}
+	res, err := v.status.Lookup(kid, ref, now)
+	switch {
+	case err != nil:
+		c.State, c.Detail = passport.Fail, err.Error()
+	case !res.Found:
+		c.State, c.Detail = passport.Skip, fmt.Sprintf("this machine holds no list %s of key %s (pull the owner's registry with 'agent-tag pull', or pass the list with --status-list <file>)", ref.URI, tag.ShortKeyID(kid))
+	case res.Value != statuslist.Valid:
+		c.State, c.Detail = passport.Fail, fmt.Sprintf("the status list says %s at entry %d (list seq %d, signed %s)", statuslist.Name(res.Value), ref.Idx, res.Token.Seq(), res.Token.SignedAt().Format(time.RFC3339))
+	default:
+		c.State, c.Detail = passport.OK, fmt.Sprintf("valid at entry %d of %s (list seq %d, signed %s)", ref.Idx, ref.URI, res.Token.Seq(), res.Token.SignedAt().Format(time.RFC3339))
+		if v.policy != nil && v.policy.RequireRevocations != nil {
+			if err := v.freshStatus(kid, ref, now, v.policy.RequireRevocations.MaxAge); err != nil {
+				c.State, c.Detail = passport.Fail, err.Error()
+			}
+		}
+	}
+	return c
 }
 
 // checkOrder is the order checks are listed in: the passport's own, then

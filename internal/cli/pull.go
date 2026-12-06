@@ -45,6 +45,12 @@ func (a *App) pull(args []string) int {
 		return exitInvalid
 	}
 	p.RevocationSeen = func(short string) int64 { return seen[short] }
+	statusSeen, err := s.StatusSeqs()
+	if err != nil {
+		a.errorf("%v", err)
+		return exitInvalid
+	}
+	p.StatusSeen = func(short string) int64 { return statusSeen[short] }
 
 	sources := pos
 	if len(sources) == 0 {
@@ -95,7 +101,10 @@ func (a *App) pull(args []string) int {
 			if r.RevSeq > 0 {
 				rev = fmt.Sprintf("revocation list seq %d", r.RevSeq)
 			}
-			j.Tags, j.RevocationSeq = r.Tags, r.RevSeq
+			j.Tags, j.RevocationSeq, j.StatusListSeq = r.Tags, r.RevSeq, r.StatusSeq
+			if r.StatusSeq > 0 {
+				rev += fmt.Sprintf(", status list seq %d", r.StatusSeq)
+			}
 			what = fmt.Sprintf("registry of key %s, seq %d, %d tags, %s", j.Key, r.Seq, r.Tags, rev)
 		}
 		js = append(js, j)
@@ -122,6 +131,7 @@ type pullJSON struct {
 	Seq           int64  `json:"seq,omitempty"`
 	Tags          int    `json:"tags,omitempty"`
 	RevocationSeq int64  `json:"revocation_seq,omitempty"`
+	StatusListSeq int64  `json:"status_list_seq,omitempty"`
 	OwnerKeys     int    `json:"owner_keys,omitempty"`
 	Registries    int    `json:"registries,omitempty"`
 	Expires       string `json:"expires,omitempty"`

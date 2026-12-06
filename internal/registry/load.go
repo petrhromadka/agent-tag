@@ -25,6 +25,7 @@ type Registry struct {
 	pub    ed25519.PublicKey
 	files  map[string][]byte
 	revSeq int64 // seq of the carried revocation list, 0 when there is none
+	stSeq  int64 // seq of the carried status list, 0 when there is none
 }
 
 // Short returns the owner's short key id.
@@ -57,6 +58,16 @@ func (r *Registry) Tags() []string {
 func (r *Registry) Revocations() string {
 	return strings.TrimSpace(string(r.files[revocationPath(r.Short())]))
 }
+
+// StatusList returns the serialized status list the registry carries, or ""
+// when it carries none.
+func (r *Registry) StatusList() string {
+	return strings.TrimSpace(string(r.files[statusPath(r.Short())]))
+}
+
+// StatusSeq returns the seq of the carried status list and whether there is
+// one.
+func (r *Registry) StatusSeq() (int64, bool) { return r.stSeq, r.stSeq > 0 }
 
 // RevocationSeq returns the seq of the carried revocation list and whether
 // there is one.
@@ -268,6 +279,13 @@ func verifyEntry(e Entry, trust tag.TrustSet) (*Registry, error) {
 		}
 		r.revSeq = l.Seq
 	}
+	if sl := r.StatusList(); sl != "" {
+		l, err := tag.ParseStatusList(sl, trustOf(pub))
+		if err != nil {
+			return nil, err
+		}
+		r.stSeq = l.Seq()
+	}
 	return r, nil
 }
 
@@ -276,7 +294,7 @@ func verifyEntry(e Entry, trust tag.TrustSet) (*Registry, error) {
 // publisher can add files without breaking older verifiers.
 func known(path, short string) bool {
 	switch {
-	case path == keyPath(short), path == jwksPath, path == revocationPath(short):
+	case path == keyPath(short), path == jwksPath, path == revocationPath(short), path == statusPath(short):
 		return true
 	case strings.HasPrefix(path, "tags/") && strings.HasSuffix(path, ".tag") && strings.Count(path, "/") == 1:
 		return tag.IsID(strings.TrimSuffix(strings.TrimPrefix(path, "tags/"), ".tag"))
@@ -287,8 +305,11 @@ func known(path, short string) bool {
 // Size limits for the files of a registry that this implementation uses. A
 // tag with every member at its maximum is about 50 KiB.
 const (
-	maxTagFile  = 64 << 10
-	maxRegistry = 64 << 20
+	maxTagFile = 64 << 10
+	// maxStatusFile bounds a status list token. Even the largest list
+	// compresses to far less; the bound only stops a huge file being fetched.
+	maxStatusFile = 8 << 20
+	maxRegistry   = 64 << 20
 )
 
 // checkSizes refuses an index whose used files are larger than a tag can be,
@@ -298,6 +319,9 @@ func checkSizes(x *tag.Index, short string) error {
 	for _, f := range x.Files {
 		if !known(f.Path, short) {
 			continue
+		}
+		if f.Path == statusPath(short) && f.Size > maxStatusFile {
+			return fmt.Errorf("%w: %s is larger than a status list can be (%d bytes)", tag.ErrRegistryBad, f.Path, f.Size)
 		}
 		if strings.HasPrefix(f.Path, "tags/") && f.Size > maxTagFile {
 			return fmt.Errorf("%w: %s is larger than a tag can be (%d bytes)", tag.ErrRegistryBad, f.Path, f.Size)
@@ -369,6 +393,17 @@ func (s *Set) Registry(kid string) *Registry {
 func (s *Set) Vouched(kid string, listSeq int64, now time.Time) (time.Time, bool) {
 	r := s.Registry(kid)
 	if r == nil || r.Expired(now) || r.revSeq != listSeq {
+		return time.Time{}, false
+	}
+	return time.Unix(r.Index.IssuedAt, 0).UTC(), true
+}
+
+// VouchedStatus returns when a registry index last vouched that the key's
+// current status list is the one with seq listSeq (0: the key has none): the
+// iat of an unexpired index of the key that carries exactly that list.
+func (s *Set) VouchedStatus(kid string, listSeq int64, now time.Time) (time.Time, bool) {
+	r := s.Registry(kid)
+	if r == nil || r.Expired(now) || r.stSeq != listSeq {
 		return time.Time{}, false
 	}
 	return time.Unix(r.Index.IssuedAt, 0).UTC(), true

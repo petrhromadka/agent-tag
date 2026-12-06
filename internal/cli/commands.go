@@ -14,6 +14,7 @@ import (
 	"github.com/petrhromadka/agent-tag/internal/identity"
 	"github.com/petrhromadka/agent-tag/internal/policy"
 	"github.com/petrhromadka/agent-tag/internal/proc"
+	"github.com/petrhromadka/agent-tag/internal/statuslist"
 	"github.com/petrhromadka/agent-tag/internal/store"
 	"github.com/petrhromadka/agent-tag/internal/tag"
 )
@@ -85,6 +86,8 @@ func (a *App) issue(args []string) int {
 	fs.Var(&signers, "signer", "allow only executables with a valid code signature of this publisher, same as --exe signer:<publisher> (repeatable)")
 	fs.Var(&launch, "launch", "allow only these launch modes: run (agent-tag run), wrap, gateway, attach or attach:<kind> (repeatable)")
 	fs.Var(&links, "link", "record an id of this agent in another system as name=value, e.g. oidc_sub=<id> (repeatable)")
+	statusURI := fs.String("status-uri", "", "the URI of the key's status list (RFC-to-be 10100) the tag points at, for a list you publish at a URL; chosen once per key, default urn:agent-tag:status-list:<key id>")
+	noStatus := fs.Bool("no-status", false, "leave out the status claim: the tag can then only be revoked through the revocation list")
 	spiffeID := fs.String("spiffe-id", "", "link the agent's SPIFFE ID, spiffe://<trust domain>/<path> (same as --link spiffe_id=...)")
 	entraID := fs.String("entra-agent-id", "", "link the agent's Microsoft Entra Agent ID, the object id of its agent identity (same as --link entra_agent_id=...)")
 	pos, code, ok := a.parse(fs, args)
@@ -151,23 +154,50 @@ func (a *App) issue(args []string) int {
 		return exitInvalid
 	}
 	now := time.Now()
+	if *noStatus && *statusURI != "" {
+		a.errorf("--status-uri and --no-status cannot be combined")
+		return exitUsage
+	}
+	var status *statuslist.Claim
+	var slot store.StatusSlot
+	if !*noStatus {
+		if slot, err = s.ReserveStatus(priv, *statusURI, now); err != nil {
+			a.errorf("%v", err)
+			return exitInvalid
+		}
+		status = statuslist.NewClaim(slot.URI, slot.Idx)
+	}
+	release := func() {
+		if status != nil {
+			s.ReleaseStatus(kid, slot)
+		}
+	}
 	token, err := tag.Sign(priv, tag.Payload{
 		V: tag.Version, ID: id, KID: kid, Owner: *owner, Agent: *agent, Kind: *kind,
 		Purpose: *purpose, IssuedAt: now.Unix(), ExpiresAt: now.Add(d).Unix(), Hosts: hosts,
-		Users: users, Exe: exes, Launch: launch, Links: linkMap,
+		Users: users, Exe: exes, Launch: launch, Links: linkMap, Status: status,
 	})
 	if err != nil {
+		release()
 		a.errorf("%v", err)
 		return exitUsage
 	}
 	t, err := tag.Parse(token)
 	if err != nil {
+		release()
 		a.errorf("%v", err)
 		return exitInvalid
 	}
 	if err := s.SaveTag(t); err != nil {
+		release()
 		a.errorf("%v", err)
 		return exitInvalid
+	}
+	if status != nil {
+		if err := s.BindStatus(kid, slot, t.ID); err != nil {
+			a.errorf("%v", err)
+			return exitInvalid
+		}
 	}
 	if *out != "" {
 		if err := os.WriteFile(*out, []byte(token+"\n"), 0o600); err != nil {
@@ -214,7 +244,10 @@ type verifyResult struct {
 	Exe      *exeInfo `json:"exe,omitempty"`
 	Registry string   `json:"registry,omitempty"`
 	Policy   string   `json:"policy,omitempty"`
-	Checked  string   `json:"checked_at"`
+	// StatusList says what the status list of the tag, if it has a status
+	// claim, answered.
+	StatusList string `json:"status_list,omitempty"`
+	Checked    string `json:"checked_at"`
 }
 
 type tagInfo struct {
@@ -232,6 +265,9 @@ type tagInfo struct {
 	Exe     []string          `json:"exe,omitempty"`
 	Launch  []string          `json:"launch,omitempty"`
 	Links   map[string]string `json:"links,omitempty"`
+	// Status is where the tag's status list entry is: the owner's list and
+	// the tag's index in it (RFC-to-be 10100).
+	Status *statuslist.Ref `json:"status,omitempty"`
 	// Identity lists the links that name the agent in SPIFFE or Microsoft
 	// Entra, checked for their shape only: the tag's owner signed them, and
 	// nobody asked SPIRE or Entra.
@@ -254,7 +290,7 @@ func infoOf(t *tag.Tag) *tagInfo {
 	return &tagInfo{
 		V: t.V, ID: t.ID, KID: t.KID, Owner: t.Owner, Agent: t.Agent, Kind: t.Kind, Purpose: t.Purpose,
 		Issued: t.Issued().Format(time.RFC3339), Expires: t.Expires().Format(time.RFC3339), Hosts: t.Hosts,
-		Users: t.Users, Exe: t.Exe, Launch: t.Launch, Links: t.Links, Identity: identity.FromLinks(t.Links),
+		Users: t.Users, Exe: t.Exe, Launch: t.Launch, Links: t.Links, Status: t.StatusRef(), Identity: identity.FromLinks(t.Links),
 	}
 }
 
@@ -289,6 +325,9 @@ func (a *App) verify(args []string) int {
 	if v != nil {
 		res.Policy = v.policyNote(t)
 		if t != nil {
+			res.StatusList = v.statusNote(t, now)
+		}
+		if t != nil {
 			if note := v.registryNote(t, now); note != "" {
 				a.errorf("note: %s", note)
 			}
@@ -322,6 +361,9 @@ func (a *App) verify(args []string) int {
 		}
 		if res.Policy != "" {
 			extra = append(extra, field{"trust", res.Policy})
+		}
+		if res.StatusList != "" {
+			extra = append(extra, field{"status", res.StatusList})
 		}
 		a.printTag("valid", t, extra)
 	}
@@ -415,7 +457,8 @@ func (a *App) revoke(args []string) int {
 	reason := fs.String("reason", "", "why the tag or delegation is revoked")
 	keyRef := fs.String("key", "", "owner key id, fingerprint or key file (default: the key that issued the tag or delegation)")
 	out := fs.String("out", "", "also write the revocation list to this file, to distribute it")
-	refresh := fs.Bool("refresh", false, "revoke nothing new: re-sign the current list with a new signing time, for verifiers that require a recent list")
+	statusOut := fs.String("status-out", "", "also write the status list (RFC-to-be 10100), which a revocation updates too, to this file")
+	refresh := fs.Bool("refresh", false, "revoke nothing new: re-sign the current lists with a new signing time, for verifiers that require a recent list")
 	asJSON := a.jsonFlag(fs)
 	pos, code, ok := a.parse(fs, args)
 	if !ok {
@@ -485,10 +528,17 @@ func (a *App) revoke(args []string) int {
 	now := time.Now().Unix()
 	if id != "" {
 		if list.IsRevoked(id) {
-			if *asJSON {
-				return a.printJSON(revokeResult{ID: id, List: kid, Seq: list.Seq, Total: len(list.Revoked) + len(list.Delegations), AlreadyRevoked: true})
+			// A revocation that was interrupted before the status list was
+			// signed is finished by repeating it.
+			stSeq, err := a.updateStatus(s, priv, id, isDelegation, *statusOut)
+			if err != nil {
+				a.errorf("%s is revoked, but the status list is not updated: %v", id, err)
+				return exitInvalid
 			}
-			fmt.Fprintf(a.Stderr, "%s is already revoked\n", id)
+			if *asJSON {
+				return a.printJSON(revokeResult{ID: id, List: kid, Seq: list.Seq, Total: len(list.Revoked) + len(list.Delegations), AlreadyRevoked: true, StatusListSeq: stSeq})
+			}
+			fmt.Fprintf(a.Stderr, "%s is already revoked%s\n", id, statusSuffix(stSeq))
 			return exitOK
 		}
 		if isDelegation {
@@ -519,18 +569,73 @@ func (a *App) revoke(args []string) int {
 			return exitInvalid
 		}
 	}
+	stSeq, err := a.updateStatus(s, priv, id, isDelegation, *statusOut)
+	if err != nil {
+		a.errorf("the revocation list is signed, but the status list is not updated: %v", err)
+		return exitInvalid
+	}
 	total := len(list.Revoked) + len(list.Delegations)
 	switch {
 	case *asJSON:
-		return a.printJSON(revokeResult{ID: id, List: kid, Seq: list.Seq, Total: total, Refreshed: id == ""})
+		return a.printJSON(revokeResult{ID: id, List: kid, Seq: list.Seq, Total: total, Refreshed: id == "", StatusListSeq: stSeq})
 	case id == "":
 		st := a.outStyle()
-		fmt.Fprintf(a.Stdout, "%s revocation list %s (seq %d, %d revoked)\n", st.green("re-signed"), kid, list.Seq, total)
+		fmt.Fprintf(a.Stdout, "%s revocation list %s (seq %d, %d revoked)%s\n", st.green("re-signed"), kid, list.Seq, total, statusSuffix(stSeq))
 	default:
 		st := a.outStyle()
-		fmt.Fprintf(a.Stdout, "%s %s (list %s, seq %d)\n", st.red("revoked"), id, kid, list.Seq)
+		fmt.Fprintf(a.Stdout, "%s %s (list %s, seq %d)%s\n", st.red("revoked"), id, kid, list.Seq, statusSuffix(stSeq))
 	}
 	return exitOK
+}
+
+// statusSuffix names the status list a revoke also signed.
+func statusSuffix(seq int64) string {
+	if seq == 0 {
+		return ""
+	}
+	return fmt.Sprintf(" and status list seq %d", seq)
+}
+
+// updateStatus keeps the status list of the key priv in step with a
+// revocation: for a revoked tag it flips the tag's entry, for --refresh it
+// signs the list again. A key without a status list, or a tag without an
+// entry in it, leaves the list alone and returns 0. out, when set, also gets
+// the new list.
+func (a *App) updateStatus(s *store.Store, priv ed25519.PrivateKey, id string, isDelegation bool, out string) (int64, error) {
+	pub := priv.Public().(ed25519.PublicKey)
+	kid := tag.KeyID(pub)
+	now := time.Now()
+	switch {
+	case isDelegation:
+		return 0, nil
+	case id == "":
+		have, err := s.StatusToken(kid)
+		if err != nil || have == "" {
+			return 0, err
+		}
+		if _, err := s.EditStatusList(priv, now, nil); err != nil {
+			return 0, err
+		}
+	default:
+		changed, err := s.SetStatus(priv, id, statuslist.Invalid, now)
+		if err != nil || !changed {
+			return 0, err
+		}
+	}
+	token, err := s.StatusToken(kid)
+	if err != nil {
+		return 0, err
+	}
+	t, err := tag.ParseStatusList(token, tag.TrustSet{kid: pub})
+	if err != nil {
+		return 0, err
+	}
+	if out != "" {
+		if err := os.WriteFile(out, []byte(token+"\n"), 0o644); err != nil { //nolint:gosec // a status list is a signed statement, not a secret; the other accounts of the host read it
+			return 0, err
+		}
+	}
+	return t.Seq(), nil
 }
 
 // revokeResult is revoke's --json output.
@@ -539,6 +644,7 @@ type revokeResult struct {
 	List           string `json:"list"`
 	Seq            int64  `json:"seq"`
 	Total          int    `json:"revoked_total"`
+	StatusListSeq  int64  `json:"status_list_seq,omitempty"`
 	Refreshed      bool   `json:"refreshed,omitempty"`
 	AlreadyRevoked bool   `json:"already_revoked,omitempty"`
 }

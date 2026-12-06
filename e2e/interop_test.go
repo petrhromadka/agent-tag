@@ -129,7 +129,7 @@ func TestPassportExport(t *testing.T) {
 	t.Run("export and verify a signed passport", func(t *testing.T) {
 		e.mustDo(append([]string{"export", "passport", id, "--sign", "--out", passportFile}, flags...)...)
 		vout := e.mustDo("export", "verify", passportFile)
-		for _, want := range []string{"passport valid (checked offline)", "ok    signature", "ok    tag", "ok    config", "skip  controller", "skip  status",
+		for _, want := range []string{"passport valid (checked offline)", "ok    signature", "ok    tag", "ok    config", "skip  controller", "ok    status",
 			"alias:      agent-tag:" + id, "alias:      " + spiffeID} {
 			if !strings.Contains(vout, want) {
 				t.Errorf("verify lacks %q:\n%s", want, vout)

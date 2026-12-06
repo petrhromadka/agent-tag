@@ -94,7 +94,7 @@ signed passport for agt2_c2e47220abbf23de284bb24670d99de8_a56d1e6baeb6f245 (expi
   alias:      agent-tag:agt2_c2e47220abbf23de284bb24670d99de8_a56d1e6baeb6f245
   alias:      spiffe://example.org/agent/release-bot
   alias:      entra-agent-id:6f1c0a52-3d0b-4c7e-9a1e-2b8f4d5c7e10
-agent-tag: note: no status claim; agent-tag has no token status list to point to, and the draft recommends one
+  status:     entry 98034 of urn:agent-tag:status-list:c2e47220abbf (revoking the tag revokes the passport)
 ```
 
 The token is on stdout (the summary goes to stderr); without `--sign` stdout is the claim set as
@@ -143,15 +143,69 @@ Checks
   skip  controller  needs https://example.com/.well-known/agent-controller (save it and pass --controller-doc)
   ok    tag         agt2_c2e47220abbf23de284bb24670d99de8_a56d1e6baeb6f245 is valid and not revoked (owner "Platform team", agent release-bot)
   ok    config      the digest is that of the tag's own policy
-  skip  status      no status claim; nothing to check for revocation of the passport itself
+  ok    status      valid at entry 98034 of urn:agent-tag:status-list:c2e47220abbf (list seq 1, signed 2026-12-05T19:02:30Z)
 ```
 
 Exit 0 means no check failed; **a skipped check is not a pass**. The controller check needs the
 controller's `/.well-known/agent-controller` document: save it and give it with `--controller-doc`
-(the command makes no network request). A claim set without a signature fails `signature`; a
+(the command makes no network request). The status check reads the owner's status list from where
+this machine already has it: the store, a pulled registry, the machine policy, or a file given with
+`--status-list` (see [Token Status List](#token-status-list-revocation-rfc-to-be-10100)); it is
+skipped, with the file to pass, when this machine holds no such list, and fails when the list says
+the tag was revoked. A claim set without a signature fails `signature`; a
 passport signed by a key this machine does not trust, a tampered one, one whose tag was revoked,
 and one that outlives its tag fail too. `--json` prints the same checks for scripts. The list of
 checks is in [spec section 15.4](spec.md#154-verifying-a-passport-back).
+
+## Token Status List revocation (RFC-to-be 10100)
+
+Revocation lists are agent-tag's own format. The IETF OAuth working group's Token Status List
+([draft-ietf-oauth-status-list-21](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-status-list-21),
+RFC-to-be 10100, in the RFC editor queue since 2026-12-03) is the interoperable one: a signed
+`statuslist+jwt` that holds one compressed bit per issued token, which any verifier of SD-JWT
+credentials, Agent Passports or other JWTs can read. v44 writes both. The revocation list stays as
+it was; the status list is an additional form of the same facts, and `revoke` writes the two in one
+step so they cannot disagree.
+
+```sh
+agent-tag issue --owner "Platform team" --agent release-bot      # the tag gets a status claim
+agent-tag revoke agt2_c2e47220abbf23de284bb24670d99de8_a56d1e6baeb6f245
+```
+
+```text
+revoked agt2_c2e47220abbf23de284bb24670d99de8_a56d1e6baeb6f245 (list c2e47220abbf, seq 1) and status list seq 2
+```
+
+- **The claim.** A new tag carries `"status":{"status_list":{"idx":98034,"uri":"urn:agent-tag:status-list:c2e47220abbf"}}`:
+  its entry in the owner key's list. The index is drawn at random among the unused ones, so tags
+  cannot be counted by their indexes, and the list starts at 131072 entries (under 100 bytes
+  compressed) and doubles when half full. `--status-uri https://example.com/status/1` sets the
+  list's URI, once per key, for an owner who serves the file at that URL; the default is a URN that
+  does not claim to be served. `--no-status` leaves the claim out. Older agent-tag verifiers ignore
+  the claim, as the format requires ("Verifiers MUST ignore unknown members"), and tags without it
+  are revoked through the revocation list only.
+- **The list.** `publish` writes it as `statuslists/<key id>.sl` next to the revocation list and
+  lists it in the signed index; `pull` fetches and checks it (signature, rollback), and `revoke
+  --status-out <file>` writes it anywhere else you distribute lists. `--revocations <file>`
+  accepts a status list as well as a revocation list, on `verify`, `run`, `gateway` and
+  `reconcile`.
+- **Who consults it.** `verify`, `run`, `attach`, `wrap`, `reconcile` and the gateway read the
+  list of every tag that has the claim, in addition to the revocation lists: a bit that is not
+  `VALID` refuses the tag as revoked, a list that is expired or does not cover the index refuses
+  it with a status list error, and no list at all changes nothing. Under a machine policy with
+  `require_revocations.max_age` the list must also be that fresh, signed or vouched for by a
+  registry index within `max_age`, and a tag whose list is not on the machine is refused.
+  `verify` prints what the list answered (`status: valid at entry 98034 of urn:agent-tag:status-list:c2e47220abbf (list seq 1, ...)`).
+- **The passport.** `export passport` copies the tag's claim into the passport, so a relying party
+  that reads status lists sees the passport revoked when the tag is. `export verify` checks it
+  offline against a list it holds instead of skipping it.
+
+What is checked: the list encoding against the four test vectors of the draft's appendix C (2^20
+entries, 1, 2, 4 and 8 bits) and its section 4.1 examples; a signed example in
+[spec section 5.1](spec.md#51-status-list); flipping one bit turns `verify`, `run`, the gateway and
+`export verify` to revoked in end-to-end tests. What is not: no other implementation of the draft
+has read an agent-tag list, and nothing fetches the list over HTTP ([the limits](limits.md#limits),
+number 23).
 
 ## Publish a key directory
 
@@ -327,7 +381,7 @@ Format and a worked example: [spec section 15.8](spec.md#158-a2a-agent-card-and-
   own example is valid and rebuilds identically). No Web Bot Auth verifier and no MCP authorization
   server that resolves Client ID Metadata Documents has read one.
 - No passport has been presented to an Agent Passport relying party (none is published), the
-  SPIFFE and Entra ids have not been checked against SPIRE or Entra, and agent-tag has no Token
-  Status List, so a passport has no `status` claim.
+  SPIFFE and Entra ids have not been checked against SPIRE or Entra. The status lists have been
+  checked against the draft's test vectors, not read by another implementation.
 - A passport is not stronger than its tag. The model, the tools and the configuration are the
   statement of whoever runs `export`; agent-tag signs them but cannot see them.

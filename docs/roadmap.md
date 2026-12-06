@@ -66,6 +66,7 @@ Linux, macOS and Windows.
 | v40 | Revocation that reaches running agents: `watch --enforce`, `agent-tag enforce`, alerts, enforcement state in `top` and the dashboard (done) | A revoked or expired tag that changes nothing for an agent that already runs |
 | v38 | Action audit: `agent-tag hook` records the tool calls of an agent's own hooks in an action log joined to the tag and launch (done) | A tag that says whose agent it is and nothing about what it did: no record of the commands, files and MCP servers of a launch, the data that CrowdStrike Agent Graph and SentinelOne sell |
 | v46 | Defender `AgentsInfo` as a reconcile input: inventoried-untagged, tagged-not-inventoried and auto-approve findings (done) | Defender's inventory of local agents and the agent-tag verdicts were two lists that never met: no id joins an `AgentsInfo` profile to a process, so an agent Defender knows but nobody tagged, a tagged agent Defender does not know, and an agent running with auto-approve under a tag that does not allow it, were all invisible |
+| v44 | Token Status List revocation (RFC-to-be 10100): a signed `statuslist+jwt` per owner key next to the revocation list, a `status` claim on tags and passports, read by verify, run, reconcile and the gateway (done) | Revocation that only agent-tag can read; a passport whose `status` was never written and whose `export verify` check was always skipped |
 
 ### v2: Honest baseline
 
@@ -709,8 +710,8 @@ Linux, macOS and Windows.
   a Go test checks against the text; [Standards interop](standards.md) for users.
 - Deviations from the first plan:
   - The model of an agent is not known to agent-tag, so `--model` is required; the controller and
-    the issuer are required for the same reason. A passport has no `status` claim: there is no
-    Token Status List here.
+    the issuer are required for the same reason. A passport had no `status` claim: there was no
+    Token Status List here (v44 added one).
   - The holder key is the owner key unless `--holder` names one. The per-launch key of the
     sidecar lives in memory only and is never exported.
   - The draft's issuer metadata and controller document are not fetched (offline only);
@@ -1206,6 +1207,55 @@ Details and how to run each check: [Code quality and supply-chain checks](qualit
 - Not done: quotas shared between gateway instances, a quota over money or per model, an
   `Retry-After` for streams already running, and counting tokens of a response that is compressed
   or over 8 MiB.
+
+### v44: Token Status List revocation
+
+Research report gap 13: the IETF draft that the Agent Passport draft recommends for revocation,
+[draft-ietf-oauth-status-list](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-status-list-21)
+(RFC-to-be 10100, in the RFC editor queue since 2026-12-03), had no counterpart here, and
+`export passport` wrote no `status` claim. v44 adds it next to the revocation list, which stays.
+
+- `internal/statuslist`: the bit array (1, 2, 4 and 8 bits per entry), the ZLIB and base64url
+  encoding with a decompression limit, the `statuslist+jwt` token (EdDSA, `typ` in the signed
+  header, no `crit`), the `status` claim and a lookup that matches a tag to a list by key and URI.
+  It has no agent-tag dependency. It is checked against the draft's four appendix C vectors
+  (lists of 2^20 entries with 1, 2, 4 and 8 bits, decoded and re-encoded), its section 4.1 examples
+  and the payload of its example token.
+- Tags get an optional `status` claim, `issue` assigns one by default (`--no-status` opts out,
+  `--status-uri` chooses the list's URI once per key), and `revoke` flips the bit in the same
+  step as the revocation list entry and signs the list again with the next `seq`. Entries are drawn
+  at random among the unused ones; the owner's store remembers who has which in
+  `state/status-alloc.json`. A new list has 131072 entries and encodes to 52 bytes; with 1000
+  random revocations to about 2 KiB (a test pins both, and 100,000 entries stay under 4 KiB).
+- `publish` writes `statuslists/<key id>.sl` and lists it in the index; `pull` verifies it and
+  refuses one older than seen; publishing from a second store carries a newer list over, like the
+  revocation list. Older readers ignore the path, since the index format says unknown paths are
+  ignored.
+- `verify`, `run`, `wrap`, `attach`, `list`, the gateway and `reconcile` consult the list for a tag
+  with the claim. A bit that is not `VALID` refuses the tag as revoked, a list that is expired or
+  too short refuses it with its own error, and no list changes nothing. Under a machine policy
+  `require_revocations.max_age` applies to the list too, by the same rule with registry indexes
+  vouching for it. `--revocations` takes a status list as well as a revocation list.
+- `export passport` copies the claim, and `export verify` checks it against a list the machine
+  holds (or `--status-list <file>`) instead of skipping it; without a list it still skips.
+- End-to-end tests: the claim on a real tag, exactly one bit flipping on revoke, a verifier that
+  holds only the status list refusing in `verify`, `run` and the gateway, a passport following its
+  tag, rollback of lists, a registry carrying the list; unit tests for freshness, the old-verifier
+  case (a pre-v44 payload struct reads a tag with the claim), and a signed worked example in the spec
+  (section 5.1).
+- Deviations and decisions:
+  - Tags and registries from before v44 have no claim and no file; a machine policy with
+    `require_revocations` refuses a tag with a claim whose list it cannot read, by design, so an
+    owner must publish with v44 before issuing claims to such machines.
+  - The default `uri` is a URN, not a URL: nothing fetches lists, and a URL that does not serve the
+    file would be a lie. An owner who serves the registry sets a URL with `--status-uri`.
+  - The status list has no revocation time. `reconcile` takes the revocation list's `at` when
+    there is one and otherwise the list's signing time.
+  - The compressed `lst` is not unique, so the spec vector uses the draft's own `lst` and the
+    tests decode, never compare, the output of the encoder.
+- Not done: no fetching over HTTP, no CBOR or CWT form, no `aggregation_uri`, no other status
+  type written than `VALID` and `INVALID`, no run against a second implementation
+  ([the limits](limits.md#limits), number 23).
 
 ## Not planned
 

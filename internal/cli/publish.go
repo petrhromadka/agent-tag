@@ -138,9 +138,16 @@ func (a *App) publish(args []string) int {
 			a.errorf("note: %s has no user or executable binding: anyone who can read this registry can launch any program under it on machines that trust key %s", t.ID, short)
 		}
 	}
+	var statusSeq int64
+	statusURI := ""
+	if m.StatusList != "" {
+		if l, err := tag.ParseStatusList(m.StatusList, tag.TrustSet{short: pub}); err == nil {
+			statusSeq, statusURI = l.Seq(), l.Sub
+		}
+	}
 	if *asJSON {
 		res := publishJSON{Key: short, To: *to, Seq: x.Seq, Expires: stampOf(x.ExpiresAt), NextUpdate: stampOf(x.NextUpdate), Tags: len(m.Tags), ValidTags: valid, Launchers: len(hashes),
-			Directory: registry.DirectoryPath, DeviceKeys: len(m.Devices), DirectoryFor: m.Authority}
+			Directory: registry.DirectoryPath, DeviceKeys: len(m.Devices), DirectoryFor: m.Authority, StatusListSeq: statusSeq, StatusListURI: statusURI}
 		if sigCard != nil {
 			res.SigAgentCard = registry.SigAgentCardPath
 		}
@@ -159,6 +166,9 @@ func (a *App) publish(args []string) int {
 		{"index", fmt.Sprintf("seq %d, expires %s, next update %s", x.Seq, stampOf(x.ExpiresAt), stampOf(x.NextUpdate))},
 		{"tags", fmt.Sprintf("%d (%d valid)", len(m.Tags), valid)},
 		{"revocations", rev},
+	}
+	if statusSeq > 0 {
+		fields = append(fields, field{"status list", fmt.Sprintf("seq %d, %s", statusSeq, statusURI)})
 	}
 	if len(hashes) > 0 {
 		fields = append(fields, field{"launchers", strconv.Itoa(len(hashes))})
@@ -211,6 +221,8 @@ type publishJSON struct {
 	ValidTags     int    `json:"valid_tags"`
 	RevocationSeq int64  `json:"revocation_seq,omitempty"`
 	Revoked       int    `json:"revoked"`
+	StatusListSeq int64  `json:"status_list_seq,omitempty"`
+	StatusListURI string `json:"status_list_uri,omitempty"`
 	Launchers     int    `json:"launchers"`
 	Directory     string `json:"directory"`
 	DeviceKeys    int    `json:"device_keys"`
@@ -278,8 +290,28 @@ func (a *App) material(s *store.Store, priv ed25519.PrivateKey, ex *registry.Exi
 	if m.Revocations, err = s.RevocationToken(short); err != nil {
 		return nil, err
 	}
+	// The status list is read the same way: verified, and not rolled back.
+	status, err := s.LoadStatusList(short, tag.TrustSet{short: pub})
+	if err != nil {
+		return nil, err
+	}
+	var statusSeq int64
+	if status != nil {
+		statusSeq = status.Seq()
+		m.StatusList = status.Token
+	}
 	if ex == nil {
 		return m, nil
+	}
+	if ex.StatusSeq > statusSeq {
+		if err := s.SaveStatusList(short, ex.StatusList); err != nil {
+			return nil, err
+		}
+		if err := s.NoteStatusSeq(short, ex.StatusSeq); err != nil {
+			return nil, err
+		}
+		m.StatusList = ex.StatusList
+		a.errorf("note: the registry in %s has status list seq %d, newer than this store's; it is now this store's list too", dir, ex.StatusSeq)
 	}
 	for _, t := range ex.Tags {
 		if !have[t.ID] {

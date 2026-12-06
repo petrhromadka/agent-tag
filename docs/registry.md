@@ -1,7 +1,7 @@
 # Registry: publish and pull
 
 A registry is a directory of your public material: your public key, your tags, your revocation
-list and a signed `index.jws` that lists every file with its SHA-256. It is plain static files.
+list, your status list and a signed `index.jws` that lists every file with its SHA-256. It is plain static files.
 Serve it with any static HTTPS server, a file share or a git repository; agent-tag has no server
 and no git client.
 
@@ -47,6 +47,18 @@ wait for each other):
 ```sh
 agent-tag pull      # for example hourly
 ```
+
+Status list: next to `revocations/<key id>.rl` the registry carries `statuslists/<key id>.sl`, the
+same revocations as a Token Status List (RFC-to-be 10100, [Standards interop](standards.md#token-status-list-revocation-rfc-to-be-10100)).
+Every tag `issue` signed holds one bit in it, and `revoke` flips that bit together with the
+revocation list entry, so `publish` after a revocation distributes both and `pull` verifies both.
+The list is a standard `statuslist+jwt`: an SD-JWT or passport verifier that knows the draft can
+read the file where you serve it (`issue --status-uri <URL>` writes that URL into the tags), and
+agent-tag itself reads it from the pulled registry, from `--revocations <file>` or from the
+machine policy's `statuslists/` directory. `pull` refuses a status list older than one seen, as it
+does a revocation list. A registry published by an agent-tag older than v44 has no status list;
+tags that point at one are then checked by the revocation list alone, unless the machine policy
+requires fresh revocation data.
 
 `publish` also writes `.well-known/http-message-signatures-directory`, a JWK Set of your owner key
 and your delegated device keys in the form of a Web Bot Auth key directory, for gateways and other

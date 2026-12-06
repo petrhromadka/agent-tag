@@ -26,7 +26,9 @@ type Puller struct {
 	// has seen for a short key id; a registry carrying an older list is
 	// refused.
 	RevocationSeen func(short string) int64
-	Now            time.Time
+	// StatusSeen is the same for status lists (RFC-to-be 10100).
+	StatusSeen func(short string) int64
+	Now        time.Time
 }
 
 // Result is the outcome of pulling one source.
@@ -41,6 +43,7 @@ type Result struct {
 	Bundle    *tag.Bundle
 	Tags      int
 	RevSeq    int64 // seq of the carried revocation list, 0 when none
+	StatusSeq int64 // seq of the carried status list, 0 when none
 	Err       error
 }
 
@@ -260,7 +263,7 @@ func (p *Puller) pullIndex(f *fetched, trust tag.TrustSet) *Result {
 		return res
 	}
 	res.KID, res.Seq, res.Expires, res.Index, res.Unchanged = x.KID, x.Seq, time.Unix(x.ExpiresAt, 0).UTC(), x, cur != nil
-	res.Tags, res.RevSeq = len(r.Tags()), r.revSeq
+	res.Tags, res.RevSeq, res.StatusSeq = len(r.Tags()), r.revSeq, r.stSeq
 	return res
 }
 
@@ -330,6 +333,16 @@ func (p *Puller) checkContent(path string, data []byte, pub ed25519.PublicKey, s
 		if p.RevocationSeen != nil {
 			if floor := p.RevocationSeen(short); l.Seq < floor {
 				return fmt.Errorf("%w: %s has seq %d, but revocation list seq %d of this key was already seen here", ErrRollback, path, l.Seq, floor)
+			}
+		}
+	case path == statusPath(short):
+		l, err := tag.ParseStatusList(text, trustOf(pub))
+		if err != nil {
+			return fmt.Errorf("%s: %w", path, err)
+		}
+		if p.StatusSeen != nil {
+			if lowest := p.StatusSeen(short); l.Seq() < lowest {
+				return fmt.Errorf("%w: %s has seq %d, but status list seq %d of this key was already seen here", ErrRollback, path, l.Seq(), lowest)
 			}
 		}
 	default: // tags/<id>.tag

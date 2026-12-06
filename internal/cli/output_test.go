@@ -117,6 +117,8 @@ var (
 	reHex32 = regexp.MustCompile(`\b[0-9a-f]{32}\b`)
 	reHex12 = regexp.MustCompile(`\b[0-9a-f]{12}\b`)
 	reTime  = regexp.MustCompile(`\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ`)
+	// The entry of a tag in the status list is drawn at random.
+	reEntry = regexp.MustCompile(`entry \d+`)
 )
 
 // normalize replaces what differs between runs (ids, keys, times, paths) by
@@ -130,6 +132,7 @@ func (sb *sandbox) normalize(s string) string {
 	s = reHex32.ReplaceAllString(s, strings.Repeat("k", 32))
 	s = reHex12.ReplaceAllString(s, strings.Repeat("k", 12))
 	s = reTime.ReplaceAllString(s, "0000-00-00T00:00:00Z")
+	s = reEntry.ReplaceAllString(s, "entry N")
 	return s
 }
 
@@ -413,7 +416,9 @@ func TestJSONFlag(t *testing.T) {
 		{"verify", "--json", id}, {"list", "--json"}, {"list", "--tags", "--json"}, {"list", "--revoked", "--json"},
 		{"revoke", "--json", "--refresh"}, {"trust", "--json", filepath.Join(sb.home, "keys", kid+".pub")},
 		{"device", "init", "--json"}, {"device", "--json"}, {"publish", "--json", "--to", filepath.Join(sb.root, "reg2")},
-		{"pull", "--json", reg}, {"doctor", "--json"},
+		// reg2 was published after revoke --refresh signed the lists again;
+		// reg, from before, carries older lists, which pull refuses.
+		{"pull", "--json", filepath.Join(sb.root, "reg2")}, {"doctor", "--json"},
 		{"integrate", "claude-code", "--tag", id, "--os", "linux", "--bin", "/usr/local/bin/agent-tag", "--json"},
 	}
 	for _, args := range cases {
