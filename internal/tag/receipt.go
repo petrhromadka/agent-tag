@@ -114,22 +114,24 @@ func NewReceiptID(ownerFingerprint string) (string, error) {
 // An empty Purposes, Routes or Hosts means the receipt restricts nothing in
 // that dimension, which only a parent that restricts nothing allows.
 type Receipt struct {
-	V          int               `json:"v"`
-	ID         string            `json:"id"`
-	KID        string            `json:"kid"`
-	Owner      string            `json:"owner"`
-	Agent      string            `json:"agent"`
-	Root       string            `json:"root"`
-	Parent     string            `json:"parent"`
-	ParentHash string            `json:"par_hash"`
-	Depth      int               `json:"depth"`
-	MaxDepth   int               `json:"max_depth"`
-	Purposes   []string          `json:"purposes,omitempty"`
-	Routes     []string          `json:"routes,omitempty"`
-	Hosts      []string          `json:"hosts,omitempty"`
-	IssuedAt   int64             `json:"iat"`
-	ExpiresAt  int64             `json:"exp"`
-	Status     *statuslist.Claim `json:"status,omitempty"`
+	V          int      `json:"v"`
+	ID         string   `json:"id"`
+	KID        string   `json:"kid"`
+	Owner      string   `json:"owner"`
+	Agent      string   `json:"agent"`
+	Root       string   `json:"root"`
+	Parent     string   `json:"parent"`
+	ParentHash string   `json:"par_hash"`
+	Depth      int      `json:"depth"`
+	MaxDepth   int      `json:"max_depth"`
+	Purposes   []string `json:"purposes,omitempty"`
+	Routes     []string `json:"routes,omitempty"`
+	Hosts      []string `json:"hosts,omitempty"`
+	// ToolScope narrows the tool scope of the parent (ToolScope.Narrows).
+	ToolScope *ToolScope        `json:"scope,omitempty"`
+	IssuedAt  int64             `json:"iat"`
+	ExpiresAt int64             `json:"exp"`
+	Status    *statuslist.Claim `json:"status,omitempty"`
 
 	// Token is the serialized receipt.
 	Token  string `json:"-"`
@@ -379,6 +381,9 @@ func (r *Receipt) validate() error {
 			return fmt.Errorf("%w: %w", ErrReceiptBad, err)
 		}
 	}
+	if err := r.ToolScope.Validate(); err != nil {
+		return fmt.Errorf("%w: %w", ErrReceiptBad, err)
+	}
 	if err := r.Status.Validate(); err != nil {
 		return fmt.Errorf("%w: %w", ErrReceiptBad, err)
 	}
@@ -466,6 +471,7 @@ const (
 	ReceiptReasonHost              = "host"
 	ReceiptReasonStatus            = "status-unusable"
 	ReceiptReasonWidened           = "widened"
+	ReceiptReasonScopeWidened      = "scope-widened"
 	ReceiptReasonOutlives          = "outlives-parent"
 	ReceiptReasonPrincipalChanged  = "principal-changed"
 	ReceiptReasonDepthExceeded     = "depth-exceeded"
@@ -482,6 +488,8 @@ func ReceiptReason(err error) string {
 		return ReceiptReasonTag
 	}
 	switch {
+	case errors.Is(err, ErrScopeWidened):
+		return ReceiptReasonScopeWidened
 	case errors.Is(err, ErrWidened):
 		return ReceiptReasonWidened
 	case errors.Is(err, ErrOutlives):
@@ -554,6 +562,15 @@ func (c *Chain) Scope() Scope {
 	return ScopeOf(c.Root)
 }
 
+// ToolScope returns the tool scope the end of the chain is held to: the
+// leaf's, which every receipt narrowed from the tag's. Nil restricts nothing.
+func (c *Chain) ToolScope() *ToolScope {
+	if l := c.Leaf(); l != nil {
+		return l.ToolScope
+	}
+	return c.Root.ToolScope
+}
+
 // Expires returns when the chain ends: the leaf's expiry, which no receipt
 // exceeds its parent's.
 func (c *Chain) Expires() time.Time {
@@ -620,7 +637,7 @@ func VerifyChain(tagToken string, receiptTokens []string, trust TrustSet, opts C
 //     ErrWidened for a raised limit);
 //  5. attenuation: the receipt expires no later than its parent
 //     (ErrOutlives), and its purposes, routes and hosts are no wider
-//     (ErrWidened);
+//     (ErrWidened), and its tool scope is no wider (ErrScopeWidened);
 //  6. validity: not expired and not issued in the future (ErrExpired,
 //     ErrNotYetValid), hosts allow this host (ErrHostNotAllow);
 //  7. revocation: neither the revocation list nor a status list revokes it
@@ -633,6 +650,7 @@ func VerifyReceipts(root *Tag, receiptTokens []string, trust TrustSet, opts Chai
 	chain := &Chain{Root: root}
 	prevID, prevToken := root.ID, root.Token
 	prevScope, prevExp, prevMax := ScopeOf(root), root.ExpiresAt, MaxReceiptDepth
+	prevTools := root.ToolScope
 	if len(receiptTokens) > MaxReceiptDepth {
 		return nil, &ChainError{Hop: MaxReceiptDepth + 1, Err: fmt.Errorf("%w: %d receipts, at most %d", ErrDepthExceeded, len(receiptTokens), MaxReceiptDepth)}
 	}
@@ -670,6 +688,9 @@ func VerifyReceipts(root *Tag, receiptTokens []string, trust TrustSet, opts Chai
 		if err := prevScope.Narrows(r.Scope()); err != nil {
 			return fail(err)
 		}
+		if err := prevTools.Narrows(r.ToolScope); err != nil {
+			return fail(err)
+		}
 		if now.Unix() >= r.ExpiresAt {
 			return fail(fmt.Errorf("%w at %s", errReceiptExpired, r.Expires().Format(time.RFC3339)))
 		}
@@ -692,7 +713,7 @@ func VerifyReceipts(root *Tag, receiptTokens []string, trust TrustSet, opts Chai
 			}
 		}
 		chain.Receipts = append(chain.Receipts, r)
-		prevID, prevToken, prevScope, prevExp, prevMax = r.ID, r.Token, r.Scope(), r.ExpiresAt, r.MaxDepth
+		prevID, prevToken, prevScope, prevExp, prevMax, prevTools = r.ID, r.Token, r.Scope(), r.ExpiresAt, r.MaxDepth, r.ToolScope
 	}
 	return chain, nil
 }
@@ -706,9 +727,11 @@ type ReceiptRequest struct {
 	Purposes []string
 	Routes   []string
 	Hosts    []string
-	TTL      time.Duration
-	MaxDepth int
-	Status   *statuslist.Claim
+	// ToolScope narrows the parent's tool scope; nil inherits it.
+	ToolScope *ToolScope
+	TTL       time.Duration
+	MaxDepth  int
+	Status    *statuslist.Claim
 }
 
 // Extend builds the unsigned payload of a receipt that narrows the end of
@@ -751,6 +774,13 @@ func (c *Chain) Extend(req ReceiptRequest, now time.Time) (Receipt, error) {
 	if err := scope.Narrows(child); err != nil {
 		return Receipt{}, err
 	}
+	toolScope := req.ToolScope
+	if toolScope == nil {
+		toolScope = c.ToolScope()
+	}
+	if err := c.ToolScope().Narrows(toolScope); err != nil {
+		return Receipt{}, err
+	}
 	exp := now.Add(min(DefaultReceiptTTL, time.Unix(parentExp, 0).Sub(now))).Unix()
 	if req.TTL > 0 {
 		exp = now.Add(req.TTL).Unix()
@@ -765,7 +795,7 @@ func (c *Chain) Extend(req ReceiptRequest, now time.Time) (Receipt, error) {
 	return Receipt{
 		V: ReceiptVersion, KID: c.Root.KID, Owner: c.Root.Owner, Agent: req.Agent, Root: c.Root.ID,
 		Parent: parentID, ParentHash: ParentHash(parentToken), Depth: depth, MaxDepth: maxDepth,
-		Purposes: child.Purposes, Routes: child.Routes, Hosts: child.Hosts,
+		Purposes: child.Purposes, Routes: child.Routes, Hosts: child.Hosts, ToolScope: toolScope,
 		IssuedAt: now.Unix(), ExpiresAt: exp, Status: req.Status,
 	}, nil
 }

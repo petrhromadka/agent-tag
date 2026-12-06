@@ -109,6 +109,7 @@ The payload is a JSON object with these members:
 | `launch` | array of string | no | Launch modes allowed (section 6.4). At most 16 entries. |
 | `modes` | array of string | no | Permission modes the agent may run in (section 6.7). At most 3 entries. |
 | `links` | object | no | Ids of the same agent in other systems (section 6.5). At most 16 members. |
+| `scope` | object | no | What the agent may do: allow and deny lists over its tool calls (section 6.8). |
 | `status` | object | no | Where the owner's Token Status List keeps this tag's revocation bit (section 5.1): `{"status_list":{"idx":<integer, 0 or more>,"uri":<URI>}}`. `uri` is an absolute URI of at most 500 characters without space, control character or fragment. A `status` object without a `status_list` member names a status mechanism this document does not define and is ignored. |
 
 Text members, binding entries and link values MUST NOT contain control characters. Binding
@@ -468,6 +469,45 @@ This is a check of the command line, not of the agent: a flag that the catalog d
 a setting in a file the launcher does not read, and a mode that the agent switches to while it
 runs are not seen. Verifiers older than this member ignore it (section 4.1, "Verifiers MUST ignore
 unknown members"), so a tag with `modes` is only enforced by a launcher that implements it.
+
+### 6.8 Tool scope
+
+`scope` is the owner's signed statement of what the agent may do, next to who it is. It is an object
+with these members, each optional:
+
+| Member | Type | Judges |
+| --- | --- | --- |
+| `tools`, `classes` | `{"allow":[...],"deny":[...]}` | the tool's name (`*` matches any run of characters, case does not matter) and its class: `shell`, `file`, `mcp`, `web` or `other` |
+| `commands` | same | a shell command by its start, word by word: `git push` matches `git push origin main` and `sudo git push`, not `git pushx`; every command of a line is judged, and the command of a `bash -c` too |
+| `paths` | same | every absolute path a file tool names or a shell command touches (its arguments, redirections, the values of options such as `curl -o`); `*` matches any run of characters, `/` included, and an entry may start with `~/` |
+| `mcp_servers`, `mcp_tools` | same | the server and the tool of an MCP call (`*` and case as for `tools`) |
+| `hosts` | same | the host of a web tool's URL and of the URLs of a shell command (`*` and case as for `tools`) |
+| `args` | `{"allow":[{"pointer":"/command","glob":"..."}],"deny":[...]}` | one member of the tool's input, named by an RFC 6901 JSON pointer, against a glob |
+| `outside_workspace` | boolean | `false`: a path outside the workspace is out of scope; `true` or absent restricts nothing |
+| `strict` | boolean | `true`: a shell command whose paths or hosts cannot be read is out of scope |
+
+Each list has at most 64 entries of at most 256 characters, without control characters; a `classes`
+entry is one of the five classes, a `paths` entry is absolute, or starts with `*` or `~/`, a `commands`
+entry has a word, an `args` pointer starts with `/` and has only `~0` and `~1` as escapes. A scope that
+restricts nothing is not issued.
+
+A call is **out of scope** when an entry of a `deny` list matches a value of the call, or when a matcher
+has an `allow` list, the call has a value for that matcher and no entry matches it. A matcher judges only
+the calls that have a value for it: the allow list of `hosts` does not refuse a shell command that names no
+URL, and that of `mcp_servers` judges MCP calls only; `tools` and `classes` judge every call. Of a shell
+command that cannot be read (a command or process substitution, a parameter expansion with an operator such
+as `${x:-$(cmd)}`, a variable other than `HOME` in a path, `eval`, `source`, a pipe into a shell) a verifier
+judges what it could read and, when `strict` is set, refuses the call; without `strict` it lets the call
+through and says that it could not tell. The path words of a shell command are matched as text: a script
+file, a program that opens files by itself and a shell glob are not read.
+
+A hook enforces the scope on every tool call before it runs (PreToolUse), a gateway maps `hosts` and
+`mcp_servers` onto the route of a request (14.6), and a delegation receipt may narrow it (17.2). Enforcement
+is opt-in: the reference hook reads `scope_mode` of its hook policy, `report` by default (the call runs and
+the action record says `would-deny`) and `enforce` (the call is refused, decision `denied:scope`).
+Verifiers older than this member ignore it (section 4.1), so a tag with a `scope` is enforced only by a hook or
+a gateway that implements it. The scope is not an access control of the operating system: an agent that does
+not run its hook, or that does something the hook does not see, is not held ([limits](limits.md)).
 
 ## 7. Making the tag visible to EDR
 
@@ -1745,6 +1785,14 @@ where the `code` has the characters `-` and `:` of the reason replaced by `_` (t
 stands in for the reason when there is none, so an untagged refusal has the code
 `agent_tag_untagged`).
 
+**Tool scope on the route.** For a request with a valid proof the gateway holds the route against the tool scope
+(6.8) of the tag, and of the leaf receipt of a launch under receipts, by the two matchers it can see: `hosts`
+judges the host of the route's upstream, and `mcp_servers` judges the server of a route whose prefix is
+`/mcp/<server>/`. The other matchers judge tool calls, which a gateway does not see. A request outside the scope
+is refused in `require` mode with 403 and the reason `tool-scope` (the rule is the matcher, for example
+`hosts.allow`); in `observe` mode it is forwarded, and logged with `scope_route` `deny` (14.7). The
+authorization endpoint knows no upstream and judges only the MCP server of the path.
+
 **Stripping.** In both modes and for every verdict, the request that goes upstream carries no
 `Signature`, `Signature-Input`, `Content-Digest`, `Agent-Tag-*` or `X-Agent-Tag` field and no
 hop-by-hop field, and no `Forwarded` or `X-Forwarded-*` field (the gateway adds none); `Host` is the
@@ -1783,6 +1831,7 @@ know.
 | `upstream_identity` | `header`, `body` or `header,body`: how the verified identity was passed upstream (14.11) |
 | `tag_id`, `kid`, `owner`, `agent`, `kind`, `purpose` | from the tag, when it parsed (also for `claim-invalid`) |
 | `launch_id`, `launch`, `host`, `device`, `delegation`, `launch_key` | from the launch certificate, when it parsed; `device` is the fingerprint of the key that signed it (the owner key in personal mode) |
+| `scope_route`, `scope_matcher`, `scope_by` | `allow` or `deny` when the tool scope of the tag or of the leaf receipt (6.8) restricts `hosts` or `mcp_servers` and the route of the request was judged against it, the matcher that refused it (`hosts.allow`, `mcp_servers.deny`) and whose scope it is (`tag`, `receipt <id>`). A `deny` of an `observe` gateway is logged and not enforced |
 | `receipt`, `chain`, `chain_depth`, `sub_agent`, `receipt_route` | for a launch under delegation receipts (17.6): the id of the leaf receipt, the chain hash, the number of receipts, the sub-agent's name, and `allow` or `deny` for the request path against the leaf's routes (absent when the leaf has none). A `deny` of an `observe` gateway is logged and not enforced |
 | `session_id` | the first present field of `--session-header` (by default `x-claude-code-session-id`, `session-id`, `session_id`) |
 | `request_bytes`, `response_bytes`, `duration_ms` | sizes and duration |
@@ -2542,6 +2591,7 @@ means). Payload members, in this order:
 | `purposes` | array | no | at most 8 strings: the purposes the sub-agent may act for |
 | `routes` | array | no | at most 16 strings, each starting with `/`: path prefixes at a gateway the sub-agent may call |
 | `hosts` | array | no | host names the sub-agent may run on, as in section 6.1 |
+| `scope` | object | no | the tool scope of the sub-agent, as in section 6.8; it may narrow the parent's and not widen it |
 | `iat`, `exp` | integer | yes | Unix seconds; `exp` is after `iat` |
 | `status` | object | no | a status list reference as in 5.1, so a chain can be revoked by status list too |
 
@@ -2570,7 +2620,16 @@ inside its parent's when:
   it, compared without case and without a trailing dot. The same rule for a missing member as `routes`.
 - `exp`: the child's is no later than the parent's (for a tag, its `exp`).
 
-A receipt that is not inside its parent's scope is `widened`; one that ends later is `outlives-parent`.
+- `scope` (the tool scope of section 6.8): for every matcher the parent restricts, the child's `allow`
+  entries lie inside the parent's `allow` entries (a parent with an `allow` list needs a child with one),
+  every `deny` entry of the parent lies inside a `deny` entry of the child, `outside_workspace` stays
+  `false` and `strict` stays `true` where the parent has them. "Inside" is decided conservatively: an equal
+  entry, `*`, a glob that matches the other entry's text with its own `*` taken as a plain character, and for
+  `commands` a prefix of words; what it cannot prove is refused. A receipt that omits `scope` under a parent
+  that has one is wider; `agent-tag receipt issue` copies the parent's.
+
+A receipt that is not inside its parent's scope is `widened`, and one whose tool scope is wider than its
+parent's is `scope-widened`; one that ends later is `outlives-parent`.
 
 ### 17.3 Depth and principal
 
@@ -2596,7 +2655,8 @@ hop 0 is the tag):
 5. The link: `parent` is the id of the hop above (the tag or the receipt before), `par_hash` is the
    hash of that hop's token, and `depth` is the hop's position (`parent-mismatch`).
 6. Depth: `depth` is at most `max_depth`, and `max_depth` at most the parent's (`depth-exceeded`).
-7. Narrowing: `exp` (`outlives-parent`), then `purposes`, `routes` and `hosts` (`widened`).
+7. Narrowing: `exp` (`outlives-parent`), then `purposes`, `routes` and `hosts` (`widened`), then `scope`
+   (`scope-widened`).
 8. Validity at the time of the check, with 5 minutes of skew for `iat` (`expired`, `not-yet-valid`).
 9. Hosts: when the verifier knows the host it runs on, it is one of the receipt's `hosts` (`host`).
 10. Revocation: the receipt id is not in the `receipts` list of section 5 and its `status`, when it

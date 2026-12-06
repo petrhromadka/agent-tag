@@ -115,34 +115,51 @@ func (a *App) doHook(o audit.Options, ref string) (refusal string, err error) {
 
 // hookPolicy loads the hook policy: the machine policy directory's
 // hook-policy.json (administrator-owned) and the user's. nil when neither
-// exists.
+// exists. When the files together cannot be read (the user's file is broken,
+// or reuses a rule id of the machine's), the machine policy alone is returned
+// together with the error, so that a user's file cannot switch the machine's
+// rules off.
 func hookPolicy() (*approval.HookPolicy, error) {
-	var sources []approval.Source
+	var sources, machine []approval.Source
 	if dir, err := policy.Dir(); err == nil {
-		sources = append(sources, approval.Source{Path: filepath.Join(dir, approval.PolicyFileName), Check: policy.CheckFile})
+		src := approval.Source{Path: filepath.Join(dir, approval.PolicyFileName), Check: policy.CheckFile}
+		sources, machine = append(sources, src), append(machine, src)
 	}
 	if root, err := store.DefaultRoot(); err == nil {
 		sources = append(sources, approval.Source{Path: filepath.Join(root, approval.PolicyFileName)})
 	}
-	return approval.LoadPolicy(sources...)
+	pol, err := approval.LoadPolicy(sources...)
+	if err != nil && len(machine) > 0 && len(sources) > len(machine) {
+		if mp, merr := approval.LoadPolicy(machine...); merr == nil && mp != nil {
+			return mp, fmt.Errorf("the user's hook policy was not applied, the machine's was: %w", err)
+		}
+	}
+	return pol, err
 }
 
-// gateCall applies the require_approval rules of the hook policy to a tool
-// call that is about to run, fills the approval members of its record and
-// returns the text to refuse the call with, or "" to let it run. A policy that
-// cannot be read lets the call run (the hook is fail-open) and says so on
-// stderr; a call that a rule holds whose approvals cannot be checked is
-// refused.
+// gateCall applies the deny rules and the tool scope, then the
+// require_approval rules of the hook policy, to a tool call that is about to
+// run, fills the record's scope and approval members and returns the text to
+// refuse the call with, or "" to let it run. A policy that cannot be read
+// lets the call run (the hook is fail-open) and says so on stderr; a call
+// that a rule holds whose approvals cannot be checked is refused.
 func (a *App) gateCall(call audit.Call, rec *audit.Record, dir string) string {
 	pol, err := hookPolicy()
 	if err != nil {
 		a.errorf("note: hook: the hook policy was not applied: %v", err)
+	}
+	scopes := a.toolScopes(rec.TagID)
+	if pol == nil && len(scopes) == 0 {
 		return ""
 	}
-	if pol == nil {
+	facts := pol.Facts(call, approval.WorkspaceOf(call))
+	if text := a.checkScope(pol, scopes, call, rec, facts); text != "" {
+		return text
+	}
+	if pol == nil || len(pol.Rules) == 0 {
 		return ""
 	}
-	gate := approval.Gate{Policy: pol, Dir: dir, Approvers: func() (tag.TrustSet, error) {
+	gate := approval.Gate{Policy: pol, Facts: facts, Dir: dir, Approvers: func() (tag.TrustSet, error) {
 		s, err := store.Open("")
 		if err != nil {
 			return nil, err

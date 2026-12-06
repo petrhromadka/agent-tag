@@ -100,6 +100,15 @@ type LogRecord struct {
 	SubAgent     string `json:"sub_agent,omitempty"`
 	ReceiptRoute string `json:"receipt_route,omitempty"`
 
+	// ScopeRoute is "allow" or "deny" when the tool scope of the tag (or of
+	// the receipt) restricts hosts or MCP servers and the route of the request
+	// was judged against it; ScopeMatcher says which matcher refused it
+	// ("hosts.allow", "mcp_servers.deny") and ScopeBy whose scope it is. In
+	// observe mode a "deny" is logged and not enforced.
+	ScopeRoute   string `json:"scope_route,omitempty"`
+	ScopeMatcher string `json:"scope_matcher,omitempty"`
+	ScopeBy      string `json:"scope_by,omitempty"`
+
 	// UpstreamIdentity says how the verified identity was passed on:
 	// "header", "body" or "header+body". Empty when it was not.
 	UpstreamIdentity string `json:"upstream_identity,omitempty"`

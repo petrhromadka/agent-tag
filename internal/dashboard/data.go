@@ -15,6 +15,7 @@ import (
 	"github.com/petrhromadka/agent-tag/internal/enforce"
 	"github.com/petrhromadka/agent-tag/internal/launchlog"
 	"github.com/petrhromadka/agent-tag/internal/reconcile"
+	"github.com/petrhromadka/agent-tag/internal/tag"
 	"github.com/petrhromadka/agent-tag/internal/telemetry"
 )
 
@@ -62,7 +63,10 @@ type Tag struct {
 	Launch []string `json:"launch,omitempty"`
 	// Modes are the permission modes the tag lets the agent run in (empty:
 	// interactive only).
-	Modes  []string          `json:"modes,omitempty"`
+	Modes []string `json:"modes,omitempty"`
+	// Scope is the tool scope the owner signed in the tag: what the agent may
+	// do ('agent-tag hook' enforces it, docs/approvals.md).
+	Scope  *tag.ToolScope    `json:"scope,omitempty"`
 	Links  map[string]string `json:"links,omitempty"`
 	Status string            `json:"status"`
 	Source string            `json:"source"`

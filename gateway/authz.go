@@ -155,6 +155,11 @@ func (a *Authz) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		refuse(sw, rec, *d)
 		return
 	}
+	if d := a.applyScope(rec, res, nil, rec.Path); d != nil {
+		rec.Decision = DecisionDenied
+		refuse(sw, rec, *d)
+		return
+	}
 	// A policy matches path prefixes, and the front proxy may not normalize
 	// the path before it forwards: a path with a . or .. segment cannot be
 	// matched, so the policy denies it.

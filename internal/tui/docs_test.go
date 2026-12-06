@@ -13,7 +13,7 @@ func TestDocsShowTheGoldenScreens(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"agents-100x30", "detail-100x30", "invalid-100x30", "agents-64x20", "log-100x24", "gateway-100x24", "gateway-use-100x24", "help-100x30", "plain-110", "enforce-agents-100x30", "enforce-detail-100x30", "enforce-log-100x24", "activity-100x30", "activity-detail-100x30", "pending-100x24", "pending-detail-100x30"} {
+	for _, name := range []string{"agents-100x30", "detail-100x30", "invalid-100x30", "agents-64x20", "log-100x24", "gateway-100x24", "gateway-use-100x24", "help-100x30", "plain-110", "enforce-agents-100x30", "enforce-detail-100x30", "enforce-log-100x24", "activity-100x30", "activity-detail-100x30", "scope-detail-100x30", "scope-activity-100x30", "scope-activity-detail-100x30", "pending-100x24", "pending-detail-100x30"} {
 		g, err := os.ReadFile("testdata/" + name + ".golden")
 		if err != nil {
 			t.Fatal(err)

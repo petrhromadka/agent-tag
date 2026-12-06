@@ -61,6 +61,9 @@ who owns the agent: a person, team or organisation (required)
 \fB\-\-purpose\fR \fIstring\fR
 what the agent is for
 .TP
+\fB\-\-scope\fR \fIstring\fR
+sign what the agent may do: a JSON file of allow and deny lists over tools, classes, commands, paths, mcp_servers, mcp_tools, hosts and args, or \- for stdin ('agent\-tag hook' enforces it, docs/approvals.md)
+.TP
 \fB\-\-signer\fR \fIvalue\fR
 allow only executables with a valid code signature of this publisher, same as \-\-exe signer:<publisher> (repeatable)
 .TP

@@ -67,6 +67,7 @@ type receiptJSON struct {
 	Purposes  []string        `json:"purposes,omitempty"`
 	Routes    []string        `json:"routes,omitempty"`
 	Hosts     []string        `json:"hosts,omitempty"`
+	Scope     *tag.ToolScope  `json:"scope,omitempty"`
 	Issued    string          `json:"issued"`
 	Expires   string          `json:"expires"`
 	Status    *statuslist.Ref `json:"status_entry,omitempty"`
@@ -78,7 +79,7 @@ type receiptJSON struct {
 func receiptInfoOf(r *tag.Receipt) receiptJSON {
 	return receiptJSON{
 		ID: r.ID, KID: r.KID, Owner: r.Owner, Agent: r.Agent, Root: r.Root, Parent: r.Parent, Depth: r.Depth, MaxDepth: r.MaxDepth,
-		Purposes: r.Purposes, Routes: r.Routes, Hosts: r.Hosts, Issued: r.Issued().Format(time.RFC3339), Expires: r.Expires().Format(time.RFC3339),
+		Purposes: r.Purposes, Routes: r.Routes, Hosts: r.Hosts, Scope: nonEmptyScope(r.ToolScope), Issued: r.Issued().Format(time.RFC3339), Expires: r.Expires().Format(time.RFC3339),
 		Status: r.StatusRef(), ChainHash: tag.ChainHash(r.Token),
 	}
 }
@@ -98,6 +99,7 @@ func (a *App) receiptIssue(args []string) int {
 	fs.Var(&revs, "revocations", "also read this revocation list file (repeatable)")
 	var purposes multi
 	var routes, hosts repeated
+	scopeFile := fs.String("scope", "", "narrow the tool scope of the parent with this JSON file (the same members as 'issue --scope'; default: the parent's); a scope that widens the parent's is refused")
 	fs.Var(&purposes, "purpose", "a purpose the sub-agent may act for, narrowing the parent's (repeatable; default: the parent's)")
 	fs.Var(&routes, "route", "a gateway path prefix the sub-agent may use, such as /anthropic/ (repeatable; default: the parent's)")
 	fs.Var(&hosts, "host", "a host name the sub-agent may run on, narrowing the parent's (repeatable, \"*.example.com\" allowed; default: the parent's)")
@@ -108,6 +110,11 @@ func (a *App) receiptIssue(args []string) int {
 	}
 	if len(pos) != 0 || *parent == "" || *agent == "" {
 		a.failf("name the tag or receipt to narrow and the sub-agent: 'agent-tag receipt issue --parent <tag id> --agent reviewer --route /anthropic/'", "receipt issue needs --parent and --agent")
+		return exitUsage
+	}
+	toolScope, err := a.readToolScope(*scopeFile)
+	if err != nil {
+		a.errorf("--scope: %v", err)
 		return exitUsage
 	}
 	life := time.Duration(0)
@@ -174,7 +181,7 @@ func (a *App) receiptIssue(args []string) int {
 		}
 	}
 	payload, err := chain.Extend(tag.ReceiptRequest{
-		Agent: *agent, Purposes: purposes, Routes: routes, Hosts: hosts, TTL: life, MaxDepth: *maxDepth, Status: status,
+		Agent: *agent, Purposes: purposes, Routes: routes, Hosts: hosts, ToolScope: toolScope, TTL: life, MaxDepth: *maxDepth, Status: status,
 	}, now)
 	if err != nil {
 		release()
@@ -221,6 +228,9 @@ func (a *App) receiptIssue(args []string) int {
 	fmt.Fprintf(a.Stderr, "%s %s for %s (receipt %d of at most %d, expires %s)\n", st.green("issued"), st.bold(r.ID), st.bold(r.Agent), r.Depth, r.MaxDepth, r.Expires().Format(time.RFC3339))
 	fields := []field{{"principal", fmt.Sprintf("%s (key %s)", r.Owner, tag.ShortKeyID(r.KID))}, {"under", r.Parent}}
 	fields = append(fields, scopeFields(r.Scope())...)
+	if sum := r.ToolScope.Summary(); sum != "" {
+		fields = append(fields, field{"tool scope", sum})
+	}
 	fields = append(fields, field{"chain", tag.ChainHash(r.Token)})
 	writeFields(a.Stderr, st, "  ", fields)
 	fmt.Fprintln(a.Stdout, token)
@@ -498,6 +508,9 @@ func (a *App) printChain(info chainInfo) {
 	if info.Valid {
 		fields = append(fields, field{"agent", info.Agent})
 		fields = append(fields, scopeFields(tag.Scope{Purposes: info.Purposes, Routes: info.Routes, Hosts: info.Hosts})...)
+		if sum := info.ToolScope.Summary(); sum != "" {
+			fields = append(fields, field{"tool scope", sum})
+		}
 		fields = append(fields, field{"expires", info.Expires}, field{"chain", info.Hash})
 	}
 	if info.Registry != "" {

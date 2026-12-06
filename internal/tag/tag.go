@@ -98,6 +98,8 @@ type Payload struct {
 	Launch    []string          `json:"launch,omitempty"`
 	Modes     []string          `json:"modes,omitempty"`
 	Links     map[string]string `json:"links,omitempty"`
+	// ToolScope is the "scope" claim: what the agent may do (ToolScope).
+	ToolScope *ToolScope        `json:"scope,omitempty"`
 	Status    *statuslist.Claim `json:"status,omitempty"`
 }
 
@@ -110,7 +112,9 @@ func (p *Payload) StatusRef() *statuslist.Ref {
 }
 
 // HasBindings reports whether the payload restricts users, executables,
-// launch modes or permission modes (hosts are checked by Verify itself).
+// launch modes or permission modes (hosts are checked by Verify itself). The
+// tool scope is not a binding of the launch: the hook and the gateway
+// enforce it per call.
 func (p *Payload) HasBindings() bool {
 	return len(p.Users) > 0 || len(p.Exe) > 0 || len(p.Launch) > 0 || len(p.Modes) > 0
 }
@@ -168,7 +172,7 @@ func (p *Payload) Validate() error {
 		if !IDPattern.MatchString(p.ID) {
 			return fmt.Errorf("%w: invalid version 1 id %q", ErrMalformed, p.ID)
 		}
-		if len(p.Users) > 0 || len(p.Exe) > 0 || len(p.Launch) > 0 || len(p.Modes) > 0 || len(p.Links) > 0 || p.Status != nil {
+		if len(p.Users) > 0 || len(p.Exe) > 0 || len(p.Launch) > 0 || len(p.Modes) > 0 || len(p.Links) > 0 || p.ToolScope != nil || p.Status != nil {
 			return fmt.Errorf("%w: bindings, links and a status claim need format version 2", ErrMalformed)
 		}
 	case Version:
@@ -231,6 +235,9 @@ func (p *Payload) Validate() error {
 		if err := checkText("link "+k, v, 1, maxLinkVal); err != nil {
 			return err
 		}
+	}
+	if err := p.ToolScope.Validate(); err != nil {
+		return fmt.Errorf("%w: %w", ErrMalformed, err)
 	}
 	if err := p.Status.Validate(); err != nil {
 		return fmt.Errorf("%w: %w", ErrMalformed, err)
@@ -385,7 +392,7 @@ func decodePayload(raw []byte, v int) (Payload, error) {
 		return p, fmt.Errorf("%w: this serialization must carry version %d, not %d", ErrMalformed, v, p.V)
 	}
 	if v == Version1 {
-		p.Users, p.Exe, p.Launch, p.Modes, p.Links, p.Status = nil, nil, nil, nil, nil, nil
+		p.Users, p.Exe, p.Launch, p.Modes, p.Links, p.ToolScope, p.Status = nil, nil, nil, nil, nil, nil, nil
 	}
 	if err := p.Validate(); err != nil {
 		return p, err
@@ -457,6 +464,21 @@ func Verify(token string, trust TrustSet, opts VerifyOptions) (*Tag, error) {
 		return t, err
 	}
 	return t, nil
+}
+
+// CheckSignature reports whether the tag's signing key is in trust and the
+// signature verifies, and nothing else: no validity window, host, revocation
+// or status. The hook uses it to read the scope of a tag that is already
+// running; Verify is for deciding whether a tag may start.
+func (t *Tag) CheckSignature(trust TrustSet) error {
+	pub, ok := trust.Lookup(t.KID)
+	if !ok {
+		return fmt.Errorf("%w: %s", ErrUntrustedKey, t.KID)
+	}
+	if !ed25519.Verify(pub, t.signed, t.sig) {
+		return ErrBadSignature
+	}
+	return nil
 }
 
 // checkStatus asks the status lists about a tag with a status claim.

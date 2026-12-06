@@ -1,13 +1,13 @@
  agent-tag top     1 Agents   2 Log   3 Activity   4 Pending 3
  10 tool calls   1 failed   1 refused   2 prompts     hook 7 ·…
-  TIME         AGENT        TOOL         WHAT         RESULT
-▶ 11:59:55     release-bot  Bash         go           running
-  11:59:40     release-bot  mcp__memor…  memory/cre…  ok
-  11:59:15     release-bot  Edit         /work/src/…  ok
-  11:58:50     review-bot   create_ent…  memory/cre…  ok
-  11:58:30     release-bot  Bash         npm          ✗ error
-  11:58:20     audit-bot    web_fetch    docs.examp…  running
-  11:58:10     release-bot  Read         /work/READ…  ok
+  TIME         AGENT       TOOL        WHAT        RESULT
+▶ 11:59:55     release-b…  Bash        go          running
+  11:59:40     release-b…  mcp__memo…  memory/cr…  ok
+  11:59:15     release-b…  Edit        /work/src…  ok
+  11:58:50     review-bot  create_en…  memory/cr…  ok
+  11:58:30     release-b…  Bash        npm         ✗ error
+  11:58:20     audit-bot   web_fetch   docs.exam…  running
+  11:58:10     release-b…  Read        /work/REA…  ok
 ─ detail ──────────────────────────────────────────────── 1/12 ─
   call      Bash · class shell · summary go
   result    running

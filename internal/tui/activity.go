@@ -64,10 +64,12 @@ func (c *call) result(now time.Time) string {
 	switch {
 	case c.class() == "prompt":
 		return ""
-	case c.pre != nil && c.pre.Decision == "deny":
+	case c.denied():
 		return "denied"
 	case c.pre != nil && c.pre.Decision == "ask":
 		return "undecided"
+	case c.pre != nil && c.pre.Scope == "would-deny":
+		return "would deny"
 	case c.post != nil && c.post.Status == "error":
 		return "error"
 	case c.post != nil && c.post.Status == "ok":
@@ -99,7 +101,9 @@ func (c *call) source() string {
 }
 
 func (c *call) failed() bool { return c.post != nil && c.post.Status == "error" }
-func (c *call) denied() bool { return c.pre != nil && c.pre.Decision == "deny" }
+func (c *call) denied() bool {
+	return c.pre != nil && (c.pre.Decision == "deny" || c.pre.Decision == "denied:scope" || c.pre.Decision == "denied:rule")
+}
 
 func (c *call) group() string { return c.class() }
 
@@ -244,6 +248,18 @@ func (m *Model) activityCounts() (calls, failed, denied, prompts int, hook, otel
 		}
 	}
 	return
+}
+
+// wouldDenyCount is how many calls ran that the tool scope or a deny rule would
+// have refused in enforce mode (the hook's report mode).
+func (m *Model) wouldDenyCount() int {
+	n := 0
+	for _, c := range m.acts {
+		if c.pre != nil && c.pre.Scope == "would-deny" {
+			n++
+		}
+	}
+	return n
 }
 
 // dur formats the time a tool ran.

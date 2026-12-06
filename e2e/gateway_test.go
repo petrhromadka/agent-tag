@@ -309,6 +309,9 @@ type gwRecord struct {
 	ChainDepth   int    `json:"chain_depth"`
 	SubAgent     string `json:"sub_agent"`
 	ReceiptRoute string `json:"receipt_route"`
+	ScopeRoute   string `json:"scope_route"`
+	ScopeMatcher string `json:"scope_matcher"`
+	ScopeBy      string `json:"scope_by"`
 }
 
 // gwProc is a running `agent-tag gateway`.

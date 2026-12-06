@@ -60,6 +60,7 @@ Each rule has its own reason and names the hop that broke it:
 | Reason | What it means |
 | --- | --- |
 | `widened` | a purpose, route or host the parent does not allow |
+| `scope-widened` | a [tool scope](approvals.md#scope-and-deny-rules) that allows more than the parent's: an extra `allow` entry, a dropped `deny` entry, `outside_workspace` or `strict` given up |
 | `outlives-parent` | the receipt ends after the one above it |
 | `principal-changed` | another owner, key or tag than the chain's tag |
 | `depth-exceeded` | more receipts than a receipt in the chain allows |
@@ -67,6 +68,24 @@ Each rule has its own reason and names the hop that broke it:
 | `revoked` | the receipt, or one above it, is in the revocation list or the status list |
 | `expired`, `not-yet-valid`, `host` | validity and host binding, as for a tag |
 | `bad-signature`, `untrusted-key`, `status-unusable`, `malformed` | the token cannot be trusted or read |
+
+## Narrow what a sub-agent may do
+
+A tag may sign a [tool scope](approvals.md#scope-and-deny-rules): allow and deny lists over the tools,
+commands, paths, MCP servers and hosts of the agent's calls. A receipt carries a scope of its own, and it can only
+narrow the parent's:
+
+```sh
+agent-tag receipt issue --parent <tag id> --agent reader --scope reader-scope.json --ttl 1h
+```
+
+Every `allow` entry of the receipt has to lie inside an `allow` entry of the parent, and every `deny` entry of
+the parent has to stay in the receipt, as an equal entry or a wider one (`tools: allow Read` under
+`tools: allow Read, Grep` is narrower; a `paths` deny that is dropped is wider). Without `--scope` the receipt
+copies the parent's scope. `receipt issue` refuses a scope that widens it, and `verify --chain` and the gateway fail
+a chain with a receipt that does, with the reason `scope-widened` (the message names the matcher and the entry).
+The hook enforces the scope of the tag and the scope of the receipt the launch runs under (`AGENT_TAG_RECEIPT`), so a
+sub-agent is held to the narrower of the two.
 
 ## Run a sub-agent under a chain
 

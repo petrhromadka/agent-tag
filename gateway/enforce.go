@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/petrhromadka/agent-tag/internal/approval"
 	"github.com/petrhromadka/agent-tag/internal/tag"
 )
 
@@ -59,6 +60,60 @@ func (b *base) applyReceipt(rec *LogRecord, res Result, path string) *Deny {
 	}
 	msg := fmt.Sprintf("the delegation receipt of sub-agent %q allows only the routes %s, not %s", res.SubAgent, strings.Join(res.ReceiptRoutes, ", "), path)
 	return &Deny{Status: http.StatusForbidden, ErrType: "permission_error", Reason: DenyReceiptRoute, Message: msg, Rule: res.Receipt}
+}
+
+// Values of LogRecord.ScopeRoute.
+const (
+	ScopeRouteAllow = "allow"
+	ScopeRouteDeny  = "deny"
+)
+
+// applyScope holds the route of a request against the tool scope of the tag
+// (and of the receipt the launch runs under): the "hosts" matchers judge the
+// host of the route's upstream, the "mcp_servers" matchers the server a
+// "/mcp/<server>/" route names. The other matchers judge tool calls, which
+// the gateway does not see. A refusal applies in require mode; in observe
+// mode it is logged and counted as not enforced. route is nil for the
+// ext_authz endpoint, which does not know the upstream: only the MCP server
+// of the path is judged there.
+func (b *base) applyScope(rec *LogRecord, res Result, route *Route, path string) *Deny {
+	if !res.OK() || len(res.Scopes) == 0 {
+		return nil
+	}
+	host, server := "", mcpServerOf(path)
+	if route != nil {
+		host = route.Upstream.Hostname()
+		if s := mcpServerOf(route.Prefix); s != "" {
+			server = s
+		}
+	}
+	for _, ref := range res.Scopes {
+		v := approval.CheckRoute(ref.Scope, host, server)
+		if v == nil {
+			continue
+		}
+		rec.ScopeRoute, rec.ScopeMatcher, rec.ScopeBy = ScopeRouteDeny, v.Key(), ref.By
+		if !b.require {
+			return nil
+		}
+		msg := fmt.Sprintf("the tool scope of the %s does not allow this route (%s: %s)", ref.By, v.Key(), v.Detail())
+		return &Deny{Status: http.StatusForbidden, ErrType: "permission_error", Reason: DenyToolScope, Message: msg, Rule: v.Key()}
+	}
+	if len(res.Scopes) > 0 && (host != "" || server != "") {
+		rec.ScopeRoute = ScopeRouteAllow
+	}
+	return nil
+}
+
+// mcpServerOf returns the server a path "/mcp/<server>/..." names, "" for any
+// other path.
+func mcpServerOf(path string) string {
+	rest, ok := strings.CutPrefix(path, "/mcp/")
+	if !ok {
+		return ""
+	}
+	name, _, _ := strings.Cut(rest, "/")
+	return name
 }
 
 // applyPolicy evaluates the policy for a request with a valid proof, records

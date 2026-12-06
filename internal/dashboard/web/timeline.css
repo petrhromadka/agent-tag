@@ -13,6 +13,7 @@ td.cell-act2 .gw-tl { min-height: 32px; }
 .tl-card .card-body { padding: var(--sp-3) var(--sp-4); }
 .tl-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); gap: var(--sp-2) var(--sp-5); margin: 0; }
 .tl-fact { min-width: 0; }
+.tl-fact[data-scope] { grid-column: 1 / -1; }
 .tl-fact dt { color: var(--muted); font-size: var(--fs-sm); font-weight: 500; }
 .tl-fact dd { margin: 2px 0 0; overflow-wrap: anywhere; min-width: 0; }
 .tl-fact dd.mono { font-size: var(--fs-sm); }

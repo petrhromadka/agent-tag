@@ -234,3 +234,44 @@ func golden(t *testing.T, name, got string) {
 		t.Errorf("%s differs from the golden screen (go test ./internal/tui -update rewrites it)\n--- got ---\n%s--- want ---\n%s", name, got, want)
 	}
 }
+
+// demoScopeData is demoData where the tag of release-bot signs a tool scope and its hook refused
+// one call (outside the scope), would refuse another (report mode: it ran), and could not read a
+// third.
+func demoScopeData() Data {
+	d := demoData()
+	const rb = "agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815"
+	for i := range d.Agents {
+		if d.Agents[i].PID == 4243 {
+			d.Agents[i].ToolScope = []string{
+				"tools: deny WebFetch",
+				"paths: deny ~/.ssh/*, */.env",
+				"hosts: allow *.example.com",
+				"outside_workspace: forbidden",
+			}
+		}
+	}
+	at := func(m int, sec float64) time.Time {
+		return testNow.Add(time.Duration(m)*time.Minute + time.Duration(sec*float64(time.Second)))
+	}
+	hook := func(t time.Time, phase, id, tool, class, summary, decision, status string) Activity {
+		return Activity{Time: t, Source: "hook", Phase: phase, Event: map[string]string{"pre": "PreToolUse", "post": "PostToolUse"}[phase], Kind: "claude-code", Host: "build-1",
+			TagID: rb, SessionID: "sess-rb", CallID: id, Tool: tool, Class: class, Summary: summary, Decision: decision, Status: status}
+	}
+	denied := hook(at(0, -30), "pre", "toolu_s1", "Bash", "shell", "cat", "denied:scope", "")
+	denied.Scope, denied.ScopeBy, denied.ScopeMatcher, denied.ScopeDetail = "denied", "tag", "paths.deny", "/home/builder/.ssh/id_ed25519 matches the deny entry \"~/.ssh/*\""
+	would := hook(at(0, -20), "pre", "toolu_s2", "WebFetch", "web", "evil.example", "allow", "")
+	would.Scope, would.ScopeBy, would.ScopeMatcher, would.ScopeDetail = "would-deny", "tag", "tools.deny", "WebFetch matches the deny entry \"WebFetch\""
+	unclear := hook(at(0, -10), "pre", "toolu_s3", "Bash", "shell", "cat", "allow", "")
+	unclear.Scope, unclear.ScopeBy, unclear.ScopeMatcher, unclear.ScopeDetail = "cannot-tell", "tag", "shell.cannot-tell", "parameter expansion"
+	d.NewActivity = []Activity{denied, would, hook(at(0, -19.5), "post", "toolu_s2", "WebFetch", "web", "evil.example", "allow", "ok"), unclear}
+	return d
+}
+
+// loadedScope returns a model of w by h cells with demoScopeData applied.
+func loadedScope(t testing.TB, w, h int) *Model {
+	t.Helper()
+	m := NewModel(Options{Theme: ThemeByName("mono"), Gateway: true}, w, h)
+	m.Apply(demoScopeData(), nil, testNow)
+	return m
+}

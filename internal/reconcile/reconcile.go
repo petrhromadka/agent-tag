@@ -240,6 +240,10 @@ type Row struct {
 	// findings; absent for a verified agent with none of them. The mapping is
 	// rules/frameworks.json and docs/threat-model.md says what it means.
 	Frameworks *framework.Refs `json:"frameworks,omitempty"`
+	// ToolScope is the tool scope the tag signs (what the agent may do, see
+	// docs/approvals.md), once its signature verified; absent for a tag
+	// without one.
+	ToolScope *tag.ToolScope `json:"tool_scope,omitempty"`
 }
 
 // Identities returns the SPIFFE and Microsoft Entra ids the agent's tag
@@ -443,6 +447,9 @@ func (r *Reconciler) row(n *node) Row {
 	if v.tag != nil {
 		t := v.tag
 		row.KID, row.Owner, row.Agent, row.Kind, row.Purpose, row.Links = t.KID, t.Owner, t.Agent, t.Kind, t.Purpose, t.Links
+		if !t.ToolScope.Empty() {
+			row.ToolScope = t.ToolScope
+		}
 	} else if v.tagID != "" {
 		row.KID, _ = tag.KeyIDFromTagID(v.tagID)
 	}

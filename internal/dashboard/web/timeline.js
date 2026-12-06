@@ -97,8 +97,11 @@
     const ev = row.ev;
     switch (ev.kind) {
       case 'tool':
+        if (ev.decision === 'denied:scope') return tone('bad', 'Outside scope', 'The tool scope signed in the tag does not allow this call, and the hook refused it.');
+        if (ev.decision === 'denied:rule') return tone('bad', 'Denied by rule', 'A deny rule of the hook policy matched, and the hook refused the call.');
         if (ev.decision === 'deny') return tone('bad', 'Denied');
         if (ev.decision === 'ask') return tone('warn', 'Held');
+        if (ev.scope === 'would-deny') return tone('warn', 'Would be refused', 'The call is outside the tool scope (or a deny rule matches) and the hook is in report mode, so it ran.');
         if (ev.status === 'error') return tone('warn', 'Failed');
         return null;
       case 'gateway':
@@ -119,6 +122,9 @@
   }
 
   // ---------- the details beside the list ----------
+
+  // The states of the tool scope in a call: what it found and what the hook did about it.
+  const SCOPE_STATE = { denied: 'Refused', 'would-deny': 'Would be refused (report mode, the call ran)', 'cannot-tell': 'Part of the command could not be read' };
 
   function pre(text) { return h('pre', { class: 'tl-pre', text }); }
 
@@ -174,7 +180,7 @@
     switch (ev.kind) {
       case 'tool':
         pairs.push(['Tool', ev.tool], ['Kind of tool', ev.class], ['MCP server', ev.mcp_server], ['MCP tool', ev.mcp_tool],
-          ['Target', ev.summary], ['Decision', ev.decision], ['Result', ev.status], ['Exit code', ev.exit_code != null ? String(ev.exit_code) : ''],
+          ['Target', ev.summary], ['Decision', ev.decision], ['Tool scope', ev.scope ? SCOPE_STATE[ev.scope] || ev.scope : ''], ['Matcher', ev.scope_matcher, true], ['Scope of', ev.scope_by], ['Because', ev.scope_detail], ['Result', ev.status], ['Exit code', ev.exit_code != null ? String(ev.exit_code) : ''],
           ['Took', ev.ms ? ev.ms + ' ms' : ''], ['Call id', ev.call_id, true], hashLine('Arguments digest', ev.args_sha256),
           ['Arguments size', ev.args_bytes ? ev.args_bytes + ' bytes' : ''], ['Cut', (ev.truncated || []).join(', ')]);
         extra = [
@@ -569,11 +575,11 @@
         ['Owner', c.owner], ['Purpose', c.purpose], ['Agent', [c.agent, c.kind && c.kind !== c.agent ? '(' + c.kind + ')' : ''].filter(Boolean).join(' ')],
         ['Tag', c.tag_id ? h('a', { href: '#/tags?id=' + encodeURIComponent(c.tag_id), class: 'mono', title: c.tag_id, text: shortId(c.tag_id) }) : ''],
         ['Mode', c.launch], ['Account', c.user], ['Host', c.host],
-        ['Command', c.command ? h('span', { class: 'mono clamp', text: c.command }) : ''], ['Gateway', c.gateway],
+        ['Tool scope', AT.scopeView(c.tool_scope)], ['Command', c.command ? h('span', { class: 'mono clamp', text: c.command }) : ''], ['Gateway', c.gateway],
         ['Exit code', c.exit_code != null ? String(c.exit_code) : ''],
         ['Sub-agent', c.sub_agent], ['Chain', (c.chain || []).join(' → ')], ['Framework ids', (c.frameworks || []).map((id) => id + ((AT.app.frameworks || {})[id] ? ' ' + AT.app.frameworks[id] : '')).join('; ')],
       ];
-      const dl = h('dl', { class: 'tl-facts' }, pairs.filter((p) => p[1]).map((p) => h('div', { class: 'tl-fact', 'data-wide': ['Purpose', 'Command', 'Gateway', 'Chain', 'Framework ids'].includes(p[0]) ? '' : null }, h('dt', { text: p[0] }), h('dd', { class: p[0] === 'Gateway' ? 'mono' : null }, p[1]))));
+      const dl = h('dl', { class: 'tl-facts' }, pairs.filter((p) => p[1]).map((p) => h('div', { class: 'tl-fact', 'data-wide': ['Purpose', 'Command', 'Gateway', 'Chain', 'Framework ids', 'Tool scope'].includes(p[0]) ? '' : null, 'data-scope': p[0] === 'Tool scope' ? '' : null }, h('dt', { text: p[0] }), h('dd', { class: p[0] === 'Gateway' ? 'mono' : null }, p[1]))));
       cardHost.replaceChildren(h('section', { class: 'card tl-card', 'aria-label': 'Agent card' },
         h('div', { class: 'card-body' }, dl.childElementCount ? dl : h('p', { class: 'muted', text: 'The logs name no owner, tag or purpose for this launch.' }))));
     }

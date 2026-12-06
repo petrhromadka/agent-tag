@@ -191,6 +191,26 @@
     return h('span', { class: 'badge', 'data-tone': tone, title }, icon(TONE_ICON[tone] || 'dot', 13), text);
   }
 
+  // scopeView draws the tool scope a tag signs: one row per matcher, what it allows and what it denies. It is the
+  // owner's text from the signed tag; it reaches the page as text only.
+  const SCOPE_ORDER = ['tools', 'classes', 'commands', 'paths', 'mcp_servers', 'mcp_tools', 'hosts', 'args'];
+  function scopeView(s) {
+    if (!s || typeof s !== 'object') return null;
+    const fmt = (e) => (typeof e === 'string' ? e : e.pointer + ' = ' + e.glob);
+    const rows = [];
+    for (const k of SCOPE_ORDER) {
+      const l = s[k];
+      if (!l) continue;
+      const parts = [];
+      if (l.allow && l.allow.length) parts.push(h('span', { class: 'scope-allow' }, h('b', { text: 'allow' }), ' ', l.allow.map(fmt).join(', ')));
+      if (l.deny && l.deny.length) parts.push(h('span', { class: 'scope-deny' }, h('b', { text: 'deny' }), ' ', l.deny.map(fmt).join(', ')));
+      if (parts.length) rows.push(h('li', {}, h('code', { class: 'scope-name', text: k }), h('div', { class: 'scope-vals' }, parts)));
+    }
+    if (s.outside_workspace === false) rows.push(h('li', {}, h('code', { class: 'scope-name', text: 'outside_workspace' }), h('div', { class: 'scope-vals' }, h('span', { class: 'scope-deny' }, h('b', { text: 'deny' }), ' paths outside the workspace'))));
+    if (s.strict) rows.push(h('li', {}, h('code', { class: 'scope-name', text: 'strict' }), h('div', { class: 'scope-vals' }, h('span', { class: 'scope-deny' }, h('b', { text: 'refuse' }), ' a command that cannot be read'))));
+    return rows.length ? h('ul', { class: 'scope' }, rows) : null;
+  }
+
   // ---------- formatting ----------
 
   const dayFmt = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
@@ -691,6 +711,7 @@
     catOf,
     badge,
     tone,
+    scopeView,
     enforceInfo,
     parse,
     ago,

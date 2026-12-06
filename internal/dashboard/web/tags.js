@@ -487,6 +487,7 @@
       add('Allowed users', t.users);
       add('Allowed programs', t.exe, true);
       add('Launch modes', t.launch && t.launch.join(', '));
+      add('Tool scope', AT.scopeView(t.scope));
       add('Permission modes', t.modes && t.modes.length ? t.modes.join(', ') + ' (and below)' : 'Interactive only: a bypass or auto-approve flag is refused');
       if (t.links) for (const [k, v] of Object.entries(t.links)) add('Link ' + k, v, true);
       add('Source', t.source && t.source !== 'store' ? ['Pulled from the registry ', h('span', { class: 'mono', text: t.source })] : 'Your own store: a tag file on this machine');

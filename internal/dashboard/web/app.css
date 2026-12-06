@@ -413,6 +413,15 @@ th[aria-sort] .sort { color: var(--text); }
 
 /* ---------- key-value lists, details ---------- */
 
+.scope { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.scope li { display: grid; grid-template-columns: minmax(7.5em, max-content) minmax(0, 1fr); align-items: baseline; gap: 2px 12px; min-width: 0; }
+.scope-name { color: var(--muted); justify-self: start; }
+.scope-vals { display: grid; gap: 2px; min-width: 0; }
+.scope-vals span { overflow-wrap: anywhere; min-width: 0; }
+.scope-allow b { color: var(--mine-ink); }
+.scope-deny b { color: var(--invalid-ink); }
+.scope b { font-weight: 600; }
+@media (max-width: 520px) { .scope li { grid-template-columns: minmax(0, 1fr); } }
 .kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 18px; margin: 0; }
 .kv dt { color: var(--muted); font-weight: 500; }
 .kv dd { margin: 0; overflow-wrap: anywhere; min-width: 0; }

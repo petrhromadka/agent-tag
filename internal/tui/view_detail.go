@@ -69,6 +69,13 @@ func (p *painter) agentDetail(a *Agent) []dline {
 	if v := p.join(Sanitize(a.Owner), labeled("agent", a.Agent), labeled("for", a.Purpose)); v != "" {
 		out = append(out, dline{label: "owner", value: v, st: n})
 	}
+	for i, l := range a.ToolScope {
+		label := ""
+		if i == 0 {
+			label = "scope"
+		}
+		out = append(out, dline{label: label, value: Sanitize(l), st: n})
+	}
 	if a.Class == ClassUntagged && a.CatalogAgent != "" {
 		out = append(out, dline{label: "product", value: Sanitize(a.CatalogAgent) + " (recognized by its process name)", st: n})
 	}

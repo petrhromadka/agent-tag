@@ -22,6 +22,7 @@ const (
 	DenyUntagged     = "untagged"
 	DenyPolicy       = "policy-denied"
 	DenyReceiptRoute = "receipt-route"
+	DenyToolScope    = "tool-scope"
 	DenyQuota        = "quota-exceeded"
 	DenyNoRoute      = "no-route"
 	DenyBodyTooLarge = "body-too-large"
@@ -172,12 +173,14 @@ var fixes = map[string]string{
 	ReasonReceiptHost:           "A receipt is bound to other hosts. Run the sub-agent on a host the receipt names, or ask for a receipt for this host.",
 	ReasonReceiptStatusUnusable: "The status list of a receipt cannot be used. The gateway operator should pull the owner's current status list and reload the gateway.",
 	ReasonReceiptWidened:        "A receipt of the chain grants more than its parent. Ask the owner to issue it again with 'agent-tag receipt issue'; a receipt can only narrow its parent.",
+	ReasonReceiptScopeWidened:   "A receipt of the chain allows more tools than its parent. Ask the owner to issue it again with 'agent-tag receipt issue --scope'; a receipt can only narrow the scope of its parent.",
 	ReasonReceiptOutlives:       "A receipt of the chain ends after its parent. Ask the owner to issue it again with a shorter --ttl.",
 	ReasonReceiptPrincipal:      "A receipt of the chain is for another owner or key than the tag. Ask the owner to issue it under the tag's own key.",
 	ReasonReceiptDepth:          "The chain of receipts is longer than a receipt in it allows. Ask the owner for a receipt higher up the chain.",
 	ReasonReceiptParentMismatch: "The receipts are not a chain under this tag: one is missing, out of order or for another parent. Start the sub-agent again with 'agent-tag run --receipt <the last receipt>'.",
 	ReasonReceiptChainMismatch:  "The receipts do not hash to the chain the launch certificate names. Start the sub-agent again.",
 	DenyReceiptRoute:            "The receipt of this sub-agent does not allow this route. Ask the owner for a receipt that names it, or send the request to a route the receipt allows.",
+	DenyToolScope:               "The tool scope signed in the tag (or in the receipt of this sub-agent) does not allow this host or MCP server. Ask the owner for a tag or a receipt whose scope covers it.",
 	DenyPolicy:                  "The gateway policy does not allow this owner, agent and purpose on this route. Ask the gateway operator to allow it in the policy file.",
 	DenyApproval:                "A person with an approver key must approve this route: they run 'agent-tag approve <request id>' (the id is in the message). Retry after that.",
 	DenyQuota:                   "Wait for the time in Retry-After, or ask the gateway operator for a larger quota.",

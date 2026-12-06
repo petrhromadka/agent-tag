@@ -65,6 +65,7 @@ const (
 	ReasonReceiptHost           = "receipt-host"
 	ReasonReceiptStatusUnusable = "receipt-status-unusable"
 	ReasonReceiptWidened        = "receipt-widened"
+	ReasonReceiptScopeWidened   = "receipt-scope-widened"
 	ReasonReceiptOutlives       = "receipt-outlives-parent"
 	ReasonReceiptPrincipal      = "receipt-principal-changed"
 	ReasonReceiptDepth          = "receipt-depth-exceeded"
@@ -119,6 +120,18 @@ type Result struct {
 	ChainDepth    int
 	SubAgent      string
 	ReceiptRoutes []string
+
+	// Scopes are the tool scopes that restrict the request: the tag's and,
+	// for a launch under receipts, the last receipt's. The gateway maps their
+	// hosts and mcp_servers members onto the route of the request.
+	Scopes []ScopeRef
+}
+
+// ScopeRef is a tool scope that applies to a request, and whose it is.
+type ScopeRef struct {
+	// By is "tag" or "receipt <id>".
+	By    string
+	Scope *tag.ToolScope
 }
 
 // OK reports whether the request carries a valid proof.
@@ -486,6 +499,9 @@ func (v *Verifier) checkReceipts(res *Result, cert *tag.LaunchCert, t *tag.Tag, 
 	}
 	leaf := chain.Leaf()
 	res.Receipt, res.Chain, res.ChainDepth, res.SubAgent, res.ReceiptRoutes = leaf.ID, chain.Hash(), chain.Depth(), leaf.Agent, leaf.Routes
+	if !leaf.ToolScope.Empty() {
+		res.Scopes = append(res.Scopes, ScopeRef{By: "receipt " + leaf.ID, Scope: leaf.ToolScope})
+	}
 	return nil
 }
 
@@ -604,6 +620,10 @@ func tagReason(err error) (reason, detail string) {
 
 func (r *Result) setTag(t *tag.Tag) {
 	r.TagID, r.KID, r.Owner, r.Agent, r.Kind, r.Purpose = t.ID, t.KID, t.Owner, t.Agent, t.Kind, t.Purpose
+	r.Scopes = nil
+	if !t.ToolScope.Empty() {
+		r.Scopes = []ScopeRef{{By: "tag", Scope: t.ToolScope}}
+	}
 }
 
 func (r *Result) setCert(c *tag.LaunchCert) {
