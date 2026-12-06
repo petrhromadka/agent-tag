@@ -176,6 +176,11 @@ func (a *App) launch(mode string, args []string) int {
 		a.failf("a person clears the halt with 'agent-tag halt --clear' ('agent-tag halt --status' shows it)", "refusing to %s: %v", mode, err)
 		return exitLauncher
 	}
+	if err := a.authzenLaunch(t, mode, cmdArgs[0], host); err != nil {
+		a.logRefused(mode, *ref, t, host, user, launcherStart, err)
+		a.errorf("refusing to %s: %v", mode, err)
+		return exitLauncher
+	}
 	if note := v.registryNote(t, time.Now()); note != "" {
 		a.errorf("note: %s", note)
 	}

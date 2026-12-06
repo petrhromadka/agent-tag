@@ -10,6 +10,7 @@ import (
 	"github.com/petrhromadka/agent-tag/internal/audit"
 	"github.com/petrhromadka/agent-tag/internal/authzen"
 	"github.com/petrhromadka/agent-tag/internal/framework"
+	"github.com/petrhromadka/agent-tag/internal/marker"
 	"github.com/petrhromadka/agent-tag/internal/tag"
 )
 
@@ -99,4 +100,46 @@ func (a *App) authzenCall(pol *approval.HookPolicy, h *hookTag, scoped bool, cal
 		b.WriteString("An administrator's policy decision point denies it; ask them to change its policy.\n")
 	}
 	return b.String()
+}
+
+// authzenLaunch asks the AuthZEN policy decision point of the hook policy
+// whether a verified agent may start, when the policy's authzen member says
+// launch: true. In enforce mode (scope_mode) a denial, or a PDP that cannot
+// answer while on_error is deny, refuses the launch with the PDP's reason; in
+// report mode the launch goes on and a note says what the PDP answered.
+func (a *App) authzenLaunch(t *tag.Tag, mode, program, host string) error {
+	pol, err := hookPolicy()
+	if err != nil {
+		a.errorf("note: the hook policy was not applied: %v", err)
+	}
+	if pol == nil || pol.AuthZEN == nil || !pol.AuthZEN.Launch {
+		return nil
+	}
+	dir, err := marker.Dir()
+	if err != nil {
+		return nil
+	}
+	cl, err := authzen.NewClient(*pol.AuthZEN, authzen.WithCache(authzen.FileCache{Dir: filepath.Join(filepath.Dir(dir), "authzen-cache")}))
+	if err != nil {
+		a.errorf("note: the AuthZEN policy decision point was not asked: %v", err)
+		return nil
+	}
+	ag := authzen.Agent{TagID: t.ID, Owner: t.Owner, OwnerKey: tag.ShortKeyID(t.KID), Name: t.Agent, Kind: t.Kind, Purpose: t.Purpose}
+	f := authzen.Facts{Source: authzen.SourceRun, Verdict: hookVerified, Host: host}
+	out := cl.Evaluate(context.Background(), ag.LaunchRequest(authzen.Program{Name: filepath.Base(program), Mode: mode}, f))
+	if out.Allowed {
+		return nil
+	}
+	why, _ := audit.Clean(out.Reason, audit.MaxSummary)
+	var cause error
+	if out.Err != nil {
+		cause = fmt.Errorf("the AuthZEN policy decision point could not be asked and on_error is deny (%s)", why)
+	} else {
+		cause = fmt.Errorf("the AuthZEN policy decision point denied it: %s", why)
+	}
+	if !pol.ScopeEnforced() {
+		a.errorf("note: %v (report mode: the agent starts)", cause)
+		return nil
+	}
+	return cause
 }

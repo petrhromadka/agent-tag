@@ -5,8 +5,10 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/petrhromadka/agent-tag/internal/audit"
+	"github.com/petrhromadka/agent-tag/internal/authzen"
 )
 
 func callOf(t *testing.T, tool string, input string, cwd string) audit.Call {
@@ -243,5 +245,41 @@ func TestLoadPolicyMergesAndNeverRelaxes(t *testing.T) {
 	failing := func(string) error { return os.ErrPermission }
 	if _, err := LoadPolicy(Source{Path: machine, Check: failing}); err == nil {
 		t.Error("a file that fails the ownership check was read")
+	}
+}
+
+func TestAuthZENPolicyMember(t *testing.T) {
+	p := mustPolicy(t, `{"v":1,"authzen":{"url":"https://pdp.example.com","cache_ttl":"30s","launch":true}}`)
+	if p.AuthZEN == nil || p.AuthZEN.OnError != "deny" || p.AuthZEN.Timeout == 0 || !p.AuthZEN.Launch || p.AuthZEN.CacheTTL != authzen.Duration(30*time.Second) {
+		t.Errorf("authzen: %+v", p.AuthZEN)
+	}
+	for _, doc := range []string{
+		`{"v":1,"authzen":{"url":"http://pdp.example.com"}}`,
+		`{"v":1,"authzen":{}}`,
+		`{"v":1,"authzen":{"url":"https://pdp.example.com","on_error":"shrug"}}`,
+		`{"v":1,"authzen":{"url":"https://pdp.example.com","extra":1}}`,
+	} {
+		if _, err := ParsePolicy([]byte(doc)); err == nil {
+			t.Errorf("%s was accepted", doc)
+		}
+	}
+	// One policy decision point: the user's file cannot add a second one beside the machine's, or replace it.
+	dir := t.TempDir()
+	write := func(name, doc string) Source {
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, []byte(doc), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return Source{Path: path}
+	}
+	machine := write("machine.json", `{"v":1,"authzen":{"url":"https://pdp.example.com"}}`)
+	user := write("user.json", `{"v":1,"authzen":{"url":"https://other.example.com"}}`)
+	if _, err := LoadPolicy(machine, user); err == nil || !strings.Contains(err.Error(), "authzen is set in") {
+		t.Errorf("two authzen members: %v", err)
+	}
+	plain := write("plain.json", `{"v":1,"deny":[{"id":"x","tools":["Bash"]}]}`)
+	pol, err := LoadPolicy(machine, plain)
+	if err != nil || pol.AuthZEN == nil || pol.AuthZEN.URL != "https://pdp.example.com" {
+		t.Errorf("the machine's authzen with a user file that sets none: %+v %v", pol, err)
 	}
 }
