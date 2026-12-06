@@ -10,7 +10,7 @@ agent\-tag reconcile \-\-from <source> [\-\-from ...] [\-\-push <target> ...] [\
 .PP
 Verifies the agent launches that process telemetry shows: which processes run under a valid tag
 of yours or of another trusted owner, which claim a tag they have no right to, and which known
-agents run untagged. \-\-input reads exported files (formats: agentsinfo, defender, defender\-net, elastic, elastic\-net, events, falcon, git, github\-audit, launchlog, network, osquery, otel, proxy, sysmon, sysmon\-net, zeek);
+agents run untagged. \-\-input reads exported files (formats: agentsinfo, defender, defender\-file, defender\-net, elastic, elastic\-net, eslogger, events, falcon, files, git, github\-audit, launchlog, network, osquery, osquery\-file, otel, proxy, sysmon, sysmon\-file, sysmon\-net, zeek);
 \-\-from pulls from the sources of the connector configuration (EDR and SIEM APIs, osquery
 logs) and \-\-push sends the verdicts to its targets (see docs/connectors.md).
 .SH OPTIONS
@@ -28,7 +28,7 @@ with a network input that names no device (Zeek, a proxy): the device that has t
 connector configuration file (default: connectors.json in the state directory)
 .TP
 \fB\-\-device\fR \fIstring\fR
-device name for events that name none (osqueryi output)
+device name for events that name none (osqueryi output, an eslogger file)
 .TP
 \fB\-\-dns\-window\fR \fIstring\fR
 with a network input: how long a DNS answer names the address it holds for the connections of the same client (default 5m)
@@ -55,7 +55,7 @@ learn the SHA\-1 of this file, so that telemetry that records only SHA\-1 matche
 state directory (default $AGENT_TAG_HOME or the user config dir)
 .TP
 \fB\-\-input\fR \fIvalue\fR
-telemetry to read, as <format>:<file> ('\-' reads stdin) (repeatable); sysmon\-net, defender\-net, elastic\-net, zeek, proxy and network read network telemetry (Sysmon events 3 and 22, DeviceNetworkEvents, ECS network and dns events, Zeek dns.log and conn.log, a proxy CSV, normalized events) and join it with the AI endpoint catalog (docs/reconcile.md); otel:<file> reads an agent's OTLP JSON log file (tool events of Claude Code and Codex) as action records; github\-audit:<file> reads the audit log export of a GitHub enterprise or organisation and judges the sessions of cloud agents (docs/cloud\-agents.md); git:<directory> reads the commits of a repository and judges the agents they name
+telemetry to read, as <format>:<file> ('\-' reads stdin) (repeatable); sysmon\-net, defender\-net, elastic\-net, zeek, proxy and network read network telemetry (Sysmon events 3 and 22, DeviceNetworkEvents, ECS network and dns events, Zeek dns.log and conn.log, a proxy CSV, normalized events) and join it with the AI endpoint catalog (docs/reconcile.md); sysmon\-file, defender\-file, osquery\-file, eslogger and files read file telemetry (Sysmon event 11, DeviceFileEvents and the SensitiveFileRead of DeviceEvents, osquery process_file_events, eslogger open, create, write and rename events, normalized events) and report secret\-access and agent\-config\-written (docs/reconcile.md); otel:<file> reads an agent's OTLP JSON log file (tool events of Claude Code and Codex) as action records; github\-audit:<file> reads the audit log export of a GitHub enterprise or organisation and judges the sessions of cloud agents (docs/cloud\-agents.md); git:<directory> reads the commits of a repository and judges the agents they name
 .TP
 \fB\-\-interval\fR \fIstring\fR
 with \-\-from: run again every interval (e.g. 1h) until stopped; without it, run once

@@ -27,6 +27,7 @@ import (
 	"github.com/petrhromadka/agent-tag/internal/telemetry/defender"
 	"github.com/petrhromadka/agent-tag/internal/telemetry/elastic"
 	"github.com/petrhromadka/agent-tag/internal/telemetry/falcon"
+	"github.com/petrhromadka/agent-tag/internal/telemetry/files"
 	gitlog "github.com/petrhromadka/agent-tag/internal/telemetry/git"
 	"github.com/petrhromadka/agent-tag/internal/telemetry/github"
 	"github.com/petrhromadka/agent-tag/internal/telemetry/launches"
@@ -64,13 +65,28 @@ var networkFormats = map[string]network.Reader{
 	"network":      network.ReadEvents,
 }
 
+// fileFormats are the file telemetry formats reconcile reads, by --input name:
+// file creations and opens, joined with the process tree and the sensitive path
+// classifier (docs/reconcile.md, "Secret access and agent configuration
+// writes").
+var fileFormats = map[string]files.Reader{
+	"sysmon-file":   files.ReadSysmon,
+	"defender-file": files.ReadDefender,
+	"osquery-file":  files.ReadOSQuery,
+	"eslogger":      files.ReadESLogger,
+	"files":         files.ReadEvents,
+}
+
 // proxyFormat is the --input name of a web proxy CSV.
 const proxyFormat = "proxy"
 
 func formatNames() string {
-	names := make([]string, 0, len(inputFormats)+len(inventoryFormats)+len(networkFormats)+2)
+	names := make([]string, 0, len(inputFormats)+len(inventoryFormats)+len(networkFormats)+len(fileFormats)+2)
 	names = append(names, proxyFormat)
 	for n := range networkFormats {
+		names = append(names, n)
+	}
+	for n := range fileFormats {
 		names = append(names, n)
 	}
 	names = append(names, reconcile.OTelFormat, reconcile.AuditFormat, reconcile.GitFormat)
@@ -108,6 +124,9 @@ type input struct {
 	// network reads network telemetry (connections and DNS queries) instead
 	// of process events.
 	network network.Reader
+	// files reads file telemetry (file creations and opens) instead of
+	// process events.
+	files files.Reader
 }
 
 // reconcileJob is what one reconciliation needs besides the telemetry: the
@@ -153,7 +172,7 @@ func (a *App) reconcile(args []string) int {
 	}
 	var inputs, registries, me, launchers, signers, hashFiles, from, push, gateways, actionLogs multi
 	var pub, revs repeated
-	fs.Var(&inputs, "input", "telemetry to read, as <format>:<file> ('-' reads stdin) (repeatable); sysmon-net, defender-net, elastic-net, zeek, proxy and network read network telemetry (Sysmon events 3 and 22, DeviceNetworkEvents, ECS network and dns events, Zeek dns.log and conn.log, a proxy CSV, normalized events) and join it with the AI endpoint catalog (docs/reconcile.md); otel:<file> reads an agent's OTLP JSON log file (tool events of Claude Code and Codex) as action records; github-audit:<file> reads the audit log export of a GitHub enterprise or organisation and judges the sessions of cloud agents (docs/cloud-agents.md); git:<directory> reads the commits of a repository and judges the agents they name")
+	fs.Var(&inputs, "input", "telemetry to read, as <format>:<file> ('-' reads stdin) (repeatable); sysmon-net, defender-net, elastic-net, zeek, proxy and network read network telemetry (Sysmon events 3 and 22, DeviceNetworkEvents, ECS network and dns events, Zeek dns.log and conn.log, a proxy CSV, normalized events) and join it with the AI endpoint catalog (docs/reconcile.md); sysmon-file, defender-file, osquery-file, eslogger and files read file telemetry (Sysmon event 11, DeviceFileEvents and the SensitiveFileRead of DeviceEvents, osquery process_file_events, eslogger open, create, write and rename events, normalized events) and report secret-access and agent-config-written (docs/reconcile.md); otel:<file> reads an agent's OTLP JSON log file (tool events of Claude Code and Codex) as action records; github-audit:<file> reads the audit log export of a GitHub enterprise or organisation and judges the sessions of cloud agents (docs/cloud-agents.md); git:<directory> reads the commits of a repository and judges the agents they name")
 	var clientMaps multi
 	proxyCols := fs.String("proxy-columns", "", "with --input proxy:<file>: which column of the proxy CSV is which, as role=name pairs separated by commas (roles: time, host, user, url, bytes, client; default: columns of those names), e.g. time=ts,host=cs-host,user=cs-username,url=cs-uri,client=c-ip")
 	endpointsFile := fs.String("endpoints", "", "AI endpoint catalog file for the network inputs (default: the built-in catalog, catalog/endpoints.json)")
@@ -171,7 +190,7 @@ func (a *App) reconcile(args []string) int {
 	fs.Var(&pub, "pub", "trust only this public key file instead of the store's trusted keys (repeatable; not allowed under a machine policy)")
 	fs.Var(&revs, "revocations", "also read this revocation list file (repeatable)")
 	catalogFile := fs.String("catalog", "", "agent catalog file (default: the built-in catalog, catalog/agents.json)")
-	device := fs.String("device", "", "device name for events that name none (osqueryi output)")
+	device := fs.String("device", "", "device name for events that name none (osqueryi output, an eslogger file)")
 	out := fs.String("out", "", "write "+outJSON+", "+outCSV+" and "+outMD+" into this directory")
 	jsonl := fs.String("jsonl", "", "append one agent-verdict record per agent of every run (JSON lines, the format of the launch log) to this file, for a log shipper such as the Wazuh agent; '-' prints them on stdout instead of the report")
 	format := fs.String("format", "md", "what to print on stdout without --out: md, json, csv, otlp (the verdicts as OpenTelemetry log records), or "+siemfmt.Formats+" (one SIEM event per agent and per finding, docs/siem-formats.md); --json is --format json")
@@ -238,13 +257,13 @@ func (a *App) reconcile(args []string) int {
 	}
 	for _, in := range inputs {
 		f, file, ok := strings.Cut(in, ":")
-		read, inv, net := inputFormats[f], inventoryFormats[f], networkFormats[f]
+		read, inv, net, fl := inputFormats[f], inventoryFormats[f], networkFormats[f], fileFormats[f]
 		if f == proxyFormat {
 			net = proxyRead
 		}
 		isOTel := f == reconcile.OTelFormat
 		isCloud := f == reconcile.AuditFormat || f == reconcile.GitFormat
-		if !ok || file == "" || (read == nil && inv == nil && net == nil && !isOTel && !isCloud) {
+		if !ok || file == "" || (read == nil && inv == nil && net == nil && fl == nil && !isOTel && !isCloud) {
 			a.errorf("--input %q: want <format>:<file> with a format of %s", in, formatNames())
 			return exitUsage
 		}
@@ -255,7 +274,7 @@ func (a *App) reconcile(args []string) int {
 		if file == "-" {
 			stdin++
 		}
-		job.ins = append(job.ins, input{format: f, file: file, read: read, inventory: inv, otel: isOTel, cloud: isCloud, network: net})
+		job.ins = append(job.ins, input{format: f, file: file, read: read, inventory: inv, otel: isOTel, cloud: isCloud, network: net, files: fl})
 	}
 	if *endpointsFile != "" {
 		eps, err := catalog.LoadEndpoints(*endpointsFile)
@@ -532,6 +551,8 @@ func (j *reconcileJob) readInput(r *reconcile.Reconciler, in input) error {
 		err = r.ReadOTel(rd, name)
 	case in.network != nil:
 		err = in.network(rd, r.AddNetwork(in.format, name, j.device))
+	case in.files != nil:
+		err = in.files(rd, r.AddFiles(in.format, name, j.device))
 	case in.inventory != nil:
 		err = in.inventory(rd, r.AddInventory(in.format, name, j.device))
 	default:
@@ -620,6 +641,15 @@ func (j *reconcileJob) write(rep *reconcile.Report, brief bool) error {
 		line := fmt.Sprintf("%d AI egress findings: %d unattributed, %d outside scope, %d relay candidates", eg.Counts.Unattributed+eg.Counts.OutsideScope+eg.Counts.Relay,
 			eg.Counts.Unattributed, eg.Counts.OutsideScope, eg.Counts.Relay)
 		if c.Events == 0 && rep.Cloud == nil {
+			counts = line
+		} else {
+			counts += "\n" + line
+		}
+	}
+	if fl := rep.Files; fl != nil {
+		line := fmt.Sprintf("%d file findings: %d secret-access, %d agent-config-written", fl.Counts.SecretAccess+fl.Counts.ConfigWritten,
+			fl.Counts.SecretAccess, fl.Counts.ConfigWritten)
+		if c.Events == 0 && rep.Cloud == nil && rep.Egress == nil {
 			counts = line
 		} else {
 			counts += "\n" + line

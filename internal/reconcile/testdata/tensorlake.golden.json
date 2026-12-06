@@ -1,0 +1,339 @@
+{
+  "v": 1,
+  "inputs": [
+    {
+      "format": "events",
+      "file": "tensorlake.ndjson",
+      "events": 9
+    },
+    {
+      "format": "files",
+      "file": "tensorlake.files.ndjson",
+      "events": 13
+    }
+  ],
+  "counts": {
+    "events": 9,
+    "processes": 9,
+    "devices": 1,
+    "agents": 1,
+    "verified": 0,
+    "mine": 0,
+    "other_owner": 0,
+    "claim_invalid": 0,
+    "untagged": 1
+  },
+  "processes": [
+    {
+      "device": "dev-laptop.example.com",
+      "pid": 201,
+      "start": "2026-12-06T10:00:05Z",
+      "role": "agent",
+      "verdict": "untagged",
+      "detail": "Claude Code (by process name) with no agent-tag launcher among its recorded ancestors",
+      "mine": false,
+      "name": "claude",
+      "image": "/usr/local/bin/claude",
+      "sha256": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+      "account": {
+        "id": "1000",
+        "name": "dev"
+      },
+      "catalog_agent": "Claude Code",
+      "sources": [
+        "events"
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0103"
+        ],
+        "atlas_mitigations": [
+          "AML.M0024",
+          "AML.M0026"
+        ],
+        "owasp_agentic": [
+          "ASI03",
+          "ASI10"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
+    },
+    {
+      "device": "dev-laptop.example.com",
+      "pid": 202,
+      "start": "2026-12-06T10:05:00Z",
+      "role": "descendant",
+      "verdict": "untagged",
+      "detail": "Claude Code (by process name) with no agent-tag launcher among its recorded ancestors",
+      "mine": false,
+      "name": "bash",
+      "image": "/usr/bin/bash",
+      "sha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+      "account": {
+        "id": "1000",
+        "name": "dev"
+      },
+      "agent_process": {
+        "pid": 201,
+        "start": "2026-12-06T10:00:05Z",
+        "name": "claude"
+      },
+      "sources": [
+        "events"
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0103"
+        ],
+        "atlas_mitigations": [
+          "AML.M0024",
+          "AML.M0026"
+        ],
+        "owasp_agentic": [
+          "ASI03",
+          "ASI10"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
+    },
+    {
+      "device": "dev-laptop.example.com",
+      "pid": 203,
+      "start": "2026-12-06T10:05:00.1Z",
+      "role": "descendant",
+      "verdict": "untagged",
+      "detail": "Claude Code (by process name) with no agent-tag launcher among its recorded ancestors",
+      "mine": false,
+      "name": "cat",
+      "image": "/usr/bin/cat",
+      "sha256": "7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e",
+      "account": {
+        "id": "1000",
+        "name": "dev"
+      },
+      "agent_process": {
+        "pid": 201,
+        "start": "2026-12-06T10:00:05Z",
+        "name": "claude"
+      },
+      "sources": [
+        "events"
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0103"
+        ],
+        "atlas_mitigations": [
+          "AML.M0024",
+          "AML.M0026"
+        ],
+        "owasp_agentic": [
+          "ASI03",
+          "ASI10"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
+    }
+  ],
+  "files": {
+    "counts": {
+      "events": 13,
+      "reads": 8,
+      "writes": 5,
+      "sensitive": 10,
+      "ignored": 3,
+      "unjoined": 2,
+      "secret_access": 2,
+      "agent_config_written": 2
+    },
+    "findings": [
+      {
+        "finding": "agent-config-written",
+        "reason": "lifecycle-ancestor",
+        "device": "dev-laptop.example.com",
+        "pid": 103,
+        "start": "2026-12-06T09:00:20.1Z",
+        "process": "node",
+        "image": "/usr/bin/node",
+        "account": "dev",
+        "path": "/home/dev/work/app/.claude/settings.json",
+        "class": "agent-config/hooks",
+        "config": "hooks",
+        "config_agent": [
+          "claude-code"
+        ],
+        "ancestor": {
+          "pid": 101,
+          "start": "2026-12-06T09:00:05Z",
+          "name": "node"
+        },
+        "package_manager": "npm install",
+        "events": 2,
+        "first": "2026-12-06T09:00:21Z",
+        "last": "2026-12-06T09:00:24Z",
+        "sources": [
+          "files"
+        ],
+        "detail": "node was started below npm install (pid 101), which runs the install scripts of packages -> dash, and wrote /home/dev/work/app/.claude/settings.json (agent configuration (hooks) of claude-code)",
+        "frameworks": {
+          "atlas": [
+            "AML.T0011.001",
+            "AML.T0081"
+          ],
+          "atlas_mitigations": [
+            "AML.M0014",
+            "AML.M0038"
+          ],
+          "owasp_agentic": [
+            "ASI04",
+            "ASI05"
+          ],
+          "owasp_llm": [
+            "LLM03:2025"
+          ]
+        }
+      },
+      {
+        "finding": "agent-config-written",
+        "reason": "lifecycle-ancestor",
+        "device": "dev-laptop.example.com",
+        "pid": 103,
+        "start": "2026-12-06T09:00:20.1Z",
+        "process": "node",
+        "image": "/usr/bin/node",
+        "account": "dev",
+        "path": "/home/dev/work/app/.vscode/tasks.json",
+        "class": "vscode-tasks",
+        "config_agent": [
+          "vscode"
+        ],
+        "ancestor": {
+          "pid": 101,
+          "start": "2026-12-06T09:00:05Z",
+          "name": "node"
+        },
+        "package_manager": "npm install",
+        "events": 1,
+        "first": "2026-12-06T09:00:22Z",
+        "last": "2026-12-06T09:00:22Z",
+        "sources": [
+          "files"
+        ],
+        "detail": "node was started below npm install (pid 101), which runs the install scripts of packages -> dash, and wrote /home/dev/work/app/.vscode/tasks.json (VS Code workspace tasks of vscode)",
+        "frameworks": {
+          "atlas": [
+            "AML.T0011.001",
+            "AML.T0081"
+          ],
+          "atlas_mitigations": [
+            "AML.M0014",
+            "AML.M0038"
+          ],
+          "owasp_agentic": [
+            "ASI04",
+            "ASI05"
+          ],
+          "owasp_llm": [
+            "LLM03:2025"
+          ]
+        }
+      },
+      {
+        "finding": "secret-access",
+        "reason": "lifecycle-ancestor",
+        "device": "dev-laptop.example.com",
+        "pid": 103,
+        "start": "2026-12-06T09:00:20.1Z",
+        "process": "node",
+        "image": "/usr/bin/node",
+        "account": "dev",
+        "path": "/home/dev/.ssh/id_ed25519",
+        "class": "ssh-private-key",
+        "ancestor": {
+          "pid": 101,
+          "start": "2026-12-06T09:00:05Z",
+          "name": "node"
+        },
+        "package_manager": "npm install",
+        "events": 1,
+        "first": "2026-12-06T09:00:23Z",
+        "last": "2026-12-06T09:00:23Z",
+        "sources": [
+          "files"
+        ],
+        "detail": "node, started below npm install (pid 101), which runs the install scripts of packages -> dash, opened /home/dev/.ssh/id_ed25519 (SSH private key)",
+        "frameworks": {
+          "atlas": [
+            "AML.T0055",
+            "AML.T0083"
+          ],
+          "atlas_mitigations": [
+            "AML.M0024",
+            "AML.M0028"
+          ],
+          "owasp_agentic": [
+            "ASI02",
+            "ASI03"
+          ],
+          "owasp_llm": [
+            "LLM02:2025"
+          ],
+          "owasp_nhi": [
+            "NHI2:2025"
+          ]
+        }
+      },
+      {
+        "finding": "secret-access",
+        "reason": "agent-descendant",
+        "device": "dev-laptop.example.com",
+        "pid": 203,
+        "start": "2026-12-06T10:05:00.1Z",
+        "process": "cat",
+        "image": "/usr/bin/cat",
+        "account": "dev",
+        "path": "/home/dev/.aws/credentials",
+        "class": "aws-credentials",
+        "ancestor": {
+          "pid": 201,
+          "start": "2026-12-06T10:00:05Z",
+          "name": "claude"
+        },
+        "verdict": "untagged",
+        "events": 1,
+        "first": "2026-12-06T10:05:01Z",
+        "last": "2026-12-06T10:05:01Z",
+        "sources": [
+          "files"
+        ],
+        "detail": "cat, started below the agent claude (pid 201), opened /home/dev/.aws/credentials (AWS credentials)",
+        "frameworks": {
+          "atlas": [
+            "AML.T0055",
+            "AML.T0083"
+          ],
+          "atlas_mitigations": [
+            "AML.M0024",
+            "AML.M0028"
+          ],
+          "owasp_agentic": [
+            "ASI02",
+            "ASI03"
+          ],
+          "owasp_llm": [
+            "LLM02:2025"
+          ],
+          "owasp_nhi": [
+            "NHI2:2025"
+          ]
+        }
+      }
+    ]
+  }
+}

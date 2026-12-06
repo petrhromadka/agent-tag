@@ -107,6 +107,21 @@ const (
 	ScopeCannotTell = "cannot-tell"
 )
 
+// Findings of a record (Record.Finding): something about the call itself that
+// the hook saw, whatever it decided.
+const (
+	// FindingSecretAccess: the call touches a file the sensitive path
+	// classifier (catalog/sensitive-paths.json) puts in a credential class:
+	// the path a file tool names, or a path 'agent-tag hook' reads from the
+	// shell command (docs/audit.md). Record.Sensitive lists the classes. It
+	// says what the command line names, not that the file was read: a path
+	// that is written, deleted or only listed counts too.
+	FindingSecretAccess = "secret-access"
+)
+
+// MaxSensitive bounds the class ids Record.Sensitive lists.
+const MaxSensitive = 8
+
 // Approval states of a record (Record.Approval): what a require_approval rule
 // of the hook policy found for the call.
 const (
@@ -235,16 +250,22 @@ type Record struct {
 	// when the hook policy names an AuthZEN policy decision point and the
 	// hook asked it; AuthZENReason is the PDP's context.reason (or the text of
 	// the failure) and AuthZENCached says the answer came from the cache.
-	AuthZEN       string   `json:"authzen,omitempty"`
-	AuthZENReason string   `json:"authzen_reason,omitempty"`
-	AuthZENCached bool     `json:"authzen_cached,omitempty"`
-	Scope         string   `json:"scope,omitempty"`
-	ScopeBy       string   `json:"scope_by,omitempty"`
-	ScopeMatcher  string   `json:"scope_matcher,omitempty"`
-	ScopeDetail   string   `json:"scope_detail,omitempty"`
-	Status        string   `json:"status,omitempty"`
-	ExitCode      *int     `json:"exit_code,omitempty"`
-	Truncated     []string `json:"truncated,omitempty"`
+	AuthZEN       string `json:"authzen,omitempty"`
+	AuthZENReason string `json:"authzen_reason,omitempty"`
+	AuthZENCached bool   `json:"authzen_cached,omitempty"`
+	Scope         string `json:"scope,omitempty"`
+	ScopeBy       string `json:"scope_by,omitempty"`
+	ScopeMatcher  string `json:"scope_matcher,omitempty"`
+	ScopeDetail   string `json:"scope_detail,omitempty"`
+	// Finding is FindingSecretAccess when the call touches a credential file
+	// of the sensitive path classifier, and Sensitive the sorted class ids
+	// ("ssh-private-key", "aws-credentials") of at most MaxSensitive of them.
+	// The agent's own login files are not counted.
+	Finding   string   `json:"finding,omitempty"`
+	Sensitive []string `json:"sensitive,omitempty"`
+	Status    string   `json:"status,omitempty"`
+	ExitCode  *int     `json:"exit_code,omitempty"`
+	Truncated []string `json:"truncated,omitempty"`
 
 	// Seq and Prev chain the record to the one before it (internal/chain):
 	// its number in the log, and the SHA-256 of the previous line. Records
@@ -330,6 +351,10 @@ func Decode(line []byte) (Record, time.Time, error) {
 		return r, at, fmt.Errorf("unknown scope state %q", r.Scope)
 	case r.AuthZEN != "" && r.AuthZEN != AuthZENAllow && r.AuthZEN != AuthZENDeny && r.AuthZEN != AuthZENWouldDeny && r.AuthZEN != AuthZENError:
 		return r, at, fmt.Errorf("unknown authzen state %q", r.AuthZEN)
+	case r.Finding != "" && r.Finding != FindingSecretAccess:
+		return r, at, fmt.Errorf("unknown finding %q", r.Finding)
+	case len(r.Sensitive) > MaxSensitive:
+		return r, at, fmt.Errorf("sensitive lists %d classes, at most %d", len(r.Sensitive), MaxSensitive)
 	case r.Status != "" && r.Status != StatusOK && r.Status != StatusError && r.Status != StatusUnknown:
 		return r, at, fmt.Errorf("unknown status %q", r.Status)
 	}

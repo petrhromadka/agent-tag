@@ -249,6 +249,10 @@ type Report struct {
 	// endpoint catalog (docs/reconcile.md, "AI egress attribution"); nil when no
 	// input has any.
 	Egress *reconcile.Egress
+	// Files is the join of file telemetry with the verdicts and the sensitive
+	// path list: secret access and agent configuration writes
+	// (docs/reconcile.md); nil when no input has any.
+	Files *reconcile.Files
 	// Timelines are the top agents' activity along a time axis, as static SVG in the HTML report.
 	Timelines []AgentTimeline
 	// Configs are the inventories of the inputs that carry one, in input

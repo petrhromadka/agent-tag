@@ -195,3 +195,32 @@ func TestActivityTextFromOutsideIsSanitized(t *testing.T) {
 		}
 	}
 }
+
+// A call that names a path of the sensitive path list is marked in the list,
+// counted under the title and explained in the detail.
+func TestActivityMarksSecretAccess(t *testing.T) {
+	m := NewModel(Options{Theme: ThemeByName("mono")}, 100, 30)
+	call := func(id, summary, finding string, classes []string) []Activity {
+		a := Activity{Time: testNow.Add(-time.Minute), Source: "hook", Phase: "pre", Event: "PreToolUse", Kind: "claude-code", SessionID: "s", CallID: id,
+			Tool: "Read", Class: "file", Summary: summary, Decision: "allow", Finding: finding, Sensitive: classes}
+		b := a
+		b.Phase, b.Event, b.Status, b.Time = "post", "PostToolUse", "ok", testNow
+		return []Activity{a, b}
+	}
+	acts := append(call("c1", "/work/README.md", "", nil), call("c2", "~/.netrc", "secret-access", []string{"netrc"})...)
+	m.Apply(Data{Time: testNow, Device: "laptop", NewActivity: acts}, nil, testNow)
+	m.Key(R('3'))
+	s := screen(m)
+	for _, want := range []string{"1 secret access", "! ~/.netrc"} {
+		if !strings.Contains(s, want) {
+			t.Errorf("no %q in\n%s", want, s)
+		}
+	}
+	if strings.Contains(s, "! /work/README.md") {
+		t.Errorf("a call that names no secret is marked:\n%s", s)
+	}
+	m.Key(Key{Code: KeyEnter})
+	if s := screen(m); !strings.Contains(s, "names a credential path") || !strings.Contains(s, "netrc") {
+		t.Errorf("the detail does not explain the mark:\n%s", s)
+	}
+}

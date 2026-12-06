@@ -149,11 +149,14 @@ var kqlFixtures = []struct {
 	// The runner rule reads its own table of listening sockets, so that its rows change no other
 	// rule's result.
 	{"ListenEvents", []string{"kql/testdata/fixtures/ListenEvents.csv"}},
+	// The configuration write rule reads its own table of file events, for the same reason.
+	{"ConfigFileEvents", []string{"kql/testdata/fixtures/ConfigFileEvents.csv"}},
 }
 
 func init() {
 	kqlSchemas["UnsafeProcessEvents"] = kqlSchemas["DeviceProcessEvents"]
 	kqlSchemas["ListenEvents"] = kqlSchemas["DeviceNetworkEvents"]
+	kqlSchemas["ConfigFileEvents"] = kqlSchemas["DeviceFileEvents"]
 }
 
 // kqlTestValues replace a placeholder of a rule (a REPLACE value that matches nothing) with the
@@ -161,6 +164,7 @@ func init() {
 // run exactly as shipped otherwise. Every replacement must find its text.
 var kqlTestValues = map[string][][2]string{
 	"ai-runner-listening.kql":               {{"DeviceNetworkEvents", "ListenEvents"}},
+	"agent-config-written.kql":              {{"DeviceFileEvents", "ConfigFileEvents"}},
 	"unsafe-permission-bypass.kql":          {{"DeviceProcessEvents", "UnsafeProcessEvents"}},
 	"verdicts/unsafe-mode.externaldata.kql": {{"DeviceProcessEvents", "UnsafeProcessEvents"}},
 	"verdicts/unsafe-mode.watchlist.kql":    {{"DeviceProcessEvents", "UnsafeProcessEvents"}},

@@ -63,6 +63,11 @@ var Files = []string{
 	"rules/osquery/agent-tag.conf",
 	"rules/sigma/ai-runner-exposed-bind.yml",
 	"rules/kql/ai-runner-listening.kql",
+	"rules/sigma/agent-config-written-windows.yml",
+	"rules/sigma/agent-config-written-linux.yml",
+	"rules/sigma/agent-config-written-macos.yml",
+	"rules/kql/agent-config-written.kql",
+	"rules/elastic/agent-config-written.ndjson",
 	"catalog/README.md",
 	"docs/attach.md",
 }
@@ -171,13 +176,17 @@ func Sync(root string, cat *catalog.Catalog, write bool) ([]string, error) {
 			case "rules/osquery/agent-tag.conf":
 				if out, err = rewriteOsquery(out, cat); err == nil {
 					if out, err = rewriteOsqueryUnsafe(out, cat); err == nil {
-						out, err = rewriteOsqueryRunners(out, cat)
+						if out, err = rewriteOsqueryRunners(out, cat); err == nil {
+							out, err = rewriteOsqueryConfig(out, cat)
+						}
 					}
 				}
 			case "rules/elastic/llm-egress.ndjson":
 				out, err = rewriteElastic(out, cat)
 			case "rules/elastic/unsafe-permission-bypass.ndjson":
 				out, err = rewriteElasticUnsafe(out, cat)
+			case "rules/elastic/agent-config-written.ndjson":
+				out, err = rewriteElasticConfig(out, cat)
 			default:
 				out, err = Render(out, cat)
 			}

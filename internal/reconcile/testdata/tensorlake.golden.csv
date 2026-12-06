@@ -1,0 +1,4 @@
+device,pid,start,verdict,reason,tag_id,owner,agent,purpose,mine
+dev-laptop.example.com,201,2026-12-06T10:00:05Z,untagged,,,,,,false
+dev-laptop.example.com,202,2026-12-06T10:05:00Z,untagged,,,,,,false
+dev-laptop.example.com,203,2026-12-06T10:05:00.1Z,untagged,,,,,,false

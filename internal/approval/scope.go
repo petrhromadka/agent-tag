@@ -243,6 +243,9 @@ func (r *Rule) Matchers() string {
 	if r.OutsideWorkspace {
 		m = append(m, "outside_workspace")
 	}
+	if r.Sensitive {
+		m = append(m, "sensitive")
+	}
 	add("mcp_servers", len(r.MCPServers))
 	add("mcp_tools", len(r.MCPTools))
 	add("hosts", len(r.Hosts))

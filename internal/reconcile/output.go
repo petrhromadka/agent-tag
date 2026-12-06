@@ -192,6 +192,9 @@ func (rep *Report) WriteMarkdown(w io.Writer) error {
 	if rep.Cloud != nil {
 		rep.Cloud.writeMarkdown(&b)
 	}
+	if rep.Files != nil {
+		rep.Files.writeMarkdown(&b)
+	}
 	if rep.Egress != nil {
 		rep.Egress.writeMarkdown(&b)
 	}

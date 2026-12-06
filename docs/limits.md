@@ -977,6 +977,33 @@ Defender `DeviceNetworkEvents`, ECS network and DNS events, Zeek logs and a prox
    practitioners show them, not as Microsoft documents them), the ECS fields and Zeek's log formats were read on 2026-12-06;
    none has been run against a live Sysmon, a live tenant, an Elastic cluster or a Zeek sensor.
 
+## Secret access and agent configuration writes
+
+The classifier (`catalog/sensitive-paths.json`), the `secret-access` finding of the hook and the file inputs of `reconcile`
+([reconcile.md](reconcile.md#secret-access-and-agent-configuration-writes)). What they do not do:
+
+1. **The hook finding is what a command line names, not what happened.** `cat ~/.ssh/id_rsa` and `bash -c 'tar cz ~/.config/gcloud'` are found because v57's
+   extraction reads their paths; a path built by a variable, a script, a glob the shell expands or a command the extraction cannot read is not
+   (with `strict` in a policy rule an unreadable command counts as a match for `sensitive`). The finding says the call named a credential path, not that
+   the file was opened, and an allowed read of the agent's own login is a match too.
+2. **Sysmon cannot see reads.** Event 11 is logged when a file is created or overwritten, not when it is opened or appended to: a worm that edits
+   an existing `settings.json` in place gives no event. Reads need Defender (`SensitiveFileRead`, which Microsoft does not document: the portal calls it
+   a DLP or sensitive-file read and its coverage was not verified), osquery's `process_file_events` (needs audit flags and a file-integrity
+   rule for each path, and records no start time) or `eslogger` (needs root and the Endpoint Security entitlement).
+3. **The writer is judged by its image name.** An agent that runs under `node` (Claude Code installed with npm) writes as `node` and is reported when it
+   writes its own settings, unless its command line is in the telemetry. git, agent-tag and the editors of the catalog are left alone by name: a
+   program with one of those names is too. A git checkout that brings in a planted `.claude/settings.json` is written by git, so it is not flagged.
+4. **Ancestry is only as deep as the process telemetry.** `lifecycle-ancestor` needs the package manager among the ancestors the telemetry recorded; Defender's
+   table names one parent, so an install script that npm starts through a shell does not show it in the KQL rule (reconcile joins the full tree).
+   A reader that is not in the process telemetry is counted as `unjoined` and makes no finding.
+5. **A name says what a file is for, not what it holds.** A write to `.claude/settings.json` is reported whether it adds a hook or a comment; a credential
+   class is a path pattern, and a copy of a key under another name is not one.
+6. **No connector pulls file tables, OTel-imported records are not classified, the SIEM formats of action records carry no finding, and the classifier
+   cannot be replaced by a flag.** Edit the JSON and rebuild.
+7. **The readers were written from documentation and tested on synthetic exports** (Sysmon event 11, `DeviceFileEvents`, osquery, eslogger JSON; read on
+   2026-12-06). None has run against a live Sysmon, tenant, osquery audit setup or `eslogger`, and the Sigma, KQL, EQL and osquery rules are checked
+   against the catalog, the Kusto emulator and (Windows only) Sysmon with Chainsaw, not against a SIEM.
+
 ## Runners, listeners and detached daemons
 
 v62 reads the listening sockets of agent processes, reports `exposed-listener`, `runner-untagged` and `detached-agent`, and

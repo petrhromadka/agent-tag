@@ -54,6 +54,7 @@ Live tenant: no, for every rule.
 | [`kql/revoked-id.kql`](kql/revoked-id.kql) | Detection (claim): a revoked tag id on a command line or marker, from `list --revoked --format csv` | Scheduled | E |
 | [`kql/untagged-agent.kql`](kql/untagged-agent.kql) | Detection (claim): a known agent without a launcher parent or grandparent | Scheduled | E |
 | [`kql/unsafe-permission-bypass.kql`](kql/unsafe-permission-bypass.kql) | Detection (claim, generated from the catalog's `unsafe_modes`): a known agent started with a flag that skips or lowers its permission prompts, unless a launcher with a tag claim started it | Scheduled | E |
+| [`kql/agent-config-written.kql`](kql/agent-config-written.kql) | Detection (generated from the catalog's `config` paths and `catalog/sensitive-paths.json`): a process that is not an agent, an editor or git wrote an agent's hooks, MCP, skills or rules file; `AfterPackageManager` when its parent is npm, pnpm, yarn or bun | Scheduled or NRT | E |
 | [`kql/verdicts/unsafe-mode`](kql/verdicts/) | Detection (verdicts): the same, minus the launches reconcile verified (a valid tag whose `modes` binding allows the mode) | Scheduled | E |
 | [`kql/foreign-tag.kql`](kql/foreign-tag.kql) | Detection (claim): a launch that claims an owner key that is not yours | Scheduled | E |
 | [`kql/inventory.kql`](kql/inventory.kql) | Hunting (claim): tagged launches by tag id and claimed owner | On demand | E |
@@ -66,6 +67,7 @@ Live tenant: no, for every rule.
 | --- | --- | --- |
 | [`sigma/untagged-ai-agent-windows.yml`](sigma/untagged-ai-agent-windows.yml) | Claim: a known agent without `agent-tag.exe run` or `wrap` as its parent (`product: windows`; keeps the id of the former `untagged-ai-agent.yml`) | S, C |
 | [`sigma/unsafe-permission-bypass-windows.yml`](sigma/unsafe-permission-bypass-windows.yml), [`-linux`](sigma/unsafe-permission-bypass-linux.yml), [`-macos`](sigma/unsafe-permission-bypass-macos.yml) | Claim, generated from the catalog's `unsafe_modes`: a known agent started with a permission bypass or auto-approve flag, not as the child of an `agent-tag run` or `wrap` with a tag claim | S (Windows), C |
+| [`sigma/agent-config-written-windows.yml`](sigma/agent-config-written-windows.yml), [`-linux`](sigma/agent-config-written-linux.yml), [`-macos`](sigma/agent-config-written-macos.yml) | Detection (generated): the same write as a `file_event` (Sysmon event 11 on Windows); the Windows rule runs against Sysmon in CI | S (Windows), C |
 | [`sigma/untagged-ai-agent-linux.yml`](sigma/untagged-ai-agent-linux.yml), [`-macos.yml`](sigma/untagged-ai-agent-macos.yml) | The same for Linux and macOS | C |
 | [`sigma/agent-tag-launcher-hash-not-published.yml`](sigma/agent-tag-launcher-hash-not-published.yml) | Claim: a launcher whose Sysmon `Hashes` holds no published SHA-256 (`product: windows`) | S, C |
 | [`sigma/agent-tag-revoked-tag-id.yml`](sigma/agent-tag-revoked-tag-id.yml) | Claim: a revoked tag id on a command line | S, C |
@@ -102,6 +104,7 @@ that launch (`binding-mismatch:exe`).
 | [`elastic/llm-egress.ndjson`](elastic/llm-egress.ndjson) with [`verdicts-index.json`](elastic/verdicts-index.json) | Two ES\|QL rules, heuristic: DNS lookups of model API hosts by non-browser, non-editor processes; the second drops verified processes with `LOOKUP JOIN` | T |
 
 | [`elastic/unsafe-permission-bypass.ndjson`](elastic/unsafe-permission-bypass.ndjson) | Two rules generated from the catalog's `unsafe_modes`: an EQL rule for the flags, and an ES\|QL rule that drops the launches whose reconcile verdict is `verified` (same lookup index as `llm-egress`) | T |
+| [`elastic/agent-config-written.ndjson`](elastic/agent-config-written.ndjson) | One EQL rule, generated: agent configuration written by a process that is not an agent, an editor or git | T |
 
 [`elastic/install.txt`](elastic/install.txt) has the API calls.
 

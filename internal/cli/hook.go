@@ -107,12 +107,30 @@ func (a *App) doHook(o audit.Options, ref string) (refusal string, err error) {
 	if rec.TagID == "" && audit.ValidTagID(ref) {
 		rec.TagID = ref
 	}
+	markSecretAccess(call, &rec)
 	if o.Phase == audit.Pre {
 		if refusal = a.haltCall(&rec); refusal == "" {
 			refusal = a.gateCall(call, &rec, approval.DirFor(dir), filepath.Dir(dir))
 		}
 	}
 	return refusal, audit.Append(audit.Path(dir), rec)
+}
+
+// markSecretAccess sets the secret-access finding of a record: the call
+// touches a credential file of the sensitive path classifier, by the path a
+// file tool names or by a path read from the shell command. The agent's own
+// login files do not count. It looks at what the call says, so it makes no
+// claim about whether the file was read; the finding is set on the pre and
+// the post record alike.
+func markSecretAccess(call audit.Call, rec *audit.Record) {
+	if len(call.Args) == 0 {
+		return
+	}
+	classes := approval.FactsOf(call, approval.WorkspaceOf(call)).SecretAccess(rec.Kind)
+	if len(classes) == 0 {
+		return
+	}
+	rec.Finding, rec.Sensitive = audit.FindingSecretAccess, classes
 }
 
 // haltCall refuses a tool call while an emergency halt order covers the agent's tag

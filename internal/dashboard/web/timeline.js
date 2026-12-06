@@ -83,7 +83,7 @@
 
   // rowTone: the tone of a row, a group takes the worst of its calls.
   function rowTone(row) {
-    if (row.type === 'group') return row.sum.denied ? 'bad' : row.sum.failed ? 'warn' : '';
+    if (row.type === 'group') return row.sum.denied ? 'bad' : row.sum.failed || row.sum.flagged ? 'warn' : '';
     return row.ev.tone || '';
   }
 
@@ -92,6 +92,7 @@
     if (row.type === 'group') {
       if (row.sum.denied) return tone('bad', row.sum.denied + ' refused');
       if (row.sum.failed) return tone('warn', row.sum.failed + ' failed');
+      if (row.sum.flagged) return tone('warn', plural(row.sum.flagged, 'secret'), row.sum.flagged + ' call' + (row.sum.flagged === 1 ? '' : 's') + ' in the group name a path of the sensitive path list (secret access).');
       return null;
     }
     const ev = row.ev;
@@ -105,6 +106,7 @@
         if (ev.scope === 'would-deny') return tone('warn', 'Would be refused', 'The call is outside the tool scope (or a deny rule matches) and the hook is in report mode, so it ran.');
         if (ev.authzen === 'would-deny') return tone('warn', 'PDP would refuse', ev.authzen_reason || 'The AuthZEN policy decision point denied the call and the hook is in report mode, so it ran.');
         if (ev.status === 'error') return tone('warn', 'Failed');
+        if (ev.finding === 'secret-access') return tone('warn', 'Secret access', 'The call names a path of the sensitive path list: ' + (ev.sensitive || []).join(', ') + '. It says what the command line or the tool arguments name, not that the file was read.');
         return null;
       case 'gateway':
         if (ev.rejected) return tone('bad', ev.rejected + ' refused');
@@ -168,7 +170,7 @@
         h('h3', { text: plural(s.count, 'tool call') }),
         AT.kvList([
           ['From', AT.timeEl(row.first.t)], ['To', AT.timeEl(row.last.t)], ['Span', M.duration(span)],
-          ['Refused', s.denied ? String(s.denied) : ''], ['Failed', s.failed ? String(s.failed) : ''],
+          ['Refused', s.denied ? String(s.denied) : ''], ['Failed', s.failed ? String(s.failed) : ''], ['Secret access', s.flagged ? String(s.flagged) : ''],
         ]),
         h('h4', { text: 'Tools' }), breakdown(s),
         h('p', { class: 'muted small', text: 'Press Enter or the arrow keys to open the group and see each call.' }));
@@ -183,7 +185,7 @@
     switch (ev.kind) {
       case 'tool':
         pairs.push(['Tool', ev.tool], ['Kind of tool', ev.class], ['MCP server', ev.mcp_server], ['MCP tool', ev.mcp_tool],
-          ['Target', ev.summary], ['Decision', ev.decision], ['Tool scope', ev.scope ? SCOPE_STATE[ev.scope] || ev.scope : ''], ['Matcher', ev.scope_matcher, true], ['Scope of', ev.scope_by], ['Because', ev.scope_detail], ['Policy decision point', ev.authzen ? AUTHZEN_STATE[ev.authzen] || ev.authzen : ''], ['Its reason', ev.authzen_reason], ['Result', ev.status], ['Exit code', ev.exit_code != null ? String(ev.exit_code) : ''],
+          ['Target', ev.summary], ['Decision', ev.decision], ['Tool scope', ev.scope ? SCOPE_STATE[ev.scope] || ev.scope : ''], ['Matcher', ev.scope_matcher, true], ['Scope of', ev.scope_by], ['Because', ev.scope_detail], ['Finding', ev.finding === 'secret-access' ? 'Secret access: ' + (ev.sensitive || []).join(', ') : ''], ['Policy decision point', ev.authzen ? AUTHZEN_STATE[ev.authzen] || ev.authzen : ''], ['Its reason', ev.authzen_reason], ['Result', ev.status], ['Exit code', ev.exit_code != null ? String(ev.exit_code) : ''],
           ['Took', ev.ms ? ev.ms + ' ms' : ''], ['Call id', ev.call_id, true], hashLine('Arguments digest', ev.args_sha256),
           ['Arguments size', ev.args_bytes ? ev.args_bytes + ' bytes' : ''], ['Cut', (ev.truncated || []).join(', ')]);
         extra = [

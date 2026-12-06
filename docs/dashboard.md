@@ -138,11 +138,15 @@ already reads.
 | --- | --- | --- |
 | Launch | The launch log: `start`, `stop`, `refused`, `attach` | That it started and with what command, that it stopped and the exit code, or that it was refused and why |
 | Verdicts | `agent-start`, `agent-change` and `agent-stop` records of [`watch`](scan.md) | The verdict when watch first saw it and each time it changed (a revocation turns *Mine* into *Claim invalid* on the timeline), with the reason |
-| Tool calls | The action log. A `pre` and a `post` record of one call are one row | The tool, what it was aimed at (the program, the file, the host, `server/tool`), the decision, whether it failed, how long it took. Runs of four or more calls are one collapsible group, which says how many were refused or failed |
+| Tool calls | The action log. A `pre` and a `post` record of one call are one row | The tool, what it was aimed at (the program, the file, the host, `server/tool`), the decision, whether it failed, how long it took. Runs of four or more calls are one collapsible group, which says how many were refused or failed or named a credential path (`Secret access`, with the class ids in the details) |
 | Configuration | The baseline of [`inventory baseline`](inventory.md), compared with the files on this machine now | What the agent was configured with (MCP servers, skills, hooks, rules files, with their hashes), and each artifact that is new, changed or removed since |
 | Gateway | The gateway log (`--gateway-log`) | One row per minute: requests, forwarded, refused, errors, what would be refused in observe mode, and the reasons |
 | Processes | The live scan, while the agent runs | The agent process and each process it started, with pid and depth |
 | Enforcement | `enforced` records of [`watch --enforce`](scan.md#enforce-revocation-that-reaches-running-agents) | What the enforcer did about a tag that no longer holds, and the outcome |
+
+![The activity timeline of a launch with three tool calls marked Secret access, on a desktop in dark mode](img/dashboard-secret-access-1280-dark.png)
+
+![The same timeline on a 390 pixel phone in light mode](img/dashboard-secret-access-390-light.png)
 
 The header is the **agent card**: owner, purpose, agent and product, tag (a link to the Tags page),
 launch mode, account, host, command, gateway and exit code, from the launch log and the tag, and the

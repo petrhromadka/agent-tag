@@ -51,6 +51,11 @@ func (rep *Report) Events(now time.Time) []siemfmt.Event {
 			out = append(out, f.Event(runTime))
 		}
 	}
+	if rep.Files != nil {
+		for _, f := range rep.Files.Findings {
+			out = append(out, f.Event(runTime))
+		}
+	}
 	return out
 }
 
@@ -103,6 +108,14 @@ func (f EgressFinding) Event(now time.Time) siemfmt.Event {
 	return siemfmt.Event{Kind: siemfmt.KindFinding, Source: "reconcile", Time: now, Device: nz(f.Device, f.Client), PID: f.PID, Start: f.Start, ProcessName: f.Process,
 		TagID: f.TagID, Owner: f.Owner, Agent: f.Agent, Account: f.Account, Verdict: f.Verdict, Reason: f.Reason, Finding: f.Finding, Detail: f.Detail,
 		Frameworks: f.Frameworks, Key: "egress|" + f.Finding + "|" + f.Via + "|" + nz(f.Device, f.Client) + "|" + f.Account + "|" + strconv.Itoa(f.PID) + "|" + f.Start + "|" + f.Host + "|" + f.Variable}
+}
+
+// Event returns the finding of the file join as an event. The file is in the
+// detail.
+func (f FileFinding) Event(now time.Time) siemfmt.Event {
+	return siemfmt.Event{Kind: siemfmt.KindFinding, Source: "reconcile", Time: now, Device: f.Device, PID: f.PID, Start: f.Start, ProcessName: f.Process, Image: f.Image,
+		TagID: f.TagID, Account: f.Account, Verdict: f.Verdict, Reason: f.Reason, Finding: f.Finding, Detail: f.Detail,
+		Frameworks: f.Frameworks, Key: "files|" + f.Finding + "|" + f.Reason + "|" + f.Device + "|" + strconv.Itoa(f.PID) + "|" + f.Start + "|" + f.Path}
 }
 
 // event returns the facts of an agent row that every event about it has.

@@ -176,6 +176,68 @@
       </FileDeleteDetected>
     </RuleGroup>
 
+    <RuleGroup name="agent-tag agent configuration" groupRelation="or">
+      <!-- Event 11: a file of an AI agent's configuration (hooks, MCP servers, skills, rules files,
+           .vscode\tasks.json) is created or overwritten. The Sigma rule agent-config-written-windows.yml
+           and the reconcile input sysmon-file read these events and judge the writer.
+           The filter does not look at the writer, so the agent's own writes are logged too (the rule
+           leaves them out). Event 11 is not logged for a change in place (an append). -->
+      <FileCreate onmatch="include">
+        <!-- GENERATED BEGIN sysmon-config-paths: configuration files and directories of the agents (go run ./cmd/rulegen; edit catalog/agents.json) -->
+        <TargetFilename name="agent configuration" condition="end with">\.vscode\tasks.json</TargetFilename>
+        <TargetFilename name="agent configuration" condition="end with">\.claude.json</TargetFilename>
+        <TargetFilename name="agent configuration" condition="end with">\.mcp.json</TargetFilename>
+        <TargetFilename name="agent configuration" condition="end with">\Program Files\ClaudeCode\managed-mcp.json</TargetFilename>
+        <TargetFilename name="agent configuration" condition="end with">\.claude\settings.json</TargetFilename>
+        <TargetFilename name="agent configuration" condition="end with">\.claude\settings.local.json</TargetFilename>
+        <TargetFilename name="agent configuration" condition="end with">\Program Files\ClaudeCode\managed-settings.json</TargetFilename>
+        <TargetFilename name="agent configuration" condition="end with">\.claude\CLAUDE.md</TargetFilename>
+        <TargetFilename name="agent configuration" condition="end with">\CLAUDE.md</TargetFilename>
+        <TargetFilename name="agent configuration" condition="end with">\CLAUDE.local.md</TargetFilename>
+        <TargetFilename name="agent configuration" condition="end with">\Program Files\ClaudeCode\CLAUDE.md</TargetFilename>
+        <TargetFilename name="agent configuration" condition="end with">\.codex\config.toml</TargetFilename>
+        <TargetFilename name="agent configuration" condition="end with">\ProgramData\OpenAI\Codex\config.toml</TargetFilename>
+        <TargetFilename name="agent configuration" condition="end with">\.codex\hooks.json</TargetFilename>
+        <TargetFilename name="agent configuration" condition="end with">\ProgramData\OpenAI\Codex\hooks.json</TargetFilename>
+        <TargetFilename name="agent configuration" condition="end with">\.codex\AGENTS.override.md</TargetFilename>
+        <TargetFilename name="agent configuration" condition="end with">\.codex\AGENTS.md</TargetFilename>
+        <TargetFilename name="agent configuration" condition="end with">\AGENTS.override.md</TargetFilename>
+        <TargetFilename name="agent configuration" condition="end with">\AGENTS.md</TargetFilename>
+        <TargetFilename name="agent configuration" condition="end with">\.gemini\settings.json</TargetFilename>
+        <TargetFilename name="agent configuration" condition="end with">\ProgramData\gemini-cli\settings.json</TargetFilename>
+        <TargetFilename name="agent configuration" condition="end with">\.gemini\GEMINI.md</TargetFilename>
+        <TargetFilename name="agent configuration" condition="end with">\GEMINI.md</TargetFilename>
+        <TargetFilename name="agent configuration" condition="end with">\.copilot\mcp-config.json</TargetFilename>
+        <TargetFilename name="agent configuration" condition="end with">\.copilot\settings.json</TargetFilename>
+        <TargetFilename name="agent configuration" condition="end with">\.github\copilot\settings.json</TargetFilename>
+        <TargetFilename name="agent configuration" condition="end with">\.github\copilot\settings.local.json</TargetFilename>
+        <TargetFilename name="agent configuration" condition="end with">\.copilot\copilot-instructions.md</TargetFilename>
+        <TargetFilename name="agent configuration" condition="end with">\.github\copilot-instructions.md</TargetFilename>
+        <TargetFilename name="agent configuration" condition="end with">\.cursor\mcp.json</TargetFilename>
+        <TargetFilename name="agent configuration" condition="end with">\.cursor\hooks.json</TargetFilename>
+        <TargetFilename name="agent configuration" condition="end with">\ProgramData\Cursor\hooks.json</TargetFilename>
+        <TargetFilename name="agent configuration" condition="end with">\.config\Code\User\mcp.json</TargetFilename>
+        <TargetFilename name="agent configuration" condition="end with">\Library\Application Support\Code\User\mcp.json</TargetFilename>
+        <TargetFilename name="agent configuration" condition="end with">\AppData\Roaming\Code\User\mcp.json</TargetFilename>
+        <TargetFilename name="agent configuration" condition="end with">\.vscode\mcp.json</TargetFilename>
+        <TargetFilename name="agent configuration" condition="contains">\.claude\skills\</TargetFilename>
+        <TargetFilename name="agent configuration" condition="contains">\Program Files\ClaudeCode\.claude\skills\</TargetFilename>
+        <TargetFilename name="agent configuration" condition="contains">\.claude\rules\</TargetFilename>
+        <TargetFilename name="agent configuration" condition="contains">\.agents\skills\</TargetFilename>
+        <TargetFilename name="agent configuration" condition="contains">\.gemini\skills\</TargetFilename>
+        <TargetFilename name="agent configuration" condition="contains">\.copilot\hooks\</TargetFilename>
+        <TargetFilename name="agent configuration" condition="contains">\.github\hooks\</TargetFilename>
+        <TargetFilename name="agent configuration" condition="contains">\ProgramData\GitHub\Copilot\policy.d\</TargetFilename>
+        <TargetFilename name="agent configuration" condition="contains">\.copilot\skills\</TargetFilename>
+        <TargetFilename name="agent configuration" condition="contains">\.github\skills\</TargetFilename>
+        <TargetFilename name="agent configuration" condition="contains">\.copilot\instructions\</TargetFilename>
+        <TargetFilename name="agent configuration" condition="contains">\.github\instructions\</TargetFilename>
+        <TargetFilename name="agent configuration" condition="contains">\.cursor\skills\</TargetFilename>
+        <TargetFilename name="agent configuration" condition="contains">\.cursor\rules\</TargetFilename>
+        <!-- GENERATED END sysmon-config-paths -->
+      </FileCreate>
+    </RuleGroup>
+
     <RuleGroup name="agent-tag LLM egress" groupRelation="or">
       <!-- Event 22: the model API hosts of the catalog (LLMDomains). A host with a * is a
            prefix, a suffix or both; this filter only has to be wide enough, the Sigma rule

@@ -1,0 +1,5 @@
+Timestamp,DeviceId,DeviceName,ActionType,FileName,FolderPath,InitiatingProcessAccountDomain,InitiatingProcessAccountName,InitiatingProcessFileName,InitiatingProcessFolderPath,InitiatingProcessId,InitiatingProcessCreationTime
+2026-12-06T09:00:21.5Z,dev1,build-1.example.com,FileCreated,settings.json,C:\Users\builder\proj\.claude\settings.json,EXAMPLE,builder,node.exe,C:\Program Files\nodejs\node.exe,4100,2026-12-06T09:00:20.1Z
+2026-12-06T09:00:22.0Z,dev1,build-1.example.com,FileModified,tasks.json,C:\Users\builder\proj\.vscode,EXAMPLE,builder,node.exe,C:\Program Files\nodejs,4100,2026-12-06T09:00:20.1Z
+2026-12-06T09:00:23.0Z,dev1,build-1.example.com,FileDeleted,old.json,C:\Users\builder\proj\.claude\old.json,EXAMPLE,builder,node.exe,C:\Program Files\nodejs\node.exe,4100,2026-12-06T09:00:20.1Z
+2026-12-06T09:00:24.0Z,dev1,build-1.example.com,SensitiveFileRead,id_ed25519,C:\Users\builder\.ssh,EXAMPLE,builder,node.exe,C:\Program Files\nodejs\node.exe,4100,2026-12-06T09:00:20.1Z

@@ -90,7 +90,13 @@ The HTML page and the Markdown report have the same sections, in this order:
    calls first (with the verdict of each) and the findings. The arguments are never shown.
 8. **Cloud agents**, when the reconcile report has a `cloud` member (it comes after By host): the sessions, repositories and commits with their verdicts and evidence, and the findings. A session is a row with the agent, the verdict (the reason under it), the repositories, who asked it, the session id and, under the row, what was found and the framework ids. On a phone each session is a card.
    **Unattributed AI egress**, when the reconcile report has an `egress` member (it comes after Cloud agents): one block per AI host with the findings that name it (the finding, the device, who made the traffic, its verdict, the number of events, and under the row what was found and the framework ids), then a table of the AI endpoints reached. A shared host has a badge and no finding.
+   **Secret access and agent configuration**, when the reconcile report has a `files` member (it comes after the AI egress): the findings `agent-config-written` and `secret-access` with the writer or reader, the reason and the framework ids, and entries in What to do.
 9. **Verified agents**, **Inputs** and **Input problems.**
+
+![The Secret access and agent configuration section on a desktop: the findings with the process, the reason and the framework ids](img/report-files-1280-light.png)
+
+![The same section on a 390 pixel phone in dark mode: one card per finding](img/report-files-390-dark.png)
+
 
 A long table is cut at 200 rows; the counts above it always include everything.
 

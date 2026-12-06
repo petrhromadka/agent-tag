@@ -363,19 +363,21 @@
               "first": {"type": "string"},
               "last": {"type": "string"},
               "session_ids": {"type": "array", "items": {"type": "string"}, "description": "Session ids of the records, sorted, at most 16."},
-              "findings": {"type": "array", "items": {"enum": ["tag-mismatch", "host-mismatch"]}}
+              "findings": {"type": "array", "items": {"enum": ["tag-mismatch", "host-mismatch", "secret-access"]}},
+              "secret_access": {"type": "integer", "description": "Tool calls whose records carry the secret-access finding: they touched a credential file of the sensitive path classifier (the larger of the pre and the post records)."},
+              "secret_classes": {"type": "array", "items": {"type": "string"}, "description": "The credential classes of those calls (ssh-private-key, aws-credentials, ...), sorted."}
             }
           }
         },
         "unattributed": {"type": "integer", "description": "Records that carry no launch id: tool calls of an agent whose launch the hook could not find."},
         "findings": {
           "type": "array",
-          "description": "Ordered by kind (unknown-launch, tag-mismatch, host-mismatch, unaudited-session), device and launch id.",
+          "description": "Ordered by kind (unknown-launch, tag-mismatch, host-mismatch, unaudited-session, secret-access), device and launch id.",
           "items": {
             "type": "object",
             "required": ["finding", "launch_id", "detail"],
             "properties": {
-              "finding": {"enum": ["unknown-launch", "tag-mismatch", "host-mismatch", "unaudited-session"]},
+              "finding": {"enum": ["unknown-launch", "tag-mismatch", "host-mismatch", "unaudited-session", "secret-access"]},
               "launch_id": {"type": "string"},
               "device": {"type": "string"},
               "hosts": {"type": "array", "items": {"type": "string"}},
@@ -662,6 +664,59 @@
               "events": {"type": "integer"},
               "first": {"type": "string"},
               "last": {"type": "string"},
+              "detail": {"type": "string"},
+              "frameworks": {"$ref": "#/$defs/frameworks"}
+            }
+          }
+        }
+      }
+    },
+    "files": {
+      "type": "object",
+      "description": "Present when file telemetry was given (--input sysmon-file, defender-file, osquery-file, eslogger or files): file creations and opens joined with the process tree and the sensitive path classifier (catalog/sensitive-paths.json). Findings are per process and file. See docs/reconcile.md.",
+      "required": ["counts"],
+      "properties": {
+        "counts": {
+          "type": "object",
+          "required": ["events", "reads", "writes", "sensitive", "secret_access", "agent_config_written"],
+          "properties": {
+            "events": {"type": "integer", "description": "File events read."},
+            "reads": {"type": "integer"},
+            "writes": {"type": "integer"},
+            "sensitive": {"type": "integer", "description": "Events on a path of the classifier: a credential that was opened, an agent configuration file that was written."},
+            "ignored": {"type": "integer", "description": "Sensitive events left alone: the agent's own credentials and configuration, the writes of editors, browsers, git and agent-tag."},
+            "unjoined": {"type": "integer", "description": "Credential reads by a process that is not in the process telemetry, or has no agent and no install script above it: no finding."},
+            "secret_access": {"type": "integer", "description": "secret-access findings."},
+            "agent_config_written": {"type": "integer", "description": "agent-config-written findings."}
+          }
+        },
+        "findings": {
+          "type": "array",
+          "description": "Ordered by finding, device, process and path.",
+          "items": {
+            "type": "object",
+            "required": ["finding", "reason", "device", "path", "class", "events", "detail"],
+            "properties": {
+              "finding": {"enum": ["secret-access", "agent-config-written"]},
+              "reason": {"enum": ["lifecycle-ancestor", "agent", "agent-descendant", "other-process"], "description": "How the process relates to an agent or to a package manager that runs install scripts."},
+              "device": {"type": "string"},
+              "pid": {"type": "integer"},
+              "start": {"type": "string"},
+              "process": {"type": "string"},
+              "image": {"type": "string"},
+              "account": {"type": "string"},
+              "path": {"type": "string", "description": "The file, as the telemetry spelled it."},
+              "class": {"type": "string", "description": "The class of the sensitive path classifier: ssh-private-key, aws-credentials, agent-config/hooks, ..."},
+              "config": {"enum": ["mcp", "hooks", "skills", "rules"], "description": "agent-config-written: the kind of configuration file."},
+              "config_agent": {"type": "array", "items": {"type": "string"}, "description": "agent-config-written: the catalog kinds of the agents the file belongs to."},
+              "ancestor": {"type": "object", "description": "The agent the process is or is below, or the package manager above it.", "properties": {"pid": {"type": "integer"}, "start": {"type": "string"}, "name": {"type": "string"}}},
+              "package_manager": {"type": "string", "description": "lifecycle-ancestor: the package manager and its verb (npm install)."},
+              "verdict": {"type": "string", "description": "The verdict of the agent the process is or is below."},
+              "tag_id": {"type": "string"},
+              "events": {"type": "integer"},
+              "first": {"type": "string"},
+              "last": {"type": "string"},
+              "sources": {"type": "array", "items": {"type": "string"}},
               "detail": {"type": "string"},
               "frameworks": {"$ref": "#/$defs/frameworks"}
             }

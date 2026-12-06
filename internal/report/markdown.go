@@ -89,6 +89,7 @@ func (r *Report) WriteMarkdown(w io.Writer) error {
 		r.mdEntities(&b, "By host", "Host", r.Hosts)
 		r.mdCloud(&b)
 		r.mdEgress(&b)
+		r.mdFiles(&b)
 		r.mdTimeline(&b)
 		r.mdTraffic(&b)
 		r.mdToolCalls(&b)

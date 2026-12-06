@@ -158,10 +158,31 @@ func modesOf(t *tag.Tag) string {
 // scripts of packages, with at least one process (a shell or a script
 // runner) between it and the agent, or the agent directly below it.
 func (r *Reconciler) lifecycleAncestor(n *node) string {
-	if r.cat.Lifecycle == nil {
+	lc := r.lifecycleOf(n)
+	if lc == nil {
 		return ""
 	}
-	var path []*node // the processes between the agent and the package manager, nearest first
+	return sprintf("%s was started below %s (pid %d), which runs the install scripts of packages%s", n.name(), lc.label, lc.manager.pid, lc.via)
+}
+
+// lifecycle is a package manager that runs install scripts above a process.
+type lifecycle struct {
+	manager *node
+	// label is the package manager and its verb: "npm install".
+	label string
+	// via lists the images between the package manager and the process, as
+	// " -> dash -> node" (image names only: the report holds no command
+	// lines, which can hold secrets).
+	via string
+}
+
+// lifecycleOf finds the package manager that runs the install scripts of
+// packages above n, or nil.
+func (r *Reconciler) lifecycleOf(n *node) *lifecycle {
+	if r.cat.Lifecycle == nil {
+		return nil
+	}
+	var path []*node // the processes between n and the package manager, nearest first
 	for m, depth := n.parent, 0; m != nil && m != n && depth < lifecycleDepth; m, depth = m.parent, depth+1 {
 		if !m.observed {
 			path = append(path, m)
@@ -174,9 +195,8 @@ func (r *Reconciler) lifecycleAncestor(n *node) string {
 		}
 		runs, verb := r.cat.RunsLifecycle(m.img.cmdline)
 		if !runs {
-			return "" // npm exec, dlx, a user script: a person started that program on purpose
+			return nil // npm exec, dlx, a user script: a person started that program on purpose
 		}
-		// image names only: the report holds no command lines, which can hold secrets
 		var via strings.Builder
 		for i := len(path) - 1; i >= 0; i-- {
 			via.WriteString(" -> " + path[i].name())
@@ -185,7 +205,7 @@ func (r *Reconciler) lifecycleAncestor(n *node) string {
 		if verb != "" {
 			what += " " + verb
 		}
-		return sprintf("%s was started below %s (pid %d), which runs the install scripts of packages%s", n.name(), what, m.pid, via.String())
+		return &lifecycle{manager: m, label: what, via: via.String()}
 	}
-	return ""
+	return nil
 }

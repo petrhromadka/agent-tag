@@ -1,0 +1,179 @@
+title: AI Agent Configuration Written by a Process That Is Not the Agent (macOS)
+id: 47321afe-3324-43c0-b7c8-2224617c9af5
+status: experimental
+description: |
+    A process other than an AI agent, an editor or git created, overwrote or renamed a file onto
+    a configuration file of an AI coding agent on macOS: its hooks (`.claude/settings.json`,
+    `.codex/hooks.json`), its MCP servers (`.mcp.json`), its skills or its rules files
+    (`CLAUDE.md`, `AGENTS.md`), including the managed settings under
+    `/Library/Application Support/`. The paths are generated from the `config` member of every
+    agent of the catalog (catalog/agents.json) and from the agent configuration classes of
+    catalog/sensitive-paths.json (`.vscode/tasks.json`).
+    This is the shape of the Tensorlake worm (stepsecurity.io, 2026-10-08): a package's install
+    script, run by `npm install`, writes `.claude/settings.json` and `.vscode/tasks.json` into the
+    repositories it can reach. The same file written by the agent itself, by an editor or by git
+    is left out.
+    This is the macOS rule of three; the Windows and Linux rules
+    (agent-config-written-windows.yml, agent-config-written-linux.yml) differ in the path and
+    image forms. Sigma logsource category file_event on macOS needs a sensor that records file
+    events with the process (an EDR built on the Endpoint Security framework; eslogger's `create`,
+    `write` and `rename` events carry the same facts); the field names are Sigma's
+    (`TargetFilename`, `Image`).
+    What the rule cannot do: it tests the image name of the writer, so an agent that runs under
+    node writes as `node` and is reported when it writes its own settings; and it cannot see what
+    is above the writer. `agent-tag reconcile --input eslogger:` joins the same events with the
+    process tree and says whether the writer descends from a package manager that runs install
+    scripts.
+    Not tested against a live EDR or SIEM. Only the Windows rule runs against recorded events in
+    CI; this one is checked against the agent catalog and converted by sigma-cli.
+references:
+    - https://github.com/petrhromadka/agent-tag
+    - https://www.stepsecurity.io/blog/tensorlake-npm-compromised-hostage-token-worm
+    - https://atlas.mitre.org/techniques/AML.T0081
+author: agent-tag contributors
+date: 2026-12-06
+tags:
+    # GENERATED BEGIN frameworks: threat framework ids (go run ./cmd/rulegen; edit rules/frameworks.json)
+    - atlas.aml.t0011.001
+    - atlas.aml.t0081
+    - atlas.aml.m0014
+    - atlas.aml.m0038
+    - owasp.agentic2026.asi04
+    - owasp.agentic2026.asi05
+    - owasp.llm2025.llm03
+    # GENERATED END frameworks
+logsource:
+    category: file_event
+    product: macos
+detection:
+    selection_file:
+        TargetFilename|endswith:
+            # GENERATED BEGIN sigma-config-files-macos: configuration files of the agents (go run ./cmd/rulegen; edit catalog/agents.json)
+            - '/.vscode/tasks.json'
+            - '/.claude.json'
+            - '/.mcp.json'
+            - '/etc/claude-code/managed-mcp.json'
+            - '/Library/Application Support/ClaudeCode/managed-mcp.json'
+            - '/.claude/settings.json'
+            - '/.claude/settings.local.json'
+            - '/etc/claude-code/managed-settings.json'
+            - '/Library/Application Support/ClaudeCode/managed-settings.json'
+            - '/.claude/CLAUDE.md'
+            - '/CLAUDE.md'
+            - '/CLAUDE.local.md'
+            - '/etc/claude-code/CLAUDE.md'
+            - '/Library/Application Support/ClaudeCode/CLAUDE.md'
+            - '/.codex/config.toml'
+            - '/etc/codex/config.toml'
+            - '/.codex/hooks.json'
+            - '/etc/codex/hooks.json'
+            - '/.codex/AGENTS.override.md'
+            - '/.codex/AGENTS.md'
+            - '/AGENTS.override.md'
+            - '/AGENTS.md'
+            - '/.gemini/settings.json'
+            - '/etc/gemini-cli/settings.json'
+            - '/Library/Application Support/GeminiCli/settings.json'
+            - '/.gemini/GEMINI.md'
+            - '/GEMINI.md'
+            - '/.copilot/mcp-config.json'
+            - '/.copilot/settings.json'
+            - '/.github/copilot/settings.json'
+            - '/.github/copilot/settings.local.json'
+            - '/.copilot/copilot-instructions.md'
+            - '/.github/copilot-instructions.md'
+            - '/.cursor/mcp.json'
+            - '/.cursor/hooks.json'
+            - '/etc/cursor/hooks.json'
+            - '/Library/Application Support/Cursor/hooks.json'
+            - '/.config/Code/User/mcp.json'
+            - '/Library/Application Support/Code/User/mcp.json'
+            - '/AppData/Roaming/Code/User/mcp.json'
+            - '/.vscode/mcp.json'
+            # GENERATED END sigma-config-files-macos
+    selection_dir:
+        TargetFilename|contains:
+            # GENERATED BEGIN sigma-config-dirs-macos: configuration directories of the agents (go run ./cmd/rulegen; edit catalog/agents.json)
+            - '/.claude/skills/'
+            - '/etc/claude-code/.claude/skills/'
+            - '/Library/Application Support/ClaudeCode/.claude/skills/'
+            - '/.claude/rules/'
+            - '/.agents/skills/'
+            - '/etc/codex/skills/'
+            - '/.gemini/skills/'
+            - '/.copilot/hooks/'
+            - '/.github/hooks/'
+            - '/etc/github-copilot/policy.d/'
+            - '/.copilot/skills/'
+            - '/.github/skills/'
+            - '/.copilot/instructions/'
+            - '/.github/instructions/'
+            - '/.cursor/skills/'
+            - '/.cursor/rules/'
+            # GENERATED END sigma-config-dirs-macos
+    filter_agent:
+        Image|endswith:
+            # GENERATED BEGIN sigma-unix-images: agent process names without .exe (go run ./cmd/rulegen; edit catalog/agents.json)
+            - '/claude'
+            - '/codex'
+            - '/gemini'
+            - '/copilot'
+            - '/agy'
+            - '/opencode'
+            - '/opencode2'
+            - '/cursor-agent'
+            - '/goose'
+            - '/crush'
+            - '/amp'
+            - '/cline'
+            - '/.cline'
+            - '/continue-binary'
+            - '/kiro-cli'
+            - '/kiro-cli-chat'
+            - '/kiro-cli-term'
+            - '/devin'
+            - '/droid'
+            - '/vibe-rs'
+            - '/kimi'
+            - '/kimi-legacy'
+            # GENERATED END sigma-unix-images
+    filter_trusted:
+        Image|endswith:
+            # GENERATED BEGIN sigma-config-trusted-macos: editors and writers that routinely change agent configuration (go run ./cmd/rulegen; edit catalog/sensitive-paths.json and catalog/agents.json)
+            - '/code'
+            - '/Code Helper'
+            - '/Code Helper (Plugin)'
+            - '/Code Helper (Renderer)'
+            - '/code-insiders'
+            - '/cursor'
+            - '/Cursor Helper'
+            - '/Cursor Helper (Plugin)'
+            - '/Cursor Helper (Renderer)'
+            - '/windsurf'
+            - '/Windsurf Helper'
+            - '/Windsurf Helper (Plugin)'
+            - '/Windsurf Helper (Renderer)'
+            - '/antigravity'
+            - '/Antigravity Helper'
+            - '/Antigravity Helper (Plugin)'
+            - '/Antigravity Helper (Renderer)'
+            - '/zed'
+            - '/idea'
+            - '/pycharm'
+            - '/webstorm'
+            - '/goland'
+            - '/rider'
+            - '/clion'
+            - '/git'
+            - '/agent-tag'
+            # GENERATED END sigma-config-trusted-macos
+    condition: (selection_file or selection_dir) and not (filter_agent or filter_trusted)
+fields:
+    - TargetFilename
+    - Image
+    - User
+falsepositives:
+    - A person who edits an agent's settings with a tool that is not an editor of the catalog (a script, a configuration management agent, an installer that sets up the agent's hooks), and a Claude Code that runs under node
+    - agent-tag integrate, which writes the hook configuration of an agent (agent-tag is left out)
+    - An organisation's endpoint management (an MDM) that rolls out managed settings
+level: medium

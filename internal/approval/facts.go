@@ -29,6 +29,9 @@ type Facts struct {
 	// Paths are the paths the call touches: the path a file tool names, the
 	// paths ShellTouch reads from a shell command.
 	Paths []PathFact
+	// Sensitive are the paths among Paths that hold credentials (the
+	// classifier of catalog/sensitive-paths.json), with their classes.
+	Sensitive []SensitiveFact
 	// Hosts are the lower case hosts of the URLs of a web tool and of a
 	// shell command.
 	Hosts []string
@@ -93,6 +96,7 @@ func FactsOf(c audit.Call, workspace string) *Facts {
 			f.addHost(h)
 		}
 	}
+	f.classify()
 	return f
 }
 
