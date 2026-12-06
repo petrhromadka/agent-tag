@@ -36,6 +36,9 @@ append one JSON line per evaluation to this file (mode 0600); \- is standard out
 \fB\-\-public\-url\fR \fIstring\fR
 the PDP's identifier in its metadata document, such as https://pdp.example.com (default: derived from the request)
 .TP
+\fB\-\-reload\fR \fIduration\fR
+read the trust (keys, registries, revocation lists) again when it is this old; a revocation reaches the PDP at the latest then; 0 reads it for every evaluation (default 10s)
+.TP
 \fB\-\-tls\-cert\fR \fIstring\fR
 serve TLS with this certificate chain file (needs \-\-tls\-key)
 .TP

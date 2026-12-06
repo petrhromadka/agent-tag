@@ -99,9 +99,11 @@
       case 'tool':
         if (ev.decision === 'denied:scope') return tone('bad', 'Outside scope', 'The tool scope signed in the tag does not allow this call, and the hook refused it.');
         if (ev.decision === 'denied:rule') return tone('bad', 'Denied by rule', 'A deny rule of the hook policy matched, and the hook refused the call.');
+        if (ev.decision === 'denied:authzen') return tone('bad', 'Denied by PDP', ev.authzen_reason || 'The AuthZEN policy decision point denied the call, or could not be asked, and the hook refused it.');
         if (ev.decision === 'deny') return tone('bad', 'Denied');
         if (ev.decision === 'ask') return tone('warn', 'Held');
         if (ev.scope === 'would-deny') return tone('warn', 'Would be refused', 'The call is outside the tool scope (or a deny rule matches) and the hook is in report mode, so it ran.');
+        if (ev.authzen === 'would-deny') return tone('warn', 'PDP would refuse', ev.authzen_reason || 'The AuthZEN policy decision point denied the call and the hook is in report mode, so it ran.');
         if (ev.status === 'error') return tone('warn', 'Failed');
         return null;
       case 'gateway':
@@ -124,6 +126,7 @@
   // ---------- the details beside the list ----------
 
   // The states of the tool scope in a call: what it found and what the hook did about it.
+  const AUTHZEN_STATE = { allow: 'Permitted', deny: 'Denied', 'would-deny': 'Denied (report mode, the call ran)', error: 'Could not be asked, or no decision' };
   const SCOPE_STATE = { denied: 'Refused', 'would-deny': 'Would be refused (report mode, the call ran)', 'cannot-tell': 'Part of the command could not be read' };
 
   function pre(text) { return h('pre', { class: 'tl-pre', text }); }
@@ -180,7 +183,7 @@
     switch (ev.kind) {
       case 'tool':
         pairs.push(['Tool', ev.tool], ['Kind of tool', ev.class], ['MCP server', ev.mcp_server], ['MCP tool', ev.mcp_tool],
-          ['Target', ev.summary], ['Decision', ev.decision], ['Tool scope', ev.scope ? SCOPE_STATE[ev.scope] || ev.scope : ''], ['Matcher', ev.scope_matcher, true], ['Scope of', ev.scope_by], ['Because', ev.scope_detail], ['Result', ev.status], ['Exit code', ev.exit_code != null ? String(ev.exit_code) : ''],
+          ['Target', ev.summary], ['Decision', ev.decision], ['Tool scope', ev.scope ? SCOPE_STATE[ev.scope] || ev.scope : ''], ['Matcher', ev.scope_matcher, true], ['Scope of', ev.scope_by], ['Because', ev.scope_detail], ['Policy decision point', ev.authzen ? AUTHZEN_STATE[ev.authzen] || ev.authzen : ''], ['Its reason', ev.authzen_reason], ['Result', ev.status], ['Exit code', ev.exit_code != null ? String(ev.exit_code) : ''],
           ['Took', ev.ms ? ev.ms + ' ms' : ''], ['Call id', ev.call_id, true], hashLine('Arguments digest', ev.args_sha256),
           ['Arguments size', ev.args_bytes ? ev.args_bytes + ' bytes' : ''], ['Cut', (ev.truncated || []).join(', ')]);
         extra = [

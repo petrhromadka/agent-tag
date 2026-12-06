@@ -266,9 +266,12 @@ type Activity struct {
 	// a deny rule found something in the call; ScopeBy, ScopeMatcher and
 	// ScopeDetail say whose, which matcher and the value.
 	Scope, ScopeBy, ScopeMatcher, ScopeDetail string
-	Exit                                      int
-	HasExit                                   bool
-	ArgsBytes                                 int
+	// AuthZEN is allow, deny, would-deny or error when the hook asked an
+	// AuthZEN policy decision point, AuthZENReason its reason.
+	AuthZEN, AuthZENReason string
+	Exit                   int
+	HasExit                bool
+	ArgsBytes              int
 
 	seq int // the order the model read the record in
 }
