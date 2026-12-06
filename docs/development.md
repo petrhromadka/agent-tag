@@ -164,3 +164,56 @@ go run ./scripts/linkcheck          # run from anywhere in the repository
 ```
 
 `scripts/check.sh` runs it, and so does the `docs` job of CI.
+
+### Executable docs
+
+The commands that the README ("Try it in 60 seconds" and "Quick start"), `docs/getting-started.md`
+and `docs/onboarding.md` tell a reader to type are run by `go test ./e2e -run TestDocsExecutable`,
+against the binary the test builds, and the output the pages show is compared with what the commands
+print. `docs/quickstart.md` is picked up as soon as it exists. A page that drifts from the binary
+fails with the file and line of the page. `-run TestCLIReferenceMatchesHelp` does the same for
+[`docs/reference/cli.md`](reference/cli.md): every command, subcommand and flag it names exists, and
+every command and flag the binary has is on the page or on a short list of flags left out on purpose.
+Both take about two seconds and run in the `test` job on Linux, macOS and Windows.
+
+A page opts in with one marker comment in front of each fenced block (GitHub does not show it):
+
+````markdown
+<!-- doctest: run -->
+```sh
+agent-tag keygen
+# created owner key 56475aa75463      <- a comment under a command is the output the page shows
+```
+````
+
+| Marker | Block | Meaning |
+| --- | --- | --- |
+| `<!-- doctest: run [fresh] [agent] [exit=N] [skip=WORD,...] -->` | `sh` | Run the commands in order. `fresh` starts with a new account; the state otherwise carries over from block to block of a page. `agent` keeps an agent under the current tag running (a copy of the test binary named `claude`) while the block runs, for `agent-tag list`. `exit=N` is the exit status of the last command (125 for a refused `run`); the others must exit 0. `skip=` lists commands not to run, by first word (`go`) or subcommand (`top`). |
+| `<!-- doctest: output -->` | `text` | The shown text is the output of the last command that ran. `<!-- doctest: output cmd: agent-tag help verify -->` runs that command first. |
+| `<!-- doctest: skip REASON -->` | any | Not tested, and why (it needs the network, Docker, a terminal or the shell's own directories). |
+
+Every `sh` and `text` block of the pages in scope needs one of the three, so that a new block cannot
+go untested unnoticed, and the test fails on a marker that is followed by no block.
+
+What the test does:
+
+- **A sandbox account.** `HOME`, `USERPROFILE`, the XDG directories and `%APPDATA%` are empty temporary
+  directories, with an empty `.claude/` in the home so that `init` finds an agent; `AGENT_TAG_*` is not
+  inherited. Nothing of the account that runs the test is read or written.
+- **No agent installed.** After `--`, `claude` becomes `sh -c "echo hello"` (`cmd /c echo hello` on
+  Windows), as the pages themselves suggest. The id that a page shows is replaced with the id the
+  sandbox issued.
+- **Tolerant output.** Every line the page shows must be a line of the real output, in order; the real
+  output may have more. Ids, key ids, fingerprints, signed tokens, times, dates, process ids, the host,
+  the account and the home directory are placeholders, white space is one space, a shown line with `...`
+  has to match only up to the `...`, a line that is only `...` matches anything, and the prompt lines of a
+  terminal transcript and `$ command` lines are not compared (the transcript in
+  [Onboarding](onboarding.md#agent-tag-init) is compared with the output of `init --yes` with the same
+  answers).
+
+To change what a page shows, change the page; to change a command's output, run the test and fix the
+page lines it names. The CLI reference check has one more file,
+`e2e/testdata/cli-flags-undocumented.txt`: the flags the page leaves out (it says "main flags").
+A new flag has to be on its row or on that list, and a line goes when the page documents the flag
+(`AGENT_TAG_UPDATE_CLI_BASELINE=1 go test ./e2e -run TestCLIReference` rewrites it). `--json` and
+`--home` are described once, in the introduction of the page.
