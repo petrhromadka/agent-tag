@@ -88,7 +88,7 @@ to its agents, its identity, its names and its reports.
 | List | Meaning |
 | --- | --- |
 | Tags that started failing | A claim that held on the host and fails now, or a new claim that fails, with the reason |
-| New untagged agents | Untagged processes that were not there before |
+| New untagged agents | Untagged processes that were not there before, and are not a restart (below) |
 | New foreign tags | Valid tags of another owner that the host did not show before; a tag of an owner no host had is marked |
 | Hosts that went silent | Reported at the first moment, nothing within the window at the second |
 | New hosts, hosts that came back | First report in between; reports again after being silent |
@@ -99,7 +99,12 @@ to its agents, its identity, its names and its reports.
 The fleet "at" a moment is each host as of its newest report at or before then, if that report is
 no older than the window (`--stale-after`, 48 hours by default; a host is *current* within half of
 it, *late* within it, *silent* beyond it). A process counts as the same process by its id and start
-time on the same host; an agent that restarts is a new process.
+time on the same host. An untagged agent that restarts between the two moments is a new process, so
+it is not told by that: an untagged process that is gone is paired with an untagged process that
+was not there, when both run the same product for the same account on the same host. The pair is
+neither "new" nor "resolved" and is counted as *restarted* (a note under the counts of the Changes
+page, `restarted_untagged` in the JSON, one sentence in the report). Pairs are one to one: a second
+untagged process of the product is still new, and a process that was tagged since is resolved.
 
 ## The same diff in a report
 

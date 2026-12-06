@@ -331,6 +331,23 @@ type GatewayPayload struct {
 	// Summary is what the whole log says about refusals by reason and rule
 	// and about quota use by tag.
 	Summary gateway.Summary `json:"summary"`
+	// Ahead is set when the log has requests dated after the moment it was
+	// read: the clock that wrote them ran ahead of this machine's, or the log
+	// was edited. It is read once per change of the file, so the page checks
+	// the newest time (Last) against its own clock before it shows the mark.
+	Ahead *ClockAhead `json:"ahead,omitempty"`
+}
+
+// ClockTolerance is how far ahead of the clock a time may be before the
+// dashboard calls it ahead: some skew between two machines is normal. The page
+// has the same number (core.js, SKEW_MS).
+const ClockTolerance = 5 * time.Minute
+
+// ClockAhead counts the requests of a log that are dated in the future.
+type ClockAhead struct {
+	Requests int `json:"requests"`
+	// Seconds is how far ahead the newest request was when the log was read.
+	Seconds int64 `json:"seconds"`
 }
 
 // GatewayLaunch is the traffic of one launch id.
@@ -354,7 +371,10 @@ type GatewayLaunch struct {
 }
 
 // loadGateway reads a gateway log (JSON lines of 'agent-tag gateway --log').
-func loadGateway(path string) (*GatewayPayload, error) {
+func loadGateway(path string) (*GatewayPayload, error) { return loadGatewayAt(path, time.Now()) }
+
+// loadGatewayAt reads a gateway log and compares its times with now.
+func loadGatewayAt(path string, now time.Time) (*GatewayPayload, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
@@ -384,6 +404,13 @@ func loadGateway(path string) (*GatewayPayload, error) {
 			return nil //nolint:nilerr // a line that is not a gateway record is counted as skipped, never fatal
 		}
 		p.Requests++
+		if ahead := rec.Time.Sub(now); ahead > ClockTolerance {
+			if p.Ahead == nil {
+				p.Ahead = &ClockAhead{}
+			}
+			p.Ahead.Requests++
+			p.Ahead.Seconds = max(p.Ahead.Seconds, int64(ahead/time.Second))
+		}
 		agg.Add(rec)
 		p.Decisions[rec.Decision]++
 		verdict := rec.Verdict

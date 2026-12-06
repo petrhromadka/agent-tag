@@ -14,7 +14,9 @@
     {
       "format": "gatewaylog",
       "file": "gateway.jsonl",
-      "events": 11
+      "events": 11,
+      "skipped": 3,
+      "skipped_why": "launch_id is not 32 lowercase hex digits"
     }
   ],
   "counts": {

@@ -18,6 +18,7 @@ type Change struct {
 	Host    string `json:"host"`
 	Agent   string `json:"agent"`
 	Process string `json:"process,omitempty"`
+	Account string `json:"account,omitempty"`
 	TagID   string `json:"tag_id,omitempty"`
 	Owner   string `json:"owner,omitempty"`
 	Reason  string `json:"reason,omitempty"`
@@ -60,6 +61,11 @@ type Diff struct {
 	// tagged now.
 	NewUntagged      []Change `json:"new_untagged"`
 	ResolvedUntagged []Change `json:"resolved_untagged"`
+	// RestartedUntagged are untagged agents that ended and started again
+	// between the two states: the old state had one on the host with the same
+	// product and account, and the new state has one with another process id or
+	// start time. They are neither new nor resolved, and Empty ignores them.
+	RestartedUntagged []Change `json:"restarted_untagged"`
 	// NewForeign are tags of another owner that a host did not show before.
 	NewForeign []Change `json:"new_foreign"`
 	// NowFailing are tags whose claim fails now and did not on that host
@@ -114,7 +120,7 @@ func Compare(old, nw State, read func(*Obs) ([]Agent, error)) (*Diff, error) {
 	if err != nil {
 		return nil, err
 	}
-	d := &Diff{NewUntagged: []Change{}, ResolvedUntagged: []Change{}, NewForeign: []Change{}, NowFailing: []Change{}, StoppedFailing: []Change{},
+	d := &Diff{NewUntagged: []Change{}, ResolvedUntagged: []Change{}, RestartedUntagged: []Change{}, NewForeign: []Change{}, NowFailing: []Change{}, StoppedFailing: []Change{},
 		WentSilent: []HostChange{}, Returned: []HostChange{}, AddedHosts: []HostChange{}, From: old.At, To: nw.At, Old: old.Tally(), New: nw.Tally(), OldHosts: len(old.Hosts), NewHosts: len(nw.Hosts), More: map[string]int{}}
 
 	keys := map[string]bool{}
@@ -152,7 +158,7 @@ func Compare(old, nw State, read func(*Obs) ([]Agent, error)) (*Diff, error) {
 		}
 	}
 
-	var lists struct{ newUntagged, resolved, foreign, failing, stopped changeSet }
+	var lists struct{ newUntagged, resolved, restarted, foreign, failing, stopped changeSet }
 	for _, k := range ordered {
 		o, hadOld := old.Hosts[k]
 		n, hasNew := nw.Hosts[k]
@@ -190,11 +196,14 @@ func Compare(old, nw State, read func(*Obs) ([]Agent, error)) (*Diff, error) {
 			}
 		}
 		fresh := !hadOld
+		skipNew, skipOld := pairRestarts(oldAgents[k], newAs, before, after, func(a Agent) {
+			lists.restarted.add(change(n.Host, a, false))
+		})
 		for _, a := range newAs {
 			prev, existed := before[a.Key]
 			switch a.Class {
 			case Untagged:
-				if existed && prev.Class == Untagged {
+				if (existed && prev.Class == Untagged) || skipNew[a.Key] {
 					continue
 				}
 				c := change(n.Host, a, fresh)
@@ -234,7 +243,7 @@ func Compare(old, nw State, read func(*Obs) ([]Agent, error)) (*Diff, error) {
 			cur, still := after[a.Key]
 			switch a.Class {
 			case Untagged:
-				if still && cur.Class == Untagged {
+				if (still && cur.Class == Untagged) || skipOld[a.Key] {
 					continue
 				}
 				c := change(n.Host, a, false)
@@ -261,10 +270,11 @@ func Compare(old, nw State, read func(*Obs) ([]Agent, error)) (*Diff, error) {
 	// to add. Quiet hosts that came back are in Returned above.
 	d.NewUntagged, d.More["new_untagged"] = lists.newUntagged.sorted()
 	d.ResolvedUntagged, d.More["resolved_untagged"] = lists.resolved.sorted()
+	d.RestartedUntagged, d.More["restarted_untagged"] = lists.restarted.sorted()
 	d.NewForeign, d.More["new_foreign"] = lists.foreign.sorted()
 	d.NowFailing, d.More["now_failing"] = lists.failing.sorted()
 	d.StoppedFailing, d.More["stopped_failing"] = lists.stopped.sorted()
-	for _, l := range []*[]Change{&d.NewUntagged, &d.ResolvedUntagged, &d.NewForeign, &d.NowFailing, &d.StoppedFailing} {
+	for _, l := range []*[]Change{&d.NewUntagged, &d.ResolvedUntagged, &d.RestartedUntagged, &d.NewForeign, &d.NowFailing, &d.StoppedFailing} {
 		if *l == nil {
 			*l = []Change{}
 		}
@@ -327,6 +337,43 @@ func prefetch(read func(*Obs) ([]Agent, error), states ...State) (func(*Obs) ([]
 	return func(o *Obs) ([]Agent, error) { return results[o].as, nil }, nil
 }
 
+// pairRestarts finds the untagged agents of one host that only restarted. An
+// untagged process of the old state that is gone (no process of the new state
+// has its id and start time) and an untagged process of the new state that the
+// old state did not have are the same agent when they run the same product for
+// the same account: pairing them keeps a restart out of both "new" and
+// "resolved". An old untagged process that is still there and has been tagged
+// since is not paired, and one extra untagged process stays new. It returns the
+// keys of the new and the old processes that were paired, and calls restarted
+// once per pair with the new process.
+func pairRestarts(old, nw []Agent, before, after map[string]Agent, restarted func(Agent)) (skipNew, skipOld map[string]bool) {
+	group := func(a Agent) string { return a.Agent + "\x00" + a.Account }
+	gone := map[string][]Agent{}
+	for _, a := range old {
+		if _, still := after[a.Key]; a.Class == Untagged && !still {
+			gone[group(a)] = append(gone[group(a)], a)
+		}
+	}
+	if len(gone) == 0 {
+		return nil, nil
+	}
+	skipNew, skipOld = map[string]bool{}, map[string]bool{}
+	for _, a := range nw {
+		if _, existed := before[a.Key]; a.Class != Untagged || existed {
+			continue
+		}
+		g := group(a)
+		if len(gone[g]) == 0 {
+			continue
+		}
+		skipOld[gone[g][0].Key] = true
+		gone[g] = gone[g][1:]
+		skipNew[a.Key] = true
+		restarted(a)
+	}
+	return skipNew, skipOld
+}
+
 // tagStartedFailing reports whether an invalid agent is news: its tag did
 // not fail on the host before, or, without a tag id, its process was not
 // invalid before.
@@ -354,7 +401,7 @@ func hostChange(h HostState) HostChange {
 }
 
 func change(h *Host, a Agent, onNew bool) Change {
-	return Change{HostKey: h.Key, Host: h.Name, Agent: a.Agent, Process: a.Process, TagID: a.TagID, Owner: a.Owner, Reason: a.Reason, OnNewHost: onNew, Count: 1}
+	return Change{HostKey: h.Key, Host: h.Name, Agent: a.Agent, Process: a.Process, Account: a.Account, TagID: a.TagID, Owner: a.Owner, Reason: a.Reason, OnNewHost: onNew, Count: 1}
 }
 
 // changeSet collects changes, merging those that are the same thing on the
@@ -368,7 +415,7 @@ func (s *changeSet) add(c Change) {
 	if s.index == nil {
 		s.index = map[string]int{}
 	}
-	key := strings.Join([]string{c.HostKey, c.Agent, c.TagID, c.Owner, c.Reason, c.Before}, "\x00")
+	key := strings.Join([]string{c.HostKey, c.Agent, c.Account, c.TagID, c.Owner, c.Reason, c.Before}, "\x00")
 	if i, ok := s.index[key]; ok {
 		s.list[i].Count++
 		return

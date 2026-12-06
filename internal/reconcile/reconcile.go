@@ -101,6 +101,11 @@ type Input struct {
 	Format string `json:"format"`
 	File   string `json:"file"`
 	Events int    `json:"events"`
+	// Skipped counts the lines of the input that were not valid records, and
+	// SkippedWhy is the commonest reason without its value ("unknown
+	// verdict"). The list of problems is capped, so only this count is exact.
+	Skipped    int    `json:"skipped,omitempty"`
+	SkippedWhy string `json:"skipped_why,omitempty"`
 }
 
 // Report is the result of a reconciliation.

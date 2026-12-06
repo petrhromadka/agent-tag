@@ -281,7 +281,7 @@
               h('div', { class: 'cell-sub' }, l.forwarded + ' through', l.rejected ? [' · ', h('strong', { class: 'rp-refused', text: l.rejected + ' refused' })] : '', l.errors ? ' · ' + l.errors + ' errors' : '')]),
             td('Gateway saw', Object.entries(l.gateway_verdicts || {}).map(([k, n]) => h('span', { class: 'rp-pair nowrap', text: k + ' ' + n }))),
             td('Sent / received', h('span', { class: 'num nowrap', text: bytes(l.request_bytes) + ' / ' + bytes(l.response_bytes) })),
-            td('Last request', [timeEl(l.last), h('div', { class: 'cell-sub', text: ago(l.last) })])))))));
+            td('Last request', [timeEl(l.last), AT.subAgo(l.last)])))))));
         if (launches.length > 200) parts.push(h('div', { class: 'card-body small muted', text: 'The first 200 of ' + launches.length + ' launches are shown.' }));
       } else if (!finds.length) {
         parts.push(h('div', { class: 'card-body muted', text: 'The gateway logs name no launch id.' }));

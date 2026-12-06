@@ -120,7 +120,7 @@
     const untagged = s.counts.untagged;
     const out = { total: s.total };
     if (!s.total) {
-      return { ...out, tone: 'idle', icon: 'ring', title: 'No agents are running', sub: 'There is nothing to account for right now. A new agent shows up here within a few seconds.' };
+      return { ...out, tone: 'idle', icon: 'ring', title: 'No agents are running', sub: 'There is nothing to account for right now (nothing was running at the last scan). A new agent shows up here within a few seconds.' };
     }
     const tally = s.accounted + ' of ' + plural(s.total, 'agent') + ' accounted for';
     if (s.lapsed.length) {
@@ -155,16 +155,18 @@
     const foreign = new Set(s.agents.filter((a) => catOf(a) === 'other-owner').map((a) => a.owner || 'unknown owner'));
     const poses = s.agents.filter((a) => catOf(a) === 'claim-invalid' && a.claims_my_key && !a.mine).length;
     const tagged = s.counts.mine + s.counts.verified;
+    // With no agent running nothing was checked: "every agent has a tag" would be a claim about nobody.
+    const idle = !s.total ? 'No agent running' : '';
     const rev = th ? th.revoked + Math.max(0, th.revokedIds - th.revoked) : revIds.size;
     return [
       { key: 'tagged', label: 'Tagged', icon: 'check', tone: 'good', n: tagged, href: '#/agents?cat=' + (s.counts.verified && !s.counts.mine ? 'verified' : 'mine'),
-        sub: s.counts.verified ? s.counts.mine + ' mine · ' + s.counts.verified + ' trusted' : tagged ? 'all of your own key' : 'No valid tag running', help: 'Running agents with a valid tag of your own key or a key you trust' },
+        sub: s.counts.verified ? s.counts.mine + ' mine · ' + s.counts.verified + ' trusted' : tagged ? 'all of your own key' : idle || 'No valid tag running', help: 'Running agents with a valid tag of your own key or a key you trust' },
       { key: 'untagged', label: 'Untagged', icon: 'bang', tone: 'warn', n: s.counts.untagged, href: '#/agents?cat=untagged',
-        sub: s.counts.untagged ? 'in ' + plural(products.size, 'product') : 'Every agent has a tag', help: 'Known agent products running with no tag' },
+        sub: s.counts.untagged ? 'in ' + plural(products.size, 'product') : idle || 'Every agent has a tag', help: 'Known agent products running with no tag' },
       { key: 'foreign', label: 'Other owner', icon: 'diamond', tone: 'other', n: s.counts['other-owner'], href: '#/agents?cat=other-owner',
-        sub: foreign.size ? [...foreign].slice(0, 2).join(', ') + (foreign.size > 2 ? ', …' : '') : 'No other owner', help: 'Valid tags of another owner you trust' },
+        sub: foreign.size ? [...foreign].slice(0, 2).join(', ') + (foreign.size > 2 ? ', …' : '') : idle || 'No other owner', help: 'Valid tags of another owner you trust' },
       { key: 'invalid', label: 'Claim invalid', icon: 'x', tone: 'bad', n: s.counts['claim-invalid'], href: '#/agents?cat=claim-invalid',
-        sub: poses ? poses + ' posing as yours' : s.counts['claim-invalid'] ? 'Claims that do not hold' : 'No claim fails', help: 'Agents that claim a tag they have no right to' },
+        sub: poses ? poses + ' posing as yours' : s.counts['claim-invalid'] ? 'Claims that do not hold' : idle || 'No claim fails', help: 'Agents that claim a tag they have no right to' },
       { key: 'revoked', label: 'Revoked tags', icon: 'ban', tone: 'bad', n: rev, href: '#/tags?status=revoked',
         sub: onRevoked ? onRevoked + ' still running' : rev ? 'None in use' : 'Nothing revoked', help: 'Tag ids on the revocation lists this machine checks' },
     ];
@@ -368,7 +370,8 @@
     attn.el.classList.add('ov-attn');
     const attnSkel = skeleton(70, 45, 60);
     const attnList = h('ul', { class: 'ov-list' });
-    const attnClear = h('div', { class: 'ov-clear', hidden: true }, h('span', { class: 'ov-clear-icon' }, icon('check', 18)),
+    const attnClearIcon = h('span', { class: 'ov-clear-icon' }, icon('check', 18));
+    const attnClear = h('div', { class: 'ov-clear', hidden: true }, attnClearIcon,
       h('div', {}, h('strong', { text: 'Nothing needs attention' }), h('p', { class: 'muted', text: 'No claim fails, every agent has a tag and no tag expires within ' + SOON_DAYS + ' days.' })));
     const attnMoreLink = h('a', { href: '#/agents' });
     const attnMore = h('div', { class: 'ov-more', hidden: true }, attnMoreLink);
@@ -495,10 +498,17 @@
       if (attnMoreLink.textContent !== moreText) attnMoreLink.textContent = moreText;
       attnHint.hidden = !am.untagged;
       setTitle(attn, hasAttn ? 'Needs attention (' + am.items.length + ')' : 'Needs attention');
-      if (!s.total && !hasAttn) {
+      // A green check says something was checked and is fine. With no agent running nothing was checked, so
+      // the card says there is nothing to look at yet, with a neutral mark and when the scan looked.
+      const idle = !s.total && !hasAttn;
+      if (attnClear.dataset.state !== (idle ? 'idle' : 'clear')) {
+        attnClear.dataset.state = idle ? 'idle' : 'clear';
+        attnClearIcon.replaceChildren(icon(idle ? 'inbox' : 'check', 18));
+      }
+      if (idle) {
         attnClear.hidden = false;
-        attnClear.querySelector('strong').textContent = 'No agents are running';
-        attnClear.querySelector('p').textContent = 'Start one under a tag with agent-tag run --tag <tag id> -- <command> and it appears here within seconds.';
+        attnClear.querySelector('strong').textContent = 'Nothing to look at yet';
+        attnClear.querySelector('p').textContent = 'No agent was running at the scan ' + (d.scan.time ? 'of ' + AT.clock(d.scan.time) : '') + '. Start one under a tag with agent-tag run --tag <tag id> -- <command> and it appears here within seconds.';
       } else if (!hasAttn) {
         attnClear.querySelector('strong').textContent = 'Nothing needs attention';
         attnClear.querySelector('p').textContent = 'No claim fails, every agent has a tag and no tag expires within ' + SOON_DAYS + ' days.';
@@ -540,7 +550,7 @@
       repR.set(d.report, () => rep.body.replaceChildren(reportBody(d.report)));
       setTitle(rep, d.report && d.report.unconfigured ? 'Reconcile' : 'Last reconcile');
       rep.link.hidden = !!(d.report && d.report.unconfigured);
-      gwR.set(d.gateway, () => gw.body.replaceChildren(gatewayBody(d.gateway)));
+      gwR.set([d.gateway, !!AT.gatewayAhead(d.gateway)], () => gw.body.replaceChildren(gatewayBody(d.gateway)));
       gw.link.hidden = !!(d.gateway && d.gateway.unconfigured);
       const setup = d.tags && !d.tags.length && !(d.revoked && d.revoked.length);
       tagsR.set({ th, setup }, () => {
@@ -640,9 +650,12 @@
     const ok = (dec.forwarded || 0) + (dec.allowed || 0);
     const ref = (dec.rejected || 0) + (dec.denied || 0);
     const err = Math.max(0, (g.requests || 0) - ok - ref);
+    const skew = AT.gatewayAhead(g);
     return h('div', {},
       h('p', { class: 'ov-src-line' }, h('span', { class: 'ov-src-file', title: g.file }, icon('file', 13), basename(g.file)),
-        g.last ? h('span', { class: 'muted' }, 'last request ', rel(g.last)) : h('span', { class: 'muted', text: 'no requests yet' })),
+        g.last ? h('span', { class: 'muted' }, skew ? 'last request: ' : 'last request ', rel(g.last)) : h('span', { class: 'muted', text: 'no requests yet' })),
+      skew ? h('p', { class: 'ov-warn' }, icon('bang', 14), h('span', {}, h('strong', { text: 'Clock ahead (' + AT.span(skew.ms) + '). ' }),
+        plural(skew.requests, 'request') + (skew.requests === 1 ? ' is' : ' are') + ' dated ahead of this machine’s clock.')) : null,
       miniStats([['neutral', 'Requests', g.requests || 0], ['good', 'Let through', ok], ['bad', 'Refused', ref], ['warn', 'Errors', err]]),
       h('p', { class: 'ov-src-verdict' }, ref ? tone('bad', plural(ref, 'request') + ' refused') : tone('good', 'Nothing refused'), ' ',
         h('span', { class: 'muted', text: plural(g.launches || 0, 'launch', 'launches') + ' · ' + bytes((g.request_bytes || 0) + (g.response_bytes || 0)) })));

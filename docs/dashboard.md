@@ -92,7 +92,13 @@ tags (amber when one expires within 14 days), the report's findings and the gate
 
 The live pages refresh every 5 seconds while the tab is visible; the live status at the foot of the
 navigation (on top on a phone) says how fresh the data is, or that the dashboard is offline and
-retrying, and pressing it pauses or resumes the updates. The Reconcile and Gateway pages read their file again when it changes, so you can re-run
+retrying, and pressing it pauses or resumes the updates. When the server stops answering, the page
+keeps the last data it had, dims it, and every relative time says "as of" the time of that last
+answer instead of passing for fresh ("scanned just now" becomes "scanned as of 10:34:12 AM"); it
+draws itself again when the server is back. A time more than 5 minutes ahead of the clock reads
+"clock ahead (7 h)" instead of "in 7h", and the Gateway and Overview pages count the requests of a
+log that are dated ahead. A field that was never set (a fleet directory without reports has no
+newest report) is shown as missing, never as a date. The Reconcile and Gateway pages read their file again when it changes, so you can re-run
 `reconcile --out` or let the gateway keep logging and reload.
 
 ```sh
@@ -302,3 +308,7 @@ embedded files are served compressed with ETags, so a refresh of unchanged data 
 | Agent timeline, sources not recorded | [view](img/timeline/missing-desktop-light.png) | [view](img/timeline/missing-desktop-dark.png) | [view](img/timeline/missing-phone-light.png) | [view](img/timeline/missing-phone-dark.png) |
 | Agent page | [view](img/dashboard/agent-desktop-light.png) | [view](img/dashboard/agent-desktop-dark.png) | | |
 | Search palette | | [view](img/dashboard/palette-desktop-dark.png) | | |
+| Gateway log with times ahead of the clock | [view](img/dashboard/states-clock-ahead-desktop-light.png) | | | |
+| Changes with restarted untagged agents | [view](img/dashboard/states-restarted-desktop-light.png) | | | |
+| Overview after the server stopped | [view](img/dashboard/states-offline-desktop-light.png) | | | |
+| Overview of an account with no agents | [view](img/dashboard/states-nothing-yet-desktop-light.png) | | | |

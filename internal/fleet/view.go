@@ -118,8 +118,8 @@ type Overview struct {
 	Logs     int       `json:"logs"`
 	Skipped  int       `json:"skipped"`
 	Problems []string  `json:"problems"`
-	First    time.Time `json:"first"`
-	Last     time.Time `json:"last"`
+	First    time.Time `json:"first,omitzero"`
+	Last     time.Time `json:"last,omitzero"`
 
 	Hosts struct {
 		Total   int `json:"total"`

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -206,19 +207,46 @@ func (r *Reconciler) ReadGatewayLog(rd io.Reader, file string) error {
 	r.gw.given = true
 	r.inputs = append(r.inputs, Input{Format: GatewayFormat, File: file})
 	idx := len(r.inputs) - 1
-	return telemetry.EachLine(rd, func(n int, line []byte) error {
+	why := map[string]int{}
+	err := telemetry.EachLine(rd, func(n int, line []byte) error {
 		if chain.IsCheckpoint(line) {
 			return nil // a checkpoint describes the log, not a request
 		}
 		rec, at, err := decodeGateway(line)
 		if err != nil {
 			r.Problem("%s %s: line %d: skipped: %v", GatewayFormat, file, n, err)
+			r.inputs[idx].Skipped++
+			why[skipReason(err)]++
 			return nil
 		}
 		r.inputs[idx].Events++
 		r.gw.add(rec, at)
 		return nil
 	})
+	r.inputs[idx].SkippedWhy = commonest(why)
+	return err
+}
+
+// skipReason is why a line was skipped without the value in it, so that a
+// thousand lines with a thousand different bad values are one reason:
+// `unknown verdict "none"` is "unknown verdict".
+func skipReason(err error) string {
+	return strings.TrimSpace(quoted.ReplaceAllString(err.Error(), ""))
+}
+
+// quoted matches a quoted value and the space before it.
+var quoted = regexp.MustCompile(`\s*"[^"]*"`)
+
+// commonest returns the reason with the most lines, the first in order of
+// name among equals.
+func commonest(why map[string]int) string {
+	best, n := "", 0
+	for w, c := range why {
+		if c > n || (c == n && w < best) {
+			best, n = w, c
+		}
+	}
+	return best
 }
 
 func (g *gatewayState) add(rec gwRecord, at time.Time) {

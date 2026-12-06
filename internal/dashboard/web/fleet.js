@@ -93,7 +93,9 @@
   }
 
   function noReports(over) {
-    return emptyState('The directory holds no reports yet', over.dir + ' has no scan, reconcile or snapshot file. A host writes one with:',
+    // One empty state for the region, with its freshness: when the directory was last looked at.
+    const checked = over.now && !AT.unset(over.now) ? ' Looked ' + clock(over.now) + '.' : '';
+    return emptyState('The directory holds no reports yet', over.dir + ' has no scan, reconcile or snapshot file.' + checked + ' A host writes one with:',
       'agent-tag snapshot --out ' + over.dir, { icon: 'inbox' });
   }
 
@@ -339,7 +341,7 @@
         }
         body.append(bar);
       }
-      const when = over.last ? 'Newest report ' + ago(over.last) + ' (' + clock(over.last) + ')' : '';
+      const when = over.last && !AT.unset(over.last) ? 'Newest report ' + ago(over.last) + ' (' + clock(over.last) + ')' : '';
       body.append(h('p', { class: 'fl-p-foot muted', text: [num(over.reports) + (over.reports === 1 ? ' report' : ' reports'), plural(over.hosts.total, 'host'), when].filter(Boolean).join(' · ') + '. Silent after ' + windowText(over.window) + '.' }));
       box.append(body);
       return box;
@@ -474,7 +476,9 @@
         ? h('ul', { class: 'fl-rows' }, bits.map(([k, word, cat]) => h('li', {}, h('a', { class: 'fl-row', href: '#/changes?from=' + from + '&to=latest' },
           h('span', { class: 'fl-row-t' }, badge(cat, word)), h('span', { class: 'fl-row-n', text: num(k) })))))
         : h('p', { class: 'fl-empty', text: 'Nothing changed since the end of ' + fmtDay(from) + '.' });
-      return card('h-recent', 'Since yesterday', 'What changed since the end of ' + fmtDay(from) + ' (UTC).', h('a', { href: '#/changes', text: 'Compare any two days' }), body);
+      const restarted = n(d.restarted_untagged || []);
+      const note = restarted ? h('p', { class: 'fl-hint', text: plural(restarted, 'untagged agent') + ' restarted (not counted as new).' }) : null;
+      return card('h-recent', 'Since yesterday', 'What changed since the end of ' + fmtDay(from) + ' (UTC).', h('a', { href: '#/changes', text: 'Compare any two days' }), body, note);
     }
 
     function problemsCard(over) {
@@ -487,7 +491,8 @@
       const over = data.over;
       head.sub.textContent = over.dir + ' · ' + num(over.reports) + (over.reports === 1 ? ' report' : ' reports') + ' from ' + plural(over.hosts.total, 'host');
       if (!over.hosts.total) {
-        slot.replaceChildren(bannerEl(over), noReports(over), problemsCard(over) || '');
+        // The posture card and the empty state said the same twice: the empty state alone is the page.
+        slot.replaceChildren(noReports(over), problemsCard(over) || '');
         return;
       }
       const parts = [
@@ -596,6 +601,18 @@
         h('span', {}, 'Needing a look ', pair(attention(a), attention(b))));
     }
 
+    // restartedNote says which untagged agents only restarted: same host, product and account at both
+    // moments, another process. They are in neither "new" nor "resolved", so the page says where they went.
+    function restartedNote(diff) {
+      const items = diff.restarted_untagged || [];
+      const total = items.reduce((s, c) => s + (c.count || 1), 0) + ((diff.more || {}).restarted_untagged || 0);
+      if (!total) return null;
+      const names = items.slice(0, 8).map((c) => c.host + ' / ' + c.agent + (c.count > 1 ? ' (' + c.count + ')' : ''));
+      return h('p', { class: 'fl-restarted fl-hint', 'data-testid': 'restarted' }, icon('clock', 14), ' ',
+        h('strong', { text: plural(total, 'untagged agent') + ' restarted. ' }),
+        'The same product ran for the same account on the same host at both moments, with another process id or start time, so it counts as neither new nor resolved' + (names.length ? ': ' + names.join(', ') + (items.length > names.length ? ', and more' : '') : '') + '.');
+    }
+
     // list makes a card of rows; row(c) returns the three cells of one.
     function list(key, title, sub, tn, items, more, row) {
       const total = items.length + (more || 0);
@@ -655,6 +672,8 @@
       const parts = [picker(d)];
       head.sub.textContent = 'From the end of ' + fmtDay(d.from) + ' to ' + (d.to === 'latest' ? 'now' : 'the end of ' + fmtDay(d.to)) + ' (UTC). The fleet is each host as of its newest report then.';
       parts.push(summary(diff), deltaLine(diff));
+      const restarted = restartedNote(diff);
+      if (restarted) parts.push(restarted);
       const secs = sections(diff);
       if (!secs.length) {
         parts.push(h('section', { class: 'card' }, h('div', { class: 'fl-clear' }, icon('check', 20), h('div', {}, h('strong', { text: 'Nothing changed. ' }), 'No new untagged agent, foreign tag or failing tag, and no host went silent between these two moments.'))));

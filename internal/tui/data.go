@@ -253,6 +253,11 @@ type Gateway struct {
 	// Untagged counts the requests that named no launch.
 	Untagged int
 	Err      string
+	// Skipped counts the log lines that were not valid records and were left
+	// out, and SkippedWhy is their commonest reason ("unknown verdict"). A log
+	// whose lines were all skipped is not an empty log.
+	Skipped    int
+	SkippedWhy string
 	// Quotas and Denials are what the logs say about quota use and about
 	// refusals by rule: the use view of the gateway.
 	Quotas  []GWQuota
