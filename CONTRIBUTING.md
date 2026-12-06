@@ -209,9 +209,10 @@ would notice them, in the [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 Changed, Deprecated, Removed, Fixed, Security). The changelog is written by hand for readers, not
 generated from commit messages.
 
-Releases, when they begin, will follow [Install](docs/install.md#cutting-a-release): a maintainer
-builds with `scripts/build-release.sh`, checks the build reproduces and publishes the assets and
-`SHA256SUMS`. Contributors never need to do that; see [GOVERNANCE.md](GOVERNANCE.md) for who does.
+Releases, when they begin, are made by a workflow when a maintainer pushes a `vX.Y.Z` tag, and
+before 1.0 the minor version is the highest roadmap step the release includes
+([Releasing](docs/releasing.md#version-scheme)). Contributors never need to cut one; see
+[GOVERNANCE.md](GOVERNANCE.md) for who does.
 
 ## Licence
 

@@ -344,3 +344,26 @@ jobs:
           docker rm -f gw
           test "$status" = 401
           grep -q agent_tag_untagged "$RUNNER_TEMP/body"
+
+  # v35: the release workflow and the scripts it runs. The workflow itself only runs for a tag or by
+  # hand (docs/releasing.md), so this is what keeps it from rotting between releases.
+  release-scripts:
+    name: release workflow and scripts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      # actionlint 1.7.12 also runs shellcheck over every run: block. It is a tool of this job, not
+      # a dependency of the module: go run name@version ignores go.mod.
+      - name: lint the workflows
+        run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+      - name: shellcheck the release scripts
+        run: shellcheck scripts/release-notes.sh scripts/verify-release.sh scripts/test-release.sh scripts/check-reproducible.sh scripts/build-release.sh
+      # cosign-installer v4.1.4 (installs cosign v3.1.5), pinned to its commit as in release.yml.
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab
+      # The version a release reports, the notes taken from a changelog, and scripts/verify-release.sh
+      # on a release signed with a throwaway key: nothing is published and nothing is uploaded.
+      - name: version, release notes and release verification
+        run: scripts/test-release.sh

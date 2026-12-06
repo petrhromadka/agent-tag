@@ -23,7 +23,7 @@ on a link or anchor that does not resolve ([Development](development.md#document
 | Page | What it covers |
 | --- | --- |
 | [Getting started](getting-started.md) | Install, create a key, issue a tag, launch an agent under it, list, verify and revoke. |
-| [Install, verify and rebuild](install.md) | Verified installers for Linux, macOS and Windows, reproducible builds, Homebrew and Scoop templates, the gateway image, and how a maintainer cuts a release. |
+| [Install, verify and rebuild](install.md) | Verified installers for Linux, macOS and Windows, reproducible builds, Homebrew and Scoop templates and the gateway image. |
 | [Onboarding: init, completion, man pages](onboarding.md) | `agent-tag init` for a first run in one command, also for scripts and CI; shell completion for bash, zsh, fish and PowerShell; help text and man pages. |
 | [What EDR sees](edr-traces.md) | The traces a launch leaves (command line, parent, marker file, launch log, environment) and which EDR records which. |
 | [Limits and test status](limits.md) | What a tag proves and what it does not, plus what has and has not been tested. |
@@ -82,3 +82,4 @@ on a link or anchor that does not resolve ([Development](development.md#document
 | [Development](development.md) | Design constraints, how to run the checks, a map of the code, how CI validates the rules, and how these docs are kept consistent. |
 | [Contributing](../CONTRIBUTING.md), [Support](../SUPPORT.md), [Governance](../GOVERNANCE.md) | How to set up and send a change, where to ask for help, and who decides. [Security policy](../SECURITY.md) and [Code of Conduct](../CODE_OF_CONDUCT.md). |
 | [Changelog](../CHANGELOG.md) | What changed in each step, v1 onward, linked to its pull request. |
+| [Releasing](releasing.md) | The version scheme (which roadmap step is which version), the release workflow and its dry run, the exact maintainer steps, and how to verify a release: checksums, Sigstore signatures, build provenance, SBOM. |

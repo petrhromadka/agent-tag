@@ -115,7 +115,10 @@ repository (see [Documentation](#documentation) below).
   target twice (`scripts/check-reproducible.sh`) and requires the same bytes, `install-sh` and
   `install-ps1` run `scripts/test-install.sh` and `scripts/test-install.ps1` against a release
   built from the tree, and `gateway-image` builds `packaging/docker/Dockerfile` and compares its
-  binary with the release binary.
+  binary with the release binary. The `release-scripts` job lints the workflows with actionlint and
+  runs `scripts/test-release.sh` (the version a release reports, the release notes taken from a
+  changelog, and `scripts/verify-release.sh` on a release signed with a throwaway key); the release
+  workflow itself runs for a tag or by hand, see [Releasing](releasing.md).
 
 ## Documentation
 

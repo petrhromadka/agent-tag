@@ -177,19 +177,53 @@ func (a *App) version(args []string) int {
 	if _, code, ok := a.parse(fs, args); !ok {
 		return code
 	}
+	step, hasStep := RoadmapStep(a.Version)
 	if *asJSON {
-		info := map[string]string{"version": a.Version}
+		info := map[string]any{"version": a.Version}
+		if hasStep {
+			info["roadmap_step"] = step
+		}
 		if a.Build != "" {
 			info["build"] = a.Build
 		}
 		return a.printJSON(info)
 	}
+	var details []string
+	if hasStep {
+		details = append(details, fmt.Sprintf("roadmap step v%d", step))
+	}
 	if a.Build != "" {
-		fmt.Fprintf(a.Stdout, "agent-tag %s (%s)\n", a.Version, a.Build)
+		details = append(details, a.Build)
+	}
+	if len(details) > 0 {
+		fmt.Fprintf(a.Stdout, "agent-tag %s (%s)\n", a.Version, strings.Join(details, "; "))
 	} else {
 		fmt.Fprintln(a.Stdout, "agent-tag", a.Version)
 	}
 	return exitOK
+}
+
+// RoadmapStep maps a release version to the roadmap step it is the state of. Until 1.0.0 the
+// minor number is the highest roadmap step a release includes, so v0.35.0 and its patch releases
+// are roadmap step v35 (docs/releasing.md#version-scheme). Anything else has no step: a
+// development build, a build between releases such as v0.35.0-3-g1a2b3c4, and every 1.x release.
+func RoadmapStep(version string) (int, bool) {
+	rest, ok := strings.CutPrefix(strings.TrimPrefix(version, "v"), "0.")
+	if !ok {
+		return 0, false
+	}
+	minor, patch, ok := strings.Cut(rest, ".")
+	if !ok {
+		return 0, false
+	}
+	step, err := strconv.Atoi(minor)
+	if err != nil || step < 1 || strconv.Itoa(step) != minor {
+		return 0, false
+	}
+	if n, err := strconv.Atoi(patch); err != nil || n < 0 || strconv.Itoa(n) != patch {
+		return 0, false
+	}
+	return step, true
 }
 
 // help prints the command list, the flags and an example of a command, or

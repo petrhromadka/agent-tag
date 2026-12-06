@@ -58,6 +58,7 @@ Linux, macOS and Windows.
 | v29 | Fleet report: `agent-tag report` (done) | Verdicts nobody could open, print or hand to a colleague: JSON and a terminal listing only |
 | v30 | End-to-end hardening: one scenario across the whole CLI on three OSes (done) | A full life cycle (issue, publish, pull, run, scan, reconcile, report) that no single test exercised; flaky tests |
 | v33 | Community and project health files (done) | A public repository with no contribution guide, security policy, code of conduct, issue forms, pull request template, owners file or changelog |
+| v35 | Release automation: a tag-triggered workflow with reproducible builds, SBOM, Sigstore signatures, build provenance, the gateway image on ghcr.io, release notes from the changelog, a dry run, and the version scheme (done) | Releases made by hand with nothing to check them against; roadmap steps that map to no version; `agent-tag version` that cannot say which step a binary is |
 
 ### v2: Honest baseline
 
@@ -925,13 +926,74 @@ Linux, macOS and Windows.
   labels; a form cannot create a label. The forms and the template
   were checked as YAML and Markdown and by the link check, not rendered by GitHub before merge.
 
+### v35: Release automation
+
+- [`.github/workflows/release.yml`](../.github/workflows/release.yml) runs when a maintainer pushes
+  a `vX.Y.Z` tag, and, from the Actions tab, as a dry run that publishes nothing. `plan` refuses a
+  tag that is not on `main`, has no successful CI run, already has a release or has no notes;
+  `build` builds the six binaries twice (`scripts/check-reproducible.sh --version`, build A is the
+  release) and writes `SHA256SUMS`, an SPDX SBOM (Syft, pinned) and the Homebrew and Scoop files;
+  `image` builds the gateway image for `linux/amd64` and `linux/arm64`, checks that the binary in
+  each is the release binary, and for a release pushes it to `ghcr.io/petrhromadka/agent-tag-gateway`
+  as `X.Y.Z` and `latest`, signs it with cosign and attests its provenance; `release` signs
+  `SHA256SUMS`, the SBOM and the installers with cosign (keyless), attests the six binaries (SLSA
+  build provenance) and the SBOM with `actions/attest`, creates a **draft** release, downloads it,
+  runs `scripts/verify-release.sh` and `install.sh` on the download and only then publishes it.
+  The version reaches the binary through the existing `-ldflags -X main.version`.
+- **Version scheme** (decided here, [Releasing](releasing.md#version-scheme)): before 1.0 the minor
+  version is the highest roadmap step a release includes, so `v0.35.0` is `main` after step v35 and
+  a patch is a fix of that step. Steps v1 to v34 are not tagged afterwards (no one built or signed
+  those commits); the first release lists them all in its notes. 1.0.0 waits for a compatibility
+  promise and a live-tenant validation, not for a step number. `agent-tag version` prints
+  `roadmap step vN` for such a release and `version --json` has `roadmap_step`; a development or
+  1.x build has neither.
+- `scripts/release-notes.sh` writes the release notes from `CHANGELOG.md`: a section of the version
+  itself, or for `v0.M.0` the roadmap-step sections since the previous release tag, newest first, with
+  relative links made absolute and a verification block with the exact `cosign` and `gh` commands. A
+  release without its section stops in `plan`. `scripts/verify-release.sh` checks a downloaded release:
+  hashes, every `.sigstore.json` signature against the identity of the workflow at that tag, build
+  provenance, the binary's reported version. `scripts/test-release.sh` and the CI job
+  `release-scripts` (with actionlint over both workflows and shellcheck) keep these from rotting.
+- [Releasing](releasing.md) has the exact maintainer steps, what to do when a step fails, the one-time
+  repository settings, the verification commands and the dry run. [Install](install.md), the
+  contribution guide and the governance page point to it.
+- The dry run was run on the branch before the pull request (a temporary `push` trigger, removed
+  afterwards, because a workflow is not dispatchable before it is on the default branch): runs
+  [47605695244](https://github.com/petrhromadka/agent-tag/actions/runs/47605695244) and
+  [47606239638](https://github.com/petrhromadka/agent-tag/actions/runs/47606239638) built all six
+  binaries twice with the same bytes, the SBOM and the image for both architectures, signed the
+  files with a throwaway key and verified them with `scripts/verify-release.sh`, and installed the
+  binary with `install.sh` from the files.
+- Deviations and decisions:
+  - The dry run signs with a throwaway key and no transparency log entry: keyless signing writes to
+    the public Rekor log, which is publishing. The release workflow differs only in that step and
+    in the attestations and the push.
+  - The SBOM is Syft's, of the six binaries as built (modules, standard library, hash of each
+    binary), not a hand-written generator: standard tooling, pinned, and nothing to maintain. It
+    attaches to the binaries as an attestation through their checksums.
+  - A draft first, then publication after verification, so that a failure leaves nothing visible.
+  - Actions are pinned by commit, `permissions` start empty and are granted per job, and inputs
+    reach shell steps only through environment variables.
+  - The image digest is not promised to be reproducible (timestamps are clamped to
+    `SOURCE_DATE_EPOCH`, but this was not compared across builds); the binary in it is.
+- Not done and not validated: the **keyless signatures, the artifact attestations, the push to
+  ghcr.io and the draft download and publication have never run**, because each needs a real tag or
+  writes to a public record; the first release is their test, and `docs/releasing.md` says what to
+  do if one fails. `verify-release.sh` was exercised with a key and tampered files, not against a
+  real attestation. The Windows and macOS binaries are built and hashed, not run by the workflow.
+  No tag ruleset, package visibility or other repository setting was changed (they are listed in
+  Releasing). No tag, release, package or image was published.
+
 ## Not planned
 
 - A privileged attestation daemon with TPM-held keys: the EDR is already the privileged
   observer.
-- Code-signed release binaries: v21 and v22 make releases reproducible and checksummed, but none
-  is published or signed. Until there is one, the reconciler and the rules pin the launcher
-  binaries you build yourself by hash.
+- Operating-system code signing of release binaries (Authenticode, Apple Developer ID and
+  notarization): v35 signs the release checksums with Sigstore and attests the build provenance,
+  which `scripts/verify-release.sh` and `gh attestation verify` check but neither Windows nor macOS
+  does. A binary from a release is therefore unsigned to the OS; the reconciler and the rules pin
+  the launcher binaries by hash, and a paid certificate or an Apple account is a decision for the
+  owner.
 - Tagging cloud and SaaS agents through EDR: they never run on your endpoints. Identity
   systems, audit logs and the gateway cover them.
 

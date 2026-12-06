@@ -2,15 +2,17 @@
 
 agent-tag is one static binary. This page covers installing a release binary and checking it,
 rebuilding a release to see that the bytes match, the package templates and the gateway image,
-and, for maintainers, how to cut a release.
+and, for maintainers, how a release is made ([Releasing](releasing.md)).
 
 > **No release is published yet.** Until the first one is, the installers have nothing to
 > download: build from source (`go install github.com/petrhromadka/agent-tag/cmd/agent-tag@latest`,
-> Go 1.26 or newer) or follow [Cutting a release](#cutting-a-release) to make one.
+> Go 1.26 or newer). [Releasing](releasing.md) has the workflow that makes the first one, and the
+> signatures and attestations it will carry.
 
 ## Release assets
 
-A release carries these files, built by `scripts/build-release.sh`:
+A release carries these files; the release workflow builds them with `scripts/build-release.sh`
+([Releasing](releasing.md#what-a-release-contains) says what each is for):
 
 | File | What it is |
 | --- | --- |
@@ -20,6 +22,8 @@ A release carries these files, built by `scripts/build-release.sh`:
 | `SHA256SUMS` | `<sha256>  <file>` for every binary, the format `sha256sum -c` reads |
 | `BUILD-INFO` | the inputs of the build: version, commit, `SOURCE_DATE_EPOCH`, Go version, flags |
 | `install.sh`, `install.ps1` | the installers of this page, of the same commit |
+| `SHA256SUMS.sigstore.json`, `sbom.spdx.json`, `*.sigstore.json` | the Sigstore signature of `SHA256SUMS`, an SPDX SBOM, and the signatures of the SBOM and the installers |
+| `agent-tag.rb`, `agent-tag.json` | the Homebrew formula and Scoop manifest, filled in for this release |
 
 ## Install on Linux and macOS
 
@@ -84,10 +88,12 @@ An existing install is never touched by a failed run. What this does **not** pro
 
 - `SHA256SUMS` comes from the same release as the binary, so the check catches a damaged
   download, a mirror that serves other files than its manifest, and a wrong asset. It does not
-  catch a release whose manifest and binaries were both replaced. Releases are not signed yet.
-- To close that gap with what exists today, compare the hash with one you got another way, or
-  rebuild the release yourself: [Rebuild and compare](#rebuild-and-compare) gives the same bytes
-  from the source.
+  catch a release whose manifest and binaries were both replaced.
+- To close that gap, check the Sigstore signature of `SHA256SUMS` and the build provenance of the
+  binary against this repository's release workflow
+  ([Verify a release](releasing.md#verify-a-release): `scripts/verify-release.sh`), or rebuild the
+  release yourself: [Rebuild and compare](#rebuild-and-compare) gives the same bytes from the
+  source. Signatures exist only for releases made by that workflow.
 - The installers fetch over `https` and refuse plain `http` except to loopback.
 
 ## Reproducible builds
@@ -174,6 +180,11 @@ Both base images are pinned by digest.
 docker build -f packaging/docker/Dockerfile -t agent-tag-gateway .
 ```
 
+Each release also pushes the image, for `linux/amd64` and `linux/arm64`, to
+`ghcr.io/petrhromadka/agent-tag-gateway` as `X.Y.Z` and `latest`, signed with cosign and with a
+provenance attestation ([how to verify it](releasing.md#verify-a-release)). Pin a version, or better
+its digest; there is no image to pull until the first release is made.
+
 The trust the gateway checks proofs against, a store with the owner keys in `trusted/` (and
 registries or revocation lists, see [gateway.md](gateway.md)), is mounted read-only at
 `/etc/agent-tag`. Arguments after the image name are `agent-tag gateway` flags; the image already
@@ -201,43 +212,22 @@ never carries a time that differs from build to build.
 
 ## Cutting a release
 
-Nothing in the repository publishes anything: the commands below are the maintainer's, run by
-hand, and each is a separate decision. Signing the release (code signing, signed checksums) is a
-separate step that does not exist yet.
+A maintainer cuts a release by pushing a `vX.Y.Z` tag: the release workflow does the build, the
+checks, the signatures, the image and the publication, and its dry run rehearses all of it without
+publishing. The steps, the version scheme and what to do when a step fails are in
+[Releasing](releasing.md). To look at what a release would contain without GitHub, the build steps
+run anywhere:
 
-1. **Start from a green `main`** (all CI jobs, the `reproducible` job in particular), and decide
-   the version, `vMAJOR.MINOR.PATCH`.
-2. **Tag the commit locally**: `git tag -a v1.2.3 -m "agent-tag 1.2.3"`. The build takes its
-   version from `git describe`, so it reads `v1.2.3` only on the tagged commit with a clean tree.
-3. **Build and check**: `scripts/build-release.sh`, then `scripts/check-reproducible.sh`. Read
-   `dist/BUILD-INFO`: version, commit and Go version must be what you mean to release.
-4. **Rebuild elsewhere.** On a second machine, or in a container, check out the tag and run
-   `scripts/build-release.sh`; `SHA256SUMS` must be identical. This is the step that makes the
-   release checkable by others, so it is worth doing for every release.
-5. **Try the installers on the real files**, before anything is public:
-   `sh install.sh --base-url dist --bin-dir "$(mktemp -d)"`. A directory works as a mirror.
-6. **Render the package files**: `scripts/render-packaging.sh dist/SHA256SUMS --version 1.2.3 --out dist/packaging`.
-7. **Push the tag and create the release** (this is the public step):
-   ```sh
-   git push origin v1.2.3
-   gh release create v1.2.3 --title v1.2.3 --notes-file RELEASE-NOTES.md --draft \
-       dist/agent-tag-* dist/SHA256SUMS dist/BUILD-INFO install.sh install.ps1
-   ```
-   Review the draft, then publish it. `releases/latest/download/...` URLs work from then on.
-8. **Check the published release** from a clean machine: run the installer of the README and
-   `agent-tag version`; it must print the version and commit of step 3.
-9. **Packages**, once the tap and the bucket exist: copy `dist/packaging/agent-tag.rb` to
-   `Formula/agent-tag.rb` of the tap and `agent-tag.json` to `bucket/agent-tag.json` of the
-   bucket; run `brew audit --strict --new petrhromadka/agent-tag/agent-tag` and `brew test`,
-   and `scoop install` from the bucket.
-10. **Image**, if you publish one: build it with the `--build-arg` values of `BUILD-INFO`
-    (`docker buildx build --platform linux/amd64,linux/arm64 ... --push`), then pull it and
-    compare `/usr/local/bin/agent-tag` with the release binary of the same architecture
-    (`docker create`, `docker cp`, `cmp`).
+```sh
+scripts/build-release.sh --version v0.35.0           # all six targets and SHA256SUMS into dist/
+scripts/check-reproducible.sh --version v0.35.0       # builds twice and compares every byte
+sh install.sh --base-url dist --bin-dir "$(mktemp -d)"   # the installer against the real files; a directory works as a mirror
+scripts/render-packaging.sh dist/SHA256SUMS --version 0.35.0 --out dist/packaging
+```
 
-If a release turns out wrong, delete the draft or the release and the tag, fix, and cut a new
-patch version: installers cache nothing, but a hash that others have already pinned must not
-change under the same version.
+Read `dist/BUILD-INFO`: version, commit and Go version are what the release would carry. On a second
+machine or in a container, `scripts/build-release.sh` of the same commit must give an identical
+`SHA256SUMS`; that is the step that makes a release checkable by others.
 
 ## Files
 
@@ -248,5 +238,6 @@ change under the same version.
 | `install.sh`, `install.ps1` | the installers |
 | `scripts/test-install.sh`, `scripts/test-install.ps1` | their end-to-end tests (CI: `install-sh`, `install-ps1`) |
 | `scripts/render-packaging.sh` | fills the package templates from `SHA256SUMS` |
+| `.github/workflows/release.yml`, `scripts/verify-release.sh` | the release workflow and the check of a downloaded release ([Releasing](releasing.md)) |
 | `packaging/homebrew/`, `packaging/scoop/` | the templates |
 | `packaging/docker/` | the gateway Dockerfile (CI: `gateway-image`) |
