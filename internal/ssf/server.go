@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 	"time"
@@ -213,13 +214,22 @@ func modTime(path string) time.Time {
 	return time.Time{}
 }
 
-// drop removes the queued SET of a jti. A jti is only ever a file name that
-// this package made: anything else is ignored.
+// drop removes the queued SET of a jti. The jti is the receiver's word, so it
+// is never made into a path: the queue is listed and the file whose name it
+// equals is the one removed.
 func (s *Server) drop(dir, jti string) {
 	if !validJTI(jti) {
 		return
 	}
-	_ = os.Remove(dir + string(os.PathSeparator) + jti + ".jws")
+	files, err := safefile.List(dir, "", ".jws")
+	if err != nil {
+		return
+	}
+	for _, f := range files {
+		if filepath.Base(f) == jti+".jws" {
+			_ = os.Remove(f)
+		}
+	}
 }
 
 // validJTI is the shape of the jti this package makes: lowercase hex.
