@@ -81,7 +81,7 @@ expect "the agent reached the model through the gateway (Anthropic and OpenAI)" 
 expect "the agent ran under the tag" "$work/agent.log" "sample-agent: running under tag agt2_" 2
 expect "the unlaunched agent was refused" "$work/rogue.log" "refused with HTTP 401"
 expect "the fake model saw no agent-tag field" "$work/fake-model.log" "agent-tag fields seen: none" 2
-if grep -q 'fields seen: [a-z]' "$work/fake-model.log"; then
+if grep 'agent-tag fields seen:' "$work/fake-model.log" | grep -qv 'seen: none$'; then
   fail "the fake model API saw agent-tag fields: the gateway must remove them"
 fi
 expect "gateway log: two verified requests" "$work/gateway.jsonl" '"decision":"forwarded","status":200,"verdict":"verified"' 2
