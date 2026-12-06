@@ -307,5 +307,8 @@
       AT.h('span', { class: 'rail-path', title: 'State directory: ' + meta.home, text: meta.home }));
     document.getElementById('foot-meta-narrow').textContent = 'agent-tag ' + meta.version + ' · state ' + meta.home;
   }, () => { /* the page shows the error */ });
+  // The names of the framework ids that agent rows carry (rules/frameworks.json); the detail view
+  // shows the ids alone until this answers.
+  AT.api('/api/frameworks').then((names) => { app.frameworks = names; }, () => { /* ids only */ });
   navigate();
 })();

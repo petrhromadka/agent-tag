@@ -166,7 +166,26 @@
       },
       "sources": [
         "events"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0074"
+        ],
+        "atlas_mitigations": [
+          "AML.M0013",
+          "AML.M0014"
+        ],
+        "owasp_agentic": [
+          "ASI03",
+          "ASI04"
+        ],
+        "owasp_llm": [
+          "LLM03:2025"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
     },
     {
       "device": "build-1.example.com",
@@ -204,7 +223,26 @@
       },
       "sources": [
         "events"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0074"
+        ],
+        "atlas_mitigations": [
+          "AML.M0013",
+          "AML.M0014"
+        ],
+        "owasp_agentic": [
+          "ASI03",
+          "ASI04"
+        ],
+        "owasp_llm": [
+          "LLM03:2025"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
     },
     {
       "device": "build-1.example.com",
@@ -241,7 +279,27 @@
       },
       "sources": [
         "events"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0010.001",
+          "AML.T0074"
+        ],
+        "atlas_mitigations": [
+          "AML.M0013",
+          "AML.M0014"
+        ],
+        "owasp_agentic": [
+          "ASI03",
+          "ASI04"
+        ],
+        "owasp_llm": [
+          "LLM03:2025"
+        ],
+        "owasp_nhi": [
+          "NHI9:2025"
+        ]
+      }
     },
     {
       "device": "build-1.example.com",
@@ -279,7 +337,27 @@
       },
       "sources": [
         "events"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0010.001",
+          "AML.T0074"
+        ],
+        "atlas_mitigations": [
+          "AML.M0013",
+          "AML.M0014"
+        ],
+        "owasp_agentic": [
+          "ASI03",
+          "ASI04"
+        ],
+        "owasp_llm": [
+          "LLM03:2025"
+        ],
+        "owasp_nhi": [
+          "NHI9:2025"
+        ]
+      }
     },
     {
       "device": "build-1.example.com",
@@ -316,7 +394,23 @@
       },
       "sources": [
         "events"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0012",
+          "AML.T0091"
+        ],
+        "atlas_mitigations": [
+          "AML.M0027"
+        ],
+        "owasp_agentic": [
+          "ASI03"
+        ],
+        "owasp_nhi": [
+          "NHI9:2025",
+          "NHI10:2025"
+        ]
+      }
     },
     {
       "device": "build-1.example.com",
@@ -354,7 +448,23 @@
       },
       "sources": [
         "events"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0012",
+          "AML.T0091"
+        ],
+        "atlas_mitigations": [
+          "AML.M0027"
+        ],
+        "owasp_agentic": [
+          "ASI03"
+        ],
+        "owasp_nhi": [
+          "NHI9:2025",
+          "NHI10:2025"
+        ]
+      }
     },
     {
       "device": "build-1.example.com",
@@ -388,7 +498,21 @@
       },
       "sources": [
         "events"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0012"
+        ],
+        "atlas_mitigations": [
+          "AML.M0026"
+        ],
+        "owasp_agentic": [
+          "ASI03"
+        ],
+        "owasp_nhi": [
+          "NHI1:2025"
+        ]
+      }
     },
     {
       "device": "build-1.example.com",
@@ -423,7 +547,21 @@
       },
       "sources": [
         "events"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0012"
+        ],
+        "atlas_mitigations": [
+          "AML.M0026"
+        ],
+        "owasp_agentic": [
+          "ASI03"
+        ],
+        "owasp_nhi": [
+          "NHI1:2025"
+        ]
+      }
     },
     {
       "device": "build-1.example.com",
@@ -452,7 +590,22 @@
       },
       "sources": [
         "events"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0073",
+          "AML.T0074"
+        ],
+        "atlas_mitigations": [
+          "AML.M0026"
+        ],
+        "owasp_agentic": [
+          "ASI03"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
     },
     {
       "device": "build-1.example.com",
@@ -482,7 +635,22 @@
       },
       "sources": [
         "events"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0073",
+          "AML.T0074"
+        ],
+        "atlas_mitigations": [
+          "AML.M0026"
+        ],
+        "owasp_agentic": [
+          "ASI03"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
     },
     {
       "device": "build-1.example.com",
@@ -502,7 +670,23 @@
       "catalog_agent": "Claude Code",
       "sources": [
         "events"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0103"
+        ],
+        "atlas_mitigations": [
+          "AML.M0024",
+          "AML.M0026"
+        ],
+        "owasp_agentic": [
+          "ASI03",
+          "ASI10"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
     },
     {
       "device": "build-1.example.com",
@@ -533,7 +717,15 @@
       },
       "sources": [
         "events"
-      ]
+      ],
+      "frameworks": {
+        "atlas_mitigations": [
+          "AML.M0026"
+        ],
+        "owasp_agentic": [
+          "ASI03"
+        ]
+      }
     },
     {
       "device": "build-1.example.com",
@@ -565,7 +757,15 @@
       },
       "sources": [
         "events"
-      ]
+      ],
+      "frameworks": {
+        "atlas_mitigations": [
+          "AML.M0026"
+        ],
+        "owasp_agentic": [
+          "ASI03"
+        ]
+      }
     },
     {
       "device": "build-1.example.com",
@@ -597,7 +797,22 @@
       },
       "sources": [
         "events"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0012"
+        ],
+        "atlas_mitigations": [
+          "AML.M0026"
+        ],
+        "owasp_agentic": [
+          "ASI03"
+        ],
+        "owasp_nhi": [
+          "NHI1:2025",
+          "NHI7:2025"
+        ]
+      }
     },
     {
       "device": "build-1.example.com",
@@ -630,7 +845,22 @@
       },
       "sources": [
         "events"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0012"
+        ],
+        "atlas_mitigations": [
+          "AML.M0026"
+        ],
+        "owasp_agentic": [
+          "ASI03"
+        ],
+        "owasp_nhi": [
+          "NHI1:2025",
+          "NHI7:2025"
+        ]
+      }
     },
     {
       "device": "build-1.example.com",
@@ -666,7 +896,21 @@
       ],
       "notes": [
         "the tag was revoked at 2026-12-01T12:00:00Z, after this launch"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0012"
+        ],
+        "atlas_mitigations": [
+          "AML.M0026"
+        ],
+        "owasp_agentic": [
+          "ASI03"
+        ],
+        "owasp_nhi": [
+          "NHI1:2025"
+        ]
+      }
     },
     {
       "device": "build-1.example.com",
@@ -703,7 +947,21 @@
       ],
       "notes": [
         "the tag was revoked at 2026-12-01T12:00:00Z, after this launch"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0012"
+        ],
+        "atlas_mitigations": [
+          "AML.M0026"
+        ],
+        "owasp_agentic": [
+          "ASI03"
+        ],
+        "owasp_nhi": [
+          "NHI1:2025"
+        ]
+      }
     },
     {
       "device": "build-1.example.com",
@@ -735,7 +993,23 @@
       ],
       "notes": [
         "the launcher's command line carries the signed tag itself, where any local user and the EDR can read and replay it"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0073",
+          "AML.T0074"
+        ],
+        "atlas_mitigations": [
+          "AML.M0013",
+          "AML.M0014"
+        ],
+        "owasp_agentic": [
+          "ASI03"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
     },
     {
       "device": "build-1.example.com",
@@ -768,7 +1042,23 @@
       ],
       "notes": [
         "the launcher's command line carries the signed tag itself, where any local user and the EDR can read and replay it"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0073",
+          "AML.T0074"
+        ],
+        "atlas_mitigations": [
+          "AML.M0013",
+          "AML.M0014"
+        ],
+        "owasp_agentic": [
+          "ASI03"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
     },
     {
       "device": "build-1.example.com",
@@ -799,7 +1089,22 @@
       ],
       "notes": [
         "the launcher's command line carries the signed tag itself, where any local user and the EDR can read and replay it"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0073",
+          "AML.T0074"
+        ],
+        "atlas_mitigations": [
+          "AML.M0026"
+        ],
+        "owasp_agentic": [
+          "ASI03"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
     },
     {
       "device": "build-1.example.com",
@@ -831,7 +1136,22 @@
       ],
       "notes": [
         "the launcher's command line carries the signed tag itself, where any local user and the EDR can read and replay it"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0073",
+          "AML.T0074"
+        ],
+        "atlas_mitigations": [
+          "AML.M0026"
+        ],
+        "owasp_agentic": [
+          "ASI03"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
     },
     {
       "device": "build-1.example.com",
@@ -947,7 +1267,26 @@
       },
       "sources": [
         "launchlog"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0074"
+        ],
+        "atlas_mitigations": [
+          "AML.M0013",
+          "AML.M0014"
+        ],
+        "owasp_agentic": [
+          "ASI03",
+          "ASI04"
+        ],
+        "owasp_llm": [
+          "LLM03:2025"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
     },
     {
       "device": "build-1.example.com",
@@ -985,7 +1324,26 @@
       },
       "sources": [
         "launchlog"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0074"
+        ],
+        "atlas_mitigations": [
+          "AML.M0013",
+          "AML.M0014"
+        ],
+        "owasp_agentic": [
+          "ASI03",
+          "ASI04"
+        ],
+        "owasp_llm": [
+          "LLM03:2025"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
     },
     {
       "device": "build-1.example.com",
@@ -1059,9 +1417,49 @@
             "--dangerously-skip-permissions"
           ],
           "allowed": true,
-          "detail": "claude was started in bypass mode (--dangerously-skip-permissions); the tag allows it"
+          "detail": "claude was started in bypass mode (--dangerously-skip-permissions); the tag allows it",
+          "frameworks": {
+            "atlas": [
+              "AML.T0011.001",
+              "AML.T0053"
+            ],
+            "atlas_mitigations": [
+              "AML.M0029",
+              "AML.M0037"
+            ],
+            "owasp_agentic": [
+              "ASI02",
+              "ASI05"
+            ],
+            "owasp_llm": [
+              "LLM06:2025"
+            ],
+            "owasp_nhi": [
+              "NHI5:2025"
+            ]
+          }
         }
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0011.001",
+          "AML.T0053"
+        ],
+        "atlas_mitigations": [
+          "AML.M0029",
+          "AML.M0037"
+        ],
+        "owasp_agentic": [
+          "ASI02",
+          "ASI05"
+        ],
+        "owasp_llm": [
+          "LLM06:2025"
+        ],
+        "owasp_nhi": [
+          "NHI5:2025"
+        ]
+      }
     },
     {
       "device": "build-1.example.com",
@@ -1095,7 +1493,26 @@
       },
       "sources": [
         "events"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0053"
+        ],
+        "atlas_mitigations": [
+          "AML.M0029",
+          "AML.M0037"
+        ],
+        "owasp_agentic": [
+          "ASI02",
+          "ASI03"
+        ],
+        "owasp_llm": [
+          "LLM06:2025"
+        ],
+        "owasp_nhi": [
+          "NHI5:2025"
+        ]
+      }
     },
     {
       "device": "build-1.example.com",
@@ -1138,9 +1555,50 @@
           "flags": [
             "--dangerously-skip-permissions"
           ],
-          "detail": "claude was started in bypass mode (--dangerously-skip-permissions); the tag allows interactive (the tag has no modes binding)"
+          "detail": "claude was started in bypass mode (--dangerously-skip-permissions); the tag allows interactive (the tag has no modes binding)",
+          "frameworks": {
+            "atlas": [
+              "AML.T0011.001",
+              "AML.T0053"
+            ],
+            "atlas_mitigations": [
+              "AML.M0029",
+              "AML.M0037"
+            ],
+            "owasp_agentic": [
+              "ASI02",
+              "ASI05"
+            ],
+            "owasp_llm": [
+              "LLM06:2025"
+            ],
+            "owasp_nhi": [
+              "NHI5:2025"
+            ]
+          }
         }
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0011.001",
+          "AML.T0053"
+        ],
+        "atlas_mitigations": [
+          "AML.M0029",
+          "AML.M0037"
+        ],
+        "owasp_agentic": [
+          "ASI02",
+          "ASI03",
+          "ASI05"
+        ],
+        "owasp_llm": [
+          "LLM06:2025"
+        ],
+        "owasp_nhi": [
+          "NHI5:2025"
+        ]
+      }
     },
     {
       "device": "build-1.example.com",
@@ -1168,9 +1626,55 @@
           "flags": [
             "--dangerously-skip-permissions"
           ],
-          "detail": "claude was started in bypass mode (--dangerously-skip-permissions) and no valid tag allows it"
+          "detail": "claude was started in bypass mode (--dangerously-skip-permissions) and no valid tag allows it",
+          "frameworks": {
+            "atlas": [
+              "AML.T0011.001",
+              "AML.T0053"
+            ],
+            "atlas_mitigations": [
+              "AML.M0029",
+              "AML.M0037"
+            ],
+            "owasp_agentic": [
+              "ASI02",
+              "ASI05"
+            ],
+            "owasp_llm": [
+              "LLM06:2025"
+            ],
+            "owasp_nhi": [
+              "NHI5:2025"
+            ]
+          }
         }
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0011.001",
+          "AML.T0053",
+          "AML.T0103"
+        ],
+        "atlas_mitigations": [
+          "AML.M0024",
+          "AML.M0026",
+          "AML.M0029",
+          "AML.M0037"
+        ],
+        "owasp_agentic": [
+          "ASI02",
+          "ASI03",
+          "ASI05",
+          "ASI10"
+        ],
+        "owasp_llm": [
+          "LLM06:2025"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025",
+          "NHI5:2025"
+        ]
+      }
     },
     {
       "device": "build-1.example.com",
@@ -1244,9 +1748,49 @@
             "--permission-mode acceptEdits"
           ],
           "allowed": true,
-          "detail": "claude was started in auto-approve mode (--permission-mode acceptEdits); the tag allows it"
+          "detail": "claude was started in auto-approve mode (--permission-mode acceptEdits); the tag allows it",
+          "frameworks": {
+            "atlas": [
+              "AML.T0011.001",
+              "AML.T0053"
+            ],
+            "atlas_mitigations": [
+              "AML.M0029",
+              "AML.M0037"
+            ],
+            "owasp_agentic": [
+              "ASI02",
+              "ASI05"
+            ],
+            "owasp_llm": [
+              "LLM06:2025"
+            ],
+            "owasp_nhi": [
+              "NHI5:2025"
+            ]
+          }
         }
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0011.001",
+          "AML.T0053"
+        ],
+        "atlas_mitigations": [
+          "AML.M0029",
+          "AML.M0037"
+        ],
+        "owasp_agentic": [
+          "ASI02",
+          "ASI05"
+        ],
+        "owasp_llm": [
+          "LLM06:2025"
+        ],
+        "owasp_nhi": [
+          "NHI5:2025"
+        ]
+      }
     },
     {
       "device": "build-2.example.com",
@@ -1283,7 +1827,24 @@
       },
       "sources": [
         "events"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0012",
+          "AML.T0091"
+        ],
+        "atlas_mitigations": [
+          "AML.M0026",
+          "AML.M0027"
+        ],
+        "owasp_agentic": [
+          "ASI03"
+        ],
+        "owasp_nhi": [
+          "NHI8:2025",
+          "NHI9:2025"
+        ]
+      }
     },
     {
       "device": "build-2.example.com",
@@ -1321,7 +1882,24 @@
       },
       "sources": [
         "events"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0012",
+          "AML.T0091"
+        ],
+        "atlas_mitigations": [
+          "AML.M0026",
+          "AML.M0027"
+        ],
+        "owasp_agentic": [
+          "ASI03"
+        ],
+        "owasp_nhi": [
+          "NHI8:2025",
+          "NHI9:2025"
+        ]
+      }
     }
   ]
 }

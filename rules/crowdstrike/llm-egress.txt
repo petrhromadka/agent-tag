@@ -25,6 +25,15 @@
 // The host lists are generated from catalog/agents.json (go run ./cmd/rulegen); keep the browser/editor lists in sync with
 // it by hand (go test ./rules checks that every host and every name is present).
 // REPLACE: nothing is required. Narrow it by host with a ComputerName filter if the result is large.
+//
+// GENERATED BEGIN frameworks: threat framework ids (go run ./cmd/rulegen; edit rules/frameworks.json)
+// MITRE ATLAS v2026.11 techniques: AML.T0096 AI Service API; AML.T0103 Deploy AI Agent
+// MITRE ATLAS v2026.11 mitigations: AML.M0019 Control Access to AI Models and Data in Production;
+//   AML.M0024 AI Telemetry Logging and Monitoring
+// OWASP Agentic Top 10 2026: ASI10 Rogue Agents
+// Why: A process that is not a known agent resolves a model API host.
+// Mapping: rules/frameworks.json; what is and is not covered: docs/threat-model.md
+// GENERATED END frameworks
 
 // ---- Option 1: LogScale / Next-Gen SIEM -------------------------------------------------------
 // defineTable() builds the table of process records (minus browsers and editors) over the same time

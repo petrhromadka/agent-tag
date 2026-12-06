@@ -64,11 +64,17 @@ The HTML page and the Markdown report have the same sections, in this order:
 2. **Needs attention.** The untagged and foreign agents first: invalid claims (with the reason and
    the reconciler's explanation, and whether the claim names one of your keys), then untagged
    agents, then agents under another owner's valid tag. Each shows its host, start time, process,
-   account, launch mode and tag id.
+   account, launch mode and tag id, and the MITRE ATLAS and OWASP ids of its reason and findings
+   (small labelled codes; the name is the tooltip).
 3. **What to do.** A numbered list written from the verdicts, most urgent first, each with the
    agents it covers and, where one exists, the command to run: revoke a stolen tag, vouch for a
    launcher build, pull a registry, tag an untagged agent, switch the gateway to `require`.
    When nothing is wrong it says so.
+   **Threat frameworks.** Every MITRE ATLAS technique and mitigation and OWASP Agentic, LLM and NHI id
+   of the report, in a group per list, each with its name and how many agents (and gateway and
+   tool-call findings) carry it. The JSON report has them as `frameworks` and on each agent and
+   finding. An id says what a result is evidence of, not that agent-tag covers the item:
+   [threat model](threat-model.md).
 4. **By owner** and **By host.** One row per owner and per host, with a bar of the verdict mix, the
    four counts and, when the gateway data names them, requests and rejections. Rows with invalid
    claims come first.
@@ -83,6 +89,10 @@ The HTML page and the Markdown report have the same sections, in this order:
 8. **Verified agents**, **Inputs** and **Input problems.**
 
 A long table is cut at 200 rows; the counts above it always include everything.
+
+![The Threat frameworks section on a desktop: the ids of the report in a group per framework](img/frameworks/report-fw-1280-light.png)
+
+![The Threat frameworks section on a 390 pixel phone in dark mode](img/frameworks/report-fw-390-dark.png)
 
 ![The Tool calls section on a desktop: totals, the tools called most often and one row per launch with its verdict](img/report-tool-calls-1280-light.png)
 

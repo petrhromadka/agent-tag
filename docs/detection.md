@@ -64,7 +64,9 @@ The agent list is the agent catalog, [catalog/agents.json](../catalog/agents.jso
 VS Code, which has no process of its own; list it with `agent-tag catalog`), which `reconcile` reads too; see [catalog/README.md](../catalog/README.md).
 The rules are **generated** from it: `go run ./cmd/rulegen` rewrites the process names, command-line
 markers, shims and model API hosts of every rule, and `go test ./rules` fails when a rule file
-differs. Process names are best-effort and should be checked on your fleet. The editors themselves
+differs. The same command writes the MITRE ATLAS and OWASP ids of each rule (Sigma `tags`, Elastic
+`threat`, comment lines in the others) from [rules/frameworks.json](../rules/frameworks.json); see
+[the threat model](threat-model.md). Process names are best-effort and should be checked on your fleet. The editors themselves
 (`Cursor.exe`, the Antigravity and Windsurf editors) are not in the list: they are editors, not
 launched agents, and would flag every IDE session.
 

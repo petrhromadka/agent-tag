@@ -10,8 +10,8 @@ Verified means the launcher is a known agent-tag build, the tag's signature veri
 
 ## Claims that do not hold
 
-| Device | PID | Started | Process | Launch | Reason | Tag | Owner of the tag | Detail |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| build-1.example.com | 6002 | 2026-12-01T10:06:00.25Z | claude.exe | run | revoked | `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000002` | Platform team | the tag was revoked at 2026-11-20T00:00:00Z, before the launched process started at 2026-12-01T10:06:00.25Z |
-| build-1.example.com | 7002 | 2026-12-01T10:07:00.25Z | claude.exe | run | unknown-tag | `agt2_56475aa75463474c0285df5dbf2bcab7_deadbeefdeadbeef` |  | tag agt2_56475aa75463474c0285df5dbf2bcab7_deadbeefdeadbeef is in no trusted registry or store the reconciler read |
-| build-2.example.com | 5002 | 2026-12-01T10:05:00.25Z | claude.exe | run | binding-mismatch:host | `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001` | Platform team | the launch ran on build-2.example.com; the tag allows build-1.example.com |
+| Device | PID | Started | Process | Launch | Reason | Frameworks | Tag | Owner of the tag | Detail |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| build-1.example.com | 6002 | 2026-12-01T10:06:00.25Z | claude.exe | run | revoked | AML.T0012 AML.M0026 ASI03 NHI1:2025 | `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000002` | Platform team | the tag was revoked at 2026-11-20T00:00:00Z, before the launched process started at 2026-12-01T10:06:00.25Z |
+| build-1.example.com | 7002 | 2026-12-01T10:07:00.25Z | claude.exe | run | unknown-tag | AML.T0073 AML.T0074 AML.M0026 ASI03 NHI4:2025 | `agt2_56475aa75463474c0285df5dbf2bcab7_deadbeefdeadbeef` |  | tag agt2_56475aa75463474c0285df5dbf2bcab7_deadbeefdeadbeef is in no trusted registry or store the reconciler read |
+| build-2.example.com | 5002 | 2026-12-01T10:05:00.25Z | claude.exe | run | binding-mismatch:host | AML.T0012 AML.T0091 AML.M0026 AML.M0027 ASI03 NHI8:2025 NHI9:2025 | `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001` | Platform team | the launch ran on build-2.example.com; the tag allows build-1.example.com |

@@ -4,6 +4,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/petrhromadka/agent-tag/internal/framework"
 )
 
 // labelW is the width of the label column of the detail pane.
@@ -55,6 +57,7 @@ func (p *painter) agentDetail(a *Agent) []dline {
 		}
 		out = append(out, dline{label: "why", value: strings.Replace(why, p.sep(), ": ", 1), st: st})
 	}
+	out = append(out, p.frameworkLines(a)...)
 	out = append(out, p.enforceLines(a)...)
 	if a.TagID != "" {
 		v := Sanitize(a.TagID)
@@ -109,6 +112,29 @@ func (p *painter) agentDetail(a *Agent) []dline {
 	} else {
 		out = append(out, dline{label: "started", value: "no other process", st: p.th.Dim})
 	}
+	return out
+}
+
+// frameworkLines list the MITRE ATLAS and OWASP ids of the verdict reason and
+// the findings, each with its name, in three lines: ATLAS techniques, ATLAS
+// mitigations and the three OWASP lists. They say what the result is evidence
+// of; docs/threat-model.md says what agent-tag covers.
+func (p *painter) frameworkLines(a *Agent) []dline {
+	d := framework.Default()
+	var out []dline
+	add := func(label string, ids ...[]string) {
+		var labels []string
+		for _, l := range ids {
+			labels = append(labels, d.Labels(framework.Refs{ATLAS: l})...)
+		}
+		if len(labels) > 0 {
+			out = append(out, dline{label: label, value: strings.Join(labels, "; "), st: p.th.Normal})
+		}
+	}
+	f := a.Frameworks
+	add("atlas", f.ATLAS)
+	add("mitigate", f.Mitigations)
+	add("owasp", f.Agentic, f.LLM, f.NHI)
 	return out
 }
 

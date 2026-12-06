@@ -35,6 +35,15 @@
 //
 // REPLACE: AcceptedVerdicts, ReconcileLag, lookback, and the lookup URL below.
 // The model API hosts below are generated from catalog/agents.json (go run ./cmd/rulegen); keep Browsers and Editors in sync with it by hand.
+//
+// GENERATED BEGIN frameworks: threat framework ids (go run ./cmd/rulegen; edit rules/frameworks.json)
+// MITRE ATLAS v2026.11 techniques: AML.T0096 AI Service API; AML.T0103 Deploy AI Agent
+// MITRE ATLAS v2026.11 mitigations: AML.M0019 Control Access to AI Models and Data in Production;
+//   AML.M0024 AI Telemetry Logging and Monitoring
+// OWASP Agentic Top 10 2026: ASI10 Rogue Agents
+// Why: A process that talks to a model API without a verified launch.
+// Mapping: rules/frameworks.json; what is and is not covered: docs/threat-model.md
+// GENERATED END frameworks
 let lookback = 1d;
 let ReconcileLag = 1h;
 let AcceptedVerdicts = dynamic(["verified", "other-owner"]);

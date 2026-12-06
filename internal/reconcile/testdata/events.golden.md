@@ -10,26 +10,26 @@ Verified means the launcher is a known agent-tag build, the tag's signature veri
 
 ## Claims that do not hold
 
-| Device | PID | Started | Process | Launch | Reason | Tag | Owner of the tag | Detail |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| build-1.example.com | 2002 | 2026-12-01T10:02:00.25Z | claude | run | launcher-not-genuine | `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001` | Platform team | the launcher /usr/local/bin/agent-tag (sha256 ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff) is not a known agent-tag build |
-| build-1.example.com | 3002 | 2026-12-01T10:03:00.25Z | claude | run | binding-mismatch:exe | `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001` | Platform team | the launched process runs /opt/claude/bin/claude (sha256:e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1; signature not recorded); the tag allows sha256:c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1 |
-| build-1.example.com | 4002 | 2026-12-01T10:04:00.25Z | claude | run | binding-mismatch:user | `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001` | Platform team | the launched process runs as intruder / 1002; the tag allows sid:S-1-5-21-1000-1000-1000-1001; uid:1001; user:EXAMPLE\builder |
-| build-1.example.com | 6002 | 2026-12-01T10:06:00.25Z | claude | run | revoked | `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000002` | Platform team | the tag was revoked at 2026-11-20T00:00:00Z, before the launched process started at 2026-12-01T10:06:00.25Z |
-| build-1.example.com | 7002 | 2026-12-01T10:07:00.25Z | claude | run | unknown-tag | `agt2_56475aa75463474c0285df5dbf2bcab7_deadbeefdeadbeef` |  | tag agt2_56475aa75463474c0285df5dbf2bcab7_deadbeefdeadbeef is in no trusted registry or store the reconciler read |
-| build-1.example.com | 11002 | 2026-12-01T10:11:00.25Z | claude | run | expired | `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000004` | Platform team | the tag expired at 2026-11-15T00:00:00Z, before the launched process started at 2026-12-01T10:11:00.25Z |
-| build-1.example.com | 13002 | 2026-12-01T10:13:00.25Z | claude | run | bad-signature | `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001` |  | the signature of tag agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001 does not verify with key 56475aa75463 |
-| build-1.example.com | 14002 | 2026-12-01T10:14:00.25Z | claude | run | unknown-tag | `agt2_519cae93e93ad011d785355894405ed8_0000000000000014` |  | tag agt2_519cae93e93ad011d785355894405ed8_0000000000000014 is signed by key 519cae93e93a, which the reconciler does not trust |
-| build-1.example.com | 16002 | 2026-12-01T10:16:00.25Z | claude | run | launcher-not-genuine | `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001` | Platform team | no telemetry records the launcher process; only the launch log claims it |
-| build-1.example.com | 18002 | 2026-12-01T10:18:00.25Z | claude | run | binding-mismatch:mode | `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000007` | Platform team | the agent is started in bypass mode (--dangerously-skip-permissions); the tag allows interactive (the default: the tag has no modes binding) |
-| build-2.example.com | 5002 | 2026-12-01T10:05:00.25Z | claude | run | binding-mismatch:host | `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001` | Platform team | the launch ran on build-2.example.com; the tag allows build-1.example.com |
+| Device | PID | Started | Process | Launch | Reason | Frameworks | Tag | Owner of the tag | Detail |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| build-1.example.com | 2002 | 2026-12-01T10:02:00.25Z | claude | run | launcher-not-genuine | AML.T0074 AML.M0013 AML.M0014 ASI03 ASI04 LLM03:2025 NHI4:2025 | `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001` | Platform team | the launcher /usr/local/bin/agent-tag (sha256 ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff) is not a known agent-tag build |
+| build-1.example.com | 3002 | 2026-12-01T10:03:00.25Z | claude | run | binding-mismatch:exe | AML.T0010.001 AML.T0074 AML.M0013 AML.M0014 ASI03 ASI04 LLM03:2025 NHI9:2025 | `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001` | Platform team | the launched process runs /opt/claude/bin/claude (sha256:e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1; signature not recorded); the tag allows sha256:c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1 |
+| build-1.example.com | 4002 | 2026-12-01T10:04:00.25Z | claude | run | binding-mismatch:user | AML.T0012 AML.T0091 AML.M0027 ASI03 NHI9:2025 NHI10:2025 | `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001` | Platform team | the launched process runs as intruder / 1002; the tag allows sid:S-1-5-21-1000-1000-1000-1001; uid:1001; user:EXAMPLE\builder |
+| build-1.example.com | 6002 | 2026-12-01T10:06:00.25Z | claude | run | revoked | AML.T0012 AML.M0026 ASI03 NHI1:2025 | `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000002` | Platform team | the tag was revoked at 2026-11-20T00:00:00Z, before the launched process started at 2026-12-01T10:06:00.25Z |
+| build-1.example.com | 7002 | 2026-12-01T10:07:00.25Z | claude | run | unknown-tag | AML.T0073 AML.T0074 AML.M0026 ASI03 NHI4:2025 | `agt2_56475aa75463474c0285df5dbf2bcab7_deadbeefdeadbeef` |  | tag agt2_56475aa75463474c0285df5dbf2bcab7_deadbeefdeadbeef is in no trusted registry or store the reconciler read |
+| build-1.example.com | 11002 | 2026-12-01T10:11:00.25Z | claude | run | expired | AML.T0012 AML.M0026 ASI03 NHI1:2025 NHI7:2025 | `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000004` | Platform team | the tag expired at 2026-11-15T00:00:00Z, before the launched process started at 2026-12-01T10:11:00.25Z |
+| build-1.example.com | 13002 | 2026-12-01T10:13:00.25Z | claude | run | bad-signature | AML.T0073 AML.T0074 AML.M0013 AML.M0014 ASI03 NHI4:2025 | `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001` |  | the signature of tag agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001 does not verify with key 56475aa75463 |
+| build-1.example.com | 14002 | 2026-12-01T10:14:00.25Z | claude | run | unknown-tag | AML.T0073 AML.T0074 AML.M0026 ASI03 NHI4:2025 | `agt2_519cae93e93ad011d785355894405ed8_0000000000000014` |  | tag agt2_519cae93e93ad011d785355894405ed8_0000000000000014 is signed by key 519cae93e93a, which the reconciler does not trust |
+| build-1.example.com | 16002 | 2026-12-01T10:16:00.25Z | claude | run | launcher-not-genuine | AML.T0074 AML.M0013 AML.M0014 ASI03 ASI04 LLM03:2025 NHI4:2025 | `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001` | Platform team | no telemetry records the launcher process; only the launch log claims it |
+| build-1.example.com | 18002 | 2026-12-01T10:18:00.25Z | claude | run | binding-mismatch:mode | AML.T0011.001 AML.T0053 AML.M0029 AML.M0037 ASI02 ASI03 ASI05 LLM06:2025 NHI5:2025 | `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000007` | Platform team | the agent is started in bypass mode (--dangerously-skip-permissions); the tag allows interactive (the default: the tag has no modes binding) |
+| build-2.example.com | 5002 | 2026-12-01T10:05:00.25Z | claude | run | binding-mismatch:host | AML.T0012 AML.T0091 AML.M0026 AML.M0027 ASI03 NHI8:2025 NHI9:2025 | `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001` | Platform team | the launch ran on build-2.example.com; the tag allows build-1.example.com |
 
 ## Untagged agents
 
-| Device | PID | Started | Process | Agent | Account | Detail |
-| --- | --- | --- | --- | --- | --- | --- |
-| build-1.example.com | 8002 | 2026-12-01T10:08:00.25Z | node | Claude Code | builder / 1001 | Claude Code (by interpreter command line) with no agent-tag launcher among its recorded ancestors |
-| build-1.example.com | 19002 | 2026-12-01T10:19:00.25Z | claude | Claude Code | builder / 1001 | Claude Code (by process name) with no agent-tag launcher among its recorded ancestors |
+| Device | PID | Started | Process | Agent | Account | Frameworks | Detail |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| build-1.example.com | 8002 | 2026-12-01T10:08:00.25Z | node | Claude Code | builder / 1001 | AML.T0103 AML.M0024 AML.M0026 ASI03 ASI10 NHI4:2025 | Claude Code (by interpreter command line) with no agent-tag launcher among its recorded ancestors |
+| build-1.example.com | 19002 | 2026-12-01T10:19:00.25Z | claude | Claude Code | builder / 1001 | AML.T0011.001 AML.T0053 AML.T0103 AML.M0024 AML.M0026 AML.M0029 AML.M0037 ASI02 ASI03 ASI05 ASI10 LLM06:2025 NHI4:2025 NHI5:2025 | Claude Code (by process name) with no agent-tag launcher among its recorded ancestors |
 
 ## Verified agents
 
@@ -46,12 +46,12 @@ Verified means the launcher is a known agent-tag build, the tag's signature veri
 
 A finding says how an agent was started; it does not change its verdict. `unsafe-mode`: the command line asks for a mode that skips or lowers the agent's permission prompts (with a valid tag it is allowed by the tag's modes binding; one that is not allowed is a claim that does not hold, reason `binding-mismatch:mode`). `lifecycle-ancestor`: an untagged agent that a package manager's install script started.
 
-| Device | PID | Started | Process | Verdict | Finding | Detail |
-| --- | --- | --- | --- | --- | --- | --- |
-| build-1.example.com | 17002 | 2026-12-01T10:17:00.25Z | claude | verified | unsafe-mode (bypass) | claude was started in bypass mode (--dangerously-skip-permissions); the tag allows it |
-| build-1.example.com | 18002 | 2026-12-01T10:18:00.25Z | claude | claim-invalid: binding-mismatch:mode | unsafe-mode (bypass) | claude was started in bypass mode (--dangerously-skip-permissions); the tag allows interactive (the tag has no modes binding) |
-| build-1.example.com | 19002 | 2026-12-01T10:19:00.25Z | claude | untagged | unsafe-mode (bypass) | claude was started in bypass mode (--dangerously-skip-permissions) and no valid tag allows it |
-| build-1.example.com | 20002 | 2026-12-01T10:20:00.25Z | claude | verified | unsafe-mode (auto-approve) | claude was started in auto-approve mode (--permission-mode acceptEdits); the tag allows it |
+| Device | PID | Started | Process | Verdict | Finding | Frameworks | Detail |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| build-1.example.com | 17002 | 2026-12-01T10:17:00.25Z | claude | verified | unsafe-mode (bypass) | AML.T0011.001 AML.T0053 AML.M0029 AML.M0037 ASI02 ASI05 LLM06:2025 NHI5:2025 | claude was started in bypass mode (--dangerously-skip-permissions); the tag allows it |
+| build-1.example.com | 18002 | 2026-12-01T10:18:00.25Z | claude | claim-invalid: binding-mismatch:mode | unsafe-mode (bypass) | AML.T0011.001 AML.T0053 AML.M0029 AML.M0037 ASI02 ASI05 LLM06:2025 NHI5:2025 | claude was started in bypass mode (--dangerously-skip-permissions); the tag allows interactive (the tag has no modes binding) |
+| build-1.example.com | 19002 | 2026-12-01T10:19:00.25Z | claude | untagged | unsafe-mode (bypass) | AML.T0011.001 AML.T0053 AML.M0029 AML.M0037 ASI02 ASI05 LLM06:2025 NHI5:2025 | claude was started in bypass mode (--dangerously-skip-permissions) and no valid tag allows it |
+| build-1.example.com | 20002 | 2026-12-01T10:20:00.25Z | claude | verified | unsafe-mode (auto-approve) | AML.T0011.001 AML.T0053 AML.M0029 AML.M0037 ASI02 ASI05 LLM06:2025 NHI5:2025 | claude was started in auto-approve mode (--permission-mode acceptEdits); the tag allows it |
 
 ## Linked identities
 

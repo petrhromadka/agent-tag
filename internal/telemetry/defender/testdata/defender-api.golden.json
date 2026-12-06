@@ -52,7 +52,21 @@
       },
       "sources": [
         "defender"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0012"
+        ],
+        "atlas_mitigations": [
+          "AML.M0026"
+        ],
+        "owasp_agentic": [
+          "ASI03"
+        ],
+        "owasp_nhi": [
+          "NHI1:2025"
+        ]
+      }
     },
     {
       "device": "build-1.example.com",
@@ -89,7 +103,21 @@
       },
       "sources": [
         "defender"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0012"
+        ],
+        "atlas_mitigations": [
+          "AML.M0026"
+        ],
+        "owasp_agentic": [
+          "ASI03"
+        ],
+        "owasp_nhi": [
+          "NHI1:2025"
+        ]
+      }
     },
     {
       "device": "build-1.example.com",
@@ -119,7 +147,22 @@
       },
       "sources": [
         "defender"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0073",
+          "AML.T0074"
+        ],
+        "atlas_mitigations": [
+          "AML.M0026"
+        ],
+        "owasp_agentic": [
+          "ASI03"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
     },
     {
       "device": "build-1.example.com",
@@ -151,7 +194,22 @@
       },
       "sources": [
         "defender"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0073",
+          "AML.T0074"
+        ],
+        "atlas_mitigations": [
+          "AML.M0026"
+        ],
+        "owasp_agentic": [
+          "ASI03"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
     },
     {
       "device": "build-2.example.com",
@@ -189,7 +247,24 @@
       },
       "sources": [
         "defender"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0012",
+          "AML.T0091"
+        ],
+        "atlas_mitigations": [
+          "AML.M0026",
+          "AML.M0027"
+        ],
+        "owasp_agentic": [
+          "ASI03"
+        ],
+        "owasp_nhi": [
+          "NHI8:2025",
+          "NHI9:2025"
+        ]
+      }
     },
     {
       "device": "build-2.example.com",
@@ -229,7 +304,24 @@
       },
       "sources": [
         "defender"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0012",
+          "AML.T0091"
+        ],
+        "atlas_mitigations": [
+          "AML.M0026",
+          "AML.M0027"
+        ],
+        "owasp_agentic": [
+          "ASI03"
+        ],
+        "owasp_nhi": [
+          "NHI8:2025",
+          "NHI9:2025"
+        ]
+      }
     }
   ]
 }

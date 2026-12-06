@@ -19,6 +19,15 @@
 //
 // REPLACE: the 12 hex "key id" values printed by `agent-tag keygen` for every key you own. The placeholder
 // matches nothing, so until you replace it every tagged launch is reported.
+//
+// GENERATED BEGIN frameworks: threat framework ids (go run ./cmd/rulegen; edit rules/frameworks.json)
+// MITRE ATLAS v2026.11 techniques: AML.T0073 Impersonation
+// MITRE ATLAS v2026.11 mitigations: AML.M0026 Manage AI Agent Service Access
+// OWASP Agentic Top 10 2026: ASI03 Identity and Privilege Abuse
+// OWASP NHI Top 10 2025: NHI9:2025 NHI Reuse
+// Why: A launch that claims an owner key that is not yours.
+// Mapping: rules/frameworks.json; what is and is not covered: docs/threat-model.md
+// GENERATED END frameworks
 event_simpleName=ProcessRollup2 FileName IN ("agent-tag", "agent-tag.exe") CommandLine="* run *"
 | rex field=CommandLine "(?<TagId>agt_[0-9a-f]{12}_[0-9a-f]{12}|agt2_[0-9a-f]{32}_[0-9a-f]{16})"
 | where isnotnull(TagId)

@@ -11,6 +11,13 @@
 // both (for v2 the first 12 hex of the fingerprint), so one list covers both. A longer id would
 // add no proof: a tag id on a command line is an unsigned claim. The full fingerprint matters
 // where signatures are verified (`agent-tag verify`), not in EDR.
+//
+// GENERATED BEGIN frameworks: threat framework ids (go run ./cmd/rulegen; edit rules/frameworks.json)
+// MITRE ATLAS v2026.11 mitigations: AML.M0024 AI Telemetry Logging and Monitoring
+// OWASP Agentic Top 10 2026: ASI10 Rogue Agents
+// Why: Inventory of tagged launches by tag id and owner.
+// Mapping: rules/frameworks.json; what is and is not covered: docs/threat-model.md
+// GENERATED END frameworks
 event_simpleName=ProcessRollup2 FileName IN ("agent-tag", "agent-tag.exe") CommandLine="* run *"
 | rex field=CommandLine "(?<TagId>agt_[0-9a-f]{12}_[0-9a-f]{12}|agt2_[0-9a-f]{32}_[0-9a-f]{16})"
 | where isnotnull(TagId)

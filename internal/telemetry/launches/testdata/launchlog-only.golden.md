@@ -10,16 +10,16 @@ Verified means the launcher is a known agent-tag build, the tag's signature veri
 
 ## Claims that do not hold
 
-| Device | PID | Started | Process | Launch | Reason | Tag | Owner of the tag | Detail |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| build-1 | 1002 | 2026-12-01T10:01:00.25Z | claude | run | launcher-not-genuine | `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001` | Platform team | no telemetry records the launcher process; only the launch log claims it |
-| build-1 | 2002 | 2026-12-01T10:02:00.25Z | claude | run | launcher-not-genuine | `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001` | Platform team | no telemetry records the launcher process; only the launch log claims it |
-| build-1 | 3002 | 2026-12-01T10:03:00.25Z | claude | run | launcher-not-genuine | `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001` | Platform team | no telemetry records the launcher process; only the launch log claims it |
-| build-1 | 4002 | 2026-12-01T10:04:00.25Z | claude | run | launcher-not-genuine | `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001` | Platform team | no telemetry records the launcher process; only the launch log claims it |
-| build-1 | 6002 | 2026-12-01T10:06:00.25Z | claude | run | launcher-not-genuine | `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000002` | Platform team | no telemetry records the launcher process; only the launch log claims it |
-| build-1 | 7002 | 2026-12-01T10:07:00.25Z | claude | run | launcher-not-genuine | `agt2_56475aa75463474c0285df5dbf2bcab7_deadbeefdeadbeef` |  | no telemetry records the launcher process; only the launch log claims it |
-| build-1 | 10002 | 2026-12-01T10:10:00.25Z | codex | run | launcher-not-genuine | `agt2_03396219237f75a64f12aeb7f39723ab_0000000000000003` | Data team | no telemetry records the launcher process; only the launch log claims it |
-| build-2 | 5002 | 2026-12-01T10:05:00.25Z | claude | run | launcher-not-genuine | `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001` | Platform team | no telemetry records the launcher process; only the launch log claims it |
+| Device | PID | Started | Process | Launch | Reason | Frameworks | Tag | Owner of the tag | Detail |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| build-1 | 1002 | 2026-12-01T10:01:00.25Z | claude | run | launcher-not-genuine | AML.T0074 AML.M0013 AML.M0014 ASI03 ASI04 LLM03:2025 NHI4:2025 | `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001` | Platform team | no telemetry records the launcher process; only the launch log claims it |
+| build-1 | 2002 | 2026-12-01T10:02:00.25Z | claude | run | launcher-not-genuine | AML.T0074 AML.M0013 AML.M0014 ASI03 ASI04 LLM03:2025 NHI4:2025 | `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001` | Platform team | no telemetry records the launcher process; only the launch log claims it |
+| build-1 | 3002 | 2026-12-01T10:03:00.25Z | claude | run | launcher-not-genuine | AML.T0074 AML.M0013 AML.M0014 ASI03 ASI04 LLM03:2025 NHI4:2025 | `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001` | Platform team | no telemetry records the launcher process; only the launch log claims it |
+| build-1 | 4002 | 2026-12-01T10:04:00.25Z | claude | run | launcher-not-genuine | AML.T0074 AML.M0013 AML.M0014 ASI03 ASI04 LLM03:2025 NHI4:2025 | `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001` | Platform team | no telemetry records the launcher process; only the launch log claims it |
+| build-1 | 6002 | 2026-12-01T10:06:00.25Z | claude | run | launcher-not-genuine | AML.T0074 AML.M0013 AML.M0014 ASI03 ASI04 LLM03:2025 NHI4:2025 | `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000002` | Platform team | no telemetry records the launcher process; only the launch log claims it |
+| build-1 | 7002 | 2026-12-01T10:07:00.25Z | claude | run | launcher-not-genuine | AML.T0074 AML.M0013 AML.M0014 ASI03 ASI04 LLM03:2025 NHI4:2025 | `agt2_56475aa75463474c0285df5dbf2bcab7_deadbeefdeadbeef` |  | no telemetry records the launcher process; only the launch log claims it |
+| build-1 | 10002 | 2026-12-01T10:10:00.25Z | codex | run | launcher-not-genuine | AML.T0074 AML.M0013 AML.M0014 ASI03 ASI04 LLM03:2025 NHI4:2025 | `agt2_03396219237f75a64f12aeb7f39723ab_0000000000000003` | Data team | no telemetry records the launcher process; only the launch log claims it |
+| build-2 | 5002 | 2026-12-01T10:05:00.25Z | claude | run | launcher-not-genuine | AML.T0074 AML.M0013 AML.M0014 ASI03 ASI04 LLM03:2025 NHI4:2025 | `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001` | Platform team | no telemetry records the launcher process; only the launch log claims it |
 
 ## Launchers without a recorded agent process
 

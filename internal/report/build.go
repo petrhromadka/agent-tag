@@ -5,10 +5,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/petrhromadka/agent-tag/gateway"
 	"github.com/petrhromadka/agent-tag/internal/fleet"
+	"github.com/petrhromadka/agent-tag/internal/framework"
 	"github.com/petrhromadka/agent-tag/internal/inventory"
 	"github.com/petrhromadka/agent-tag/internal/reconcile"
 	"github.com/petrhromadka/agent-tag/internal/scan"
@@ -137,6 +139,9 @@ func Build(opt Options, reports []*reconcile.Report, reportNames []string, logs 
 				continue
 			}
 			src.Agents++
+			if p.Frameworks == nil {
+				p.Frameworks = reconcile.FrameworksOf(&p) // a reconcile.json from before the mapping
+			}
 			k := fmt.Sprintf("%s\x00%d\x00%s", p.Device, p.PID, p.Start)
 			if old, ok := rows[k]; ok && groupOf(old) <= groupOf(&p) {
 				continue
@@ -235,6 +240,7 @@ func Build(opt Options, reports []*reconcile.Report, reportNames []string, logs 
 		r.Hosts[i].Aliases = aliases[r.Hosts[i].Name]
 	}
 	r.attachTraffic()
+	r.buildFrameworks()
 	r.buildTimelines()
 	r.Timeline = buildTimeline(r.Agents, maxBuckets)
 	r.TimelineNarrow = buildTimeline(r.Agents, maxBucketsNarrow)
@@ -542,4 +548,78 @@ func buildTimeline(agents []Agent, limit int) Timeline {
 		tl.Buckets[int(d.t.Sub(start)/tl.Bucket)].add(d.g)
 	}
 	return tl
+}
+
+// buildFrameworks counts the framework ids of the agents and of the findings
+// of the traffic and tool-call sections. A finding of an older reconcile.json
+// that has no ids gets them from the mapping.
+func (r *Report) buildFrameworks() {
+	d := framework.Default()
+	agents := map[string]int{}
+	findings := map[string]int{}
+	for _, a := range r.Agents {
+		if a.Row.Frameworks != nil {
+			for _, id := range a.Row.Frameworks.IDs() {
+				agents[id]++
+			}
+		}
+	}
+	count := func(name string, have *framework.Refs) {
+		refs := d.Finding(name)
+		if have != nil {
+			refs = *have
+		}
+		for _, id := range refs.IDs() {
+			findings[id]++
+		}
+	}
+	if t := r.Traffic; t != nil {
+		for i := range t.Findings {
+			if t.Findings[i].Frameworks == nil {
+				f := d.Finding(t.Findings[i].Finding)
+				t.Findings[i].Frameworks = &f
+			}
+			count(t.Findings[i].Finding, t.Findings[i].Frameworks)
+		}
+	}
+	if t := r.ToolCalls; t != nil {
+		for i := range t.Findings {
+			if t.Findings[i].Frameworks == nil {
+				f := d.Finding(t.Findings[i].Finding)
+				t.Findings[i].Frameworks = &f
+			}
+			count(t.Findings[i].Finding, t.Findings[i].Frameworks)
+		}
+	}
+	var all []string
+	seen := map[string]bool{}
+	for _, m := range []map[string]int{agents, findings} {
+		for id := range m {
+			if !seen[id] {
+				seen[id] = true
+				all = append(all, id)
+			}
+		}
+	}
+	// Group the ids by framework, in the order of framework.Groups.
+	var u framework.Refs
+	for _, id := range all {
+		switch {
+		case strings.HasPrefix(id, "AML.T"):
+			u.ATLAS = append(u.ATLAS, id)
+		case strings.HasPrefix(id, "AML.M"):
+			u.Mitigations = append(u.Mitigations, id)
+		case strings.HasPrefix(id, "ASI"):
+			u.Agentic = append(u.Agentic, id)
+		case strings.HasPrefix(id, "LLM"):
+			u.LLM = append(u.LLM, id)
+		case strings.HasPrefix(id, "NHI"):
+			u.NHI = append(u.NHI, id)
+		}
+	}
+	for _, g := range framework.Groups(framework.Union(u)) {
+		for _, id := range g.IDs {
+			r.Frameworks = append(r.Frameworks, FrameworkUse{ID: id, Name: d.Name(id), Framework: g.Name, Key: g.Key, Agents: agents[id], Findings: findings[id]})
+		}
+	}
 }

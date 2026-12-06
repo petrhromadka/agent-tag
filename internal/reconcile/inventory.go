@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/petrhromadka/agent-tag/catalog"
+	"github.com/petrhromadka/agent-tag/internal/framework"
 	"github.com/petrhromadka/agent-tag/internal/tag"
 	"github.com/petrhromadka/agent-tag/internal/telemetry"
 )
@@ -131,6 +132,8 @@ type InventoryFinding struct {
 	Owner     string `json:"owner,omitempty"`
 	Processes int    `json:"processes,omitempty"`
 	Detail    string `json:"detail"`
+	// Frameworks are the threat framework ids of the finding (rules/frameworks.json).
+	Frameworks *framework.Refs `json:"frameworks,omitempty"`
 }
 
 // invState collects the inventory of a run.

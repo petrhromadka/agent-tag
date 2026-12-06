@@ -5,6 +5,7 @@ import (
 
 	"github.com/petrhromadka/agent-tag/catalog"
 	"github.com/petrhromadka/agent-tag/internal/binding"
+	"github.com/petrhromadka/agent-tag/internal/framework"
 	"github.com/petrhromadka/agent-tag/internal/tag"
 )
 
@@ -40,6 +41,8 @@ type RowFinding struct {
 	// Allowed is set when the agent's valid tag allows the mode.
 	Allowed bool   `json:"allowed,omitempty"`
 	Detail  string `json:"detail"`
+	// Frameworks are the threat framework ids of the finding (rules/frameworks.json).
+	Frameworks *framework.Refs `json:"frameworks,omitempty"`
 }
 
 // unsafeHits returns the unsafe flags on the command line of an agent

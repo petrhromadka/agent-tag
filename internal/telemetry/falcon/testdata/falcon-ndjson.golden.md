@@ -10,20 +10,20 @@ Verified means the launcher is a known agent-tag build, the tag's signature veri
 
 ## Claims that do not hold
 
-| Device | PID | Started | Process | Launch | Reason | Tag | Owner of the tag | Detail |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| build-1 | 2002 | 2026-12-01T10:02:00.25Z | claude.exe | run | launcher-not-genuine | `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001` | Platform team | the launcher \Device\HarddiskVolume3\Users\builder\AppData\Local\Temp\agent-tag.exe (sha256 ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff) is not a known agent-tag build |
-| build-1 | 3002 | 2026-12-01T10:03:00.25Z | claude.exe | run | binding-mismatch:exe | `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001` | Platform team | the launched process runs \Device\HarddiskVolume3\Users\builder\.local\bin\claude.exe (sha256:e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1; signature not recorded); the tag allows sha256:c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1 |
-| build-1 | 4002 | 2026-12-01T10:04:00.25Z | claude.exe | run | binding-mismatch:user | `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001` | Platform team | the launched process runs as intruder / S-1-5-21-1000-1000-1000-1002; the tag allows sid:S-1-5-21-1000-1000-1000-1001; uid:1001; user:EXAMPLE\builder |
-| build-1 | 6002 | 2026-12-01T10:06:00.25Z | claude.exe | run | revoked | `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000002` | Platform team | the tag was revoked at 2026-11-20T00:00:00Z, before the launched process started at 2026-12-01T10:06:00.25Z |
-| build-1 | 7002 | 2026-12-01T10:07:00.25Z | claude.exe | run | unknown-tag | `agt2_56475aa75463474c0285df5dbf2bcab7_deadbeefdeadbeef` |  | tag agt2_56475aa75463474c0285df5dbf2bcab7_deadbeefdeadbeef is in no trusted registry or store the reconciler read |
-| build-2 | 5002 | 2026-12-01T10:05:00.25Z | claude.exe | run | binding-mismatch:host | `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001` | Platform team | the launch ran on build-2; the tag allows build-1.example.com |
+| Device | PID | Started | Process | Launch | Reason | Frameworks | Tag | Owner of the tag | Detail |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| build-1 | 2002 | 2026-12-01T10:02:00.25Z | claude.exe | run | launcher-not-genuine | AML.T0074 AML.M0013 AML.M0014 ASI03 ASI04 LLM03:2025 NHI4:2025 | `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001` | Platform team | the launcher \Device\HarddiskVolume3\Users\builder\AppData\Local\Temp\agent-tag.exe (sha256 ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff) is not a known agent-tag build |
+| build-1 | 3002 | 2026-12-01T10:03:00.25Z | claude.exe | run | binding-mismatch:exe | AML.T0010.001 AML.T0074 AML.M0013 AML.M0014 ASI03 ASI04 LLM03:2025 NHI9:2025 | `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001` | Platform team | the launched process runs \Device\HarddiskVolume3\Users\builder\.local\bin\claude.exe (sha256:e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1; signature not recorded); the tag allows sha256:c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1 |
+| build-1 | 4002 | 2026-12-01T10:04:00.25Z | claude.exe | run | binding-mismatch:user | AML.T0012 AML.T0091 AML.M0027 ASI03 NHI9:2025 NHI10:2025 | `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001` | Platform team | the launched process runs as intruder / S-1-5-21-1000-1000-1000-1002; the tag allows sid:S-1-5-21-1000-1000-1000-1001; uid:1001; user:EXAMPLE\builder |
+| build-1 | 6002 | 2026-12-01T10:06:00.25Z | claude.exe | run | revoked | AML.T0012 AML.M0026 ASI03 NHI1:2025 | `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000002` | Platform team | the tag was revoked at 2026-11-20T00:00:00Z, before the launched process started at 2026-12-01T10:06:00.25Z |
+| build-1 | 7002 | 2026-12-01T10:07:00.25Z | claude.exe | run | unknown-tag | AML.T0073 AML.T0074 AML.M0026 ASI03 NHI4:2025 | `agt2_56475aa75463474c0285df5dbf2bcab7_deadbeefdeadbeef` |  | tag agt2_56475aa75463474c0285df5dbf2bcab7_deadbeefdeadbeef is in no trusted registry or store the reconciler read |
+| build-2 | 5002 | 2026-12-01T10:05:00.25Z | claude.exe | run | binding-mismatch:host | AML.T0012 AML.T0091 AML.M0026 AML.M0027 ASI03 NHI8:2025 NHI9:2025 | `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001` | Platform team | the launch ran on build-2; the tag allows build-1.example.com |
 
 ## Untagged agents
 
-| Device | PID | Started | Process | Agent | Account | Detail |
-| --- | --- | --- | --- | --- | --- | --- |
-| build-1 | 8001 | 2026-12-01T10:08:00Z | cmd.exe | Claude Code | builder / S-1-5-21-1000-1000-1000-1001 | Claude Code (by shim script) with no agent-tag launcher among its recorded ancestors |
+| Device | PID | Started | Process | Agent | Account | Frameworks | Detail |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| build-1 | 8001 | 2026-12-01T10:08:00Z | cmd.exe | Claude Code | builder / S-1-5-21-1000-1000-1000-1001 | AML.T0103 AML.M0024 AML.M0026 ASI03 ASI10 NHI4:2025 | Claude Code (by shim script) with no agent-tag launcher among its recorded ancestors |
 
 ## Verified agents
 

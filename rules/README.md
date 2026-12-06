@@ -174,3 +174,9 @@ misses an entry of the catalog. The browsers and editors of the LLM-egress rules
 sync by hand, at the spots marked `EXTEND HERE`; the other `EXTEND HERE` spots (launcher builds,
 revoked ids) are yours to fill in. [catalog/README.md](../catalog/README.md#adding-an-agent) has the
 steps to add an agent.
+
+The MITRE ATLAS and OWASP ids of every rule are generated too, from
+[`frameworks.json`](frameworks.json) (Sigma `tags`, an Elastic `threat` member and tags, comment
+lines in the KQL, CrowdStrike and Wazuh files, between `GENERATED BEGIN frameworks` and `GENERATED END
+frameworks`); `go test ./internal/framework` fails for a rule file that has no entry there. What the
+ids mean and what agent-tag does not cover: [docs/threat-model.md](../docs/threat-model.md).

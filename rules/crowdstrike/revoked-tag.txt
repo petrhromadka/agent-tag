@@ -18,6 +18,15 @@
 //
 // Where the list comes from: `agent-tag list --revoked --format csv` on a machine that pulls your
 // registries (header tag_id,kid,revoked_at,reason). Re-run and re-upload it after each pull.
+//
+// GENERATED BEGIN frameworks: threat framework ids (go run ./cmd/rulegen; edit rules/frameworks.json)
+// MITRE ATLAS v2026.11 techniques: AML.T0012 Valid Accounts
+// MITRE ATLAS v2026.11 mitigations: AML.M0026 Manage AI Agent Service Access
+// OWASP Agentic Top 10 2026: ASI03 Identity and Privilege Abuse
+// OWASP NHI Top 10 2025: NHI1:2025 Improper Offboarding
+// Why: A process launch whose command line carries a revoked tag id.
+// Mapping: rules/frameworks.json; what is and is not covered: docs/threat-model.md
+// GENERATED END frameworks
 
 // ---- Option 1: LogScale / Next-Gen SIEM, with the revoked ids as a lookup file ---------------
 // REPLACE: upload the CSV from `agent-tag list --revoked --format csv` as a lookup file named

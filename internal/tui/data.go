@@ -4,6 +4,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/petrhromadka/agent-tag/internal/framework"
 )
 
 // Class is the verdict class of an agent, as 'top' groups them: the four
@@ -106,6 +108,10 @@ type Agent struct {
 	Launcher string // "pid 4242 agent-tag"
 	Notes    []string
 	Tree     []TreeNode // the processes the agent started
+
+	// Frameworks are the MITRE ATLAS and OWASP ids of the verdict reason and
+	// the findings (rules/frameworks.json); the detail pane lists them.
+	Frameworks framework.Refs
 
 	// Lapse is why the agent's tag no longer holds while it runs (revoked,
 	// expired, not-yet-valid, binding-mismatch:<kind>), "" when it holds or

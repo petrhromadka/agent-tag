@@ -18,13 +18,13 @@
   why       │ n             notes of the last scan; Ctrl-L redraws                     │
             │ q             quit                                                       │nown
             │ Verdicts                                                                 │
-  tag       │ ● mine        a tag of your key holds                                    │
-  owner     │ ◐ other       a tag of another trusted owner holds                       │
-  process   │ ✗ invalid     it claims a tag, and the claim does not hold               │ (1001)
-  launch    │ ○ untagged    a known agent with no agent-tag launcher                   │
-  image     ├──────────────────────────────────────────────────────────────────────────┤
-  started   │ any key closes, q quits · line 2 draws the fleet, worst first            │
-            └──────────────────────────────────────────────────────────────────────────┘
-
+  atlas     │ ● mine        a tag of your key holds                                    │
+  mitigate  │ ◐ other       a tag of another trusted owner holds                       │
+  owasp     │ ✗ invalid     it claims a tag, and the claim does not hold               │es;
+            │ ○ untagged    a known agent with no agent-tag launcher                   │
+  tag       ├──────────────────────────────────────────────────────────────────────────┤
+  owner     │ any key closes, q quits · line 2 draws the fleet, worst first            │
+  process   └──────────────────────────────────────────────────────────────────────────┘ (1001)
+            … 3 more lines: Enter shows all
                                                             n: 1 note · scanned 12:00:00 · every 3s
  ↑↓ select  Enter detail  s sort  f filter  / search  Tab log  p pause  r refresh   ? help  q quit

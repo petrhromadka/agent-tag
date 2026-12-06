@@ -40,6 +40,18 @@
 // A custom detection raises at most 150 alerts per run.
 //
 // REPLACE: AcceptedVerdicts, ReconcileLag, lookback, and the lookup URL below.
+//
+// GENERATED BEGIN frameworks: threat framework ids (go run ./cmd/rulegen; edit rules/frameworks.json)
+// MITRE ATLAS v2026.11 techniques: AML.T0011.001 Malicious Package;
+//   AML.T0053 AI Agent Tool Invocation
+// MITRE ATLAS v2026.11 mitigations: AML.M0029 Human In-the-Loop for AI Agent Actions;
+//   AML.M0037 AI Agent Authority Expansion Controls
+// OWASP Agentic Top 10 2026: ASI02 Tool Misuse and Exploitation; ASI05 Unexpected Code Execution
+// OWASP LLM Top 10 2025: LLM06:2025 Excessive Agency
+// OWASP NHI Top 10 2025: NHI5:2025 Overprivileged NHI
+// Why: An agent started with a permission bypass or auto-approve flag and no verified verdict.
+// Mapping: rules/frameworks.json; what is and is not covered: docs/threat-model.md
+// GENERATED END frameworks
 let lookback = 1d;
 let ReconcileLag = 1h;
 let AcceptedVerdicts = dynamic(["verified", "other-owner"]);

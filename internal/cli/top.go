@@ -177,6 +177,9 @@ func topData(res *scanResult, device, logPath string) tui.Data {
 			Image: r.Image, SHA256: r.SHA256, Signer: r.Signer, Notes: r.Notes,
 			Tree: agentTree(rep, r, ppid),
 		}
+		if r.Frameworks != nil {
+			a.Frameworks = *r.Frameworks
+		}
 		if f, ok := enforce.Decide(r, false); ok {
 			a.Lapse = f.Reason
 		}

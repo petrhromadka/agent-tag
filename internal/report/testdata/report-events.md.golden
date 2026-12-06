@@ -1,0 +1,142 @@
+# Golden fleet report
+
+Generated 2026-12-06 12:00 UTC. Launches from 2026-12-01 10:01 to 2026-12-01 10:20 UTC.
+
+**14 of 19 agents on 2 hosts need a look:** 11 claim a tag that does not hold, 2 run untagged, 1 belongs to another owner.
+
+| Verdict | Agents | Meaning |
+| --- | ---: | --- |
+| Claim invalid | 11 | tag claimed, check failed |
+| Untagged | 2 | known agent, no launcher |
+| Other owner | 1 | valid tag, not your key |
+| Verified | 5 | valid tag |
+| **Total** | **19** | on 2 hosts |
+
+## Needs attention
+
+| Verdict | Agent | Host | Started | Process | Owner of the tag | Frameworks | Detail |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Claim invalid: binding-mismatch:mode | review-bot | build-1.example.com | 2026-12-01 10:18:00 UTC | claude (pid 18002) | Platform team | AML.T0011.001 AML.T0053 AML.M0029 AML.M0037 ASI02 ASI03 ASI05 LLM06:2025 NHI5:2025 | the agent is started in bypass mode (--dangerously-skip-permissions); the tag allows interactive (the default: the tag has no modes binding). The claim names one of your keys. Tag `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000007`. **bypass mode:** claude was started in bypass mode (--dangerously-skip-permissions); the tag allows interactive (the tag has no modes binding). |
+| Claim invalid: launcher-not-genuine | release-bot | build-1.example.com | 2026-12-01 10:16:00 UTC | claude (pid 16002) | Platform team | AML.T0074 AML.M0013 AML.M0014 ASI03 ASI04 LLM03:2025 NHI4:2025 | no telemetry records the launcher process; only the launch log claims it. The claim names one of your keys. Tag `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001`. |
+| Claim invalid: unknown-tag | Claude Code | build-1.example.com | 2026-12-01 10:14:00 UTC | claude (pid 14002) |  | AML.T0073 AML.T0074 AML.M0026 ASI03 NHI4:2025 | tag agt2\_519cae93e93ad011d785355894405ed8\_0000000000000014 is signed by key 519cae93e93a, which the reconciler does not trust. Tag `agt2_519cae93e93ad011d785355894405ed8_0000000000000014`. |
+| Claim invalid: bad-signature | Claude Code | build-1.example.com | 2026-12-01 10:13:00 UTC | claude (pid 13002) |  | AML.T0073 AML.T0074 AML.M0013 AML.M0014 ASI03 NHI4:2025 | the signature of tag agt2\_56475aa75463474c0285df5dbf2bcab7\_0000000000000001 does not verify with key 56475aa75463. The claim names one of your keys. Tag `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001`. |
+| Claim invalid: expired | old-bot | build-1.example.com | 2026-12-01 10:11:00 UTC | claude (pid 11002) | Platform team | AML.T0012 AML.M0026 ASI03 NHI1:2025 NHI7:2025 | the tag expired at 2026-11-15T00:00:00Z, before the launched process started at 2026-12-01T10:11:00.25Z. The claim names one of your keys. Tag `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000004`. |
+| Claim invalid: unknown-tag | Claude Code | build-1.example.com | 2026-12-01 10:07:00 UTC | claude (pid 7002) |  | AML.T0073 AML.T0074 AML.M0026 ASI03 NHI4:2025 | tag agt2\_56475aa75463474c0285df5dbf2bcab7\_deadbeefdeadbeef is in no trusted registry or store the reconciler read. The claim names one of your keys. Tag `agt2_56475aa75463474c0285df5dbf2bcab7_deadbeefdeadbeef`. |
+| Claim invalid: revoked | triage-bot | build-1.example.com | 2026-12-01 10:06:00 UTC | claude (pid 6002) | Platform team | AML.T0012 AML.M0026 ASI03 NHI1:2025 | the tag was revoked at 2026-11-20T00:00:00Z, before the launched process started at 2026-12-01T10:06:00.25Z. The claim names one of your keys. Tag `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000002`. |
+| Claim invalid: binding-mismatch:host | release-bot | build-2.example.com | 2026-12-01 10:05:00 UTC | claude (pid 5002) | Platform team | AML.T0012 AML.T0091 AML.M0026 AML.M0027 ASI03 NHI8:2025 NHI9:2025 | the launch ran on build-2.example.com; the tag allows build-1.example.com. The claim names one of your keys. Tag `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001`. |
+| Claim invalid: binding-mismatch:user | release-bot | build-1.example.com | 2026-12-01 10:04:00 UTC | claude (pid 4002) | Platform team | AML.T0012 AML.T0091 AML.M0027 ASI03 NHI9:2025 NHI10:2025 | the launched process runs as intruder / 1002; the tag allows sid:S-1-5-21-1000-1000-1000-1001; uid:1001; user:EXAMPLE\\builder. The claim names one of your keys. Tag `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001`. |
+| Claim invalid: binding-mismatch:exe | release-bot | build-1.example.com | 2026-12-01 10:03:00 UTC | claude (pid 3002) | Platform team | AML.T0010.001 AML.T0074 AML.M0013 AML.M0014 ASI03 ASI04 LLM03:2025 NHI9:2025 | the launched process runs /opt/claude/bin/claude (sha256:e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1; signature not recorded); the tag allows sha256:c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1. The claim names one of your keys. Tag `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001`. |
+| Claim invalid: launcher-not-genuine | release-bot | build-1.example.com | 2026-12-01 10:02:00 UTC | claude (pid 2002) | Platform team | AML.T0074 AML.M0013 AML.M0014 ASI03 ASI04 LLM03:2025 NHI4:2025 | the launcher /usr/local/bin/agent-tag (sha256 ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff) is not a known agent-tag build. The claim names one of your keys. Tag `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001`. |
+| Untagged | Claude Code | build-1.example.com | 2026-12-01 10:19:00 UTC | claude (pid 19002) |  | AML.T0011.001 AML.T0053 AML.T0103 AML.M0024 AML.M0026 AML.M0029 AML.M0037 ASI02 ASI03 ASI05 ASI10 LLM06:2025 NHI4:2025 NHI5:2025 | Claude Code (by process name) with no agent-tag launcher among its recorded ancestors. **bypass mode:** claude was started in bypass mode (--dangerously-skip-permissions) and no valid tag allows it. |
+| Untagged | Claude Code | build-1.example.com | 2026-12-01 10:08:00 UTC | node (pid 8002) |  | AML.T0103 AML.M0024 AML.M0026 ASI03 ASI10 NHI4:2025 | Claude Code (by interpreter command line) with no agent-tag launcher among its recorded ancestors. |
+| Other owner | etl-bot | build-1.example.com | 2026-12-01 10:10:00 UTC | codex (pid 10002) | Data team | AML.M0026 ASI03 | Tag `agt2_03396219237f75a64f12aeb7f39723ab_0000000000000003`. |
+
+## What to do
+
+1. **10 agents claim one of your keys and fail the check** Someone is posing as your agent, or one of your tags was copied. Find the processes below, check how they started, and revoke the tag if it was stolen. Run: `agent-tag revoke <tag id>`
+2. **2 agents launched through a program that is not a known agent-tag build on build-1.example.com** Either the program is a fake launcher that only writes a tag id on its command line, or it is your own build that this verifier does not know. Stop the processes if you do not recognize the build; vouch for it if you do. Run: `agent-tag publish --launcher /path/to/agent-tag`
+3. **1 agent with a tag whose signature does not verify on build-1.example.com** The tag on the command line is malformed or was altered. Treat it as forged.
+4. **4 agents running a valid tag outside its bindings on build-1.example.com, build-2.example.com** The tag is genuine but was used with another host, account, program or launch mode than the one it names. That is what a stolen tag looks like. Find out who started the process and revoke the tag. Run: `agent-tag revoke <tag id>`
+5. **1 agent running under a revoked tag on build-1.example.com** The tag was revoked before these processes started. Stop them and issue a new tag if the agent is still wanted. Run: `agent-tag issue --agent <name> --ttl 30d`
+6. **2 agents with a tag this verifier does not know on build-1.example.com** The tag is in no registry that was read, or its key is not trusted. If the owner is a colleague or your organization, pull their registry or trust their key; otherwise the agent is foreign. Run: `agent-tag pull <registry URL>`
+7. **1 agent started outside the validity of its tag on build-1.example.com** The tag had expired (or was not yet valid) when the process started. Issue a fresh tag and start the agent again through it. Run: `agent-tag issue --agent <name> --ttl 30d`
+8. **2 agents without a tag on build-1.example.com** Known agents that no agent-tag launcher started and nothing attached to. Start them through agent-tag so that they carry your tag, or set up the agent's own hook, and stop them if they should not run at all. Run: `agent-tag integrate <agent> --tag <tag id>`
+9. **1 agent under a valid tag of another owner on build-1.example.com** The tags verify, so these are not forgeries, but they are not yours. Check that you meant to trust that owner; if not, remove their key from the trust store. Run: `agent-tag list --tags`
+
+## Threat frameworks
+
+The MITRE ATLAS and OWASP ids of what this report found, for audits and tickets. An id says what a result is evidence of, not that agent-tag covers the item: `docs/threat-model.md` has the coverage.
+
+| Framework | Id | Name | Agents | Findings |
+| --- | --- | --- | ---: | ---: |
+| ATLAS technique | `AML.T0010.001` | Software | 1 | 0 |
+| ATLAS technique | `AML.T0011.001` | Malicious Package | 4 | 0 |
+| ATLAS technique | `AML.T0012` | Valid Accounts | 5 | 0 |
+| ATLAS technique | `AML.T0053` | AI Agent Tool Invocation | 4 | 0 |
+| ATLAS technique | `AML.T0073` | Impersonation | 3 | 0 |
+| ATLAS technique | `AML.T0074` | Masquerading | 6 | 0 |
+| ATLAS technique | `AML.T0091` | Use Alternate Authentication Material | 2 | 0 |
+| ATLAS technique | `AML.T0103` | Deploy AI Agent | 2 | 0 |
+| ATLAS mitigation | `AML.M0013` | Code Signing | 4 | 0 |
+| ATLAS mitigation | `AML.M0014` | Verify AI Artifacts | 4 | 0 |
+| ATLAS mitigation | `AML.M0024` | AI Telemetry Logging and Monitoring | 2 | 0 |
+| ATLAS mitigation | `AML.M0026` | Manage AI Agent Service Access | 9 | 0 |
+| ATLAS mitigation | `AML.M0027` | Manage User-Delegated AI Agent Access | 2 | 0 |
+| ATLAS mitigation | `AML.M0029` | Human In-the-Loop for AI Agent Actions | 4 | 0 |
+| ATLAS mitigation | `AML.M0037` | AI Agent Authority Expansion Controls | 4 | 0 |
+| OWASP Agentic | `ASI02` | Tool Misuse and Exploitation | 4 | 0 |
+| OWASP Agentic | `ASI03` | Identity and Privilege Abuse | 15 | 0 |
+| OWASP Agentic | `ASI04` | Agentic Supply Chain Vulnerabilities | 3 | 0 |
+| OWASP Agentic | `ASI05` | Unexpected Code Execution | 4 | 0 |
+| OWASP Agentic | `ASI10` | Rogue Agents | 2 | 0 |
+| OWASP LLM | `LLM03:2025` | Supply Chain | 3 | 0 |
+| OWASP LLM | `LLM06:2025` | Excessive Agency | 4 | 0 |
+| OWASP NHI | `NHI1:2025` | Improper Offboarding | 3 | 0 |
+| OWASP NHI | `NHI4:2025` | Insecure Authentication | 7 | 0 |
+| OWASP NHI | `NHI5:2025` | Overprivileged NHI | 4 | 0 |
+| OWASP NHI | `NHI7:2025` | Long-Lived Secrets | 1 | 0 |
+| OWASP NHI | `NHI8:2025` | Environment Isolation | 1 | 0 |
+| OWASP NHI | `NHI9:2025` | NHI Reuse | 3 | 0 |
+| OWASP NHI | `NHI10:2025` | Human Use of NHI | 1 | 0 |
+
+## By owner
+
+| Owner | Agents | Claim invalid | Untagged | Other owner | Verified |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Platform team | 13 | 8 | - | - | 5 |
+| (unknown owner) | 3 | 3 | - | - | - |
+| (untagged) | 2 | - | 2 | - | - |
+| Data team | 1 | - | - | 1 | - |
+
+## By host
+
+| Host | Agents | Claim invalid | Untagged | Other owner | Verified |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| build-1.example.com | 18 | 10 | 2 | 1 | 5 |
+| build-2.example.com | 1 | 1 | - | - | - |
+
+## Timeline of launches
+
+Agents started per minute (UTC), by verdict.
+
+| Minute | Launches | Chart | Invalid | Untagged | Other | Verified |
+| --- | ---: | --- | ---: | ---: | ---: | ---: |
+| 2026-12-01 10:01 | 1 | `########################` | - | - | - | 1 |
+| 2026-12-01 10:02 | 1 | `########################` | 1 | - | - | - |
+| 2026-12-01 10:03 | 1 | `########################` | 1 | - | - | - |
+| 2026-12-01 10:04 | 1 | `########################` | 1 | - | - | - |
+| 2026-12-01 10:05 | 1 | `########################` | 1 | - | - | - |
+| 2026-12-01 10:06 | 1 | `########################` | 1 | - | - | - |
+| 2026-12-01 10:07 | 1 | `########################` | 1 | - | - | - |
+| 2026-12-01 10:08 | 1 | `########################` | - | 1 | - | - |
+| 2026-12-01 10:10 | 1 | `########################` | - | - | 1 | - |
+| 2026-12-01 10:11 | 1 | `########################` | 1 | - | - | - |
+| 2026-12-01 10:12 | 1 | `########################` | - | - | - | 1 |
+| 2026-12-01 10:13 | 1 | `########################` | 1 | - | - | - |
+| 2026-12-01 10:14 | 1 | `########################` | 1 | - | - | - |
+| 2026-12-01 10:15 | 1 | `########################` | - | - | - | 1 |
+| 2026-12-01 10:16 | 1 | `########################` | 1 | - | - | - |
+| 2026-12-01 10:17 | 1 | `########################` | - | - | - | 1 |
+| 2026-12-01 10:18 | 1 | `########################` | 1 | - | - | - |
+| 2026-12-01 10:19 | 1 | `########################` | - | 1 | - | - |
+| 2026-12-01 10:20 | 1 | `########################` | - | - | - | 1 |
+
+## Verified agents (5)
+
+| Started | Agent | Host | Owner | Launch | Purpose |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-01 10:20:00 UTC | refactor-bot | build-1.example.com | Platform team (mine) | run | refactoring |
+| 2026-12-01 10:17:00 UTC | sandbox-bot | build-1.example.com | Platform team (mine) | run | runs in a disposable VM |
+| 2026-12-01 10:15:00 UTC | release-bot | build-1.example.com | Platform team (mine) | run | release automation |
+| 2026-12-01 10:12:00 UTC | docs-bot | build-1.example.com | Platform team (mine) | run |  |
+| 2026-12-01 10:01:00 UTC | release-bot | build-1.example.com | Platform team (mine) | run | release automation |
+
+## Inputs
+
+| File | Kind | Agents | Events |
+| --- | --- | ---: | ---: |
+| `events.json` | reconcile | 19 | 57 |
+
+---
+
+*Verified* means the launcher is a known agent-tag build, the tag's signature verifies with a trusted key, the tag was valid and not revoked when the process started, and the process matches the tag's bindings, all checked against what the operating system or the EDR recorded. It cannot tell a process from other code that runs as the same account on the same device.

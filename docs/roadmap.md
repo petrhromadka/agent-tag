@@ -77,6 +77,7 @@ Linux, macOS and Windows.
 | v37 | UI redesign: dashboard shell, overview with an agent map, agent page, command palette; `top` posture bar and fleet gauge (done) | A dashboard that read as a set of pages, not a security product: no single view of fleet health, no page per agent, no search across pages; a `top` header that counted but did not judge |
 | v53 | OpenTelemetry in and out: `reconcile --input otel:`, `audit import otel:`, the `unaudited-session` finding, `reconcile --format otlp` and `report --otlp`, and the Activity tab of `top` (done) | An audit trail that only existed where an agent's hooks ran, while Claude Code and Codex already export every tool decision and result as OpenTelemetry; verdicts that only agent-tag's own files could carry into an OTLP backend; a `top` that showed who the agents are and not what they did |
 
+| v45 | Threat framework mapping on every verdict, finding, rule and report: `rules/frameworks.json`, MITRE ATLAS v2026.11 and OWASP Agentic, LLM and NHI ids in `reconcile`, `report`, the dashboard, `top` and the generated rules, a coverage table in [the threat model](threat-model.md) (done) | Verdicts, findings and rules that auditors and SOC tickets could not tie to a framework: no ATLAS technique, no OWASP risk on a revoked tag, a permission bypass or an untagged agent, rules with no tags a SIEM could group by, and no honest statement of what agent-tag does not cover |
 | v50 | Agent activity timeline: `#/agent/<launch id>` in the dashboard joins the launch, `watch` verdicts, tool calls, configuration and drift, gateway minutes, processes and enforcement, with filters, an activity chart and the command for every source that is not recorded; the report draws its top agents' timelines as static SVG (done) | A tag that says whose agent it is, a log that says what it did, and no view that joined them: the launch, the tool calls and the gateway requests of one session were three files, and a source that was not recorded looked like nothing happened |
 | v39 | MCP, skill, hook and rules-file inventory with artifact hashes, a signed allow-list published through the registry, and drift: `agent-tag inventory`, `allow`, `scan --inventory` (done) | Agent inventory that stopped at the process: no view of the MCP servers, skills, hooks and rules files an agent loads, no hash of the artifact itself, no way to say which are approved, and no finding for a hook a repository plants |
 | v42 | Tamper-evident logs and an evidence bundle: `seq` and `prev` on the launch, action and gateway logs, signed checkpoints, `agent-tag audit verify`, `evidence export` and `evidence verify` (done) | Logs that anyone with the account could edit, delete, reorder or cut off without a trace; no way to hand an auditor the logs, the reconcile output and the tags as one file that checks offline |
@@ -1254,8 +1255,7 @@ Details and how to run each check: [Code quality and supply-chain checks](qualit
   not inventoried. The expected result of the new KQL file was derived from the fixture by hand
   where the Kusto emulator was not available (docker was not reachable on the machine that wrote
   it); CI is its first run in the emulator.
-- Conflicts: v41 (modes), v45 (framework mapping of the new findings; whichever lands second adds
-  them).
+- Conflicts: v41 (modes), v45 (framework mapping of the new findings; v45 added them).
 
 ### v48: Gateway quotas, structured refusals and verified identity upstream
 
@@ -1462,7 +1462,7 @@ that showed.
   the logs in a temporary home; Chrome at 1280 and 390 pixels in light and dark.
 - Not done: see [Activity timeline in limits](limits.md#agent-activity-timeline). The
   timeline does not verify the hash chains of v42 or the receipts of v43 (the card shows what the start
-  record says), framework ids (v45) are not populated, an untagged agent has no timeline, and Firefox,
+  record says), an untagged agent has no timeline, and Firefox,
   Safari and a screen reader were not tried.
 
 ### v47: Fleet view with history
@@ -1746,3 +1746,35 @@ owner-binding vocabulary.
   files, other agents' events (OpenCode, Copilot CLI and others export OpenTelemetry too), metrics and
   traces, and a test against a live agent: the fixtures follow the vendors' documentation of
   2026-12-06 and the Codex source. [Limits](limits.md) item 24 says what an export does not show.
+
+### v45: Threat framework mapping on every verdict, finding, rule and report
+
+- **One data file**, [`rules/frameworks.json`](../rules/frameworks.json), maps every verdict, verdict
+  reason (reconcile, gateway, delegation receipts and inventory), finding and detection rule to
+  MITRE ATLAS v2026.11 techniques and mitigations, the OWASP Top 10 for Agentic Applications 2026
+  (`ASI01` to `ASI10`), the OWASP Top 10 for LLM Applications 2025 and the OWASP Non-Human
+  Identities Top 10 2025. Each entry has a one-line reason. Package `internal/framework` reads it; the
+  file is embedded in the binary.
+- **Where the ids show:** `reconcile` JSON (`frameworks` on rows and on every finding; also
+  `--format csv --frameworks`, the Markdown summary and the OTLP records), the report in HTML,
+  Markdown and JSON (chips on each agent, a *Threat frameworks* section), the dashboard detail view of
+  an agent and the card of the activity timeline, and the detail pane of `top`. A reconcile.json from
+  before the mapping gets the ids when the report is built.
+- **Generated into the rules:** `go run ./cmd/rulegen` writes Sigma `tags`, an Elastic `threat`
+  member (framework `MITRE ATLAS`) and tags, and comment blocks in KQL, CrowdStrike and Wazuh files.
+  `sigma check` passes with the tags (`scripts/validate-sigma.sh` leaves out the namespace validator).
+- **[`docs/threat-model.md`](threat-model.md)** has the coverage table per item of the three OWASP
+  lists (full, partial or none, with what agent-tag does and does not do; nothing is rated full) and
+  the generated tables of every code, every rule and every ATLAS id in use.
+- **Tests:** `go test ./internal/framework` fails for a reason code, a gateway denial, a finding or a
+  rule file without an entry, for a binding kind reconcile can report without one, for an ATLAS id,
+  name or tactic that is not in the pinned release
+  ([`rules/testdata/atlas-v2026.11.tsv`](../rules/testdata/README.md)) and for an id that no entry
+  uses. Golden files: the reconcile JSON, Markdown and OTLP, the report HTML, Markdown and JSON, the
+  `top` screens. The framework blocks of the rules are checked by `go test ./rules` like the
+  catalog's. The Sigma tags go through `sigma check` in CI.
+- Not done: see [Threat framework mapping in limits](limits.md#threat-framework-mapping). The mapping
+  is this project's judgement and nobody reviewed it, the OWASP ids were typed and not machine-checked,
+  the osquery pack and the Sysmon configuration carry no ids, and the Elastic `threat` member was never
+  imported into a Kibana.
+

@@ -8,12 +8,17 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/petrhromadka/agent-tag/internal/framework"
 	"github.com/petrhromadka/agent-tag/internal/identity"
 )
 
 // CSVHeader is the header of the lookup table. Its columns are fixed for
 // schema version 1, so EDR lookups and watchlists can rely on them.
 var CSVHeader = []string{"device", "pid", "start", "verdict", "reason", "tag_id", "owner", "agent", "purpose", "mine"}
+
+// CSVHeaderFrameworks is the header of the lookup table with the frameworks
+// column (reconcile --frameworks): CSVHeader and one more column.
+var CSVHeaderFrameworks = append(append([]string{}, CSVHeader...), "frameworks")
 
 // WriteJSON writes the full report.
 func (rep *Report) WriteJSON(w io.Writer) error {
@@ -26,13 +31,31 @@ func (rep *Report) WriteJSON(w io.Writer) error {
 // WriteCSV writes the lookup table: one row per process that belongs to a
 // launch or an untagged agent, for joining with EDR process events on
 // device, process id and start time.
-func (rep *Report) WriteCSV(w io.Writer) error {
+func (rep *Report) WriteCSV(w io.Writer) error { return rep.WriteCSVWith(w, false) }
+
+// WriteCSVWith writes the lookup table, with the frameworks column when
+// frameworks is set: the ids of the row (its Frameworks), space separated. The
+// ten columns of schema version 1 stay as they are, so a join that names them
+// keeps working; the extra column is opt-in because a reader that checks the
+// number of columns would otherwise break.
+func (rep *Report) WriteCSVWith(w io.Writer, frameworks bool) error {
 	cw := csv.NewWriter(w)
-	if err := cw.Write(CSVHeader); err != nil {
+	header := CSVHeader
+	if frameworks {
+		header = CSVHeaderFrameworks
+	}
+	if err := cw.Write(header); err != nil {
 		return err
 	}
 	for _, r := range rep.Processes {
 		rec := []string{r.Device, strconv.Itoa(r.PID), r.Start, r.Verdict, r.Reason, r.TagID, r.Owner, r.Agent, r.Purpose, strconv.FormatBool(r.Mine)}
+		if frameworks {
+			ids := ""
+			if r.Frameworks != nil {
+				ids = r.Frameworks.String()
+			}
+			rec = append(rec, ids)
+		}
 		if err := cw.Write(rec); err != nil {
 			return err
 		}
@@ -73,14 +96,14 @@ func (rep *Report) WriteMarkdown(w io.Writer) error {
 		fmt.Fprintf(&b, "\n## %s\n\n", title)
 		switch verdicts[0] {
 		case ClaimInvalid:
-			b.WriteString("| Device | PID | Started | Process | Launch | Reason | Tag | Owner of the tag | Detail |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n")
+			b.WriteString("| Device | PID | Started | Process | Launch | Reason | Frameworks | Tag | Owner of the tag | Detail |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n")
 			for _, r := range rows {
-				fmt.Fprintf(&b, "| %s | %d | %s | %s | %s | %s | %s | %s | %s |\n", cell(r.Device), r.PID, r.Start, cell(r.Name), r.Launch, r.Reason, tagCell(r), cell(r.Owner), cell(r.Detail))
+				fmt.Fprintf(&b, "| %s | %d | %s | %s | %s | %s | %s | %s | %s | %s |\n", cell(r.Device), r.PID, r.Start, cell(r.Name), r.Launch, r.Reason, frameworksCell(r.Frameworks), tagCell(r), cell(r.Owner), cell(r.Detail))
 			}
 		case Untagged:
-			b.WriteString("| Device | PID | Started | Process | Agent | Account | Detail |\n| --- | --- | --- | --- | --- | --- | --- |\n")
+			b.WriteString("| Device | PID | Started | Process | Agent | Account | Frameworks | Detail |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n")
 			for _, r := range rows {
-				fmt.Fprintf(&b, "| %s | %d | %s | %s | %s | %s | %s |\n", cell(r.Device), r.PID, r.Start, cell(r.Name), cell(r.CatalogAgent), cell(accountCell(r)), cell(r.Detail))
+				fmt.Fprintf(&b, "| %s | %d | %s | %s | %s | %s | %s | %s |\n", cell(r.Device), r.PID, r.Start, cell(r.Name), cell(r.CatalogAgent), cell(accountCell(r)), frameworksCell(r.Frameworks), cell(r.Detail))
 			}
 		default:
 			b.WriteString("| Device | PID | Started | Process | Launch | Verdict | Tag | Owner | Agent | Purpose |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n")
@@ -105,7 +128,7 @@ func (rep *Report) WriteMarkdown(w io.Writer) error {
 	}
 	if len(found) > 0 {
 		b.WriteString("\n## Findings\n\nA finding says how an agent was started; it does not change its verdict. `unsafe-mode`: the command line asks for a mode that skips or lowers the agent's permission prompts (with a valid tag it is allowed by the tag's modes binding; one that is not allowed is a claim that does not hold, reason `binding-mismatch:mode`). `lifecycle-ancestor`: an untagged agent that a package manager's install script started.\n\n")
-		b.WriteString("| Device | PID | Started | Process | Verdict | Finding | Detail |\n| --- | --- | --- | --- | --- | --- | --- |\n")
+		b.WriteString("| Device | PID | Started | Process | Verdict | Finding | Frameworks | Detail |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n")
 		for _, r := range found {
 			for _, f := range r.Findings {
 				kind := f.Finding
@@ -116,7 +139,7 @@ func (rep *Report) WriteMarkdown(w io.Writer) error {
 				if r.Reason != "" {
 					verdict += ": " + r.Reason
 				}
-				fmt.Fprintf(&b, "| %s | %d | %s | %s | %s | %s | %s |\n", cell(r.Device), r.PID, r.Start, cell(r.Name), cell(verdict), kind, cell(f.Detail))
+				fmt.Fprintf(&b, "| %s | %d | %s | %s | %s | %s | %s | %s |\n", cell(r.Device), r.PID, r.Start, cell(r.Name), cell(verdict), kind, frameworksCell(f.Frameworks), cell(f.Detail))
 			}
 		}
 	}
@@ -207,4 +230,12 @@ func cell(s string) string {
 
 func oneLine(s string) string {
 	return strings.Join(strings.Fields(s), " ")
+}
+
+// frameworksCell writes framework ids for a table cell.
+func frameworksCell(r *framework.Refs) string {
+	if r == nil {
+		return ""
+	}
+	return r.String()
 }

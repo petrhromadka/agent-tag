@@ -571,7 +571,7 @@
         ['Mode', c.launch], ['Account', c.user], ['Host', c.host],
         ['Command', c.command ? h('span', { class: 'mono clamp', text: c.command }) : ''], ['Gateway', c.gateway],
         ['Exit code', c.exit_code != null ? String(c.exit_code) : ''],
-        ['Sub-agent', c.sub_agent], ['Chain', (c.chain || []).join(' → ')], ['Framework ids', (c.frameworks || []).join(', ')],
+        ['Sub-agent', c.sub_agent], ['Chain', (c.chain || []).join(' → ')], ['Framework ids', (c.frameworks || []).map((id) => id + ((AT.app.frameworks || {})[id] ? ' ' + AT.app.frameworks[id] : '')).join('; ')],
       ];
       const dl = h('dl', { class: 'tl-facts' }, pairs.filter((p) => p[1]).map((p) => h('div', { class: 'tl-fact', 'data-wide': ['Purpose', 'Command', 'Gateway', 'Chain', 'Framework ids'].includes(p[0]) ? '' : null }, h('dt', { text: p[0] }), h('dd', { class: p[0] === 'Gateway' ? 'mono' : null }, p[1]))));
       cardHost.replaceChildren(h('section', { class: 'card tl-card', 'aria-label': 'Agent card' },

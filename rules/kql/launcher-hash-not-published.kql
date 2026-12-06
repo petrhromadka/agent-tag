@@ -41,6 +41,17 @@
 // launcher that copies a genuine build is a genuine build. It sees only creations Defender recorded.
 // A published build can be misused: the reconciler's verdicts (launcher-not-genuine) are the check.
 //
+// GENERATED BEGIN frameworks: threat framework ids (go run ./cmd/rulegen; edit rules/frameworks.json)
+// MITRE ATLAS v2026.11 techniques: AML.T0074 Masquerading
+// MITRE ATLAS v2026.11 mitigations: AML.M0013 Code Signing; AML.M0014 Verify AI Artifacts
+// OWASP Agentic Top 10 2026: ASI03 Identity and Privilege Abuse;
+//   ASI04 Agentic Supply Chain Vulnerabilities
+// OWASP LLM Top 10 2025: LLM03:2025 Supply Chain
+// OWASP NHI Top 10 2025: NHI4:2025 Insecure Authentication
+// Why: A launcher whose image hash is not a published build.
+// Mapping: rules/frameworks.json; what is and is not covered: docs/threat-model.md
+// GENERATED END frameworks
+//
 // QUERY STARTS HERE
 DeviceProcessEvents
 | where ActionType == "ProcessCreated"

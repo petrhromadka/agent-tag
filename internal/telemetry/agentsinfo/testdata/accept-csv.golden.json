@@ -153,7 +153,23 @@
       "catalog_agent": "Gemini CLI",
       "sources": [
         "events"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0103"
+        ],
+        "atlas_mitigations": [
+          "AML.M0024",
+          "AML.M0026"
+        ],
+        "owasp_agentic": [
+          "ASI03",
+          "ASI10"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
     }
   ],
   "inventory": {
@@ -221,7 +237,23 @@
         "agent": "Gemini CLI",
         "agent_id": "a1000000-0000-0000-0000-000000000005",
         "processes": 1,
-        "detail": "Defender lists the agent, and 1 of its 1 agent processes ran without an agent-tag launcher"
+        "detail": "Defender lists the agent, and 1 of its 1 agent processes ran without an agent-tag launcher",
+        "frameworks": {
+          "atlas": [
+            "AML.T0103"
+          ],
+          "atlas_mitigations": [
+            "AML.M0024",
+            "AML.M0026"
+          ],
+          "owasp_agentic": [
+            "ASI03",
+            "ASI10"
+          ],
+          "owasp_nhi": [
+            "NHI4:2025"
+          ]
+        }
       }
     ]
   }

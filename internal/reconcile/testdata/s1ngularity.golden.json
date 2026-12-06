@@ -47,13 +47,83 @@
           "flags": [
             "--dangerously-skip-permissions"
           ],
-          "detail": "claude was started in bypass mode (--dangerously-skip-permissions) and no valid tag allows it"
+          "detail": "claude was started in bypass mode (--dangerously-skip-permissions) and no valid tag allows it",
+          "frameworks": {
+            "atlas": [
+              "AML.T0011.001",
+              "AML.T0053"
+            ],
+            "atlas_mitigations": [
+              "AML.M0029",
+              "AML.M0037"
+            ],
+            "owasp_agentic": [
+              "ASI02",
+              "ASI05"
+            ],
+            "owasp_llm": [
+              "LLM06:2025"
+            ],
+            "owasp_nhi": [
+              "NHI5:2025"
+            ]
+          }
         },
         {
           "finding": "lifecycle-ancestor",
-          "detail": "claude was started below npm install (pid 101), which runs the install scripts of packages -> dash -> node"
+          "detail": "claude was started below npm install (pid 101), which runs the install scripts of packages -> dash -> node",
+          "frameworks": {
+            "atlas": [
+              "AML.T0010.001",
+              "AML.T0011.001"
+            ],
+            "atlas_mitigations": [
+              "AML.M0014"
+            ],
+            "owasp_agentic": [
+              "ASI04",
+              "ASI05"
+            ],
+            "owasp_llm": [
+              "LLM03:2025"
+            ],
+            "owasp_nhi": [
+              "NHI3:2025"
+            ]
+          }
         }
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0010.001",
+          "AML.T0011.001",
+          "AML.T0053",
+          "AML.T0103"
+        ],
+        "atlas_mitigations": [
+          "AML.M0014",
+          "AML.M0024",
+          "AML.M0026",
+          "AML.M0029",
+          "AML.M0037"
+        ],
+        "owasp_agentic": [
+          "ASI02",
+          "ASI03",
+          "ASI04",
+          "ASI05",
+          "ASI10"
+        ],
+        "owasp_llm": [
+          "LLM03:2025",
+          "LLM06:2025"
+        ],
+        "owasp_nhi": [
+          "NHI3:2025",
+          "NHI4:2025",
+          "NHI5:2025"
+        ]
+      }
     },
     {
       "device": "dev-laptop.example.com",
@@ -81,13 +151,83 @@
           "flags": [
             "--yolo"
           ],
-          "detail": "gemini was started in bypass mode (--yolo) and no valid tag allows it"
+          "detail": "gemini was started in bypass mode (--yolo) and no valid tag allows it",
+          "frameworks": {
+            "atlas": [
+              "AML.T0011.001",
+              "AML.T0053"
+            ],
+            "atlas_mitigations": [
+              "AML.M0029",
+              "AML.M0037"
+            ],
+            "owasp_agentic": [
+              "ASI02",
+              "ASI05"
+            ],
+            "owasp_llm": [
+              "LLM06:2025"
+            ],
+            "owasp_nhi": [
+              "NHI5:2025"
+            ]
+          }
         },
         {
           "finding": "lifecycle-ancestor",
-          "detail": "gemini was started below npm install (pid 101), which runs the install scripts of packages -> dash -> node"
+          "detail": "gemini was started below npm install (pid 101), which runs the install scripts of packages -> dash -> node",
+          "frameworks": {
+            "atlas": [
+              "AML.T0010.001",
+              "AML.T0011.001"
+            ],
+            "atlas_mitigations": [
+              "AML.M0014"
+            ],
+            "owasp_agentic": [
+              "ASI04",
+              "ASI05"
+            ],
+            "owasp_llm": [
+              "LLM03:2025"
+            ],
+            "owasp_nhi": [
+              "NHI3:2025"
+            ]
+          }
         }
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0010.001",
+          "AML.T0011.001",
+          "AML.T0053",
+          "AML.T0103"
+        ],
+        "atlas_mitigations": [
+          "AML.M0014",
+          "AML.M0024",
+          "AML.M0026",
+          "AML.M0029",
+          "AML.M0037"
+        ],
+        "owasp_agentic": [
+          "ASI02",
+          "ASI03",
+          "ASI04",
+          "ASI05",
+          "ASI10"
+        ],
+        "owasp_llm": [
+          "LLM03:2025",
+          "LLM06:2025"
+        ],
+        "owasp_nhi": [
+          "NHI3:2025",
+          "NHI4:2025",
+          "NHI5:2025"
+        ]
+      }
     },
     {
       "device": "dev-laptop.example.com",
@@ -107,7 +247,23 @@
       "catalog_agent": "Claude Code",
       "sources": [
         "events"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0103"
+        ],
+        "atlas_mitigations": [
+          "AML.M0024",
+          "AML.M0026"
+        ],
+        "owasp_agentic": [
+          "ASI03",
+          "ASI10"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
     },
     {
       "device": "dev-laptop.example.com",
@@ -131,7 +287,23 @@
       },
       "sources": [
         "events"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0103"
+        ],
+        "atlas_mitigations": [
+          "AML.M0024",
+          "AML.M0026"
+        ],
+        "owasp_agentic": [
+          "ASI03",
+          "ASI10"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
     },
     {
       "device": "dev-laptop.example.com",
@@ -156,7 +328,23 @@
       },
       "sources": [
         "events"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0103"
+        ],
+        "atlas_mitigations": [
+          "AML.M0024",
+          "AML.M0026"
+        ],
+        "owasp_agentic": [
+          "ASI03",
+          "ASI10"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
     },
     {
       "device": "dev-laptop.example.com",
@@ -176,7 +364,23 @@
       "catalog_agent": "Claude Code",
       "sources": [
         "events"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0103"
+        ],
+        "atlas_mitigations": [
+          "AML.M0024",
+          "AML.M0026"
+        ],
+        "owasp_agentic": [
+          "ASI03",
+          "ASI10"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
     },
     {
       "device": "dev-laptop.example.com",
@@ -196,7 +400,23 @@
       "catalog_agent": "Claude Code",
       "sources": [
         "events"
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0103"
+        ],
+        "atlas_mitigations": [
+          "AML.M0024",
+          "AML.M0026"
+        ],
+        "owasp_agentic": [
+          "ASI03",
+          "ASI10"
+        ],
+        "owasp_nhi": [
+          "NHI4:2025"
+        ]
+      }
     },
     {
       "device": "dev-laptop.example.com",
@@ -220,9 +440,53 @@
       "findings": [
         {
           "finding": "lifecycle-ancestor",
-          "detail": "claude was started below pnpm install (pid 501), which runs the install scripts of packages -> dash"
+          "detail": "claude was started below pnpm install (pid 501), which runs the install scripts of packages -> dash",
+          "frameworks": {
+            "atlas": [
+              "AML.T0010.001",
+              "AML.T0011.001"
+            ],
+            "atlas_mitigations": [
+              "AML.M0014"
+            ],
+            "owasp_agentic": [
+              "ASI04",
+              "ASI05"
+            ],
+            "owasp_llm": [
+              "LLM03:2025"
+            ],
+            "owasp_nhi": [
+              "NHI3:2025"
+            ]
+          }
         }
-      ]
+      ],
+      "frameworks": {
+        "atlas": [
+          "AML.T0010.001",
+          "AML.T0011.001",
+          "AML.T0103"
+        ],
+        "atlas_mitigations": [
+          "AML.M0014",
+          "AML.M0024",
+          "AML.M0026"
+        ],
+        "owasp_agentic": [
+          "ASI03",
+          "ASI04",
+          "ASI05",
+          "ASI10"
+        ],
+        "owasp_llm": [
+          "LLM03:2025"
+        ],
+        "owasp_nhi": [
+          "NHI3:2025",
+          "NHI4:2025"
+        ]
+      }
     }
   ]
 }

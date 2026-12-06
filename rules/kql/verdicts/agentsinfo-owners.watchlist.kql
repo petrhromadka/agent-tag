@@ -51,6 +51,13 @@
 // - AgentsInfo is a snapshot of Defender's discovery, not a launch record.
 //
 // REPLACE: lookback, and the lookup URL below.
+//
+// GENERATED BEGIN frameworks: threat framework ids (go run ./cmd/rulegen; edit rules/frameworks.json)
+// MITRE ATLAS v2026.11 mitigations: AML.M0024 AI Telemetry Logging and Monitoring
+// OWASP Agentic Top 10 2026: ASI10 Rogue Agents
+// Why: Defender's local agent inventory annotated with verdicts: visibility.
+// Mapping: rules/frameworks.json; what is and is not covered: docs/threat-model.md
+// GENERATED END frameworks
 let lookback = 7d;
 // GENERATED BEGIN kql-names: process names of agents (go run ./cmd/rulegen; edit catalog/agents.json)
 let KnownAgents = dynamic([

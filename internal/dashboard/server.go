@@ -32,6 +32,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/petrhromadka/agent-tag/internal/framework"
 	"github.com/petrhromadka/agent-tag/internal/inventory"
 	"github.com/petrhromadka/agent-tag/internal/reconcile"
 )
@@ -372,6 +373,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch r.URL.Path {
 	case "/api/meta":
 		s.serveMeta(w, r)
+	case "/api/frameworks":
+		s.sendJSON(w, r, frameworkNames())
 	case "/api/scan":
 		s.serveScan(w, r)
 	case "/api/tags":
@@ -814,4 +817,21 @@ func (s *Server) serveAsset(w http.ResponseWriter, r *http.Request) {
 		s.Warm()
 	}
 	s.send(w, r, assetTypes[path.Ext(name)], b, "")
+}
+
+// frameworkNames returns the names of every framework id of the mapping (MITRE
+// ATLAS, OWASP Agentic, LLM and NHI Top 10), by id: the detail view of an agent
+// shows them next to the ids its rows carry (/api/frameworks).
+func frameworkNames() map[string]string {
+	d := framework.Default()
+	names := map[string]string{}
+	for id, t := range d.Items.ATLAS.Techniques {
+		names[id] = t.Name
+	}
+	for _, m := range []map[string]string{d.Items.ATLAS.Mitigations, d.Items.Agentic, d.Items.LLM, d.Items.NHI} {
+		for id, n := range m {
+			names[id] = n
+		}
+	}
+	return names
 }

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/petrhromadka/agent-tag/internal/chain"
+	"github.com/petrhromadka/agent-tag/internal/framework"
 	"github.com/petrhromadka/agent-tag/internal/telemetry"
 )
 
@@ -109,6 +110,8 @@ type GatewayFinding struct {
 	TagID    string `json:"tag_id,omitempty"`
 	Requests int    `json:"requests,omitempty"`
 	Detail   string `json:"detail"`
+	// Frameworks are the threat framework ids of the finding (rules/frameworks.json).
+	Frameworks *framework.Refs `json:"frameworks,omitempty"`
 }
 
 // gwRecord is one line of a gateway log, the members the correlation reads.

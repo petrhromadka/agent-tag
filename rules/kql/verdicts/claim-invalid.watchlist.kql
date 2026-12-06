@@ -30,6 +30,18 @@
 // forged launch gives two or three rows.
 //
 // REPLACE: lookback, and the lookup URL below.
+//
+// GENERATED BEGIN frameworks: threat framework ids (go run ./cmd/rulegen; edit rules/frameworks.json)
+// MITRE ATLAS v2026.11 techniques: AML.T0012 Valid Accounts; AML.T0073 Impersonation;
+//   AML.T0074 Masquerading; AML.T0091 Use Alternate Authentication Material
+// MITRE ATLAS v2026.11 mitigations: AML.M0013 Code Signing;
+//   AML.M0026 Manage AI Agent Service Access
+// OWASP Agentic Top 10 2026: ASI03 Identity and Privilege Abuse
+// OWASP NHI Top 10 2025: NHI1:2025 Improper Offboarding; NHI4:2025 Insecure Authentication;
+//   NHI9:2025 NHI Reuse
+// Why: A launch whose tag claim failed verification.
+// Mapping: rules/frameworks.json; what is and is not covered: docs/threat-model.md
+// GENERATED END frameworks
 let lookback = 7d;
 // VERDICT SOURCE BEGIN
 // REPLACE: the alias of the watchlist that holds lookup.csv (SearchKey: device). Sentinel returns

@@ -28,6 +28,16 @@
 // verdicts (rules/kql/verdicts/) are the stronger signal.
 //
 // Custom detection rules need Timestamp, DeviceId and ReportId in the output.
+//
+// GENERATED BEGIN frameworks: threat framework ids (go run ./cmd/rulegen; edit rules/frameworks.json)
+// MITRE ATLAS v2026.11 techniques: AML.T0103 Deploy AI Agent
+// MITRE ATLAS v2026.11 mitigations: AML.M0024 AI Telemetry Logging and Monitoring;
+//   AML.M0026 Manage AI Agent Service Access
+// OWASP Agentic Top 10 2026: ASI03 Identity and Privilege Abuse; ASI10 Rogue Agents
+// OWASP NHI Top 10 2025: NHI4:2025 Insecure Authentication
+// Why: A known agent started without an agent-tag launcher.
+// Mapping: rules/frameworks.json; what is and is not covered: docs/threat-model.md
+// GENERATED END frameworks
 let lookback = 1d;
 // GENERATED BEGIN kql-names: process names of agents (go run ./cmd/rulegen; edit catalog/agents.json)
 let KnownAgents = dynamic([

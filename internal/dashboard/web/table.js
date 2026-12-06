@@ -131,6 +131,7 @@
       a.reason ? h('p', { class: 'why-code' }, 'Reason code ', h('code', { text: a.reason })) : null,
       a.detail ? h('p', { class: 'why-detail', text: a.detail }) : null,
       findingsBlock(a),
+      frameworksBlock(a),
       enforceBlock(a),
       a.claims_my_key && !a.mine ? h('p', { class: 'why-warn' }, h('strong', { text: 'Poses as your agent. ' }),
         'It claims a tag of your own key, but the claim does not hold.') : null);
@@ -147,6 +148,25 @@
       h('strong', { text: ' ' + (FINDING_TITLE[f.finding] || f.finding) + (f.allowed ? ', allowed by the tag' : '') + '. ' }),
       f.detail ? f.detail + '.' : '',
       f.flags && f.flags.length ? [' Flags ', f.flags.map((x, i) => [i ? ', ' : '', h('code', { text: x })])] : null)));
+  }
+
+  // frameworksBlock lists the MITRE ATLAS and OWASP ids of the verdict reason and the findings
+  // (rules/frameworks.json), each with its name. An id says what the result is evidence of; it does
+  // not say that agent-tag covers the item (docs/threat-model.md).
+  const FRAMEWORKS = [['atlas', 'ATLAS technique'], ['atlas_mitigations', 'ATLAS mitigation'], ['owasp_agentic', 'OWASP Agentic'], ['owasp_llm', 'OWASP LLM'], ['owasp_nhi', 'OWASP NHI']];
+  function frameworkIDs(a) {
+    const f = a.frameworks || {};
+    return FRAMEWORKS.flatMap(([k]) => f[k] || []);
+  }
+  function frameworksBlock(a) {
+    const f = a.frameworks;
+    if (!f || !frameworkIDs(a).length) return null;
+    const names = app.frameworks || {};
+    return h('div', { class: 'why-frameworks', 'aria-label': 'Threat frameworks' },
+      h('p', { class: 'fw-title', text: 'Threat frameworks' }),
+      h('dl', { class: 'fw-list' }, FRAMEWORKS.filter(([k]) => (f[k] || []).length).map(([k, label]) => h('div', { class: 'fw-row' },
+        h('dt', { text: label }),
+        h('dd', {}, f[k].map((id) => h('span', { class: 'fw-id', title: names[id] || null }, h('code', { text: id }), names[id] ? ' ' + names[id] : '')))))));
   }
 
   // enforceBlock says what enforcement did about an agent whose tag no longer holds.
@@ -219,7 +239,7 @@
   function summaryText(a, cat) {
     const lines = [(a.name || '?') + ' (pid ' + a.pid + ') on ' + (a.device || '?'), 'Verdict: ' + CAT[cat].label + (a.reason ? ' (' + a.reason + ')' : '')];
     const add = (k, v) => { if (v) lines.push(k + ': ' + v); };
-    add('Detail', a.detail); for (const f of a.findings || []) add('Finding', f.finding + (f.mode ? ' (' + f.mode + (f.allowed ? ', allowed' : '') + ')' : '') + ': ' + f.detail); const enf = enforceInfo(a); if (enf) add('Enforcement', enf.label); add('Tag', a.tag_id); add('Owner', a.owner); add('Agent', a.agent); add('Account', accountName(a));
+    add('Detail', a.detail); for (const f of a.findings || []) add('Finding', f.finding + (f.mode ? ' (' + f.mode + (f.allowed ? ', allowed' : '') + ')' : '') + ': ' + f.detail); add('Frameworks', frameworkIDs(a).join(' ')); const enf = enforceInfo(a); if (enf) add('Enforcement', enf.label); add('Tag', a.tag_id); add('Owner', a.owner); add('Agent', a.agent); add('Account', accountName(a));
     add('Image', a.image); add('SHA-256', a.sha256); add('Started', a.start);
     return lines.join('\n');
   }

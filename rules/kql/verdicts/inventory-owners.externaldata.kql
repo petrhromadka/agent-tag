@@ -25,6 +25,13 @@
 // whatever the agent started.
 //
 // REPLACE: lookback, and the lookup URL below.
+//
+// GENERATED BEGIN frameworks: threat framework ids (go run ./cmd/rulegen; edit rules/frameworks.json)
+// MITRE ATLAS v2026.11 mitigations: AML.M0024 AI Telemetry Logging and Monitoring
+// OWASP Agentic Top 10 2026: ASI10 Rogue Agents
+// Why: Inventory of verified agents by tag with owner names: visibility.
+// Mapping: rules/frameworks.json; what is and is not covered: docs/threat-model.md
+// GENERATED END frameworks
 let lookback = 30d;
 let Launchers = dynamic(["agent-tag", "agent-tag.exe"]);
 // VERDICT SOURCE BEGIN

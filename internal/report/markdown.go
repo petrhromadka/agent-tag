@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/petrhromadka/agent-tag/internal/framework"
 	"github.com/petrhromadka/agent-tag/internal/reconcile"
 )
 
@@ -43,7 +44,7 @@ func (r *Report) WriteMarkdown(w io.Writer) error {
 		if as := r.Attention(); len(as) == 0 {
 			b.WriteString("Nothing here: no untagged, foreign or invalid agents in these inputs.\n\n")
 		} else {
-			b.WriteString("| Verdict | Agent | Host | Started | Process | Owner of the tag | Detail |\n| --- | --- | --- | --- | --- | --- | --- |\n")
+			b.WriteString("| Verdict | Agent | Host | Started | Process | Owner of the tag | Frameworks | Detail |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n")
 			for i, a := range as {
 				if i == maxListed {
 					fmt.Fprintf(&b, "\nand %d more: see the JSON the report was built from.\n", len(as)-maxListed)
@@ -57,8 +58,8 @@ func (r *Report) WriteMarkdown(w io.Writer) error {
 				for _, f := range row.Findings {
 					detail = strings.TrimSpace(detail + " **" + mdText(findingLabel(f)) + ":** " + mdText(oneLine(f.Detail)) + ".")
 				}
-				fmt.Fprintf(&b, "| %s | %s | %s | %s | %s (pid %d) | %s | %s |\n",
-					mdText(badgeText(&a)), mdText(AgentLabel(row)), mdText(deviceOr(row.Device)), timeText(row.Start), mdText(nz(row.Name, "unknown")), row.PID, mdText(row.Owner), detail)
+				fmt.Fprintf(&b, "| %s | %s | %s | %s | %s (pid %d) | %s | %s | %s |\n",
+					mdText(badgeText(&a)), mdText(AgentLabel(row)), mdText(deviceOr(row.Device)), timeText(row.Start), mdText(nz(row.Name, "unknown")), row.PID, mdText(row.Owner), mdFrameworks(row.Frameworks), detail)
 			}
 			b.WriteString("\n")
 		}
@@ -77,6 +78,7 @@ func (r *Report) WriteMarkdown(w io.Writer) error {
 		b.WriteString("\n")
 	}
 	b.WriteString("\n")
+	r.mdFrameworks(&b)
 
 	if r.GatewayOnly {
 		r.mdTraffic(&b)
@@ -355,4 +357,26 @@ func mdCode(s string) string {
 	s = strings.Join(strings.Fields(strip(s)), " ")
 	s = strings.ReplaceAll(s, "`", "'")
 	return strings.ReplaceAll(s, "|", "\\|")
+}
+
+// mdFrameworks writes framework ids for a table cell: the ids, space
+// separated.
+func mdFrameworks(r *framework.Refs) string {
+	if r == nil {
+		return ""
+	}
+	return r.String()
+}
+
+// mdFrameworks writes the section of the framework ids of the report.
+func (r *Report) mdFrameworks(b *strings.Builder) {
+	if len(r.Frameworks) == 0 {
+		return
+	}
+	b.WriteString("## Threat frameworks\n\nThe MITRE ATLAS and OWASP ids of what this report found, for audits and tickets. An id says what a result is evidence of, not that agent-tag covers the item: `docs/threat-model.md` has the coverage.\n\n")
+	b.WriteString("| Framework | Id | Name | Agents | Findings |\n| --- | --- | --- | ---: | ---: |\n")
+	for _, u := range r.Frameworks {
+		fmt.Fprintf(b, "| %s | `%s` | %s | %d | %d |\n", u.Framework, u.ID, mdText(u.Name), u.Agents, u.Findings)
+	}
+	b.WriteString("\n")
 }

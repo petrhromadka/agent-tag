@@ -37,6 +37,16 @@
 // A custom detection raises at most 150 alerts per run.
 //
 // REPLACE: AcceptedVerdicts, ReconcileLag, lookback, and the lookup URL below.
+//
+// GENERATED BEGIN frameworks: threat framework ids (go run ./cmd/rulegen; edit rules/frameworks.json)
+// MITRE ATLAS v2026.11 techniques: AML.T0103 Deploy AI Agent
+// MITRE ATLAS v2026.11 mitigations: AML.M0024 AI Telemetry Logging and Monitoring;
+//   AML.M0026 Manage AI Agent Service Access
+// OWASP Agentic Top 10 2026: ASI03 Identity and Privilege Abuse; ASI10 Rogue Agents
+// OWASP NHI Top 10 2025: NHI4:2025 Insecure Authentication
+// Why: An agent process without a verified launch, from the reconciler's verdicts.
+// Mapping: rules/frameworks.json; what is and is not covered: docs/threat-model.md
+// GENERATED END frameworks
 let lookback = 1d;
 let ReconcileLag = 1h;
 let AcceptedVerdicts = dynamic(["verified", "other-owner"]);
