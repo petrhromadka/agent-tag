@@ -46,6 +46,11 @@ func (rep *Report) Events(now time.Time) []siemfmt.Event {
 			out = append(out, f.Event(runTime))
 		}
 	}
+	if rep.Egress != nil {
+		for _, f := range rep.Egress.Findings {
+			out = append(out, f.Event(runTime))
+		}
+	}
 	return out
 }
 
@@ -90,6 +95,14 @@ func (f InventoryFinding) Event(now time.Time) siemfmt.Event {
 	return siemfmt.Event{Kind: siemfmt.KindFinding, Source: "reconcile", Time: now, Device: f.Device, TagID: f.TagID,
 		Owner: f.Owner, Agent: f.Agent, Account: f.Account, Reason: f.Reason, Finding: f.Finding, Detail: f.Detail,
 		Frameworks: f.Frameworks, Key: "inventory|" + f.Finding + "|" + f.Device + "|" + f.Account + "|" + f.Agent + "|" + f.AgentID}
+}
+
+// Event returns the finding of the AI egress join as an event. The host that
+// was reached is in the detail.
+func (f EgressFinding) Event(now time.Time) siemfmt.Event {
+	return siemfmt.Event{Kind: siemfmt.KindFinding, Source: "reconcile", Time: now, Device: nz(f.Device, f.Client), PID: f.PID, Start: f.Start, ProcessName: f.Process,
+		TagID: f.TagID, Owner: f.Owner, Agent: f.Agent, Account: f.Account, Verdict: f.Verdict, Reason: f.Reason, Finding: f.Finding, Detail: f.Detail,
+		Frameworks: f.Frameworks, Key: "egress|" + f.Finding + "|" + f.Via + "|" + nz(f.Device, f.Client) + "|" + f.Account + "|" + strconv.Itoa(f.PID) + "|" + f.Start + "|" + f.Host + "|" + f.Variable}
 }
 
 // event returns the facts of an agent row that every event about it has.

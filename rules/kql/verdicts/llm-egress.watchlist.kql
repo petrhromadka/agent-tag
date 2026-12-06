@@ -84,28 +84,78 @@ DeviceNetworkEvents
 // Model API hosts (generated). A host with a * in the catalog is a prefix and a suffix with at
 // least one character between them (strlen), so "bedrock-runtime.*.amazonaws.com" is
 // startswith "bedrock-runtime." and endswith ".amazonaws.com".
-// GENERATED BEGIN kql-llm-hosts: model API hosts of the catalog (go run ./cmd/rulegen; edit catalog/agents.json)
+// GENERATED BEGIN kql-llm-hosts: model API hosts of the catalog (go run ./cmd/rulegen; edit catalog/endpoints.json)
 | where Host in~ (
-        "aicode.googleapis.com", "aiplatform.googleapis.com", "ampcode.com", "api.anthropic.com",
-        "api.cline.bot", "api.cohere.com", "api.continue.dev", "api.deepseek.com", "api.devin.ai",
-        "api.eu.factory.ai", "api.factory.ai", "api.fireworks.ai", "api.groq.com", "api.kimi.com",
-        "api.mistral.ai", "api.openai.com", "api.perplexity.ai", "api.together.ai",
-        "api.together.xyz", "api.x.ai", "api2.cursor.sh", "api5.cursor.sh", "app.devin.ai",
-        "auth.kimi.com", "businessaicode.eu.rep.googleapis.com", "businessaicode.googleapis.com",
-        "businessaicode.us.rep.googleapis.com", "chatgpt.com", "cloudcode-pa.googleapis.com",
-        "copilot-proxy.githubusercontent.com", "daily-cloudcode-pa.googleapis.com",
-        "generativelanguage.googleapis.com", "hyper.charm.land", "opencode.ai", "openrouter.ai",
-        "q.eu-central-1.amazonaws.com", "q.us-east-1.amazonaws.com", "runtime.eu-central-1.kiro.dev",
-        "runtime.us-east-1.kiro.dev")
+        "ai-gateway.helicone.ai", "ai-gateway.kilo.ai", "ai-gateway.vercel.sh",
+        "aicode.googleapis.com", "aihubmix.com", "aip.baidubce.com", "aiplatform.googleapis.com",
+        "ampcode.com", "anthropic.helicone.ai", "api-inference.huggingface.co", "api.302.ai",
+        "api.ai21.com", "api.aimlapi.com", "api.aisa.one", "api.aleph-alpha.com",
+        "api.anthropic.com", "api.arliai.com", "api.baichuan-ai.com", "api.cerebras.ai",
+        "api.chatanywhere.org", "api.chatanywhere.tech", "api.cline.bot", "api.cohere.ai",
+        "api.cohere.com", "api.continue.dev", "api.deepinfra.com", "api.deepseek.com",
+        "api.devin.ai", "api.edenai.run", "api.eu.factory.ai", "api.factory.ai",
+        "api.featherless.ai", "api.fireworks.ai", "api.friendli.ai", "api.groq.com",
+        "api.hunyuan.cloud.tencent.com", "api.hyperbolic.xyz", "api.inceptionlabs.ai",
+        "api.inference.net", "api.keywordsai.co", "api.kilo.ai", "api.kilocode.ai", "api.kimi.com",
+        "api.kluster.ai", "api.lingyiwanwu.com", "api.llama.com", "api.llmgateway.io",
+        "api.minimax.io", "api.minimaxi.com", "api.mistral.ai", "api.moonshot.ai", "api.moonshot.cn",
+        "api.notdiamond.ai", "api.novita.ai", "api.ohmygpt.com", "api.openai-hk.com",
+        "api.openai.com", "api.parasail.io", "api.perplexity.ai", "api.poe.com", "api.portkey.ai",
+        "api.puter.com", "api.reka.ai", "api.replicate.com", "api.respan.ai", "api.runpod.ai",
+        "api.sambanova.ai", "api.sarvam.ai", "api.siliconflow.cn", "api.siliconflow.com",
+        "api.stepfun.com", "api.studio.nebius.com", "api.together.ai", "api.together.xyz",
+        "api.tokenfactory.nebius.com", "api.unify.ai", "api.upstage.ai", "api.v0.dev",
+        "api.venice.ai", "api.withmartian.com", "api.writer.com", "api.x.ai", "api.z.ai",
+        "api2.cursor.sh", "api5.cursor.sh", "apic1.ohmycdn.com", "app.devin.ai",
+        "ark.cn-beijing.volces.com", "auth.kimi.com", "auth.openai.com",
+        "businessaicode.eu.rep.googleapis.com", "businessaicode.googleapis.com",
+        "businessaicode.us.rep.googleapis.com", "c-z0-api-01.hash070.com", "chatgpt.com",
+        "claude.googleapis.com", "cloudcode-pa.googleapis.com", "codestral.mistral.ai",
+        "console.anthropic.com", "copilot-proxy.githubusercontent.com", "cursor-cdn.com",
+        "daily-cloudcode-pa.googleapis.com", "dashscope-intl.aliyuncs.com", "dashscope.aliyuncs.com",
+        "gateway.ai.cloudflare.com", "gen.pollinations.ai", "generativelanguage.googleapis.com",
+        "glama.ai", "hyper.charm.land", "inference.baseten.co", "integrate.api.nvidia.com",
+        "llm.chutes.ai", "marketplace.cursorapi.com", "models.github.ai",
+        "models.inference.ai.azure.com", "nano-gpt.com", "oa.api2d.net", "oai.helicone.ai",
+        "open.bigmodel.cn", "opencode.ai", "openrouter.ai", "platform.claude.com",
+        "q.eu-central-1.amazonaws.com", "q.us-east-1.amazonaws.com", "qianfan.baidubce.com",
+        "router.huggingface.co", "router.requesty.ai", "runtime.eu-central-1.kiro.dev",
+        "runtime.us-east-1.kiro.dev", "spark-api-open.xf-yun.com", "statsig.anthropic.com",
+        "text.pollinations.ai", "withmartian.com")
     or (Host endswith "-aiplatform.googleapis.com" and strlen(Host) > 26)
+    or (Host endswith ".api.augmentcode.com" and strlen(Host) > 20)
     or (Host endswith ".api5.cursor.sh" and strlen(Host) > 15)
+    or (Host endswith ".business.githubcopilot.com" and strlen(Host) > 27)
     or (Host endswith ".codeium.com" and strlen(Host) > 12)
+    or (Host endswith ".codeiumdata.com" and strlen(Host) > 16)
+    or (Host endswith ".cognitiveservices.azure.com" and strlen(Host) > 28)
+    or (Host endswith ".crazyrouter.com" and strlen(Host) > 16)
+    or (Host endswith ".cursor.sh" and strlen(Host) > 10)
+    or (Host endswith ".devin.ai" and strlen(Host) > 9)
+    or (Host endswith ".endpoints.huggingface.cloud" and strlen(Host) > 28)
+    or (Host endswith ".enterprise.githubcopilot.com" and strlen(Host) > 29)
+    or (Host endswith ".factory.ai" and strlen(Host) > 11)
     or (Host endswith ".githubcopilot.com" and strlen(Host) > 18)
+    or (Host endswith ".individual.githubcopilot.com" and strlen(Host) > 29)
+    or (Host endswith ".kiro.aws.dev" and strlen(Host) > 13)
+    or (Host endswith ".kiro.dev" and strlen(Host) > 9)
+    or (Host endswith ".lepton.run" and strlen(Host) > 11)
+    or (Host endswith ".mchost.guru" and strlen(Host) > 12)
+    or (Host endswith ".modal.run" and strlen(Host) > 10)
     or (Host endswith ".openai.azure.com" and strlen(Host) > 17)
     or (Host endswith ".services.ai.azure.com" and strlen(Host) > 22)
+    or (Host endswith ".tabnine.com" and strlen(Host) > 12)
+    or (Host endswith ".trae.ai" and strlen(Host) > 8)
+    or (Host endswith ".traeapi.us" and strlen(Host) > 11)
+    or (Host endswith ".windsurf.com" and strlen(Host) > 13)
+    or (Host endswith ".zed.dev" and strlen(Host) > 8)
+    or (Host startswith "aws-external-anthropic." and Host endswith ".api.aws" and strlen(Host) > 31)
+    or (Host startswith "bedrock-agent-runtime-fips." and Host endswith ".amazonaws.com" and strlen(Host) > 41)
+    or (Host startswith "bedrock-agent-runtime." and Host endswith ".amazonaws.com" and strlen(Host) > 36)
     or (Host startswith "bedrock-mantle." and Host endswith ".api.aws" and strlen(Host) > 23)
     or (Host startswith "bedrock-runtime-fips." and Host endswith ".amazonaws.com" and strlen(Host) > 35)
     or (Host startswith "bedrock-runtime." and Host endswith ".amazonaws.com" and strlen(Host) > 30)
+    or (Host startswith "q." and Host endswith ".amazonaws.com" and strlen(Host) > 16)
 // GENERATED END kql-llm-hosts
 | where InitiatingProcessFileName !in~ (Browsers) and InitiatingProcessFileName !in~ (Editors)
 | extend DeviceKey = tolower(DeviceName)

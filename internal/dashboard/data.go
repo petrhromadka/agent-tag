@@ -280,7 +280,10 @@ type ReportPayload struct {
 	Agents    []Agent           `json:"agents"`
 	Launchers []reconcile.Row   `json:"launchers"`
 	LLM       *reconcile.LLM    `json:"llm,omitempty"`
-	Problems  []string          `json:"problems,omitempty"`
+	// Egress is the AI egress join of the report (network telemetry with the
+	// verdicts and the AI endpoint catalog), when it has one.
+	Egress   *reconcile.Egress `json:"egress,omitempty"`
+	Problems []string          `json:"problems,omitempty"`
 }
 
 // loadReport reads a report written by 'agent-tag reconcile --format json'
@@ -316,7 +319,7 @@ func loadReport(path string) (*ReportPayload, error) {
 	}
 	return &ReportPayload{
 		File: path, Modified: fi.ModTime().UTC().Format(time.RFC3339),
-		Counts: rep.Counts, Inputs: rep.Inputs, Agents: agents, Launchers: launchers, LLM: rep.LLM, Problems: rep.Problems,
+		Counts: rep.Counts, Inputs: rep.Inputs, Agents: agents, Launchers: launchers, LLM: rep.LLM, Egress: rep.Egress, Problems: rep.Problems,
 	}, nil
 }
 

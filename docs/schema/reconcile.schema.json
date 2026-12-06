@@ -592,6 +592,83 @@
         }
       }
     },
+    "egress": {
+      "type": "object",
+      "description": "Present when network telemetry was given (--input sysmon-net, defender-net, elastic-net, zeek, proxy or network): connections and DNS queries joined with the verdicts and the AI endpoint catalog (catalog/endpoints.json). Counts of events are events; findings are per process (or per device, account or client for a log that names no process) and host. See docs/reconcile.md.",
+      "required": ["counts", "hosts"],
+      "properties": {
+        "counts": {
+          "type": "object",
+          "required": ["events", "matched", "attributed", "by_process", "unattributed", "outside_scope", "relay"],
+          "properties": {
+            "events": {"type": "integer", "description": "Network events read."},
+            "matched": {"type": "integer", "description": "Events that name an endpoint of the catalog: by name, by the DNS answers of the same client, or by a documented address range."},
+            "shared": {"type": "integer", "description": "Matched events to a shared host, which never make a finding."},
+            "excluded": {"type": "integer", "description": "Matched events of a browser or an editor, which are left alone."},
+            "attributed": {"type": "integer", "description": "Events with an accepted verdict behind them that stayed inside the tag's scope."},
+            "by_process": {"type": "integer", "description": "Attributed events that joined a process of the telemetry."},
+            "unattributed": {"type": "integer", "description": "egress-unattributed findings."},
+            "outside_scope": {"type": "integer", "description": "egress-outside-scope findings."},
+            "relay": {"type": "integer", "description": "relay-candidate findings."},
+            "unmatched": {"type": "integer", "description": "Events that name a host and no endpoint of the catalog."}
+          }
+        },
+        "hosts": {
+          "type": "array",
+          "description": "The AI endpoints that were reached, with the most unattributed and outside-scope traffic first.",
+          "items": {
+            "type": "object",
+            "required": ["host", "endpoint", "provider", "category", "confidence", "events", "attributed", "unattributed", "outside_scope"],
+            "properties": {
+              "host": {"type": "string", "description": "The host as the telemetry gave it, or the name the DNS answers of the client gave for an address."},
+              "endpoint": {"type": "string", "description": "The catalog entry that matched (it may hold one *)."},
+              "provider": {"type": "string"},
+              "category": {"enum": ["model-provider", "inference-platform", "aggregator", "gateway", "relay", "dev-tool", "agent-backend", "web-assistant", "agent-infra", "model-download"]},
+              "confidence": {"enum": ["high", "medium", "low"]},
+              "shared": {"const": true},
+              "events": {"type": "integer"},
+              "attributed": {"type": "integer"},
+              "unattributed": {"type": "integer"},
+              "outside_scope": {"type": "integer"},
+              "sources": {"type": "array", "items": {"type": "string"}}
+            }
+          }
+        },
+        "findings": {
+          "type": "array",
+          "description": "Ordered by finding, device, process and host.",
+          "items": {
+            "type": "object",
+            "required": ["finding", "via", "host", "events", "detail"],
+            "properties": {
+              "finding": {"enum": ["egress-unattributed", "egress-outside-scope", "relay-candidate"]},
+              "reason": {"enum": ["no-verdict", "process-not-in-telemetry", "device-has-no-accepted-agent", "account-has-no-accepted-agent", "client-not-in-telemetry", "base-url-variable", "model-api-path"]},
+              "via": {"enum": ["process", "device", "account", "client"], "description": "What the finding is attributed by: the process, the device of a client address, the account of a proxy log, or the bare client address."},
+              "device": {"type": "string"},
+              "client": {"type": "string"},
+              "account": {"type": "string"},
+              "pid": {"type": "integer"},
+              "start": {"type": "string"},
+              "process": {"type": "string"},
+              "verdict": {"type": "string", "description": "The verdict of the agent the process belongs to; absent for a process that belongs to none."},
+              "tag_id": {"type": "string"},
+              "owner": {"type": "string"},
+              "agent": {"type": "string"},
+              "host": {"type": "string", "description": "The AI host reached (the relay host of a relay-candidate)."},
+              "endpoint": {"type": "string"},
+              "provider": {"type": "string"},
+              "variable": {"type": "string", "description": "The base-URL variable of a relay-candidate."},
+              "violation": {"type": "string", "description": "Which list of the tag's hosts scope the host broke, for an egress-outside-scope finding."},
+              "events": {"type": "integer"},
+              "first": {"type": "string"},
+              "last": {"type": "string"},
+              "detail": {"type": "string"},
+              "frameworks": {"$ref": "#/$defs/frameworks"}
+            }
+          }
+        }
+      }
+    },
     "inventory": {
       "type": "object",
       "description": "Present when an inventory was given (--input agentsinfo:<file>, or a defender-agentsinfo source): Defender's inventory of local AI agents joined with the verdicts by device, account and agent.",

@@ -1,0 +1,14 @@
+#separator \x09
+#set_separator	,
+#empty_field	(empty)
+#unset_field	-
+#path	dns
+#open	2026-12-01-10-30-00
+#fields	ts	uid	id.orig_h	id.orig_p	id.resp_h	id.resp_p	proto	trans_id	rtt	query	qclass	qclass_name	qtype	qtype_name	rcode	rcode_name	AA	TC	RD	RA	Z	answers	TTLs	rejected
+#types	time	string	addr	port	addr	port	enum	count	interval	string	count	string	count	string	count	string	bool	bool	bool	bool	count	vector[string]	vector[interval]	bool
+1796120470.000000	Cd21	10.0.1.11	53100	10.0.0.2	53	udp	121	0.011	api.anthropic.com	1	C_INTERNET	1	A	0	NOERROR	F	F	T	T	0	edge.example.net,160.79.104.10	60,60	F
+1796120530.000000	Cd22	10.0.1.11	53100	10.0.0.2	53	udp	122	0.011	api.openai.com	1	C_INTERNET	1	A	0	NOERROR	F	F	T	T	0	edge.example.net,104.18.7.192	60,60	F
+1796120590.000000	Cd23	10.0.3.13	53100	10.0.0.2	53	udp	123	0.011	api.openai.com	1	C_INTERNET	1	A	0	NOERROR	F	F	T	T	0	edge.example.net,104.18.7.192	60,60	F
+1796120650.000000	Cd24	10.0.3.13	53100	10.0.0.2	53	udp	124	0.011	openrouter.ai	1	C_INTERNET	1	A	0	NOERROR	F	F	T	T	0	edge.example.net,104.18.2.1	60,60	F
+1796120500.000000	Cdx	10.0.1.11	53100	10.0.0.2	53	udp	121	0.011	nxdomain.example.org	1	C_INTERNET	1	A	3	NXDOMAIN	F	F	T	T	0	(empty)	(empty)	F
+#close	2026-12-01-10-31-00

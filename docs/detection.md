@@ -180,9 +180,13 @@ Agents built on a model SDK (`python agent.py`, `node bot.js`) match no catalog 
 have in common is that they call a model API. The LLM-egress content reports processes that talk
 to a model API host and are neither a browser nor an editor:
 
-- the hosts are every agent's `llm_domains` and the providers' `llm_api_domains` in the
-  [catalog](../catalog/README.md) (Anthropic, OpenAI, Gemini, Vertex AI, Azure OpenAI and Foundry,
-  Bedrock, Mistral, Cohere, Groq, xAI, DeepSeek, OpenRouter, Together, Perplexity, Fireworks);
+- the hosts are the model and agent backends of the [endpoint catalog](../catalog/README.md#the-endpoint-catalog)
+  (`catalog/endpoints.json`, about 170 of them: Anthropic, OpenAI, Gemini, Vertex AI, Azure OpenAI and
+  Foundry, Bedrock, Mistral, Cohere, Groq, xAI, DeepSeek, Alibaba, Moonshot, inference platforms such as
+  Together, Fireworks, Cerebras and Hugging Face's inference providers, aggregators such as OpenRouter,
+  gateways, resellers and the backends of the coding agents) and every agent's `llm_domains`. Web assistants
+  (claude.ai, chatgpt.com's chat), agent infrastructure and model downloads are in the catalog but not in the
+  rules; `reconcile` counts them ([AI egress attribution](reconcile.md#ai-egress-attribution));
 - browsers and editors (the catalog's `browsers` and `editors`) are left out: a person on a chat
   website is not an agent, and editor-embedded agents run inside the editor process.
 
@@ -192,6 +196,12 @@ to a model API host and are neither a browser nor an editor:
 | Sigma (Sysmon) | [`sigma/llm-egress-unknown-process.yml`](../rules/sigma/llm-egress-unknown-process.yml) | Event 22 (DNS query), Windows | No: Sigma cannot join. Catalog agents are left out (the untagged rules judge them) |
 | CrowdStrike Falcon | [`crowdstrike/llm-egress.txt`](../rules/crowdstrike/llm-egress.txt) | `DnsRequest` joined to `ProcessRollup2` | Optional, commented: a lookup file of `lookup.csv` |
 | Elastic | [`elastic/llm-egress.ndjson`](../rules/elastic/llm-egress.ndjson) | Elastic Defend DNS events (Linux from 9.3) | A second rule with `LOOKUP JOIN` on the `agent-tag-verdicts` index (9.2 or later) |
+
+These rules say which process talked to a model API. They cannot say whether it is an agent anyone
+vouches for: that is what [`reconcile`'s network inputs](reconcile.md#ai-egress-attribution) add. They join
+Sysmon, Defender, Elastic, Zeek and proxy telemetry with the verdicts and report `egress-unattributed` (nothing valid
+stands behind the process), `egress-outside-scope` (a verified agent went where its tag's `hosts` scope does not
+allow) and `relay-candidate` (an agent pointed at a host no catalog lists), and a shared host never makes a finding.
 
 It is a heuristic. It also reports desktop chat apps, editor helper processes the catalog does not
 list, CLI tools that call a model API once, and anything that only resolves a host. It misses

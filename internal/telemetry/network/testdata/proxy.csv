@@ -1,0 +1,6 @@
+time,client,user,host,url,bytes
+2026-12-01T10:21:10Z,10.0.1.11,builder,api.anthropic.com,https://api.anthropic.com/v1/messages,6800
+2026-12-01T10:22:10Z,10.0.1.11,builder,api.openai.com,https://api.openai.com/,6800
+2026-12-01T10:23:10Z,10.0.3.13,builder,api.openai.com,https://api.openai.com/,6800
+2026-12-01T10:24:10Z,10.0.3.13,builder,openrouter.ai,https://openrouter.ai/,6800
+2026-12-01T10:23:30Z,10.0.3.13,builder,registry.npmjs.org,https://registry.npmjs.org/left-pad,900

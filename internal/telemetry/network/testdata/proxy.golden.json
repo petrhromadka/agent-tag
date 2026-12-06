@@ -1,0 +1,52 @@
+[
+  {
+    "source": "proxy",
+    "time": "2026-12-01T10:21:10Z",
+    "kind": "connect",
+    "client": "10.0.1.11",
+    "user": "builder",
+    "host": "api.anthropic.com",
+    "url": "https://api.anthropic.com/v1/messages",
+    "bytes": 6800
+  },
+  {
+    "source": "proxy",
+    "time": "2026-12-01T10:22:10Z",
+    "kind": "connect",
+    "client": "10.0.1.11",
+    "user": "builder",
+    "host": "api.openai.com",
+    "url": "https://api.openai.com/",
+    "bytes": 6800
+  },
+  {
+    "source": "proxy",
+    "time": "2026-12-01T10:23:10Z",
+    "kind": "connect",
+    "client": "10.0.3.13",
+    "user": "builder",
+    "host": "api.openai.com",
+    "url": "https://api.openai.com/",
+    "bytes": 6800
+  },
+  {
+    "source": "proxy",
+    "time": "2026-12-01T10:24:10Z",
+    "kind": "connect",
+    "client": "10.0.3.13",
+    "user": "builder",
+    "host": "openrouter.ai",
+    "url": "https://openrouter.ai/",
+    "bytes": 6800
+  },
+  {
+    "source": "proxy",
+    "time": "2026-12-01T10:23:30Z",
+    "kind": "connect",
+    "client": "10.0.3.13",
+    "user": "builder",
+    "host": "registry.npmjs.org",
+    "url": "https://registry.npmjs.org/left-pad",
+    "bytes": 900
+  }
+]

@@ -30,6 +30,7 @@ import (
 	gitlog "github.com/petrhromadka/agent-tag/internal/telemetry/git"
 	"github.com/petrhromadka/agent-tag/internal/telemetry/github"
 	"github.com/petrhromadka/agent-tag/internal/telemetry/launches"
+	"github.com/petrhromadka/agent-tag/internal/telemetry/network"
 	"github.com/petrhromadka/agent-tag/internal/telemetry/osquery"
 	"github.com/petrhromadka/agent-tag/internal/telemetry/sysmon"
 )
@@ -51,8 +52,27 @@ var inventoryFormats = map[string]telemetry.InventoryReader{
 	reconcile.InventoryFormat: agentsinfo.Read,
 }
 
+// networkFormats are the network telemetry formats reconcile reads, by --input
+// name: connections and DNS queries, joined with the verdicts and the AI
+// endpoint catalog (docs/reconcile.md, "AI egress attribution"). "proxy" is
+// built from --proxy-columns when the input is opened.
+var networkFormats = map[string]network.Reader{
+	"sysmon-net":   network.ReadSysmon,
+	"defender-net": network.ReadDefender,
+	"elastic-net":  network.ReadElastic,
+	"zeek":         network.ReadZeek,
+	"network":      network.ReadEvents,
+}
+
+// proxyFormat is the --input name of a web proxy CSV.
+const proxyFormat = "proxy"
+
 func formatNames() string {
-	names := make([]string, 0, len(inputFormats)+len(inventoryFormats)+1)
+	names := make([]string, 0, len(inputFormats)+len(inventoryFormats)+len(networkFormats)+2)
+	names = append(names, proxyFormat)
+	for n := range networkFormats {
+		names = append(names, n)
+	}
 	names = append(names, reconcile.OTelFormat, reconcile.AuditFormat, reconcile.GitFormat)
 	for n := range inputFormats {
 		names = append(names, n)
@@ -85,6 +105,9 @@ type input struct {
 	// cloud marks a cloud agent input: the audit log export of a GitHub
 	// organisation (github-audit:<file>) or a repository (git:<path>).
 	cloud bool
+	// network reads network telemetry (connections and DNS queries) instead
+	// of process events.
+	network network.Reader
 }
 
 // reconcileJob is what one reconciliation needs besides the telemetry: the
@@ -106,6 +129,11 @@ type reconcileJob struct {
 	gateways []string
 	// actionLogs are the --action-log files, read again on every run.
 	actionLogs []string
+	// endpoints is the --endpoints catalog (nil: the built-in one), dnsWindow
+	// the --dns-window and clients the --client-map pairs (address, device).
+	endpoints *catalog.Endpoints
+	dnsWindow time.Duration
+	clients   [][2]string
 	// notesShown is set after the first run printed its notes, so a long
 	// --interval run does not repeat them every time.
 	notesShown bool
@@ -125,7 +153,12 @@ func (a *App) reconcile(args []string) int {
 	}
 	var inputs, registries, me, launchers, signers, hashFiles, from, push, gateways, actionLogs multi
 	var pub, revs repeated
-	fs.Var(&inputs, "input", "telemetry to read, as <format>:<file> ('-' reads stdin) (repeatable); otel:<file> reads an agent's OTLP JSON log file (tool events of Claude Code and Codex) as action records; github-audit:<file> reads the audit log export of a GitHub enterprise or organisation and judges the sessions of cloud agents (docs/cloud-agents.md); git:<directory> reads the commits of a repository and judges the agents they name")
+	fs.Var(&inputs, "input", "telemetry to read, as <format>:<file> ('-' reads stdin) (repeatable); sysmon-net, defender-net, elastic-net, zeek, proxy and network read network telemetry (Sysmon events 3 and 22, DeviceNetworkEvents, ECS network and dns events, Zeek dns.log and conn.log, a proxy CSV, normalized events) and join it with the AI endpoint catalog (docs/reconcile.md); otel:<file> reads an agent's OTLP JSON log file (tool events of Claude Code and Codex) as action records; github-audit:<file> reads the audit log export of a GitHub enterprise or organisation and judges the sessions of cloud agents (docs/cloud-agents.md); git:<directory> reads the commits of a repository and judges the agents they name")
+	var clientMaps multi
+	proxyCols := fs.String("proxy-columns", "", "with --input proxy:<file>: which column of the proxy CSV is which, as role=name pairs separated by commas (roles: time, host, user, url, bytes, client; default: columns of those names), e.g. time=ts,host=cs-host,user=cs-username,url=cs-uri,client=c-ip")
+	endpointsFile := fs.String("endpoints", "", "AI endpoint catalog file for the network inputs (default: the built-in catalog, catalog/endpoints.json)")
+	dnsWindow := fs.String("dns-window", "5m", "with a network input: how long a DNS answer names the address it holds for the connections of the same client")
+	fs.Var(&clientMaps, "client-map", "with a network input that names no device (Zeek, a proxy): the device that has this client address, as <address>=<device> (repeatable)")
 	fs.Var(&gateways, "gateway-log", "join this gateway log (JSON lines of 'agent-tag gateway --log') with the launches, to show the LLM usage of each (repeatable; '-' reads stdin)")
 	fs.Var(&actionLogs, "action-log", "join this action log (JSON lines of 'agent-tag hook', actions.jsonl) with the launches, to show the tool calls of each (repeatable; '-' reads stdin)")
 	fs.Var(&from, "from", "pull telemetry from this source of the connector configuration (repeatable)")
@@ -190,12 +223,28 @@ func (a *App) reconcile(args []string) int {
 		launchSHA256: map[string]bool{}, launchSHA1: map[string]bool{}, aliases: map[string]string{},
 		device: *device, out: *out, format: *format, jsonl: *jsonl, frameworks: *frameworks}
 	stdin := 0
+	var proxyRead network.Reader
+	if *proxyCols != "" || inputsHave(inputs, proxyFormat) {
+		cols, err := network.ParseProxyColumns(*proxyCols)
+		if err != nil {
+			a.errorf("--proxy-columns: %v", err)
+			return exitUsage
+		}
+		proxyRead = network.ProxyReader(cols)
+	}
+	if *proxyCols != "" && !inputsHave(inputs, proxyFormat) {
+		a.errorf("--proxy-columns needs --input proxy:<file>")
+		return exitUsage
+	}
 	for _, in := range inputs {
 		f, file, ok := strings.Cut(in, ":")
-		read, inv := inputFormats[f], inventoryFormats[f]
+		read, inv, net := inputFormats[f], inventoryFormats[f], networkFormats[f]
+		if f == proxyFormat {
+			net = proxyRead
+		}
 		isOTel := f == reconcile.OTelFormat
 		isCloud := f == reconcile.AuditFormat || f == reconcile.GitFormat
-		if !ok || file == "" || (read == nil && inv == nil && !isOTel && !isCloud) {
+		if !ok || file == "" || (read == nil && inv == nil && net == nil && !isOTel && !isCloud) {
 			a.errorf("--input %q: want <format>:<file> with a format of %s", in, formatNames())
 			return exitUsage
 		}
@@ -206,7 +255,29 @@ func (a *App) reconcile(args []string) int {
 		if file == "-" {
 			stdin++
 		}
-		job.ins = append(job.ins, input{format: f, file: file, read: read, inventory: inv, otel: isOTel, cloud: isCloud})
+		job.ins = append(job.ins, input{format: f, file: file, read: read, inventory: inv, otel: isOTel, cloud: isCloud, network: net})
+	}
+	if *endpointsFile != "" {
+		eps, err := catalog.LoadEndpoints(*endpointsFile)
+		if err != nil {
+			a.errorf("--endpoints: %v", err)
+			return exitInvalid
+		}
+		job.endpoints = eps
+	}
+	win, err := parseTTL(*dnsWindow)
+	if err != nil || win <= 0 {
+		a.errorf("--dns-window: want a duration such as 5m")
+		return exitUsage
+	}
+	job.dnsWindow = win
+	for _, m := range clientMaps {
+		addr, dev, ok := strings.Cut(m, "=")
+		if !ok || strings.TrimSpace(addr) == "" || strings.TrimSpace(dev) == "" {
+			a.errorf("--client-map %q: want <address>=<device>", m)
+			return exitUsage
+		}
+		job.clients = append(job.clients, [2]string{addr, dev})
 	}
 	for _, g := range gateways {
 		if g == "" {
@@ -346,6 +417,16 @@ func (a *App) reconcile(args []string) int {
 	return exitOK
 }
 
+// inputsHave reports whether one of the --input values is of the format.
+func inputsHave(inputs []string, format string) bool {
+	for _, in := range inputs {
+		if f, _, _ := strings.Cut(in, ":"); f == format {
+			return true
+		}
+	}
+	return false
+}
+
 // flagSet reports whether a flag was given on the command line.
 func flagSet(fs *flag.FlagSet, name string) bool {
 	set := false
@@ -379,6 +460,7 @@ func (j *reconcileJob) config(now time.Time) (reconcile.Config, error) {
 		cfg.Launchers.SHA1[h] = true
 	}
 	cfg.HashAliases = j.aliases
+	cfg.Endpoints, cfg.DNSWindow = j.endpoints, j.dnsWindow
 	cfg.Launchers.Signers = j.signers
 	if len(j.me) > 0 {
 		cfg.Me = append([]string(nil), j.me...)
@@ -399,6 +481,9 @@ func (j *reconcileJob) config(now time.Time) (reconcile.Config, error) {
 // reconciler.
 func (j *reconcileJob) reconcile(cfg reconcile.Config, more func(r *reconcile.Reconciler) error) (*reconcile.Report, error) {
 	r := reconcile.New(cfg)
+	for _, c := range j.clients {
+		r.MapClient(c[0], c[1])
+	}
 	for _, in := range j.ins {
 		if err := j.readInput(r, in); err != nil {
 			return nil, err
@@ -445,6 +530,8 @@ func (j *reconcileJob) readInput(r *reconcile.Reconciler, in input) error {
 		ci.Done(st, "")
 	case in.otel:
 		err = r.ReadOTel(rd, name)
+	case in.network != nil:
+		err = in.network(rd, r.AddNetwork(in.format, name, j.device))
 	case in.inventory != nil:
 		err = in.inventory(rd, r.AddInventory(in.format, name, j.device))
 	default:
@@ -524,6 +611,15 @@ func (j *reconcileJob) write(rep *reconcile.Report, brief bool) error {
 				cl.Counts.CommitsVerified, cl.Counts.CommitsOther, cl.Counts.CommitsInvalid, cl.Counts.CommitsUntagged)
 		}
 		if c.Events == 0 {
+			counts = line
+		} else {
+			counts += "\n" + line
+		}
+	}
+	if eg := rep.Egress; eg != nil {
+		line := fmt.Sprintf("%d AI egress findings: %d unattributed, %d outside scope, %d relay candidates", eg.Counts.Unattributed+eg.Counts.OutsideScope+eg.Counts.Relay,
+			eg.Counts.Unattributed, eg.Counts.OutsideScope, eg.Counts.Relay)
+		if c.Events == 0 && rep.Cloud == nil {
 			counts = line
 		} else {
 			counts += "\n" + line

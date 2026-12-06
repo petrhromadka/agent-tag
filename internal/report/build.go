@@ -241,6 +241,7 @@ func Build(opt Options, reports []*reconcile.Report, reportNames []string, logs 
 	}
 	r.attachTraffic()
 	r.buildCloud(reports)
+	r.buildEgress(reports)
 	r.buildFrameworks()
 	r.buildTimelines()
 	r.Timeline = buildTimeline(r.Agents, maxBuckets)
@@ -593,6 +594,7 @@ func (r *Report) buildFrameworks() {
 		}
 	}
 	r.cloudFrameworks(agents, findings)
+	r.egressFrameworks(findings)
 	var all []string
 	seen := map[string]bool{}
 	for _, m := range []map[string]int{agents, findings} {

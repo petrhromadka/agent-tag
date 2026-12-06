@@ -10,7 +10,7 @@ agent\-tag reconcile \-\-from <source> [\-\-from ...] [\-\-push <target> ...] [\
 .PP
 Verifies the agent launches that process telemetry shows: which processes run under a valid tag
 of yours or of another trusted owner, which claim a tag they have no right to, and which known
-agents run untagged. \-\-input reads exported files (formats: agentsinfo, defender, elastic, events, falcon, git, github\-audit, launchlog, osquery, otel, sysmon);
+agents run untagged. \-\-input reads exported files (formats: agentsinfo, defender, defender\-net, elastic, elastic\-net, events, falcon, git, github\-audit, launchlog, network, osquery, otel, proxy, sysmon, sysmon\-net, zeek);
 \-\-from pulls from the sources of the connector configuration (EDR and SIEM APIs, osquery
 logs) and \-\-push sends the verdicts to its targets (see docs/connectors.md).
 .SH OPTIONS
@@ -21,11 +21,20 @@ join this action log (JSON lines of 'agent\-tag hook', actions.jsonl) with the l
 \fB\-\-catalog\fR \fIstring\fR
 agent catalog file (default: the built\-in catalog, catalog/agents.json)
 .TP
+\fB\-\-client\-map\fR \fIvalue\fR
+with a network input that names no device (Zeek, a proxy): the device that has this client address, as <address>=<device> (repeatable)
+.TP
 \fB\-\-connectors\fR \fIstring\fR
 connector configuration file (default: connectors.json in the state directory)
 .TP
 \fB\-\-device\fR \fIstring\fR
 device name for events that name none (osqueryi output)
+.TP
+\fB\-\-dns\-window\fR \fIstring\fR
+with a network input: how long a DNS answer names the address it holds for the connections of the same client (default 5m)
+.TP
+\fB\-\-endpoints\fR \fIstring\fR
+AI endpoint catalog file for the network inputs (default: the built\-in catalog, catalog/endpoints.json)
 .TP
 \fB\-\-format\fR \fIstring\fR
 what to print on stdout without \-\-out: md, json, csv, otlp (the verdicts as OpenTelemetry log records), or ocsf, cef or leef (one SIEM event per agent and per finding, docs/siem\-formats.md); \-\-json is \-\-format json (default md)
@@ -46,7 +55,7 @@ learn the SHA\-1 of this file, so that telemetry that records only SHA\-1 matche
 state directory (default $AGENT_TAG_HOME or the user config dir)
 .TP
 \fB\-\-input\fR \fIvalue\fR
-telemetry to read, as <format>:<file> ('\-' reads stdin) (repeatable); otel:<file> reads an agent's OTLP JSON log file (tool events of Claude Code and Codex) as action records; github\-audit:<file> reads the audit log export of a GitHub enterprise or organisation and judges the sessions of cloud agents (docs/cloud\-agents.md); git:<directory> reads the commits of a repository and judges the agents they name
+telemetry to read, as <format>:<file> ('\-' reads stdin) (repeatable); sysmon\-net, defender\-net, elastic\-net, zeek, proxy and network read network telemetry (Sysmon events 3 and 22, DeviceNetworkEvents, ECS network and dns events, Zeek dns.log and conn.log, a proxy CSV, normalized events) and join it with the AI endpoint catalog (docs/reconcile.md); otel:<file> reads an agent's OTLP JSON log file (tool events of Claude Code and Codex) as action records; github\-audit:<file> reads the audit log export of a GitHub enterprise or organisation and judges the sessions of cloud agents (docs/cloud\-agents.md); git:<directory> reads the commits of a repository and judges the agents they name
 .TP
 \fB\-\-interval\fR \fIstring\fR
 with \-\-from: run again every interval (e.g. 1h) until stopped; without it, run once
@@ -74,6 +83,9 @@ write reconcile.json, lookup.csv and summary.md into this directory
 .TP
 \fB\-\-overlap\fR \fIstring\fR
 with \-\-from: pull again this far before the last checkpoint, for records that arrive late (default 15m)
+.TP
+\fB\-\-proxy\-columns\fR \fIstring\fR
+with \-\-input proxy:<file>: which column of the proxy CSV is which, as role=name pairs separated by commas (roles: time, host, user, url, bytes, client; default: columns of those names), e.g. time=ts,host=cs\-host,user=cs\-username,url=cs\-uri,client=c\-ip
 .TP
 \fB\-\-pub\fR \fIvalue\fR
 trust only this public key file instead of the store's trusted keys (repeatable; not allowed under a machine policy)

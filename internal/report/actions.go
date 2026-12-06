@@ -158,6 +158,7 @@ func actions(r *Report) []Action {
 		}
 	}
 	r.cloudActions(add)
+	r.egressActions(add)
 	r.configActions(add)
 	r.bomActions(add)
 

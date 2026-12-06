@@ -1,0 +1,8 @@
+Timestamp,DeviceId,DeviceName,ActionType,RemoteIP,RemotePort,RemoteUrl,LocalIP,InitiatingProcessId,InitiatingProcessCreationTime,InitiatingProcessFolderPath,InitiatingProcessFileName,InitiatingProcessAccountDomain,InitiatingProcessAccountName,AdditionalFields
+2026-12-01T10:21:10.000000Z,11111111aaaa,build-1.example.com,ConnectionSuccess,160.79.104.10,443,api.anthropic.com,10.0.1.11,21002,2026-12-01T10:21:00.250000Z,c:\tools,claude.exe,EXAMPLE,builder,
+2026-12-01T10:22:10.000000Z,11111111aaaa,build-1.example.com,ConnectionSuccess,104.18.7.192,443,https://api.openai.com/v1/chat/completions,10.0.1.11,22002,2026-12-01T10:22:00.250000Z,c:\tools,claude.exe,EXAMPLE,builder,
+2026-12-01T10:23:10.000000Z,33333333cccc,build-3.example.com,ConnectionSuccess,104.18.7.192,443,api.openai.com,10.0.3.13,23002,2026-12-01T10:23:00.250000Z,c:\python,python.exe,EXAMPLE,builder,
+2026-12-01T10:24:10.000000Z,33333333cccc,build-3.example.com,ConnectionSuccess,104.18.2.1,443,openrouter.ai,10.0.3.13,24002,2026-12-01T10:24:00.250000Z,c:\python,python.exe,EXAMPLE,builder,
+2026-12-01T10:23:20.000000Z,33333333cccc,build-3.example.com,ConnectionSuccess,140.82.112.3,443,github.com,10.0.3.13,23002,2026-12-01T10:23:00.250000Z,c:\python,python.exe,EXAMPLE,builder,
+2026-12-01T10:21:30.000000Z,11111111aaaa,build-1.example.com,InboundConnectionAccepted,203.0.113.9,50000,,10.0.1.11,21002,2026-12-01T10:21:00.250000Z,c:\tools,claude.exe,EXAMPLE,builder,
+2026-12-01T10:22:40.000000Z,11111111aaaa,build-1.example.com,DnsConnectionInspected,10.0.0.2,53,,10.0.1.11,22002,2026-12-01T10:22:00.250000Z,c:\tools,claude.exe,EXAMPLE,builder,"{""direction"": ""Out"", ""query"": ""api.openai.com"", ""query_type"": ""A""}"

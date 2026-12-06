@@ -80,7 +80,7 @@ Top level:
 | `launchers` | Image names of the agent-tag launcher, for the rules. Reconcile identifies launchers by their command line and hash, never by name. |
 | `interpreters` | Runtimes that run agents written as scripts (`node`, `bun`, `python`, `deno`). Such a process is an agent when its command line contains a command-line marker. |
 | `script_hosts` | Hosts of the shim scripts that package managers install (`cmd.exe`, `powershell.exe`, `pwsh`). Such a process is an agent when its command line names a shim as a whole file name. |
-| `llm_api_domains` | Model API hosts of the model providers, which custom agents (SDK scripts) call by default: `host`, `provider`, `source`. The LLM-egress rules flag connections to these hosts and to every agent's `llm_domains`. |
+| `llm_api_domains` | Further model API hosts (`host`, `provider`, `source`) of a catalog file. The built-in catalog lists none: the providers' hosts are in the [endpoint catalog](#the-endpoint-catalog) (`endpoints.json`), which the LLM-egress rules and `reconcile`'s network join read. |
 | `browsers` | Process names of web browsers, including the helper processes that make their connections. The LLM-egress rules leave them alone: a person using a chat website is not an agent. |
 | `editors` | Process names of editors with built-in AI features (VS Code, Cursor, Windsurf, Antigravity, Zed, JetBrains IDEs), including their extension hosts. The LLM-egress rules leave them alone too: editor-embedded agents run inside these processes, out of reach of a per-process tag. |
 
@@ -108,7 +108,7 @@ Per agent:
 | `cmdline_markers` | Text that identifies the agent on an interpreter's command line, usually the npm package name or a path fragment. Matching ignores case and treats `\` as `/`. A marker is a substring, so it carries no leading slash. |
 | `shims` | File names of the scripts that start the agent (`claude.cmd` runs `node` with the package). |
 | `signers` | The vendor's code signing identities: `os` (`windows` or `macos`), `publisher` (the Authenticode subject common name, or the Developer ID certificate name), `team_id` (Apple), `source`. Information for bindings (`issue --signer`); neither reconcile nor the rules use them yet. Only identities that a source states are listed. |
-| `llm_domains` | Model API hosts the agent calls through its own service. The LLM-egress rules list them with the providers' `llm_api_domains`. An agent that calls whichever provider the user configures (Aider, Goose) lists none. |
+| `llm_domains` | Model API hosts the agent calls through its own service. Every one has an entry in `endpoints.json` too (a test fails otherwise), where its source and confidence are. An agent that calls whichever provider the user configures (Aider, Goose) lists none. |
 | `executables` | Where the agent's program is installed, per OS: `os` (`linux`, `macos` or `windows`), `path` (`~` is the home directory, `%VAR%` a Windows variable, `<npm prefix>` where the package manager decides), `via` (the install method), `source`. |
 | `defender_name` | The name Microsoft Defender's `AgentsInfo` table gives the agent, when it lists it. |
 | `config` | The files and directories the agent reads MCP servers, skills, hooks and rules from, per OS and scope: see [config](#config). Read by [`agent-tag inventory`](../docs/inventory.md). |
@@ -117,6 +117,28 @@ Per agent:
 | `unsafe_settings` | Environment variables and settings keys that do the same. |
 | `managed` | The administrator-owned settings files the vendor documents, per OS: see [managed](#managed). Read by [`agent-tag managed`](../docs/managed.md). |
 | `sources` | Where the facts come from: a URL and what it proves. |
+
+### The endpoint catalog
+
+`endpoints.json` lists the hosts of model APIs and AI services: what an agent talks to. The LLM-egress detection rules
+list its model and agent backends (`go run ./cmd/rulegen` writes them), and `reconcile --input sysmon-net:`,
+`defender-net:`, `elastic-net:`, `zeek:` and `proxy:` match network telemetry against all of it ([AI egress
+attribution](../docs/reconcile.md#ai-egress-attribution)). Top level: `v` (`1`), `_comment`, `base_url_vars` and `endpoints`.
+
+| Member of an endpoint | Meaning |
+| --- | --- |
+| `host` | A lower case DNS name with at most one `*`, which stands for one or more characters (`*.openai.azure.com`). |
+| `provider` | Who runs it. |
+| `category` | `model-provider`, `inference-platform`, `aggregator`, `gateway`, `relay`, `dev-tool`, `agent-backend`, `web-assistant`, `agent-infra` or `model-download`. The first seven are listed by the rules; reconcile counts traffic to all ten. |
+| `shared` | `true` for a host that also serves traffic that is not AI (a model hub, a website that is also an API, a cloud AI service that is not only a model API). A connection to it never makes a reconcile finding on its own; the rules still list it, as they did before. |
+| `confidence` | `high`: the provider documents the host. `medium`: the vendor source of an agent, or the Agent Detector catalog ([arXiv 2611.12377](https://arxiv.org/html/2611.12377), version 2026.11.09), names it and nobody here checked it against the provider. `low`: that catalog lists it as a reseller or relay. |
+| `source` | A URL, optionally followed by a note in parentheses. Required for every entry (a test fails otherwise). |
+| `ranges`, `ranges_source` | Address ranges (CIDR) that serve the host, as the provider documents them, for telemetry that records an address and no name. Anthropic documents its inbound ranges; a connection to one of them is attributed without a DNS answer. |
+
+`base_url_vars` names the environment variables (`name`, or a `pattern` regular expression) that point an SDK or agent at another API
+host, each with its source; reconcile's `relay-candidate` finding reads them from command lines. Adding a host is one line in
+`endpoints.json` and `go run ./cmd/rulegen`. The catalog is a snapshot of a fast-moving ecosystem: entries of medium and low
+confidence have not been checked against the live providers, and a host that is not in it is invisible to every rule and join that reads it.
 
 ### unsafe modes
 

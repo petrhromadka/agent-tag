@@ -84,6 +84,12 @@ type Config struct {
 	// Now is the current time, for notes about tags that expired after a
 	// launch; zero means time.Now().
 	Now time.Time
+	// Endpoints is the catalog of AI endpoints that network telemetry is
+	// joined with; nil means the one of Catalog (endpoints.json).
+	Endpoints *catalog.Endpoints
+	// DNSWindow is how long a DNS answer names the address it holds for a later
+	// connection of the same client; zero means DefaultDNSWindow.
+	DNSWindow time.Duration
 }
 
 // Launchers are the genuine agent-tag launcher builds.
@@ -146,6 +152,10 @@ type Report struct {
 	// servers), read from a GitHub audit log export and from commits; present
 	// when one of them was given.
 	Cloud *Cloud `json:"cloud,omitempty"`
+	// Egress is the join of network telemetry (connections and DNS queries) with
+	// the verdicts and the AI endpoint catalog; present when network telemetry
+	// was given.
+	Egress *Egress `json:"egress,omitempty"`
 	// Snapshot says when and where the report was taken; 'agent-tag
 	// snapshot' sets it, other writers leave it out.
 	Snapshot  *SnapshotInfo `json:"snapshot,omitempty"`
@@ -320,6 +330,7 @@ type Reconciler struct {
 	act      actionState
 	inv      invState
 	cloud    cloudState
+	net      egressState
 }
 
 // New returns a Reconciler for cfg.
@@ -452,6 +463,9 @@ func (r *Reconciler) Finish() *Report {
 	}
 	if r.cloud.given {
 		rep.Cloud = r.cloudReport()
+	}
+	if r.net.given {
+		rep.Egress = r.egress(nodes)
 	}
 	rep.annotateFrameworks()
 	return rep

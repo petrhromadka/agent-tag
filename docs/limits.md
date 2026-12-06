@@ -932,3 +932,48 @@ administrator-owned files. What they do not do:
    allow-list (spec section 16), and a verifier from before version 65 refuses a list with an unknown kind, as the
    specification says it must: on such a machine every artifact then counts as not allow-listed, and the registry that carries the list
    reports a problem. Upgrade the machines that pull your registry before the first `managed generate` (or use `--no-sign`).
+
+## AI egress
+
+`reconcile`'s network inputs ([AI egress attribution](reconcile.md#ai-egress-attribution)) join Sysmon events 3 and 22,
+Defender `DeviceNetworkEvents`, ECS network and DNS events, Zeek logs and a proxy CSV with the verdicts and the
+[endpoint catalog](../catalog/README.md#the-endpoint-catalog). What they do not do:
+
+1. **The endpoint catalog is a snapshot, mostly of other people's work.** About 20 entries come from provider
+   documentation (confidence `high`); the rest from the vendor sources of the agents and from the Agent Detector
+   paper's catalog (arXiv 2611.12377, version 2026.11.09), and nobody here checked them against the providers
+   or against live traffic. A provider that is not in it, or a new hostname of one that is, is invisible: no
+   finding is made for traffic to it (only `relay-candidate` can notice, by a base-URL variable or a model API path).
+   Providers move hosts and ranges; Anthropic's documented ranges changed between the paper and 2026-12-06.
+2. **A device or an account stands in for a process where the log has none.** Zeek and a proxy see addresses and
+   accounts. A verified agent on a device makes every unattributed process on that device invisible to them, and an
+   account that runs a verified agent on any device does the same for its other traffic; those logs also cannot
+   make `egress-outside-scope`. Only Sysmon, Defender and Elastic (and normalized events) name the process.
+3. **A name is a DNS answer, a hint or an address range, in that order of strength.** A connection with no host name
+   is named by the DNS answers of the same client in the `--dns-window` (5 minutes by default; a longer-lived
+   connection, a name resolved on another host, DNS over HTTPS, a hosts file and a resolver cache that outlives the
+   window are not seen), or by the documented address ranges, which only Anthropic has. Two hosts behind one CDN
+   address in the same window can take each other's name. Sysmon's `DestinationHostname` is a reverse lookup hint.
+4. **The join by process id and start time inherits the telemetry's gaps.** Defender's `DeviceNetworkEvents` names
+   the initiating process by id and creation time, and the reconciler joins only processes it has events for: a
+   connection of a process that the process telemetry never recorded is `egress-unattributed` with the reason
+   `process-not-in-telemetry`, which can be a telemetry gap and not an agent. A log without start times is joined to
+   the latest process with that id that started before the event.
+5. **Browsers and editors are left alone, by their names.** As the LLM-egress rules do: an agent that renames its
+   binary to a browser's name, or that runs inside an editor's process, is not reported. Web assistants (claude.ai,
+   chatgpt.com's chat) are in the catalog, so a script or desktop app that visits them is reported; a person in a browser is not.
+6. **`egress-outside-scope` is only as good as the tag's scope.** A tag with no `hosts` scope (most tags today) has no host
+   to break, and an `allow` list of wildcards allows what it matches. The scope is the owner's signed list; the finding
+   says the agent went elsewhere, not that it did anything wrong there. Agents that reach a model through a gateway on
+   another host look outside it if the scope names the model provider and not the gateway.
+7. **`relay-candidate` reads command lines and paths, not environments.** A variable set in a shell profile, a `.env` file or
+   a settings file leaves nothing on a command line, and a request path needs a log that has the URL (a proxy log
+   or Defender's `RemoteUrl`, which often holds only a name). Loopback relays (a local LiteLLM) and the launch's own
+   gateway are left alone on purpose, so a local relay that forwards to anywhere is not reported here.
+8. **Findings are per host and subject, not per request.** The events are counted, not listed; a process that talked to
+   a host once and a thousand times is one finding with a count. Nothing here blocks the traffic: it reports.
+9. **The readers were written from documentation and tested on synthetic exports.** Sysmon event 3 and 22 fields,
+   the `DeviceNetworkEvents` columns (the `AdditionalFields` keys of the inspection action types are read as
+   practitioners show them, not as Microsoft documents them), the ECS fields and Zeek's log formats were read on 2026-12-06;
+   none has been run against a live Sysmon, a live tenant, an Elastic cluster or a Zeek sensor.
+

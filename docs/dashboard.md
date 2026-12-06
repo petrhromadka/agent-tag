@@ -79,7 +79,11 @@ What each page adds beyond the table:
   refused launches with the reason, groups by day under an activity strip, and loads more history on
   request. `watch` events are behind a toggle.
 - **Reconcile** leads with findings grouped by reason, each with what it means, flags agents that claim
-  your own key, breaks the report down per device and shows the gateway usage it joined.
+  your own key, breaks the report down per device and shows the gateway usage it joined. When the report has
+  network telemetry ([AI egress attribution](reconcile.md#ai-egress-attribution)), the findings include
+  `egress-unattributed`, `egress-outside-scope` and `relay-candidate`, and an **Unattributed AI egress** card lists them per AI host.
+
+  ![The Unattributed AI egress card of the Reconcile page on a desktop in dark mode](img/dashboard-egress-card-1280-dark.png)
 - **Gateway** adds up the log (let through, refused, errors, bytes, tokens), shows requests over time
   with refusals hatched so they do not rely on colour, and filters requests by decision, verdict, reason
   and agent. "Refusals by rule" counts what the gateway refused by its `Agent-Tag-Deny-Reason` and the

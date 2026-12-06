@@ -68,6 +68,33 @@ const provider = "Microsoft-Windows-Sysmon"
 // Read reads a Sysmon event 1 export, as XML or JSON, and emits one event
 // per process creation, plus one for each parent the record describes.
 func Read(r io.Reader, emit func(telemetry.ProcessEvent) error) error {
+	return each(r, func(n int, rec record) error { return convert(n, rec, emit) })
+}
+
+// Record is one event of a Sysmon export, whatever form it came in: the
+// numbers of its fields are in Data under Sysmon's own names (Image,
+// ProcessGuid, QueryName, ...).
+type Record struct {
+	ID       string // System/EventID
+	Provider string // System/Provider/@Name, "" when the export has none
+	Computer string // System/Computer
+	Time     string // System/TimeCreated/@SystemTime
+	Data     map[string]string
+}
+
+// Each reads a Sysmon export in either form and calls fn for every event
+// record, of any event id, with its number (from 1). internal/telemetry/network
+// reads events 3 and 22 through it.
+func Each(r io.Reader, fn func(n int, rec Record) error) error {
+	return each(r, func(n int, rec record) error {
+		return fn(n, Record{ID: rec.id, Provider: rec.provider, Computer: rec.computer, Time: rec.time, Data: rec.data})
+	})
+}
+
+// Provider is the event log provider name of Sysmon, for readers of Record.
+const Provider = provider
+
+func each(r io.Reader, handle func(n int, rec record) error) error {
 	br, err := open(r)
 	if err != nil {
 		return err
@@ -85,10 +112,10 @@ func Read(r io.Reader, emit func(telemetry.ProcessEvent) error) error {
 			continue
 		case '<':
 			_ = br.UnreadByte()
-			return readXML(br, emit)
+			return readXML(br, handle)
 		case '{', '[', 'R':
 			_ = br.UnreadByte()
-			return readJSON(br, emit)
+			return readJSON(br, handle)
 		}
 		return errors.New("record 1: not a Sysmon export (expected XML from wevtutil or JSON from evtx_dump)")
 	}
@@ -152,7 +179,7 @@ type xmlEvent struct {
 	} `xml:"EventData"`
 }
 
-func readXML(r io.Reader, emit func(telemetry.ProcessEvent) error) error {
+func readXML(r io.Reader, handle func(n int, rec record) error) error {
 	d := xml.NewDecoder(r)
 	// The input is UTF-8 by now, whatever its declaration says.
 	d.CharsetReader = func(_ string, in io.Reader) (io.Reader, error) { return in, nil }
@@ -193,7 +220,7 @@ func readXML(r io.Reader, emit func(telemetry.ProcessEvent) error) error {
 				rec.data[f.Name] = strings.TrimSpace(f.Value)
 			}
 		}
-		if err := convert(n, rec, emit); err != nil {
+		if err := handle(n, rec); err != nil {
 			return err
 		}
 	}
@@ -201,7 +228,7 @@ func readXML(r io.Reader, emit func(telemetry.ProcessEvent) error) error {
 
 // ---- JSON
 
-func readJSON(r io.Reader, emit func(telemetry.ProcessEvent) error) error {
+func readJSON(r io.Reader, handle func(n int, rec record) error) error {
 	dec := json.NewDecoder(&recordLines{br: bufio.NewReaderSize(r, 64<<10)})
 	dec.UseNumber()
 	n := 0
@@ -228,7 +255,7 @@ func readJSON(r io.Reader, emit func(telemetry.ProcessEvent) error) error {
 			if err != nil {
 				return fmt.Errorf("record %d: %w", n, err)
 			}
-			if err := convert(n, rec, emit); err != nil {
+			if err := handle(n, rec); err != nil {
 				return err
 			}
 		}
