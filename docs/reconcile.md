@@ -496,6 +496,16 @@ Sources (read 2026-12-06):
   [securesein](https://securesein.com/blog/defender-local-ai-agent-protection/),
   [IT trip](https://en.ittrip.xyz/windows-defender/defender-ai-agent-discovery).
 
+## Linked identities
+
+A tag can link the agent to a SPIFFE ID or an Entra agent id. Each link of a verified agent has a state
+(`reconcile.json` `link`, `link_id`, `link_profile`, `link_problem`; the "Linked identities" table of
+`summary.md`): `claimed` when the tag only names it, `verified` when the launch log says the launcher
+verified an [identity token](standards.md#verify-a-foreign-identity-token) naming it, `mismatch` when
+a token named another identity or did not verify. `reconcile` does not see the token; the state is the
+launcher's record ("verified at launch"), like the other self-reported fields of the launch log
+([limits](limits.md#foreign-identity-tokens)).
+
 ## Findings of an agent
 
 Besides its verdict an agent row can carry findings (`findings` in `reconcile.json`, a section of

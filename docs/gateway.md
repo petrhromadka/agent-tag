@@ -827,6 +827,29 @@ replaced by `safety_identifier` (read on 2026-12-06); setting both covers older 
 upstreams and OpenAI-compatible servers that read `user`. A strict compatible server that rejects
 `safety_identifier` needs `header` instead.
 
+### Identity token
+
+`--require-identity-token --identity-keys <jwks or SPIFFE bundle file>` makes the gateway also require an
+identity token that another system issued for the agent (a JWT-SVID, an Entra agent token; see
+[standards](standards.md#verify-a-foreign-identity-token)) beside the signed launch proof. After the proof
+verifies, the request must carry a compact JWS in `Authorization: Bearer <token>` or in
+`Agent-Tag-Identity-Token`, it must verify against the key file, and it must name the identity the tag's
+`spiffe_id` or `entra_agent_id` link names. The flags `--identity-aud`, `--identity-iss` and
+`--identity-profile` (default `jwt-svid`) narrow it. The key file is read again when it changes, and never
+fetched.
+
+| Reason | When |
+| --- | --- |
+| `identity-token-missing` | no token: `Authorization` holds an API key or nothing, and there is no `Agent-Tag-Identity-Token` |
+| `identity-token-invalid` | the token does not verify, or its audience, issuer or lifetime is wrong |
+| `identity-link-mismatch` | the token verifies and names another identity than the tag's link |
+
+They are `claim-invalid` verdicts like any other failed proof (403 in `require` mode, logged in `observe`
+mode), with `agent_tag_identity_token_missing` and the like as the error code. The log record of a
+verified request has `identity_token: "verified"`, `identity_id` and `identity_profile`, and never the
+token. `Agent-Tag-Identity-Token` is removed before forwarding; `Authorization` is not touched, so an
+identity token carried there reaches the upstream.
+
 ## Limits
 
 State these to the people who rely on the gateway.

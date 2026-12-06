@@ -151,7 +151,7 @@ func (rep *Report) WriteMarkdown(w io.Writer) error {
 		}
 	}
 	if len(linked) > 0 {
-		b.WriteString("\n## Linked identities\n\nThe tag's owner linked these verified agents to ids in other identity systems. Only the shape of an id is checked; nothing asked SPIRE or Microsoft Entra.\n\n")
+		b.WriteString("\n## Linked identities\n\nThe tag's owner linked these verified agents to ids in other identity systems. A link is claimed until the launch log says the launcher verified an identity token against it offline (verified; the launcher's own word, not something the reconciler checked) or found that the token says something else (mismatch). Nothing asked SPIRE or Microsoft Entra.\n\n")
 		b.WriteString("| Device | PID | Started | Process | Tag | SPIFFE ID | Entra Agent ID |\n| --- | --- | --- | --- | --- | --- | --- |\n")
 		for _, r := range linked {
 			var spiffe, entra string

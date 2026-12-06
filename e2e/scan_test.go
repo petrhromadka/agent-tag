@@ -233,7 +233,7 @@ func TestScan(t *testing.T) {
 	}
 	// The ids the tag links show for the verified agent only: the other
 	// three claim the same tag, and their claims do not hold.
-	for _, w := range []string{"    spiffe " + spiffeID + "\n", "    entra  " + entraID + "\n"} {
+	for _, w := range []string{"    spiffe " + spiffeID + " [claimed]\n", "    entra  " + entraID + " [claimed]\n"} {
 		if n := strings.Count(text, w); n != 1 {
 			t.Errorf("scan output has %d lines %q, want 1:\n%s", n, w, text)
 		}

@@ -109,6 +109,7 @@ The payload is a JSON object with these members:
 | `launch` | array of string | no | Launch modes allowed (section 6.4). At most 16 entries. |
 | `modes` | array of string | no | Permission modes the agent may run in (section 6.7). At most 3 entries. |
 | `config` | string | no | `"approved"`: the launcher MUST refuse a launch while the agent's configuration has artifacts that no trusted allow-list approves (section 6.9). No other value is valid. |
+| `identity` | string | no | `"required"`: a launch needs a verified identity token (section 6.9). |
 | `links` | object | no | Ids of the same agent in other systems (section 6.5). At most 16 members. |
 | `scope` | object | no | What the agent may do: allow and deny lists over its tool calls (section 6.8). |
 | `status` | object | no | Where the owner's Token Status List keeps this tag's revocation bit (section 5.1): `{"status_list":{"idx":<integer, 0 or more>,"uri":<URI>}}`. `uri` is an absolute URI of at most 500 characters without space, control character or fragment. A `status` object without a `status_list` member names a status mechanism this document does not define and is ignored. |
@@ -531,6 +532,15 @@ refuse when it was asked to refuse and cannot read the allow-lists or the config
 older than this member ignore it (section 4.1), so a tag with `config` is only enforced by a launcher
 that implements it. An `attach` cannot keep an agent from starting (the session goes on when a hook
 fails): refusing leaves the session untagged.
+
+### 6.9 Identity token
+
+`identity` has one value, `"required"`, and needs a `spiffe_id` or `entra_agent_id` link (section 15.2).
+A launcher MUST NOT start the agent unless it was given an identity token that it verified offline
+(section 15.2) and whose subject is the identity of a named link; the reference CLI exits with 125 and
+records a `refused` launch (section 7.5). The launcher records the state of the link in the launch
+log (`link`: `claimed`, `verified` or `mismatch`). Verifiers older than this member ignore it, so a tag
+with `identity` is only enforced by a launcher that implements it, and a v1 tag MUST NOT carry it.
 
 ## 7. Making the tag visible to EDR
 
@@ -2104,6 +2114,17 @@ and refuse a value of the wrong shape. `verify`, `scan` and `reconcile` show the
 two as `spiffe:` and `entra:` lines, `reconcile --format md` as the section "Linked identities")
 and mark a value of the wrong shape "not valid". They are shown for verified agents only: the
 links of a claim that does not hold are the claimer's words.
+
+A link has a state: `claimed`, `verified` or `mismatch`. A launcher that is given an identity token
+verifies it offline (a compact JWS, [RFC 7515](https://www.rfc-editor.org/rfc/rfc7515), against a JWKS
+or SPIFFE bundle file that is never fetched; EdDSA, ES256, ES384, RS256, RS384, RS512 and PS256 only;
+`none` and the HMAC algorithms are refused, and the signature is checked before any claim is read) and
+compares its subject with the link: `verified` when the token names the link's value, `mismatch` when
+it names another value or does not verify, `claimed` when no token was given. A verifier MUST NOT show
+`verified` for a link that it did not check against a token itself; `reconcile` shows what the launch
+log says as "verified at launch". The member `identity` (section 6.9) makes a launcher that reads it
+refuse a launch without a `verified` link. The Agent Passport extension `agent_tag.identity_link` is
+`verified` or `mismatch` only when a token decided it.
 
 ### 15.3 Agent Passport claim set
 

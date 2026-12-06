@@ -179,6 +179,22 @@
       e.time ? [' (', timeEl(e.time), e.action ? ', ' + e.action + ' mode' : '', ')'] : null);
   }
 
+  // The identity links of a tag (spiffe_id, entra_agent_id) are claimed until the launch log says that the launcher
+  // verified an identity token against one offline (verified) or that the token says another id (mismatch). The
+  // launch log is the launcher's own record: an EDR sees a process, not a token.
+  const ID_LINKS = { spiffe_id: ['spiffe', 'SPIFFE ID'], entra_agent_id: ['entra', 'Entra agent id'] };
+  const LINK_STATE = {
+    claimed: 'The tag\'s owner wrote this id; nothing checked it.',
+    verified: 'The launcher verified an identity token against this id offline at the launch (its own record in the launch log).',
+    mismatch: 'The launcher verified an identity token, and it names another id than the tag does.',
+  };
+  function linkState(a, name, value) {
+    const kind = ID_LINKS[name][0];
+    if (a.link === 'verified' && a.link_id && (a.link_id === value || (kind === 'entra' && a.link_id.toLowerCase() === value.toLowerCase()))) return 'verified';
+    if (a.link === 'mismatch' && ((a.link_profile === 'jwt-svid' && kind === 'spiffe') || (a.link_profile === 'entra-agent' && kind === 'entra'))) return 'mismatch';
+    return 'claimed';
+  }
+
   function tagColumn(a) {
     const kv = [];
     field(kv, 'Tag', a.tag_id, { mono: true, copy: true, what: 'the tag id' });
@@ -189,7 +205,16 @@
     field(kv, 'Tool scope', AT.scopeView(a.tool_scope));
     field(kv, 'Launch id', a.launch_id, { mono: true, copy: true, what: 'the launch id' });
     field(kv, 'Tag found in', a.tag_source);
-    if (a.links) for (const [k, v] of Object.entries(a.links)) field(kv, k, v, { mono: true, copy: true });
+    if (a.links) {
+      for (const [k, v] of Object.entries(a.links)) {
+        if (!ID_LINKS[k]) { field(kv, k, v, { mono: true, copy: true }); continue; }
+        const st = linkState(a, k, v);
+        kv.push(h('dt', { text: 'Linked identity (' + ID_LINKS[k][1] + ')' }),
+          h('dd', { class: 'mono' }, h('span', { class: 'val', text: v }), copyButton(v, 'the ' + ID_LINKS[k][1]), ' ',
+            h('span', { class: 'id-state', 'data-state': st, title: LINK_STATE[st], text: st }),
+            st === 'claimed' && a.link_problem ? h('span', { class: 'muted small', text: ' token not accepted: ' + a.link_problem }) : null));
+      }
+    }
     return h('div', { class: 'detail-col' }, h('h3', { text: 'Tag and owner' }),
       kv.length ? h('dl', { class: 'kv' }, kv) : h('p', { class: 'muted', text: 'No tag.' }));
   }
@@ -241,6 +266,7 @@
     const lines = [(a.name || '?') + ' (pid ' + a.pid + ') on ' + (a.device || '?'), 'Verdict: ' + CAT[cat].label + (a.reason ? ' (' + a.reason + ')' : '')];
     const add = (k, v) => { if (v) lines.push(k + ': ' + v); };
     add('Detail', a.detail); for (const f of a.findings || []) add('Finding', f.finding + (f.mode ? ' (' + f.mode + (f.allowed ? ', allowed' : '') + ')' : '') + ': ' + f.detail); add('Frameworks', frameworkIDs(a).join(' ')); const enf = enforceInfo(a); if (enf) add('Enforcement', enf.label); add('Tag', a.tag_id); add('Owner', a.owner); add('Agent', a.agent); add('Account', accountName(a));
+    for (const [k, v] of Object.entries(a.links || {})) if (ID_LINKS[k]) add('Linked identity (' + ID_LINKS[k][1] + ')', v + ' [' + linkState(a, k, v) + ']');
     add('Image', a.image); add('SHA-256', a.sha256); add('Started', a.start);
     return lines.join('\n');
   }

@@ -213,13 +213,23 @@ type Row struct {
 	Chain      string `json:"chain,omitempty"`
 	ChainDepth int    `json:"chain_depth,omitempty"`
 	SubAgent   string `json:"sub_agent,omitempty"`
-	TagID      string `json:"tag_id,omitempty"`
-	KID        string `json:"kid,omitempty"`
-	Owner      string `json:"owner,omitempty"`
-	Agent      string `json:"agent,omitempty"`
-	Kind       string `json:"kind,omitempty"`
-	Purpose    string `json:"purpose,omitempty"`
-	Mine       bool   `json:"mine"`
+	// Link, LinkID, LinkProfile and LinkProblem are the launch log's words
+	// about the tag's identity link: the launcher verified an identity token
+	// offline ("verified": the token says what the tag's spiffe_id or
+	// entra_agent_id says; "mismatch": it says something else) or it did not
+	// ("claimed"; LinkProblem is why a token was not accepted). Nothing here
+	// checked the token again: an EDR sees a process, not a token.
+	Link        string `json:"link,omitempty"`
+	LinkID      string `json:"link_id,omitempty"`
+	LinkProfile string `json:"link_profile,omitempty"`
+	LinkProblem string `json:"link_problem,omitempty"`
+	TagID       string `json:"tag_id,omitempty"`
+	KID         string `json:"kid,omitempty"`
+	Owner       string `json:"owner,omitempty"`
+	Agent       string `json:"agent,omitempty"`
+	Kind        string `json:"kind,omitempty"`
+	Purpose     string `json:"purpose,omitempty"`
+	Mine        bool   `json:"mine"`
 	// ClaimsMyKey is set when the claimed tag id names a key in the
 	// caller's set, whether or not the claim holds: an invalid claim to one
 	// of your keys is someone posing as your agent.
@@ -256,7 +266,9 @@ type Row struct {
 // Identities returns the SPIFFE and Microsoft Entra ids the agent's tag
 // links, for a verified agent only: the links of a claim that does not hold
 // are the claimer's words, so they are not shown as the agent's identity.
-// Only the shape of the ids is checked (see package identity).
+// Each carries its state: claimed, unless the launch log says that the
+// launcher verified an identity token offline against the link (verified) or
+// found that the token says something else (mismatch).
 func (r *Row) Identities() []identity.Link {
 	if r.Role != RoleAgent || (r.Verdict != Verified && r.Verdict != OtherOwner) {
 		return nil
@@ -264,6 +276,7 @@ func (r *Row) Identities() []identity.Link {
 	var out []identity.Link
 	for _, l := range identity.FromLinks(r.Links) {
 		if l.Name == identity.LinkSPIFFE || l.Name == identity.LinkEntraAgent {
+			l.State = linkState(l, r.Link, r.LinkID, r.LinkProfile)
 			out = append(out, l)
 		}
 	}
@@ -451,6 +464,7 @@ func (r *Reconciler) row(n *node) Row {
 		Verdict: v.verdict, Reason: v.reason, Detail: v.detail, Lapse: v.lapse,
 		TagID: v.tagID, Mine: v.mine, ClaimsMyKey: v.claimsMine, TagSource: v.source,
 		Receipt: v.receipt, Chain: v.chain, ChainDepth: v.chainDepth, SubAgent: v.subAgent,
+		Link: v.link.state, LinkID: v.link.id, LinkProfile: v.link.profile, LinkProblem: v.link.problem,
 		Name: n.name(), Sources: n.sources, LaunchID: n.launchID,
 	}
 	if v.tag != nil {

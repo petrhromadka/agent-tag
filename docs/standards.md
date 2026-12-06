@@ -57,6 +57,64 @@ valid
 The check is of shape only. The tag's owner signed the link; nobody asked SPIRE or Entra whether
 the id exists or is this agent's. Treat a link as a pointer to look up, not as proof.
 
+## Verify a foreign identity token
+
+A link names an identity. A token shows that the holder of a key said so. `agent-tag token verify`
+checks, offline, a token that another system issued for the agent against a key file you provide:
+
+```sh
+agent-tag token verify svid.jwt --keys bundle.json --aud https://gateway.example
+agent-tag token verify svid.jwt --keys bundle.json --tag agt2_... --json
+```
+
+| Profile | Token | Algorithms | What else is checked |
+| --- | --- | --- | --- |
+| `jwt-svid` | SPIFFE JWT-SVID | RS256/384/512, ES256/384, PS256 | `sub` is a SPIFFE ID; `aud` and `exp` are present |
+| `entra-agent` | Microsoft Entra agent token | RS256 | the agent identity facet (`xms_act_fct`), the tenant of the issuer, the blueprint and parent claims |
+| `aws-sts` | AWS outbound identity federation | ES384, RS256 | the claims under `https://sts.amazonaws.com/` |
+| `id-jag` | Identity Assertion JWT Authorization Grant | RS256, ES256, PS256, EdDSA | `typ` `oauth-id-jag+jwt`, one audience |
+| `txn-token` | Transaction Token | RS256, ES256, PS256, EdDSA | `typ` `txntoken+jwt`, `txn`, `sub`, `scope` (`purp` in older drafts) |
+
+`--profile auto` reads the profile from the token's `typ` and claims, which are the token's own words
+until the signature verifies; name the profile when a policy expects one kind. The signature is
+verified before any claim is read. Each of these fails with its own reason: `none` (`alg-none`), HMAC
+(`alg-hmac`, so a token signed with the public key as the secret fails), an algorithm the profile does
+not allow, a `kid` that is not in the key set (or missing when the set has more than one key), a key
+of the wrong type or an RSA key under 2048 bits, a wrong audience or issuer, an expired token, a token
+that is not yet valid, a `crit` header and a malformed token. The lifetime is checked with a leeway of
+one minute (`--leeway`). Keys are a JWKS, a single JWK, or a SPIFFE bundle (only its `jwt-svid` keys
+are used). A URL is refused: nothing is fetched.
+
+**In a launch.** `run`, `wrap` and `attach` take `--identity-token FILE --identity-keys FILE` (and
+`--identity-aud`, `--identity-iss`, `--identity-profile`). The launcher verifies the token, compares
+it with the tag's `spiffe_id` or `entra_agent_id` and writes the state to the launch log:
+
+| State | Meaning |
+| --- | --- |
+| `claimed` | the tag names the identity and nothing checked it (the default, as before) |
+| `verified` | a token verified and names this identity |
+| `mismatch` | a token was given, and it names another identity or did not verify |
+
+A tag with `--identity required` refuses a launch that does not reach `verified` (exit 125; see
+[bindings](reference/bindings.md#identity-token)). `verify --identity-token` and `token verify --tag`
+make the same comparison without a launch.
+
+**Where it shows.** `verify`, `scan` and `reconcile` list each link with its state; `reconcile --json`
+has `link`, `link_id` and `link_profile` on the row; the Agent Passport's `agent_tag` extension has
+`identity_link` when a token verified or contradicted the link (absent means claimed); the dashboard
+agent card and the detail pane of `top` show *linked identity: verified / claimed / mismatch*. The state
+comes from the launcher's own record: it is "verified at launch", not something `reconcile` checked.
+
+**At the gateway.** `agent-tag gateway --require-identity-token --identity-keys bundle.json
+[--identity-aud A] [--identity-iss I] [--identity-profile P]` also needs, beside the signed launch
+proof, a bearer JWS in `Authorization` or an `Agent-Tag-Identity-Token` field. It must verify and name
+the identity the tag links. The refusals are `identity-token-missing`, `identity-token-invalid` and
+`identity-link-mismatch` ([gateway](gateway.md#identity-token)); the log records `identity_token`,
+`identity_id` and `identity_profile`, never the token.
+
+What this is not: a token is a bearer credential, a copy is as good as the original, and nothing binds
+it to the launch key. See [limits](limits.md#foreign-identity-tokens).
+
 ## OpenTelemetry attributes
 
 `run` and `wrap` merge these into `OTEL_RESOURCE_ATTRIBUTES` (and `integrate` into the managed

@@ -128,6 +128,7 @@ func (a *App) issue(args []string) int {
 	noStatus := fs.Bool("no-status", false, "leave out the status claim: the tag can then only be revoked through the revocation list")
 	spiffeID := fs.String("spiffe-id", "", "link the agent's SPIFFE ID, spiffe://<trust domain>/<path> (same as --link spiffe_id=...)")
 	entraID := fs.String("entra-agent-id", "", "link the agent's Microsoft Entra Agent ID, the object id of its agent identity (same as --link entra_agent_id=...)")
+	identityBinding := fs.String("identity", "", "the identity binding: 'required' makes 'run' and 'attach' refuse to start the agent unless they verified an identity token (--identity-token) that matches the tag's SPIFFE ID or Entra agent id link; needs one of those links")
 	pos, code, ok := a.parse(fs, args)
 	if !ok {
 		return code
@@ -218,7 +219,7 @@ func (a *App) issue(args []string) int {
 	token, err := tag.Sign(priv, tag.Payload{
 		V: tag.Version, ID: id, KID: kid, Owner: *owner, Agent: *agent, Kind: *kind,
 		Purpose: *purpose, IssuedAt: now.Unix(), ExpiresAt: now.Add(d).Unix(), Hosts: hosts,
-		Users: users, Exe: exes, Launch: launch, Modes: modes, Config: *configClaim, Links: linkMap, ToolScope: toolScope, Status: status,
+		Users: users, Exe: exes, Launch: launch, Modes: modes, Config: *configClaim, Identity: *identityBinding, Links: linkMap, ToolScope: toolScope, Status: status,
 	})
 	if err != nil {
 		release()
@@ -290,26 +291,31 @@ type verifyResult struct {
 	// StatusList says what the status list of the tag, if it has a status
 	// claim, answered.
 	StatusList string `json:"status_list,omitempty"`
-	Checked    string `json:"checked_at"`
+	// Link is what checking --identity-token against the tag's links found.
+	Link    *linkInfo `json:"identity_token,omitempty"`
+	Checked string    `json:"checked_at"`
 }
 
 type tagInfo struct {
-	V       int               `json:"v"`
-	ID      string            `json:"id"`
-	KID     string            `json:"kid"`
-	Owner   string            `json:"owner"`
-	Agent   string            `json:"agent"`
-	Kind    string            `json:"kind,omitempty"`
-	Purpose string            `json:"purpose,omitempty"`
-	Issued  string            `json:"issued"`
-	Expires string            `json:"expires"`
-	Hosts   []string          `json:"hosts,omitempty"`
-	Users   []string          `json:"users,omitempty"`
-	Exe     []string          `json:"exe,omitempty"`
-	Launch  []string          `json:"launch,omitempty"`
-	Modes   []string          `json:"modes,omitempty"`
-	Config  string            `json:"config,omitempty"`
-	Links   map[string]string `json:"links,omitempty"`
+	V       int      `json:"v"`
+	ID      string   `json:"id"`
+	KID     string   `json:"kid"`
+	Owner   string   `json:"owner"`
+	Agent   string   `json:"agent"`
+	Kind    string   `json:"kind,omitempty"`
+	Purpose string   `json:"purpose,omitempty"`
+	Issued  string   `json:"issued"`
+	Expires string   `json:"expires"`
+	Hosts   []string `json:"hosts,omitempty"`
+	Users   []string `json:"users,omitempty"`
+	Exe     []string `json:"exe,omitempty"`
+	Launch  []string `json:"launch,omitempty"`
+	Modes   []string `json:"modes,omitempty"`
+	Config  string   `json:"config,omitempty"`
+	// IdentityBinding is "required" for a tag with the identity binding: the
+	// launcher refuses to start the agent without a verified identity token.
+	IdentityBinding string            `json:"identity_binding,omitempty"`
+	Links           map[string]string `json:"links,omitempty"`
 	// Scope is the tool scope the owner signed: what the agent may do.
 	Scope *tag.ToolScope `json:"scope,omitempty"`
 	// Status is where the tag's status list entry is: the owner's list and
@@ -333,12 +339,16 @@ type exeInfo struct {
 	ScriptSHA256 string `json:"script_sha256,omitempty"`
 }
 
+// infoOf describes a tag. Its identity links are claimed: nothing has checked
+// them yet (setLinkStates records what a token said).
 func infoOf(t *tag.Tag) *tagInfo {
-	return &tagInfo{
+	ti := &tagInfo{
 		V: t.V, ID: t.ID, KID: t.KID, Owner: t.Owner, Agent: t.Agent, Kind: t.Kind, Purpose: t.Purpose,
 		Issued: t.Issued().Format(time.RFC3339), Expires: t.Expires().Format(time.RFC3339), Hosts: t.Hosts,
-		Users: t.Users, Exe: t.Exe, Launch: t.Launch, Modes: t.Modes, Config: t.Config, Links: t.Links, Scope: nonEmptyScope(t.ToolScope), Status: t.StatusRef(), Identity: identity.FromLinks(t.Links),
+		Users: t.Users, Exe: t.Exe, Launch: t.Launch, Modes: t.Modes, Config: t.Config, IdentityBinding: t.Identity, Links: t.Links, Scope: nonEmptyScope(t.ToolScope), Status: t.StatusRef(), Identity: identity.FromLinks(t.Links),
 	}
+	ti.setLinkStates(nil)
+	return ti
 }
 
 func (a *App) verify(args []string) int {
@@ -349,6 +359,7 @@ func (a *App) verify(args []string) int {
 	host := fs.String("host", "", "check the tag's host restriction against this host name (default: this machine)")
 	exe := fs.String("exe", "", "also check the tag's executable bindings against this program (a path or a command name)")
 	chain := fs.Bool("chain", false, "check a delegation chain: the tag and every receipt under it, for a receipt id, its token or a chain file (a receipt implies it)")
+	idf := addIdentityFlags(fs)
 	asJSON := a.jsonFlag(fs)
 	pos, code, ok := a.parse(fs, args)
 	if !ok {
@@ -356,6 +367,10 @@ func (a *App) verify(args []string) int {
 	}
 	if len(pos) != 1 {
 		a.failf("pass a tag id from 'agent-tag list --tags', a tag file, '-' to read stdin, or the token", "verify needs one tag: an id, a file, '-' for stdin, or the token itself")
+		return exitUsage
+	}
+	if err := idf.check(); err != nil {
+		a.errorf("%v", err)
 		return exitUsage
 	}
 	s, ok := a.open(*home)
@@ -396,8 +411,15 @@ func (a *App) verify(args []string) int {
 		}
 	}
 	res.Valid = err == nil
+	var link *linkOutcome
 	if t != nil {
 		res.Tag = infoOf(t)
+		if err == nil {
+			if link = idf.run(t, now); link != nil {
+				res.Link = linkInfoOf(link)
+				res.Tag.setLinkStates(link.states())
+			}
+		}
 	}
 	if err != nil {
 		res.Error, res.Fix = err.Error(), a.fixFor(err.Error())
@@ -420,7 +442,10 @@ func (a *App) verify(args []string) int {
 		if res.StatusList != "" {
 			extra = append(extra, field{"status", res.StatusList})
 		}
-		a.printTag("valid", t, extra)
+		if link != nil {
+			extra = append(extra, field{"identity token", link.note()})
+		}
+		a.printTagLinks("valid", t, extra, link.states())
 	}
 	if err != nil {
 		return exitInvalid
@@ -467,9 +492,11 @@ func (a *App) verifyRef(s *store.Store, ref string, pub, revs []string, host str
 	return t, v, from, err
 }
 
-// printTag prints a verified tag: its state, then the facts of the tag as an
-// aligned block, then extra lines about how it was checked.
-func (a *App) printTag(state string, t *tag.Tag, extra []field) {
+// printTagLinks prints a verified tag: its state, then the facts of the tag as
+// an aligned block, then extra lines about how it was checked. states holds
+// the state of each identity link (see linkOutcome.states): a link is claimed
+// unless a token said otherwise.
+func (a *App) printTagLinks(state string, t *tag.Tag, extra []field, states map[string]string) {
 	st := a.outStyle()
 	fmt.Fprintln(a.Stdout, st.bold(st.state(state)))
 	agent := t.Agent
@@ -496,7 +523,11 @@ func (a *App) printTag(state string, t *tag.Tag, extra []field) {
 	if t.Config != "" {
 		fields = append(fields, field{"config", t.Config})
 	}
+	if t.Identity != "" {
+		fields = append(fields, field{"identity", t.Identity + " (run and attach refuse to start without a verified identity token)"})
+	}
 	for _, l := range identity.FromLinks(t.Links) {
+		l.State = linkStateOf(states, l.Name)
 		switch l.Name {
 		case identity.LinkSPIFFE:
 			fields = append(fields, field{"spiffe", l.Text()})

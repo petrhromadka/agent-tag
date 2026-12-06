@@ -95,6 +95,15 @@ type ProcessEvent struct {
 	ChainDepth int      `json:"chain_depth,omitempty"`
 	SubAgent   string   `json:"sub_agent,omitempty"`
 	Receipts   []string `json:"receipts,omitempty"`
+	// Link, LinkID, LinkProfile and LinkProblem are self-reported: how the
+	// launcher checked the tag's identity link against an identity token
+	// (agent-tag run --identity-token): "verified", "mismatch" or "claimed",
+	// the identity the token proved, its kind, and the reason a token was
+	// not accepted.
+	Link        string `json:"link,omitempty"`
+	LinkID      string `json:"link_id,omitempty"`
+	LinkProfile string `json:"link_profile,omitempty"`
+	LinkProblem string `json:"link_problem,omitempty"`
 	// Config is self-reported: what the launcher's pre-launch configuration
 	// gate found unapproved when it started or tagged the agent.
 	Config *ConfigGate `json:"config,omitempty"`

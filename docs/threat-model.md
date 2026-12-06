@@ -63,7 +63,7 @@ something that identity alone settles. Every note says what is left out.
 | --- | --- | --- | --- |
 | **ASI01** Agent Goal Hijack | none | agent-tag never sees prompts, tool results or model output, so it cannot tell a hijacked goal from a real one. It can only show, afterwards, which tool calls the hook recorded (agent-tag hook) and which approvals a human gave. | nothing |
 | **ASI02** Tool Misuse and Exploitation | partial | The hook audit log, require_approval, the gateway policy rules and the receipt route scopes record or limit tool calls and routes. They apply to agents that run under agent-tag and to the tools the hook or the gateway sees; a tool the agent runs by other means is not seen. | `approval-required`, `binding-mismatch:mode`, `deny-rule`, `no-allow-rule`, `policy-denied`, 9 more codes, 10 rules |
-| **ASI03** Identity and Privilege Abuse | partial | The core of agent-tag: a signed owner tag with host, user, executable, launch and mode bindings, revocation and expiry, verified offline by reconcile and per request by the gateway. It does not scope what an agent may do inside its granted access, and it proves the launch, not the later behaviour. | `claim-invalid`, `other-owner`, `untagged`, `bad-signature`, `binding-mismatch:exe`, 35 more codes, 22 rules |
+| **ASI03** Identity and Privilege Abuse | partial | The core of agent-tag: a signed owner tag with host, user, executable, launch and mode bindings, revocation and expiry, verified offline by reconcile and per request by the gateway. It does not scope what an agent may do inside its granted access, and it proves the launch, not the later behaviour. | `claim-invalid`, `other-owner`, `untagged`, `bad-signature`, `binding-mismatch:exe`, 38 more codes, 22 rules |
 | **ASI04** Agentic Supply Chain Vulnerabilities | partial | Launcher hash checks, the agent BOM and its drift check, and the scan of MCP servers, skills and hooks catch a changed launcher or configuration. They do not vet the content of a package, a tool or a model. The launch gate (run, wrap, attach) checks the hooks, MCP servers, skills and rules files of the user and the project against signed allow-lists before the agent starts, and can refuse. | `binding-mismatch:exe`, `launcher-not-genuine`, `config-unapproved-at-launch`, `lifecycle-ancestor`, 3 rules |
 | **ASI05** Unexpected Code Execution | partial | Reports the pre-conditions of unexpected code execution that show on a process: permission bypass flags and a package manager's install script as an ancestor of an agent. It does not see or stop the code an agent generates and runs. | `lifecycle-ancestor`, `unsafe-mode`, 8 rules |
 | **ASI06** Memory and Context Poisoning | partial | The configuration scan and the BOM drift check notice a changed rules file, skill, hook or MCP server definition. A poisoned memory or context in the model's own store is not visible. | nothing |
@@ -103,12 +103,12 @@ An agent is a non-human identity, and this list is the closest fit: most items a
 | **NHI1:2025** Improper Offboarding | partial | Tags expire, can be revoked with a signed list or a status list, and reconcile reports a launch that ran after revocation. It does not discover agent credentials of other systems that nobody offboarded. | `delegation-expired`, `delegation-revoked`, `expired`, `receipt-revoked`, `receipt-status-unusable`, 2 more codes, 8 rules |
 | **NHI2:2025** Secret Leakage | partial | A tag is bound to a host, user and executable, so a copied tag does not verify elsewhere, and the report holds no secrets. It does not scan source code, logs or chats for leaked secrets, and the owner's signing key is protected only as the file permissions of the host protect it. | nothing |
 | **NHI3:2025** Vulnerable Third-Party NHI | partial | The configuration scan lists MCP servers, skills, hooks and extensions an agent uses and the BOM records them. It does not assess whether a third party is vulnerable. | `lifecycle-ancestor` |
-| **NHI4:2025** Insecure Authentication | partial | Signed tags (Ed25519), RFC 9421 launch proofs, replay protection and a verified launcher. Authentication to systems other than the gateway is not covered. | `claim-invalid`, `untagged`, `bad-signature`, `delegation-invalid`, `digest-mismatch`, 18 more codes, 13 rules |
+| **NHI4:2025** Insecure Authentication | partial | Signed tags (Ed25519), RFC 9421 launch proofs, replay protection and a verified launcher. Authentication to systems other than the gateway is not covered. | `claim-invalid`, `untagged`, `bad-signature`, `delegation-invalid`, `digest-mismatch`, 20 more codes, 13 rules |
 | **NHI5:2025** Overprivileged NHI | partial | Tag bindings, the modes binding and delegation receipts narrow what a tag may do and where. They do not measure the privileges of the account the agent runs as. | `approval-required`, `binding-mismatch:mode`, `deny-rule`, `no-allow-rule`, `policy-denied`, 11 more codes, 10 rules |
 | **NHI6:2025** Insecure Cloud Deployment Configurations | none | CI/CD and cloud deployment configuration are out of scope. | nothing |
 | **NHI7:2025** Long-Lived Secrets | partial | Tags are short lived by default and carry an expiry the verifier enforces. An agent's other credentials (API keys, tokens) are not rotated or scanned. | `delegation-expired`, `expired`, `launch-cert-expired`, `receipt-expired`, `receipt-outlives-parent` |
-| **NHI8:2025** Environment Isolation | partial | The host binding keeps a tag from verifying on another machine. Environment separation of the agent's other credentials is not checked. | `binding-mismatch:host`, `undelegated-device`, `host-mismatch` |
-| **NHI9:2025** NHI Reuse | partial | Host, user, executable and launch bindings make a reused tag fail verification. Reuse of another system's credential by an agent is not seen. | `binding-mismatch:exe`, `binding-mismatch:host`, `binding-mismatch:launch`, `binding-mismatch:user`, `receipt-host`, 3 more codes, 6 rules |
+| **NHI8:2025** Environment Isolation | partial | The host binding keeps a tag from verifying on another machine. Environment separation of the agent's other credentials is not checked. | `binding-mismatch:host`, `identity-token-missing`, `undelegated-device`, `host-mismatch` |
+| **NHI9:2025** NHI Reuse | partial | Host, user, executable and launch bindings make a reused tag fail verification. Reuse of another system's credential by an agent is not seen. | `binding-mismatch:exe`, `binding-mismatch:host`, `binding-mismatch:launch`, `binding-mismatch:user`, `identity-link-mismatch`, 5 more codes, 6 rules |
 | **NHI10:2025** Human Use of NHI | partial | The user binding and the launch record show which account started an agent and whether it was launched, attached or neither. A person who runs an agent's credential by hand is not told apart from the agent. | `binding-mismatch:user` |
 <!-- GENERATED END md-fw-nhi -->
 
@@ -165,6 +165,9 @@ findings. A code the table lists as *none* has no id on purpose and says why.
 | `device-not-in-inventory` | reason | A verified agent runs on a device the EDR inventory has no profile of. |  | AML.M0024 | ASI10 |  |  |
 | `digest-mismatch` | reason | The body of the request differs from the digest the proof signed: a request altered after signing. | AML.T0073 | AML.M0033 | ASI03 |  | NHI4:2025 |
 | `expired` | reason | The tag had expired when the agent started: a retired identity still in use. | AML.T0012 | AML.M0026 | ASI03 |  | NHI1:2025 NHI7:2025 |
+| `identity-link-mismatch` | reason | The identity token names another identity than the SPIFFE ID or Entra agent id the tag links: a valid credential of a different workload presented with this agent's tag. | AML.T0073 | AML.M0013 | ASI03 |  | NHI4:2025 NHI9:2025 |
+| `identity-token-invalid` | reason | The identity token does not verify against the gateway's key file (a wrong signature, audience or issuer, an expired or unsigned token): a forged or stale workload credential. | AML.T0073 | AML.M0013 | ASI03 |  | NHI4:2025 |
+| `identity-token-missing` | reason | A request with a valid launch proof and no identity token, at a gateway that requires one: a copied proof used by a client that does not hold the agent's workload identity. | AML.T0091 | AML.M0027 | ASI03 |  | NHI8:2025 NHI9:2025 |
 | `launch-cert-expired` | reason | The launch certificate has expired: a long-running agent without a fresh proof, or a captured one. | AML.T0012 | AML.M0026 | ASI03 |  | NHI7:2025 |
 | `launch-cert-invalid` | reason | The launch certificate does not verify: a made-up or altered launch. | AML.T0074 | AML.M0013 | ASI03 |  | NHI4:2025 |
 | `launcher-not-genuine` | reason | The process that claims the tag is not a published agent-tag build: a forged launcher. | AML.T0074 | AML.M0013 AML.M0014 | ASI03 ASI04 | LLM03:2025 | NHI4:2025 |
@@ -284,10 +287,10 @@ findings. A code the table lists as *none* has no id on purpose and says why.
 | [AML.T0029](https://atlas.mitre.org/techniques/AML.T0029) | Denial of AI Service | Impact | 2 |
 | [AML.T0034.002](https://atlas.mitre.org/techniques/AML.T0034.002) | Agentic Resource Consumption | Impact | 1 |
 | [AML.T0053](https://atlas.mitre.org/techniques/AML.T0053) | AI Agent Tool Invocation | Execution, Privilege Escalation, Lateral Movement | 22 |
-| [AML.T0073](https://atlas.mitre.org/techniques/AML.T0073) | Impersonation | Defense Evasion | 20 |
+| [AML.T0073](https://atlas.mitre.org/techniques/AML.T0073) | Impersonation | Defense Evasion | 22 |
 | [AML.T0074](https://atlas.mitre.org/techniques/AML.T0074) | Masquerading | Defense Evasion | 15 |
 | [AML.T0081](https://atlas.mitre.org/techniques/AML.T0081) | Modify AI Agent Configuration | Persistence, Defense Evasion | 1 |
-| [AML.T0091](https://atlas.mitre.org/techniques/AML.T0091) | Use Alternate Authentication Material | Lateral Movement | 10 |
+| [AML.T0091](https://atlas.mitre.org/techniques/AML.T0091) | Use Alternate Authentication Material | Lateral Movement | 11 |
 | [AML.T0096](https://atlas.mitre.org/techniques/AML.T0096) | AI Service API | Command and Control | 6 |
 | [AML.T0103](https://atlas.mitre.org/techniques/AML.T0103) | Deploy AI Agent | Execution | 18 |
 | [AML.T0118.001](https://atlas.mitre.org/techniques/AML.T0118.001) | Direct Agent Communication | AI Attack Adaptation | 2 |
@@ -295,12 +298,12 @@ findings. A code the table lists as *none* has no id on purpose and says why.
 | Mitigation | Name | Entries |
 | --- | --- | --- |
 | [AML.M0004](https://atlas.mitre.org/mitigations/AML.M0004) | Limit AI Service Query Volume and Rate | 3 |
-| [AML.M0013](https://atlas.mitre.org/mitigations/AML.M0013) | Code Signing | 15 |
+| [AML.M0013](https://atlas.mitre.org/mitigations/AML.M0013) | Code Signing | 17 |
 | [AML.M0014](https://atlas.mitre.org/mitigations/AML.M0014) | Verify AI Artifacts | 8 |
 | [AML.M0019](https://atlas.mitre.org/mitigations/AML.M0019) | Control Access to AI Models and Data in Production | 7 |
 | [AML.M0024](https://atlas.mitre.org/mitigations/AML.M0024) | AI Telemetry Logging and Monitoring | 34 |
 | [AML.M0026](https://atlas.mitre.org/mitigations/AML.M0026) | Manage AI Agent Service Access | 35 |
-| [AML.M0027](https://atlas.mitre.org/mitigations/AML.M0027) | Manage User-Delegated AI Agent Access | 7 |
+| [AML.M0027](https://atlas.mitre.org/mitigations/AML.M0027) | Manage User-Delegated AI Agent Access | 8 |
 | [AML.M0028](https://atlas.mitre.org/mitigations/AML.M0028) | Enforce Access Controls for AI Agent Tools | 6 |
 | [AML.M0029](https://atlas.mitre.org/mitigations/AML.M0029) | Human In-the-Loop for AI Agent Actions | 15 |
 | [AML.M0033](https://atlas.mitre.org/mitigations/AML.M0033) | Input and Output Validation for AI Agent Components | 3 |

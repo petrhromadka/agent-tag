@@ -181,6 +181,9 @@ func topData(res *scanResult, device, logPath string) tui.Data {
 		if r.Frameworks != nil {
 			a.Frameworks = *r.Frameworks
 		}
+		for _, l := range r.Identities() {
+			a.Identities = append(a.Identities, tui.Identity{Label: l.Label, Value: l.Value, State: l.State})
+		}
 		if f, ok := enforce.Decide(r, false); ok {
 			a.Lapse = f.Reason
 		}

@@ -89,6 +89,8 @@ worked examples and a few malformed inputs, on every platform.
 | `FuzzParseSignature` | `internal/httpsig` | `Parse` of `Signature-Input` and `Signature` never panics; what it accepts is 64 bytes with supported components, and its parameters serialize and parse back to the same inner list |
 | `FuzzCheckContentDigest` | `internal/httpsig` | The digest of a body always passes for that body; a field without a `sha-256` member never passes |
 | `FuzzSignVerify` | `internal/httpsig` | What `Sign` emits for any method, target and header value, `Parse` reads and `Verify` accepts |
+| `FuzzJWS` | `internal/jose` | `ParseJWS` and `Verify` of any token never panic, under any key set; a token that verifies had a signature of a listed key and an allowed algorithm, and flipping a byte of a verified token stops it verifying |
+| `FuzzKeySet` | `internal/jose` | `ParseKeySet` of any JWKS or SPIFFE bundle never panics, and every key it keeps is public, of a supported type and curve |
 | `FuzzCardSign` | `internal/card` | For any Agent Card `Parse` accepts, signing and adding the signature leaves the signed payload, name and provider unchanged, and the signature verifies with the signing key and no other |
 | `FuzzCardVerify` | `internal/card` | `Verify` of any card never panics, and a signature it accepts has a key, `EdDSA` and a `kid` |
 | `FuzzSigAgent` | `internal/card` | A Signature Agent Card that `Build` writes always passes `CheckSigAgent`; strings that are not UTF-8 are refused, not rewritten |

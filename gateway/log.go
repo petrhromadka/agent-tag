@@ -113,6 +113,14 @@ type LogRecord struct {
 	ScopeMatcher string `json:"scope_matcher,omitempty"`
 	ScopeBy      string `json:"scope_by,omitempty"`
 
+	// IdentityToken is "verified" when the gateway requires an identity token
+	// (--require-identity-token) and the request verified against its keys
+	// and the tag's link; IdentityID is the identity it proved and
+	// IdentityProfile the kind of token. The token itself is never logged.
+	IdentityToken   string `json:"identity_token,omitempty"`
+	IdentityID      string `json:"identity_id,omitempty"`
+	IdentityProfile string `json:"identity_profile,omitempty"`
+
 	// UpstreamIdentity says how the verified identity was passed on:
 	// "header", "body" or "header+body". Empty when it was not.
 	UpstreamIdentity string `json:"upstream_identity,omitempty"`
@@ -158,6 +166,7 @@ func (l *LogRecord) setResult(r Result) {
 	l.TagID, l.KID, l.Owner, l.Agent, l.Kind, l.Purpose = r.TagID, r.KID, r.Owner, r.Agent, r.Kind, r.Purpose
 	l.LaunchID, l.Launch, l.Host, l.Device, l.Delegation, l.LaunchKey = r.LaunchID, r.Launch, r.Host, r.Device, r.Delegation, r.LaunchKey
 	l.Receipt, l.Chain, l.ChainDepth, l.SubAgent = r.Receipt, r.Chain, r.ChainDepth, r.SubAgent
+	l.IdentityToken, l.IdentityID, l.IdentityProfile = r.IdentityLink, r.IdentityID, r.IdentityProfile
 }
 
 // Logger receives one record per request. Implementations must be safe for

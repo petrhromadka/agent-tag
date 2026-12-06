@@ -69,10 +69,13 @@ type Tag struct {
 	Scope *tag.ToolScope `json:"scope,omitempty"`
 	// Config is "approved" when the tag makes the launch gate refuse a
 	// configuration that no trusted allow-list approves.
-	Config string            `json:"config,omitempty"`
-	Links  map[string]string `json:"links,omitempty"`
-	Status string            `json:"status"`
-	Source string            `json:"source"`
+	Config string `json:"config,omitempty"`
+	// Identity is "required" for a tag that run and attach start only with an
+	// identity token that verified against its spiffe_id or entra_agent_id link.
+	Identity string            `json:"identity,omitempty"`
+	Links    map[string]string `json:"links,omitempty"`
+	Status   string            `json:"status"`
+	Source   string            `json:"source"`
 }
 
 // Revoked is a revoked tag id; the members are those of

@@ -111,6 +111,9 @@ type Agent struct {
 	Launcher string // "pid 4242 agent-tag"
 	Notes    []string
 	Tree     []TreeNode // the processes the agent started
+	// Identities are the SPIFFE ID and Microsoft Entra agent id the tag links
+	// to the agent, each with its state.
+	Identities []Identity
 
 	// Frameworks are the MITRE ATLAS and OWASP ids of the verdict reason and
 	// the findings (rules/frameworks.json); the detail pane lists them.
@@ -123,6 +126,16 @@ type Agent struct {
 	// Enforce is the newest enforced record of the agent: what the
 	// enforcer did about it. Nil when watch has recorded nothing.
 	Enforce *Enforced
+}
+
+// Identity is one identity link of an agent's tag. State is "claimed" (the
+// tag's owner wrote it), "verified" (the launcher checked an identity token
+// against it offline at the launch) or "mismatch" (the token names another
+// id); the launch log is the launcher's own record, an EDR cannot confirm it.
+type Identity struct {
+	Label string // "SPIFFE ID", "Entra agent id"
+	Value string
+	State string
 }
 
 // Enforced is an enforced launch log record, as 'top' shows it on the agent.

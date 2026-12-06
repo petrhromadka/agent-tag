@@ -136,6 +136,14 @@ kbd {
   color: var(--accent-ink); background: var(--accent); border: 1px solid var(--accent);
 }
 .mark[data-kind="changed"] { background: var(--surface); color: var(--text); border-color: var(--text); border-style: dashed; }
+/* The state of a linked identity (SPIFFE ID, Entra agent id): claimed by the tag's owner, verified against an identity token at launch, or contradicted by it. */
+.id-state {
+  display: inline-flex; align-items: center; font-size: var(--fs-xs); font-weight: 700; line-height: 18px; padding: 0 7px; border-radius: 4px;
+  letter-spacing: 0.02em; text-transform: uppercase; white-space: nowrap; vertical-align: middle;
+  background: var(--neutral-bg); color: var(--neutral-ink); border: 1px solid color-mix(in srgb, var(--neutral-bar) 45%, transparent);
+}
+.id-state[data-state="verified"] { background: var(--verified-bg); color: var(--verified-ink); border-color: color-mix(in srgb, var(--verified-bar) 45%, transparent); }
+.id-state[data-state="mismatch"] { background: var(--invalid-bg); color: var(--invalid-ink); border-color: color-mix(in srgb, var(--invalid-bar) 45%, transparent); }
 .agent-row.flash td { animation: row-flash 3.2s ease-out; }
 @keyframes row-flash { from { background: var(--accent-soft); } to { background: transparent; } }
 

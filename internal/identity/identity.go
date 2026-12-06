@@ -1,9 +1,11 @@
 // Package identity recognizes the links of a tag that name the same agent in
 // another identity system: a SPIFFE ID and a Microsoft Entra Agent ID. The
-// links are signed by the tag's owner for correlation only. Nothing here
-// checks them against SPIRE or Entra (that needs the live system); this
-// package checks their shape, so that a typo or a wrong kind of id shows
-// where people read the tag.
+// links are signed by the tag's owner for correlation only. This package
+// checks their shape, so that a typo or a wrong kind of id shows where
+// people read the tag, and compares them with the claims of an identity token
+// that internal/jose verified offline (Compare): a link is claimed until such
+// a token says the same (verified) or something else (mismatch). Nothing
+// here asks SPIRE or Entra.
 package identity
 
 import (
@@ -42,6 +44,10 @@ type Link struct {
 	// TrustDomain and Path are the parts of a valid SPIFFE ID.
 	TrustDomain string `json:"trust_domain,omitempty"`
 	Path        string `json:"path,omitempty"`
+	// State is set where something can say whether the link was checked
+	// against a token (StateClaimed, StateVerified or StateMismatch); FromLinks
+	// leaves it empty.
+	State string `json:"state,omitempty"`
 }
 
 // recognized lists the link names in display order.
@@ -98,12 +104,16 @@ func Other(links map[string]string) []string {
 }
 
 // Text renders a link for one line of output: the value, then a note when
-// it is not valid.
+// it is not valid, then its state when it has one.
 func (l Link) Text() string {
-	if l.Valid {
-		return l.Value
+	s := l.Value
+	if !l.Valid {
+		s += "  (not valid: " + l.Problem + ")"
 	}
-	return l.Value + "  (not valid: " + l.Problem + ")"
+	if l.State != "" {
+		s += "  [" + l.State + "]"
+	}
+	return s
 }
 
 var (

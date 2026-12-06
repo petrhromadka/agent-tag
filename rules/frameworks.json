@@ -337,6 +337,28 @@
       "owasp_nhi": ["NHI9:2025", "NHI8:2025"]
     },
 
+    "identity-token-missing": {
+      "why": "A request with a valid launch proof and no identity token, at a gateway that requires one: a copied proof used by a client that does not hold the agent's workload identity.",
+      "atlas": ["AML.T0091"],
+      "atlas_mitigations": ["AML.M0027"],
+      "owasp_agentic": ["ASI03"],
+      "owasp_nhi": ["NHI9:2025", "NHI8:2025"]
+    },
+    "identity-token-invalid": {
+      "why": "The identity token does not verify against the gateway's key file (a wrong signature, audience or issuer, an expired or unsigned token): a forged or stale workload credential.",
+      "atlas": ["AML.T0073"],
+      "atlas_mitigations": ["AML.M0013"],
+      "owasp_agentic": ["ASI03"],
+      "owasp_nhi": ["NHI4:2025"]
+    },
+    "identity-link-mismatch": {
+      "why": "The identity token names another identity than the SPIFFE ID or Entra agent id the tag links: a valid credential of a different workload presented with this agent's tag.",
+      "atlas": ["AML.T0073"],
+      "atlas_mitigations": ["AML.M0013"],
+      "owasp_agentic": ["ASI03"],
+      "owasp_nhi": ["NHI4:2025", "NHI9:2025"]
+    },
+
     "receipt-missing": {
       "why": "A sub-agent that must run under a delegation receipt presented none.",
       "atlas": ["AML.T0118.001"],

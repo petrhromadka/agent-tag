@@ -183,6 +183,10 @@ detail pane wraps:
  ↑↓ select  Enter detail  s sort  f filter      ? help  q quit
 ```
 
+The detail pane shows the identities the tag links as `identity: linked spiffe <id>  [verified]`,
+with the state `verified`, `claimed` or `mismatch` (the last in the error colour): the launcher's
+record of an [identity token](standards.md#verify-a-foreign-identity-token) check at launch.
+
 ## Enforcement state
 
 Where a tag no longer holds while its agent runs (revoked or expired after the launch, or a

@@ -17,12 +17,31 @@ agent-tag issue --owner "Platform team" --agent release-bot --kind claude-code \
 | `--launch run\|wrap\|attach\|attach:<kind>` | how the tag may be applied: by `run`, by `wrap`, by `attach` to any agent kind or to one (`attach:claude-code`) |
 | `--mode auto-approve\|bypass` (repeatable) | the permission modes the agent may run in, and the ones below; `interactive` is always allowed (see below) |
 | `--config approved` | the launch gate: `run`, `wrap` and `attach` refuse while the agent's configuration has artifacts on no trusted allow-list (see below) |
+| `--identity required` | a launch only with a verified identity token: `run`, `wrap` and `attach` need `--identity-token` and `--identity-keys`, and exit 125 without a token that verifies (see below). The tag must name a `spiffe_id` or `entra_agent_id` link |
 | `--link name=value` | ids of the same agent elsewhere, for example `entra_agent_id=...` (information only) |
 
 `run` checks what the operating system will actually execute: for a `#!` script that is the
 interpreter (the script is recorded next to it), for a `.cmd` file `cmd.exe`. Linux has no
 code signatures, so a `--signer` tag never runs there; use `--exe-file`. Check a binding without
 running anything with `agent-tag verify --exe <program> <tag>`.
+
+## Identity token
+
+`--identity required` binds a tag to a verified identity: the launcher refuses to start the agent unless
+it is given a token that another system issued for the agent, that verifies offline against a key
+file you provide, and that names the identity the tag links (`spiffe_id` or `entra_agent_id`):
+
+```sh
+agent-tag issue --owner "Platform team" --agent release-bot --kind claude-code \
+  --spiffe-id spiffe://example.org/agent/release-bot --identity required
+agent-tag run --tag <id> --identity-token svid.jwt --identity-keys bundle.json -- claude
+```
+
+Without a token that verifies and names the linked identity the refusal is exit 125, like any binding.
+The launch log records the outcome (`link`, `link_id`, `link_profile`, `link_problem`), and
+[`scan`, `reconcile`, the dashboard and `top`](../standards.md#verify-a-foreign-identity-token) show it.
+Verifiers from before v58 ignore `identity` (spec section 6.9); the launch log is the launcher's own
+record ([limits](../limits.md#foreign-identity-tokens)).
 
 ## Permission modes
 

@@ -154,6 +154,19 @@ type Record struct {
 	// model API requests. It is self-reported; the reconciler uses it to
 	// find launches that sent nothing through the gateway.
 	Gateway string `json:"gateway,omitempty"`
+	// Link is the state of the tag's identity link as the launcher checked
+	// it (spec section 15.2): "verified" when the identity token of
+	// --identity-token verified offline and says what the tag's spiffe_id or
+	// entra_agent_id link says, "mismatch" when it says something else, and
+	// "claimed" when no token was checked or it was not accepted (LinkProblem
+	// is then the reason code). LinkID is the identity the token proved and
+	// LinkProfile its kind. All are the launcher's own words, like the rest of
+	// the record: the reconciler shows them as verified at launch, and EDR
+	// telemetry cannot confirm them.
+	Link        string `json:"link,omitempty"`
+	LinkID      string `json:"link_id,omitempty"`
+	LinkProfile string `json:"link_profile,omitempty"`
+	LinkProblem string `json:"link_problem,omitempty"`
 	// AgentPID and AgentStart name the agent of an attach record (the
 	// launcher members then describe the attach process, which is the
 	// agent's descendant, not its parent); SessionID is the agent's own

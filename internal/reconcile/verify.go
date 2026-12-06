@@ -51,6 +51,8 @@ type verdict struct {
 	// chain the launch claims (self-reported), receipts its ids.
 	receipt, chain, subAgent string
 	chainDepth               int
+	// link is the launcher's check of the tag's identity link (self-reported).
+	link linkFacts
 	// lapse is why a launch that held when it started no longer holds now
 	// (ReasonRevoked, ReasonExpired), lapseAt when that happened.
 	lapse   string
@@ -156,7 +158,7 @@ func (r *Reconciler) verifyLaunch(g *group) verdict {
 	L, C := g.launcher, g.agent
 	c := g.claim
 	v := verdict{tagID: c.id, notes: append([]string(nil), c.notes...),
-		receipt: c.receipt, chain: c.chain, chainDepth: c.chainDepth, subAgent: c.subAgent}
+		receipt: c.receipt, chain: c.chain, chainDepth: c.chainDepth, subAgent: c.subAgent, link: c.link}
 	if c.mode == modeAttach && C == nil {
 		v.notes = append(v.notes, "the telemetry records no agent process above the attach")
 	}

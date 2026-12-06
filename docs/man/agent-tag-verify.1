@@ -27,6 +27,21 @@ state directory (default $AGENT_TAG_HOME or the user config dir)
 \fB\-\-host\fR \fIstring\fR
 check the tag's host restriction against this host name (default: this machine)
 .TP
+\fB\-\-identity\-aud\fR \fIstring\fR
+require this audience in the identity token
+.TP
+\fB\-\-identity\-iss\fR \fIstring\fR
+require this issuer in the identity token
+.TP
+\fB\-\-identity\-keys\fR \fIstring\fR
+the JWKS or SPIFFE bundle file that verifies \-\-identity\-token (a file: keys are never fetched)
+.TP
+\fB\-\-identity\-profile\fR \fIstring\fR
+what kind of token \-\-identity\-token is: jwt\-svid, entra\-agent, aws\-sts, id\-jag, txn\-token, auto (default auto)
+.TP
+\fB\-\-identity\-token\fR \fIstring\fR
+check the tag's spiffe_id or entra_agent_id link against this identity token file (a JWT\-SVID, an Entra agent token, ...): the launch log records link verified, mismatch or claimed. A tag with 'identity: required' refuses to start without a verified token
+.TP
 \fB\-\-json\fR
 print the result as JSON on stdout (no colour, stable keys); errors then go to stderr as JSON too
 .TP

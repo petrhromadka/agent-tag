@@ -33,8 +33,8 @@ Verified means the launcher is a known agent-tag build, the tag's signature veri
 
 ## Linked identities
 
-The tag's owner linked these verified agents to ids in other identity systems. Only the shape of an id is checked; nothing asked SPIRE or Microsoft Entra.
+The tag's owner linked these verified agents to ids in other identity systems. A link is claimed until the launch log says the launcher verified an identity token against it offline (verified; the launcher's own word, not something the reconciler checked) or found that the token says something else (mismatch). Nothing asked SPIRE or Microsoft Entra.
 
 | Device | PID | Started | Process | Tag | SPIFFE ID | Entra Agent ID |
 | --- | --- | --- | --- | --- | --- | --- |
-| build-1.example.com | 1002 | 2026-12-01T10:01:00Z | claude | `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001` |  | 00000000-0000-0000-0000-00000000c0de |
+| build-1.example.com | 1002 | 2026-12-01T10:01:00Z | claude | `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001` |  | 00000000-0000-0000-0000-00000000c0de [claimed] |

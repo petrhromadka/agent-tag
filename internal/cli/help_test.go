@@ -73,6 +73,13 @@ func TestEveryCommandHasConsistentHelp(t *testing.T) {
 			for _, f := range flags {
 				have[f.Name] = true
 			}
+			// A command with subcommands has the flags of its subcommands in its example.
+			for _, sub := range d.Sub {
+				subFlags, _ := app.cmdFlags(d.Name + " " + sub)
+				for _, f := range subFlags {
+					have[f.Name] = true
+				}
+			}
 			for _, m := range flagRe.FindAllStringSubmatch(d.Example, -1) {
 				if !have[m[1]] {
 					t.Errorf("example uses --%s, which %s has not", m[1], d.Name)

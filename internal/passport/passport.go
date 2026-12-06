@@ -224,6 +224,14 @@ type Ext struct {
 	Chain      string `json:"chain,omitempty"`
 	ChainDepth int    `json:"chain_depth,omitempty"`
 	SubAgent   string `json:"sub_agent,omitempty"`
+	// IdentityLink says what the launch the passport records found out about
+	// the tag's SPIFFE ID or Entra agent id link: "verified" (an identity token
+	// verified offline says what the link says) or "mismatch" (it says another
+	// id). It is the launcher's own record. Without it the link, which the
+	// passport lists among agent_aliases, is only claimed: the owner wrote it
+	// and nothing checked it. IdentityLinkID is the identity the token proved.
+	IdentityLink   string `json:"identity_link,omitempty"`
+	IdentityLinkID string `json:"identity_link_id,omitempty"`
 }
 
 // Claims is the claim set of an Agent Passport.
@@ -247,6 +255,11 @@ type Facts struct {
 	Host      string
 	Launch    string // run, wrap or attach:<kind>
 	ExeSHA256 string // hex SHA-256 of the launched executable
+	// Link and LinkID are the launch log's record of checking the tag's
+	// identity link against an identity token: "verified", "mismatch" or
+	// "claimed", and the identity the token proved.
+	Link   string
+	LinkID string
 }
 
 // Options are the inputs of Build beyond the tag.
@@ -488,6 +501,9 @@ func BuildClaims(t *tag.Tag, o Options) (*Claims, error) {
 			build.Code = &d
 		}
 		ext.LaunchID, ext.Host, ext.Launch = f.LaunchID, f.Host, f.Launch
+	}
+	if f := o.Facts; f != nil && identity.HasNamedLink(t.Links) && (f.Link == identity.StateVerified || f.Link == identity.StateMismatch) {
+		ext.IdentityLink, ext.IdentityLinkID = f.Link, f.LinkID
 	}
 	jti := o.JTI
 	if jti == "" {

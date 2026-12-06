@@ -102,10 +102,15 @@ func (a *App) launch(mode string, args []string) int {
 	noOTel := fs.Bool("no-otel", false, "do not add the tag to "+otelenv.Var)
 	gateValue := addGateFlag(fs)
 	pf := addProxyFlags(fs)
+	idf := addIdentityFlags(fs)
 	if code, ok := a.parseFlags(fs, args); !ok {
 		return code
 	}
 	if err := checkGateFlag(*gateValue); err != nil {
+		a.errorf("%v", err)
+		return exitUsage
+	}
+	if err := idf.check(); err != nil {
 		a.errorf("%v", err)
 		return exitUsage
 	}
@@ -215,7 +220,12 @@ func (a *App) launch(mode string, args []string) int {
 		user.UPN = proc.CurrentUPN()
 	}
 	permMode, why := requestedMode(t, cmdArgs, x)
-	if err := binding.Check(t, binding.Facts{User: &user, Exe: x, Launch: mode, Mode: permMode, Why: why}); err != nil {
+	link := idf.run(t, time.Now())
+	linkState, linkWhy := link.facts()
+	if link != nil {
+		a.errorf("note: %s", link.note())
+	}
+	if err := binding.Check(t, binding.Facts{User: &user, Exe: x, Launch: mode, Mode: permMode, Why: why, Link: linkState, LinkWhy: linkWhy}); err != nil {
 		a.logRefused(mode, *ref, t, host, user, launcherStart, err)
 		a.errorf("refusing to %s: %v", mode, err)
 		return exitLauncher
@@ -352,6 +362,7 @@ func (a *App) launch(mode string, args []string) int {
 	if sc != nil {
 		rec.Gateway = sc.Gateway()
 	}
+	link.record(&rec)
 	rec.Receipt, rec.Chain, rec.ChainDepth, rec.SubAgent, rec.Receipts = m.Receipt, m.Chain, m.ChainDepth, m.SubAgent, m.Receipts
 	if childStart, err := proc.StartTime(cmd.Process.Pid); err == nil {
 		rec.ChildStart = marker.Precise(childStart)

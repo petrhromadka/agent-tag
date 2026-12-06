@@ -33,6 +33,9 @@ type claim struct {
 	chain      string // the chain hash the launch log says (self-reported)
 	chainDepth int
 	subAgent   string
+	// link is how the launcher says it checked the tag's identity link
+	// (self-reported, like the rest of the launch log).
+	link linkFacts
 }
 
 // launchMode is the claim's launch mode as tags' launch bindings name it,
@@ -172,6 +175,7 @@ func (r *Reconciler) claimOf(n *node) (claim, bool) {
 		c.receipt = n.receipt
 	}
 	c.chain, c.chainDepth, c.subAgent = n.chain, n.chainDepth, n.subAgent
+	c.link = n.link
 	logMode, logKind := splitLaunch(n.launch)
 	switch {
 	case !onCmd:

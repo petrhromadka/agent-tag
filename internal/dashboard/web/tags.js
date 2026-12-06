@@ -490,6 +490,7 @@
       add('Tool scope', AT.scopeView(t.scope));
       add('Configuration gate', t.config === 'approved' ? 'Refuses a launch while the agent\'s hooks, MCP servers, skills or rules files are on no trusted allow-list' : '');
       add('Permission modes', t.modes && t.modes.length ? t.modes.join(', ') + ' (and below)' : 'Interactive only: a bypass or auto-approve flag is refused');
+      add('Identity token', t.identity === 'required' ? 'Required: run and attach start the agent only after an identity token verified against the tag\'s SPIFFE ID or Entra agent id link' : 'Not required');
       if (t.links) for (const [k, v] of Object.entries(t.links)) add('Link ' + k, v, true);
       add('Source', t.source && t.source !== 'store' ? ['Pulled from the registry ', h('span', { class: 'mono', text: t.source })] : 'Your own store: a tag file on this machine');
 

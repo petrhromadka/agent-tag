@@ -18,6 +18,7 @@ import (
 	"github.com/petrhromadka/agent-tag/gateway"
 	"github.com/petrhromadka/agent-tag/internal/chain"
 	"github.com/petrhromadka/agent-tag/internal/halt"
+	"github.com/petrhromadka/agent-tag/internal/jose"
 	"github.com/petrhromadka/agent-tag/internal/statuslist"
 	"github.com/petrhromadka/agent-tag/internal/store"
 	"github.com/petrhromadka/agent-tag/internal/tag"
@@ -70,6 +71,11 @@ func (a *App) gateway(args []string) int {
 	drain := fs.Duration("drain-delay", 0, "on SIGINT or SIGTERM, report not ready for this long before the listener stops, so a load balancer can move away")
 	grace := fs.Duration("shutdown-timeout", 10*time.Second, "how long requests in flight may take to finish on SIGINT or SIGTERM")
 	check := fs.Bool("check", false, "load the trust and the policy, report, and exit without listening")
+	requireIDToken := fs.Bool("require-identity-token", false, "also require an identity token that another system issued for the agent (a JWT-SVID, an Entra agent token) in 'Authorization: Bearer' or "+gateway.HeaderIdentityToken+": it must verify offline against --identity-keys and name the identity of the tag's spiffe_id or entra_agent_id link, or the request is claim-invalid")
+	identityKeys := fs.String("identity-keys", "", "the JWKS or SPIFFE bundle file that verifies the identity tokens (a file, never fetched; re-read when it changes; needs --require-identity-token)")
+	identityAud := fs.String("identity-aud", "", "require this audience in the identity token (needs --require-identity-token)")
+	identityIss := fs.String("identity-iss", "", "require this issuer in the identity token (needs --require-identity-token)")
+	identityProfile := fs.String("identity-profile", "jwt-svid", "what kind of identity token to expect: "+strings.Join(jose.ProfileNames(), ", ")+" (needs --require-identity-token)")
 	if code, ok := a.parseFlags(fs, args); !ok {
 		return code
 	}
@@ -96,6 +102,26 @@ func (a *App) gateway(args []string) int {
 	}
 	if *authz && identity.Body {
 		a.errorf("gateway: --upstream-identity body does not apply with --authz (the front proxy forwards the body); use header")
+		return exitUsage
+	}
+	var identityOpts *gateway.IdentityTokenOptions
+	if *requireIDToken {
+		if *identityKeys == "" {
+			a.errorf("gateway: --require-identity-token needs --identity-keys, the JWKS or SPIFFE bundle file that verifies the tokens")
+			return exitUsage
+		}
+		if _, ok := jose.ProfileByName(*identityProfile); !ok && *identityProfile != jose.ProfileAuto {
+			a.errorf("gateway: --identity-profile %q: want one of %s", *identityProfile, strings.Join(jose.ProfileNames(), ", "))
+			return exitUsage
+		}
+		keys := &keyFileCache{path: *identityKeys}
+		if _, err := keys.load(); err != nil {
+			a.errorf("gateway: --identity-keys: %v", err)
+			return exitInvalid
+		}
+		identityOpts = &gateway.IdentityTokenOptions{Keys: keys.load, Profile: *identityProfile, Audience: *identityAud, Issuer: *identityIss, Leeway: identityLeeway}
+	} else if *identityKeys != "" || *identityAud != "" || *identityIss != "" || *identityProfile != "jwt-svid" {
+		a.errorf("gateway: --identity-keys, --identity-aud, --identity-iss and --identity-profile need --require-identity-token")
 		return exitUsage
 	}
 	if (*tlsCert == "") != (*tlsKey == "") {
@@ -176,7 +202,7 @@ func (a *App) gateway(args []string) int {
 	verifier := gateway.NewVerifier(trust.Load, gateway.VerifierOptions{
 		MaxAge:    *maxAge,
 		Nonces:    gateway.NewNonceCache(*maxAge+gateway.ClockSkew, *maxNonces),
-		PublicURL: *publicURL,
+		PublicURL: *publicURL, IdentityToken: identityOpts,
 	})
 	if err := verifier.ValidatePublicURL(); err != nil {
 		a.errorf("gateway: --public-url: %v", err)
