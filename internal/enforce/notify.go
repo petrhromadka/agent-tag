@@ -33,7 +33,7 @@ func Notify(title, body string) error {
 		if err != nil {
 			return errors.New("osascript not found")
 		}
-		c = exec.CommandContext(ctx, path,
+		c = exec.CommandContext(ctx, path, //nolint:gosec // a fixed program found on PATH; the text is an argument of a fixed script
 			"-e", "on run argv",
 			"-e", "display notification (item 2 of argv) with title (item 1 of argv)",
 			"-e", "end run",
@@ -43,14 +43,14 @@ func Notify(title, body string) error {
 		if err != nil {
 			return errors.New("powershell.exe not found")
 		}
-		c = exec.CommandContext(ctx, path, "-NoProfile", "-NonInteractive", "-Command", toastScript)
+		c = exec.CommandContext(ctx, path, "-NoProfile", "-NonInteractive", "-Command", toastScript) //nolint:gosec // a fixed program and script; the text travels in the environment
 		c.Env = append(os.Environ(), "AGENT_TAG_NOTIFY_TITLE="+title, "AGENT_TAG_NOTIFY_BODY="+body)
 	default:
 		path, err := exec.LookPath("notify-send")
 		if err != nil {
 			return errors.New("notify-send not found (install libnotify)")
 		}
-		c = exec.CommandContext(ctx, path, "--app-name=agent-tag", "--urgency=critical", "--", title, body)
+		c = exec.CommandContext(ctx, path, "--app-name=agent-tag", "--urgency=critical", "--", title, body) //nolint:gosec // a fixed program found on PATH; the text follows "--" as plain arguments
 	}
 	if out, err := c.CombinedOutput(); err != nil {
 		msg := strings.TrimSpace(string(out))
@@ -58,7 +58,7 @@ func Notify(title, body string) error {
 			msg = msg[:200] + "..."
 		}
 		if msg != "" {
-			return fmt.Errorf("%v: %s", err, strings.Join(strings.Fields(msg), " "))
+			return fmt.Errorf("%w: %s", err, strings.Join(strings.Fields(msg), " "))
 		}
 		return err
 	}
@@ -78,8 +78,8 @@ $toast = [Windows.UI.Notifications.ToastNotification]::new($xml)
 `
 
 // clean makes text safe to hand to a notifier: one line, no control
-// characters, at most max runes.
-func clean(s string, max int) string {
+// characters, at most limit runes.
+func clean(s string, limit int) string {
 	s = strings.Map(func(r rune) rune {
 		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
 			return ' '
@@ -87,8 +87,8 @@ func clean(s string, max int) string {
 		return r
 	}, s)
 	s = strings.Join(strings.Fields(s), " ")
-	if r := []rune(s); len(r) > max {
-		s = string(r[:max-1]) + "…"
+	if r := []rune(s); len(r) > limit {
+		s = string(r[:limit-1]) + "…"
 	}
 	return s
 }

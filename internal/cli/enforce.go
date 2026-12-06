@@ -168,7 +168,6 @@ func (e *enforcer) apply(res *scanResult, device string) []launchlog.Record {
 		f   enforce.Finding
 		key watchKey
 		job *enforce.Job
-		rec launchlog.Record
 		res enforce.Result
 	}
 	byPID := map[int]proc.Info{}
@@ -316,7 +315,7 @@ func runAlert(program string, rec launchlog.Record) error {
 			msg = msg[:200] + "..."
 		}
 		if msg != "" {
-			return fmt.Errorf("%v: %s", err, oneLine(msg))
+			return fmt.Errorf("%w: %s", err, oneLine(msg))
 		}
 		return err
 	}

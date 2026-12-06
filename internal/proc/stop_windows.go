@@ -15,7 +15,7 @@ func end(pid int, start time.Time, _ bool) error {
 	if pid <= 4 {
 		return ErrDenied
 	}
-	h, err := windows.OpenProcess(windows.PROCESS_TERMINATE|windows.PROCESS_QUERY_LIMITED_INFORMATION, false, uint32(pid))
+	h, err := windows.OpenProcess(windows.PROCESS_TERMINATE|windows.PROCESS_QUERY_LIMITED_INFORMATION, false, uint32(pid)) //nolint:gosec // a process id is a positive 32-bit value
 	switch {
 	case errors.Is(err, windows.ERROR_ACCESS_DENIED):
 		return ErrDenied
@@ -24,7 +24,7 @@ func end(pid int, start time.Time, _ bool) error {
 	case err != nil:
 		return err
 	}
-	defer windows.CloseHandle(h)
+	defer func() { _ = windows.CloseHandle(h) }()
 	got, err := startTimeOf(h)
 	if err != nil || !SameStart(got, start) {
 		return ErrGone

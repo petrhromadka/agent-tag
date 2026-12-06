@@ -13,9 +13,12 @@
 package enforce
 
 import (
+	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -290,11 +293,11 @@ func (s *Stopper) send(j *Job, p proc.Info, force bool) {
 	} else {
 		err = s.Sys.Terminate(p.PID, p.Start)
 	}
-	switch err {
-	case nil:
+	switch {
+	case err == nil:
 		j.signalled = true
-	case proc.ErrGone:
-	case proc.ErrDenied:
+	case errors.Is(err, proc.ErrGone):
+	case errors.Is(err, proc.ErrDenied):
 		j.denied[p.PID] = true
 	default:
 		j.errs[p.PID] = err
@@ -375,18 +378,15 @@ func (s *Stopper) result(j *Job) Result {
 	}
 	switch {
 	case len(denied) > 0:
-		d := fmt.Sprintf("not permitted to end process %s", pidList(denied))
+		d := "not permitted to end process " + pidList(denied)
 		if who != "" {
 			d += ", which runs as " + who
 		}
 		return Result{Outcome: launchlog.OutcomeDenied, Detail: d + "; run agent-tag as root or administrator to stop other accounts' agents"}
 	case len(left) > 0:
 		d := "process " + pidList(left) + " still runs after it was killed"
-		for _, pid := range left {
-			if err := j.errs[pid]; err != nil {
-				d += ": " + err.Error()
-				break
-			}
+		if i := slices.IndexFunc(left, func(pid int) bool { return j.errs[pid] != nil }); i >= 0 {
+			d += ": " + j.errs[left[i]].Error()
 		}
 		return Result{Outcome: launchlog.OutcomeFailed, Detail: d}
 	case !j.signalled:
@@ -407,7 +407,7 @@ func pidList(pids []int) string {
 			parts = append(parts, "...")
 			break
 		}
-		parts = append(parts, fmt.Sprint(p))
+		parts = append(parts, strconv.Itoa(p))
 	}
 	return strings.Join(parts, ", ")
 }

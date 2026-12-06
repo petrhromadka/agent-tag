@@ -21,7 +21,7 @@ func end(pid int, start time.Time, force bool) error {
 	if err != nil {
 		return ErrGone
 	}
-	defer p.Release()
+	defer func() { _ = p.Release() }()
 	got, err := StartTime(pid)
 	if err != nil || !SameStart(got, start) || zombie(pid) {
 		return ErrGone
