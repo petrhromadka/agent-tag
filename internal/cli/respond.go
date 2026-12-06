@@ -115,9 +115,10 @@ func (a *App) respondCmd(args []string) int {
 	return exitOK
 }
 
-// appendLine appends line to the file at path (created when missing).
+// appendLine appends line to the file at path. Wazuh creates its active response log (root, mode 0660);
+// when it is missing here it is created private.
 func appendLine(path, line string) error {
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o640)
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o600)
 	if err != nil {
 		return err
 	}
