@@ -62,6 +62,15 @@ type Marker struct {
 	AgentPID   int    `json:"agent_pid,omitempty"`
 	AgentStart string `json:"agent_start,omitempty"`
 	SessionID  string `json:"session_id,omitempty"`
+	// Receipt, Chain, ChainDepth, SubAgent and Receipts say that the launch
+	// runs under a delegation receipt: the id of the last receipt, the chain
+	// hash, the number of receipts, the sub-agent's name and the ids of the
+	// receipts, root to leaf.
+	Receipt    string   `json:"receipt,omitempty"`
+	Chain      string   `json:"chain,omitempty"`
+	ChainDepth int      `json:"chain_depth,omitempty"`
+	SubAgent   string   `json:"sub_agent,omitempty"`
+	Receipts   []string `json:"receipts,omitempty"`
 
 	Path string `json:"-"`
 }

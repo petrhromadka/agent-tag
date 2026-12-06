@@ -46,7 +46,8 @@ key that signed it cannot be extracted from the agent's environment.
 ```
 
 The sidecar sends the chain in three request fields: `Agent-Tag-Token` (the signed tag),
-`Agent-Tag-Delegation` (org mode only) and `Agent-Tag-Launch` (the launch certificate), next to the
+`Agent-Tag-Delegation` (org mode only) and `Agent-Tag-Launch` (the launch certificate), and for a
+sub-agent `Agent-Tag-Receipts` ([delegation receipts](#delegation-receipts)), next to the
 `Signature-Input`, `Signature` and `Content-Digest` fields of the request signature. The gateway
 checks the whole chain, in a fixed order, and removes every one of these fields before it forwards
 the request. The model provider never sees them. The formats are in [spec.md](spec.md) section 14.
@@ -356,6 +357,27 @@ sees requests (see [Quotas](#quotas)). The sidecar signs `<gateway URL>/anthropi
 style paths, so LiteLLM must serve the routes the agents use under the same paths (its
 `/anthropic` and `/openai` pass-through routes, for example). Only the base URL variables the
 sidecar sets and the paths below them are signed; verify with an observe-mode run first.
+
+## Delegation receipts
+
+A sub-agent started with `agent-tag run --receipt <receipt> --proxy <gateway>` runs under a chain of
+[delegation receipts](receipts.md). Its launch certificate carries the **chain hash** and the sidecar sends the
+receipts in the `Agent-Tag-Receipts` field. After the certificate checks, the gateway (step 8a of
+[spec 14.6](spec.md#146-gateway-verification)):
+
+1. refuses a certificate with a chain and no receipts (`receipt-missing`);
+2. verifies the chain under the tag with its own trust, revocation lists and status lists, and the
+   certificate's host, giving the reason of the hop that fails (`receipt-widened`, `receipt-revoked`,
+   `receipt-expired`, `receipt-parent-mismatch`, ... all in [spec 17.4](spec.md#174-verifying-a-chain));
+3. refuses receipts that do not hash to the certificate's chain (`receipt-chain-mismatch`).
+
+A request that passes is then checked against the **leaf's routes**: in `require` mode a path outside
+them (or with a `.` or `..` segment) is a 403 with the reason `receipt-route` and the leaf receipt as the rule;
+in `observe` mode it is forwarded and logged with `receipt_route: "deny"` (and counted as not enforced in
+the summary). The check runs before the policy, so a refused request uses no quota. The log has
+`receipt`, `chain`, `chain_depth`, `sub_agent` and `receipt_route`. The receipts only narrow: the policy
+still sees the tag's owner, agent and purpose. A gateway older than v43 does not know the certificate's
+`chain` member and enforces nothing of the chain.
 
 ## Operations
 

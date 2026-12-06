@@ -255,6 +255,12 @@ device delegations (section 14.2). A delegation id carries the key's fingerprint
 so the same rule applies: every id MUST belong to `kid`. Verifiers older than launch proofs
 ignore the member.
 
+Version 2 lists may also carry the optional member `receipts`: objects `{"id": <delegation
+receipt id of this key>, "at": <unix seconds>, "reason": <string, optional>}`, sorted by `id`,
+which revoke delegation receipts (section 17). A receipt id carries the key's fingerprint like a
+tag id, so every id MUST belong to `kid`. Revoking a receipt revokes the chain that contains it
+and every receipt below it (17.4). Verifiers older than receipts ignore the member.
+
 Format 1 lists (section 8.1) are still accepted.
 
 ### 5.1 Status list
@@ -603,6 +609,7 @@ Each line is one JSON object:
 | `command`, `exe_path`, `exe_sha256`, `script_path`, `script_sha256` | start, attach | as in the marker |
 | `exe_signer` | start, attach | publisher of the image's verified code signature, when it was read |
 | `gateway` | start | the gateway URL without its query, when the launch has a sidecar (`--proxy`, section 14.5); self-reported |
+| `receipt`, `chain`, `chain_depth`, `sub_agent`, `receipts` | start, stop, refused | for a launch under delegation receipts (section 17): the id of the last receipt, the chain hash (17.5), the number of receipts, the sub-agent's name, and the receipt ids root to leaf; self-reported. A reconciler checks the ids against the revocation lists (13.3) |
 | `exit_code` | stop | exit code the launcher returns |
 | `reason` | refused | why verification or a binding failed |
 | `seq`, `prev` | all | the record's number in the log's hash chain and the SHA-256 of the previous line (section 7.7); records written before version 42 have neither |
@@ -1541,8 +1548,10 @@ members, in this order:
 | `delegation` | string | no | the delegation id; absent means personal mode, where a valid certificate's `kid` is the tag's own key (a gateway refuses an absent `delegation` with another `kid` as `undelegated-device`) |
 | `iat`, `exp` | integer | yes | Unix seconds; `exp` minus `iat` is at most 24 hours |
 | `cnf` | object | yes | `{"jwk": <public key JWK of the per-launch key>}` |
+| `chain` | string | no | for a launch under delegation receipts (section 17): the chain hash (17.5), 64 lowercase hex characters |
 
-A launcher MUST NOT issue a certificate that outlives the tag or the delegation. The reference
+A launcher MUST NOT issue a certificate that outlives the tag, the delegation or, with `chain`,
+the last receipt of the chain. The reference
 sidecar issues certificates of 1 hour by default (`--proxy-cert-ttl`, 1 minute to 24 hours),
 and renews them while the launch runs, with the same per-launch key and the same launch id (14.5).
 Because the certificate is short-lived, a lost certificate and a revoked delegation both end
@@ -1635,7 +1644,8 @@ The base URL, secret included, is then in the process list.
 (escaped path and query, unchanged) to the gateway URL (whose own path is kept as a prefix), reads
 the whole body (up to the cap), computes the Content-Digest and signs the request (14.4). It sets
 `Signature-Input`, `Signature`, `Content-Digest`, `Agent-Tag-Token`, `Agent-Tag-Launch` and, outside personal
-mode, `Agent-Tag-Delegation`. It first removes any `Signature`, `Signature-Input`, `Content-Digest`,
+mode, `Agent-Tag-Delegation`, and for a launch under delegation receipts `Agent-Tag-Receipts`: the
+receipts, root to leaf, joined by commas (17.6). It first removes any `Signature`, `Signature-Input`, `Content-Digest`,
 `Agent-Tag-*` and `X-Agent-Tag` fields the agent sent, the hop-by-hop fields, and `Forwarded` and
 `X-Forwarded-*` (it adds none). All other fields (`Authorization`, `x-api-key`, session fields)
 pass unchanged, and `Host` is the gateway's host.
@@ -1671,6 +1681,7 @@ order; the first one that fails gives the verdict `claim-invalid` with the reaso
 | 6 | The launch certificate parses, and its `tag` is the tag's id | `launch-cert-invalid` |
 | 7 | Signer of the certificate. Personal mode (no `delegation`): `kid` is the tag's key (otherwise `undelegated-device`) and the signature verifies with that trusted key (otherwise `launch-cert-invalid`); an `Agent-Tag-Delegation` field is ignored. Otherwise the delegation is present, parses with the trust, has the certificate's `delegation` as its id and the tag's key as its `kid`, is valid at the time, is not revoked, covers the tag id and allows the host, and its device key is the certificate's `kid` and verifies the certificate signature | `undelegated-device` (no delegation and a key that is not the tag's; or the delegation field absent, or for the wrong key, tag, host or device), `delegation-invalid`, `delegation-expired`, `delegation-revoked`, `launch-cert-invalid` (bad signature) |
 | 8 | The certificate is valid now | `launch-cert-expired`, `launch-cert-invalid` (not yet valid) |
+| 8a | Only when the certificate has `chain` (17.6): the `Agent-Tag-Receipts` field is present, its receipts hash to `chain`, and they verify as a chain under the tag (17.4) with the gateway's trust, revocations and status lists, with the certificate's `host` as the host. The leaf's routes are then enforced after verification (17.6) | `receipt-missing`, `receipt-chain-mismatch`, `receipt-malformed`, `receipt-untrusted-key`, `receipt-bad-signature`, `receipt-expired`, `receipt-not-yet-valid`, `receipt-revoked`, `receipt-host`, `receipt-status-unusable`, `receipt-widened`, `receipt-outlives-parent`, `receipt-principal-changed`, `receipt-depth-exceeded`, `receipt-parent-mismatch` |
 | 9 | `keyid` is the fingerprint of the certificate's per-launch key, and the request signature verifies with it over the reconstructed message | `signature-invalid` |
 | 10 | The pair (per-launch key, nonce) was not seen within `max-age` plus 60 seconds; it is recorded only after step 9 succeeded | `replay`, `nonce-cache-full` |
 
@@ -1747,6 +1758,7 @@ know.
 | `upstream_identity` | `header`, `body` or `header,body`: how the verified identity was passed upstream (14.11) |
 | `tag_id`, `kid`, `owner`, `agent`, `kind`, `purpose` | from the tag, when it parsed (also for `claim-invalid`) |
 | `launch_id`, `launch`, `host`, `device`, `delegation`, `launch_key` | from the launch certificate, when it parsed; `device` is the fingerprint of the key that signed it (the owner key in personal mode) |
+| `receipt`, `chain`, `chain_depth`, `sub_agent`, `receipt_route` | for a launch under delegation receipts (17.6): the id of the leaf receipt, the chain hash, the number of receipts, the sub-agent's name, and `allow` or `deny` for the request path against the leaf's routes (absent when the leaf has none). A `deny` of an `observe` gateway is logged and not enforced |
 | `session_id` | the first present field of `--session-header` (by default `x-claude-code-session-id`, `session-id`, `session_id`) |
 | `request_bytes`, `response_bytes`, `duration_ms` | sizes and duration |
 | `seq`, `prev` | the record's number in the log's hash chain and the SHA-256 of the previous line (section 7.7); set when the gateway writes a chain, which `agent-tag gateway` does |
@@ -2473,3 +2485,237 @@ In the allow-list and in the tools a hash is written `sha256:<hex>`.
 
 The hash of an MCP server therefore changes when its executable is replaced, not only when its
 configuration is edited; the reference CLI shows the executable's hash apart.
+
+## 17. Delegation receipts
+
+An agent often starts sub-agents, and a sub-agent should have no more authority than the agent that
+started it. A **delegation receipt** is a small statement, signed by the owner key, that hands a
+named sub-agent a part of what its parent has: a tag, or another receipt. Receipts form a chain from
+the tag down to the sub-agent that runs. Every hop can only narrow, and the whole chain can be checked
+offline, by a launcher, a reconciler or a gateway. Receipts are optional: a tag without receipts, and
+every verifier that does not know them, behave as before.
+
+### 17.1 Receipt
+
+A receipt is a compact JWS as in section 4.2, with `typ` `agent-tag-receipt+jwt` and the header
+`{"alg":"EdDSA","typ":"agent-tag-receipt+jwt","kid":"<signer fingerprint>"}`. The signature is the
+owner's: every receipt of a chain is signed by the key that signed the tag (17.8 says what this
+means). Payload members, in this order:
+
+| Member | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `v` | integer | yes | `1` |
+| `id` | string | yes | `agr_<32 hex key fingerprint>_<16 hex random>` |
+| `kid` | string | yes | fingerprint of the signing key, equal to the header `kid` and to the fingerprint in `id` |
+| `owner` | string | yes | the principal: equal to the `owner` of the tag |
+| `agent` | string | yes | the name of the sub-agent the receipt is for, 1 to 100 characters (the limit of `agent` in a tag) |
+| `root` | string | yes | the id of the format 2 tag at the top of the chain |
+| `parent` | string | yes | the id of the tag (first receipt) or of the receipt (every other) this one narrows |
+| `par_hash` | string | yes | base64url, no padding, of the SHA-256 of the compact serialization of the parent: the whole tag or receipt as written |
+| `depth` | integer | yes | 1 for the first receipt, then one more than the parent's |
+| `max_depth` | integer | yes | how many receipts the chain may have in total, 1 to 8 |
+| `purposes` | array | no | at most 8 strings: the purposes the sub-agent may act for |
+| `routes` | array | no | at most 16 strings, each starting with `/`: path prefixes at a gateway the sub-agent may call |
+| `hosts` | array | no | host names the sub-agent may run on, as in section 6.1 |
+| `iat`, `exp` | integer | yes | Unix seconds; `exp` is after `iat` |
+| `status` | object | no | a status list reference as in 5.1, so a chain can be revoked by status list too |
+
+Members are written in this order with no insignificant white space, and a verifier MUST NOT assume
+the order: it checks the signature over the bytes it received. A receipt with an unknown member
+verifies, and the member is ignored (the version stays `1`). A receipt is not a tag: a tag token
+does not parse as a receipt and the other way round, because `typ` differs.
+
+An absent `purposes`, `routes` or `hosts` means no restriction of that kind, which narrows nothing:
+under a parent that has the restriction it is `widened` (17.2).
+
+### 17.2 Narrowing
+
+A receipt narrows its parent. The *scope* of a tag or receipt is its purposes (a tag has one,
+`purpose`), its routes (a tag has none: it permits every route) and its hosts. A child's scope is
+inside its parent's when:
+
+- `purposes`: every purpose of the child is one of the parent's, by equality. A parent without
+  purposes allows any; a tag's one `purpose` is its purposes.
+- `routes`: every route of the child starts with a route of the parent (the gateway matches a route
+  as a prefix of the request path, so a longer route is a narrower one). A parent without routes allows
+  any; a child without routes, under a parent with routes, is wider and is refused. When issuing,
+  `agent-tag receipt issue` copies the parent's purposes, routes and hosts into the receipt for what
+  the caller does not narrow, so a receipt never drops a restriction by omission.
+- `hosts`: every host of the child equals a host of the parent, or lies under a `*.suffix` entry of
+  it, compared without case and without a trailing dot. The same rule for a missing member as `routes`.
+- `exp`: the child's is no later than the parent's (for a tag, its `exp`).
+
+A receipt that is not inside its parent's scope is `widened`; one that ends later is `outlives-parent`.
+
+### 17.3 Depth and principal
+
+`depth` is the receipt's place in the chain, counting from 1, and a chain has at most 8 receipts.
+`max_depth` is the longest chain the issuer allows below the root: a receipt may lower the
+limit of its parent and never raise it, and `depth` MUST NOT exceed it. Without `--max-depth`, the
+reference CLI sets 3 for a receipt directly under a tag, and the parent's limit for the others. The
+default lifetime of a receipt is the rest of its parent's, at most 24 hours.
+
+The principal never changes along a chain: every receipt has the `owner`, the `kid` and the `root`
+of the tag. A receipt for another owner, key or tag is `principal-changed`.
+
+### 17.4 Verifying a chain
+
+A verifier gets the tag and the receipts, root to leaf, and checks the receipts in this order, each
+for the hop it is on (the first failure ends the check and names the hop, 1 for the first receipt;
+hop 0 is the tag):
+
+1. The tag verifies as in section 4.4 (`tag-invalid` when it does not).
+2. The receipt parses: `typ`, members, limits (`malformed`).
+3. The signature verifies with a trusted key (`untrusted-key`, `bad-signature`).
+4. The principal: `root`, `owner` and `kid` are the tag's (`principal-changed`).
+5. The link: `parent` is the id of the hop above (the tag or the receipt before), `par_hash` is the
+   hash of that hop's token, and `depth` is the hop's position (`parent-mismatch`).
+6. Depth: `depth` is at most `max_depth`, and `max_depth` at most the parent's (`depth-exceeded`).
+7. Narrowing: `exp` (`outlives-parent`), then `purposes`, `routes` and `hosts` (`widened`).
+8. Validity at the time of the check, with 5 minutes of skew for `iat` (`expired`, `not-yet-valid`).
+9. Hosts: when the verifier knows the host it runs on, it is one of the receipt's `hosts` (`host`).
+10. Revocation: the receipt id is not in the `receipts` list of section 5 and its `status`, when it
+    has one, is valid in a list the verifier has (`revoked`, `status-unusable`).
+
+A revoked or expired receipt therefore fails the whole chain below it, whatever the hops under it say.
+The reason words are those in brackets. A verifier MUST fail closed on a chain it cannot evaluate.
+The chain verifies when every hop passes; its scope is the leaf's, and it is valid until the
+earliest `exp`.
+
+### 17.5 Chain hash
+
+The **chain hash** is the SHA-256 of the leaf receipt's compact serialization, in 64 lowercase hex
+characters. The leaf commits to its parent by `par_hash`, and so on up to the tag, so the hash names
+exactly one chain. It is the value of `chain` in the launch certificate (14.3), the launch log and the
+marker, and what a reconciler and a passport (15.3) show.
+
+### 17.6 Launching under a chain, and the gateway
+
+`agent-tag run --receipt <receipt>` verifies the chain the way 17.4 says, for the host it runs on, and
+starts the sub-agent under it. A receipt may be given by id when the chain is in the store, as the
+token, or as a chain file (`agent-tag receipt export`): the tag on the first line and the receipts, root
+to leaf, on the lines below. The tag is the chain's root, so `--tag` is not needed. The launcher records
+the receipt, chain hash and depth in the marker, the launch log and the environment (`AGENT_TAG_RECEIPT`,
+`AGENT_TAG_CHAIN`, `AGENT_TAG_SUBAGENT`), and the marker's `expires` is the chain's, the earliest `exp`.
+With `--proxy` it signs a launch certificate with `chain`, no later than the leaf's `exp`, and the
+sidecar sends `Agent-Tag-Receipts` (14.5) with every request.
+
+A gateway that sees `chain` in the certificate runs step 8a of 14.6: it requires the field, checks the
+chain as in 17.4 with its own trust, revocation lists and status lists, and requires the hash of the
+receipts to equal `chain`. The certificate is signed, so the receipts it names cannot be swapped, and
+the field itself does not need to be covered by the request signature. After verification, the
+gateway enforces the **leaf's routes**: in `require` mode a request whose path does not start with one
+of them, or has a `.` or `..` segment, is refused with 403 and the reason `receipt-route` (the rule is
+the leaf's id); in `observe` mode it is forwarded, and logged with `receipt_route` `deny`
+(14.7). A leaf without routes restricts none. Receipts only narrow: a gateway policy (14.10) and a
+quota (14.11) still apply to the tag's owner, agent and purpose, and the receipt adds a further
+restriction to them, never a permission of its own.
+
+A gateway that predates receipts ignores `chain` and `Agent-Tag-Receipts` and enforces nothing of the
+chain. A deployment that relies on them runs a gateway of this version.
+
+### 17.7 Reconciliation
+
+A reconciler (section 13) reads the receipt members of the launch log (7.5) and shows them in the
+launch's rows (`receipt`, `chain`, `chain_depth`, `sub_agent`). They are self-reported, as the launch
+id is. What it checks is revocation: a receipt id of the launch's chain that a revocation list revoked
+before the launch makes the claim `claim-invalid` (`revoked`); one revoked after it is a `revoked`
+lapse of the launch, like a tag (13.3). A command line with `--receipt` and no `--tag` is a launcher
+that claims a tag the launch log names.
+
+### 17.8 Relation to other drafts
+
+Two Internet-Drafts define the same idea. Neither is deployed, and agent-tag has run against neither
+of their implementations; what follows is a reading of the texts, not an interoperability claim.
+
+| This section | draft-asor-wimse-agent-delegation-chain-03 | draft-le-agent-passport-03 section 5 |
+| --- | --- | --- |
+| a receipt, signed by the owner key | a delegation receipt, signed by the delegating agent's key | a Delegation Receipt, signed by the delegator's holder key |
+| `parent`, `par_hash` of the parent's whole token | the digest of the parent's JWS signing input | `dlg_parent` over the parent token, SHA-256 |
+| `owner` equal along the chain | the principal stays the same (`principal_altered`) | `sub` is the principal of every receipt |
+| `purposes`, `routes`, `hosts` narrow | the authority narrows (`not_narrower`) | `dlg_grants` narrow, section 5.3 |
+| `exp` no later than the parent's | no later than the parent's (`expired`) | the same |
+| `depth`, `max_depth`, at most 8 | `depth_invalid` | at most 8 receipts |
+| revocation list or status list | `revoked`, `status_unknown` | `status` |
+| `parent-mismatch` | `par_hash_mismatch` | `dlg_parent` mismatch |
+| `bad-signature`, `untrusted-key` | `signature_invalid` | signature step |
+
+Where agent-tag differs, and why it matters:
+
+- **The owner key signs every hop.** The drafts let each agent hold a key and sign the receipt it hands
+  down, so a chain says who delegated to whom. In agent-tag the owner key signs all receipts: the
+  owner decides every delegation, and an agent holds no signing key of its own. A sub-agent cannot
+  issue a receipt itself; the owner (or a tool that has the owner key) does. The chain proves the owner
+  authorized each hop, not that the parent agent did. The claims `iss` and `cnf` have no counterpart.
+- **Own type and members.** `typ` is `agent-tag-receipt+jwt`, and the members above are agent-tag's
+  own, not the drafts' claim names. `agent-tag export passport --receipt` renders the chain in the
+  form of draft-le-agent-passport-03 (typ `agent-delegation+jwt`, `dlg_parent`, `dlg_grants`, `cnf.jkt`) with
+  the owner key at every hop and the member `agent_tag` that joins each receipt back to the native
+  chain; `agent-tag export verify --receipts` checks that form with the draft's section 5.8 rules and
+  against the native chain. The drafts' own claims it cannot evaluate (`dlg_budget`,
+  `dlg_approval`, `dlg_principal`) make a chain fail, as the draft requires of what a verifier cannot evaluate.
+- **Routes are path prefixes at a gateway,** not the drafts' host, port, method and path grants. The
+  export names one host (`--grant-host`) and the methods (`--grant-method`, `POST` by default), and each
+  route becomes the path pattern `<route>/*`. The export has no way to carry `purposes` and `hosts`
+  beyond `purp` and `agent_tag`.
+- **The hash target differs from the WIMSE draft:** agent-tag hashes the whole compact token, as the
+  Agent Passport draft does, and not the signing input. A WIMSE verifier cannot use `par_hash`.
+- **No budgets, audience or approvals.** A receipt narrows what an agent may do, not how much.
+
+### 17.9 Worked example
+
+The key is that of section 4.5 (seed bytes `00` to `1f`) and the tag is that section's tag. Three
+receipts narrow it. Header of every receipt:
+
+```
+{"alg":"EdDSA","typ":"agent-tag-receipt+jwt","kid":"56475aa75463474c0285df5dbf2bcab7"}
+```
+
+Receipt 1, `planner`, depth 1, routes `/anthropic/` and `/openai/`, for 12 hours, `par_hash` of the tag:
+
+```
+{"v":1,"id":"agr_56475aa75463474c0285df5dbf2bcab7_1111111111111111","kid":"56475aa75463474c0285df5dbf2bcab7","owner":"Example Team","agent":"planner","root":"agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef","parent":"agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef","par_hash":"FMNzrYyixOeCManaad3wHOBNo7y04Wg8JMmPi_VLMjE","depth":1,"max_depth":3,"purposes":["cut releases"],"routes":["/anthropic/","/openai/"],"hosts":["build-1.example.com"],"iat":1800000100,"exp":1800043300}
+```
+
+```
+eyJhbGciOiJFZERTQSIsInR5cCI6ImFnZW50LXRhZy1yZWNlaXB0K2p3dCIsImtpZCI6IjU2NDc1YWE3NTQ2MzQ3NGMwMjg1ZGY1ZGJmMmJjYWI3In0.eyJ2IjoxLCJpZCI6ImFncl81NjQ3NWFhNzU0NjM0NzRjMDI4NWRmNWRiZjJiY2FiN18xMTExMTExMTExMTExMTExIiwia2lkIjoiNTY0NzVhYTc1NDYzNDc0YzAyODVkZjVkYmYyYmNhYjciLCJvd25lciI6IkV4YW1wbGUgVGVhbSIsImFnZW50IjoicGxhbm5lciIsInJvb3QiOiJhZ3QyXzU2NDc1YWE3NTQ2MzQ3NGMwMjg1ZGY1ZGJmMmJjYWI3XzAxMjM0NTY3ODlhYmNkZWYiLCJwYXJlbnQiOiJhZ3QyXzU2NDc1YWE3NTQ2MzQ3NGMwMjg1ZGY1ZGJmMmJjYWI3XzAxMjM0NTY3ODlhYmNkZWYiLCJwYXJfaGFzaCI6IkZNTnpyWXlpeE9lQ01hbmFhZDN3SE9CTm83eTA0V2c4Sk1tUGlfVkxNakUiLCJkZXB0aCI6MSwibWF4X2RlcHRoIjozLCJwdXJwb3NlcyI6WyJjdXQgcmVsZWFzZXMiXSwicm91dGVzIjpbIi9hbnRocm9waWMvIiwiL29wZW5haS8iXSwiaG9zdHMiOlsiYnVpbGQtMS5leGFtcGxlLmNvbSJdLCJpYXQiOjE4MDAwMDAxMDAsImV4cCI6MTgwMDA0MzMwMH0.re1NSBpY9X8zg2KHGxDhKOO6mGe0mtJfDvcBKA8OiUaatfjyxVpEoxkhX4rXNBGG-jvmbgdLAzsahIGEqHY6DQ
+```
+
+Receipt 2, `reviewer`, depth 2, route `/anthropic/` only, for 6 hours, `par_hash` of receipt 1:
+
+```
+{"v":1,"id":"agr_56475aa75463474c0285df5dbf2bcab7_2222222222222222","kid":"56475aa75463474c0285df5dbf2bcab7","owner":"Example Team","agent":"reviewer","root":"agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef","parent":"agr_56475aa75463474c0285df5dbf2bcab7_1111111111111111","par_hash":"6U8Pjg2NZF3SXjofD6RH-NP1pAKJ_a5YQ7i54nYMokI","depth":2,"max_depth":3,"purposes":["cut releases"],"routes":["/anthropic/"],"hosts":["build-1.example.com"],"iat":1800000200,"exp":1800021700}
+```
+
+```
+eyJhbGciOiJFZERTQSIsInR5cCI6ImFnZW50LXRhZy1yZWNlaXB0K2p3dCIsImtpZCI6IjU2NDc1YWE3NTQ2MzQ3NGMwMjg1ZGY1ZGJmMmJjYWI3In0.eyJ2IjoxLCJpZCI6ImFncl81NjQ3NWFhNzU0NjM0NzRjMDI4NWRmNWRiZjJiY2FiN18yMjIyMjIyMjIyMjIyMjIyIiwia2lkIjoiNTY0NzVhYTc1NDYzNDc0YzAyODVkZjVkYmYyYmNhYjciLCJvd25lciI6IkV4YW1wbGUgVGVhbSIsImFnZW50IjoicmV2aWV3ZXIiLCJyb290IjoiYWd0Ml81NjQ3NWFhNzU0NjM0NzRjMDI4NWRmNWRiZjJiY2FiN18wMTIzNDU2Nzg5YWJjZGVmIiwicGFyZW50IjoiYWdyXzU2NDc1YWE3NTQ2MzQ3NGMwMjg1ZGY1ZGJmMmJjYWI3XzExMTExMTExMTExMTExMTEiLCJwYXJfaGFzaCI6IjZVOFBqZzJOWkYzU1hqb2ZENlJILU5QMXBBS0pfYTVZUTdpNTRuWU1va0kiLCJkZXB0aCI6MiwibWF4X2RlcHRoIjozLCJwdXJwb3NlcyI6WyJjdXQgcmVsZWFzZXMiXSwicm91dGVzIjpbIi9hbnRocm9waWMvIl0sImhvc3RzIjpbImJ1aWxkLTEuZXhhbXBsZS5jb20iXSwiaWF0IjoxODAwMDAwMjAwLCJleHAiOjE4MDAwMjE3MDB9.IVvR7n0KWXbP8G4aY9Zc10_giIYaNh-cbzjz_jtMZBDfaPa9NPZbw55vgUQ-jC8vSc2udzT-bzU9a4SZCfR3CA
+```
+
+Receipt 3, `scribe`, depth 3 (the limit), route `/anthropic/v1/messages`, for 1 hour, `par_hash` of receipt 2:
+
+```
+{"v":1,"id":"agr_56475aa75463474c0285df5dbf2bcab7_3333333333333333","kid":"56475aa75463474c0285df5dbf2bcab7","owner":"Example Team","agent":"scribe","root":"agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef","parent":"agr_56475aa75463474c0285df5dbf2bcab7_2222222222222222","par_hash":"YkRa4Nc9EFERINBzGoUTuRDsmAypyl8GT83HbTYQetA","depth":3,"max_depth":3,"purposes":["cut releases"],"routes":["/anthropic/v1/messages"],"hosts":["build-1.example.com"],"iat":1800000300,"exp":1800003900}
+```
+
+```
+eyJhbGciOiJFZERTQSIsInR5cCI6ImFnZW50LXRhZy1yZWNlaXB0K2p3dCIsImtpZCI6IjU2NDc1YWE3NTQ2MzQ3NGMwMjg1ZGY1ZGJmMmJjYWI3In0.eyJ2IjoxLCJpZCI6ImFncl81NjQ3NWFhNzU0NjM0NzRjMDI4NWRmNWRiZjJiY2FiN18zMzMzMzMzMzMzMzMzMzMzIiwia2lkIjoiNTY0NzVhYTc1NDYzNDc0YzAyODVkZjVkYmYyYmNhYjciLCJvd25lciI6IkV4YW1wbGUgVGVhbSIsImFnZW50Ijoic2NyaWJlIiwicm9vdCI6ImFndDJfNTY0NzVhYTc1NDYzNDc0YzAyODVkZjVkYmYyYmNhYjdfMDEyMzQ1Njc4OWFiY2RlZiIsInBhcmVudCI6ImFncl81NjQ3NWFhNzU0NjM0NzRjMDI4NWRmNWRiZjJiY2FiN18yMjIyMjIyMjIyMjIyMjIyIiwicGFyX2hhc2giOiJZa1JhNE5jOUVGRVJJTkJ6R29VVHVSRHNtQXlweWw4R1Q4M0hiVFlRZXRBIiwiZGVwdGgiOjMsIm1heF9kZXB0aCI6MywicHVycG9zZXMiOlsiY3V0IHJlbGVhc2VzIl0sInJvdXRlcyI6WyIvYW50aHJvcGljL3YxL21lc3NhZ2VzIl0sImhvc3RzIjpbImJ1aWxkLTEuZXhhbXBsZS5jb20iXSwiaWF0IjoxODAwMDAwMzAwLCJleHAiOjE4MDAwMDM5MDB9.214ARBp2RTD0SV2PqUi63NVBLXhPVf_12ursQnt8ENqOqjsW2UqzKUprrOb7tM-GzqFqt2SIfwb9l6kL-tLRBw
+```
+
+Checked at Unix time 1800000400 on `build-1.example.com`, the chain verifies: depth 3, sub-agent
+`scribe`, chain hash
+
+```
+648bd815680e297359cc9edb39eb7a7f82b6c5ae11ae636951c2dde980352242
+```
+
+At the gateway the leaf allows `/anthropic/v1/messages` and refuses `/anthropic/v1/models` and
+`/openai/v1/chat/completions`. Changing receipt 3 and signing it again with the same key gives the
+failures of 17.4, each with its own reason at hop 3: routes `/openai/v1/chat/completions` (`widened`),
+purposes `cut releases` and `delete branches` (`widened`), host `build-2.example.com` (`widened`),
+`exp` 1800021701, one second after receipt 2's (`outlives-parent`), owner `Other Team`
+(`principal-changed`), `max_depth` 2 (`depth-exceeded`), `par_hash` of receipt 1
+(`parent-mismatch`). Revoking receipt 2 (`agr_56475aa75463474c0285df5dbf2bcab7_2222222222222222`)
+fails the chain at hop 2 (`revoked`).
+
+This vector is checked by `TestSpecVectorReceipts` in `internal/tag`, which also reads this file and fails
+when the tokens above are not the ones it computes.

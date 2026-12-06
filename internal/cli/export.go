@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"crypto/ed25519"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -23,6 +24,7 @@ import (
 const exportUsage = `Usage: agent-tag export passport|sig-agent-card|verify [flags]
 
   agent-tag export passport <tag> --issuer <url> --controller <origin> --model <vendor/model> [flags]
+  agent-tag export passport --receipt <receipt> --grant-host <host> --receipts-out <file> ... (a sub-agent and its Delegation Receipts)
   agent-tag export sig-agent-card <tag> --client-id <url> [flags]
   agent-tag export verify <passport> [flags]
 
@@ -30,7 +32,10 @@ passport renders a tag, and optionally one launch of it, as the claim set of an
 Agent Passport (draft-le-agent-passport-03), unsigned or signed with the owner key.
 sig-agent-card renders a Signature Agent Card (draft-meunier-webbotauth-registry-04) that is also
 an OAuth Client ID Metadata Document, with a jwks_uri that points at the key directory.
-verify checks a passport or claim set offline against this machine's trust.
+With --receipt it renders a sub-agent: the passport of the last receipt's agent and, in --receipts-out, the
+chain of Delegation Receipts (draft section 5), signed by the owner key.
+verify checks a passport or claim set offline against this machine's trust, and with --receipts the
+receipts it is presented with.
 Run 'agent-tag help export passport', 'export sig-agent-card' or 'export verify' for the flags.
 
 Example:
@@ -73,12 +78,24 @@ func (a *App) exportPassport(args []string) int {
 	keyRef := fs.String("key", "", "owner key id, fingerprint or key file (default: the key that signed the tag)")
 	var tools multi
 	fs.Var(&tools, "tool", "a tool of the build: <id> or <id>=sha256:<hex> or <id>=<attestation file> (repeatable)")
+	receiptRef := fs.String("receipt", "", "render the sub-agent of this delegation receipt (an id from the store, a chain file, or the token): the passport is the sub-agent's, and its chain becomes Delegation Receipts, written to --receipts-out")
+	receiptsOut := fs.String("receipts-out", "", "with --receipt: write the Delegation Receipts, one signed JWT per line, root to leaf, to this file (required unless --json)")
+	grantHost := fs.String("grant-host", "", "with --receipt: the DNS name of the API the sub-agent calls, the host of the receipts' grants (required)")
+	var grantMethods, audience repeated
+	fs.Var(&grantMethods, "grant-method", "with --receipt: an HTTP method the grants name (repeatable; default POST)")
+	fs.Var(&audience, "audience", "with --receipt: an RP the receipts are for, their aud (repeatable; default none)")
 	asJSON := a.jsonFlag(fs)
 	pos, code, ok := a.parse(fs, args)
 	if !ok {
 		return code
 	}
-	if len(pos) != 1 || *issuer == "" || *controller == "" || *model == "" {
+	if *receiptRef != "" {
+		if len(pos) > 1 || *issuer == "" || *controller == "" || *model == "" || *grantHost == "" || (*receiptsOut == "" && !*asJSON) {
+			a.failf("name the receipt and the API: 'agent-tag export passport --receipt <receipt id> --issuer https://issuer.example --controller https://example.com --model vendor/model-id --grant-host api.anthropic.com --receipts-out receipts.txt'",
+				"export passport --receipt needs --issuer, --controller, --model, --grant-host and --receipts-out (or --json)")
+			return exitUsage
+		}
+	} else if len(pos) != 1 || *issuer == "" || *controller == "" || *model == "" {
 		a.failf("name the tag and who vouches for it: 'agent-tag export passport <tag id> --issuer https://issuer.example --controller https://example.com --model vendor/model-id'",
 			"export passport needs a tag and --issuer, --controller and --model")
 		return exitUsage
@@ -105,11 +122,41 @@ func (a *App) exportPassport(args []string) int {
 		return exitInvalid
 	}
 	h, _ := os.Hostname()
-	t, _, _, err := a.verifyRef(s, pos[0], nil, nil, h)
-	if err != nil {
-		a.failf("check the tag with 'agent-tag verify "+pos[0]+"'; a passport is made only for a tag that is valid and not revoked here",
-			"the tag is not valid, so no passport is made for it: %v", err)
-		return exitInvalid
+	var (
+		t     *tag.Tag
+		chain *tag.Chain
+	)
+	if *receiptRef != "" {
+		v, err := a.loadVerifier(s, nil, nil)
+		if err != nil {
+			a.errorf("%v", err)
+			return exitInvalid
+		}
+		refs, err := a.loadChainRefs(s, v, *receiptRef)
+		if err == nil && len(refs.Receipts) == 0 {
+			err = errors.New("--receipt names a tag; pass a receipt id, a chain file or a receipt token")
+		}
+		if err == nil {
+			chain, err = v.verifyChain(refs, h, true, time.Now())
+		}
+		if err != nil {
+			a.failf("check the chain with 'agent-tag verify --chain "+*receiptRef+"'; a passport is made only for a chain that is valid and not revoked here",
+				"the delegation chain is not valid, so no passport is made for it: %v", err)
+			return exitInvalid
+		}
+		t = chain.Root
+		if len(pos) == 1 && pos[0] != t.ID {
+			a.errorf("%s is not the tag at the root of the receipt chain, which is %s", pos[0], t.ID)
+			return exitUsage
+		}
+	} else {
+		var err error
+		t, _, _, err = a.verifyRef(s, pos[0], nil, nil, h)
+		if err != nil {
+			a.failf("check the tag with 'agent-tag verify "+pos[0]+"'; a passport is made only for a tag that is valid and not revoked here",
+				"the tag is not valid, so no passport is made for it: %v", err)
+			return exitInvalid
+		}
 	}
 
 	var facts *passport.Facts
@@ -170,11 +217,32 @@ func (a *App) exportPassport(args []string) int {
 
 	claims, err := passport.BuildClaims(t, passport.Options{
 		Issuer: *issuer, Controller: *controller, Model: *model, Holder: holderKey,
-		Config: cfg, Tools: toolList, TTL: life, Facts: facts,
+		Config: cfg, Tools: toolList, TTL: life, Facts: facts, Chain: chain,
 	})
 	if err != nil {
 		a.errorf("%v", err)
 		return exitUsage
+	}
+	var receiptTokens []string
+	var receiptClaims []*passport.ReceiptClaims
+	if chain != nil {
+		if perr != nil {
+			a.failf("run this on the machine that holds the owner key, or name it with --key <key id>", "the owner key is needed to sign the Delegation Receipts: %v", perr)
+			return exitInvalid
+		}
+		receiptTokens, receiptClaims, err = passport.ExportReceipts(chain, priv, passport.ReceiptOptions{
+			Issuer: *issuer, GrantHost: *grantHost, Methods: grantMethods, Audience: audience, Holder: holderKey,
+		})
+		if err != nil {
+			a.errorf("%v", err)
+			return exitUsage
+		}
+		if *receiptsOut != "" {
+			if err := os.WriteFile(*receiptsOut, []byte(strings.Join(receiptTokens, "\n")+"\n"), 0o644); err != nil { //nolint:gosec // Delegation Receipts are signed statements, not secrets; the other accounts of the host read them
+				a.errorf("%v", err)
+				return exitInvalid
+			}
+		}
 	}
 	body, err := json.MarshalIndent(claims, "", "  ")
 	if err != nil {
@@ -191,9 +259,11 @@ func (a *App) exportPassport(args []string) int {
 	}
 	if *asJSON {
 		b, _ := json.MarshalIndent(struct {
-			Passport string           `json:"passport,omitempty"`
-			Claims   *passport.Claims `json:"claims"`
-		}{token, claims}, "", "  ")
+			Passport      string                    `json:"passport,omitempty"`
+			Claims        *passport.Claims          `json:"claims"`
+			Receipts      []string                  `json:"receipts,omitempty"`
+			ReceiptClaims []*passport.ReceiptClaims `json:"receipt_claims,omitempty"`
+		}{token, claims, receiptTokens, receiptClaims}, "", "  ")
 		result = string(b)
 	}
 	if *out != "" {
@@ -205,6 +275,9 @@ func (a *App) exportPassport(args []string) int {
 	fmt.Fprintln(a.Stdout, result)
 	if !*asJSON {
 		a.passportSummary(claims, *sign)
+		if chain != nil {
+			a.errorf("note: %d Delegation Receipt(s) written to %s: signed by the owner key at every hop, the first issued by %s", len(receiptTokens), *receiptsOut, *issuer)
+		}
 	}
 	return exitOK
 }
@@ -224,6 +297,9 @@ func (a *App) passportSummary(c *passport.Claims, signed bool) {
 	}
 	if c.AgentTag.LaunchID != "" {
 		fields = append(fields, field{"launch", fmt.Sprintf("%s on %s (%s)", c.AgentTag.LaunchID, c.AgentTag.Host, c.AgentTag.Launch)})
+	}
+	if c.AgentTag.Receipt != "" {
+		fields = append(fields, field{"sub-agent", fmt.Sprintf("%s, receipt %s (%s)", c.AgentTag.SubAgent, c.AgentTag.Receipt, plural(c.AgentTag.ChainDepth, "receipt"))})
 	}
 	if len(c.Status) > 0 {
 		if ref, err := statuslist.ParseClaim(c.Status); err == nil {
@@ -316,6 +392,7 @@ func (a *App) exportVerify(args []string) int {
 	ctrl := fs.String("controller-doc", "", "the controller's /.well-known/agent-controller document, saved as a file, to check iss against")
 	var statusFiles repeated
 	fs.Var(&statusFiles, "status-list", "also read this status list file (RFC-to-be 10100), to check the passport's status claim offline (repeatable)")
+	receiptsFile := fs.String("receipts", "", "the Delegation Receipts the passport is presented with (the file 'export passport --receipts-out' wrote, or a JSON array), checked by the rules of draft section 5.8")
 	asJSON := a.jsonFlag(fs)
 	pos, code, ok := a.parse(fs, args)
 	if !ok {
@@ -375,6 +452,7 @@ func (a *App) exportVerify(args []string) int {
 	}
 
 	res.Checks = append(res.Checks, a.tagChecks(s, v, verr, tok, &res, now)...)
+	res.Checks = append(res.Checks, a.receiptChecks(s, v, verr, tok, *receiptsFile, now)...)
 	sort.SliceStable(res.Checks, func(i, j int) bool { return checkOrder[res.Checks[i].Name] < checkOrder[res.Checks[j].Name] })
 
 	res.Checks = append(res.Checks, statusCheck(v, verr, tok, now))
@@ -443,7 +521,7 @@ func statusCheck(v *verifier, verr error, tok *passport.Token, now time.Time) pa
 // checkOrder is the order checks are listed in: the passport's own, then
 // what ties it to the outside.
 var checkOrder = map[string]int{"header": 0, "signature": 1, "claims": 2, "lifetime": 3, "holder-key": 4,
-	"issuer": 5, "build": 6, "controller": 7, "tag": 8, "config": 9, "status": 10}
+	"issuer": 5, "build": 6, "controller": 7, "tag": 8, "config": 9, "delegation": 10, "status": 11}
 
 func readPassport(ref string, stdin io.Reader) (string, error) {
 	if ref == "-" {
@@ -501,6 +579,8 @@ func (a *App) tagChecks(s *store.Store, v *verifier, verr error, tok *passport.T
 	}
 	want, err := passport.ConfigDigest(t)
 	switch {
+	case tok.Claims.AliasReceiptID() != "":
+		// A sub-agent's configuration is the chain's: receiptChecks compares it.
 	case err != nil:
 		bad("%v", err)
 	case want == tok.Claims.AgentBuild.Config:
@@ -562,4 +642,107 @@ func (a *App) printExportResult(res *exportResult) {
 	for _, ch := range res.Checks {
 		fmt.Fprintf(a.Stdout, "  %s  %s  %s\n", pad(st.state(ch.State), 4, false), pad(ch.Name, width, false), ch.Detail)
 	}
+}
+
+// receiptChecks joins a passport of a sub-agent to its delegation chain: the
+// native chain it names (an alias) must verify on this machine and agree with
+// the passport, and the Delegation Receipts it is presented with, when given,
+// must satisfy the draft's chain rules and be the exported form of that chain.
+func (a *App) receiptChecks(s *store.Store, v *verifier, verr error, tok *passport.Token, receiptsFile string, now time.Time) []passport.Check {
+	id := tok.Claims.AliasReceiptID()
+	var out []passport.Check
+	add := func(state, format string, args ...any) {
+		out = append(out, passport.Check{Name: "delegation", State: state, Detail: fmt.Sprintf(format, args...)})
+	}
+	if id == "" && receiptsFile == "" {
+		return nil
+	}
+	if receiptsFile != "" && id == "" {
+		add(passport.Fail, "receipts were given, but the passport names no receipt (no %s alias): it is not the passport of a sub-agent", passport.AliasReceiptPrefix)
+	}
+	var chain *tag.Chain
+	if id != "" {
+		switch {
+		case verr != nil:
+			add(passport.Fail, "%v", verr)
+		default:
+			h, _ := os.Hostname()
+			refs, err := a.loadChainRefs(s, v, id)
+			if err == nil {
+				chain, err = v.verifyChain(refs, h, true, now)
+			}
+			if err != nil {
+				add(passport.Fail, "the delegation chain of receipt %s does not verify on this machine: %v", id, err)
+				chain = nil
+				break
+			}
+			add(passport.OK, "the chain of %s under tag %s verifies: every receipt narrows its parent, ends no later, keeps owner %q and is not revoked", plural(chain.Depth(), "receipt"), chain.Root.ID, chain.Root.Owner)
+			ext := tok.Claims.AgentTag
+			switch {
+			case ext == nil || ext.Chain != chain.Hash():
+				add(passport.Fail, "the passport's chain hash does not match the chain (%s)", chain.Hash())
+			case tok.Claims.AliasTagID() != chain.Root.ID:
+				add(passport.Fail, "the passport names tag %s, the chain is under %s", tok.Claims.AliasTagID(), chain.Root.ID)
+			case tok.Claims.Exp > chain.Expires().Unix():
+				add(passport.Fail, "the passport outlives the chain (%s after %s)", stampOf(tok.Claims.Exp), stampOf(chain.Expires().Unix()))
+			}
+			if want, err := passport.ChainConfigDigest(chain); err == nil {
+				if want == tok.Claims.AgentBuild.Config {
+					out = append(out, passport.Check{Name: "config", State: passport.OK, Detail: "the digest is that of the chain's own policy (the sub-agent's narrowed purposes, routes and hosts)"})
+				} else {
+					out = append(out, passport.Check{Name: "config", State: passport.Skip, Detail: "the digest is not the chain's policy digest, so it covers a configuration of the agent framework's own; agent-tag cannot check it"})
+				}
+			}
+		}
+	}
+	if receiptsFile == "" {
+		add(passport.Skip, "the Delegation Receipts are not given (pass the file 'export passport --receipts-out' wrote with --receipts), so the draft's chain rules were not run on them")
+		return out
+	}
+	data, err := os.ReadFile(receiptsFile)
+	if err != nil {
+		add(passport.Fail, "%v", err)
+		return out
+	}
+	toks, err := passport.ParseReceiptTokens(string(data))
+	if err != nil {
+		add(passport.Fail, "%v", err)
+		return out
+	}
+	if verr != nil {
+		add(passport.Fail, "%v", verr)
+		return out
+	}
+	build, _ := tok.Claims.AgentBuild.Digest()
+	ctx := passport.ChainContext{
+		Now: now, HolderJKT: passport.JWKThumbprint(tok.Claims.Cnf.JWK), BuildDigest: &build,
+		Key: func(kid string) (ed25519.PublicKey, bool) { return v.trust.Lookup(kid) },
+		Status: func(kid string, ref statuslist.Ref, at time.Time) (uint8, bool, error) {
+			res, err := v.status.Lookup(kid, ref, at)
+			if err != nil {
+				return 0, false, err
+			}
+			return res.Value, res.Found, nil
+		},
+	}
+	checks := passport.CheckReceiptChain(toks, ctx)
+	out = append(out, checks...)
+	failed := false
+	for _, c := range checks {
+		failed = failed || c.State == passport.Fail
+	}
+	// The exported receipts must be this chain: the same ids, in the same order.
+	if chain != nil && !failed {
+		same := len(toks) == chain.Depth()
+		for i := 0; same && i < len(toks); i++ {
+			ext := toks[i].Claims.AgentTag
+			same = ext != nil && ext.ReceiptID == chain.Receipts[i].ID && ext.Chain == tag.ChainHash(chain.Receipts[i].Token)
+		}
+		if same {
+			add(passport.OK, "the receipts are the exported form of the chain %s", chain.Hash())
+		} else {
+			add(passport.Fail, "the receipts are not the exported form of the chain the passport names (%s)", chain.Hash())
+		}
+	}
+	return out
 }

@@ -45,8 +45,9 @@ const DigestSHA256 = "sha-256"
 // the tag id and the Entra Agent ID. The draft does not define alias
 // syntax; a SPIFFE ID is written as it is.
 const (
-	AliasTagPrefix   = "agent-tag:"
-	AliasEntraPrefix = "entra-agent-id:"
+	AliasTagPrefix     = "agent-tag:"
+	AliasEntraPrefix   = "entra-agent-id:"
+	AliasReceiptPrefix = "agent-tag-receipt:"
 )
 
 var b64 = base64.RawURLEncoding
@@ -199,6 +200,13 @@ type Ext struct {
 	LaunchID string `json:"launch_id,omitempty"`
 	Host     string `json:"host,omitempty"`
 	Launch   string `json:"launch,omitempty"`
+	// Receipt, Chain, ChainDepth and SubAgent are set for a passport of a
+	// sub-agent that runs under delegation receipts: the id of the last
+	// receipt, the chain hash, the number of receipts and the sub-agent's name.
+	Receipt    string `json:"receipt,omitempty"`
+	Chain      string `json:"chain,omitempty"`
+	ChainDepth int    `json:"chain_depth,omitempty"`
+	SubAgent   string `json:"sub_agent,omitempty"`
 }
 
 // Claims is the claim set of an Agent Passport.
@@ -238,6 +246,11 @@ type Options struct {
 	Now    time.Time
 	Facts  *Facts
 	JTI    string // fixed only by tests; random otherwise
+	// Chain, when set, makes the passport that of the sub-agent the chain's
+	// last receipt is for: the lifetime is cut at the chain's end, the
+	// configuration is the chain's own (ChainConfigObject) and the passport
+	// names the receipt in an alias and in agent_tag.
+	Chain *tag.Chain
 }
 
 // ConfigObject is the configuration object of a tag: the members of its
@@ -267,6 +280,49 @@ func ConfigObject(t *tag.Tag) map[string]any {
 	list("exe", t.Exe)
 	list("launch", t.Launch)
 	return m
+}
+
+// ChainConfigObject is the configuration object of the end of a delegation
+// chain: the tag's, with the sub-agent's name and what the receipts narrowed
+// it to (purposes, routes, hosts) in place of the tag's, and the depth. The
+// owner, the kind and the bindings stay the tag's, which still hold.
+func ChainConfigObject(c *tag.Chain) map[string]any {
+	m := ConfigObject(c.Root)
+	leaf := c.Leaf()
+	if leaf == nil {
+		return m
+	}
+	delete(m, "purpose")
+	delete(m, "hosts")
+	m["agent"] = leaf.Agent
+	list := func(k string, v []string) {
+		if len(v) > 0 {
+			items := make([]any, len(v))
+			for i, s := range v {
+				items[i] = s
+			}
+			m[k] = items
+		}
+	}
+	list("purposes", leaf.Purposes)
+	list("routes", leaf.Routes)
+	list("hosts", leaf.Hosts)
+	m["delegation"] = map[string]any{"depth": leaf.Depth, "max_depth": leaf.MaxDepth}
+	return m
+}
+
+// ChainConfigDigest returns the Digest Object over the JCS form of a chain's
+// configuration object.
+func ChainConfigDigest(c *tag.Chain) (Digest, error) {
+	raw, err := json.Marshal(ChainConfigObject(c))
+	if err != nil {
+		return Digest{}, err
+	}
+	canon, err := Canonicalize(raw)
+	if err != nil {
+		return Digest{}, err
+	}
+	return SHA256Digest(canon), nil
 }
 
 // ConfigDigest returns the Digest Object over the JCS form of a tag's
@@ -362,6 +418,9 @@ func BuildClaims(t *tag.Tag, o Options) (*Claims, error) {
 	if exp > t.ExpiresAt {
 		exp = t.ExpiresAt
 	}
+	if o.Chain != nil && o.Chain.Leaf() != nil && exp > o.Chain.Expires().Unix() {
+		exp = o.Chain.Expires().Unix()
+	}
 	if exp <= now.Unix() {
 		return nil, errors.New("the tag has expired")
 	}
@@ -373,6 +432,11 @@ func BuildClaims(t *tag.Tag, o Options) (*Claims, error) {
 			return nil, fmt.Errorf("config: %w", err)
 		}
 		cfg = SHA256Digest(c)
+	} else if o.Chain != nil && o.Chain.Leaf() != nil {
+		var err error
+		if cfg, err = ChainConfigDigest(o.Chain); err != nil {
+			return nil, err
+		}
 	} else {
 		var err error
 		if cfg, err = ConfigDigest(t); err != nil {
@@ -399,9 +463,15 @@ func BuildClaims(t *tag.Tag, o Options) (*Claims, error) {
 		}
 	}
 	hk := HolderJWK(o.Holder)
+	aliases := Aliases(t)
+	if ch := o.Chain; ch != nil && ch.Leaf() != nil {
+		leaf := ch.Leaf()
+		ext.Receipt, ext.Chain, ext.ChainDepth, ext.SubAgent = leaf.ID, ch.Hash(), ch.Depth(), leaf.Agent
+		aliases = append(aliases, AliasReceiptPrefix+leaf.ID)
+	}
 	c := &Claims{
 		Iss: o.Issuer, Sub: ThumbprintURI(JWKThumbprint(hk)), Cnf: Cnf{JWK: hk},
-		AgentController: o.Controller, AgentBuild: build, AgentAliases: Aliases(t),
+		AgentController: o.Controller, AgentBuild: build, AgentAliases: aliases,
 		Iat: now.Unix(), Exp: exp, JTI: jti, AgentTag: ext,
 	}
 	// The passport points at the tag's entry in the owner's Token Status List
@@ -703,6 +773,17 @@ func (t *Token) CheckController(doc []byte) Check {
 		}
 	}
 	return Check{Name: "controller", State: Fail, Detail: c.AgentController + " does not list " + c.Iss + " as an issuer (sharing an origin is not enough)"}
+}
+
+// AliasReceiptID returns the receipt id the passport names in its aliases:
+// the last receipt of the chain the sub-agent runs under, or "".
+func (c *Claims) AliasReceiptID() string {
+	for _, a := range c.AgentAliases {
+		if id, ok := strings.CutPrefix(a, AliasReceiptPrefix); ok && tag.IsReceiptID(id) {
+			return id
+		}
+	}
+	return ""
 }
 
 // AliasTagID returns the tag id the passport names in its aliases.

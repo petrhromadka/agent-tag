@@ -78,6 +78,7 @@ func Events(rec launchlog.Record) []telemetry.ProcessEvent {
 	}}
 	if rec.Event == launchlog.Start {
 		out[0].Gateway = rec.Gateway
+		out[0].Receipt, out[0].Chain, out[0].ChainDepth, out[0].SubAgent, out[0].Receipts = rec.Receipt, rec.Chain, rec.ChainDepth, rec.SubAgent, rec.Receipts
 	}
 	if rec.Event == launchlog.Attach {
 		if rec.AgentPID <= 0 || rec.LaunchID == "" {

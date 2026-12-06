@@ -186,14 +186,23 @@ type Row struct {
 	// Launch is how the tag was claimed: "run", "wrap" or "attach:<kind>"
 	// (for an attach, the kind of the agent it attached to). Untagged
 	// agents have none.
-	Launch  string `json:"launch,omitempty"`
-	TagID   string `json:"tag_id,omitempty"`
-	KID     string `json:"kid,omitempty"`
-	Owner   string `json:"owner,omitempty"`
-	Agent   string `json:"agent,omitempty"`
-	Kind    string `json:"kind,omitempty"`
-	Purpose string `json:"purpose,omitempty"`
-	Mine    bool   `json:"mine"`
+	Launch string `json:"launch,omitempty"`
+	// Receipt, Chain, ChainDepth and SubAgent say that the launch claims to
+	// run under delegation receipts: the id of the last, the chain hash that
+	// the gateway's launch certificate carries too, the number of receipts and
+	// the sub-agent's name. They are the launch log's words; what the
+	// reconciler checks of them is that no receipt of the chain was revoked.
+	Receipt    string `json:"receipt,omitempty"`
+	Chain      string `json:"chain,omitempty"`
+	ChainDepth int    `json:"chain_depth,omitempty"`
+	SubAgent   string `json:"sub_agent,omitempty"`
+	TagID      string `json:"tag_id,omitempty"`
+	KID        string `json:"kid,omitempty"`
+	Owner      string `json:"owner,omitempty"`
+	Agent      string `json:"agent,omitempty"`
+	Kind       string `json:"kind,omitempty"`
+	Purpose    string `json:"purpose,omitempty"`
+	Mine       bool   `json:"mine"`
 	// ClaimsMyKey is set when the claimed tag id names a key in the
 	// caller's set, whether or not the claim holds: an invalid claim to one
 	// of your keys is someone posing as your agent.
@@ -269,7 +278,7 @@ func New(cfg Config) *Reconciler {
 		r.me[tag.ShortKeyID(strings.ToLower(k))] = true
 	}
 	for _, l := range cfg.Revocations {
-		for _, e := range l.Revoked {
+		for _, e := range append(append([]tag.Revocation(nil), l.Revoked...), l.Receipts...) {
 			if at, ok := r.revoked[e.ID]; !ok || e.At < at {
 				r.revoked[e.ID] = e.At
 			}
@@ -400,6 +409,7 @@ func (r *Reconciler) row(n *node) Row {
 		Device: n.device, DeviceID: n.deviceID, PID: n.pid, Start: formatStart(n), Role: n.role,
 		Verdict: v.verdict, Reason: v.reason, Detail: v.detail, Lapse: v.lapse,
 		TagID: v.tagID, Mine: v.mine, ClaimsMyKey: v.claimsMine, TagSource: v.source,
+		Receipt: v.receipt, Chain: v.chain, ChainDepth: v.chainDepth, SubAgent: v.subAgent,
 		Name: n.name(), Sources: n.sources, LaunchID: n.launchID,
 	}
 	if v.tag != nil {

@@ -22,6 +22,16 @@ type claim struct {
 	ref   string // the --tag value as written
 	from  string // "command line" or "launch log"
 	notes []string
+
+	// receipt is the --receipt value of the command line, receipts the ids
+	// of the delegation receipts the launch log says the launch runs under,
+	// root to leaf (self-reported; the reconciler checks them against the
+	// revocation lists only).
+	receipt    string
+	receipts   []string
+	chain      string // the chain hash the launch log says (self-reported)
+	chainDepth int
+	subAgent   string
 }
 
 // launchMode is the claim's launch mode as tags' launch bindings name it,
@@ -38,10 +48,11 @@ func (c claim) launchMode(kind string) string {
 
 // cmdClaim is what a launcher command line says.
 type cmdClaim struct {
-	mode   string
-	ref    string // the --tag value
-	hasRef bool
-	kind   string // attach --agent value
+	mode    string
+	ref     string // the --tag value
+	hasRef  bool
+	kind    string // attach --agent value
+	receipt string // the --receipt value: a launch under a delegation receipt needs no --tag
 }
 
 // parseClaim reads a launcher command line: the first argument "run",
@@ -52,7 +63,7 @@ type cmdClaim struct {
 // attach without --tag (a default tag of the machine policy) is returned
 // with hasRef false; the caller decides whether it counts.
 func parseClaim(cmdline string) (cmdClaim, bool) {
-	hasTag := strings.Contains(cmdline, "tag")
+	hasTag := strings.Contains(cmdline, "tag") || strings.Contains(cmdline, "receipt")
 	if !hasTag && !strings.Contains(cmdline, "attach") && !strings.Contains(cmdline, "wrap") {
 		return cmdClaim{}, false
 	}
@@ -88,13 +99,18 @@ func parseClaim(cmdline string) (cmdClaim, bool) {
 					return cmdClaim{}, false
 				}
 				c.ref, c.hasRef = val, true
+			case name == "receipt" && mode != modeAttach:
+				if !hasVal && val == "" {
+					return cmdClaim{}, false
+				}
+				c.receipt = val
 			case name == "agent" && mode == modeAttach:
 				c.kind = val
 			}
 		}
 		// Only run requires --tag: wrap and attach take a default tag from
 		// the machine policy.
-		return c, c.hasRef || mode != modeRun
+		return c, c.hasRef || c.receipt != "" || mode != modeRun
 	}
 	return cmdClaim{}, false
 }
@@ -112,7 +128,7 @@ func ClaimMode(cmdline string) (mode string, ok bool) {
 // launcherValueFlags are the flags of run, wrap and attach that take a
 // value; the others are booleans.
 var launcherValueFlags = map[string]bool{
-	"tag": true, "agent": true, "pub": true, "revocations": true, "header-env": true, "home": true,
+	"tag": true, "receipt": true, "agent": true, "pub": true, "revocations": true, "header-env": true, "home": true,
 	"proxy": true, "proxy-ca": true, "proxy-cert-ttl": true, "proxy-listen": true, "proxy-max-body": true,
 }
 
@@ -191,7 +207,11 @@ func (r *Reconciler) claimOf(n *node) (claim, bool) {
 	if !onCmd && n.tagID == "" {
 		return claim{}, false
 	}
-	c := claim{mode: cc.mode, kind: cc.kind, ref: cc.ref, from: "command line"}
+	c := claim{mode: cc.mode, kind: cc.kind, ref: cc.ref, from: "command line", receipt: cc.receipt, receipts: n.receipts}
+	if c.receipt == "" {
+		c.receipt = n.receipt
+	}
+	c.chain, c.chainDepth, c.subAgent = n.chain, n.chainDepth, n.subAgent
 	logMode, logKind := splitLaunch(n.launch)
 	switch {
 	case !onCmd:
@@ -215,6 +235,8 @@ func (r *Reconciler) claimOf(n *node) (claim, bool) {
 		case c.id == "" && c.token == "":
 			c.id = n.tagID
 			switch {
+			case onCmd && cc.receipt != "" && !cc.hasRef:
+				c.notes = append(c.notes, "the command line names a delegation receipt, not a tag; the tag id comes from the launch log")
 			case onCmd && cc.hasRef:
 				c.notes = append(c.notes, "the command line names a tag file; the tag id comes from the launch log")
 			case onCmd:

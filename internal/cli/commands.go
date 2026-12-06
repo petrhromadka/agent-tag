@@ -301,6 +301,7 @@ func (a *App) verify(args []string) int {
 	fs.Var(&revs, "revocations", "also read this revocation list file (repeatable)")
 	host := fs.String("host", "", "check the tag's host restriction against this host name (default: this machine)")
 	exe := fs.String("exe", "", "also check the tag's executable bindings against this program (a path or a command name)")
+	chain := fs.Bool("chain", false, "check a delegation chain: the tag and every receipt under it, for a receipt id, its token or a chain file (a receipt implies it)")
 	asJSON := a.jsonFlag(fs)
 	pos, code, ok := a.parse(fs, args)
 	if !ok {
@@ -317,6 +318,13 @@ func (a *App) verify(args []string) int {
 	h := *host
 	if h == "" {
 		h, _ = os.Hostname()
+	}
+	if *chain || isReceiptRef(pos[0]) {
+		if *exe != "" {
+			a.errorf("--exe checks a tag's executable bindings; run 'agent-tag verify --exe <program> <tag id>' on the tag at the root of the chain")
+			return exitUsage
+		}
+		return a.verifyChainCmd(s, pos[0], pub, revs, h, false, *asJSON)
 	}
 	now := time.Now()
 	res := verifyResult{Checked: now.UTC().Format(time.RFC3339)}
@@ -454,7 +462,7 @@ func (a *App) printTag(state string, t *tag.Tag, extra []field) {
 
 func (a *App) revoke(args []string) int {
 	fs, home := a.flags("revoke")
-	reason := fs.String("reason", "", "why the tag or delegation is revoked")
+	reason := fs.String("reason", "", "why the tag, delegation or receipt is revoked")
 	keyRef := fs.String("key", "", "owner key id, fingerprint or key file (default: the key that issued the tag or delegation)")
 	out := fs.String("out", "", "also write the revocation list to this file, to distribute it")
 	statusOut := fs.String("status-out", "", "also write the status list (RFC-to-be 10100), which a revocation updates too, to this file")
@@ -465,7 +473,7 @@ func (a *App) revoke(args []string) int {
 		return code
 	}
 	if *refresh != (len(pos) == 0) || len(pos) > 1 {
-		a.failf("name the tag with 'agent-tag revoke <tag id>' (ids: 'agent-tag list --tags'), or re-sign the list with 'agent-tag revoke --refresh'", "revoke needs one tag id or delegation id (agd_...), or --refresh without one")
+		a.failf("name the tag with 'agent-tag revoke <tag id>' (ids: 'agent-tag list --tags'), or re-sign the list with 'agent-tag revoke --refresh'", "revoke needs one tag id, delegation id (agd_...) or receipt id (agr_...), or --refresh without one")
 		return exitUsage
 	}
 	s, ok := a.open(*home)
@@ -474,9 +482,10 @@ func (a *App) revoke(args []string) int {
 	}
 	ref, id := *keyRef, ""
 	isDelegation := len(pos) == 1 && tag.DelegationIDPattern.MatchString(pos[0])
+	isReceipt := len(pos) == 1 && tag.IsReceiptID(pos[0])
 	if !*refresh {
 		id = pos[0]
-		if tag.DelegationIDPattern.MatchString(id) {
+		if tag.DelegationIDPattern.MatchString(id) || tag.IsReceiptID(id) {
 			if ref == "" {
 				ref = id[4:36]
 			}
@@ -510,6 +519,9 @@ func (a *App) revoke(args []string) int {
 		if isDelegation {
 			idKID, what = id[4:36], "delegation"
 		}
+		if isReceipt {
+			idKID, what = id[4:36], "receipt"
+		}
 		if idKID != kid && idKID != tag.Fingerprint(pub) {
 			a.errorf("key %s did not issue %s %s", kid, what, id)
 			return exitInvalid
@@ -536,14 +548,17 @@ func (a *App) revoke(args []string) int {
 				return exitInvalid
 			}
 			if *asJSON {
-				return a.printJSON(revokeResult{ID: id, List: kid, Seq: list.Seq, Total: len(list.Revoked) + len(list.Delegations), AlreadyRevoked: true, StatusListSeq: stSeq})
+				return a.printJSON(revokeResult{ID: id, List: kid, Seq: list.Seq, Total: len(list.Revoked) + len(list.Delegations) + len(list.Receipts), AlreadyRevoked: true, StatusListSeq: stSeq})
 			}
 			fmt.Fprintf(a.Stderr, "%s is already revoked%s\n", id, statusSuffix(stSeq))
 			return exitOK
 		}
-		if isDelegation {
+		switch {
+		case isDelegation:
 			list.Delegations = append(list.Delegations, tag.Revocation{ID: id, At: now, Reason: *reason})
-		} else {
+		case isReceipt:
+			list.Receipts = append(list.Receipts, tag.Revocation{ID: id, At: now, Reason: *reason})
+		default:
 			list.Revoked = append(list.Revoked, tag.Revocation{ID: id, At: now, Reason: *reason})
 		}
 		list.Updated = now
@@ -574,7 +589,7 @@ func (a *App) revoke(args []string) int {
 		a.errorf("the revocation list is signed, but the status list is not updated: %v", err)
 		return exitInvalid
 	}
-	total := len(list.Revoked) + len(list.Delegations)
+	total := len(list.Revoked) + len(list.Delegations) + len(list.Receipts)
 	switch {
 	case *asJSON:
 		return a.printJSON(revokeResult{ID: id, List: kid, Seq: list.Seq, Total: total, Refreshed: id == "", StatusListSeq: stSeq})

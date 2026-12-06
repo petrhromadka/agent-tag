@@ -3,7 +3,10 @@ package gateway
 import (
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
+
+	"github.com/petrhromadka/agent-tag/internal/tag"
 )
 
 // refuse answers a refusal and puts its reason and rule in the log record.
@@ -29,6 +32,33 @@ func refuseVerification(w http.ResponseWriter, rec *LogRecord, res Result) {
 	}
 	rec.DenyReason = reason
 	writeRefusal(w, res)
+}
+
+// Values of LogRecord.ReceiptRoute.
+const (
+	ReceiptRouteAllow = "allow"
+	ReceiptRouteDeny  = "deny"
+)
+
+// applyReceipt enforces the routes of the delegation receipt the launch runs
+// under: a request whose path is outside them is refused in require mode, and
+// in observe mode logged and counted as not enforced. A receipt without
+// routes restricts none. It runs before applyPolicy, so that a request the
+// receipt refuses is not counted against a policy rule or a quota.
+func (b *base) applyReceipt(rec *LogRecord, res Result, path string) *Deny {
+	if !res.OK() || res.Receipt == "" || len(res.ReceiptRoutes) == 0 {
+		return nil
+	}
+	if tag.RoutesAllow(res.ReceiptRoutes, path) {
+		rec.ReceiptRoute = ReceiptRouteAllow
+		return nil
+	}
+	rec.ReceiptRoute = ReceiptRouteDeny
+	if !b.require {
+		return nil
+	}
+	msg := fmt.Sprintf("the delegation receipt of sub-agent %q allows only the routes %s, not %s", res.SubAgent, strings.Join(res.ReceiptRoutes, ", "), path)
+	return &Deny{Status: http.StatusForbidden, ErrType: "permission_error", Reason: DenyReceiptRoute, Message: msg, Rule: res.Receipt}
 }
 
 // applyPolicy evaluates the policy for a request with a valid proof, records

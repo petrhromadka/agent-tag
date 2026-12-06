@@ -257,6 +257,24 @@ published yet: build from source. What is planned next, and why, is in the [road
     keeps its chain in memory: a second writer of the same log, or a `copytruncate` rotation, forks it
     and shows as a break. A bundle's signer is only what the bundle says unless you pin the
     fingerprint. None of this has been checked against an independent implementation of the format.
+26. **Delegation receipts narrow, they do not prove who delegated.** The owner key signs every
+    receipt, so a chain shows that the owner authorized each hop and not that the parent agent did:
+    an agent holds no key of its own and cannot issue a receipt (the drafts let it). A receipt only
+    removes authority from its tag: it adds none, and a gateway policy and quota still apply to the
+    tag's owner, agent and purpose. Only the leaf's `routes` are enforced, by a gateway of this
+    version, in `require` mode; a gateway that predates v43 ignores the chain claim of the launch
+    certificate and enforces nothing of it, and `purposes` and `hosts` of a receipt are checked at
+    launch and at the gateway for validity and the chain, not matched against requests (a policy
+    rule's `purposes` are globs, a receipt's are a list). A sub-agent that reaches its parent's
+    sidecar URL (the secret is in its environment; see the [gateway limits](gateway.md#limits)) gets the parent's
+    scope, not its own: nothing keeps one agent from using another's sidecar. The receipts travel
+    in a request field that grows with the chain (a receipt is 600 to 800 bytes; eight make a header of
+    about 6 KB, which some proxies refuse). A chain is as current as the last `pull` of the revocation
+    list, like a tag (limit 7). `reconcile` reads the chain from the launch log, which is a claim
+    (limit 1), and checks revocation only. The Delegation Receipts of `export passport --receipt`
+    hold only where each delegate's holder key is the owner key, and `purposes` and `hosts` have no
+    place in them beyond the `purp` claim and the `agent_tag` member; the mapping is read from the
+    two drafts, not run against an implementation of either. See [Delegation receipts](receipts.md).
 
 ## Fleet view
 

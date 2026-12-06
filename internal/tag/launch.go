@@ -220,7 +220,10 @@ func ParseDelegation(token string, trust TrustSet) (*Delegation, error) {
 // device key under the delegation Delegation, or the owner key of the tag
 // itself in personal mode) certifies that the per-launch key in Cnf belongs
 // to the launch LaunchID of the tag Tag on the host Host, started with the
-// launch mode Launch, until ExpiresAt.
+// launch mode Launch, until ExpiresAt. Chain, when set, is the chain hash
+// (ChainHash) of the delegation receipts the launch runs under: the
+// gateway then requires the receipts and enforces their leaf. Verifiers that
+// predate receipts ignore the member.
 type LaunchCert struct {
 	V          int          `json:"v"`
 	KID        string       `json:"kid"`
@@ -229,6 +232,7 @@ type LaunchCert struct {
 	Host       string       `json:"host"`
 	Launch     string       `json:"launch"`
 	Delegation string       `json:"delegation,omitempty"`
+	Chain      string       `json:"chain,omitempty"`
 	IssuedAt   int64        `json:"iat"`
 	ExpiresAt  int64        `json:"exp"`
 	Cnf        Confirmation `json:"cnf"`
@@ -274,6 +278,8 @@ func (c *LaunchCert) validate() error {
 		return fmt.Errorf("%w: launch must be run or wrap", ErrLaunchCertBad)
 	case c.Delegation != "" && (!DelegationIDPattern.MatchString(c.Delegation) || c.Delegation[4:36] != c.Tag[5:37]):
 		return fmt.Errorf("%w: delegation must be a delegation id of the tag's key", ErrLaunchCertBad)
+	case c.Chain != "" && !IsChainHash(c.Chain):
+		return fmt.Errorf("%w: chain must be 64 lowercase hex characters", ErrLaunchCertBad)
 	case c.IssuedAt <= 0 || c.ExpiresAt <= c.IssuedAt:
 		return fmt.Errorf("%w: invalid iat/exp", ErrLaunchCertBad)
 	case time.Duration(c.ExpiresAt-c.IssuedAt)*time.Second > MaxLaunchCertLifetime:

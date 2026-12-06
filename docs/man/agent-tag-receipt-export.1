@@ -1,0 +1,24 @@
+.TH AGENT\-TAG\-RECEIPT\-EXPORT 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-receipt\-export \- write a chain (the tag, then the receipts) to a file another machine can import
+.SH SYNOPSIS
+.B agent\-tag
+receipt export <receipt>
+.SH DESCRIPTION
+.PP
+Write a chain (the tag, then the receipts) to a file another machine can import.
+.SH OPTIONS
+.TP
+\fB\-\-home\fR \fIstring\fR
+state directory (default $AGENT_TAG_HOME or the user config dir)
+.TP
+\fB\-\-out\fR \fIstring\fR
+write the chain to this file (default: standard output)
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag receipt export agr_56475aa75463474c0285df5dbf2bcab7_2f1be63540f7edc3 \-\-out chain.txt
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

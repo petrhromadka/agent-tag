@@ -9,11 +9,20 @@ export passport <tag> \-\-issuer <url> \-\-controller <origin> \-\-model <vendor
 Render a tag, and optionally one launch of it, as an Agent Passport claim set.
 .SH OPTIONS
 .TP
+\fB\-\-audience\fR \fIvalue\fR
+with \-\-receipt: an RP the receipts are for, their aud (repeatable; default none)
+.TP
 \fB\-\-config\fR \fIstring\fR
 JSON file with the agent's configuration object (default: the tag's own policy, see spec 15.2)
 .TP
 \fB\-\-controller\fR \fIstring\fR
 HTTPS origin of the accountable controller, e.g. https://example.com (required)
+.TP
+\fB\-\-grant\-host\fR \fIstring\fR
+with \-\-receipt: the DNS name of the API the sub\-agent calls, the host of the receipts' grants (required)
+.TP
+\fB\-\-grant\-method\fR \fIvalue\fR
+with \-\-receipt: an HTTP method the grants name (repeatable; default POST)
 .TP
 \fB\-\-holder\fR \fIstring\fR
 public key file of the agent's holder key (default: the owner key, as in personal mode)
@@ -41,6 +50,12 @@ the model the agent runs, as vendor/model\-id (required: agent\-tag does not kno
 .TP
 \fB\-\-out\fR \fIstring\fR
 also write the result to this file
+.TP
+\fB\-\-receipt\fR \fIstring\fR
+render the sub\-agent of this delegation receipt (an id from the store, a chain file, or the token): the passport is the sub\-agent's, and its chain becomes Delegation Receipts, written to \-\-receipts\-out
+.TP
+\fB\-\-receipts\-out\fR \fIstring\fR
+with \-\-receipt: write the Delegation Receipts, one signed JWT per line, root to leaf, to this file (required unless \-\-json)
 .TP
 \fB\-\-sign\fR
 sign the passport with the owner key and print the JWT instead of the claim set

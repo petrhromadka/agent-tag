@@ -413,7 +413,7 @@ func (r *doctorRun) revocations(v *verifier) {
 		if age < 0 {
 			when = ago(-age) + " in the future"
 		}
-		detail := fmt.Sprintf("seq %d, %d revoked, signed %s", l.Seq, len(l.Revoked)+len(l.Delegations), when)
+		detail := fmt.Sprintf("seq %d, %d revoked, signed %s", l.Seq, len(l.Revoked)+len(l.Delegations)+len(l.Receipts), when)
 		maxAge := revocationWarnAge
 		fix := "run 'agent-tag pull' to fetch the owner's current list; the owner can re-sign an unchanged one with 'agent-tag revoke --refresh'"
 		if pol != nil && pol.RequireRevocations != nil {

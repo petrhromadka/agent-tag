@@ -22,7 +22,7 @@ sign a tag for an agent. See agent\-tag\-issue(1).
 check a tag: signature, expiry, host, revocation. See agent\-tag\-verify(1).
 .TP
 .B agent\-tag revoke
-revoke a tag or a device delegation you issued. See agent\-tag\-revoke(1).
+revoke a tag, a device delegation or a delegation receipt you issued. See agent\-tag\-revoke(1).
 .TP
 .B agent\-tag run
 verify a tag, then launch an agent command under it. See agent\-tag\-run(1).
@@ -86,6 +86,9 @@ create this device's key and install delegations for it. See agent\-tag\-device(
 .TP
 .B agent\-tag delegate
 let a device key certify launches of your tags (for run \-\-proxy). See agent\-tag\-delegate(1).
+.TP
+.B agent\-tag receipt
+sign, list, export and import delegation receipts that narrow a tag for a sub\-agent. See agent\-tag\-receipt(1).
 .TP
 .B agent\-tag gateway
 verify signed model API requests and forward them (observe or require). See agent\-tag\-gateway(1).
@@ -189,6 +192,11 @@ A tag issued or imported on this machine.
 .BR agent\-tag\-device\-show (1),
 .BR agent\-tag\-device\-install (1),
 .BR agent\-tag\-delegate (1),
+.BR agent\-tag\-receipt (1),
+.BR agent\-tag\-receipt\-issue (1),
+.BR agent\-tag\-receipt\-list (1),
+.BR agent\-tag\-receipt\-export (1),
+.BR agent\-tag\-receipt\-import (1),
 .BR agent\-tag\-gateway (1),
 .BR agent\-tag\-reconcile (1),
 .BR agent\-tag\-export (1),

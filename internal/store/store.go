@@ -27,6 +27,7 @@ const EnvHome = "AGENT_TAG_HOME"
 //	trusted/*.pub   public keys this machine accepts tags from
 //	org/*.pub       org keys this user accepts trust bundles from
 //	tags/<id>.tag   tags issued or imported on this machine
+//	receipts/<id>.receipt  delegation receipts issued or imported on this machine (mode 0600)
 //	revocations/<kid>.rl  signed revocation lists
 //	registries/     pulled registries and trust bundles (package registry)
 //	device/device.key  this device's private key for delegations (mode 0600)
@@ -45,6 +46,9 @@ var ErrDeviceExists = errors.New("a device key exists already")
 
 // ErrTagNotFound reports a tag id that is not in the store.
 var ErrTagNotFound = errors.New("tag not found")
+
+// ErrReceiptNotFound reports a receipt id that is not in the store.
+var ErrReceiptNotFound = errors.New("receipt not found")
 
 // DefaultRoot returns $AGENT_TAG_HOME or the per-OS user config directory.
 func DefaultRoot() (string, error) {
@@ -272,6 +276,66 @@ func (s *Store) Resolve(ref string, stdin io.Reader) (string, error) {
 		data, err := os.ReadFile(ref)
 		if err != nil {
 			return "", fmt.Errorf("cannot read tag %q: %w", ref, err)
+		}
+		return strings.TrimSpace(string(data)), nil
+	}
+}
+
+// SaveReceipt stores a serialized delegation receipt under its id, readable
+// only by its owner: like a tag, whoever holds it can launch under it with a
+// launcher that trusts the owner key.
+func (s *Store) SaveReceipt(r *tag.Receipt) error {
+	return writeFile(filepath.Join(s.dir("receipts"), r.ID+".receipt"), []byte(r.Token+"\n"), 0o600)
+}
+
+// Receipts returns every parseable receipt in the store, ordered by issue
+// time and then by chain depth.
+func (s *Store) Receipts() ([]*tag.Receipt, error) {
+	files, err := s.files("receipts", ".receipt")
+	if err != nil {
+		return nil, err
+	}
+	var out []*tag.Receipt
+	for _, f := range files {
+		data, err := os.ReadFile(f)
+		if err != nil {
+			return nil, err
+		}
+		r, err := tag.ParseReceipt(string(data))
+		if err != nil {
+			continue
+		}
+		out = append(out, r)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].IssuedAt != out[j].IssuedAt {
+			return out[i].IssuedAt < out[j].IssuedAt
+		}
+		return out[i].Depth < out[j].Depth
+	})
+	return out, nil
+}
+
+// ResolveReceipt turns a receipt reference into a serialized receipt. ref is
+// a serialized receipt, a receipt id found in the store, a path to a receipt
+// file, or "-" for stdin.
+func (s *Store) ResolveReceipt(ref string, stdin io.Reader) (string, error) {
+	switch {
+	case ref == "-":
+		data, err := io.ReadAll(stdin)
+		return strings.TrimSpace(string(data)), err
+	case tag.IsReceiptToken(ref):
+		return strings.TrimSpace(ref), nil
+	case tag.IsReceiptID(ref):
+		data, err := os.ReadFile(filepath.Join(s.dir("receipts"), ref+".receipt"))
+		if err != nil {
+			return "", fmt.Errorf("%w: %s is not in %s", ErrReceiptNotFound, ref, s.dir("receipts"))
+		}
+		return strings.TrimSpace(string(data)), nil
+	default:
+		data, err := os.ReadFile(ref)
+		if err != nil {
+			return "", fmt.Errorf("cannot read receipt %q: %w", ref, err)
 		}
 		return strings.TrimSpace(string(data)), nil
 	}

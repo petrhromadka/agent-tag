@@ -1,0 +1,33 @@
+.TH AGENT\-TAG\-RECEIPT\-LIST 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-receipt\-list \- list the receipts in the store and what each chain is worth now
+.SH SYNOPSIS
+.B agent\-tag
+receipt list [flags]
+.SH DESCRIPTION
+.PP
+List the receipts in the store and what each chain is worth now.
+.SH OPTIONS
+.TP
+\fB\-\-home\fR \fIstring\fR
+state directory (default $AGENT_TAG_HOME or the user config dir)
+.TP
+\fB\-\-json\fR
+print the result as JSON on stdout (no colour, stable keys); errors then go to stderr as JSON too
+.TP
+\fB\-\-pub\fR \fIvalue\fR
+trust only this public key file instead of the store's trusted keys (repeatable; not allowed under a machine policy)
+.TP
+\fB\-\-revocations\fR \fIvalue\fR
+also read this revocation list file (repeatable)
+.TP
+\fB\-\-tag\fR \fIstring\fR
+only the receipts under this tag id
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag receipt list \-\-tag agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

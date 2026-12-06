@@ -77,6 +77,17 @@ type LogRecord struct {
 	DenyReason string `json:"deny_reason,omitempty"`
 	DenyRule   string `json:"deny_rule,omitempty"`
 
+	// Receipt, Chain, ChainDepth and SubAgent are set for a launch that runs
+	// under delegation receipts: the id of the last receipt, the chain hash
+	// of the launch certificate, the number of receipts and the sub-agent's
+	// name. ReceiptRoute is "allow" or "deny" for a receipt that restricts
+	// routes (in observe mode a "deny" is not enforced).
+	Receipt      string `json:"receipt,omitempty"`
+	Chain        string `json:"chain,omitempty"`
+	ChainDepth   int    `json:"chain_depth,omitempty"`
+	SubAgent     string `json:"sub_agent,omitempty"`
+	ReceiptRoute string `json:"receipt_route,omitempty"`
+
 	// UpstreamIdentity says how the verified identity was passed on:
 	// "header", "body" or "header+body". Empty when it was not.
 	UpstreamIdentity string `json:"upstream_identity,omitempty"`
@@ -121,6 +132,7 @@ func (l *LogRecord) setResult(r Result) {
 	}
 	l.TagID, l.KID, l.Owner, l.Agent, l.Kind, l.Purpose = r.TagID, r.KID, r.Owner, r.Agent, r.Kind, r.Purpose
 	l.LaunchID, l.Launch, l.Host, l.Device, l.Delegation, l.LaunchKey = r.LaunchID, r.Launch, r.Host, r.Device, r.Delegation, r.LaunchKey
+	l.Receipt, l.Chain, l.ChainDepth, l.SubAgent = r.Receipt, r.Chain, r.ChainDepth, r.SubAgent
 }
 
 // Logger receives one record per request. Implementations must be safe for

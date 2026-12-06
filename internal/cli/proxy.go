@@ -158,9 +158,16 @@ func proxySigner(s *store.Store, v *verifier, t *tag.Tag, host string, now time.
 }
 
 // startProxy creates and starts the sidecar of a launch.
-func startProxy(o *proxyOptions, t *tag.Tag, d *tag.Delegation, signer ed25519.PrivateKey, host, mode, launchID string, logf func(string, ...any)) (*sidecar.Sidecar, error) {
+func startProxy(o *proxyOptions, t *tag.Tag, chain *tag.Chain, d *tag.Delegation, signer ed25519.PrivateKey, host, mode, launchID string, logf func(string, ...any)) (*sidecar.Sidecar, error) {
 	notAfter := t.Expires()
 	cert := tag.LaunchCert{Tag: t.ID, LaunchID: launchID, Host: host, Launch: mode}
+	var receipts []string
+	if chain != nil && chain.Leaf() != nil {
+		cert.Chain, receipts = chain.Hash(), chain.Tokens()
+		if chain.Expires().Before(notAfter) {
+			notAfter = chain.Expires()
+		}
+	}
 	deleg := ""
 	if d != nil {
 		cert.Delegation, deleg = d.ID, d.Token
@@ -170,7 +177,7 @@ func startProxy(o *proxyOptions, t *tag.Tag, d *tag.Delegation, signer ed25519.P
 	}
 	sc, err := sidecar.New(sidecar.Config{
 		Gateway: o.gateway, Listen: o.listen, CAPEM: o.caPEM, MaxBody: o.maxBody,
-		Signer: signer, Cert: cert, TagToken: t.Token, DelegationToken: deleg,
+		Signer: signer, Cert: cert, TagToken: t.Token, DelegationToken: deleg, ReceiptTokens: receipts,
 		CertTTL: o.ttl, NotAfter: notAfter, Logf: logf,
 	})
 	if err != nil {

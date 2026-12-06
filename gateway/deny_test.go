@@ -59,7 +59,10 @@ func TestEveryReasonHasAFix(t *testing.T) {
 	reasons := []string{DenyUntagged, DenyPolicy, DenyQuota, DenyNoRoute, DenyBodyTooLarge, DenyBodyRead, DenyBadPath, DenyUpstream,
 		ReasonMalformed, ReasonDigestMismatch, ReasonStale, ReasonUnknownTag, ReasonBadSignature, ReasonExpired, ReasonNotYetValid, ReasonRevoked,
 		ReasonBindingHost, ReasonBindingLaunch, ReasonRevocationsStale, ReasonLaunchCertInvalid, ReasonLaunchCertExpired, ReasonDelegationInvalid,
-		ReasonDelegationExpired, ReasonDelegationRevoked, ReasonUndelegatedDevice, ReasonSignatureInvalid, ReasonReplay, ReasonNonceCacheFull, ReasonVerifierUnavailable}
+		ReasonDelegationExpired, ReasonDelegationRevoked, ReasonUndelegatedDevice, ReasonSignatureInvalid, ReasonReplay, ReasonNonceCacheFull, ReasonVerifierUnavailable,
+		DenyReceiptRoute, ReasonReceiptMissing, ReasonReceiptMalformed, ReasonReceiptUntrustedKey, ReasonReceiptBadSignature, ReasonReceiptExpired,
+		ReasonReceiptNotYetValid, ReasonReceiptRevoked, ReasonReceiptHost, ReasonReceiptStatusUnusable, ReasonReceiptWidened, ReasonReceiptOutlives,
+		ReasonReceiptPrincipal, ReasonReceiptDepth, ReasonReceiptParentMismatch, ReasonReceiptChainMismatch}
 	for _, r := range reasons {
 		if defaultFix(r) == "" {
 			t.Errorf("reason %q has no default fix", r)

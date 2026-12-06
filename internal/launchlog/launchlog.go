@@ -118,6 +118,16 @@ type Record struct {
 	// Launch is "run", "wrap" or "attach:<kind>"; records of launchers
 	// before version 6 have none and are "run".
 	Launch string `json:"launch,omitempty"`
+	// Receipt, Chain, ChainDepth, SubAgent and Receipts say that the launch
+	// ran under a delegation receipt (spec section 17): the id of the last
+	// receipt, the chain hash that the launch certificate carries too, the
+	// number of receipts, the sub-agent's name and the ids of the receipts,
+	// root to leaf.
+	Receipt    string   `json:"receipt,omitempty"`
+	Chain      string   `json:"chain,omitempty"`
+	ChainDepth int      `json:"chain_depth,omitempty"`
+	SubAgent   string   `json:"sub_agent,omitempty"`
+	Receipts   []string `json:"receipts,omitempty"`
 	// Gateway is the gateway URL (without query) of a start record of
 	// 'run --proxy' or 'wrap --proxy': where the launch says it sends its
 	// model API requests. It is self-reported; the reconciler uses it to

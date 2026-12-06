@@ -1,0 +1,32 @@
+.TH AGENT\-TAG\-RECEIPT 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-receipt \- sign, list, export and import delegation receipts that narrow a tag for a sub\-agent
+.SH SYNOPSIS
+.B agent\-tag
+receipt issue|list|export|import [flags]
+.SH DESCRIPTION
+.PP
+.nf
+agent\-tag receipt issue \-\-parent <tag|receipt> \-\-agent <name> [\-\-purpose ..] [\-\-route ..] [\-\-host ..] [\-\-ttl ..] [\-\-max\-depth n]
+  agent\-tag receipt list [\-\-tag <id>]
+  agent\-tag receipt export <receipt> [\-\-out chain.txt]
+  agent\-tag receipt import <chain file|\->
+.fi
+.PP
+A delegation receipt gives a sub\-agent part of a tag's authority: it names the sub\-agent, can only
+narrow the parent's purposes, routes and hosts, ends no later than the parent, and keeps the owner as
+the principal. Check a chain with 'agent\-tag verify \-\-chain <receipt>' and launch under one with
+\&'agent\-tag run \-\-receipt <receipt> \-\- <command>'. Run 'agent\-tag help receipt issue' for the flags.
+.PP
+.nf
+Example:
+  agent\-tag receipt list
+.fi
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag receipt list
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

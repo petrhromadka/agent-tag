@@ -47,6 +47,10 @@ type verdict struct {
 	source                  string
 	mine, claimsMine        bool
 	notes                   []string
+	// receipt, chain, chainDepth and subAgent are the delegation receipt
+	// chain the launch claims (self-reported), receipts its ids.
+	receipt, chain, subAgent string
+	chainDepth               int
 	// lapse is why a launch that held when it started no longer holds now
 	// (ReasonRevoked, ReasonExpired), lapseAt when that happened.
 	lapse   string
@@ -151,7 +155,8 @@ func invalid(v verdict, reason, format string, args ...any) verdict {
 func (r *Reconciler) verifyLaunch(g *group) verdict {
 	L, C := g.launcher, g.agent
 	c := g.claim
-	v := verdict{tagID: c.id, notes: append([]string(nil), c.notes...)}
+	v := verdict{tagID: c.id, notes: append([]string(nil), c.notes...),
+		receipt: c.receipt, chain: c.chain, chainDepth: c.chainDepth, subAgent: c.subAgent}
 	if c.mode == modeAttach && C == nil {
 		v.notes = append(v.notes, "the telemetry records no agent process above the attach")
 	}
@@ -214,6 +219,23 @@ func (r *Reconciler) verifyLaunch(g *group) verdict {
 		}
 		v.notes = append(v.notes, sprintf("the tag was revoked at %s, after this launch", fmtUnix(revokedAt)))
 		v.lapse, v.lapseAt = ReasonRevoked, revokedAt
+	}
+	// A delegation receipt of the chain the launch says it runs under, revoked
+	// like a tag: before the launch it refuses the claim, after it the launch
+	// lapses (the agent held when it started). Only the revocation lists are
+	// read; the receipts themselves are not in the telemetry.
+	for _, id := range c.receipts {
+		revokedAt, ok := r.revoked[id]
+		switch {
+		case !ok:
+		case revokedAt <= at.Unix():
+			return invalid(v, ReasonRevoked, "receipt %s of the chain was revoked at %s, before %s started at %s", id, fmtUnix(revokedAt), atWhat, telemetry.FormatTime(at))
+		default:
+			v.notes = append(v.notes, sprintf("receipt %s of the chain was revoked at %s, after this launch", id, fmtUnix(revokedAt)))
+			if v.lapse == "" || revokedAt < v.lapseAt {
+				v.lapse, v.lapseAt = ReasonRevoked, revokedAt
+			}
+		}
 	}
 	now := r.cfg.Now
 	if now.IsZero() {

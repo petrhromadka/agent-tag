@@ -9,8 +9,14 @@ verify <tag>
 Check a tag: signature, expiry, host, revocation.
 .PP
 Checks a tag: signature, expiry, host restriction, revocation and, with \-\-exe, the executable
-bindings. Exits 0 when the tag is valid and 1 when it is not.
+bindings. Exits 0 when the tag is valid and 1 when it is not. With \-\-chain (or a receipt as the
+argument) it checks a delegation chain instead: every receipt under the tag must narrow its parent,
+end no later than it, keep the same principal, stay within its depth limit and not be revoked, and
+the failure names the hop and the rule.
 .SH OPTIONS
+.TP
+\fB\-\-chain\fR
+check a delegation chain: the tag and every receipt under it, for a receipt id, its token or a chain file (a receipt implies it)
 .TP
 \fB\-\-exe\fR \fIstring\fR
 also check the tag's executable bindings against this program (a path or a command name)

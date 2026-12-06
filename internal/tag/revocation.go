@@ -17,7 +17,8 @@ const (
 	revocationDomain = "agent-tag/v1/revocations\x00"
 )
 
-// Revocation is one revoked tag, or one revoked device delegation.
+// Revocation is one revoked tag, one revoked device delegation or one revoked
+// delegation receipt.
 type Revocation struct {
 	ID     string `json:"id"`
 	At     int64  `json:"at"`
@@ -30,7 +31,9 @@ type Revocation struct {
 // (Updated) when an owner re-signs an unchanged list to show it is current.
 // Delegations (version 2 only) are revoked device delegations (spec section
 // 14); verifiers that do not know the member ignore it, and they do not
-// accept launch proofs either.
+// accept launch proofs either. Receipts (version 2 only) are revoked
+// delegation receipts (spec section 17); a verifier that does not know the
+// member ignores it, and it does not accept receipts either.
 type RevocationList struct {
 	V           int          `json:"v"`
 	KID         string       `json:"kid"`
@@ -39,6 +42,7 @@ type RevocationList struct {
 	Updated     int64        `json:"updated"`
 	Revoked     []Revocation `json:"revoked"`
 	Delegations []Revocation `json:"delegations,omitempty"`
+	Receipts    []Revocation `json:"receipts,omitempty"`
 }
 
 // SignedAt returns when the list was signed: IssuedAt for version 2, the
@@ -50,11 +54,15 @@ func (l *RevocationList) SignedAt() time.Time {
 	return time.Unix(l.Updated, 0).UTC()
 }
 
-// IsRevoked implements RevocationChecker, for tag ids and delegation ids.
+// IsRevoked implements RevocationChecker, for tag ids, delegation ids and
+// receipt ids.
 func (l *RevocationList) IsRevoked(id string) bool {
 	entries := l.Revoked
-	if DelegationIDPattern.MatchString(id) {
+	switch {
+	case DelegationIDPattern.MatchString(id):
 		entries = l.Delegations
+	case ReceiptIDPattern.MatchString(id):
+		entries = l.Receipts
 	}
 	for _, r := range entries {
 		if r.ID == id {
@@ -81,7 +89,8 @@ func (rs Revocations) IsRevoked(id string) bool {
 // (version 2, a compact JWS). It sets V and KID (the key's fingerprint) and
 // keeps Seq, IssuedAt, Updated and the entries; entries are sorted by id.
 // Revoked entries may be version 1 or version 2 tag ids of the same key,
-// Delegations entries delegation ids of the key.
+// Delegations entries delegation ids of the key, Receipts entries receipt ids
+// of the key.
 func SignRevocationList(priv ed25519.PrivateKey, l RevocationList) (string, error) {
 	pub := priv.Public().(ed25519.PublicKey)
 	if l.KID != "" && ShortKeyID(l.KID) != KeyID(pub) {
@@ -101,7 +110,7 @@ func SignRevocationList(priv ed25519.PrivateKey, l RevocationList) (string, erro
 // signRevocationListV1 produces a legacy version 1 list (tests only).
 func signRevocationListV1(priv ed25519.PrivateKey, l RevocationList) (string, error) {
 	pub := priv.Public().(ed25519.PublicKey)
-	l.V, l.KID, l.IssuedAt, l.Delegations = Version1, KeyID(pub), 0, nil
+	l.V, l.KID, l.IssuedAt, l.Delegations, l.Receipts = Version1, KeyID(pub), 0, nil, nil
 	raw, err := marshalList(l, pub)
 	if err != nil {
 		return "", err
@@ -115,6 +124,7 @@ func marshalList(l RevocationList, pub ed25519.PublicKey) ([]byte, error) {
 	}
 	sort.Slice(l.Revoked, func(i, j int) bool { return l.Revoked[i].ID < l.Revoked[j].ID })
 	sort.Slice(l.Delegations, func(i, j int) bool { return l.Delegations[i].ID < l.Delegations[j].ID })
+	sort.Slice(l.Receipts, func(i, j int) bool { return l.Receipts[i].ID < l.Receipts[j].ID })
 	if err := checkEntries(&l, pub); err != nil {
 		return nil, err
 	}
@@ -133,6 +143,11 @@ func checkEntries(l *RevocationList, pub ed25519.PublicKey) error {
 	for _, r := range l.Delegations {
 		if !DelegationIDPattern.MatchString(r.ID) || r.ID[4:36] != full {
 			return fmt.Errorf("%w: delegation entry %q does not belong to key %s", ErrRevocationBad, r.ID, short)
+		}
+	}
+	for _, r := range l.Receipts {
+		if !ReceiptIDPattern.MatchString(r.ID) || r.ID[4:36] != full {
+			return fmt.Errorf("%w: receipt entry %q does not belong to key %s", ErrRevocationBad, r.ID, short)
 		}
 	}
 	return nil
@@ -169,7 +184,7 @@ func ParseRevocationList(token string, trust TrustSet) (*RevocationList, error) 
 		return nil, fmt.Errorf("%w: unsupported version %d", ErrRevocationBad, l.V)
 	}
 	if v == Version1 {
-		l.Delegations = nil // a format 1 list predates delegations
+		l.Delegations, l.Receipts = nil, nil // a format 1 list predates delegations and receipts
 	}
 	if v == Version && l.KID != hdrKID {
 		return nil, fmt.Errorf("%w: header kid does not match payload kid", ErrRevocationBad)
