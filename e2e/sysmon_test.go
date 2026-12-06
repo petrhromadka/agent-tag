@@ -166,6 +166,9 @@ func TestSysmonChainsaw(t *testing.T) {
 	// catalog entry that the generated rules miss fails here.
 	catalogUntagged := map[string]int{}
 	for _, a := range catalog.Default().Agents {
+		if a.IsRunner() {
+			continue // a runner is a server, in the runner rules and in no untagged-agent rule
+		}
 		for _, n := range a.ProcessNames {
 			if strings.HasSuffix(n, ".exe") && !strings.EqualFold(n, "claude.exe") {
 				catalogUntagged[n] = s.start("untagged-"+a.Kind, detached(helper, fakeAgent(t, strings.TrimSuffix(n, ".exe"))))

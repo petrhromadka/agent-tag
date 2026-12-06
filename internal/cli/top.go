@@ -216,6 +216,18 @@ func topData(res *scanResult, device, logPath string) tui.Data {
 		if r.Frameworks != nil {
 			a.Frameworks = *r.Frameworks
 		}
+		for _, l := range r.Listens {
+			a.Listens = append(a.Listens, tui.Listen{Addr: l.Addr, Port: l.Port, Exposed: l.Exposed})
+		}
+		for _, f := range r.Findings {
+			switch f.Finding {
+			case reconcile.FindingExposedListener, reconcile.FindingRunnerUntagged, reconcile.FindingDetachedAgent:
+				a.Findings = append(a.Findings, f.Finding+": "+f.Detail)
+			}
+		}
+		if d := r.Detached; d != nil {
+			a.Detached = "attributed to launch " + d.LaunchID + " of tag " + d.TagID + " by the launch marker in its environment; the launcher has exited, so nothing verifies it"
+		}
 		for _, l := range r.Identities() {
 			a.Identities = append(a.Identities, tui.Identity{Label: l.Label, Value: l.Value, State: l.State})
 		}

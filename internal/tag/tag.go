@@ -80,7 +80,7 @@ var (
 // IdentityRequired is the only value of the identity binding.
 const IdentityRequired = "required"
 
-// Payload is the signed content of a tag. Users, Exe, Launch, Modes, Config, Identity,
+// Payload is the signed content of a tag. Users, Exe, Launch, Modes, Listen, Config, Identity,
 // Links and Status are version 2 members; a version 1 tag never has them. Status is the
 // Token Status List claim (RFC-to-be 10100): where the owner's status list
 // keeps the bit that says whether this tag is revoked. Verifiers that do not
@@ -100,7 +100,12 @@ type Payload struct {
 	Exe       []string `json:"exe,omitempty"`
 	Launch    []string `json:"launch,omitempty"`
 	Modes     []string `json:"modes,omitempty"`
-	Config    string   `json:"config,omitempty"`
+	// Listen is the listen binding: how the process may listen on the network,
+	// ListenLoopback (only on loopback addresses) or ListenAny (on any
+	// address). It is for a local model runner or a daemon; the reconciler
+	// checks it against the listening sockets 'scan' read.
+	Listen string `json:"listen,omitempty"`
+	Config string `json:"config,omitempty"`
 	// Identity is the identity binding: IdentityRequired makes a launch
 	// (run, attach) refuse to start unless the launcher verified a token of
 	// the identity system the tag's spiffe_id or entra_agent_id link names.
@@ -131,7 +136,7 @@ func (p *Payload) StatusRef() *statuslist.Ref {
 // are checked by Verify itself). The tool scope is not a binding of the launch:
 // the hook and the gateway enforce it per call.
 func (p *Payload) HasBindings() bool {
-	return len(p.Users) > 0 || len(p.Exe) > 0 || len(p.Launch) > 0 || len(p.Modes) > 0 || p.Config != "" || p.Identity != ""
+	return len(p.Users) > 0 || len(p.Exe) > 0 || len(p.Launch) > 0 || len(p.Modes) > 0 || p.Listen != "" || p.Config != "" || p.Identity != ""
 }
 
 // Tag is a parsed, not necessarily verified, tag.
@@ -187,7 +192,7 @@ func (p *Payload) Validate() error {
 		if !IDPattern.MatchString(p.ID) {
 			return fmt.Errorf("%w: invalid version 1 id %q", ErrMalformed, p.ID)
 		}
-		if len(p.Users) > 0 || len(p.Exe) > 0 || len(p.Launch) > 0 || len(p.Modes) > 0 || p.Config != "" || p.Identity != "" || len(p.Identities) > 0 || len(p.Repos) > 0 || len(p.Requesters) > 0 || len(p.Links) > 0 || p.ToolScope != nil || p.Status != nil {
+		if len(p.Users) > 0 || len(p.Exe) > 0 || len(p.Launch) > 0 || len(p.Modes) > 0 || p.Listen != "" || p.Config != "" || p.Identity != "" || len(p.Identities) > 0 || len(p.Repos) > 0 || len(p.Requesters) > 0 || len(p.Links) > 0 || p.ToolScope != nil || p.Status != nil {
 			return fmt.Errorf("%w: bindings, links and a status claim need format version 2", ErrMalformed)
 		}
 	case Version:
@@ -240,6 +245,9 @@ func (p *Payload) Validate() error {
 	if err := checkModes(p.Modes); err != nil {
 		return err
 	}
+	if p.Listen != "" && p.Listen != ListenLoopback && p.Listen != ListenAny {
+		return fmt.Errorf("%w: listen entry %q is not %q or %q", ErrMalformed, p.Listen, ListenLoopback, ListenAny)
+	}
 	if p.Config != "" && p.Config != ConfigApproved {
 		return fmt.Errorf("%w: config entry %q is not %q", ErrMalformed, p.Config, ConfigApproved)
 	}
@@ -275,6 +283,16 @@ func (p *Payload) Validate() error {
 // Like a modes entry an unknown value is an error, because a verifier that
 // ignored one would loosen the tag.
 const ConfigApproved = "approved"
+
+// Values of the listen binding. Like a modes entry an unknown value is an
+// error, because a verifier that ignored one would loosen the tag.
+const (
+	// ListenLoopback: the process may listen only on loopback addresses
+	// (127.0.0.0/8, ::1).
+	ListenLoopback = "loopback"
+	// ListenAny: the owner allows the process to listen on any address.
+	ListenAny = "any"
+)
 
 // checkModes validates the modes binding: permission modes the agent may run
 // in, each one of catalog.Modes, without repeats. Unlike the other bindings
@@ -440,7 +458,7 @@ func decodePayload(raw []byte, v int) (Payload, error) {
 		return p, fmt.Errorf("%w: this serialization must carry version %d, not %d", ErrMalformed, v, p.V)
 	}
 	if v == Version1 {
-		p.Users, p.Exe, p.Launch, p.Modes, p.Config, p.Identity, p.Links, p.ToolScope, p.Status = nil, nil, nil, nil, "", "", nil, nil, nil
+		p.Users, p.Exe, p.Launch, p.Modes, p.Listen, p.Config, p.Identity, p.Links, p.ToolScope, p.Status = nil, nil, nil, nil, "", "", "", nil, nil, nil
 		p.Identities, p.Repos, p.Requesters = nil, nil, nil
 	}
 	if err := p.Validate(); err != nil {

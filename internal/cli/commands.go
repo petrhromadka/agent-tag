@@ -122,6 +122,7 @@ func (a *App) issue(args []string) int {
 	fs.Var(&signers, "signer", "allow only executables with a valid code signature of this publisher, same as --exe signer:<publisher> (repeatable)")
 	fs.Var(&launch, "launch", "allow only these launch modes: run (agent-tag run), wrap, gateway, attach or attach:<kind> (repeatable)")
 	fs.Var(&modes, "mode", "allow the agent to run in this permission mode and the ones below it: interactive (default), auto-approve or bypass (repeatable). 'run' refuses a command line that asks for a looser mode ('agent-tag catalog show <kind>' lists the flags)")
+	listenClaim := fs.String("listen", "", "for a local model runner or a daemon, how it may listen: loopback (only on loopback addresses) or any. 'scan' and 'watch' check the listening sockets against it (docs/runners.md)")
 	configClaim := fs.String("config", "", "approved: 'run', 'wrap' and 'attach' refuse to start or tag the agent while its configuration (hooks, MCP servers, skills, rules files) has artifacts on no trusted allow-list, whatever --config-gate says (see docs/inventory.md)")
 	fs.Var(&links, "link", "record an id of this agent in another system as name=value, e.g. oidc_sub=<id> (repeatable)")
 	fs.Var(&identities, "cloud-identity", "name a cloud agent this tag vouches for, which runs on no endpoint: github-app:<slug>, github-bot:<login>[bot] or github-actor-agent:<name> (repeatable; 'agent-tag reconcile --input github-audit:<file>' and 'git:<repo>' judge it, docs/cloud-agents.md)")
@@ -227,7 +228,7 @@ func (a *App) issue(args []string) int {
 	token, err := tag.Sign(priv, tag.Payload{
 		V: tag.Version, ID: id, KID: kid, Owner: *owner, Agent: *agent, Kind: *kind,
 		Purpose: *purpose, IssuedAt: now.Unix(), ExpiresAt: now.Add(d).Unix(), Hosts: hosts,
-		Users: users, Exe: exes, Launch: launch, Modes: modes, Config: *configClaim, Identity: *identityBinding,
+		Users: users, Exe: exes, Launch: launch, Modes: modes, Listen: *listenClaim, Config: *configClaim, Identity: *identityBinding,
 		Identities: identities, Repos: repos, Requesters: requesters, Links: linkMap, ToolScope: toolScope, Status: status,
 	})
 	if err != nil {
@@ -324,6 +325,7 @@ type tagInfo struct {
 	Exe     []string `json:"exe,omitempty"`
 	Launch  []string `json:"launch,omitempty"`
 	Modes   []string `json:"modes,omitempty"`
+	Listen  string   `json:"listen,omitempty"`
 	Config  string   `json:"config,omitempty"`
 	// Identities, Repos and Requesters are the cloud claims: the GitHub
 	// identities the tag vouches for, where they may work and who may ask them.
@@ -363,7 +365,7 @@ func infoOf(t *tag.Tag) *tagInfo {
 	ti := &tagInfo{
 		V: t.V, ID: t.ID, KID: t.KID, Owner: t.Owner, Agent: t.Agent, Kind: t.Kind, Purpose: t.Purpose,
 		Issued: t.Issued().Format(time.RFC3339), Expires: t.Expires().Format(time.RFC3339), Hosts: t.Hosts,
-		Users: t.Users, Exe: t.Exe, Launch: t.Launch, Modes: t.Modes, Config: t.Config, IdentityBinding: t.Identity, Links: t.Links, Scope: nonEmptyScope(t.ToolScope), Status: t.StatusRef(), Identity: identity.FromLinks(t.Links),
+		Users: t.Users, Exe: t.Exe, Launch: t.Launch, Modes: t.Modes, Listen: t.Listen, Config: t.Config, IdentityBinding: t.Identity, Links: t.Links, Scope: nonEmptyScope(t.ToolScope), Status: t.StatusRef(), Identity: identity.FromLinks(t.Links),
 		Identities: t.Identities, Repos: t.Repos, Requesters: t.Requesters,
 	}
 	ti.setLinkStates(nil)
@@ -539,6 +541,9 @@ func (a *App) printTagLinks(state string, t *tag.Tag, extra []field, states map[
 	}
 	if sum := t.ToolScope.Summary(); sum != "" {
 		fields = append(fields, field{"scope", sum})
+	}
+	if t.Listen != "" {
+		fields = append(fields, field{"listen", t.Listen})
 	}
 	if t.Config != "" {
 		fields = append(fields, field{"config", t.Config})

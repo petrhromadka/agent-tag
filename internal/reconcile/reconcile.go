@@ -200,6 +200,12 @@ type Counts struct {
 	UnsafeMode        int `json:"unsafe_mode,omitempty"`
 	LifecycleAncestor int `json:"lifecycle_ancestor,omitempty"`
 	ConfigUnapproved  int `json:"config_unapproved,omitempty"`
+	// ExposedListener counts the agents with an exposed-listener finding,
+	// RunnerUntagged the runners with a runner-untagged finding and
+	// DetachedAgent those with a detached-agent finding.
+	ExposedListener int `json:"exposed_listener,omitempty"`
+	RunnerUntagged  int `json:"runner_untagged,omitempty"`
+	DetachedAgent   int `json:"detached_agent,omitempty"`
 }
 
 // Row is the verdict for one process.
@@ -276,6 +282,12 @@ type Row struct {
 	// verdict does not: an unsafe permission mode, a package manager's
 	// install script as an ancestor (see RowFinding).
 	Findings []RowFinding `json:"findings,omitempty"`
+	// Listens are the TCP sockets the agent process listens on, as a scan read
+	// them (absent for telemetry that records none), Detached the launch a
+	// scan joined the process to by the marker in its environment after the
+	// process left the launch's tree.
+	Listens  []RowListen  `json:"listens,omitempty"`
+	Detached *RowDetached `json:"detached,omitempty"`
 	// Frameworks are the threat framework ids (MITRE ATLAS, OWASP Agentic,
 	// LLM and NHI Top 10) of the row's verdict reason, of a lapse and of its
 	// findings; absent for a verified agent with none of them. The mapping is
@@ -285,6 +297,27 @@ type Row struct {
 	// docs/approvals.md), once its signature verified; absent for a tag
 	// without one.
 	ToolScope *tag.ToolScope `json:"tool_scope,omitempty"`
+}
+
+// RowListen is one listening socket of an agent process.
+type RowListen struct {
+	Addr string `json:"addr"`
+	Port int    `json:"port"`
+	// Exposed is set when the address is not a loopback address.
+	Exposed bool `json:"exposed,omitempty"`
+}
+
+// RowDetached says which launch a process that left its tree is attributed to.
+// It is attribution, not verification: the launch log is self-reported and
+// anyone can set the marker, so the row's verdict does not use it.
+type RowDetached struct {
+	LaunchID string   `json:"launch_id"`
+	TagID    string   `json:"tag_id,omitempty"`
+	Owner    string   `json:"owner,omitempty"`
+	Agent    string   `json:"agent,omitempty"`
+	Launch   string   `json:"launch,omitempty"`
+	Started  string   `json:"started,omitempty"`
+	Launcher *ProcRef `json:"launcher,omitempty"`
 }
 
 // Identities returns the SPIFFE and Microsoft Entra ids the agent's tag
@@ -445,6 +478,12 @@ func (r *Reconciler) Finish() *Report {
 					rep.Counts.LifecycleAncestor++
 				case FindingConfigUnapproved:
 					rep.Counts.ConfigUnapproved++
+				case FindingExposedListener:
+					rep.Counts.ExposedListener++
+				case FindingRunnerUntagged:
+					rep.Counts.RunnerUntagged++
+				case FindingDetachedAgent:
+					rep.Counts.DetachedAgent++
 				}
 			}
 		case row.Role == RoleLauncher && row.AgentProcess == nil:
@@ -543,6 +582,11 @@ func (r *Reconciler) row(n *node) Row {
 	}
 	if n.role == RoleAgent {
 		row.Findings = r.findings(n)
+		row.Listens = rowListens(n)
+		row.Detached = rowDetached(n)
+		if row.LaunchID == "" && row.Detached != nil {
+			row.LaunchID = row.Detached.LaunchID
+		}
 	}
 	if row.LaunchID == "" && g.launcher != nil {
 		row.LaunchID = g.launcher.launchID

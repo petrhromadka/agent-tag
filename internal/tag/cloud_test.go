@@ -88,3 +88,31 @@ func TestCloudClaimsVersionsAndKinds(t *testing.T) {
 		t.Errorf("a known claim is not issuable: %v", err)
 	}
 }
+
+// The listen binding takes loopback or any, round-trips through a signature, and a format version 1
+// tag cannot carry it.
+func TestListenBinding(t *testing.T) {
+	f := newFixture(t)
+	for _, v := range []string{ListenLoopback, ListenAny} {
+		token := f.issue(t, func(p *Payload) { p.Listen = v })
+		got, err := Verify(token, f.trust, VerifyOptions{Now: f.now})
+		if err != nil || got.Listen != v || !got.HasBindings() {
+			t.Errorf("listen %q: %v, %+v", v, err, got)
+		}
+	}
+	for _, v := range []string{"all", "0.0.0.0", "Loopback", " any"} {
+		id, err := NewID(f.kid)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p := Payload{V: Version, ID: id, KID: f.kid, Owner: "o", Agent: "a", IssuedAt: f.now.Unix(), ExpiresAt: f.now.Add(time.Hour).Unix(), Listen: v}
+		if _, err := Sign(f.priv, p); !errors.Is(err, ErrMalformed) {
+			t.Errorf("listen %q was signed: %v", v, err)
+		}
+	}
+	p := Payload{V: Version1, ID: "agt1_0123456789abcdef0123456789abcdef_0123456789abcdef", KID: KeyID(f.pub), Owner: "o", Agent: "a",
+		IssuedAt: f.now.Unix(), ExpiresAt: f.now.Add(time.Hour).Unix(), Listen: ListenAny}
+	if err := p.Validate(); !errors.Is(err, ErrMalformed) {
+		t.Errorf("a version 1 tag carries listen: %v", err)
+	}
+}

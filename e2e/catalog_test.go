@@ -85,12 +85,12 @@ func TestCatalogCommand(t *testing.T) {
 			t.Errorf("search anthropic: %+v", rows)
 		}
 		// every term must match, in any field
-		both := e.mustDo("catalog", "search", "cli", "openai", "--json")
+		both := e.mustDo("catalog", "search", "cli", "chatgpt.com", "--json")
 		if err := json.Unmarshal([]byte(both), &rows); err != nil {
 			t.Fatal(err)
 		}
 		if len(rows) != 1 || rows[0].Kind != "codex" {
-			t.Errorf("search cli openai: %+v, want only codex", rows)
+			t.Errorf("search cli chatgpt.com: %+v, want only codex", rows)
 		}
 		out, errs, code := e.do("catalog", "search", "no-such-agent-anywhere")
 		if code != 1 || out != "" || !strings.Contains(errs, "no agent in the catalog matches") {

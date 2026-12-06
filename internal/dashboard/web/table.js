@@ -139,12 +139,14 @@
 
   // findingsBlock lists what the reconciler found besides the verdict: a permission bypass flag, a
   // package lifecycle script as an ancestor (s1ngularity).
-  const FINDING_TITLE = { 'unsafe-mode': 'Unsafe launch mode', 'lifecycle-ancestor': 'Started by a package script', 'config-unapproved-at-launch': 'Launched with unapproved configuration' };
+  const FINDING_TITLE = { 'unsafe-mode': 'Unsafe launch mode', 'lifecycle-ancestor': 'Started by a package script', 'config-unapproved-at-launch': 'Launched with unapproved configuration',
+    'exposed-listener': 'Listens beyond loopback', 'runner-untagged': 'Model runner with no tag', 'detached-agent': 'Daemon with no launch' };
+  const FINDING_MARK = { 'config-unapproved-at-launch': 'config', 'exposed-listener': 'exposed', 'runner-untagged': 'runner', 'detached-agent': 'detached' };
   function findingsBlock(a) {
     const fs = a.findings;
     if (!fs || !fs.length) return null;
     return h('div', { class: 'why-findings' }, fs.map((f) => h('p', { class: 'why-finding', 'data-allowed': f.allowed ? 'yes' : 'no' },
-      h('span', { class: 'mark', text: f.finding === 'unsafe-mode' ? f.mode : f.finding === 'config-unapproved-at-launch' ? 'config' : 'lifecycle' }),
+      h('span', { class: 'mark', text: f.finding === 'unsafe-mode' ? f.mode : FINDING_MARK[f.finding] || 'lifecycle' }),
       h('strong', { text: ' ' + (FINDING_TITLE[f.finding] || f.finding) + (f.allowed ? ', allowed by the tag' : '') + '. ' }),
       f.detail ? f.detail + '.' : '',
       f.flags && f.flags.length ? [' Flags ', f.flags.map((x, i) => [i ? ', ' : '', h('code', { text: x })])] : null)));
@@ -219,6 +221,13 @@
       kv.length ? h('dl', { class: 'kv' }, kv) : h('p', { class: 'muted', text: 'No tag.' }));
   }
 
+  // listenText lists the sockets the process listens on; one that other machines can reach says so.
+  function listenText(a) {
+    const ls = a.listens || [];
+    if (!ls.length) return '';
+    return ls.map((l) => (l.addr.includes(':') ? '[' + l.addr + ']' : l.addr) + ':' + l.port + (l.exposed ? ' (not loopback)' : '')).join(', ');
+  }
+
   function processColumn(a, dev) {
     const kv = [];
     field(kv, 'Name', (a.name || '?') + ' (pid ' + a.pid + ')', { copy: String(a.pid), what: 'the pid' });
@@ -228,6 +237,12 @@
     field(kv, 'Image', a.image, { mono: true, copy: true, what: 'the image path' });
     field(kv, 'SHA-256', a.sha256, { mono: true, copy: true, what: 'the image hash' });
     field(kv, 'Signer', a.signer);
+    field(kv, 'Listens', listenText(a));
+    if (a.detached) {
+      const d = a.detached;
+      field(kv, 'Detached from', 'launch ' + shortId(d.launch_id) + (d.owner ? ' of ' + d.owner : '') + (d.started ? ', started ' + d.started : '')
+        + '. Attributed by the launch marker in its environment; the launcher has exited, so nothing verifies it.');
+    }
     field(kv, 'Launcher', a.launcher ? (a.launcher.name || '?') + ' (pid ' + a.launcher.pid + ')' : '');
     kv.push(h('dt', { text: 'Started' }), h('dd', {}, timeEl(a.start), ' ', h('span', { class: 'muted', text: '(' + ago(a.start) + ')' })));
     field(kv, 'Seen by', (a.sources || []).join(', '));
@@ -265,7 +280,7 @@
   function summaryText(a, cat) {
     const lines = [(a.name || '?') + ' (pid ' + a.pid + ') on ' + (a.device || '?'), 'Verdict: ' + CAT[cat].label + (a.reason ? ' (' + a.reason + ')' : '')];
     const add = (k, v) => { if (v) lines.push(k + ': ' + v); };
-    add('Detail', a.detail); for (const f of a.findings || []) add('Finding', f.finding + (f.mode ? ' (' + f.mode + (f.allowed ? ', allowed' : '') + ')' : '') + ': ' + f.detail); add('Frameworks', frameworkIDs(a).join(' ')); const enf = enforceInfo(a); if (enf) add('Enforcement', enf.label); add('Tag', a.tag_id); add('Owner', a.owner); add('Agent', a.agent); add('Account', accountName(a));
+    add('Detail', a.detail); for (const f of a.findings || []) add('Finding', f.finding + (f.mode ? ' (' + f.mode + (f.allowed ? ', allowed' : '') + ')' : '') + ': ' + f.detail); add('Frameworks', frameworkIDs(a).join(' ')); const enf = enforceInfo(a); if (enf) add('Enforcement', enf.label); add('Tag', a.tag_id); add('Owner', a.owner); add('Agent', a.agent); add('Account', accountName(a)); add('Listens', listenText(a));
     for (const [k, v] of Object.entries(a.links || {})) if (ID_LINKS[k]) add('Linked identity (' + ID_LINKS[k][1] + ')', v + ' [' + linkState(a, k, v) + ']');
     add('Image', a.image); add('SHA-256', a.sha256); add('Started', a.start);
     return lines.join('\n');

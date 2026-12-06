@@ -148,6 +148,9 @@ type Inventory struct {
 	// found.
 	Agents    []string   `json:"agents"`
 	Artifacts []Artifact `json:"artifacts"`
+	// Models are the directories of the local model runners' models, with
+	// their size and count (docs/runners.md); absent when no runner has one.
+	Models []ModelStore `json:"models,omitempty"`
 	// Problems are files that could not be read or understood, and limits
 	// the reader hit.
 	Problems []string `json:"problems,omitempty"`

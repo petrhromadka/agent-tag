@@ -31,6 +31,9 @@ type node struct {
 	startObs bool // start taken from an observed event
 	startIn  int  // input index the start came from
 
+	listens  []telemetry.Listen  // the listening sockets a scan read
+	detached *telemetry.Detached // the launch whose marker a scan found in the process's environment
+
 	tagID, launchID          string                // self-reported
 	scriptPath, scriptSHA256 string                // self-reported
 	launch                   string                // self-reported launch mode
@@ -287,6 +290,14 @@ func (t *tree) fold(d *devIndex, n *node, e *telemetry.ProcessEvent, in int) {
 			}
 		}
 	}
+	if observed {
+		if len(n.listens) == 0 {
+			n.listens = e.Listens
+		}
+		if n.detached == nil {
+			n.detached = e.Detached
+		}
+	}
 	if e.SelfReported {
 		fill(&n.tagID, e.TagID)
 		fill(&n.launchID, e.LaunchID)
@@ -367,6 +378,12 @@ func (t *tree) absorb(a, b *node) {
 		mergeAccount(&a.account, &b.account)
 	}
 	a.observed = a.observed || b.observed
+	if len(a.listens) == 0 {
+		a.listens = b.listens
+	}
+	if a.detached == nil {
+		a.detached = b.detached
+	}
 	fill(&a.tagID, b.tagID)
 	fill(&a.launchID, b.launchID)
 	fill(&a.scriptPath, b.scriptPath)

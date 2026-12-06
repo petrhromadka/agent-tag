@@ -88,6 +88,9 @@ func TestSigmaEgressRule(t *testing.T) {
 		}
 	}
 	for _, a := range cat.Agents {
+		if a.IsRunner() {
+			continue // a local model runner has its own rules (runner.go in rulegen) and no permission prompts
+		}
 		for _, n := range a.ProcessNames {
 			if strings.HasSuffix(n, ".exe") && !strings.Contains(block(t, rule, "filter_catalog_agents"), `'\`+n+"'") {
 				t.Errorf("%s: filter_catalog_agents lacks %s (EXTEND HERE)", file, n)
@@ -234,6 +237,9 @@ func TestSysmonConfig(t *testing.T) {
 		}
 	}
 	for _, a := range cat.Agents {
+		if a.IsRunner() {
+			continue // a local model runner has its own rules (runner.go in rulegen) and no permission prompts
+		}
 		for _, n := range a.ProcessNames {
 			if strings.HasSuffix(n, ".exe") && !cfg.has("ProcessCreate", "Image", "end with", `\`+n) {
 				t.Errorf("%s: the ProcessCreate filter lacks the image %s", file, n)

@@ -120,7 +120,15 @@ func (f *follower) kill(t *testing.T) {
 
 func readState(t *testing.T, e *env, target string) map[string]any {
 	t.Helper()
-	b, err := os.ReadFile(filepath.Join(e.home, "forward", target+".json"))
+	// The forwarder replaces the file atomically; on Windows a read that meets the replacement is
+	// refused (a sharing violation), so a failed read is tried again for a moment.
+	var b []byte
+	var err error
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		if b, err = os.ReadFile(filepath.Join(e.home, "forward", target+".json")); err == nil || time.Now().After(deadline) {
+			break
+		}
+	}
 	if err != nil {
 		t.Fatal(err)
 	}

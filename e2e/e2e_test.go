@@ -46,6 +46,10 @@ func TestMain(m *testing.M) {
 		os.Exit(alertSink())
 	case "otel":
 		os.Exit(otelAgent())
+	case "serve":
+		os.Exit(serveAgent())
+	case "fork":
+		os.Exit(forkAgent())
 	default:
 		os.Exit(helperAgent())
 	}

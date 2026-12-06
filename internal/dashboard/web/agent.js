@@ -87,9 +87,9 @@
       ].filter(Boolean).flatMap((x, i) => (i ? [h('span', { class: 'dot', 'aria-hidden': 'true', text: '·' }), x] : [x])));
       const copy = AT.agentDetail.copySummary(AT.agentDetail.summaryText(a, cat));
       copy.className = 'btn';
-      actions.replaceChildren(copy,
+      actions.replaceChildren(...[copy,
         a.launch_id ? h('a', { class: 'btn btn-primary', href: '#/agent/' + encodeURIComponent(a.launch_id) }, icon('pulse', 14), 'Activity timeline') : null,
-        h('a', { class: 'btn', href: '#/agents?q=' + encodeURIComponent(String(a.pid)) }, 'Show in the list'));
+        h('a', { class: 'btn', href: '#/agents?q=' + encodeURIComponent(String(a.pid)) }, 'Show in the list')].filter(Boolean));
 
       const why = AT.agentDetail.whyBlock(a, cat);
       why.classList.add('ag-why');

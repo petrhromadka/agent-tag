@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/netip"
 	"strings"
 	"time"
 )
@@ -107,6 +108,44 @@ type ProcessEvent struct {
 	// Config is self-reported: what the launcher's pre-launch configuration
 	// gate found unapproved when it started or tagged the agent.
 	Config *ConfigGate `json:"config,omitempty"`
+
+	// Listens are the TCP sockets the process listens on, as a scan of the
+	// machine read them from the operating system (an EDR export has none:
+	// Sysmon records no bind, only connections). The addresses are as bound:
+	// "0.0.0.0" and "::" accept connections on every interface.
+	Listens []Listen `json:"listens,omitempty"`
+	// Detached is set by a scan on a process that left its launch's process
+	// tree (a daemon reparented to the service manager) and carries that
+	// launch's marker in its environment: what the launch log says about the
+	// launch. It attributes the process; it proves nothing, because anyone can
+	// put the marker in an environment.
+	Detached *Detached `json:"detached,omitempty"`
+}
+
+// Listen is one listening TCP socket of a process.
+type Listen struct {
+	// Addr is the bound address as an IP literal.
+	Addr string `json:"addr"`
+	Port int    `json:"port"`
+}
+
+// Detached is the launch a process left the tree of: the facts of the launch
+// log record whose launch id the process carries in AGENT_TAG_LAUNCH_ID. The
+// launch log is self-reported, so these are claims, like the rest of it.
+type Detached struct {
+	LaunchID string `json:"launch_id"`
+	// Marker says where the launch id was read: "environment".
+	Marker string `json:"marker"`
+	TagID  string `json:"tag_id,omitempty"`
+	Owner  string `json:"owner,omitempty"`
+	Agent  string `json:"agent,omitempty"`
+	// Launch is how the launch started the agent ("run", "wrap").
+	Launch string `json:"launch,omitempty"`
+	// Started is when the launch log says the launch started (RFC 3339).
+	Started       string `json:"started,omitempty"`
+	LauncherPID   int    `json:"launcher_pid,omitempty"`
+	LauncherStart string `json:"launcher_start,omitempty"`
+	ChildPID      int    `json:"child_pid,omitempty"`
 }
 
 // ConfigGate is the result of the pre-launch configuration gate that a
@@ -176,6 +215,52 @@ func (e *ProcessEvent) Normalize() {
 	if e.Account != nil && *e.Account == (Account{}) {
 		e.Account = nil
 	}
+	e.Listens = cleanListens(e.Listens)
+	if d := e.Detached; d != nil {
+		d.LaunchID = clip(d.LaunchID, maxDetachedText)
+		d.Marker = clip(d.Marker, maxDetachedText)
+		d.TagID = clip(d.TagID, maxDetachedText)
+		d.Owner = clip(d.Owner, maxDetachedText)
+		d.Agent = clip(d.Agent, maxDetachedText)
+		d.Launch = clip(d.Launch, maxDetachedText)
+		d.Started = clip(d.Started, maxDetachedText)
+		d.LauncherStart = clip(d.LauncherStart, maxDetachedText)
+		if d.LaunchID == "" {
+			e.Detached = nil
+		}
+	}
+}
+
+// Limits on what an event may carry about listening sockets and a detached
+// launch, so that a hostile export cannot grow a report.
+const (
+	maxListens      = 64
+	maxDetachedText = 256
+)
+
+func clip(s string, n int) string {
+	if len(s) > n {
+		return s[:n]
+	}
+	return s
+}
+
+// cleanListens keeps the listening sockets with an IP literal and a port, at
+// most maxListens of them.
+func cleanListens(in []Listen) []Listen {
+	if len(in) == 0 {
+		return nil
+	}
+	out := in[:0:0]
+	for _, l := range in {
+		if _, err := netip.ParseAddr(l.Addr); err != nil || l.Port < 1 || l.Port > 65535 {
+			continue
+		}
+		if out = append(out, l); len(out) == maxListens {
+			break
+		}
+	}
+	return out
 }
 
 // Validate reports an event that cannot be placed in a process tree.

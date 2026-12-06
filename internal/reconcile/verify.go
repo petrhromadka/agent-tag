@@ -29,6 +29,9 @@ type group struct {
 	claim    claim
 	catalog  *catalog.Agent
 	via      string
+	// detached is the launch a scan joined the agent to by the marker in its
+	// environment, for an agent that left the launch's process tree.
+	detached *telemetry.Detached
 	verdict  verdict
 	done     bool
 	// alts are other attach claims to the same agent; the first valid one
@@ -104,8 +107,19 @@ func (r *Reconciler) assignOne(m *node) {
 	if !m.observed {
 		return
 	}
-	if a, via := r.cat.Match(m.img.name, m.img.original, m.img.cmdline); a != nil {
-		m.group, m.role = &group{agent: m, catalog: a, via: via}, RoleAgent
+	a, via := r.cat.Match(m.img.name, m.img.original, m.img.cmdline)
+	if a == nil {
+		if da, _ := r.cat.MatchDaemon(m.img.name, m.img.cmdline); da != nil {
+			a, via = da, catalog.ViaDaemon
+		}
+	}
+	switch {
+	case a != nil:
+		m.group, m.role = &group{agent: m, catalog: a, via: via, detached: m.detached}, RoleAgent
+	case m.detached != nil:
+		// Not an agent the catalog knows, but it carries the marker of a launch
+		// it left the tree of: a daemon of that launch's agent.
+		m.group, m.role = &group{agent: m, detached: m.detached}, RoleAgent
 	}
 }
 
@@ -138,11 +152,29 @@ func (r *Reconciler) decide(g *group) {
 
 func (r *Reconciler) untagged(g *group) verdict {
 	n := g.agent
-	detail := sprintf("%s (by %s) with no agent-tag launcher among its recorded ancestors", g.catalog.Name, g.via)
+	var detail string
+	if g.catalog != nil {
+		detail = sprintf("%s (by %s) with no agent-tag launcher among its recorded ancestors", g.catalog.Name, g.via)
+	} else {
+		detail = sprintf("%s with no agent-tag launcher among its recorded ancestors", n.name())
+	}
 	if n.parent == nil && (n.ppid > 0 || n.parentEnt != "") {
 		detail += sprintf("; its parent process (pid %d) is not in the telemetry", n.ppid)
 	}
+	if d := g.detached; d != nil {
+		detail += sprintf("; it carries the marker of launch %s (%s)%s, which it left the process tree of, and the launcher has exited, so the launch cannot be verified for it", d.LaunchID, orWord(d.Launch, "run"), tagOf(d))
+	}
 	return verdict{verdict: Untagged, detail: detail}
+}
+
+func tagOf(d *telemetry.Detached) string {
+	switch {
+	case d.TagID != "" && d.Owner != "":
+		return sprintf(" of tag %s, owner %s", d.TagID, d.Owner)
+	case d.TagID != "":
+		return " of tag " + d.TagID
+	}
+	return ""
 }
 
 func invalid(v verdict, reason, format string, args ...any) verdict {
@@ -427,6 +459,11 @@ func (r *Reconciler) bindings(t *tag.Tag, L, C *node, c claim) (kind, why string
 	}
 	if permMode, why := binding.ModeFacts(r.unsafeHits(C, t)); !catalog.ModeAllowed(t.Modes, permMode) {
 		return "mode", binding.ModeMessage(t, permMode, why)
+	}
+	if t.Listen == tag.ListenLoopback {
+		if ex := exposedAddrs(C); len(ex) > 0 {
+			return "listen", binding.ListenMessage(t, ex)
+		}
 	}
 	return "", ""
 }

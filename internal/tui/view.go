@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -594,15 +595,26 @@ func (p *painter) agentList(y0, listH int) {
 		{title: "PID", fixed: 7, right: true},
 		{title: "UPTIME", fixed: 7, right: true},
 	}
+	drop := []int{4, 3, 2}
+	withListens := anyListens(m.data.Agents)
+	if withListens {
+		// The LISTENS column is there only when some agent listens on a socket.
+		// It is the last to go: an exposed listener is what the column is for.
+		cols = append(cols[:4:4], append([]colSpec{{title: "LISTENS", flex: true, min: 10}}, cols[4:]...)...)
+		drop = []int{5, 3, 2}
+	}
 	for _, a := range m.data.Agents {
 		cols[1].need = max(cols[1].need, Width(Sanitize(a.Label())))
 		cols[2].need = max(cols[2].need, Width(Sanitize(a.Owner)))
 		cols[3].need = max(cols[3].need, Width(p.purpose(&a)))
+		if withListens {
+			cols[4].need = max(cols[4].need, Width(p.listens(&a)))
+		}
 	}
 	for i := range cols {
 		cols[i].need = max(cols[i].need, Width(cols[i].title))
 	}
-	cols = layout(cols, p.w-3, []int{4, 3, 2})
+	cols = layout(cols, p.w-3, drop)
 	if len(cols) > 0 {
 		for i := range cols {
 			if cols[i].title == "PURPOSE / REASON" && cols[i].w < 18 {
@@ -641,6 +653,39 @@ func (p *painter) agentList(y0, listH int) {
 			p.selected(y)
 		}
 	}
+}
+
+// anyListens reports whether some agent listens on a socket.
+func anyListens(agents []Agent) bool {
+	for i := range agents {
+		if len(agents[i].Listens) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// listens is the LISTENS cell: the sockets of the agent, the exposed ones
+// first ("0.0.0.0:11434 !" for one that other machines can reach), and how
+// many more there are.
+func (p *painter) listens(a *Agent) string {
+	if len(a.Listens) == 0 {
+		return ""
+	}
+	ls := append([]Listen(nil), a.Listens...)
+	sort.SliceStable(ls, func(i, j int) bool { return ls[i].Exposed && !ls[j].Exposed })
+	l := ls[0]
+	text := Sanitize(l.Addr) + ":" + strconv.Itoa(l.Port)
+	if strings.Contains(l.Addr, ":") {
+		text = "[" + Sanitize(l.Addr) + "]:" + strconv.Itoa(l.Port)
+	}
+	if l.Exposed {
+		text += " !"
+	}
+	if len(ls) > 1 {
+		text += " +" + strconv.Itoa(len(ls)-1)
+	}
+	return text
 }
 
 // purpose is the PURPOSE / REASON cell: the tag's purpose, or why a claim
@@ -703,6 +748,11 @@ func (p *painter) agentCell(x, y int, c colSpec, a *Agent) {
 			if a.Enforce != nil && a.Enforce.failed() {
 				st = p.th.Err
 			}
+		}
+	case "LISTENS":
+		text, st = p.listens(a), p.th.Dim
+		if strings.HasSuffix(strings.TrimRight(text, " +0123456789"), "!") {
+			st = p.th.Warn
 		}
 	case "TAG":
 		text, st = ShortID(Sanitize(a.TagID), p.ascii), p.th.Dim

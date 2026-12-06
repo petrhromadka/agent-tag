@@ -313,6 +313,36 @@ var supports = []Support{
 		Note:  "Codex cloud runs on its vendor's servers: no process of it ever runs on an endpoint, so there is nothing to launch, wrap or hook. 'agent-tag reconcile --input github-audit:<file>' and '--input git:<repo>' judge its work from the platform's records (docs/cloud-agents.md).",
 		Tools: ToolHooks{Note: "A cloud agent runs no hook of agent-tag's."},
 	},
+	{
+		Kind: "ollama", Mechanism: MechNone, Enforcement: NotApplicable,
+		Note:  "Ollama is a local model runner: it serves a model on a port and runs no tool calls, so there is no hook to attach. Tag it with 'agent-tag run' (and say how it may listen with --listen loopback or any); 'agent-tag scan' reports one that listens on a non-loopback address and one that runs untagged (docs/runners.md).",
+		Tools: ToolHooks{Note: "A model runner runs no tool calls, so it has no hook."},
+	},
+	{
+		Kind: "lm-studio", Mechanism: MechNone, Enforcement: NotApplicable,
+		Note:  "LM Studio is a local model runner: it serves a model on a port and runs no tool calls, so there is no hook to attach. Tag it with 'agent-tag run' (and say how it may listen with --listen loopback or any); 'agent-tag scan' reports one that listens on a non-loopback address and one that runs untagged (docs/runners.md).",
+		Tools: ToolHooks{Note: "A model runner runs no tool calls, so it has no hook."},
+	},
+	{
+		Kind: "llama-server", Mechanism: MechNone, Enforcement: NotApplicable,
+		Note:  "llama-server is a local model runner: it serves a model on a port and runs no tool calls, so there is no hook to attach. Tag it with 'agent-tag run' (and say how it may listen with --listen loopback or any); 'agent-tag scan' reports one that listens on a non-loopback address and one that runs untagged (docs/runners.md).",
+		Tools: ToolHooks{Note: "A model runner runs no tool calls, so it has no hook."},
+	},
+	{
+		Kind: "vllm", Mechanism: MechNone, Enforcement: NotApplicable,
+		Note:  "vLLM is a local model runner: it serves a model on a port and runs no tool calls, so there is no hook to attach. Tag it with 'agent-tag run' (and say how it may listen with --listen loopback or any); 'agent-tag scan' reports one that listens on a non-loopback address and one that runs untagged (docs/runners.md).",
+		Tools: ToolHooks{Note: "A model runner runs no tool calls, so it has no hook."},
+	},
+	{
+		Kind: "jan", Mechanism: MechNone, Enforcement: NotApplicable,
+		Note:  "Jan is a local model runner: it serves a model on a port and runs no tool calls, so there is no hook to attach. Tag it with 'agent-tag run' (and say how it may listen with --listen loopback or any); 'agent-tag scan' reports one that listens on a non-loopback address and one that runs untagged (docs/runners.md).",
+		Tools: ToolHooks{Note: "A model runner runs no tool calls, so it has no hook."},
+	},
+	{
+		Kind: "gpt4all", Mechanism: MechNone, Enforcement: NotApplicable,
+		Note:  "GPT4All is a local model runner: it serves a model on a port and runs no tool calls, so there is no hook to attach. Tag it with 'agent-tag run' (and say how it may listen with --listen loopback or any); 'agent-tag scan' reports one that listens on a non-loopback address and one that runs untagged (docs/runners.md).",
+		Tools: ToolHooks{Note: "A model runner runs no tool calls, so it has no hook."},
+	},
 }
 
 // Supports returns the attach support of every catalog agent, in catalog

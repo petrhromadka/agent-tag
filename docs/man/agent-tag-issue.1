@@ -55,6 +55,9 @@ allow only these launch modes: run (agent\-tag run), wrap, gateway, attach or at
 \fB\-\-link\fR \fIvalue\fR
 record an id of this agent in another system as name=value, e.g. oidc_sub=<id> (repeatable)
 .TP
+\fB\-\-listen\fR \fIstring\fR
+for a local model runner or a daemon, how it may listen: loopback (only on loopback addresses) or any. 'scan' and 'watch' check the listening sockets against it (docs/runners.md)
+.TP
 \fB\-\-mode\fR \fIvalue\fR
 allow the agent to run in this permission mode and the ones below it: interactive (default), auto\-approve or bypass (repeatable). 'run' refuses a command line that asks for a looser mode ('agent\-tag catalog show <kind>' lists the flags)
 .TP

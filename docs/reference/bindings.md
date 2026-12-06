@@ -18,6 +18,7 @@ agent-tag issue --owner "Platform team" --agent release-bot --kind claude-code \
 | `--mode auto-approve\|bypass` (repeatable) | the permission modes the agent may run in, and the ones below; `interactive` is always allowed (see below) |
 | `--config approved` | the launch gate: `run`, `wrap` and `attach` refuse while the agent's configuration has artifacts on no trusted allow-list (see below) |
 | `--identity required` | a launch only with a verified identity token: `run`, `wrap` and `attach` need `--identity-token` and `--identity-keys`, and exit 125 without a token that verifies (see below). The tag must name a `spiffe_id` or `entra_agent_id` link |
+| `--listen loopback\|any` | where a long-lived agent (a local model runner, an agent daemon) may listen: loopback only, or any address. `scan` and `watch` read the listening sockets and a `loopback` tag whose process listens elsewhere is `claim-invalid` (`binding-mismatch:listen`); `run` cannot check it at launch (see [runners](../runners.md#the-listen-binding)) |
 | `--link name=value` | ids of the same agent elsewhere, for example `entra_agent_id=...` (information only) |
 | `--cloud-identity <kind>:<value>` (repeatable), with `--repo owner/name\|owner/*` and `--requester github-user:<login>` | a cloud agent that runs on no endpoint: the GitHub App, bot or agent actor the tag vouches for, the repositories it may work in and the people who may ask it. Judged by `reconcile --input github-audit:` and `--input git:`, not by `run` (see below) |
 

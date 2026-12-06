@@ -67,7 +67,11 @@ func (a *App) writeInventory(run *inventoryRun) {
 		}
 		writeTable(w, st, []column{{Title: "AGENT"}, {Title: "SCOPE"}, {Title: "FILE"}, {Title: "BYTES", Right: true}, {Title: "HASH"}, {Title: "ALLOWED"}}, rows)
 	}
-	if c.Total() == 0 {
+	if len(inv.Models) > 0 {
+		fmt.Fprintf(w, "\n%s\n", st.bold(fmt.Sprintf("Model directories (%d)", len(inv.Models))))
+		writeModelStores(w, st, inv.Models, "")
+	}
+	if c.Total() == 0 && len(inv.Models) == 0 {
 		fmt.Fprintf(w, "\nno MCP server, skill, hook or rules file found for the %d agents the catalog covers\n", countConfigAgents())
 	}
 	if len(run.findings) > 0 {
@@ -86,6 +90,27 @@ func (a *App) writeInventory(run *inventoryRun) {
 	}
 	for _, p := range inv.Problems {
 		a.errorf("note: %s", p)
+	}
+}
+
+// writeModelStores prints the model directories of the local model runners.
+func writeModelStores(w io.Writer, st style, models []inventory.ModelStore, indent string) {
+	rows := make([][]string, 0, len(models))
+	for _, m := range models {
+		size := byteSize(m.Bytes)
+		if m.Truncated {
+			size = ">" + size
+		}
+		who := m.User
+		rows = append(rows, []string{m.Agent, who, oneLine(m.Path), strconv.Itoa(m.Models), strconv.Itoa(m.Files), size})
+	}
+	cols := []column{{Title: "RUNNER"}, {Title: "ACCOUNT"}, {Title: "DIRECTORY"}, {Title: "MODELS", Right: true}, {Title: "FILES", Right: true}, {Title: "SIZE", Right: true}}
+	if indent == "" {
+		writeTable(w, st, cols, rows)
+		return
+	}
+	for _, r := range rows {
+		fmt.Fprintf(w, "%s%s  %s: %s models, %s files, %s\n", indent, r[0], r[2], r[3], r[4], r[5])
 	}
 }
 
@@ -209,6 +234,10 @@ func writeScanInventory(w io.Writer, st style, sum *inventory.Summary) {
 	fmt.Fprintf(w, "\n%s\n", st.bold("Configuration"))
 	fmt.Fprintf(w, "  %d agents configured here: %d MCP servers, %d skills, %d hooks, %d rules files; %d not allow-listed\n",
 		sum.Agents, c.MCP, c.Skills, c.Hooks, c.Rules, sum.NotAllowListed)
+	if len(sum.Models) > 0 {
+		fmt.Fprintf(w, "  model directories of local runners:\n")
+		writeModelStores(w, st, sum.Models, "    ")
+	}
 	if sum.AllowLists == 0 {
 		fmt.Fprintln(w, "  no allow-list from a trusted key: every artifact counts as not allow-listed ('agent-tag allow --current' signs one)")
 	}

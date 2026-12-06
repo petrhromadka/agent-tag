@@ -1,0 +1,6 @@
+Timestamp:datetime,DeviceId:string,DeviceName:string,ReportId:long,InitiatingProcessFileName:string,InitiatingProcessId:long,InitiatingProcessCommandLine:string,InitiatingProcessAccountName:string,LocalIP:string,LocalPort:int,Match:string
+2026-12-01T09:00:10Z,7b0c9a2d3f4e5a6b7c8d9e0f1a2b3c4d5e6f7a8b,build-1.example.com,30001,ollama.exe,31001,"""C:\Users\builder\AppData\Local\Programs\Ollama\ollama.exe"" serve",builder,0.0.0.0,11434,name
+2026-12-01T09:01:00Z,7b0c9a2d3f4e5a6b7c8d9e0f1a2b3c4d5e6f7a8b,gpu-1.example.com,30004,llama-server,41001,/opt/llama.cpp/bin/llama-server -m /models/m.gguf --host ::,svc-llm,::,8080,name
+2026-12-01T09:02:00Z,7b0c9a2d3f4e5a6b7c8d9e0f1a2b3c4d5e6f7a8b,gpu-1.example.com,30005,python3,41002,/opt/venv/bin/python3 -m vllm.entrypoints.openai.api_server --model m --host 0.0.0.0,svc-llm,0.0.0.0,8000,marker
+2026-12-01T09:03:00Z,7b0c9a2d3f4e5a6b7c8d9e0f1a2b3c4d5e6f7a8b,gpu-1.example.com,30006,svc,41003,/usr/local/bin/svc,svc-llm,0.0.0.0,11434,port
+2026-12-01T09:08:00Z,7b0c9a2d3f4e5a6b7c8d9e0f1a2b3c4d5e6f7a8b,gpu-1.example.com,30012,LM Studio.exe,31009,"""C:\Users\builder\AppData\Local\Programs\LM Studio\LM Studio.exe""",builder,192.168.1.20,1234,name

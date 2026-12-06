@@ -38,6 +38,7 @@
         "AML.T0091": {"name": "Use Alternate Authentication Material", "tactics": ["AML.TA0015"]},
         "AML.T0096": {"name": "AI Service API", "tactics": ["AML.TA0014"]},
         "AML.T0103": {"name": "Deploy AI Agent", "tactics": ["AML.TA0005"]},
+        "AML.T0132": {"name": "Misconfigured or Publicly Exposed AI Services", "tactics": ["AML.TA0004"]},
         "AML.T0118.001": {"name": "Direct Agent Communication", "tactics": ["AML.TA0001"]}
       },
       "mitigations": {
@@ -256,6 +257,13 @@
       "atlas_mitigations": ["AML.M0026"],
       "owasp_agentic": ["ASI03"],
       "owasp_nhi": ["NHI9:2025"]
+    },
+    "binding-mismatch:listen": {
+      "why": "A tagged runner or daemon listens on an address its tag does not allow (the tag says loopback only): an AI service exposed to the network.",
+      "atlas": ["AML.T0132"],
+      "atlas_mitigations": ["AML.M0024"],
+      "owasp_agentic": ["ASI10"],
+      "owasp_nhi": ["NHI5:2025"]
     },
     "binding-mismatch:mode": {
       "why": "The agent runs in a permission mode its tag does not allow: autonomy beyond what the owner granted.",
@@ -596,6 +604,27 @@
       "owasp_llm": ["LLM06:2025"],
       "owasp_nhi": ["NHI5:2025"]
     },
+    "exposed-listener": {
+      "why": "An AI agent, local model runner or daemon listens on a non-loopback address, so other machines can reach it (Ollama and llama.cpp servers exposed to the Internet).",
+      "atlas": ["AML.T0132"],
+      "atlas_mitigations": ["AML.M0024"],
+      "owasp_agentic": ["ASI10"],
+      "owasp_nhi": ["NHI5:2025"]
+    },
+    "runner-untagged": {
+      "why": "A local model runner runs with no agent-tag launch behind it: an AI service nobody declared.",
+      "atlas": ["AML.T0103"],
+      "atlas_mitigations": ["AML.M0024", "AML.M0026"],
+      "owasp_agentic": ["ASI10"],
+      "owasp_nhi": ["NHI4:2025"]
+    },
+    "detached-agent": {
+      "why": "A documented agent daemon runs below the service manager and no launch accounts for it: an agent that outlived whatever started it (the Codex app-server daemon).",
+      "atlas": ["AML.T0103"],
+      "atlas_mitigations": ["AML.M0024"],
+      "owasp_agentic": ["ASI10"],
+      "owasp_nhi": ["NHI4:2025"]
+    },
     "lifecycle-ancestor": {
       "why": "An untagged agent started below a package manager that was running the install scripts of packages.",
       "atlas": ["AML.T0011.001", "AML.T0010.001"],
@@ -749,6 +778,20 @@
       "atlas": ["AML.T0103", "AML.T0096"],
       "atlas_mitigations": ["AML.M0024", "AML.M0019"],
       "owasp_agentic": ["ASI10"]
+    },
+    "sigma/ai-runner-exposed-bind.yml": {
+      "why": "A local model runner started so that it listens on every network interface.",
+      "atlas": ["AML.T0132"],
+      "atlas_mitigations": ["AML.M0024"],
+      "owasp_agentic": ["ASI10"],
+      "owasp_nhi": ["NHI5:2025"]
+    },
+    "kql/ai-runner-listening.kql": {
+      "why": "A local model runner listening on a non-loopback address.",
+      "atlas": ["AML.T0132"],
+      "atlas_mitigations": ["AML.M0024"],
+      "owasp_agentic": ["ASI10"],
+      "owasp_nhi": ["NHI5:2025"]
     },
     "sigma/unsafe-permission-bypass-linux.yml": {
       "why": "An agent started with a permission bypass or auto-approve flag (Linux).",

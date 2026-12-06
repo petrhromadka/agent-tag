@@ -977,3 +977,54 @@ Defender `DeviceNetworkEvents`, ECS network and DNS events, Zeek logs and a prox
    practitioners show them, not as Microsoft documents them), the ECS fields and Zeek's log formats were read on 2026-12-06;
    none has been run against a live Sysmon, a live tenant, an Elastic cluster or a Zeek sensor.
 
+## Runners, listeners and detached daemons
+
+v62 reads the listening sockets of agent processes, reports `exposed-listener`, `runner-untagged` and `detached-agent`, and
+joins a daemon that left its launcher to its launch ([Runners](runners.md)). What it does not do:
+
+1. **The catalog facts were read from vendor pages on 2026-12-06 and none of the runners was run.** The ports, variables,
+   flags and model directories each cite their page. llama.cpp's README names port 9931 and older releases and examples use
+   8080, so both are listed; the process name `gpt4all` is derived from the product name and was not observed; Jan's
+   process is the desktop application's, not a server it starts. A vendor that changes a default makes the catalog wrong
+   until it is updated. The tests start Go listeners under renamed test binaries, not the real runners.
+2. **Sockets are a snapshot of TCP listeners.** A listener that opens and closes between two scans is missed, UDP and
+   Unix sockets are not read, and a runner in a container shows as the container's port proxy on the host, not as the
+   runner (the socket is in another network namespace). `watch` reads them again on every scan.
+3. **Linux reads `/proc/net/tcp{,6}` and `/proc/<pid>/fd`; another account's descriptors need root.** Without root, a
+   runner of another account is listed without its sockets and the scan does not say which processes it could not read; run it as root to see them all.
+4. **Windows uses `GetExtendedTcpTable`; macOS uses `lsof`, not `proc_pidfdinfo`.** `lsof` ships with macOS but is a
+   second program to start (20 seconds at most), shows other accounts' sockets only to root, and has a text output that
+   the reader parses. If it is missing or fails the scan goes on without sockets and says so. The Windows and macOS readers
+   were cross-compiled and are tested by the CI runners; they were not run on a machine with a real runner.
+5. **Exposed is not reachable.** The finding says the process listens on an address that is not loopback. A host firewall,
+   a private network or a bind to a link-local address can still keep every other machine out, and a runner on loopback
+   behind a reverse proxy or an SSH forward is reachable and is not reported. An address that does not parse counts as
+   exposed.
+6. **The join of a detached daemon is attribution, not verification.** The launch id is an environment variable that
+   anyone who can start a process can set, the launch log is the launcher's own record, and the launcher has exited, so
+   nothing can be checked against it. The row says which launch the process is attributed to; its verdict is not
+   changed by it (a daemon of a launch is `untagged` unless its own chain verifies). The join also needs the environment of the
+   process: Linux reads `/proc/<pid>/environ` (the environment at its start, not later changes), macOS the arguments area
+   of `sysctl kern.procargs2`, Windows the process environment block; another account's process is unreadable without
+   root or administrator, and is not joined. A daemon that scrubs its environment loses its join. A daemon that
+   re-execs without the variable loses it too.
+7. **`detached-agent` needs a catalogued shape.** Only `codex app-server`, the Cline hub and `vibe-app-server` are known;
+   another daemon is found only when its binary is in the catalog. A process counts as reparented when its parent is gone,
+   is PID 1, or is a known service manager (`init`, `systemd`, `launchd`, `upstart`, `services.exe`, `wininit.exe`); an unusual
+   supervisor (`supervisord`, `s6`, a container init) is not in the list, and its children keep their real parent.
+8. **The `listen` binding is not checked at launch.** The socket does not exist when `run` starts the agent, so a tag with
+   `listen: loopback` is checked afterwards by `scan`, `watch` and `reconcile`, and `watch --enforce=stop` acts on it only
+   after the process listens. A tag without `listen` makes no claim.
+9. **The rules cannot see a bind a command line does not say.** Sysmon event 3 records connections, so the Sigma rule sees only
+   a wildcard address on a command line (`OLLAMA_HOST` from a unit file, `launchctl setenv` or the Windows registry shows
+   nowhere); the KQL rule and the osquery query read listening sockets and match a default port of any process (reported
+   with `Match` `port` or by the query: filter the ones you expect). They were not run on a live Defender tenant or osquery
+   fleet; CI runs the KQL rule in the Kusto emulator on synthetic rows and the query's text against the catalog.
+10. **Model directories are counted, not judged.** The inventory counts files, bytes and model files (by extension, and
+    Ollama's manifests) and reports where they are; it hashes nothing, reads no file and cannot tell a model from another file
+    that has its extension. A variable that moves a store (`OLLAMA_MODELS`) is read from the environment of the process that runs
+    `inventory`, not from the runner's service unit, so a store that only the service knows is not found. The walk stops at
+    500,000 entries.
+11. **The findings are in `scan`, `watch`, `top`, the dashboard and the JSON.** The SIEM formats, the CSV and the
+    fleet report carry the counts in `reconcile.json` and nothing more; there is no `listen` column in the Agents table of
+    the dashboard (the agent page has it).
