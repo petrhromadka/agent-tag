@@ -32,9 +32,11 @@
         "AML.T0029": {"name": "Denial of AI Service", "tactics": ["AML.TA0011"]},
         "AML.T0034.002": {"name": "Agentic Resource Consumption", "tactics": ["AML.TA0011"]},
         "AML.T0053": {"name": "AI Agent Tool Invocation", "tactics": ["AML.TA0005", "AML.TA0012", "AML.TA0015"]},
+        "AML.T0055": {"name": "Unsecured Credentials", "tactics": ["AML.TA0013"]},
         "AML.T0073": {"name": "Impersonation", "tactics": ["AML.TA0007"]},
         "AML.T0074": {"name": "Masquerading", "tactics": ["AML.TA0007"]},
         "AML.T0081": {"name": "Modify AI Agent Configuration", "tactics": ["AML.TA0006", "AML.TA0007"]},
+        "AML.T0083": {"name": "Credentials from AI Agent Configuration", "tactics": ["AML.TA0013"]},
         "AML.T0091": {"name": "Use Alternate Authentication Material", "tactics": ["AML.TA0015"]},
         "AML.T0096": {"name": "AI Service API", "tactics": ["AML.TA0014"]},
         "AML.T0103": {"name": "Deploy AI Agent", "tactics": ["AML.TA0005"]},
@@ -64,6 +66,7 @@
         "AML.TA0007": "Defense Evasion",
         "AML.TA0011": "Impact",
         "AML.TA0012": "Privilege Escalation",
+        "AML.TA0013": "Credential Access",
         "AML.TA0014": "Command and Control",
         "AML.TA0015": "Lateral Movement"
       }
@@ -729,6 +732,21 @@
       "why": "An agent is pointed at an API host that is in no catalog (a base-URL variable, or a request on a model API path): a relay or a gateway between the agent and its model provider.",
       "atlas": ["AML.T0096"],
       "owasp_agentic": ["ASI04"],
+      "owasp_llm": ["LLM03:2025"]
+    },
+    "secret-access": {
+      "why": "A tool call of an agent, or a process that is an agent, is below an agent or is below a package manager's install script, touched a credential file: an SSH key, cloud credentials, a registry token, a browser's saved logins or the login of an AI tool.",
+      "atlas": ["AML.T0083", "AML.T0055"],
+      "atlas_mitigations": ["AML.M0028", "AML.M0024"],
+      "owasp_agentic": ["ASI02", "ASI03"],
+      "owasp_llm": ["LLM02:2025"],
+      "owasp_nhi": ["NHI2:2025"]
+    },
+    "agent-config-written": {
+      "why": "A process that is not the agent wrote the agent's hooks, MCP servers, skills or rules files: the planted-configuration shape of the Tensorlake worm, which writes .claude/settings.json from an npm install script, so that the next session runs its commands.",
+      "atlas": ["AML.T0081", "AML.T0011.001"],
+      "atlas_mitigations": ["AML.M0014", "AML.M0038"],
+      "owasp_agentic": ["ASI04", "ASI05"],
       "owasp_llm": ["LLM03:2025"]
     }
   },

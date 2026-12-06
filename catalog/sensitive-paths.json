@@ -1,6 +1,12 @@
 {
   "v": 1,
   "_comment": "Paths that hold credentials, and a few agent configuration paths the agent catalog does not list. Used by 'agent-tag hook' (a tool call that touches one gets a secret-access finding), by hook policy rules (sensitive: true) and by 'agent-tag reconcile' (file telemetry). Each path names a source (a URL, read 2026-12-06 unless a note says otherwise) or a reason (why it holds a secret, when no vendor page says). A path starts with ~/ (the home directory of any user), is absolute, or is relative (it matches the end of a path, like a project file). * matches within one path element, ** any number of elements. Matching ignores case and the direction of the slashes. A class that names an agent is that agent's own file: the agent reading it is not a finding. The agent configuration paths of the agent catalog (catalog/agents.json, member config) are added when the catalog is loaded; the classes of category agent-config here are the ones it does not list.",
+  "trusted_writers": [
+    {"name": "git", "reason": "a checkout or a pull writes the files a repository holds, among them agent configuration; the pre-launch configuration gate (v56) and the inventory judge what a repository carries"},
+    {"name": "git.exe", "reason": "git on Windows"},
+    {"name": "agent-tag", "reason": "agent-tag integrate writes the hook configuration of an agent"},
+    {"name": "agent-tag.exe", "reason": "agent-tag on Windows"}
+  ],
   "classes": [
     {
       "id": "ssh-private-key",

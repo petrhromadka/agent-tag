@@ -156,6 +156,10 @@ type Report struct {
 	// the verdicts and the AI endpoint catalog; present when network telemetry
 	// was given.
 	Egress *Egress `json:"egress,omitempty"`
+	// Files is the join of file telemetry (file creations and opens) with the
+	// process tree and the sensitive path classifier: secret-access and
+	// agent-config-written; present when file telemetry was given.
+	Files *Files `json:"files,omitempty"`
 	// Snapshot says when and where the report was taken; 'agent-tag
 	// snapshot' sets it, other writers leave it out.
 	Snapshot  *SnapshotInfo `json:"snapshot,omitempty"`
@@ -364,6 +368,7 @@ type Reconciler struct {
 	inv      invState
 	cloud    cloudState
 	net      egressState
+	files    filesState
 }
 
 // New returns a Reconciler for cfg.
@@ -505,6 +510,9 @@ func (r *Reconciler) Finish() *Report {
 	}
 	if r.net.given {
 		rep.Egress = r.egress(nodes)
+	}
+	if r.files.given {
+		rep.Files = r.fileFindings()
 	}
 	rep.annotateFrameworks()
 	return rep

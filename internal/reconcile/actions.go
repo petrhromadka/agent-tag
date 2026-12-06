@@ -42,6 +42,13 @@ const (
 	// when an action log or an OTel file was given: without one, nothing
 	// was looked for.
 	FindingUnauditedSession = "unaudited-session"
+	// FindingSecretAccess: the action records of a launch say that tool calls
+	// touched credential files (the hook's secret-access finding: a file tool
+	// that names the path, a shell command that names it). One finding per
+	// launch, with the number of calls and the credential classes. The path of
+	// a shell command is read from its text, so the finding says what the call
+	// named, not that the file was read.
+	FindingSecretAccess = "secret-access"
 )
 
 // Actions is the correlation of action logs ('agent-tag hook') with the
@@ -57,7 +64,7 @@ type Actions struct {
 	// an agent whose launch the hook could not find.
 	Unattributed int `json:"unattributed"`
 	// Findings are launches unknown to the telemetry, tag and host
-	// mismatches.
+	// mismatches, and the launches whose calls touched credential files.
 	Findings []ActionFinding `json:"findings,omitempty"`
 }
 
@@ -108,6 +115,11 @@ type ActionLaunch struct {
 	Last       string   `json:"last"`
 	SessionIDs []string `json:"session_ids,omitempty"`
 	Findings   []string `json:"findings,omitempty"`
+	// SecretAccess counts the tool calls that touched a credential file (the
+	// secret-access finding of the records) and SecretClasses the classes of
+	// the files (ssh-private-key, aws-credentials, ...), sorted.
+	SecretAccess  int      `json:"secret_access,omitempty"`
+	SecretClasses []string `json:"secret_classes,omitempty"`
 }
 
 // ActionFinding is one thing about the action records that does not add up.
@@ -133,6 +145,10 @@ type actAgg struct {
 	mcp, sessions, hosts      map[string]bool
 	tagIDs                    map[string]bool
 	first, last               time.Time
+	// secretPre and secretPost count the records with the secret-access
+	// finding, secretClasses the classes they name.
+	secretPre, secretPost int
+	secretClasses         map[string]bool
 }
 
 type actionState struct {
@@ -330,6 +346,19 @@ func (s *actionState) add(rec audit.Record, at time.Time) {
 	if audit.IsDenied(rec.Decision) {
 		a.denied++
 	}
+	if rec.Finding == audit.FindingSecretAccess {
+		if rec.Phase == audit.Pre {
+			a.secretPre++
+		} else {
+			a.secretPost++
+		}
+		if a.secretClasses == nil {
+			a.secretClasses = map[string]bool{}
+		}
+		for _, c := range rec.Sensitive {
+			addCapped(a.secretClasses, c)
+		}
+	}
 	if rec.Class != "" && rec.Phase == audit.Pre {
 		a.classes[rec.Class]++
 	}
@@ -416,6 +445,7 @@ func (r *Reconciler) actions(nodes []*node) *Actions {
 		if len(l.Classes) == 0 {
 			l.Classes = nil
 		}
+		secrets := max(a.secretPre, a.secretPost)
 		start := n.start
 		if g := n.group; g != nil {
 			p := n
@@ -454,6 +484,14 @@ func (r *Reconciler) actions(nodes []*node) *Actions {
 				break
 			}
 		}
+		if secrets > 0 {
+			l.SecretAccess, l.SecretClasses = secrets, sortedKeys(a.secretClasses)
+			l.Findings = append(l.Findings, FindingSecretAccess)
+			out.Findings = append(out.Findings, ActionFinding{
+				Finding: FindingSecretAccess, LaunchID: id, Device: n.device, TagID: l.TagID, Calls: secrets,
+				Detail: sprintf("%d tool calls of launch %s touched credential files (%s): paths of the file tools and of the shell commands the agent ran", secrets, id, strings.Join(l.SecretClasses, ", ")),
+			})
+		}
 		entries = append(entries, entry{start, l})
 	}
 	out.Findings = append(out.Findings, r.unaudited(byID)...)
@@ -470,7 +508,7 @@ func (r *Reconciler) actions(nodes []*node) *Actions {
 	for _, e := range entries {
 		out.Launches = append(out.Launches, e.l)
 	}
-	rank := map[string]int{FindingActionUnknownLaunch: 0, FindingActionTagMismatch: 1, FindingActionHostMismatch: 2, FindingUnauditedSession: 3}
+	rank := map[string]int{FindingActionUnknownLaunch: 0, FindingActionTagMismatch: 1, FindingActionHostMismatch: 2, FindingUnauditedSession: 3, FindingSecretAccess: 4}
 	sort.Slice(out.Findings, func(i, j int) bool {
 		a, b := out.Findings[i], out.Findings[j]
 		if rank[a.Finding] != rank[b.Finding] {

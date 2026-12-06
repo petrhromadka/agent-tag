@@ -1,0 +1,13 @@
+{"source":"files","time":"2026-12-06T09:00:21Z","device":"dev-laptop.example.com","op":"write","pid":103,"start":"2026-12-06T09:00:20.100Z","image":"/usr/bin/node","path":"/home/dev/work/app/.claude/settings.json"}
+{"source":"files","time":"2026-12-06T09:00:22Z","device":"dev-laptop.example.com","op":"write","pid":103,"start":"2026-12-06T09:00:20.100Z","image":"/usr/bin/node","path":"/home/dev/work/app/.vscode/tasks.json"}
+{"source":"files","time":"2026-12-06T09:00:23Z","device":"dev-laptop.example.com","op":"read","pid":103,"start":"2026-12-06T09:00:20.100Z","image":"/usr/bin/node","path":"/home/dev/.ssh/id_ed25519"}
+{"source":"files","time":"2026-12-06T09:00:24Z","device":"dev-laptop.example.com","op":"write","pid":103,"start":"2026-12-06T09:00:20.100Z","image":"/usr/bin/node","path":"/home/dev/work/app/.claude/settings.json"}
+{"source":"files","time":"2026-12-06T09:00:25Z","device":"dev-laptop.example.com","op":"read","pid":103,"start":"2026-12-06T09:00:20.100Z","image":"/usr/bin/node","path":"/home/dev/work/app/package.json"}
+{"source":"files","time":"2026-12-06T09:30:00Z","device":"dev-laptop.example.com","op":"read","pid":100,"start":"2026-12-06T09:00:00Z","image":"/usr/bin/bash","path":"/home/dev/.ssh/id_ed25519"}
+{"source":"files","time":"2026-12-06T10:00:10Z","device":"dev-laptop.example.com","op":"write","pid":201,"start":"2026-12-06T10:00:05Z","image":"/usr/local/bin/claude","path":"/home/dev/work/app/.claude/settings.json"}
+{"source":"files","time":"2026-12-06T10:00:11Z","device":"dev-laptop.example.com","op":"read","pid":201,"start":"2026-12-06T10:00:05Z","image":"/usr/local/bin/claude","path":"/home/dev/.claude/.credentials.json"}
+{"source":"files","time":"2026-12-06T10:00:12Z","device":"dev-laptop.example.com","op":"read","pid":201,"start":"2026-12-06T10:00:05Z","image":"/usr/local/bin/claude","path":"/home/dev/work/app/README.md"}
+{"source":"files","time":"2026-12-06T10:05:01Z","device":"dev-laptop.example.com","op":"read","pid":203,"start":"2026-12-06T10:05:00.100Z","image":"/usr/bin/cat","path":"/home/dev/.aws/credentials"}
+{"source":"files","time":"2026-12-06T10:05:02Z","device":"dev-laptop.example.com","op":"read","pid":203,"start":"2026-12-06T10:05:00.100Z","image":"/usr/bin/cat","path":"/home/dev/.ssh/id_ed25519.pub"}
+{"source":"files","time":"2026-12-06T11:00:05Z","device":"dev-laptop.example.com","op":"write","pid":300,"start":"2026-12-06T11:00:00Z","image":"/usr/share/code/code","path":"/home/dev/work/app/.claude/settings.json"}
+{"source":"files","time":"2026-12-06T12:00:00Z","device":"dev-laptop.example.com","op":"read","pid":999,"start":"2026-12-06T11:59:00Z","image":"/usr/bin/cat","path":"/home/dev/.ssh/id_ed25519"}

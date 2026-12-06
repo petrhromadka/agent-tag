@@ -63,8 +63,30 @@ type Sensitive struct {
 	V       int              `json:"v"`
 	Comment string           `json:"_comment,omitempty"`
 	Classes []SensitiveClass `json:"classes"`
+	// TrustedWriters are image names that routinely write agent
+	// configuration files: reconcile leaves their writes alone.
+	TrustedWriters []TrustedWriter `json:"trusted_writers,omitempty"`
 
 	rules []sensitiveRule
+}
+
+// TrustedWriter is an image name that writes agent configuration for a
+// reason that is not an attack.
+type TrustedWriter struct {
+	Name   string `json:"name"`
+	Reason string `json:"reason"`
+}
+
+// TrustedWriterNames returns the image names of the trusted writers.
+func (s *Sensitive) TrustedWriterNames() []string {
+	if s == nil {
+		return nil
+	}
+	out := make([]string, 0, len(s.TrustedWriters))
+	for _, w := range s.TrustedWriters {
+		out = append(out, w.Name)
+	}
+	return out
 }
 
 // SensitiveHit says that a path is sensitive and why.
@@ -154,6 +176,11 @@ func ParseSensitive(data []byte) (*Sensitive, error) {
 	if s.V != SensitiveVersion {
 		return nil, fmt.Errorf("unsupported sensitive path catalog version %d (want %d)", s.V, SensitiveVersion)
 	}
+	for _, w := range s.TrustedWriters {
+		if w.Name == "" || w.Reason == "" {
+			return nil, fmt.Errorf("a trusted writer needs a name and a reason")
+		}
+	}
 	seen := map[string]bool{}
 	for i := range s.Classes {
 		c := &s.Classes[i]
@@ -233,7 +260,7 @@ func splitSegs(p string) []string {
 // agents of the catalog added, as classes "agent-config/<kind>" of the
 // category agent-config.
 func (s *Sensitive) withAgents(agents []Agent) *Sensitive {
-	out := &Sensitive{V: s.V, Comment: s.Comment, Classes: append([]SensitiveClass(nil), s.Classes...), rules: append([]sensitiveRule(nil), s.rules...)}
+	out := &Sensitive{V: s.V, Comment: s.Comment, TrustedWriters: s.TrustedWriters, Classes: append([]SensitiveClass(nil), s.Classes...), rules: append([]sensitiveRule(nil), s.rules...)}
 	byKind := map[string]int{}
 	for _, a := range agents {
 		for _, c := range a.Config {
