@@ -92,6 +92,10 @@ type TimelineEvent struct {
 	ScopeBy      string `json:"scope_by,omitempty"`
 	ScopeMatcher string `json:"scope_matcher,omitempty"`
 	ScopeDetail  string `json:"scope_detail,omitempty"`
+	// Finding is "secret-access" when the call touched a path of the sensitive
+	// path classifier, and Sensitive the class ids (docs/audit.md).
+	Finding   string   `json:"finding,omitempty"`
+	Sensitive []string `json:"sensitive,omitempty"`
 	// AuthZEN is what the AuthZEN policy decision point answered (allow, deny,
 	// would-deny or error) and AuthZENReason its reason (docs/authzen.md).
 	AuthZEN       string   `json:"authzen,omitempty"`
@@ -806,6 +810,7 @@ func toolEvent(r *audit.Record, at time.Time, n int) TimelineEvent {
 	ev.Event = r.Phase
 	setScope(&ev, r)
 	setAuthZEN(&ev, r)
+	setFinding(&ev, r)
 	toolTone(&ev)
 	return ev
 }
@@ -825,6 +830,7 @@ func finishTool(ev *TimelineEvent, r *audit.Record, at time.Time) {
 	}
 	setScope(ev, r)
 	setAuthZEN(ev, r)
+	setFinding(ev, r)
 	if ev.Summary == "" {
 		ev.Summary = clean(r.Summary, maxTimelineText)
 	}
@@ -845,6 +851,23 @@ func setScope(ev *TimelineEvent, r *audit.Record) {
 	ev.ScopeDetail = clean(r.ScopeDetail, audit.MaxSummary)
 }
 
+// setFinding copies the finding of the call (secret-access) and its class ids,
+// bounded and cleaned.
+func setFinding(ev *TimelineEvent, r *audit.Record) {
+	if r.Finding == "" {
+		return
+	}
+	ev.Finding = r.Finding
+	if len(r.Sensitive) > 0 && len(ev.Sensitive) == 0 {
+		for i, id := range r.Sensitive {
+			if i == audit.MaxSensitive {
+				break
+			}
+			ev.Sensitive = append(ev.Sensitive, clean(id, audit.MaxTool))
+		}
+	}
+}
+
 // setAuthZEN copies the answer of the policy decision point, bounded and cleaned.
 func setAuthZEN(ev *TimelineEvent, r *audit.Record) {
 	if r.AuthZEN == "" {
@@ -860,7 +883,7 @@ func toolTone(ev *TimelineEvent) {
 		ev.Tone = "bad"
 	case ev.Decision == audit.Ask, ev.Scope == audit.ScopeWouldDeny, ev.AuthZEN == audit.AuthZENWouldDeny:
 		ev.Tone = "warn"
-	case ev.Status == audit.StatusError:
+	case ev.Status == audit.StatusError, ev.Finding != "":
 		ev.Tone = "warn"
 	default:
 		ev.Tone = ""

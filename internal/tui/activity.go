@@ -105,6 +105,23 @@ func (c *call) denied() bool {
 	return c.pre != nil && (c.pre.Decision == "deny" || c.pre.Decision == "denied:scope" || c.pre.Decision == "denied:rule" || c.pre.Decision == "denied:halt" || c.pre.Decision == "denied:authzen")
 }
 
+// secret says that the call names a path of the sensitive path list (the
+// finding secret-access, on either record).
+func (c *call) secret() bool {
+	return (c.pre != nil && c.pre.Finding != "") || (c.post != nil && c.post.Finding != "")
+}
+
+// secretClasses are the class ids of the finding.
+func (c *call) secretClasses() []string {
+	if c.pre != nil && len(c.pre.Sensitive) > 0 {
+		return c.pre.Sensitive
+	}
+	if c.post != nil {
+		return c.post.Sensitive
+	}
+	return nil
+}
+
 func (c *call) group() string { return c.class() }
 
 // callKey joins a pre and a post record: the agent's own session and call id.
@@ -252,6 +269,16 @@ func (m *Model) activityCounts() (calls, failed, denied, prompts int, hook, otel
 
 // wouldDenyCount is how many calls ran that the tool scope or a deny rule would
 // have refused in enforce mode (the hook's report mode).
+func (m *Model) secretCount() int {
+	n := 0
+	for _, c := range m.acts {
+		if c.secret() {
+			n++
+		}
+	}
+	return n
+}
+
 func (m *Model) wouldDenyCount() int {
 	n := 0
 	for _, c := range m.acts {

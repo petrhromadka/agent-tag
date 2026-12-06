@@ -273,9 +273,13 @@ type Activity struct {
 	// AuthZEN is allow, deny, would-deny or error when the hook asked an
 	// AuthZEN policy decision point, AuthZENReason its reason.
 	AuthZEN, AuthZENReason string
-	Exit                   int
-	HasExit                bool
-	ArgsBytes              int
+	// Finding is "secret-access" when the call names a path of the sensitive
+	// path list, Sensitive the class ids.
+	Finding   string
+	Sensitive []string
+	Exit      int
+	HasExit   bool
+	ArgsBytes int
 
 	seq int // the order the model read the record in
 }

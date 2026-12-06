@@ -24,6 +24,9 @@ func (p *painter) activitySummary() (leftEnd int, info []string) {
 	if n := m.wouldDenyCount(); n > 0 {
 		x = p.put(x, 1, strconv.Itoa(n)+" would be refused", p.th.Warn) + 3
 	}
+	if n := m.secretCount(); n > 0 {
+		x = p.put(x, 1, strconv.Itoa(n)+" secret access", p.th.Warn) + 3
+	}
 	if prompts > 0 {
 		x = p.put(x, 1, plural(prompts, "prompt", "prompts"), p.th.Dim) + 3
 	}
@@ -138,6 +141,12 @@ func (p *painter) callCell(x, y int, col colSpec, c *call) {
 		text, st = Sanitize(c.class()), p.th.Dim
 	case "WHAT":
 		text = Sanitize(c.summary())
+		if c.secret() && col.w > 4 {
+			// a call that names a credential path: a mark before the words, in the warning style
+			p.put(x, y, "! ", p.th.Warn)
+			p.put(x+2, y, Pad(text, col.w-2, false, p.ascii), st)
+			return
+		}
 	case "RESULT":
 		text = c.result(p.now)
 		st = p.resultStyle(text)
@@ -180,6 +189,9 @@ func (p *painter) activityDetail(c *call) []dline {
 				st = p.th.Class[ClassInvalid]
 			}
 			out = append(out, dline{label: "scope", value: p.join(scopeWord(c.pre.Scope), Sanitize(c.pre.ScopeMatcher), labeled("by", Sanitize(c.pre.ScopeBy)), Sanitize(c.pre.ScopeDetail)), st: st})
+		}
+		if c.secret() {
+			out = append(out, dline{label: "secret", value: p.join("names a credential path", Sanitize(strings.Join(c.secretClasses(), ", "))), st: p.th.Warn})
 		}
 		if c.pre.AuthZEN != "" {
 			st := p.th.Dim
