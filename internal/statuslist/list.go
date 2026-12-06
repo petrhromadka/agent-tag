@@ -15,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 )
 
 // Status values (draft section 7.1). A list with bits=1 can hold Valid and
@@ -140,7 +141,7 @@ func (l *List) Grow(size int) error {
 // EnsureIndex makes the list hold entry idx, growing it when it is shorter.
 // An index no list of at most MaxBytes can hold is an error.
 func (l *List) EnsureIndex(idx int64) error {
-	if idx < 0 || idx >= MaxBytes*8/int64(l.bits) {
+	if idx < 0 || idx >= math.MaxInt32 || idx >= MaxBytes*8/int64(l.bits) {
 		return fmt.Errorf("%w: index %d cannot be held by a list of %d bits per entry", ErrOutOfRange, idx, l.bits)
 	}
 	return l.Grow(int(idx) + 1)
