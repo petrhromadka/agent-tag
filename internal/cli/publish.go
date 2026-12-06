@@ -419,8 +419,9 @@ func (a *App) bundle(args []string) int {
 	next := fs.String("next-update", "7d", "when you will sign the next bundle (at most --ttl)")
 	out := fs.String("out", "", "also write the bundle to this file (for example bundle.jws next to your registries)")
 	asJSON := a.jsonFlag(fs)
-	var owners, registries multi
+	var owners, approvers, registries multi
 	fs.Var(&owners, "owner", "public key file of an owner whose tags machines should trust (repeatable)")
+	fs.Var(&approvers, "approver", "approver public key file (from 'keygen --approver') whose approvals machines should accept (repeatable)")
 	fs.Var(&registries, "registry", "registry to pull: a URL, a path, or a path relative to where the bundle is served (repeatable)")
 	pos, code, ok := a.parse(fs, args)
 	if !ok {
@@ -450,6 +451,20 @@ func (a *App) bundle(args []string) int {
 			return exitUsage
 		}
 	}
+	var approverKeys []ed25519.PublicKey
+	for _, f := range approvers {
+		data, err := os.ReadFile(f)
+		if err == nil {
+			var pub ed25519.PublicKey
+			if pub, err = tag.ParseApproverPublicKey(string(data)); err == nil {
+				approverKeys = append(approverKeys, pub)
+			}
+		}
+		if err != nil {
+			a.errorf("--approver %s: %v", f, err)
+			return exitUsage
+		}
+	}
 	s, ok := a.open(*home)
 	if !ok {
 		return exitInvalid
@@ -469,7 +484,7 @@ func (a *App) bundle(args []string) int {
 		a.errorf("%v", err)
 		return exitInvalid
 	}
-	token, err := tag.SignBundle(priv, tag.Bundle{Validity: val, Name: *name, Registries: registries}, keys)
+	token, err := tag.SignBundleWithApprovers(priv, tag.Bundle{Validity: val, Name: *name, Registries: registries}, keys, approverKeys)
 	if err != nil {
 		a.errorf("%v", err)
 		return exitUsage
@@ -485,10 +500,14 @@ func (a *App) bundle(args []string) int {
 		return exitInvalid
 	}
 	if *asJSON {
-		return a.printJSON(map[string]any{"token": token, "key": tag.KeyID(pub), "seq": val.Seq, "owner_keys": len(keys), "registries": len(registries), "expires": stampOf(val.ExpiresAt)})
+		return a.printJSON(map[string]any{"token": token, "key": tag.KeyID(pub), "seq": val.Seq, "owner_keys": len(keys), "approver_keys": len(approverKeys), "registries": len(registries), "expires": stampOf(val.ExpiresAt)})
 	}
-	fmt.Fprintf(a.Stderr, "%s the trust bundle of org key %s: seq %d, %d owner keys, %d registries, expires %s\n",
-		a.errStyle().green("signed"), tag.KeyID(pub), val.Seq, len(keys), len(registries), stampOf(val.ExpiresAt))
+	approverNote := ""
+	if len(approverKeys) > 0 {
+		approverNote = fmt.Sprintf(", %d approver keys", len(approverKeys))
+	}
+	fmt.Fprintf(a.Stderr, "%s the trust bundle of org key %s: seq %d, %d owner keys%s, %d registries, expires %s\n",
+		a.errStyle().green("signed"), tag.KeyID(pub), val.Seq, len(keys), approverNote, len(registries), stampOf(val.ExpiresAt))
 	fmt.Fprintln(a.Stdout, token)
 	return exitOK
 }

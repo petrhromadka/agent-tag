@@ -1,0 +1,125 @@
+// agent-tag dashboard: Approvals page.
+// Plain JavaScript, no dependencies, nothing loaded from another origin. All text reaches the
+// page through textContent, never as markup.
+//
+// The page answers: which tool calls and gateway routes are held until a person approves them, and
+// which approvals are in force. It only reads: each request shows the command that approves it, as
+// text with a copy button, the way the Tags page shows the command that revokes a tag. Approving
+// happens in a shell with an approver key (agent-tag approve), never here.
+'use strict';
+
+(() => {
+  const AT = window.AT;
+  const { h, icon, tone, parse, ago, timeEl, shortId, plural, api, root, pageHead, copyButton, emptyState } = AT;
+
+  const SURFACE = { hook: 'Tool call', gateway: 'Gateway route' };
+
+  // An approval that ends within this time is flagged: the agent's next retry will be refused.
+  const ENDING_MS = 2 * 60 * 1000;
+
+  function leftText(iso, now) {
+    const t = parse(iso);
+    if (!t) return '';
+    const ms = t - now;
+    if (ms <= 0) return 'ended';
+    const s = Math.round(ms / 1000);
+    if (s < 90) return s + ' s left';
+    const m = Math.round(s / 60);
+    if (m < 90) return m + ' min left';
+    return Math.round(m / 60) + ' h left';
+  }
+
+  // what is the line that says what is held: the tool and what it was asked to do.
+  function what(r) {
+    return r.detail ? r.tool + ': ' + r.detail : r.tool;
+  }
+
+  // A request row. Pending rows end with the approve command; approved rows say until when.
+  function requestRow(r) {
+    const approved = r.state === 'approved';
+    const now = Date.now();
+    const meta = [];
+    if (r.rule) meta.push('rule ' + r.rule);
+    if (r.tag_id) meta.push('tag ' + shortId(r.tag_id));
+    if (r.kind) meta.push(r.kind);
+    if (r.host) meta.push(r.host);
+    const asked = h('span', { class: 'ap-asked muted' }, 'asked ' + plural(r.count || 1, 'time') + ', last ', timeEl(r.last, ago(r.last)));
+    const state = approved
+      ? tone('good', 'Approved', 'A person approved it; the retry passes while the approval lasts.')
+      : tone('warn', 'Waiting', 'Refused until a person approves it.');
+    const lines = [
+      h('span', { class: 'ap-what', title: what(r), text: what(r) }),
+      h('span', { class: 'ap-meta muted', text: meta.join(' · ') }),
+    ];
+    if (r.message) lines.push(h('span', { class: 'ap-note', text: r.message }));
+    if (approved) {
+      const ends = parse(r.expires);
+      const soon = ends && ends - now < ENDING_MS;
+      lines.push(h('span', { class: 'ap-until' + (soon ? ' ending' : '') },
+        icon('clock', 13), ' until ', timeEl(r.expires, AT.clock(r.expires)), ' (' + leftText(r.expires, now) + ')',
+        r.once ? ' · one use' : '', r.approved_by ? ' · approver key ' + r.approved_by : ''));
+    } else {
+      if (r.previous) lines.push(h('span', { class: 'ap-prev muted', text: 'An earlier approval no longer counts: ' + r.previous + '.' }));
+      lines.push(h('div', { class: 'ap-cmd' }, h('code', { text: r.command + ' --ttl 10m' }), copyButton(r.command + ' --ttl 10m', 'the approve command')));
+    }
+    return h('li', { class: 'ap-row', 'data-state': r.state, 'data-surface': r.surface },
+      h('div', { class: 'ap-badges' }, state, h('span', { class: 'ap-surface muted', text: SURFACE[r.surface] || r.surface })),
+      h('div', { class: 'ap-text' }, lines, asked));
+  }
+
+  function howTo(dir) {
+    return h('div', { class: 'ap-how' },
+      h('p', { class: 'muted', text: 'A require_approval rule holds a tool call (hook-policy.json, in enforce mode) or a gateway route (the gateway policy) until a person with an approver key approves it. Create the key once, then approve what is waiting:' }),
+      h('div', { class: 'ov-cmd' }, h('code', { text: 'agent-tag keygen --approver\nagent-tag approve --list' }), copyButton('agent-tag keygen --approver\nagent-tag approve --list', 'the commands')),
+      h('p', { class: 'muted small', text: 'Reading ' + dir + '. Details: docs/approvals.md.' }));
+  }
+
+  function mountApprovals() {
+    const head = pageHead('Approvals', '');
+    const noteSlot = h('div', {});
+    const waitList = h('ul', { class: 'ap-list' });
+    const okList = h('ul', { class: 'ap-list' });
+    const waitSub = h('p', { class: 'ap-sub muted' });
+    const okSub = h('p', { class: 'ap-sub muted' });
+    const waitCard = h('section', { class: 'card ap-card', 'aria-labelledby': 'ap-h-wait' },
+      h('div', { class: 'card-head' }, h('h2', { id: 'ap-h-wait', text: 'Waiting for a person' }), waitSub), waitList);
+    const okCard = h('section', { class: 'card ap-card', 'aria-labelledby': 'ap-h-ok' },
+      h('div', { class: 'card-head' }, h('h2', { id: 'ap-h-ok', text: 'Approved' }), okSub), okList);
+    const empty = h('div', {});
+    root.append(head.el, noteSlot, waitCard, okCard, empty);
+
+    // Relative times move on their own between refreshes.
+    const tickId = setInterval(() => {
+      if (!waitCard.isConnected) { clearInterval(tickId); return; }
+      for (const t of root.querySelectorAll('time[datetime]')) {
+        if (t.closest('.ap-asked')) { const v = ago(t.getAttribute('datetime')); if (t.textContent !== v) t.textContent = v; }
+      }
+    }, 15000);
+
+    return (d) => {
+      const reqs = d.requests || [];
+      const wait = reqs.filter((r) => r.state !== 'approved');
+      const ok = reqs.filter((r) => r.state === 'approved');
+      head.sub.textContent = reqs.length
+        ? plural(wait.length, 'request') + ' waiting for a person, ' + plural(ok.length, 'approval') + ' in force. This page only shows them: approve in a shell with an approver key.'
+        : 'Tool calls and gateway routes that a rule holds until a person approves them. This page only shows them: approve in a shell with an approver key.';
+      noteSlot.replaceChildren(AT.notes(d.notes) || '');
+      waitList.replaceChildren(...wait.map(requestRow));
+      okList.replaceChildren(...ok.map(requestRow));
+      waitCard.hidden = !wait.length;
+      okCard.hidden = !ok.length;
+      waitSub.textContent = 'Each is refused again on every retry until it is approved. Newest first.';
+      okSub.textContent = 'The agent’s retry passes while an approval lasts.';
+      if (reqs.length) {
+        empty.replaceChildren();
+      } else {
+        const card = emptyState('Nothing waits for an approval', 'No tool call or gateway route is held right now.');
+        card.append(howTo(d.dir || 'the approvals directory'));
+        empty.replaceChildren(card);
+      }
+    };
+  }
+
+  AT.approvalRow = requestRow;
+  AT.routes.approvals = { title: 'Approvals', load: () => api('/api/approvals'), mount: mountApprovals };
+})();

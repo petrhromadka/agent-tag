@@ -61,6 +61,7 @@ func TestSchemaMatchesRecord(t *testing.T) {
 	for name, want := range map[string][]string{
 		"phase":      {Pre, Post},
 		"decision":   {Allow, Deny, Ask},
+		"approval":   {ApprovalRequired, ApprovalGranted},
 		"status":     {StatusOK, StatusError, StatusUnknown},
 		"tool_class": {ClassShell, ClassFile, ClassMCP, ClassWeb, ClassOther, ClassPrompt},
 		"source":     {SourceHook, SourceOTel},
@@ -78,7 +79,7 @@ func TestSchemaMatchesRecord(t *testing.T) {
 		return p.MaxLength
 	}
 	for name, want := range map[string]int{"tool": MaxTool, "mcp_server": MaxTool, "mcp_tool": MaxTool, "event": MaxTool,
-		"summary": MaxSummary, "session_id": MaxID, "call_id": MaxID, "args": MaxArgs} {
+		"summary": MaxSummary, "session_id": MaxID, "call_id": MaxID, "args": MaxArgs, "approval_rule": MaxTool} {
 		if got := limit(name); got != want {
 			t.Errorf("%s: the schema limits it to %d bytes, the code to %d", name, got, want)
 		}

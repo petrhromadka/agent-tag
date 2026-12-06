@@ -33,6 +33,7 @@ bar, the history or a screenshot. `--open` opens the browser for you.
 | Fleet | Totals over many hosts, the hosts to look at first, untagged agents that show up on many hosts, hosts that went quiet, verdicts per day, since yesterday | `--fleet <dir>`, see [Fleet view](fleet.md) |
 | Hosts | One row per host (told by its device id, so a renamed host is one): last report, status, verdict mix, 14 days; a page per host | `--fleet <dir>` |
 | Changes | What changed between two moments: new untagged agents, new foreign tags, tags that started failing, hosts that went silent | `--fleet <dir>` |
+| Approvals | The tool calls and gateway routes a `require_approval` rule holds, with the command that approves each as text, and the approvals in force. Read-only: it approves nothing | The approvals directory, `--approvals <dir>`, see [Human approvals](approvals.md) |
 
 ![The overview in light and dark](img/dashboard/overview-desktop-light.png)
 
@@ -134,6 +135,7 @@ dashboard only shows this: it never stops a process.
 | `--report FILE` | A reconcile report (JSON) for the Reconcile page |
 | `--gateway-log FILE` | A gateway log (JSON lines) for the Gateway page |
 | `--fleet DIR` | A directory of reports that hosts drop (`agent-tag snapshot`, scan and reconcile JSON, gateway logs) for the Fleet, Hosts and Changes pages; read again when it changes |
+| `--approvals DIR` | The approvals directory for the Approvals page (default `$AGENT_TAG_APPROVALS`, or `approvals/` next to the action log) |
 | `--stale-after DUR` | With `--fleet`: a host that has not reported for this long is silent, and late after half of it (default 48h, at least 1h) |
 | `--open` | Open the URL in the default browser (loopback only) |
 | `--me`, `--launcher`, `--catalog`, `--home` | As for [`scan`](scan.md) |
@@ -181,6 +183,7 @@ page: the shape can change between versions.
 | `/api/launches?limit=N` | The newest N launch log records, newest first (default 500, at most 5000) |
 | `/api/report` | The `--report` file, with the agents grouped; 404 when none was given |
 | `/api/gateway` | The `--gateway-log` file added up, with the newest 1000 requests; 404 when none was given |
+| `/api/approvals` | The requests that wait for a person first, then the approved ones, with the `approve` command of each; an empty list without any |
 | `/api/fleet?days=N` | The fleet overview: totals, worst hosts, spreading agents, silent hosts, N days of trend (default 30, at most 365); 404 without `--fleet` |
 | `/api/fleet/hosts` | One row per host |
 | `/api/fleet/host?key=K` | One host: its agents and its reports; K is the `key` of a row; 404 for an unknown key |

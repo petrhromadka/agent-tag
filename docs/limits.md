@@ -183,8 +183,8 @@ published yet: build from source. What is planned next, and why, is in the [road
     missing record is no evidence that nothing happened. By default it holds a SHA-256 digest of
     the arguments and a first word, not the arguments, and that cannot say what a command did; the
     digest of an easy-to-guess argument can be reversed; with `--record-args` the log holds
-    commands, file contents and URLs in clear, secrets included. The hook only observes: it blocks
-    nothing, and it fails open, so a hook that cannot start loses its record silently. The hook
+    commands, file contents and URLs in clear, secrets included. The hook only observes, unless a
+    `require_approval` rule holds a call (limit 24), and it fails open, so a hook that cannot start loses its record silently. The hook
     inputs follow the vendors' documentation of 2026-12-06 and are **not tested against live
     agents** (see [Action audit](audit.md#limits)).
 21. **The Defender inventory join is by names, from a snapshot, and untested live.** Defender gives
@@ -275,6 +275,29 @@ published yet: build from source. What is planned next, and why, is in the [road
     hold only where each delegate's holder key is the owner key, and `purposes` and `hosts` have no
     place in them beyond the `purp` claim and the `agent_tag` member; the mapping is read from the
     two drafts, not run against an implementation of either. See [Delegation receipts](receipts.md).
+
+24. **A human approval is a guardrail, not a sandbox, and the approver key is as safe as its
+    account.** A `require_approval` rule of the hook policy holds a tool call (exit status 2 and a
+    message on stderr) until a person with an approver key runs `agent-tag approve`
+    ([Human approvals](approvals.md)). The `commands` matcher reads the command the agent reports,
+    word by word, through `&&`, `;`, pipes, `sudo`/`env` wrappers and `bash -c`; a command that
+    is built at run time (`eval`, an encoded string, a script file, a tool that pushes on its own)
+    is not held, and a shell command is not checked for the paths it touches (only file tools are,
+    by `paths` and `outside_workspace`). An agent that runs as the account that holds the approver
+    private key can read it and approve itself: keep the key in another account, on another
+    machine (`approve --out` there, `approve --install` here) or in a signer the agent cannot
+    reach. An approval is bound to the digest of one call and one tag, expires (at most 24 hours),
+    and can be limited to one use, claimed with an exclusive file, which holds on one machine and
+    one approvals directory, not across a fleet. Blocking is as strong as the agent's hook:
+    exit status 2 blocks a call per the vendors' documentation for Claude Code, Codex, Gemini CLI,
+    Cursor and Copilot CLI (the other agents' hooks may ignore it), the hook is fail-open for a
+    policy it cannot read, an agent started with hooks off or with a user hook file removed is
+    not held (use `--managed`), and **none of this has run against a live agent**. The default
+    mode is `report`, which holds nothing and writes no request. The gateway's `require_approval`
+    rule holds a route the same way, for traffic that reaches the gateway. The records of
+    refusals and approvals are in the hash chain of the action and gateway logs (limit 20), but
+    the request files in the approvals directory are not: code running as the account can delete a
+    pending request, which only makes the agent's next refusal write it again.
 
 ## Fleet view
 

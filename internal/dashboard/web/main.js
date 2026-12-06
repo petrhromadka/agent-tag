@@ -176,6 +176,9 @@
       const due = tags.filter((t) => t.status === 'expired' || (t.status === 'valid' && Date.parse(t.expires) < soon)).length;
       AT.navCount('tags', tags.length, due ? 'warn' : '', AT.plural(tags.length, 'tag') + (due ? ', ' + due + ' expiring or expired' : ''));
     }
+    if (data.requests && typeof data.pending === 'number') {
+      AT.navCount('approvals', data.pending, data.pending ? 'warn' : '', AT.plural(data.pending, 'request') + ' waiting for a person');
+    }
     if (name === 'report' && data.counts) {
       const n = (data.counts.claim_invalid || 0) + (data.counts.untagged || 0);
       AT.navCount('report', n, data.counts.claim_invalid ? 'bad' : n ? 'warn' : '', AT.plural(n, 'finding'));
@@ -187,6 +190,7 @@
     if (name === 'overview') {
       if (data.report && data.report.counts) navCounts('report', data.report);
       if (data.gateway && data.gateway.decisions) navCounts('gateway', data.gateway);
+      if (data.approvals) navCounts('approvals', data.approvals);
     }
   }
 

@@ -812,11 +812,18 @@ func TestHostileTextComesBackAsEscapedJSON(t *testing.T) {
 		LaunchLog:  filepath.Join(dir, "launches.jsonl"),
 		Report:     reportPath,
 		GatewayLog: filepath.Join(dir, "gateway.jsonl"),
+		Approvals: func(time.Time) (*ApprovalsPayload, error) {
+			return &ApprovalsPayload{Dir: use(next()), Notes: []string{use(next())}, Requests: []Approval{{
+				Request: "apr_00a2f171090bdc4d", Surface: "hook", State: "pending", Tool: use(next()), Detail: use(next()), Rule: use(next()), Message: use(next()),
+				TagID: use(next()), Kind: use(next()), Host: use(next()), Launch: use(next()), Session: use(next()), Command: "agent-tag approve apr_00a2f171090bdc4d",
+				Created: "2026-12-06T10:00:00Z", Last: "2026-12-06T10:00:00Z", Count: 1,
+			}}}, nil
+		},
 	}, testToken, nil)
 
 	// Every endpoint is checked for the texts it is given; collect them per
 	// endpoint from the body and compare with the ones that were made up.
-	for _, p := range []string{"/api/meta", "/api/scan", "/api/tags", "/api/revoked", "/api/launches", "/api/report", "/api/gateway"} {
+	for _, p := range []string{"/api/meta", "/api/scan", "/api/tags", "/api/revoked", "/api/launches", "/api/report", "/api/gateway", "/api/approvals"} {
 		w := serve(t, s, "GET", p, bearer)
 		if w.Code != 200 {
 			t.Errorf("GET %s = %d %.200s", p, w.Code, w.Body)

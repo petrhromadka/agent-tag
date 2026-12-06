@@ -119,6 +119,9 @@ func (a *Aggregator) Add(rec LogRecord) {
 		if rec.ReceiptRoute == ReceiptRouteDeny {
 			a.denial(DenyReceiptRoute, rec.Receipt, rec.Time, 0, false)
 		}
+		if rec.Approval == ApprovalRequired {
+			a.denial(DenyApproval, rec.ApprovalRule, rec.Time, 0, false)
+		}
 	}
 	for _, u := range rec.QuotaUse {
 		s := a.quota(u.Rule, rec.TagID)

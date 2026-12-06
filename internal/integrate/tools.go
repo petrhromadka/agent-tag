@@ -110,7 +110,7 @@ func (o Options) auditNotes() []string {
 	}
 	t := tools(o.Agent)
 	n := []string{
-		"Tool hooks (--audit): '" + o.Bin + " hook' runs on " + strings.Join(t.Events(), ", ") + " and appends one record per tool call to the action log, actions.jsonl next to the launch log (docs/audit.md). It observes only: it never blocks a call, writes nothing to stdout and always exits 0. Vendor documentation: " + t.Source + ". " + unverifiedTools,
+		"Tool hooks (--audit): '" + o.Bin + " hook' runs on " + strings.Join(t.Events(), ", ") + " and appends one record per tool call to the action log, actions.jsonl next to the launch log (docs/audit.md). It observes only, unless a require_approval rule of a hook policy is in enforce mode (docs/approvals.md): then it refuses a gated call with exit status 2 and a message on stderr, which the agents that document that status for their before-tool hook treat as a block. It writes nothing to stdout and otherwise exits 0. Vendor documentation: " + t.Source + ". " + unverifiedTools,
 	}
 	if o.RecordArgs {
 		n = append(n, "--record-args puts the arguments of every tool call in clear into the action log: commands, file contents and URLs can hold secrets. Without it a record holds only a SHA-256 digest of the arguments and a short summary.")

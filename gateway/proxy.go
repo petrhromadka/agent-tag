@@ -31,6 +31,9 @@ type ProxyConfig struct {
 	// is: by request fields, by the end-user field of the body, or both.
 	// Requests without a valid proof get neither.
 	UpstreamIdentity UpstreamIdentity
+	// Approvals, when set, is where the approvals of the policy's
+	// require_approval rules are looked up (see Approvals).
+	Approvals *Approvals
 	// Log receives one record per request (none when nil).
 	Log Logger
 	// Hostname is the gateway's name in log records (default os.Hostname).
@@ -78,7 +81,7 @@ func NewProxy(cfg ProxyConfig) (*Proxy, error) {
 			return nil, errors.New("gateway: route prefixes must start and end with \"/\": " + r.Prefix)
 		}
 	}
-	b.policy, b.identity = cfg.Policy, cfg.UpstreamIdentity
+	b.policy, b.identity, b.approvals = cfg.Policy, cfg.UpstreamIdentity, cfg.Approvals
 	p := &Proxy{base: b, routes: sortRoutes(routes), transport: cfg.Transport}
 	if p.transport == nil {
 		p.transport = NewTransport()
@@ -153,6 +156,11 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if d := p.applyPolicy(rec, res, r.URL.Path); d != nil {
+		rec.Decision = DecisionRejected
+		refuse(sw, rec, *d)
+		return
+	}
+	if d := p.applyApproval(rec, res, r, r.URL.Path); d != nil {
 		rec.Decision = DecisionRejected
 		refuse(sw, rec, *d)
 		return

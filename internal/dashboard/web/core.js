@@ -104,6 +104,8 @@
     fleet: 'M8 2.2a5.8 5.8 0 1 0 0 11.6A5.8 5.8 0 0 0 8 2.2zM2.4 8h11.2M8 2.2c1.6 1.6 2.4 3.5 2.4 5.8S9.6 12.2 8 13.8M8 2.2C6.4 3.8 5.6 5.7 5.6 8s.8 4.2 2.4 5.8',
     hosts: 'M2.5 2.5h11v4.5h-11zM2.5 9h11v4.5h-11zM5 4.75h.01M5 11.25h.01M8 4.75h3M8 11.25h3',
     changes: 'M3 8a5 5 0 1 0 1.5-3.6M2.8 2.2v2.6h2.6M8 5.2V8l2 1.3',
+    // approvals: a clipboard with a check
+    approval: 'M5.8 2.5h4.4v2H5.8zM4 3.7h8v9.8H4zM6 8.8l1.4 1.4L10.2 7',
   };
 
   function icon(name, size = 14) {

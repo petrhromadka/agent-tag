@@ -56,7 +56,7 @@ func TestDenyDefaults(t *testing.T) {
 }
 
 func TestEveryReasonHasAFix(t *testing.T) {
-	reasons := []string{DenyUntagged, DenyPolicy, DenyQuota, DenyNoRoute, DenyBodyTooLarge, DenyBodyRead, DenyBadPath, DenyUpstream,
+	reasons := []string{DenyUntagged, DenyPolicy, DenyApproval, DenyQuota, DenyNoRoute, DenyBodyTooLarge, DenyBodyRead, DenyBadPath, DenyUpstream,
 		ReasonMalformed, ReasonDigestMismatch, ReasonStale, ReasonUnknownTag, ReasonBadSignature, ReasonExpired, ReasonNotYetValid, ReasonRevoked,
 		ReasonBindingHost, ReasonBindingLaunch, ReasonRevocationsStale, ReasonLaunchCertInvalid, ReasonLaunchCertExpired, ReasonDelegationInvalid,
 		ReasonDelegationExpired, ReasonDelegationRevoked, ReasonUndelegatedDevice, ReasonSignatureInvalid, ReasonReplay, ReasonNonceCacheFull, ReasonVerifierUnavailable,

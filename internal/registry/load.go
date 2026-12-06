@@ -118,6 +118,10 @@ func (b *TrustedBundle) Registries() []string {
 type Set struct {
 	// Trust is the base trust plus the owners of unexpired trusted bundles.
 	Trust tag.TrustSet
+	// Approvers is the base approver trust plus the approvers of unexpired
+	// trusted bundles. Approver keys are a trust set of their own: a key
+	// here is not an owner key, and the other way round.
+	Approvers tag.TrustSet
 	// Bundles holds the newest bundle per org key, expired ones included.
 	Bundles []*TrustedBundle
 	// Indexes holds the newest index per owner key, by short key id.
@@ -136,19 +140,24 @@ type Set struct {
 
 // LoadOptions controls Load.
 type LoadOptions struct {
-	Base    tag.TrustSet // owner keys trusted directly
-	Orgs    tag.TrustSet // org keys whose bundles are accepted
-	Now     time.Time
-	Lenient bool // skip entries that fail verification, listing them in Problems
+	Base tag.TrustSet // owner keys trusted directly
+	// BaseApprovers are the approver keys trusted directly.
+	BaseApprovers tag.TrustSet
+	Orgs          tag.TrustSet // org keys whose bundles are accepted
+	Now           time.Time
+	Lenient       bool // skip entries that fail verification, listing them in Problems
 }
 
 // Load verifies everything in the caches. Entries signed by a key that is not
 // (or no longer) trusted are skipped. An entry that fails verification, or
 // that is older than one already seen, is an error, unless Lenient is set.
 func Load(caches []*Cache, opts LoadOptions) (*Set, error) {
-	set := &Set{Trust: tag.TrustSet{}, Indexes: map[string]*Registry{}, ViaBundle: map[string]*TrustedBundle{}, untrusted: map[string]Entry{}}
+	set := &Set{Trust: tag.TrustSet{}, Approvers: tag.TrustSet{}, Indexes: map[string]*Registry{}, ViaBundle: map[string]*TrustedBundle{}, untrusted: map[string]Entry{}}
 	for k, v := range opts.Base {
 		set.Trust[k] = v
+	}
+	for k, v := range opts.BaseApprovers {
+		set.Approvers[k] = v
 	}
 	fail := func(err error) error {
 		if opts.Lenient {
@@ -226,6 +235,13 @@ func Load(caches []*Cache, opts LoadOptions) (*Set, error) {
 				continue
 			}
 			set.ViaBundle[short] = b
+		}
+		for _, pub := range b.Bundle.ApproverKeys() {
+			if err := set.Approvers.Add(pub); err != nil {
+				if err := fail(fmt.Errorf("trust bundle %s: approver: %w", b.Source, err)); err != nil {
+					return nil, err
+				}
+			}
 		}
 	}
 

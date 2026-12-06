@@ -23,6 +23,7 @@
     { key: '7', route: 'fleet', label: 'Fleet', icon: 'fleet', sub: 'Snapshots of many machines, with --fleet' },
     { key: '8', route: 'hosts', label: 'Hosts', icon: 'hosts', sub: 'Every machine of the fleet and its agents' },
     { key: '9', route: 'changes', label: 'Changes', icon: 'changes', sub: 'What changed between two fleet snapshots' },
+    { key: '0', route: 'approvals', label: 'Approvals', icon: 'approval', sub: 'Tool calls and routes held until a person approves' },
   ];
   const mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || '');
   const MOD = mac ? '⌘' : 'Ctrl';

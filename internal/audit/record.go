@@ -46,13 +46,27 @@ const (
 	Post = "post"
 )
 
-// Decisions. 'agent-tag hook' observes: it never blocks a tool call, so every
-// record says Allow. Deny and Ask are reserved for an approval policy that
-// would block or hold a call; this version writes neither.
+// Decisions. 'agent-tag hook' observes: without an approval policy in enforce
+// mode it never blocks a tool call, so every record says Allow. Deny is a call
+// that a require_approval rule held for want of a valid human approval
+// (docs/approvals.md). Ask is reserved for a policy that would put the
+// question to the user; nothing writes it yet.
 const (
 	Allow = "allow"
 	Deny  = "deny"
 	Ask   = "ask"
+)
+
+// Approval states of a record (Record.Approval): what a require_approval rule
+// of the hook policy found for the call.
+const (
+	// ApprovalRequired: a rule gates the call and no valid approval was
+	// there. In enforce mode the decision is Deny; a policy in report mode
+	// logs the same state with the decision Allow (the call was not held).
+	ApprovalRequired = "required"
+	// ApprovalGranted: a rule gates the call and a valid approval let it
+	// through.
+	ApprovalGranted = "granted"
 )
 
 // Statuses of a finished tool call (post records only).
@@ -148,10 +162,20 @@ type Record struct {
 	Args string `json:"args,omitempty"`
 	// Decision is Allow, Deny or Ask: what the hook decided. Status and
 	// ExitCode say how a finished tool call ended (post records).
-	Decision  string   `json:"decision"`
-	Status    string   `json:"status,omitempty"`
-	ExitCode  *int     `json:"exit_code,omitempty"`
-	Truncated []string `json:"truncated,omitempty"`
+	Decision string `json:"decision"`
+	// Approval is ApprovalRequired or ApprovalGranted when a require_approval
+	// rule matched the call, and the members after it say which rule, which
+	// request ("apr_...", the id 'agent-tag approve' takes), and for a
+	// granted call which approval ("apv_...") and which approver key
+	// (a short key id) let it through.
+	Approval        string   `json:"approval,omitempty"`
+	ApprovalRule    string   `json:"approval_rule,omitempty"`
+	ApprovalRequest string   `json:"approval_request,omitempty"`
+	ApprovalID      string   `json:"approval_id,omitempty"`
+	ApprovedBy      string   `json:"approved_by,omitempty"`
+	Status          string   `json:"status,omitempty"`
+	ExitCode        *int     `json:"exit_code,omitempty"`
+	Truncated       []string `json:"truncated,omitempty"`
 
 	// Seq and Prev chain the record to the one before it (internal/chain):
 	// its number in the log, and the SHA-256 of the previous line. Records
@@ -231,6 +255,8 @@ func Decode(line []byte) (Record, time.Time, error) {
 		return r, at, fmt.Errorf("args_sha256 %q is not 64 lowercase hex digits", r.ArgsSHA256)
 	case r.Source != "" && r.Source != SourceHook && r.Source != SourceOTel:
 		return r, at, fmt.Errorf("unknown source %q", r.Source)
+	case r.Approval != "" && r.Approval != ApprovalRequired && r.Approval != ApprovalGranted:
+		return r, at, fmt.Errorf("unknown approval state %q", r.Approval)
 	case r.Status != "" && r.Status != StatusOK && r.Status != StatusError && r.Status != StatusUnknown:
 		return r, at, fmt.Errorf("unknown status %q", r.Status)
 	}

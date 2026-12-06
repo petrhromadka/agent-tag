@@ -72,6 +72,7 @@ Linux, macOS and Windows.
 | v44 | Token Status List revocation (RFC-to-be 10100): a signed `statuslist+jwt` per owner key next to the revocation list, a `status` claim on tags and passports, read by verify, run, reconcile and the gateway (done) | Revocation that only agent-tag can read; a passport whose `status` was never written and whose `export verify` check was always skipped |
 | v43 | Delegation receipts for sub-agents: `receipt issue`, `verify --chain`, `run --receipt`, route enforcement at the gateway, a chain column in reconcile, `export passport --receipt` and `export verify --receipts` (done) | A sub-agent that ran under its parent's whole tag, with nothing that said what part of it the parent meant to hand down, no check that a hand-down only narrows, and no way to revoke one hop |
 | v47 | Fleet view with history: `agent-tag snapshot`, `dashboard --fleet <dir>` (Fleet, Hosts, Changes), stable device ids, `report --compare` (done) | A report with no history; reports of hosts that name themselves differently counted twice; no view of many hosts, of change over time or of hosts that went silent |
+| v49 | Human approval attestations: a separate approver key, `require_approval` rules for the hook and the gateway, `agent-tag approve`, a Pending tab in `top` and an Approvals page in the dashboard (done) | An agent hook that could only watch: no way to make a risky tool call or route wait for a person, and to prove afterwards who said yes to exactly that call |
 | v37 | UI redesign: dashboard shell, overview with an agent map, agent page, command palette; `top` posture bar and fleet gauge (done) | A dashboard that read as a set of pages, not a security product: no single view of fleet health, no page per agent, no search across pages; a `top` header that counted but did not judge |
 | v53 | OpenTelemetry in and out: `reconcile --input otel:`, `audit import otel:`, the `unaudited-session` finding, `reconcile --format otlp` and `report --otlp`, and the Activity tab of `top` (done) | An audit trail that only existed where an agent's hooks ran, while Claude Code and Codex already export every tool decision and result as OpenTelemetry; verdicts that only agent-tag's own files could carry into an OTLP backend; a `top` that showed who the agents are and not what they did |
 
@@ -1140,7 +1141,7 @@ Details and how to run each check: [Code quality and supply-chain checks](qualit
 - Deviations and decisions: the hook takes the vendor's event names (`hook PreToolUse`), not only
   `pre` and `post`, so that a record says which event it came from. `--audit` is opt-in: the
   default configuration is unchanged (an action log is a privacy decision). The decision is always
-  `allow`; blocking and approvals are a later step that uses the same command. The digest uses a
+  `allow`; blocking and approvals came with v49, which uses the same command. The digest uses a
   canonical JSON form close to RFC 8785 but keeps numbers as written, because the agents'
   numbers are not always RFC 8785 numbers. Copilot CLI's generated command ends in `|| true`, because
   that agent denies a call on any non-zero hook status.
@@ -1484,6 +1485,49 @@ that showed.
 - Not done: a theme switch in the page (the dashboard follows the operating system, and its
   Content-Security-Policy and read-only design keep it from storing a choice); the reconcile and
   gateway pages kept their layout and only took the new shell and tokens.
+
+### v49: Human approval attestations
+
+- **A separate approver key.** `agent-tag keygen --approver` makes an Ed25519 key with its own file
+  headers (an owner key is refused where an approver key is expected, and the reverse), kept in
+  `approver-keys/`. Machines trust it with `agent-tag trust --approver` or through an org trust
+  bundle (`bundle --approver`, a new `approvers` list next to `owners`), and a machine policy
+  directory can carry `approvers/`. An approver key cannot sign a tag.
+- **`require_approval` rules** in `hook-policy.json` (machine policy directory and the user's store;
+  rules of both apply, and a machine `enforce` cannot be relaxed): matchers `tools`, `classes`,
+  `commands` (word prefix, per sub-command, through wrappers and `bash -c`), `paths`,
+  `outside_workspace` (symbolic links resolved), `mcp_servers`, `mcp_tools` and `hosts`. Mode
+  `report` (default) logs `approval: required` and holds nothing; `enforce` refuses a matching
+  call with exit status 2 and a message that names the exact call and the `agent-tag approve`
+  command, and writes a pending request (`apr_` and 16 hex of the call digest, so a retry is one
+  request).
+- **`agent-tag approve <request id> [--ttl 10m] [--once]`** shows the call (secrets replaced,
+  control characters removed), asks to confirm and signs a compact JWS over the digest of the
+  call, the tag and a lifetime of at most 24 hours. The retry passes; another digest (a replay for
+  another call), another tag, a key that is not a trusted approver, an expired approval and a
+  second use of a `--once` approval (claimed with an exclusive file) are refused. `--list`,
+  `--out` and `--install` carry approvals between machines.
+- **Gateway.** A `require_approval` list in the policy file holds a route for owners, agents,
+  kinds, purposes and routes; the approval is for the tag and the rule, comes in the
+  `Agent-Tag-Approval` header or from the gateway's approvals directory, and a refusal is 403
+  `approval-required` with the command to approve it. In observe mode it is only logged.
+- **Audit records** have `approval` (`required` or `granted`), `approval_rule`, `approval_request`,
+  `approval_id` and `approved_by`, in the action record schema and the gateway log.
+- **UI.** `top` has a third tab, Pending (key `3`), with a state filter, a detail pane and the
+  `approve` command as text; the dashboard has an Approvals page, a card on the overview, an
+  entry in the palette and `/api/approvals`. Both are read-only: nothing in them approves.
+- **Integrations.** Copilot CLI's generated `preToolUse` command passes exit status 2 on (every
+  other status still becomes 0); the `integrate --audit` note says what the hook now does.
+- Tests: unit tests of the approval token, the digests, the policy matcher, the grants (expiry,
+  once, many parallel retries, replay, untrusted key) and the bundle members; the hook driven
+  through the CLI; end-to-end tests with the real binary for the hook (deny, allow, after the TTL,
+  once, replayed, untrusted key, workspace and MCP rules) and for a gated gateway route in front
+  of a fake model API; a golden screen of the Pending tab; a payload test of `/api/approvals`.
+- Chained by v42, which merged first: refusals and approved calls are records of the action and
+  gateway logs and join their hash chain; the request files are not chained.
+- Not done: no run against a live agent; a rule cannot yet match the path a shell command touches;
+  approvals are not checked at the gateway across several gateways at once (the once-claim is one
+  directory).
 
 ### v51: A2A Agent Card and Signature Agent Card
 

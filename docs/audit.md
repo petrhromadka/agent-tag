@@ -23,8 +23,9 @@ action records marked `"source":"otel"` that join the launch the same way, and t
 `unaudited-session` says which verified agents have neither ([OpenTelemetry in and
 out](opentelemetry.md)).
 
-**What it is not.** It observes; it never blocks a tool call, and it is self-reported by the
-endpoint like the launch log. Code that runs as the same account can write the log, and an agent
+**What it is not.** It observes; without a hook policy it never blocks a tool call (a
+`require_approval` rule can hold one for a person's approval, see [approvals](approvals.md)), and it
+is self-reported by the endpoint like the launch log. Code that runs as the same account can write the log, and an agent
 whose hooks are switched off records nothing. Since version 42 the log is [tamper-evident](#tamper-evident-logs):
 editing, deleting, reordering or cutting off records is detected, unless the attacker also holds
 the signing key. See [Limits](#limits).
@@ -74,11 +75,14 @@ agent-tag hook <event> [--agent <kind>] [--tag <id>] [--record-args]
 | `--record-args` | Also record the arguments in clear. Off by default. |
 
 **Fail-open and silent.** An agent reads exit status 2 of a hook as "block this tool call" and a
-hook's standard output as an answer. `agent-tag hook` therefore **always exits 0 and writes
-nothing to standard output**: a bad flag, an unknown event, input that is not JSON, a log that
+hook's standard output as an answer. `agent-tag hook` therefore **exits 0 and writes nothing to
+standard output**, with one exception: a call that a `require_approval` rule of the
+[hook policy](approvals.md) holds in enforce mode makes it exit 2 and say why on standard error.
+Everything else: a bad flag, an unknown event, input that is not JSON, a log that
 cannot be written, all end with a note on standard error and exit status 0. (Copilot CLI denies a
-`preToolUse` call for *any* non-zero status, so its generated command also ends in `|| true`, which
-keeps a moved or uninstalled `agent-tag` from denying every tool call.)
+`preToolUse` call for *any* non-zero status, so its generated `preToolUse` command passes status 2
+on and turns every other status into 0, which keeps a moved or uninstalled `agent-tag` from denying
+every tool call; its other events end in `|| true`.)
 
 **Time.** The hook runs twice per tool call, so it does nothing but read the input, hash the
 arguments and append one line: no signature check (that is `reconcile`'s job) and no network. It
@@ -123,7 +127,10 @@ lines.
 | `args_sha256`, `args_bytes` | The digest and the length of the canonical arguments. |
 | `summary` | `shell`: the program (the command's first word; leading `VAR=value` words, which may hold secrets, and the directory are dropped). `file`: the file path. `web`: the host of the URL, no path or query. `mcp`: `server/tool`. |
 | `args` | **Only with `--record-args`**: the canonical arguments, cut at 4096 bytes. |
-| `decision` | `allow`. The hook observes; `deny` and `ask` are reserved for an approval policy that would block or hold a call. An OpenTelemetry `tool_decision` is the agent's own permission decision: `allow`, `deny` when it refused the call, and `ask` for a decision word the importer does not know. |
+| `decision` | `allow`, or `deny` for a call that a `require_approval` rule held ([Human approvals](approvals.md)). `ask` is reserved. An OpenTelemetry `tool_decision` is the agent's own permission decision: `allow`, `deny` when it refused the call, and `ask` for a decision word the importer does not know. |
+| `approval` | Only when a `require_approval` rule matched: `required` (no valid approval; with `decision` `deny` the call was held, in report mode it ran) or `granted` (a valid approval let it run). |
+| `approval_rule`, `approval_request` | The rule id and the request id (`apr_` and 16 hex) of a matching call. |
+| `approval_id`, `approved_by` | For a `granted` call: the approval (`apv_...`) and the short key id of the approver. |
 | `status`, `exit_code` | `post` only: `ok`, `error` or `unknown`, and the exit status of a shell command when the agent's input carries one (as a number, or as `Exit code N` in an error text). |
 | `truncated` | What was cut or could not be read: `input`, `args`, `summary`, `tool`, `digest-raw`. |
 
@@ -412,8 +419,11 @@ These are in [limits](limits.md) too.
   `--record-args` the log holds commands, file contents and URLs in clear, which can include
   secrets: restrict the file, and decide before you turn it on who can read it and where it is
   shipped. The digest of easy-to-guess arguments can be reversed.
-- **No blocking.** The hook runs *before* the tool and could block it, but this version only
-  observes (`decision` is always `allow`). Approvals and policy come later.
+- **Blocking only by a rule.** The hook runs *before* the tool; without a `require_approval` rule
+  it only observes (`decision` is `allow`). A rule in enforce mode refuses a call until a person
+  approves it, and then `decision` is `deny` with `approval` `required`, or `allow` with `approval`
+  `granted` for a call that passed on an approval ([Human approvals](approvals.md)). Refusals and
+  approved calls are chained like every record ([tamper-evident logs](#tamper-evident-logs)).
 - **Status is best effort.** `ok` means the agent showed no sign of failure; an agent whose input
   has no result or exit status leaves `status` `ok` or `unknown`.
 - **Untested against live agents.** The hook inputs follow each vendor's documentation of

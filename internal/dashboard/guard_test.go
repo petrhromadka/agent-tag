@@ -164,7 +164,7 @@ func TestGuardMatrix(t *testing.T) {
 		{"/", 200}, {"/index.html", 200}, {"/core.js", 200}, {"/app.css", 200}, {"/favicon.svg", 200}, {"/main.js", 200},
 		{"/api/meta", 200}, {"/api/scan", 200}, {"/api/tags", 200}, {"/api/revoked", 200},
 		{"/api/launches", 200}, {"/api/launches?limit=5", 200}, {"/api/report", 200}, {"/api/gateway", 200},
-		{"/fleet.js", 200}, {"/hosts.js", 200}, {"/fleet.css", 200},
+		{"/fleet.js", 200}, {"/hosts.js", 200}, {"/fleet.css", 200}, {"/approvals.js", 200}, {"/approvals.css", 200}, {"/api/approvals", 200},
 		{"/api/fleet", 200}, {"/api/fleet?days=7", 200}, {"/api/fleet?days=0", 400}, {"/api/fleet/hosts", 200},
 		{"/api/fleet/changes", 200}, {"/api/fleet/changes?from=2020-01-01&to=latest", 200}, {"/api/fleet/changes?from=latest", 400},
 		{"/api/fleet/host?key=id%3Aht1%3Aguard", 200}, {"/api/fleet/host?key=id%3Anobody", 404}, {"/api/fleet/host", 400},

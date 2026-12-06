@@ -1,0 +1,57 @@
+.TH AGENT\-TAG\-APPROVE 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-approve \- sign a short\-lived human approval for a tool call or gateway route that a rule holds
+.SH SYNOPSIS
+.B agent\-tag
+approve <request id|request file> [\-\-ttl 10m] [\-\-once]
+.SH DESCRIPTION
+.PP
+Sign a short\-lived human approval for a tool call or gateway route that a rule holds.
+.PP
+A require_approval rule of the hook policy (or of the gateway policy) refuses a call until a person
+with an approver key approves it. The refusal names the request id (apr_...) and this command. It
+shows what is gated, asks to confirm, and signs an approval over the request's digest with your
+approver key (the one 'agent\-tag keygen \-\-approver' made): good for \-\-ttl (default 10 minutes, at
+most 24 hours), for repeated use or with \-\-once for one use. The agent's retry of the same call then
+passes. An approval covers that call only: another command, another path or another tag is another
+request. \-\-list shows the pending requests, \-\-install stores an approval signed on another machine.
+Keep the approver key where the agent cannot read it.
+.SH OPTIONS
+.TP
+\fB\-\-dir\fR \fIstring\fR
+approvals directory (default $AGENT_TAG_APPROVALS or approvals/ next to the action log)
+.TP
+\fB\-\-home\fR \fIstring\fR
+state directory (default $AGENT_TAG_HOME or the user config dir)
+.TP
+\fB\-\-install\fR \fIstring\fR
+verify an approval token signed elsewhere (a file, or \- for stdin) and store it for the hook and the gateway
+.TP
+\fB\-\-json\fR
+print the result as JSON on stdout (no colour, stable keys); errors then go to stderr as JSON too
+.TP
+\fB\-\-key\fR \fIstring\fR
+approver key id, fingerprint or key file (default: the only approver key in the store)
+.TP
+\fB\-\-list\fR
+list the requests waiting for an approval and the approvals in force, and sign nothing
+.TP
+\fB\-\-once\fR
+the approval is good for one use only
+.TP
+\fB\-\-out\fR \fIstring\fR
+also write the approval token to this file
+.TP
+\fB\-\-ttl\fR \fIstring\fR
+how long the approval lasts, e.g. 10m, 2h (at most 24h) (default 10m)
+.TP
+\fB\-\-yes\fR
+do not ask for confirmation (needed when not run from a terminal)
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag approve apr_9f2c41d07be3a815 \-\-ttl 10m \-\-once
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

@@ -18,8 +18,9 @@ Exit codes
   2  usage
      The command line is wrong: an unknown command or flag, a missing or
      surplus argument, flags that exclude each other. Nothing was done.
-     attach under fail-closed also exits 2, which agents that can block the
-     hooked event treat as a block.
+     attach under fail-closed also exits 2, and so does hook for a call that
+     a require_approval rule holds (docs/approvals.md): agents that can block
+     the hooked event treat it as a block.
 
 125  launch refused
      run and wrap: agent-tag refused or failed to start the agent (tag

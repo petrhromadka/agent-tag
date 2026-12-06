@@ -257,18 +257,27 @@ type Bundle struct {
 	V   int    `json:"v"`
 	KID string `json:"kid"`
 	Validity
-	Name       string   `json:"name,omitempty"`
-	Owners     []JWK    `json:"owners"`
+	Name   string `json:"name,omitempty"`
+	Owners []JWK  `json:"owners"`
+	// Approvers are the approver keys an organisation trusts: the people
+	// whose approvals (docs/approvals.md) count. They are a separate list
+	// from Owners, and a key in one list is not trusted as the other kind.
+	Approvers  []JWK    `json:"approvers,omitempty"`
 	Registries []string `json:"registries,omitempty"`
 
-	keys []ed25519.PublicKey
+	keys      []ed25519.PublicKey
+	approvers []ed25519.PublicKey
 }
 
 // OwnerKeys returns the owner public keys of a bundle from ParseBundle or
 // SignBundle.
 func (b *Bundle) OwnerKeys() []ed25519.PublicKey { return b.keys }
 
-func (b *Bundle) validate(owners []json.RawMessage) error {
+// ApproverKeys returns the approver public keys of a bundle from ParseBundle
+// or SignBundleWithApprovers.
+func (b *Bundle) ApproverKeys() []ed25519.PublicKey { return b.approvers }
+
+func (b *Bundle) validate(owners, approvers []json.RawMessage) error {
 	if b.V != RegistryVersion {
 		return fmt.Errorf("%w: unsupported bundle version %d", ErrRegistryBad, b.V)
 	}
@@ -298,6 +307,21 @@ func (b *Bundle) validate(owners []json.RawMessage) error {
 			b.keys = append(b.keys, pub)
 		}
 	}
+	if len(approvers) > maxOwners {
+		return fmt.Errorf("%w: more than %d approvers", ErrRegistryBad, maxOwners)
+	}
+	b.approvers = b.approvers[:0]
+	seen = map[string]bool{}
+	for _, raw := range approvers {
+		pub, err := ParsePublicJWK(raw)
+		if err != nil {
+			return err
+		}
+		if fp := Fingerprint(pub); !seen[fp] {
+			seen[fp] = true
+			b.approvers = append(b.approvers, pub)
+		}
+	}
 	if len(b.Registries) > maxRegistries {
 		return fmt.Errorf("%w: more than %d registries", ErrRegistryBad, maxRegistries)
 	}
@@ -321,19 +345,25 @@ func checkRegistryText(name, s string, limit int) error {
 // SignBundle signs an org trust bundle for the given owner keys. It sets V,
 // KID and Owners.
 func SignBundle(priv ed25519.PrivateKey, b Bundle, owners []ed25519.PublicKey) (string, error) {
+	return SignBundleWithApprovers(priv, b, owners, nil)
+}
+
+// SignBundleWithApprovers is SignBundle for a bundle that also lists approver
+// keys. It sets Approvers as well.
+func SignBundleWithApprovers(priv ed25519.PrivateKey, b Bundle, owners, approvers []ed25519.PublicKey) (string, error) {
 	b.V, b.KID = RegistryVersion, Fingerprint(priv.Public().(ed25519.PublicKey))
-	b.Owners = make([]JWK, 0, len(owners))
-	raws := make([]json.RawMessage, 0, len(owners))
-	for _, o := range owners {
-		j := PublicJWK(o)
-		b.Owners = append(b.Owners, j)
-		raw, err := json.Marshal(j)
-		if err != nil {
-			return "", err
-		}
-		raws = append(raws, raw)
+	var ownerRaws, approverRaws []json.RawMessage
+	var err error
+	if b.Owners, ownerRaws, err = jwkList(owners); err != nil {
+		return "", err
 	}
-	if err := b.validate(raws); err != nil {
+	if b.Approvers, approverRaws, err = jwkList(approvers); err != nil {
+		return "", err
+	}
+	if len(b.Approvers) == 0 {
+		b.Approvers = nil
+	}
+	if err := b.validate(ownerRaws, approverRaws); err != nil {
 		return "", err
 	}
 	raw, err := json.Marshal(b)
@@ -343,17 +373,35 @@ func SignBundle(priv ed25519.PrivateKey, b Bundle, owners []ed25519.PublicKey) (
 	return sealJWS(BundleType, priv, raw)
 }
 
+// jwkList returns the JWKs of public keys, and the same as raw JSON for
+// validation.
+func jwkList(keys []ed25519.PublicKey) ([]JWK, []json.RawMessage, error) {
+	jwks := make([]JWK, 0, len(keys))
+	raws := make([]json.RawMessage, 0, len(keys))
+	for _, k := range keys {
+		j := PublicJWK(k)
+		jwks = append(jwks, j)
+		raw, err := json.Marshal(j)
+		if err != nil {
+			return nil, nil, err
+		}
+		raws = append(raws, raw)
+	}
+	return jwks, raws, nil
+}
+
 // ParseBundle decodes an org trust bundle and verifies its signature with the
 // org key named by its kid. A signer that is not in orgs yields an error
 // wrapping ErrUntrustedKey. Expiry is the caller's decision.
 func ParseBundle(token string, orgs TrustSet) (*Bundle, error) {
 	var wire struct {
 		Bundle
-		Owners []json.RawMessage `json:"owners"`
+		Owners    []json.RawMessage `json:"owners"`
+		Approvers []json.RawMessage `json:"approvers"`
 	}
 	b := &wire.Bundle
 	err := openDocument(BundleType, token, orgs, &wire, func() (string, error) {
-		return b.KID, b.validate(wire.Owners)
+		return b.KID, b.validate(wire.Owners, wire.Approvers)
 	})
 	if err != nil {
 		return nil, err
@@ -361,6 +409,9 @@ func ParseBundle(token string, orgs TrustSet) (*Bundle, error) {
 	b.Owners = make([]JWK, 0, len(b.keys))
 	for _, k := range b.keys {
 		b.Owners = append(b.Owners, PublicJWK(k))
+	}
+	for _, k := range b.approvers {
+		b.Approvers = append(b.Approvers, PublicJWK(k))
 	}
 	return b, nil
 }

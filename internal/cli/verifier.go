@@ -33,13 +33,14 @@ type verifier struct {
 // trustRoots are the keys verification starts from and the caches of pulled
 // registries that may add to them.
 type trustRoots struct {
-	policy  *policy.Policy
-	base    tag.TrustSet // owner keys trusted directly
-	orgs    tag.TrustSet // org keys whose trust bundles count
-	user    *registry.Cache
-	mach    *registry.Cache // machine cache, under a machine policy
-	files   []string        // revocation list files of the machine policy
-	stFiles []string        // status list files of the machine policy
+	policy    *policy.Policy
+	base      tag.TrustSet // owner keys trusted directly
+	approvers tag.TrustSet // approver keys trusted directly
+	orgs      tag.TrustSet // org keys whose trust bundles count
+	user      *registry.Cache
+	mach      *registry.Cache // machine cache, under a machine policy
+	files     []string        // revocation list files of the machine policy
+	stFiles   []string        // status list files of the machine policy
 }
 
 // caches returns the registry caches to read, the machine cache first.
@@ -63,6 +64,9 @@ func loadRoots(s *store.Store, pub []string) (*trustRoots, error) {
 		if r.base, err = s.Trust(pub...); err != nil {
 			return nil, err
 		}
+		if r.approvers, err = s.ApproverTrust(); err != nil {
+			return nil, err
+		}
 		r.orgs = tag.TrustSet{}
 		if len(pub) == 0 {
 			if r.orgs, err = s.OrgTrust(); err != nil {
@@ -78,6 +82,9 @@ func loadRoots(s *store.Store, pub []string) (*trustRoots, error) {
 		return nil, err
 	}
 	if r.orgs, err = pol.OrgTrust(); err != nil {
+		return nil, err
+	}
+	if r.approvers, err = pol.ApproverTrust(); err != nil {
 		return nil, err
 	}
 	if r.files, err = pol.RevocationFiles(); err != nil {
@@ -101,7 +108,7 @@ func (a *App) loadVerifier(s *store.Store, pub, revFiles []string) (*verifier, e
 	if err != nil {
 		return nil, err
 	}
-	regs, err := registry.Load(roots.caches(), registry.LoadOptions{Base: roots.base, Orgs: roots.orgs, Now: time.Now()})
+	regs, err := registry.Load(roots.caches(), registry.LoadOptions{Base: roots.base, BaseApprovers: roots.approvers, Orgs: roots.orgs, Now: time.Now()})
 	if err != nil {
 		return nil, err
 	}

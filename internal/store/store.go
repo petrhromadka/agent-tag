@@ -26,6 +26,9 @@ const EnvHome = "AGENT_TAG_HOME"
 //	keys/<kid>.pub  owner public keys
 //	trusted/*.pub   public keys this machine accepts tags from
 //	org/*.pub       org keys this user accepts trust bundles from
+//	approver-keys/<kid>.key  approver private keys (mode 0600), for 'agent-tag approve'
+//	approver-keys/<kid>.pub  approver public keys
+//	approvers/*.pub public keys of the approvers whose approvals this machine accepts
 //	tags/<id>.tag   tags issued or imported on this machine
 //	receipts/<id>.receipt  delegation receipts issued or imported on this machine (mode 0600)
 //	revocations/<kid>.rl  signed revocation lists
@@ -100,6 +103,103 @@ func (s *Store) SaveKeyPair(pub ed25519.PublicKey, priv ed25519.PrivateKey) (str
 		return "", err
 	}
 	return kid, writeFile(filepath.Join(s.dir("trusted"), kid+".pub"), pubText, 0o644)
+}
+
+// SaveApproverKeyPair writes a new approver key pair and trusts its public key
+// locally as an approver. The files are of the approver kind: an owner key
+// file is not accepted in their place, nor they as an owner key.
+func (s *Store) SaveApproverKeyPair(pub ed25519.PublicKey, priv ed25519.PrivateKey) (string, error) {
+	kid := tag.KeyID(pub)
+	if _, err := os.Stat(filepath.Join(s.dir("approver-keys"), kid+".key")); err == nil {
+		return "", fmt.Errorf("approver key %s already exists", kid)
+	}
+	if err := writeFile(filepath.Join(s.dir("approver-keys"), kid+".key"), []byte(tag.EncodeApproverPrivateKey(priv)), 0o600); err != nil {
+		return "", err
+	}
+	pubText := []byte(tag.EncodeApproverPublicKey(pub))
+	if err := writeFile(filepath.Join(s.dir("approver-keys"), kid+".pub"), pubText, 0o644); err != nil {
+		return "", err
+	}
+	return kid, writeFile(filepath.Join(s.dir("approvers"), kid+".pub"), pubText, 0o644)
+}
+
+// LoadApproverPrivate resolves ref to an approver private key: empty for the
+// only one in the store, else a short key id, a fingerprint or a key file.
+func (s *Store) LoadApproverPrivate(ref string) (ed25519.PrivateKey, error) {
+	path := ref
+	switch {
+	case ref == "":
+		matches, err := s.files("approver-keys", ".key")
+		if err != nil {
+			return nil, err
+		}
+		if len(matches) == 0 {
+			return nil, errors.New("no approver key found; run 'agent-tag keygen --approver' first")
+		}
+		if len(matches) > 1 {
+			return nil, errors.New("several approver keys found; choose one with --key <key id>")
+		}
+		path = matches[0]
+	case isKeyID(ref):
+		path = filepath.Join(s.dir("approver-keys"), tag.ShortKeyID(ref)+".key")
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("read approver key: %w", err)
+	}
+	priv, err := tag.ParseApproverPrivateKey(string(data))
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w (an owner key cannot approve; create an approver key with 'agent-tag keygen --approver')", path, err)
+	}
+	if len(ref) == 32 && isKeyID(ref) && tag.Fingerprint(priv.Public().(ed25519.PublicKey)) != ref {
+		return nil, fmt.Errorf("the key stored as %s does not have fingerprint %s", tag.ShortKeyID(ref), ref)
+	}
+	return priv, nil
+}
+
+// ApproverTrust loads the approver public keys this user trusts, plus extra
+// key files; when only is non-empty the stored keys are ignored.
+func (s *Store) ApproverTrust(only ...string) (tag.TrustSet, error) {
+	files := only
+	if len(only) == 0 {
+		var err error
+		if files, err = s.files("approvers", ".pub"); err != nil {
+			return nil, err
+		}
+	}
+	return loadApproverKeys(files)
+}
+
+func loadApproverKeys(files []string) (tag.TrustSet, error) {
+	set := tag.TrustSet{}
+	for _, f := range files {
+		data, err := os.ReadFile(f)
+		if err != nil {
+			return nil, fmt.Errorf("read approver public key: %w", err)
+		}
+		pub, err := tag.ParseApproverPublicKey(string(data))
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", f, err)
+		}
+		if err := set.Add(pub); err != nil {
+			return nil, err
+		}
+	}
+	return set, nil
+}
+
+// AddTrustedApprover copies the approver public key in file into the
+// directory of trusted approvers.
+func (s *Store) AddTrustedApprover(file string) (ed25519.PublicKey, error) {
+	data, err := os.ReadFile(file)
+	if err != nil {
+		return nil, err
+	}
+	pub, err := tag.ParseApproverPublicKey(string(data))
+	if err != nil {
+		return nil, err
+	}
+	return pub, writeFile(filepath.Join(s.dir("approvers"), tag.KeyID(pub)+".pub"), []byte(tag.EncodeApproverPublicKey(pub)), 0o644)
 }
 
 // LoadPrivate resolves ref to a private key. An empty ref selects the only

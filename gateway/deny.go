@@ -179,6 +179,7 @@ var fixes = map[string]string{
 	ReasonReceiptChainMismatch:  "The receipts do not hash to the chain the launch certificate names. Start the sub-agent again.",
 	DenyReceiptRoute:            "The receipt of this sub-agent does not allow this route. Ask the owner for a receipt that names it, or send the request to a route the receipt allows.",
 	DenyPolicy:                  "The gateway policy does not allow this owner, agent and purpose on this route. Ask the gateway operator to allow it in the policy file.",
+	DenyApproval:                "A person with an approver key must approve this route: they run 'agent-tag approve <request id>' (the id is in the message). Retry after that.",
 	DenyQuota:                   "Wait for the time in Retry-After, or ask the gateway operator for a larger quota.",
 	DenyNoRoute:                 "This path is not one of the gateway's routes. Check the base URL of the agent.",
 	DenyBodyTooLarge:            "Send a smaller request, or ask the gateway operator to raise --max-body.",

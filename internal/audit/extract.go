@@ -21,6 +21,10 @@ type Call struct {
 	MCPTool   string
 	SessionID string
 	CallID    string
+	// Cwd is the working directory the hook input names, "" when it names
+	// none. It is not logged: the approval policy reads it to tell the
+	// workspace from the rest of the file system.
+	Cwd string
 	// Args is the tool's arguments as JSON; nil when the input has none.
 	Args json.RawMessage
 	// Summary is the short redacted summary of the arguments.
@@ -100,6 +104,7 @@ func Parse(o Options, raw []byte, ok bool) Call {
 	c.CallID = str(in, d.Call)
 	c.Tool = str(in, d.Tool)
 	c.Args = unwrapJSONString(member(in, d.Args))
+	c.Cwd = str(in, cwdKeys)
 	if d.Fix != nil {
 		d.Fix(o, in, &c)
 	}
@@ -187,7 +192,20 @@ var (
 	commandKeys = []string{"command", "cmd", "command_line", "commandLine", "CommandLine", "script", "shell_command"}
 	pathKeys    = []string{"file_path", "filePath", "path", "Path", "notebook_path", "target_file", "TargetFile", "filename", "file", "absolute_path", "AbsolutePath"}
 	urlKeys     = []string{"url", "Url", "URL", "uri", "query"}
+	cwdKeys     = []string{"cwd", "workspace_root", "workspaceRoot", "working_directory", "workingDirectory", "project_dir", "projectDir"}
 )
+
+// Command returns the shell command the call carries, whole and uncleaned, ""
+// for a call that carries none. It is for the approval policy, which has to
+// read what the call would run; a record never holds it unless the hook was
+// told to record the arguments.
+func (c Call) Command() string { return strOf(objectOf(c.Args), commandKeys) }
+
+// Path returns the file path the call names, "" when it names none.
+func (c Call) Path() string { return strOf(objectOf(c.Args), pathKeys) }
+
+// URL returns the URL (or search query) the call names, "" when it names none.
+func (c Call) URL() string { return strOf(objectOf(c.Args), urlKeys) }
 
 // Tool names, lower case and without separators, by class.
 var (

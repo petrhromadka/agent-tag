@@ -112,6 +112,8 @@ func (p *painter) draw() {
 		p.logList(top, listH)
 	case listActivity:
 		p.activityList(top, listH)
+	case listPending:
+		p.pendingList(top, listH)
 	default:
 		if m.gwUse {
 			p.gatewayUseList(top, listH)
@@ -153,7 +155,7 @@ func (p *painter) header() {
 	tabs := []struct {
 		label string
 		on    bool
-	}{{" 1 Agents ", m.tab == tabAgents}, {" 2 " + second + " ", m.tab == tabLog}, {" 3 Activity ", m.tab == tabActivity}}
+	}{{" 1 Agents ", m.tab == tabAgents}, {" 2 " + second + " ", m.tab == tabLog}, {" 3 Activity ", m.tab == tabActivity}, {p.pendingTabLabel(), m.tab == tabPending}}
 	n := 0
 	for _, t := range tabs {
 		n += Width(t.label) + 1
@@ -336,6 +338,14 @@ func (p *painter) summary() {
 			x = p.gauge(x, 1, w, n) + 2
 		}
 		leftEnd = x
+	case listPending:
+		var left string
+		left, info = p.pendingSummary()
+		style := p.th.Normal
+		if m.pendingCount() > 0 {
+			style = p.th.Warn
+		}
+		leftEnd = p.put(1, 1, left, style)
 	case listLog:
 		ls := &m.lists[listLog]
 		shown := len(m.logRows())

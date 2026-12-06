@@ -411,3 +411,67 @@ func TestSmallTerminalsGetAMessageNotABrokenLayout(t *testing.T) {
 		}
 	}
 }
+
+func TestPendingRowsOrderFilterAndSearch(t *testing.T) {
+	m := loaded(t, 100, 24, Options{})
+	m.Key(R('4'))
+	rows := m.pendingRows()
+	if len(rows) != 4 {
+		t.Fatalf("%d rows, want 4", len(rows))
+	}
+	// Requests that wait for a person come first, newest first; the approved one last.
+	want := []string{"apr_9c65b1b00a3c4cd3", "apr_c9bb76fd46486b53", "apr_51d0e8a7b32c9f64", "apr_77aa10c4e2b9d358"}
+	for i, a := range rows {
+		if a.Request != want[i] {
+			t.Errorf("row %d is %s, want %s", i, a.Request, want[i])
+		}
+	}
+	if n := m.pendingCount(); n != 3 {
+		t.Errorf("pendingCount = %d, want 3", n)
+	}
+	m.Key(R('f')) // pending only
+	if rows := m.pendingRows(); len(rows) != 3 {
+		t.Errorf("filter pending: %d rows, want 3", len(rows))
+	}
+	m.Key(R('f')) // approved only
+	if rows := m.pendingRows(); len(rows) != 1 || rows[0].State != "approved" {
+		t.Errorf("filter approved: %v", rows)
+	}
+	m.Key(Key{Code: KeyEsc})
+	m.Key(R('/'))
+	for _, r := range "terraform" {
+		m.Key(R(r))
+	}
+	if rows := m.pendingRows(); len(rows) != 1 || rows[0].Request != "apr_77aa10c4e2b9d358" {
+		t.Errorf("search: %v", rows)
+	}
+}
+
+// The tabs cycle with Tab and Shift-Tab, and 4 goes to Pending.
+func TestTabsCycleThroughPending(t *testing.T) {
+	m := loaded(t, 100, 24, Options{})
+	m.Key(Key{Code: KeyTab})
+	m.Key(Key{Code: KeyTab})
+	m.Key(Key{Code: KeyTab})
+	if m.tab != tabPending {
+		t.Fatalf("three Tabs: tab %d, want Pending", m.tab)
+	}
+	m.Key(Key{Code: KeyTab})
+	if m.tab != tabAgents {
+		t.Fatalf("a fourth Tab: tab %d, want Agents", m.tab)
+	}
+	m.Key(Key{Code: KeyBackTab})
+	if m.tab != tabPending {
+		t.Fatalf("Shift-Tab from Agents: tab %d, want Pending", m.tab)
+	}
+}
+
+// The Pending tab never approves: no key writes anything, and the command is text.
+func TestPendingDetailShowsTheCommand(t *testing.T) {
+	m := loaded(t, 100, 30, Options{})
+	m.Key(R('4'))
+	m.Key(Key{Code: KeyEnter})
+	if s := screen(m); !strings.Contains(s, "agent-tag approve apr_9c65b1b00a3c4cd3 --ttl 10m") {
+		t.Errorf("the detail pane does not show the approve command:\n%s", s)
+	}
+}

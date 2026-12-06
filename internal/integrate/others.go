@@ -60,10 +60,19 @@ func copilotPlan(o Options) (*Plan, error) {
 		th := copilotHook{Type: "command", TimeoutSec: toolHookTimeout}
 		// Any non-zero status denies a preToolUse call, so a missing binary
 		// (status 127) must not be able to: the command ends in a success.
+		// Status 2 is the hook's own refusal of a call that waits for an
+		// approval (docs/approvals.md); before the tool runs it is passed on.
+		pre := e == tools(CopilotCLI).Pre
 		if o.OS == "windows" {
 			th.PowerShell = o.toolCommand(shPS, CopilotCLI, e) + "; exit 0"
+			if pre {
+				th.PowerShell = o.toolCommand(shPS, CopilotCLI, e) + "; if ($LASTEXITCODE -eq 2) { exit 2 }; exit 0"
+			}
 		} else {
 			th.Bash = o.toolCommand(shPOSIX, CopilotCLI, e) + " || true"
+			if pre {
+				th.Bash = o.toolCommand(shPOSIX, CopilotCLI, e) + `; rc=$?; if [ "$rc" -eq 2 ]; then exit 2; fi; exit 0`
+			}
 		}
 		hooks[e] = []copilotHook{th}
 	}
@@ -95,7 +104,7 @@ func copilotPlan(o Options) (*Plan, error) {
 	}
 	p.Notes = append(p.Notes, o.auditNotes()...)
 	if o.Audit {
-		p.Notes = append(p.Notes, "Copilot CLI denies a preToolUse call when its hook exits with any non-zero status. 'agent-tag hook' always exits 0, and the generated command ends in '|| true' (PowerShell: '; exit 0') so that a missing or moved agent-tag binary cannot deny tool calls either.")
+		p.Notes = append(p.Notes, "Copilot CLI denies a preToolUse call when its hook exits with any non-zero status. 'agent-tag hook' exits 0, except status 2 for a call that a require_approval rule holds (docs/approvals.md). The generated preToolUse command passes status 2 on and turns every other status into 0, so that a missing or moved agent-tag binary cannot deny tool calls; the other events end in '|| true' (PowerShell: '; exit 0').")
 	}
 	return p, nil
 }

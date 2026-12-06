@@ -62,6 +62,23 @@ func demoData() Data {
 		},
 		ActivityFiles: []string{"actions.jsonl", "claude-code.otlp.jsonl"},
 		NewActivity:   demoActivity(),
+		ApprovalDir:   "/home/alice/.local/state/agent-tag/approvals",
+		Approvals: []Approval{
+			{Request: "apr_9c65b1b00a3c4cd3", Surface: "hook", State: "pending", Tool: "Bash", Detail: "git push origin main --force-with-lease",
+				Rule: "git-push", Message: "pushes to main need a human", TagID: "agt2_" + mineKID + "_9f2c41d07be3a815", Kind: "claude-code", Host: "build-1",
+				Launch: "0f3a9c5e17d24b68", Session: "abc123", Count: 3, Created: ago(6 * time.Minute), Last: ago(40 * time.Second),
+				Command: "agent-tag approve apr_9c65b1b00a3c4cd3"},
+			{Request: "apr_c9bb76fd46486b53", Surface: "hook", State: "pending", Tool: "Write", Detail: "/etc/hosts",
+				Rule: "outside-workspace", TagID: "agt2_" + mineKID + "_b2452b4091dd0dce", Kind: "codex", Host: "build-1", Count: 1,
+				Created: ago(2 * time.Minute), Last: ago(2 * time.Minute), Previous: "expired", Command: "agent-tag approve apr_c9bb76fd46486b53"},
+			{Request: "apr_51d0e8a7b32c9f64", Surface: "gateway", State: "pending", Tool: "gateway", Detail: "POST /anthropic/v1/messages",
+				Rule: "opus-needs-approval", Message: "the large model needs a human to say yes", TagID: "agt2_" + mineKID + "_9f2c41d07be3a815", Kind: "claude-code", Host: "gw-1",
+				Count: 5, Created: ago(11 * time.Minute), Last: ago(3 * time.Minute), Command: "agent-tag approve apr_51d0e8a7b32c9f64"},
+			{Request: "apr_77aa10c4e2b9d358", Surface: "hook", State: "approved", Tool: "Bash", Detail: "terraform apply -auto-approve",
+				Rule: "infra", TagID: "agt2_" + mineKID + "_9f2c41d07be3a815", Kind: "claude-code", Host: "build-1", Count: 2,
+				Created: ago(9 * time.Minute), Last: ago(8 * time.Minute), Expires: testNow.Add(6 * time.Minute), Once: true, ApprovedBy: "10431d111e23",
+				Command: "agent-tag approve apr_77aa10c4e2b9d358"},
+		},
 		Gateway: &Gateway{
 			Files: []string{"gateway.jsonl"}, Untagged: 12,
 			Launches: []GWLaunch{

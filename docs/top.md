@@ -29,7 +29,7 @@ The [help overlay](img/top/top-help.png) on a wide terminal.
 ## The Agents tab
 
 ```text
- agent-tag top  on build-1  │ ✗ 3/7 accounted for                    1 Agents   2 Log   3 Activity
+ agent-tag top  on build-1  │ ✗ 3/7 accounted for      1 Agents   2 Log   3 Activity   4 Pending 3
  ● 2 mine   ◐ 1 other   ✗ 2 invalid   ○ 2 untagged   ▒▒▒▒▒▒▒░░░░░░░▓▓▓███████          sort verdict
   VERDICT▾    AGENT        OWNER          PURPOSE / REASON      TAG                 PID   UPTIME
 ▶ ✗ invalid   release-bot  Platform team  launcher-not-genuine  agt2_56475aa7…     5002   14m00s
@@ -82,7 +82,7 @@ The [help overlay](img/top/top-help.png) on a wide terminal.
   processes the agent started as a tree. Enter shows it full screen:
 
 ```text
- agent-tag top  on build-1  │ ✗ 3/7 accounted for                    1 Agents   2 Log   3 Activity
+ agent-tag top  on build-1  │ ✗ 3/7 accounted for      1 Agents   2 Log   3 Activity   4 Pending 3
  ● 2 mine   ◐ 1 other   ✗ 2 invalid   ○ 2 untagged   ▒▒▒▒▒▒▒░░░░░░░▓▓▓███████          sort verdict
 ─ detail (Enter or Esc goes back) ──────────────────────────────────────────────────────────── 1/7 ─
   verdict   ✗ invalid  it claims a tag, and the claim does not hold (claim-invalid)
@@ -123,7 +123,7 @@ The [help overlay](img/top/top-help.png) on a wide terminal.
 A claim that does not hold, selected:
 
 ```text
- agent-tag top  on build-1  │ ✗ 3/7 accounted for                    1 Agents   2 Log   3 Activity
+ agent-tag top  on build-1  │ ✗ 3/7 accounted for      1 Agents   2 Log   3 Activity   4 Pending 3
  ● 2 mine   ◐ 1 other   ✗ 2 invalid   ○ 2 untagged   ▒▒▒░░░▓▓████    sort verdict · filter: invalid
   VERDICT▾    AGENT        OWNER          PURPOSE / REASON      TAG                 PID   UPTIME
   ✗ invalid   release-bot  Platform team  launcher-not-genuine  agt2_56475aa7…     5002   14m00s
@@ -159,7 +159,7 @@ On a narrow terminal the table drops the tag, then the purpose, then the owner c
 detail pane wraps:
 
 ```text
- agent-tag top  on build-1       1 Agents   2 Log   3 Activity
+ agent-tag top     1 Agents   2 Log   3 Activity   4 Pending 3
  ● 2 mine   ◐ 1 other   ✗ 2 invalid   ○ 2 untagged     sort ve…
   VERDICT▾    AGENT      OWNER      PURPOSE        PID   UPTIME
 ▶ ✗ invalid   release-…  Platform…  launcher…     5002   14m00s
@@ -194,7 +194,7 @@ logged and alerted), `revoked: denied` (watch may not end an agent of another ac
 time and the record's explanation.
 
 ```text
- agent-tag top  on build-1  │ ✗ 0/7 accounted for                    1 Agents   2 Log   3 Activity
+ agent-tag top  on build-1  │ ✗ 0/7 accounted for      1 Agents   2 Log   3 Activity   4 Pending 3
  ● 2 mine   ◐ 1 other   ✗ 2 invalid   ○ 2 untagged   ⚠ 3 lapsed   ▒▒▒▒▒░░░░░▓▓█████    sort verdict
   VERDICT▾    AGENT        OWNER          PURPOSE / REASON       TAG                 PID   UPTIME
 ▶ ● mine      release-bot  Platform team  revoked: reported      agt2_56475aa7…     4243    2h14m
@@ -227,7 +227,7 @@ time and the record's explanation.
 ```
 
 ```text
- agent-tag top  on build-1  │ ✗ 0/7 accounted for                    1 Agents   2 Log   3 Activity
+ agent-tag top  on build-1  │ ✗ 0/7 accounted for      1 Agents   2 Log   3 Activity   4 Pending 3
  ● 2 mine   ◐ 1 other   ✗ 2 invalid   ○ 2 untagged   ⚠ 3 lapsed   ▒▒▒▒▒░░░░░▓▓█████    sort verdict
 ─ detail (Enter or Esc goes back) ──────────────────────────────────────────────────────────── 1/7 ─
   verdict   ● mine  the claim held when the agent started, and its tag no longer holds (verified)
@@ -263,7 +263,7 @@ The Log tab shows the `enforced` records next to the others; their VERDICT colum
 outcome:
 
 ```text
- agent-tag top  on build-1  │ ✗ 0/7 accounted for                    1 Agents   2 Log   3 Activity
+ agent-tag top  on build-1  │ ✗ 0/7 accounted for      1 Agents   2 Log   3 Activity   4 Pending 3
  9 launch log records            g gateway view · /home/alice/.local/state/agent-tag/launches.jsonl
   TIME         EVENT         VERDICT     AGENT        OWNER              PID  DETAIL
 ▶ 11:59:48     enforced      denied      gemini       Acme Security     6001  revoked: denied (sto…
@@ -289,6 +289,82 @@ outcome:
  ↑↓ select  Enter detail  f filter  / search  g gateway  Tab activity  p pause      ? help  q quit
 ```
 
+## The Pending tab
+
+Tab 4 lists the tool calls and gateway routes that a `require_approval` rule holds, and the ones
+that have an approval ([Human approvals](approvals.md)). The tab label carries the number that
+wait. Rows are newest first, those that wait before those that are approved. It is **read-only**:
+the detail shows the command that approves a request as text, for you to run in another terminal
+or on the machine that has the approver key. It reads the approvals directory (`--approvals DIR`,
+default `$AGENT_TAG_APPROVALS` or `approvals/` next to the action log) every refresh.
+
+```text
+ agent-tag top  on build-1  │ ✗ 3/7 accounted for      1 Agents   2 Log   3 Activity   4 Pending 3
+ 3 pending, 1 approved                                 /home/alice/.local/state/agent-tag/approvals
+  ASKED        STATE       WHERE    WHAT                                 RULE                 TIMES
+▶ 11:59:20     ⏸ pending   hook     Bash: git push origin main --force…  git-push                 3
+  11:58:00     ⏸ pending   hook     Write: /etc/hosts                    outside-workspace        1
+  11:57:00     ⏸ pending   gateway  gateway: POST /anthropic/v1/messag…  opus-needs-approval      5
+  11:52:00     ● approved  hook     Bash: terraform apply -auto-approve  infra                    2
+
+
+
+
+
+─ detail ───────────────────────────────────────────────────────────────────────────────────── 1/4 ─
+  state     ⏸ pending  the hook refused the call until a person approves it
+  call      Bash: git push origin main --force-with-lease
+  approve   agent-tag approve apr_9c65b1b00a3c4cd3 --ttl 10m
+            run it with your approver key; --once makes it good for one use. This screen never
+            approves.
+  rule      git-push: pushes to main need a human
+  tag       agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815
+  agent     claude-code · host build-1
+            … 4 more lines: Enter shows all
+                                                            n: 1 note · scanned 12:00:00 · every 3s
+ ↑↓ select  Enter detail  f filter  / search  Tab agents  p pause  r refresh        ? help  q quit
+```
+
+`f` filters by state (all, pending, approved), `/` searches the call, the rule and the tag, and
+Enter shows a request in full:
+
+```text
+ agent-tag top  on build-1  │ ✗ 3/7 accounted for      1 Agents   2 Log   3 Activity   4 Pending 3
+ 3 pending, 1 approved                                 /home/alice/.local/state/agent-tag/approvals
+─ detail (Enter or Esc goes back) ──────────────────────────────────────────────────────────── 1/4 ─
+  state     ⏸ pending  the hook refused the call until a person approves it
+  call      Bash: git push origin main --force-with-lease
+  approve   agent-tag approve apr_9c65b1b00a3c4cd3 --ttl 10m
+            run it with your approver key; --once makes it good for one use. This screen never
+            approves.
+  rule      git-push: pushes to main need a human
+  tag       agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815
+  agent     claude-code · host build-1
+  asked     3 times, first 2026-12-05 11:54:00, last 2026-12-05 11:59:20
+  launch id 0f3a9c5e17d24b68
+  session   abc123
+  request   apr_9c65b1b00a3c4cd3
+
+
+
+
+
+
+
+
+
+
+
+
+
+                                                            n: 1 note · scanned 12:00:00 · every 3s
+ ↑↓ scroll  [ ] prev/next  Enter back  t theme  n notes                             ? help  q quit
+```
+
+A request whose approval ran out, or was used up, is pending again and says why (`expired`,
+`used`). Without any request the tab says how to set the rules up. Without a terminal, `--once`
+adds one line to the plain table: `N requests waiting for an approval: agent-tag approve --list`.
+
 ## The Log tab
 
 Tab 2 shows the recent records of the [launch log](spec.md): when `run`, `wrap` and `attach`
@@ -299,7 +375,7 @@ exit status, and the `agent-start`, `agent-change`, `agent-stop` and `enforced` 
 log: running `top` next to `watch` is fine. `--launch-log FILE` shows another file.
 
 ```text
- agent-tag top  on build-1  │ ✗ 3/7 accounted for                    1 Agents   2 Log   3 Activity
+ agent-tag top  on build-1  │ ✗ 3/7 accounted for      1 Agents   2 Log   3 Activity   4 Pending 3
  6 launch log records            g gateway view · /home/alice/.local/state/agent-tag/launches.jsonl
   TIME         EVENT         VERDICT     AGENT        OWNER              PID  DETAIL
 ▶ 11:59:12     agent-start   ○ untagged  Aider        –                 7420  no launcher
@@ -340,7 +416,7 @@ said it used a gateway and sent nothing (`no-gateway-traffic`). Findings come fi
 [the gateway](gateway.md#the-reconciler-join).
 
 ```text
- agent-tag top  on build-1  │ ✗ 3/7 accounted for                1 Agents   2 Gateway   3 Activity
+ agent-tag top  on build-1                         1 Agents   2 Gateway   3 Activity   4 Pending 3
  2 launches, 1 finding, 12 requests without a launch id                  u quota use · g launch log
   VERDICT     AGENT        OWNER             REQ     FWD     REJ  LAST         LAUNCH
 ▶ ! finding   unknown-launch  deadbeef  the gateway saw 4 requests of a launch no launch log or te…
@@ -380,7 +456,7 @@ gateway. Tokens are only counted for requests a token quota applies to, from the
 of the response.
 
 ```text
- agent-tag top  on build-1  │ ✗ 3/7 accounted for                1 Agents   2 Gateway   3 Activity
+ agent-tag top  on build-1                         1 Agents   2 Gateway   3 Activity   4 Pending 3
  3 quota uses, 3 refusal reasons, 842k tokens in, 170k out (3 unread)     u launches · g launch log
   QUOTA         AGENT        REQUESTS          TOKENS TODAY           REFUSED  WOULD  LAST
 ▶ daily-tokens  release-bot  –                 ████████ 1.01M/1M            2      –  11:59:20
@@ -416,7 +492,7 @@ the tool, its class, what it was about (the program of a shell command, a file p
 MCP server and tool), the result and how long the tool ran.
 
 ```text
- agent-tag top  on build-1  │ ✗ 3/7 accounted for                    1 Agents   2 Log   3 Activity
+ agent-tag top  on build-1  │ ✗ 3/7 accounted for      1 Agents   2 Log   3 Activity   4 Pending 3
  10 tool calls   1 failed   1 refused   2 prompts                         hook 7 · otel 4 · 2 files
   TIME         SRC    AGENT        TOOL               CLASS   WHAT               RESULT       TOOK
 ▶ 11:59:55     hook   release-bot  Bash               shell   go                 running         –
@@ -445,7 +521,7 @@ MCP server and tool), the result and how long the tool ran.
 
 
                                                             n: 1 note · scanned 12:00:00 · every 3s
- ↑↓ select  Enter detail  f filter  / search  Tab agents  p pause  r refresh        ? help  q quit
+ ↑↓ select  Enter detail  f filter  / search  Tab pending  p pause  r refresh       ? help  q quit
 ```
 
 The summary line counts the calls, the failed ones, the ones the agent's own permission decision
@@ -455,7 +531,7 @@ Enter shows a call in full: the decision, the agent and its verdict, the tag, th
 ids, and the launch id that joins it to the launch log, the gateway log and the EDR telemetry.
 
 ```text
- agent-tag top  on build-1  │ ✗ 3/7 accounted for                    1 Agents   2 Log   3 Activity
+ agent-tag top  on build-1  │ ✗ 3/7 accounted for      1 Agents   2 Log   3 Activity   4 Pending 3
  10 tool calls   1 failed   1 refused   2 prompts                         hook 7 · otel 4 · 2 files
 ─ detail (Enter or Esc goes back) ─────────────────────────────────────────────────────────── 2/12 ─
   call      mcp__memory__create_entities · class mcp · summary memory/create_entities
@@ -512,7 +588,7 @@ columns; any key closes it.
 | Key | What it does |
 | --- | --- |
 | `↑` `↓` `j` `k` | Select a row. `PgUp` `PgDn` page, `Home` and `End` (or `G`) jump. |
-| `Tab` `Shift-Tab` `1` `2` `3` | Switch between the Agents, the Log and the Activity tab. |
+| `Tab` `Shift-Tab` `1` `2` `3` `4` | Switch between the Agents, the Log, the Activity and the Pending tab. |
 | `Enter` `d` | Show the detail of the selected row full screen; `↑` `↓` scroll it, `[` `]` step to the previous and next row, `Esc` or `Enter` goes back. |
 | `s` `S` | Sort the agents by the next column (verdict, agent, owner, pid, uptime), or reverse the order. |
 | `f` | Filter by verdict (all, mine, other, invalid, untagged); on the Log tab by kind (all, launch, watch, refused); on the Activity tab by tool class (all, shell, file, mcp, web, other, prompt, failed, denied). |
@@ -528,17 +604,17 @@ columns; any key closes it.
 | `q` `Ctrl-C` | Quit. A `SIGTERM` or a closed terminal also quits and restores the terminal. |
 
 ```text
- agent-tag top  on build-1  │ ✗ 3/7 accounted for                    1 Agents   2 Log   3 Activity
+ agent-tag top  on build-1  │ ✗ 3/7 accounted for      1 Agents   2 Log   3 Activity   4 Pending 3
  ● 2 mine   ◐ 1 other   ✗ 2 invalid   ○ 2 untagged   ▒▒▒▒▒▒▒░░░░░░░▓▓▓███████          sort verdict
   VERDICT▾    AGENT        OWNER          PURPOSE / REASON      TAG                 PID   UPTIME
 ▶ ✗ invalid ┌─ agent-tag top: keys ────────────────────────────────────────────────────┐  14m00s
   ✗ invalid │ Move                                                                     │   3h00m
   ○ untagged│ ↑ ↓  j k      select a row; PgUp PgDn page, Home End jump                │   1d02h
-  ○ untagged│ Tab  1  2  3  Agents, Log and Activity tabs                              │     48s
+  ○ untagged│ Tab  1 2 3 4  Agents, Log, Activity and Pending tabs                     │     48s
   ◐ other   │ Enter  d      full detail of the selected row; [ ] step through rows     │   5m07s
   ● mine    │ Find                                                                     │   2h14m
   ● mine    │ s  S          sort the agents by the next column; reverse it             │  31m00s
-            │ f             filter by verdict, kind (log) or tool class (activity)     │
+            │ f             filter by verdict, kind (log), tool class (activity) or s… │
             │ /             search; Esc clears the search and the filter               │
             │ g  u          Log tab: gateway view; u: quota use and refusals           │
             │ Screen                                                                   │
@@ -590,6 +666,7 @@ sequences, and the notes on stderr:
 
 ```text
 7 agents on build-1: 2 mine, 1 other, 2 invalid, 2 untagged
+3 requests waiting for an approval: agent-tag approve --list
 VERDICT     AGENT        OWNER          PURPOSE / REASON      TAG                 PID   UPTIME
 ✗ invalid   release-bot  Platform team  launcher-not-genuine  agt2_56475aa7…     5002   14m00s
 ✗ invalid   evil         Platform team  binding-mismatch:exe  agt2_56475aa7…     6002    3h00m

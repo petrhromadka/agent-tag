@@ -21,6 +21,7 @@ import (
 
 func (a *App) keygen(args []string) int {
 	fs, home := a.flags("keygen")
+	approver := fs.Bool("approver", false, "create an approver key pair instead: the key of a person who approves tool calls and gateway routes ('agent-tag approve'); it cannot sign tags")
 	asJSON := a.jsonFlag(fs)
 	pos, code, ok := a.parse(fs, args)
 	if !ok {
@@ -38,6 +39,9 @@ func (a *App) keygen(args []string) int {
 	if err != nil {
 		a.errorf("%v", err)
 		return exitInvalid
+	}
+	if *approver {
+		return a.keygenApprover(s, pub, priv, *asJSON)
 	}
 	kid, err := s.SaveKeyPair(pub, priv)
 	if err != nil {
@@ -63,6 +67,37 @@ func (a *App) keygen(args []string) int {
 	})
 	fmt.Fprintf(a.Stdout, "\nShare the public key so others can verify your tags ('agent-tag trust <file>'),\n")
 	fmt.Fprintf(a.Stdout, "and put the key id in your EDR allow-list. Next: agent-tag issue --owner <you> --agent <name>\n")
+	return exitOK
+}
+
+// keygenApprover saves and reports a new approver key pair.
+func (a *App) keygenApprover(s *store.Store, pub ed25519.PublicKey, priv ed25519.PrivateKey, asJSON bool) int {
+	kid, err := s.SaveApproverKeyPair(pub, priv)
+	if err != nil {
+		a.errorf("%v", err)
+		return exitInvalid
+	}
+	priv0, pub0 := filepath.Join(s.Root, "approver-keys", kid+".key"), filepath.Join(s.Root, "approver-keys", kid+".pub")
+	if asJSON {
+		return a.printJSON(struct {
+			Kind        string `json:"kind"`
+			KeyID       string `json:"key_id"`
+			Fingerprint string `json:"fingerprint"`
+			PrivateKey  string `json:"private_key"`
+			PublicKey   string `json:"public_key"`
+		}{"approver", kid, tag.Fingerprint(pub), priv0, pub0})
+	}
+	st := a.outStyle()
+	fmt.Fprintf(a.Stdout, "%s approver key %s\n\n", st.green("created"), st.bold(kid))
+	writeFields(a.Stdout, st, "  ", []field{
+		{"key id", kid},
+		{"fingerprint", tag.Fingerprint(pub)},
+		{"private key", priv0 + st.dim("  (keep it secret)")},
+		{"public key", pub0},
+	})
+	fmt.Fprintf(a.Stdout, "\nThis machine trusts the key as an approver now. Machines that should accept its approvals run\n")
+	fmt.Fprintf(a.Stdout, "'agent-tag trust --approver <file>' with the public key, or follow a trust bundle that lists it.\n")
+	fmt.Fprintf(a.Stdout, "An agent that runs as this account can read the private key: keep it where the agent cannot (docs/approvals.md).\n")
 	return exitOK
 }
 
@@ -667,6 +702,7 @@ type revokeResult struct {
 func (a *App) trust(args []string) int {
 	fs, home := a.flags("trust")
 	org := fs.Bool("org", false, "trust the key to sign org trust bundles (lists of owner keys to trust), not tags")
+	approver := fs.Bool("approver", false, "trust the key as an approver (a public key written by 'agent-tag keygen --approver'): its approvals count for the hook and the gateway")
 	asJSON := a.jsonFlag(fs)
 	pos, code, ok := a.parse(fs, args)
 	if !ok {
@@ -676,22 +712,35 @@ func (a *App) trust(args []string) int {
 		a.failf("pass the .pub file the owner gave you: 'agent-tag trust <owner.pub>'", "trust needs one public key file")
 		return exitUsage
 	}
+	if *org && *approver {
+		a.errorf("trust: --org and --approver exclude each other")
+		return exitUsage
+	}
 	s, ok := a.open(*home)
 	if !ok {
 		return exitInvalid
 	}
-	pub, err := s.AddTrusted(pos[0], *org)
+	var pub ed25519.PublicKey
+	var err error
+	if *approver {
+		pub, err = s.AddTrustedApprover(pos[0])
+	} else {
+		pub, err = s.AddTrusted(pos[0], *org)
+	}
 	if err != nil {
 		a.errorf("%v", err)
 		return exitInvalid
 	}
 	what, where := "key", "trusted"
-	if *org {
+	switch {
+	case *org:
 		what, where = "org key", "org"
+	case *approver:
+		what, where = "approver key", "approvers"
 	}
 	pol, perr := policy.Load()
 	if *asJSON {
-		res := map[string]any{"key_id": tag.KeyID(pub), "fingerprint": tag.Fingerprint(pub), "org": *org, "machine_policy_in_force": pol != nil}
+		res := map[string]any{"key_id": tag.KeyID(pub), "fingerprint": tag.Fingerprint(pub), "org": *org, "approver": *approver, "machine_policy_in_force": pol != nil}
 		a.printJSON(res)
 	} else {
 		st := a.outStyle()
