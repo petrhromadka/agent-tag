@@ -99,6 +99,7 @@ Linux, macOS and Windows.
 | v59 | Shared Signals: `internal/ssf` (SET, subjects, signing with EdDSA or RS256, transmitter, receiver), `agent-tag ssf serve\|receive\|emit\|flush\|status\|clear\|verify\|jwks`, the `ssf-push` connector target, `revoke` and `watch --enforce` sending CAEP `credential-change` / `session-revoked` and RISC `credential-compromise` to push, poll and file receivers, a received revocation honoured by `watch --enforce` and the gateway (`ssf-revoked`), an optional WISE profile, and `publish` writing the transmitter metadata (done) | A revocation was a fact agent-tag knew and nothing else did, and an identity provider that disabled an agent could not stop its processes on a machine |
 | v66 | Docs truth pass after v0.35.0: SECURITY.md, GOVERNANCE.md, CONTRIBUTING.md, `limits.md` and the getting-started page say that `v0.35.0` exists and which versions get fixes; the README, SECURITY.md and the specification say what limit 7 says about revocation (`watch --enforce=stop` ends a running agent, opt-in); the README capability table has a **Since** column (`v0.35.0` or `main`) and the `go install ...@main` alternative; the quick start shows the output of `issue` under `issue`; the two broken tables of the CLI reference render; `mkdir -p` before the completion scripts, bash for `gen-man.sh`, `--out` for the release build in `install.md` (done) | A new user installed `v0.35.0` and met `unknown command` on 13 commands the README presented as available, a security reviewer found a policy that said no release existed, and the README said a revoked agent keeps running although v40 stops it |
 | v67 | Executable docs: an end-to-end test (`e2e/docs_test.go`) runs the commands of the README ("Try it in 60 seconds", "Quick start"), `getting-started.md` and `onboarding.md` in a sandbox account against the built binary, with `sh -c "echo hello"` for the agent, and compares the output the pages show with the real output (ids, times, paths and process ids are placeholders); a marker comment in front of every `sh` and `text` block says run, output or skip with a reason; `TestCLIReferenceMatchesHelp` checks `docs/reference/cli.md` against `agent-tag man` in both directions (a documented command or flag that does not exist, a command or flag that is neither on the page nor on the list of flags left out on purpose); both run in the `test` job on Linux, macOS and Windows in a few seconds; the page now documents `--home` and the bindings, `--pub`, `--revocations` and `--host` flags of `issue`, `verify` and `run` (done) | The commands of the README were checked once by hand (the audit of round 2) and nothing kept them true: a renamed flag or a changed output line would have reached a new user first |
+| v71 | Fuzz the parsers of untrusted input: 67 native fuzz targets in 26 packages (every reconcile telemetry reader, the launch, action, gateway and chain log readers, receipts, the DSSE and in-toto BOM verifier, status lists, approval records, the agent-config parsers of `inventory`, and `reconcile` itself); `scripts/fuzz.sh` takes `--shard K/N` and `--check-docs`, the `fuzz` workflow runs eight slices so the weekly 5-minute run covers every target inside the job limit (done) | SECURITY.md puts a crafted telemetry export, launch log, gateway log or catalog file that crashes the process in scope and only 11 targets, none of them a reader of those files, existed |
 
 ### v2: Honest baseline
 
@@ -1046,7 +1047,8 @@ Details and how to run each check: [Code quality and supply-chain checks](qualit
   workflow sets `permissions:`, and checkout does not persist the token; `scripts/lint.sh
   workflows` keeps it so.
 - Native fuzz targets for the tag parser and verifier, the other signed documents, and the RFC 9421
-  `Signature-Input`, `Signature` and `Content-Digest` parsers and signer. They run as seeds in
+  `Signature-Input`, `Signature` and `Content-Digest` parsers and signer (v71 extends them to every
+  parser of untrusted input). They run as seeds in
   `go test`, for 15 seconds each in the `fuzz` workflow on every pull request and for 5 minutes
   each weekly (`scripts/fuzz.sh`).
 - Coverage without a service: `scripts/coverage.sh` merges the unit profile (`-coverpkg=./...`) with
@@ -2398,3 +2400,30 @@ test that finds the next one.
   gate does not block a merge (C1); the Scorecard alerts (`BranchProtection`, `CodeReview`, `Maintained`, `CIIBestPractices`) are untouched;
   no race-detector job, so `dynamic_analysis_enable_assertions` is the one criterion marked Not met; nothing reads `SECURITY-INSIGHTS.yml`
   yet and CI does not run `cue vet`.
+
+### v71: Fuzz the parsers of untrusted input
+
+- **Targets.** 56 new native fuzz targets (`docs/quality.md#fuzzing` lists all 67 with the property of each): the readers of the Defender,
+  Sysmon, Falcon, osquery, Elastic, OTLP and Defender inventory (`agentsinfo`) exports and of the file, egress, launch log, GitHub audit and
+  git inputs; the action log and hook input parsers; the gateway log summary; the chain and checkpoint verifier; the launch log writer;
+  receipts, passports and grants; the DSSE envelope, in-toto statement and CycloneDX parsers and `bom.Evaluate`; status list tokens,
+  lists and claims; approval requests and approvals; the JSON, JSONC and TOML readers of `inventory`, `Collect` over any bytes in any
+  agent's configuration files and the redaction of credentials; and `reconcile` end to end over six inputs at once.
+- **Properties.** Never panic; never write (the targets that touch a directory compare its tree before and after; `reconcile` runs in an
+  empty directory that must stay empty); never `verified`, valid or intact unless a trusted key made the signature or every link holds, which
+  the target checks with a second implementation of the rule; `reconcile` with no trusted key has no row, in any section of the report, that
+  says `verified` or `other-owner`. The telemetry readers share theirs in `internal/telemetry/fuzzcheck` (determinism, an `emit` error
+  stops the read, `Normalize` is idempotent).
+- **Seeds** are the existing testdata (golden inputs of every reader and the reconcile scenario), signed artifacts built in the target
+  with fixed keys and a fixed clock, and malformed shapes (empty, NUL, deep nesting, a long line, invalid UTF-8).
+- **Defects found and fixed,** each input kept as a seed: `git.RepoOfRemote("0@0: /0")` returned a blank owner; the GitHub audit reader
+  emitted an event whose action was only blanks; `inventory` showed the user and password of an MCP server URL that Go could not parse
+  (a `#` in the password, a space in the user name) - such a URL that holds an `@` now shows nothing after `scheme://`.
+- **CI.** `scripts/fuzz.sh --shard K/N` runs a slice of the sorted target list; the `fuzz` workflow runs eight slices (15 s per target on a
+  push or pull request, 5 minutes weekly, about nine targets and under an hour per slice), uploads `fuzz-crashers-<slice>`, and runs
+  `scripts/fuzz.sh --check-docs`, which fails when a target has no row in `docs/quality.md`.
+- **Tests:** the fuzz targets themselves (their seeds run in `go test ./...` on Linux, macOS and Windows); each target ran 60 seconds
+  locally with no failure; no new dependency.
+- Not done: see [limits](limits.md#fuzzing). No OSS-Fuzz or ClusterFuzzLite (a captain call); the readers are fuzzed one at a time through
+  their Go API, not through the CLI; there is no corpus kept between CI runs; the gateway's request path and the dashboard's handlers are
+  not fuzzed; `git.Read` (a `git` process) and the code that reads a directory tree of skills beyond one `SKILL.md` are not.

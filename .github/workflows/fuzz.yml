@@ -1,9 +1,13 @@
 name: fuzz
 
-# Native Go fuzzing of the tag parser and verifier and of the RFC 9421 signature parser
-# (docs/quality.md#fuzzing). Every push and pull request mutates each target for a few seconds;
-# once a week each target gets minutes. A crashing input is attached to the run as an artifact:
-# commit it under testdata/fuzz/ with the fix and `go test` runs it from then on.
+# Native Go fuzzing of the parsers of untrusted input (docs/quality.md#fuzzing): the tag and
+# signature parsers, every telemetry reader of reconcile, the launch, action, gateway and chain
+# readers, receipts, the BOM verifier, status lists, approval records and the agent-config parsers
+# of inventory. Every push and pull request mutates each target for a few seconds; once a week each
+# target gets minutes. The targets are spread over eight jobs (scripts/fuzz.sh --shard K/8, round
+# robin over the sorted list), so that the weekly run of every target stays inside the job budget
+# however many targets there are. A crashing input is attached to the run as an artifact: commit it
+# under testdata/fuzz/ with the fix and `go test` runs it from then on.
 
 on:
   push:
@@ -26,9 +30,15 @@ concurrency:
 
 jobs:
   fuzz:
+    name: fuzz (slice ${{ matrix.shard }} of 8)
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     env:
+      SHARD: ${{ matrix.shard }}
       FUZZ_TIME: ${{ github.event_name == 'schedule' && '5m' || github.event_name == 'workflow_dispatch' && inputs.time || '15s' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -37,11 +47,13 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-      - name: fuzz every target for ${{ env.FUZZ_TIME }}
-        run: scripts/fuzz.sh --time "$FUZZ_TIME"
+      - name: every target is documented
+        run: scripts/fuzz.sh --check-docs
+      - name: fuzz slice ${{ matrix.shard }} of 8 for ${{ env.FUZZ_TIME }} per target
+        run: scripts/fuzz.sh --time "$FUZZ_TIME" --shard "$SHARD/8"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
-          name: fuzz-crashers
+          name: fuzz-crashers-${{ matrix.shard }}
           path: "**/testdata/fuzz/**"
           if-no-files-found: ignore

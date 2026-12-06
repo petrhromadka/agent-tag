@@ -126,7 +126,13 @@ func RepoOfRemote(remote string) string {
 	if len(parts) != 2 || parts[0] == "" || parts[1] == "" {
 		return ""
 	}
-	return clip(parts[0] + "/" + parts[1])
+	// clip trims, drops control characters and cuts: what is left must still
+	// be two names ("0@0: /0" is a blank owner, a very long owner has no name).
+	repo := clip(parts[0] + "/" + parts[1])
+	if owner, name, ok := strings.Cut(repo, "/"); !ok || owner == "" || name == "" {
+		return ""
+	}
+	return repo
 }
 
 // start runs git log and returns its output.

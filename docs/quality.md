@@ -9,7 +9,7 @@ runners and needs no token, secret or account at another service.
 | [golangci-lint](#static-analysis) | Bugs, unchecked errors, insecure patterns, style drift | `lint.yml` | `scripts/lint.sh lint` |
 | [govulncheck](#vulnerabilities-in-dependencies-and-the-toolchain) | Known vulnerabilities the code actually calls, in the Go toolchain or a module | `govulncheck.yml` | `scripts/lint.sh vuln` |
 | [CodeQL](#codeql) | Data-flow security bugs | `codeql.yml` | (GitHub only) |
-| [Fuzzing](#fuzzing) | Panics and wrong answers on hostile input in the tag and signature parsers | `fuzz.yml` | `scripts/fuzz.sh` |
+| [Fuzzing](#fuzzing) | Panics, writes and wrong answers on hostile input in every parser of untrusted bytes: tags, signatures, telemetry exports, logs, receipts, BOMs, status lists, approvals, agent configuration | `fuzz.yml` | `scripts/fuzz.sh` |
 | [Coverage](#coverage) | Code no test runs | `ci.yml` (Linux) | `scripts/coverage.sh` |
 | [Flake hunt](#flake-hunt) | Tests that fail now and then, on Windows | `flake-hunt.yml` | `go test -count=50 -run <test> <package>` |
 | [Pinned actions](#pinned-actions-and-token-permissions) | Workflow steps that can change under you; tokens with more rights than a job needs | `lint.yml` | `scripts/lint.sh workflows` |
@@ -111,15 +111,74 @@ worked examples and a few malformed inputs, on every platform.
 | `FuzzCardSign` | `internal/card` | For any Agent Card `Parse` accepts, signing and adding the signature leaves the signed payload, name and provider unchanged, and the signature verifies with the signing key and no other |
 | `FuzzCardVerify` | `internal/card` | `Verify` of any card never panics, and a signature it accepts has a key, `EdDSA` and a `kid` |
 | `FuzzSigAgent` | `internal/card` | A Signature Agent Card that `Build` writes always passes `CheckSigAgent`; strings that are not UTF-8 are refused, not rewritten |
+| `FuzzRead` | `internal/telemetry/defender` | The Defender reader (advanced hunting CSV, Graph and API JSON) never panics, reads the same bytes to the same events twice, hands an error of `emit` back, and gives events that `Normalize` leaves unchanged |
+| `FuzzRead`, `FuzzEach` | `internal/telemetry/sysmon` | The Sysmon reader (XML, JSON, UTF-16) and its record iterator satisfy the same properties |
+| `FuzzRead` | `internal/telemetry/osquery` | The osquery reader (result log, batch, snapshot, `osqueryi`, `es_process_events`) satisfies the same properties |
+| `FuzzRead` | `internal/telemetry/falcon` | The Falcon reader (CSV, JSON, NDJSON) satisfies the same properties |
+| `FuzzRead` | `internal/telemetry/elastic` | The Elastic reader (Defend and Winlogbeat NDJSON, search responses) satisfies the same properties |
+| `FuzzRead` | `internal/telemetry/agentsinfo` | The Defender agent inventory reader satisfies the same properties, and every profile names its source |
+| `FuzzRead`, `FuzzDecode` | `internal/telemetry/launches` | A launch log read as telemetry gives only events marked self-reported; `Decode` accepts version 1 and nothing else |
+| `FuzzRead`, `FuzzDecode` | `internal/telemetry/otel` | The OTLP reader never fails on in-memory input and its counts add up; every record it maps is accepted by the action log decoder, has the source `otel`, carries no arguments in clear and has well-formed launch and tag ids; attributes, bodies and names stay within the reader's bounds |
+| `FuzzReadEvents`, `FuzzReadSysmon`, `FuzzReadDefender`, `FuzzReadOSQuery`, `FuzzReadESLogger` | `internal/telemetry/files` | The file event readers satisfy the common properties; what they emit passes `Validate` (an operation, a path within `MaxPath`, a time) |
+| `FuzzReadEvents`, `FuzzReadSysmon`, `FuzzReadDefender`, `FuzzReadElastic`, `FuzzReadZeek` | `internal/telemetry/network` | The egress readers satisfy the common properties and emit only DNS and connect events |
+| `FuzzProxyReader`, `FuzzParseProxyColumns` | `internal/telemetry/network` | For any CSV and any accepted column map the proxy reader emits only connections that name a host; an accepted column map is written back by `String` and parses to the same map |
+| `FuzzRead`, `FuzzGrantsWorkflowWrite` | `internal/telemetry/github` | An audit event keeps every text to 300 runes without control characters and always has an action; `GrantsWorkflowWrite` is true only for scopes that name `workflow` |
+| `FuzzParse`, `FuzzTrailers`, `FuzzParsePerson`, `FuzzRepoOfRemote` | `internal/telemetry/git` | The `git log` parser emits only commit hashes as ids, at most `MaxTrailers` trailers and cleaned, bounded text; a remote names a repository as two non-empty parts or nothing |
+| `FuzzDecode` | `internal/audit` | `Decode` of an action log line never panics; what it accepts has the documented version, phase, decision, tool, ids and digest, and written back it decodes to the same record |
+| `FuzzHookInput` | `internal/audit` | `ReadInput` and `Parse` of a hook input in any agent's dialect never panic; the record made of it is bounded, valid UTF-8 without control characters, names a tool, has no arguments in clear unless asked, and `Decode` accepts it |
+| `FuzzCanonical`, `FuzzClean`, `FuzzIDs` | `internal/audit` | `Canonical` returns one JSON value that is its own canonical form; `Clean` returns valid UTF-8 within its limit without control or format characters, so an agent's string cannot forge a log line; the id checks accept only the documented shapes |
+| `FuzzSummarizeLog` | `gateway` | `SummarizeLog` of any gateway log never panics, counts skipped lines within the line count, lists a bounded number of refusal reasons and quotas, and every quota's fill is from 0 to 1 |
+| `FuzzLine` | `internal/chain` | `ParseFields`, `IsCheckpoint`, `StateOf` and `Hash` never panic and agree; a checkpoint that `ParseCheckpoint` accepts stops verifying when its head or the record it covers changes |
+| `FuzzVerify` | `internal/chain` | `Verify` of any log, rotated log and checkpoint file never panics and writes nothing into the directory; it reports "intact" only when every link holds (checked by a second implementation), the counted signers are the trusted key and no checkpoint attests a missing record |
+| `FuzzAppend` | `internal/launchlog` | `Append` of a record with any text writes one line per record and nothing outside the log's directory; each line is the record with the next sequence number and the hash of the line before, and the chain verifies intact |
+| `FuzzReceiptChain` | `internal/passport` | The receipt parsers and `CheckReceiptChain` never panic; a chain with no failed check has every receipt signed by the one trusted key, a receipt whose claims changed after signing does not verify, and with no trusted key no signature check passes |
+| `FuzzGrants` | `internal/passport` | `GrantCovers` and `AttenuatesGrants` never panic and agree; an accepted child never has a larger body limit, another port or a method the parent lacks |
+| `FuzzPassport` | `internal/passport` | `Parse`, `Checks`, `CheckController` and `VerifySignature` never panic; an unsigned claim set never verifies and a passport that verifies stops verifying when its claims change |
+| `FuzzEnvelope` | `internal/bom` | `ParseEnvelope`, `Body`, `PAE` and `Verify` never panic; with no trusted key or a wrong one no signature verifies, and one verifies only if a trusted key signed that type and payload (checked by a second implementation) |
+| `FuzzSignVerify` | `internal/bom` | A signed DSSE envelope verifies with its key and no other, a change to its type, payload or signature stops it, and different (type, body) pairs never share a pre-authentication encoding |
+| `FuzzEvaluate` | `internal/bom` | `Evaluate` returns ok, drifted or not-compared only for a BOM a trusted key signed; with no key or the wrong one every file is invalid |
+| `FuzzStatement` | `internal/bom` | `ParseStatement`, `Document`, `ParseDocument`, `Digest` and `Compare` never panic; an accepted statement is in-toto v1 for CycloneDX with valid subjects |
+| `FuzzDecode`, `FuzzList` | `internal/statuslist` | `Decode` never panics or expands past `MaxBytes` and round-trips through `Encode`; an index out of range is `ErrOutOfRange`; growing and widening a list keep every status |
+| `FuzzToken` | `internal/statuslist` | `Parse` never panics; a token verifies only if the key made its signature, and a lookup never answers from an unsigned list or calls an out-of-range index valid |
+| `FuzzClaim` | `internal/statuslist` | `ParseClaim`, `Validate` and `CheckURI` never panic; an accepted claim has an absolute URI of at most 500 characters without space, control character or fragment, and a non-negative index |
+| `FuzzRequestFile` | `internal/approval` | `Read`, `Find` and `Scan` of any request file and stored grant never panic and write nothing; a request is approved only by a grant signed by a trusted approver for that digest and tag |
+| `FuzzApprovalToken` | `internal/approval` | `Verify`, `Install` and `Lookup` never panic; with no key or a wrong one they return nothing and write nothing; with the signing key the approval is for the digest and subject asked and inside its window, and a once-approval is good for one `Lookup` |
+| `FuzzCollect` | `internal/inventory` | `Collect` over any bytes in any agent's configuration files (JSON, JSONC, TOML, rules, skills) never panics, writes nothing below the account, and its inventory is JSON that `ParseInventory` reads back to the same inventory |
+| `FuzzParseConfigFormats` | `internal/inventory` | The JSON, JSONC and TOML readers never panic, and valid JSON is read by the JSONC reader to the same value |
+| `FuzzRedaction` | `internal/inventory` | What a configuration says about credentials never reaches the inventory: environment values, the argument after a credential flag, `--token=...` and the user, password and query values of a URL (also of a URL that Go cannot parse) |
+| `FuzzReconcile` | `internal/reconcile` | Reconciling any telemetry, launch log, gateway log, action log, OpenTelemetry export and cloud audit log together never panics, leaves no file behind, renders every output format, and calls no agent verified or of another owner unless its tag exists among the signed tags; with no key trusted no row of the report claims either verdict |
+| `FuzzReconcileOutputStable` | `internal/reconcile` | Two runs over the same inputs write the same bytes in every format |
 
-`scripts/fuzz.sh [--time 20s] [target-regexp]` finds every target and mutates each in turn. The
-`fuzz` workflow runs it for 15 seconds per target on every push and pull request and for 5 minutes
-per target once a week (`workflow_dispatch` takes a time). The targets found no defect in their
-first minutes; they pin the properties above for the next change.
+What the properties of the newer targets have in common (v71): a reader of untrusted bytes returns
+or reports an error and never panics; it writes nothing (the targets that touch a directory compare
+the tree before and after); and nothing it reads makes an agent `verified`, or an approval, a
+receipt, a BOM or a status list valid, unless a trusted key made the signature, which the target
+checks again with a second, independent implementation of the same rule. The fuzzer holds no
+private key, so a mutation can never forge one. The telemetry readers share their properties in
+`internal/telemetry/fuzzcheck`: the same bytes read twice give the same events, an error from the
+`emit` callback stops the read and comes back out, and `Normalize` of an event changes nothing the
+second time.
+
+`scripts/fuzz.sh [--time 20s] [--shard K/N] [--list] [--check-docs] [target-regexp]` finds every
+target and mutates each in turn. `--check-docs` fails when a target has no row in the table above
+(it runs in the `fuzz` workflow, so a new target cannot go undocumented). The `fuzz` workflow
+spreads the targets over eight jobs (`--shard K/8`, round robin over the sorted list) and runs each
+for 15 seconds per target on every push and pull request and for 5 minutes per target once a week
+(`workflow_dispatch` takes a time, and a slice of about nine targets has to finish within the
+90-minute job limit, so keep it under 9 minutes). Run all of them for a minute each with
+`scripts/fuzz.sh --time 60s`; it takes about as many minutes as there are targets.
+
+The first minutes of the newer targets found three defects, each fixed with its input kept as a
+seed under `testdata/fuzz/`: `git.RepoOfRemote` returned a blank owner for `0@0: /0`; the GitHub
+audit reader emitted an event whose action was only blanks; and `inventory` showed the user and
+password of an MCP server URL that Go cannot parse (a space in the user name, a `#` in the
+password), which an inventory must never show (it now shows nothing after `scheme://` for such a
+URL that holds an `@`). The other properties held; the first runs of the chain, BOM and launch log
+targets failed only because a property was written too strictly, and the inputs stay as seeds.
 
 When a target fails, Go writes the input to `testdata/fuzz/<Target>/<hash>` in the package. Fix
 the code, commit that file with the fix, and `go test` runs it from then on. In CI the file is
-attached to the run as the `fuzz-crashers` artifact.
+attached to the run as the `fuzz-crashers-<slice>` artifact of the job that found it.
 
 ## Coverage
 

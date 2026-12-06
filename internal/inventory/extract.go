@@ -137,6 +137,9 @@ func joinNote(a, b string) string {
 func redactURL(raw string) (display, hashed string) {
 	u, err := url.Parse(raw)
 	if err != nil || u.Host == "" {
+		// Not a URL Go can take apart (a malformed one, or one with a user and
+		// no host): the user and password and the query still must not show.
+		raw = hideUnparsable(raw)
 		if i := strings.IndexAny(raw, "?#"); i >= 0 {
 			raw = raw[:i]
 		}
@@ -159,6 +162,19 @@ func redactURL(raw string) (display, hashed string) {
 	s := u.String()
 	s = strings.ReplaceAll(s, "%3Credacted%3E", "<redacted>")
 	return s, s
+}
+
+// hideUnparsable returns a "scheme://..." string that net/url refuses to take
+// apart, or that has a user and no host, with nothing after the "://" when it
+// holds an "@": a user and password may hold a "/", a "?" or a "#", so there is
+// no telling where they end, and a display that shows less is better than one
+// that shows half a password. A string without an "@" has no user to hide.
+func hideUnparsable(raw string) string {
+	i := strings.Index(raw, "://")
+	if i < 0 || !strings.Contains(raw[i+3:], "@") {
+		return raw
+	}
+	return raw[:i+3] + "<redacted>"
 }
 
 var secretFlag = []string{"key", "token", "secret", "password", "passwd", "auth", "credential", "bearer"}

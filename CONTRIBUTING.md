@@ -82,8 +82,8 @@ go test ./e2e -run TestFleetScenario -count=1
 ```
 
 CI also runs `scripts/lint.sh` (golangci-lint for Linux, Windows and macOS, govulncheck, and a check
-that every workflow action is pinned to a commit) and fuzzes the tag and signature parsers
-(`scripts/fuzz.sh`). Run `scripts/lint.sh lint` before you push Go code: it builds the pinned
+that every workflow action is pinned to a commit) and fuzzes every parser of untrusted input
+(`scripts/fuzz.sh`; a new target needs a row in the table of `docs/quality.md`). Run `scripts/lint.sh lint` before you push Go code: it builds the pinned
 golangci-lint, and a finding is fixed in the code rather than waived
 ([Code quality and supply-chain checks](docs/quality.md)).
 

@@ -1225,3 +1225,30 @@ What the fixes of the first CodeQL findings (v70, [Code quality](quality.md#code
    neither works the script skips the schema check, and in CI it fails. A `check-jsonschema` already on
    the `PATH` is used as it is, unpinned.
 
+## Fuzzing
+
+What the fuzz targets of v71 ([Code quality](quality.md#fuzzing)) do not do.
+
+1. **Minutes, not days.** Each target ran 60 seconds locally and runs 15 seconds on a pull request and 5 minutes
+   a week in CI. That finds the shallow defects (three, in the first minutes); a parser with deeper state may need
+   hours, and no corpus is kept between runs, so each run starts from the seeds.
+2. **No continuous fuzzing service.** OSS-Fuzz and ClusterFuzzLite are not enrolled (a repository decision for
+   the owner). Nobody is told of a crash except through the failed `fuzz` run and its `fuzz-crashers` artifact.
+3. **The Go API, not the program.** A target calls the reader or verifier, not the `agent-tag` binary, so the
+   flag parsing, file opening and exit codes around it are not fuzzed. A reader that takes an `io.Reader` is
+   not tested for "never writes" at all (it cannot, by construction); the targets that take a directory check
+   that its tree is the same afterwards, which does not see a write somewhere else.
+4. **"Never verified" is checked against what the fuzzer can make.** The fuzzer holds no private key, so it
+   cannot produce a signature a trusted key made; it cannot show that a verifier is right about one, only that
+   it never says yes to one that is not. The second implementation of the rule in a target is written by the
+   same people as the first.
+5. **Some inputs are skipped on purpose.** `FuzzCollect` skips configuration files that name `/proc`, `/sys` or
+   `/dev`, because the reader hashes the regular files a command names and hashing a pseudo file is not what is
+   under test. `FuzzReconcile` and the inventory targets bound their input (64 KiB to 256 KiB), so a pathological
+   input that needs more is not tried.
+6. **Not fuzzed:** the gateway's request path and the dashboard handlers (v71 covers its log summary), `git.Read`
+   (it runs `git`; its parser is fuzzed instead), the skills directory walk beyond one `SKILL.md`, the CLI argument
+   parsers and the managed-settings files of `managed`.
+7. **`approval.Lookup` with an empty token and a digest shorter than 16 characters panics** in `tag.RequestID`.
+   Every caller passes a 64-character digest the program computed, so the target asks for no other; the function
+   still trusts its caller.
