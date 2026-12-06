@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"sort"
 	"strconv"
 	"strings"
 	"testing"
@@ -583,20 +584,20 @@ func (s *docSandbox) normActual(text string) []string {
 			text = strings.ReplaceAll(text, h, "~")
 		}
 	}
-	if s.rawAccount != "" {
-		text = strings.ReplaceAll(text, s.rawAccount, docAccount)
+	// the names of the machine and the account, longest first: the host name can contain the
+	// account name (runner, runnervm5g69j) and DOMAIN\name contains both
+	names := []struct{ from, to string }{{s.rawAccount, docAccount}, {s.host, docHost}, {s.account, docAccount}}
+	sort.SliceStable(names, func(i, j int) bool { return len(names[i].from) > len(names[j].from) })
+	for _, n := range names {
+		if len(n.from) >= 3 {
+			text = strings.ReplaceAll(text, n.from, n.to)
+		}
 	}
 	text = strings.ReplaceAll(text, "\\", "/")
 	// the state directory of the platform is the one the pages call ~/.config/agent-tag
 	text = strings.ReplaceAll(text, "~/AppData/Roaming/", "~/.config/")
 	text = strings.ReplaceAll(text, "~/Library/Application Support/", "~/.config/")
 	text = strings.ReplaceAll(text, "claude.exe", "claude")
-	if s.host != "" {
-		text = strings.ReplaceAll(text, s.host, docHost)
-	}
-	if len(s.account) >= 3 {
-		text = strings.ReplaceAll(text, s.account, docAccount)
-	}
 	var out []string
 	for _, ln := range strings.Split(text, "\n") {
 		if ln = normLine(ln); ln != "" {
