@@ -284,10 +284,17 @@
       tags: { q: '', status: '' }, launches: { q: '', event: '' }, gateway: { q: '', decision: '', deny: '' } },
   };
 
+  // route reads the hash: #/<page>[/<argument>][?<filters>]. #/agent/<launch id> is the activity timeline of a
+  // launch (the page of a running agent is #/agent?k=...).
   function route() {
     const hash = location.hash.replace(/^#\/?/, '');
-    const [name, query] = hash.split('?');
-    return { name: AT.routes[name] ? name : 'overview', params: new URLSearchParams(query || '') };
+    const [path, query] = hash.split('?');
+    const [seg, rest] = path.split('/');
+    let arg = rest || '';
+    try { arg = decodeURIComponent(arg); } catch (e) { arg = ''; }
+    let name = AT.routes[seg] ? seg : 'overview';
+    if (name === 'agent' && arg) name = 'timeline';
+    return { name, arg, params: new URLSearchParams(query || '') };
   }
 
   // ---------- shared pieces ----------

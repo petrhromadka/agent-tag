@@ -3,20 +3,26 @@ package cli
 import (
 	"context"
 	"errors"
+	"flag"
 	"fmt"
 	"net"
 	"net/http"
 	"os"
 	"os/exec"
 	"os/signal"
+	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
 	"github.com/petrhromadka/agent-tag/internal/approval"
+	"github.com/petrhromadka/agent-tag/internal/audit"
 	"github.com/petrhromadka/agent-tag/internal/dashboard"
+	"github.com/petrhromadka/agent-tag/internal/inventory"
 	"github.com/petrhromadka/agent-tag/internal/launchlog"
+	"github.com/petrhromadka/agent-tag/internal/marker"
 	"github.com/petrhromadka/agent-tag/internal/reconcile"
 	"github.com/petrhromadka/agent-tag/internal/store"
 	"github.com/petrhromadka/agent-tag/internal/tag"
@@ -189,12 +195,45 @@ func (a *App) serveDashboard(ctx context.Context, ln net.Listener, t *tracker, o
 	return exitOK
 }
 
+// actionLogPath is where 'agent-tag hook' writes the action log: next to the
+// launch log.
+func actionLogPath(launchLog string) string {
+	if dir, err := marker.Dir(); err == nil {
+		return audit.Path(dir)
+	}
+	return filepath.Join(filepath.Dir(launchLog), audit.FileName)
+}
+
+// currentInventory returns the function the dashboard reads the agents'
+// configuration with, for the timeline's drift. It reads the files of the
+// account that runs the dashboard, as 'agent-tag inventory' does.
+func (a *App) currentInventory() func() (*inventory.Inventory, error) {
+	var once sync.Once
+	var opt inventory.Options
+	var ok bool
+	return func() (*inventory.Inventory, error) {
+		once.Do(func() {
+			fs := flag.NewFlagSet("dashboard inventory", flag.ContinueOnError)
+			opt, ok = a.inventoryOptions(addInventoryFlags(fs, false, false))
+		})
+		if !ok {
+			return nil, errors.New("cannot read the agents' configuration")
+		}
+		o := opt
+		o.Now = time.Now()
+		return inventory.Collect(o), nil
+	}
+}
+
 // dashboardSource connects the dashboard to this machine.
 func (a *App) dashboardSource(t *tracker, o dashboardOptions) dashboard.Source {
 	return dashboard.Source{
-		Version: a.Version,
-		Device:  t.device,
-		Home:    t.store.Root,
+		ActionLog:         actionLogPath(t.log.Path),
+		Inventory:         a.currentInventory(),
+		InventoryBaseline: baselinePath(t.store),
+		Version:           a.Version,
+		Device:            t.device,
+		Home:              t.store.Root,
 		Scan: func(context.Context) (*dashboard.ScanResult, error) {
 			res, err := t.scan(time.Now())
 			if err != nil {

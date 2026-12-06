@@ -102,9 +102,11 @@
   let failures = 0;
 
   async function show(first) {
-    const { name } = route();
+    const { name, arg } = route();
     const def = ROUTES[name];
     const mine = ++seq;
+    // A page with an argument (a launch id) keeps its data per argument.
+    const slot = arg ? name + '/' + arg : name;
     if (first) {
       app.sig = '';
       app.update = null;
@@ -121,7 +123,7 @@
       for (const a of document.querySelectorAll('.nav a')) {
         if (a.dataset.route === (def.nav || name)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
       }
-      const prev = last.get(name);
+      const prev = last.get(slot);
       if (prev && Date.now() - prev.at < REUSE_MS) {
         app.sig = prev.sig;
         app.update(prev.data);
@@ -136,7 +138,7 @@
       root.removeAttribute('aria-busy');
       const now = Date.now();
       const sig = JSON.stringify(data);
-      last.set(name, { data, sig, at: now });
+      last.set(slot, { data, sig, at: now });
       navCounts(name, data);
       if (sig !== app.sig) {
         app.sig = sig;

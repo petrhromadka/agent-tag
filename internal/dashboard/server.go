@@ -29,8 +29,10 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
+	"github.com/petrhromadka/agent-tag/internal/inventory"
 	"github.com/petrhromadka/agent-tag/internal/reconcile"
 )
 
@@ -102,6 +104,15 @@ type Source struct {
 	// counts as silent (0: the default).
 	Fleet       string
 	FleetWindow time.Duration
+
+	// ActionLog is the action log (actions.jsonl, the tool calls that
+	// 'agent-tag hook' records), "" when there is none to read. Inventory
+	// reads the agents' configuration as it is now and InventoryBaseline is
+	// the baseline file ('agent-tag inventory baseline') to compare it with;
+	// both feed the activity timeline of a launch.
+	ActionLog         string
+	Inventory         func() (*inventory.Inventory, error)
+	InventoryBaseline string
 }
 
 // Server is the dashboard's HTTP handler.
@@ -136,6 +147,17 @@ type Server struct {
 
 	fleetOnce sync.Once
 	fleetSt   *fleetState
+
+	// scanSeen is the newest scan that succeeded and when, read without
+	// waiting by the pages that join a launch to its running agent.
+	scanSeen atomic.Pointer[seenScan]
+	// tl holds the activity timelines built from the logs.
+	tl timelineCache
+}
+
+type seenScan struct {
+	p  *scanPayload
+	at time.Time
 }
 
 // cached is a file's payload for the size and modification time it was
@@ -364,6 +386,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.serveFile(w, r, s.src.Report, "report", func(p string) (any, error) { return loadReport(p) })
 	case "/api/gateway":
 		s.serveFile(w, r, s.src.GatewayLog, "gateway log", func(p string) (any, error) { return loadGateway(p) })
+	case "/api/timeline":
+		s.serveTimeline(w, r)
 	case "/api/fleet":
 		s.serveFleet(w, r)
 	case "/api/fleet/hosts":
@@ -597,6 +621,7 @@ func (s *Server) computeScan(ctx context.Context) (*blob, error) {
 		return nil, err
 	}
 	s.lastGood, s.lastGoodAt = p, s.now()
+	s.scanSeen.Store(&seenScan{p: p, at: s.lastGoodAt})
 	b := newBlob(body)
 	b.took = time.Duration(p.TookMS) * time.Millisecond
 	return b, nil

@@ -41,6 +41,7 @@ func (r *Report) WriteHTML(w io.Writer) error {
 		r.htmlTimeline(&b)
 		r.htmlTraffic(&b)
 		r.htmlToolCalls(&b)
+		r.htmlTimelines(&b)
 		r.htmlConfigs(&b)
 		r.htmlBOMs(&b)
 		r.htmlVerified(&b)
@@ -87,6 +88,9 @@ func (r *Report) htmlHeader(b *strings.Builder) {
 	}
 	if r.ToolCalls != nil && !r.GatewayOnly {
 		b.WriteString("<a href=\"#tool-calls\">Tool calls</a>")
+	}
+	if len(r.Timelines) > 0 {
+		b.WriteString("<a href=\"#timelines\">Agent timelines</a>")
 	}
 	if len(r.Configs) > 0 {
 		b.WriteString("<a href=\"#config\">Configuration</a>")

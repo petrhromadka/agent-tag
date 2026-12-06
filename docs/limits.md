@@ -446,3 +446,49 @@ What [`agent-tag bom`](bom.md) shows and does not show. These add to the limits 
    is not in the state directory of the scanned machine is not checked; a fleet needs each host to
    run `scan --inventory --json`. The BOM section reads BOM files without a size limit beyond the
    configuration reader's.
+
+## Agent activity timeline
+
+What [the timeline of a launch](dashboard.md#agent-timeline) shows and does not show. It reads the
+logs the dashboard already reads and decides nothing; these add to the limits of each log.
+
+1. **It is only as complete and as true as its logs.** Every row is self-reported by the machine,
+   as the [action log](audit.md#limits) and the launch log are: code that runs as the same account
+   can add, edit or delete records, and an agent whose hooks are switched off records no tool call.
+   An empty source is "not recorded", which is not the same as "did nothing". The logs carry a hash chain
+   since v42, but the timeline does not check it: run `agent-tag audit verify` for that, and treat the
+   page as unverified until you have.
+2. **Rows are joined by the launch id, which is a claim until `reconcile` checks it.** A tool call
+   or a gateway request that carries another launch's id appears under that launch; one that carries
+   none appears under no launch (the action log counts those as *unattributed*, the page cannot
+   show them). A launch without a tag (an untagged agent) has no launch id, so it has no timeline;
+   its page is the [Agent page](dashboard.md#pages) of the running process.
+3. **Configuration is not placed in time.** The inventory is read from files, not recorded by the
+   agent while it runs. The baseline row is dated when the baseline was taken, which may be before
+   the launch or after it (the row says so), and drift is dated when the dashboard compared the
+   baseline with the files, not when a file changed. What the agent loaded is the configuration the
+   inventory reads for that product ([Agent configuration](#agent-configuration)), for the account
+   that runs the dashboard and without a project directory, so a project-level file does not show
+   as drift. A launch whose kind the launch log does not name has no configuration rows.
+4. **Gateway rows are per minute, from the first request of the minute.** A request that was refused
+   is counted and its reason shown, but individual requests are not rows; the Gateway page lists them.
+5. **Processes exist only while the agent runs.** They are read from the live scan, so a finished
+   launch has none, and a process that started and ended between two scans is not listed.
+6. **The chain is what the start record says.** The card shows the sub-agent's name and the ids of the
+   delegation receipts that the launch log's start record names (root to leaf, at most 16), without
+   checking them; `agent-tag verify --chain` and `reconcile` do that. Framework ids appear when a
+   tag carries them, and no tag format this version issues does, so they do not appear yet.
+7. **Cut.** A launch shows at most its newest 20,000 tool calls and 20,000 gateway minutes (the page
+   says how many it cut), and reads the launch log for at most 5,000 records of the launch. A very
+   long log is read through once per change, which takes as long as reading the file.
+8. **Tool arguments are not in the log** unless `hook --record-args` was set; the details say so.
+   The summary names the program, not its arguments, so two calls of `npm` look alike except by their
+   digest.
+9. **The report timeline is a span, not a list of events.** The report only has the per-launch
+   totals the reconciler joined, so its SVG draws the span of the tool calls and of the gateway
+   requests with their counts. The refused and failed calls are marked at the end of the bar, not at
+   the time they happened.
+10. **Checked in Chrome only, at 1280 and 390 pixels in light and dark, and with the keyboard.** Not
+    tried in Firefox or Safari or with a screen reader; the tree roles and states were read from
+    Chrome's accessibility tree. The model (windowing, grouping, keyboard moves) is tested under
+    node; the row layout is not.

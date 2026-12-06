@@ -229,6 +229,7 @@
     if (it.kind === 'watch') when.push(['Verdict', verdictBadge(m)], ['Reason', m.reason], ['Explanation', m.detail], ['Mine', m.mine ? 'yes, a tag of one of your keys' : '']);
     when.push(['Launch mode', m.launch || (it.kind === 'watch' ? '' : 'run')], ['Gateway', m.gateway, { mono: true }]);
     if (it.kind !== 'watch') when.push(['Launch ID', m.launch_id, { mono: true, copy: m.launch_id, what: 'launch id' }]);
+    if (m.launch_id) when.push(['Activity', h('a', { href: '#/agent/' + encodeURIComponent(m.launch_id), text: 'Open the activity timeline' })]);
 
     const who = [['Agent', m.agent ? m.agent + (m.kind ? ' (' + m.kind + ')' : '') : m.catalog_agent], ['Owner', m.owner], ['Purpose', m.purpose],
       ['Tag', m.tag_id, { mono: true, copy: m.tag_id, what: 'tag id' }], ['User', userText(m.user)], ['Host', m.host]];
