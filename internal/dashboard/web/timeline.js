@@ -92,7 +92,7 @@
     if (row.type === 'group') {
       if (row.sum.denied) return tone('bad', row.sum.denied + ' refused');
       if (row.sum.failed) return tone('warn', row.sum.failed + ' failed');
-      if (row.sum.flagged) return tone('warn', row.sum.flagged + ' secret access');
+      if (row.sum.flagged) return tone('warn', plural(row.sum.flagged, 'secret'), row.sum.flagged + ' call' + (row.sum.flagged === 1 ? '' : 's') + ' in the group name a path of the sensitive path list (secret access).');
       return null;
     }
     const ev = row.ev;

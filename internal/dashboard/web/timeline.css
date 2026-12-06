@@ -173,7 +173,7 @@ td.cell-act2 .gw-tl { min-height: 32px; }
   .tl-title { max-width: 100%; }
   .tl-sum { flex: none; max-width: 100%; }
   .tl-end { padding-left: var(--sp-1); }
-  .tl-end .badge { max-width: 104px; overflow: hidden; padding: 1px 7px 1px 5px; gap: 3px; }
+  .tl-end .badge { max-width: 136px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 1px 7px 1px 5px; gap: 3px; }
   .tl-chart-card { padding: var(--sp-2) var(--sp-3); }
   .tl-toolbar .toolbar-end { margin-left: 0; flex: 1 1 100%; flex-wrap: wrap; justify-content: space-between; }
 }

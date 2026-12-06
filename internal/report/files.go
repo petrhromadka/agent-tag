@@ -117,15 +117,15 @@ func (r *Report) htmlFiles(b *strings.Builder) {
 		b.WriteString("<p class=\"empty-note\">No credential read or agent configuration write that needs a look.</p>\n</section>\n")
 		return
 	}
-	b.WriteString("<div class=\"scroll\"><table class=\"compact tcalls files\">\n<thead><tr><th scope=\"col\">Finding</th><th scope=\"col\">Reason</th><th scope=\"col\">Device</th><th scope=\"col\">Process</th><th scope=\"col\">File</th><th scope=\"col\" class=\"num\">Events</th><th scope=\"col\">Last seen</th></tr></thead>\n<tbody>\n")
+	b.WriteString("<div class=\"scroll\"><table class=\"compact tcalls files\">\n<thead><tr><th scope=\"col\">Finding</th><th scope=\"col\">Reason</th><th scope=\"col\">Device</th><th scope=\"col\">Process</th><th scope=\"col\" class=\"num\">Events</th><th scope=\"col\">Last seen</th></tr></thead>\n<tbody>\n")
 	for i, x := range f.Findings {
 		if i == maxListed {
-			fmt.Fprintf(b, "<tr><td colspan=\"7\" class=\"more\">and %d more</td></tr>\n", len(f.Findings)-maxListed)
+			fmt.Fprintf(b, "<tr><td colspan=\"6\" class=\"more\">and %d more</td></tr>\n", len(f.Findings)-maxListed)
 			break
 		}
-		fmt.Fprintf(b, "<tr><td class=\"t-verdict\"><span class=\"badge %s\">%s</span></td><td class=\"t-tools\">%s</td><td class=\"t-host\">%s</td><td class=\"t-agent\">%s</td><td class=\"t-tools\"><code>%s</code></td><td class=\"num t-n\" data-label=\"events\">%d</td><td class=\"t-time nowrap\">%s</td></tr>\n",
-			fileFindingClass(x.Finding), esc(x.Finding), esc(x.Reason), esc(nz(x.Device, "-")), esc(fileProc(x)), esc(x.Path), x.Events, esc(nz(x.Last, "-")))
-		fmt.Fprintf(b, "<tr class=\"t-detail\"><td colspan=\"7\">%s%s</td></tr>\n", esc(sentence(x.Detail)), fwInline(x.Frameworks))
+		fmt.Fprintf(b, "<tr><td class=\"t-verdict\"><span class=\"badge %s\">%s</span></td><td class=\"t-tools\">%s</td><td class=\"t-host\">%s</td><td class=\"t-agent\">%s</td><td class=\"num t-n\" data-label=\"events\">%d</td><td class=\"t-time nowrap\">%s</td></tr>\n",
+			fileFindingClass(x.Finding), esc(x.Finding), esc(x.Reason), esc(nz(x.Device, "-")), esc(fileProc(x)), x.Events, esc(nz(x.Last, "-")))
+		fmt.Fprintf(b, "<tr class=\"t-detail\"><td colspan=\"6\">%s%s</td></tr>\n", esc(sentence(x.Detail)), fwInline(x.Frameworks))
 	}
 	b.WriteString("</tbody></table></div>\n</section>\n")
 }
