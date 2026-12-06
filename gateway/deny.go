@@ -23,6 +23,8 @@ const (
 	DenyPolicy       = "policy-denied"
 	DenyReceiptRoute = "receipt-route"
 	DenyToolScope    = "tool-scope"
+	DenyAuthZEN      = "authzen-denied"
+	DenyAuthZENError = "authzen-error"
 	DenyQuota        = "quota-exceeded"
 	DenyNoRoute      = "no-route"
 	DenyBodyTooLarge = "body-too-large"
@@ -183,6 +185,8 @@ var fixes = map[string]string{
 	DenyHalted:                  "A person stopped the agents with an emergency halt. Wait until they clear it ('agent-tag halt --clear' on the gateway's host or the agent's), and retry then.",
 	DenyToolScope:               "The tool scope signed in the tag (or in the receipt of this sub-agent) does not allow this host or MCP server. Ask the owner for a tag or a receipt whose scope covers it.",
 	DenyPolicy:                  "The gateway policy does not allow this owner, agent and purpose on this route. Ask the gateway operator to allow it in the policy file.",
+	DenyAuthZEN:                 "The policy decision point the gateway asks (AuthZEN) denied this request; its reason is in the message. Ask the gateway operator, who runs that service, to change its policy.",
+	DenyAuthZENError:            "The gateway could not get an answer from its policy decision point (AuthZEN) and is set to deny then. Retry shortly; the operator should check that service.",
 	DenyApproval:                "A person with an approver key must approve this route: they run 'agent-tag approve <request id>' (the id is in the message). Retry after that.",
 	DenyQuota:                   "Wait for the time in Retry-After, or ask the gateway operator for a larger quota.",
 	DenyNoRoute:                 "This path is not one of the gateway's routes. Check the base URL of the agent.",

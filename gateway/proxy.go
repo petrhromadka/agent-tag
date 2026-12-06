@@ -173,6 +173,11 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		refuse(sw, rec, *d)
 		return
 	}
+	if d := p.applyAuthZEN(rec, res, &route, r, r.URL.Path); d != nil {
+		rec.Decision = DecisionRejected
+		refuse(sw, rec, *d)
+		return
+	}
 	if d := p.applyApproval(rec, res, r, r.URL.Path); d != nil {
 		rec.Decision = DecisionRejected
 		refuse(sw, rec, *d)

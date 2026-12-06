@@ -113,6 +113,16 @@ type LogRecord struct {
 	ScopeMatcher string `json:"scope_matcher,omitempty"`
 	ScopeBy      string `json:"scope_by,omitempty"`
 
+	// AuthZEN is "allow", "deny" or "error" when the policy names an AuthZEN
+	// policy decision point and the gateway asked it (valid proof):
+	// AuthZENReason is the PDP's context.reason, or the text of the failure,
+	// and AuthZENCached says the answer came from the decision cache. A "deny",
+	// and an "error" with on_error deny, refuse the request in require mode; in
+	// observe mode they are logged and the request is forwarded.
+	AuthZEN       string `json:"authzen,omitempty"`
+	AuthZENReason string `json:"authzen_reason,omitempty"`
+	AuthZENCached bool   `json:"authzen_cached,omitempty"`
+
 	// IdentityToken is "verified" when the gateway requires an identity token
 	// (--require-identity-token) and the request verified against its keys
 	// and the tag's link; IdentityID is the identity it proved and

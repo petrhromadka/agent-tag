@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync/atomic"
 
+	"github.com/petrhromadka/agent-tag/internal/authzen"
 	"github.com/petrhromadka/agent-tag/internal/tag"
 )
 
@@ -91,6 +92,10 @@ type PolicyFile struct {
 	// allow rules let through are asked for one. A rule's message is the
 	// operator's note to the person who is refused.
 	RequireApproval []PolicyRule `json:"require_approval,omitempty"`
+	// AuthZEN names a policy decision point that the gateway asks, for every
+	// request with a valid proof that the rules above let through
+	// (docs/authzen.md): a denial refuses the request in require mode.
+	AuthZEN *authzen.Config `json:"authzen,omitempty"`
 }
 
 // Policy decides, for a request with a valid proof, whether the owner, the
@@ -104,6 +109,7 @@ type Policy struct {
 	noAllowMsg  string
 	tokenQuotas bool // a quota has a daily token budget
 	approval    []PolicyRule
+	authzen     *authzen.Client
 }
 
 // PolicyDecision is the outcome of Policy.Eval.
@@ -210,7 +216,18 @@ func ParsePolicy(data []byte) (*Policy, error) {
 		}
 		tokens = tokens || q.TokensPerDay > 0
 	}
-	return &Policy{deny: f.Deny, allow: f.Allow, quotas: f.Quotas, noAllowMsg: f.NoAllowMessage, tokenQuotas: tokens, approval: f.RequireApproval}, nil
+	p := &Policy{deny: f.Deny, allow: f.Allow, quotas: f.Quotas, noAllowMsg: f.NoAllowMessage, tokenQuotas: tokens, approval: f.RequireApproval}
+	if f.AuthZEN != nil {
+		if f.AuthZEN.Launch {
+			return nil, errors.New("policy: authzen.launch is a setting of the hook policy ('run' asks, the gateway does not)")
+		}
+		cl, err := authzen.NewClient(*f.AuthZEN)
+		if err != nil {
+			return nil, fmt.Errorf("policy: %w", err)
+		}
+		p.authzen = cl
+	}
+	return p, nil
 }
 
 // maxMessage bounds an operator message: it goes into every refusal.
@@ -260,6 +277,10 @@ func LoadPolicy(path string) (*Policy, error) {
 
 // Rules returns the number of rules, deny and allow.
 func (p *Policy) Rules() (deny, allow int) { return len(p.deny), len(p.allow) }
+
+// AuthZEN returns the client of the policy decision point the policy names,
+// or nil.
+func (p *Policy) AuthZEN() *authzen.Client { return p.authzen }
 
 // ApprovalRules returns the number of require_approval rules.
 func (p *Policy) ApprovalRules() int { return len(p.approval) }

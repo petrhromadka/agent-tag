@@ -183,6 +183,11 @@ func (a *Authz) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		refuse(sw, rec, *d)
 		return
 	}
+	if d := a.applyAuthZEN(rec, res, nil, orig, rec.Path); d != nil {
+		rec.Decision = DecisionDenied
+		refuse(sw, rec, *d)
+		return
+	}
 	if d := a.applyApproval(rec, res, orig, rec.Path); d != nil {
 		rec.Decision = DecisionDenied
 		refuse(sw, rec, *d)

@@ -548,6 +548,14 @@
       "owasp_llm": ["LLM06:2025"],
       "owasp_nhi": ["NHI5:2025"]
     },
+    "authzen-denied": {
+      "why": "The AuthZEN policy decision point that the gateway asks denied the request.",
+      "atlas": ["AML.T0053"],
+      "atlas_mitigations": ["AML.M0028", "AML.M0026"],
+      "owasp_agentic": ["ASI02"],
+      "owasp_llm": ["LLM06:2025"],
+      "owasp_nhi": ["NHI5:2025"]
+    },
     "quota-exceeded": {
       "why": "A tag used more than its quota: a runaway or abused agent.",
       "atlas": ["AML.T0034.002"],
@@ -730,6 +738,7 @@
     "body-unreadable": "Operational: the request body could not be read (a dropped connection).",
     "bad-path": "Operational: the request path is malformed.",
     "upstream-error": "Operational: the upstream model API failed or was unreachable.",
+    "authzen-error": "Operational: the AuthZEN policy decision point could not be asked, or its answer was not a decision, and the policy says on_error deny. It is an outage of that service, not a finding about the agent.",
     "verifier-unavailable": "Operational: the gateway could not load its trust material and refuses everything. That is an outage, not an attack.",
     "halted": "Operator control: a person ordered every agent (or one owner's agents) stopped with 'agent-tag halt'. It is the response to a threat, not a finding about the agent, so it maps to none.",
     "no-verdict": "Says how an egress-unattributed finding was reached (the process is known and no agent verdict covers it); the finding carries the ids.",
