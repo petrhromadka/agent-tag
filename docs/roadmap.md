@@ -1265,7 +1265,7 @@ Proved against a real Wazuh 4.14.11 manager (the `wazuh/wazuh-manager` container
 that showed.
 
 - Rules `rules/wazuh/agent-tag_rules.xml` v2, ids 100800-100863: launcher records, the verdicts of
-  `watch` and the new `agent-verdict` records (levels 3 verified, 5 foreign, 7 untagged, 8 expired,
+  `watch`, the enforcement records of `watch --enforce` and the new `agent-verdict` records (levels 3 verified, 5 foreign, 7 untagged, 8 expired,
   10 claim that does not hold, 12 forged, stolen, replayed or revoked), the reconcile verdict list,
   the gateway log (100840-100850) and the results of the active response (100860-100863). The
   alerts that matter carry MITRE ATT&CK ids: T1036 (forged claims), T1550.001 (revoked, expired,

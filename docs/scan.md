@@ -327,6 +327,8 @@ built-in JSON decoder decodes the lines; no decoder of its own is possible (see
 | 100815 | 12 | the claim is forged or stolen: the launcher is not genuine, the binding or signature does not match (T1036) |
 | 100816 | 12 | the tag is revoked (T1550.001) |
 | 100817 | 8 | the tag is expired or not yet valid (T1550.001) |
+| 100818 | 8 | enforcement (`watch --enforce`, `enforce`): a running agent's tag no longer holds and the agent was stopped or reported (T1550.001) |
+| 100819 | 12 | enforcement could not stop it (`failed`, `denied`): the agent still runs (T1550.001) |
 | 100820 | 12 | any record of a tag id in the CDB list of revoked tags (T1550.001) |
 | 100830-100833 | 11, 6, 3, 4 | a record of a launch by the verdict in the CDB list `agent-tag-verdicts` the [`wazuh-cdb` connector](connectors/wazuh.md) pushes |
 | 100840-100850 | 5 to 12 | gateway log records, by the verdict of the launch proof ([Gateway](gateway.md)) |

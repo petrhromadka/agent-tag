@@ -56,7 +56,9 @@ def flatten(prefix, value, out):
 
 
 def text(value):
-    """The way the JSON decoder stores a scalar in the alert: every value as a string."""
+    """The way the JSON decoder stores a scalar in the alert: every value as a string (a list keeps its shape)."""
+    if isinstance(value, list):
+        return [text(v) for v in value]
     if isinstance(value, bool):
         return "true" if value else "false"
     return str(value)
@@ -94,7 +96,7 @@ def problems(expected, by_log):
         fields = {}
         flatten("", a.get("data", {}), fields)
         for k, v in members.items():
-            if fields.get(k) != text(v):
+            if text(fields.get(k)) != text(v):
                 out.append("rule %d: data.%s is %r, the event has %r" % (rule, k, fields.get(k), v))
     return out
 

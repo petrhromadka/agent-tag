@@ -1,8 +1,8 @@
 <!--
-  agent-tag: Wazuh rules for the JSON events agent-tag writes: the launch log (launches.jsonl, with
-  the verdicts of 'agent-tag watch'), the verdict records of 'agent-tag scan' and 'agent-tag reconcile' (flag jsonl), and
-  the gateway log (flag log of 'agent-tag gateway'), and the results of the active response. Rule ids
-  100800-100899.
+  agent-tag: Wazuh rules for the JSON events agent-tag writes: the launch log (launches.jsonl, with the
+  verdicts and the enforcement records of 'agent-tag watch'), the verdict records of 'agent-tag scan' and
+  'agent-tag reconcile' (the jsonl flag of both), the gateway log ('agent-tag gateway', the log flag) and
+  the results of the active response. Rule ids 100800-100899.
 
   Status: validated in CI against a real wazuh-manager 4.14.11 container (the logtest service for every
   sample event of testdata/logtest.txt, and a localfile that feeds the same events through the
@@ -23,7 +23,9 @@
   about itself (self-reported: anything that runs as the user can write such a line). 'agent-start',
   'agent-change' and 'agent-stop' are written by 'agent-tag watch', and 'agent-verdict' by
   'agent-tag scan' and 'agent-tag reconcile' with the jsonl flag: they carry a verdict that the endpoint's
-  own agent-tag checked against the signed tags, or that reconcile reached from EDR telemetry.
+  own agent-tag checked against the signed tags, or that reconcile reached from EDR telemetry. 'enforced'
+  records say that a running agent's tag no longer holds and what 'agent-tag watch' (enforce flag) or
+  'agent-tag enforce' did about it.
 
   Levels. 3 an agent that checks out or an event worth keeping, 5 a foreign agent, 6 to 8 an agent
   without a tag and tags that failed for a harmless reason (expired), 10 a claim that does not hold,
@@ -41,7 +43,7 @@
   <rule id="100800" level="0">
     <decoded_as>json</decoded_as>
     <field name="v">^1$</field>
-    <field name="event" type="pcre2">^(start|stop|refused|attach|agent-start|agent-change|agent-stop|agent-verdict)$</field>
+    <field name="event" type="pcre2">^(start|stop|refused|attach|agent-start|agent-change|agent-stop|agent-verdict|enforced)$</field>
     <field name="time" type="pcre2">^\d{4}-\d\d-\d\dT</field>
     <description>agent-tag launch log record</description>
   </rule>
@@ -214,6 +216,27 @@
       <id>T1550.001</id>
     </mitre>
     <group>agent_tag_verdict,agent_tag_claim_invalid,agent_tag_stale_tag,</group>
+  </rule>
+
+  <!-- Enforcement records of 'agent-tag watch' (the enforce flag) and 'agent-tag enforce': a running agent's tag no longer holds, and what was done about it. -->
+  <rule id="100818" level="8">
+    <if_sid>100800</if_sid>
+    <field name="event">^enforced$</field>
+    <description>agent-tag enforcement: $(outcome) ($(action)) pid $(agent_pid) on $(host), $(reason)</description>
+    <mitre>
+      <id>T1550.001</id>
+    </mitre>
+    <group>agent_tag_enforced,</group>
+  </rule>
+
+  <rule id="100819" level="12">
+    <if_sid>100818</if_sid>
+    <field name="outcome" type="pcre2">^(failed|denied)$</field>
+    <description>agent-tag enforcement: pid $(agent_pid) on $(host) still runs after $(action) ($(outcome)), $(reason)</description>
+    <mitre>
+      <id>T1550.001</id>
+    </mitre>
+    <group>agent_tag_enforced,agent_tag_revoked,</group>
   </rule>
 
   <rule id="100813" level="7">
