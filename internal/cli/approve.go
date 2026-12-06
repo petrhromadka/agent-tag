@@ -137,6 +137,24 @@ func (a *App) approve(args []string) int {
 	return a.approveSign(s, dir, req, priv, d, *once, *yes, *out, *asJSON)
 }
 
+// approvalWindow returns the iat and exp of an approval signed at now for d. The token counts whole
+// seconds, so exp is rounded up: truncating it made a --ttl 1s approval last anywhere from a
+// moment to one second, depending on where in the second it was signed, and --ttl a minimum of
+// what was asked for is the only reading a person can rely on. An approval is therefore valid for
+// at least d and less than d plus one second, except at the longest lifetime a token may claim.
+func approvalWindow(now time.Time, d time.Duration) (issued, expires int64) {
+	issued = now.Unix()
+	end := now.Add(d)
+	expires = end.Unix()
+	if end.Nanosecond() != 0 {
+		expires++
+	}
+	if longest := int64(tag.MaxApprovalLifetime / time.Second); expires-issued > longest {
+		expires = issued + longest
+	}
+	return issued, expires
+}
+
 func (a *App) approveSign(s *store.Store, dir string, req approval.Request, priv ed25519.PrivateKey, d time.Duration, once, yes bool, out string, asJSON bool) int {
 	pub := priv.Public().(ed25519.PublicKey)
 	if !yes {
@@ -157,10 +175,10 @@ func (a *App) approveSign(s *store.Store, dir string, req approval.Request, priv
 		a.errorf("%v", err)
 		return exitInvalid
 	}
-	now := time.Now()
+	issued, expires := approvalWindow(a.clock(), d)
 	token, err := tag.SignApproval(priv, tag.Approval{
 		ID: id, Request: req.ID, Digest: req.Digest, Subject: req.Tag, What: cutText(req.What(), 240),
-		Once: once, IssuedAt: now.Unix(), ExpiresAt: now.Add(d).Unix(),
+		Once: once, IssuedAt: issued, ExpiresAt: expires,
 	})
 	if err != nil {
 		a.errorf("%v", err)

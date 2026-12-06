@@ -554,3 +554,25 @@ do not say.
 7. **Checked in Chrome only, at 1280 and 390 pixels in light and dark** (the report, the dashboard
    detail view and the agent card); `top` was checked in the golden screens at 100x30 and 64x20, not
    in a terminal emulator of each family.
+
+## Flaky-test hunt
+
+What the repeated Windows runs of [flake hunt](quality.md#flake-hunt) do not show.
+
+1. **A pass is evidence, not proof.** 50 green repetitions on one shared GitHub runner put a ceiling
+   on a flake's rate (a test that fails one run in 20 survives 50 runs about 8 % of the time), not
+   zero. The weekly run (20 repetitions of the whole `e2e` package) is a net, not a guarantee.
+2. **Windows only.** The flake hunt runs on `windows-latest`. The macOS and Linux jobs run each
+   test once per push, as before.
+3. **No history.** Nothing counts failures across weeks or opens an issue: the artifact and the job
+   summary of the run are the report, and a person has to look at them.
+4. **Real-time tests remain.** The end-to-end test of an approval that ends sleeps 4.2 s, and the
+   gateway test of an expired approval 2.2 s, because the binaries have no clock to set (and an
+   environment variable that moves the clock of a security hook would be a way to revive an expired
+   approval). The end-to-end test now leaves the retry at least 3 s; a runner that stalls for
+   longer than that between `approve` and the retry would still fail it. The gateway test only checks
+   the refusal after the end and cannot fail early.
+5. **An approval can last up to a second longer than asked.** Its end is rounded up to a whole
+   second (the token has no finer unit), so `--ttl 1s` may hold for 1.9 s. A longer approval than
+   the human wanted is the safe direction to be wrong in only by that second; the other signed
+   lifetimes (`issue --ttl`, `publish --ttl`) still truncate.

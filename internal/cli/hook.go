@@ -148,7 +148,7 @@ func (a *App) gateCall(call audit.Call, rec *audit.Record, dir string) string {
 			return nil, err
 		}
 		return approverTrust(s)
-	}}
+	}, Now: a.clock}
 	out, err := gate.Check(call, *rec, approval.Who{TagID: rec.TagID, LaunchID: rec.LaunchID, SessionID: rec.SessionID, Kind: rec.Kind, Host: rec.Host})
 	if err != nil {
 		a.errorf("note: hook: %v", err)

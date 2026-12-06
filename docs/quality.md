@@ -11,6 +11,7 @@ runners and needs no token, secret or account at another service.
 | [CodeQL](#codeql) | Data-flow security bugs | `codeql.yml` | (GitHub only) |
 | [Fuzzing](#fuzzing) | Panics and wrong answers on hostile input in the tag and signature parsers | `fuzz.yml` | `scripts/fuzz.sh` |
 | [Coverage](#coverage) | Code no test runs | `ci.yml` (Linux) | `scripts/coverage.sh` |
+| [Flake hunt](#flake-hunt) | Tests that fail now and then, on Windows | `flake-hunt.yml` | `go test -count=50 -run <test> <package>` |
 | [Pinned actions](#pinned-actions-and-token-permissions) | Workflow steps that can change under you; tokens with more rights than a job needs | `lint.yml` | `scripts/lint.sh workflows` |
 | [Dependency updates](#dependency-updates) | Outdated Go modules, actions and base images | Dependabot | (GitHub only) |
 | [OpenSSF Scorecard](#openssf-scorecard) | A grade for the supply-chain practices above and more | `scorecard.yml` | (GitHub only) |
@@ -119,6 +120,39 @@ Run `scripts/coverage.sh` locally (it writes to `coverage/`, which Git ignores) 
 `coverage/cover.html` to see which lines a change leaves untested. The number is a map, not a
 goal: no threshold fails the build. The end-to-end fleet scenario and the platform files that only
 run on Windows or macOS (the job measures Linux) are why some packages read low.
+
+## Flake hunt
+
+A test that fails one run in twenty is a defect of its own, and on `main` they all failed on the
+Windows runner: its process ids are reused within seconds, it starts processes slowly and it is
+shared. `flake-hunt.yml` repeats tests there with `go test -json -count=N`:
+
+- **every Monday**, every test of the `e2e` package 20 times (about 20 minutes);
+- **by hand** (Actions, *flake-hunt*, *Run workflow*): the packages, a `-run` pattern and the count
+  you give;
+- **in a pull request** that edits the workflow or one of the three tests that were flaky
+  (`TestApprovalHook`, `TestApprovalEndsAfterItsTime`, `TestAttachContract`), those tests 50 times,
+  so a change to a flaky test comes with 50 green runs.
+
+The job summary lists each failed test and how many of the runs it failed in; with a `-run` pattern
+it also counts the passes of each test. A failing run attaches the `go test -json` output and the
+output of every failed test as the `flake-hunt-failures` artifact (30 days). Nothing opens an issue.
+
+The three tests were flaky for these reasons, which is what to look for in the next one:
+
+- **A time limit counted in whole seconds.** `approve --ttl 1s` signed `exp` as the truncated second,
+  so an approval signed late in a second lasted a few milliseconds, and a slow runner refused the
+  retry. The end is now rounded up (`approvalWindow`), the CLI takes its clock from the `App` so the
+  unit test sets the time instead of sleeping, and the end-to-end test that needs real time uses a
+  3 s approval and waits 4.2 s.
+- **A process id used twice.** The launch log and `list` keep the records of every earlier case,
+  and Windows gives a new process an old id, so a lookup by process id returned the previous
+  case's row. The attach test finds its record and its row by process id and session.
+- **A wall-clock assertion on a loaded machine** (the 100 ms of `attach`, v30), kept as a 1 s limit.
+
+Run one locally the same way: `go test -count=50 -run '^TestApprovalHook$' ./e2e`. Linux does not
+reuse process ids quickly and starts processes fast, so a flake that needs Windows may not show
+there.
 
 ## Pinned actions and token permissions
 

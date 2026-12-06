@@ -1,0 +1,109 @@
+name: flake-hunt
+
+# Repeats tests on a Windows runner to find the ones that fail now and then (docs/quality.md#flake-hunt).
+# Windows is where the flaky tests of this repository have failed: its process ids are reused within
+# seconds, its timers and process starts are slower, and its runners are shared.
+#
+#   weekly                    every test of the e2e package, 20 times
+#   run it by hand            any packages, -run pattern and count (Actions > flake-hunt > Run workflow)
+#   a pull request that edits this file or one of the tests it names below
+#                             those tests, 50 times, so that a fix for a flaky test comes with the
+#                             50 green runs that show it
+#
+# A failing run keeps the `go test -json` output and the output of each failed test as an artifact and
+# lists the failed tests in the job summary. Nothing is opened or commented: the artifact is the report.
+
+on:
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+    inputs:
+      count:
+        description: How many times to run each test
+        default: "20"
+      run:
+        description: go test -run pattern (empty runs every test of the packages)
+        default: ""
+      packages:
+        description: Packages to repeat, space separated
+        default: ./e2e
+  pull_request:
+    paths:
+      - .github/workflows/flake-hunt.yml
+      - e2e/approval_test.go
+      - e2e/attach_test.go
+      - internal/cli/approve_test.go
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flake-hunt-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  hunt:
+    name: flake hunt (windows-latest)
+    runs-on: windows-latest
+    timeout-minutes: 120
+    env:
+      # The tests that were flaky on Windows, for a pull request; inputs reach the shell only through
+      # the environment, never through the script text.
+      COUNT: ${{ github.event_name == 'workflow_dispatch' && inputs.count || github.event_name == 'pull_request' && '50' || '20' }}
+      RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.run || github.event_name == 'pull_request' && '^(TestApprovalHook|TestApprovalEndsAfterItsTime|TestApprovalWindowIsAtLeastTheTTL|TestAttachContract|TestAttachLookupsSurviveAReusedProcessID)$' || '' }}
+      PACKAGES: ${{ github.event_name == 'workflow_dispatch' && inputs.packages || github.event_name == 'pull_request' && './e2e ./internal/cli' || './e2e' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: go test -count=${{ env.COUNT }}
+        shell: bash
+        run: |
+          case "$COUNT" in '' | *[!0-9]*) echo "count must be a number, got '$COUNT'" >&2; exit 2 ;; esac
+          mkdir -p "$RUNNER_TEMP/flake"
+          args=(-json -count="$COUNT" -timeout 100m)
+          if [ -n "$RUN" ]; then args+=(-run "$RUN"); fi
+          # shellcheck disable=SC2086 # PACKAGES is a list of package patterns
+          go test "${args[@]}" $PACKAGES > "$RUNNER_TEMP/flake/go-test.json"
+      - name: what failed
+        if: always()
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'flake'
+          $path = Join-Path $out 'go-test.json'
+          if (-not (Test-Path $path)) { exit 0 }
+          $events = Get-Content $path | ForEach-Object { try { $_ | ConvertFrom-Json } catch { } }
+          $tests = $events | Where-Object { $_.Test }
+          $failed = $tests | Where-Object { $_.Action -eq 'fail' } | Group-Object Test | Sort-Object Count -Descending
+          $passed = $tests | Where-Object { $_.Action -eq 'pass' } | Group-Object Test
+          $lines = @("## flake-hunt: -count=$env:COUNT, packages ``$env:PACKAGES``, run ``$env:RUN``", '')
+          if ($failed) {
+            $lines += '| failed test | failures |', '| --- | ---: |'
+            $failed | ForEach-Object { $lines += "| ``$($_.Name)`` | $($_.Count) |" }
+            $text = foreach ($f in $failed) {
+              "=== $($f.Name) ==="
+              ($events | Where-Object { $_.Test -eq $f.Name -and $_.Action -eq 'output' }).Output
+            }
+            $text | Out-File (Join-Path $out 'failures.txt') -Encoding utf8
+          } else {
+            $lines += 'No test failed.'
+          }
+          if ($env:RUN) {
+            $lines += '', '| test | passed | failed |', '| --- | ---: | ---: |'
+            $passed | Where-Object { $_.Name -notmatch '/' } | ForEach-Object {
+              $n = $_.Name
+              $bad = ($failed | Where-Object { $_.Name -eq $n }).Count
+              $lines += "| ``$n`` | $($_.Count) | $([int]$bad) |"
+            }
+          }
+          $lines | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: flake-hunt-failures
+          path: ${{ runner.temp }}/flake
+          retention-days: 30
+          if-no-files-found: ignore

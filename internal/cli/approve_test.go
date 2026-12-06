@@ -51,7 +51,7 @@ const pushCall = `{"session_id":"s1","cwd":"/work","tool_name":"Bash","tool_inpu
 func (e *approvalEnv) hook(input string, args ...string) (code int, stderr string) {
 	e.sb.t.Helper()
 	var out, errb bytes.Buffer
-	app := &App{Stdin: strings.NewReader(input), Stdout: &out, Stderr: &errb, Version: "test"}
+	app := &App{Stdin: strings.NewReader(input), Stdout: &out, Stderr: &errb, Version: "test", now: e.sb.now}
 	code = app.Run(append([]string{"hook", "pre", "--agent", "claude-code", "--tag", testTagID}, args...))
 	if out.Len() != 0 {
 		e.sb.t.Errorf("the hook wrote to stdout: %q", out.String())
@@ -166,15 +166,62 @@ func TestApprovalOnceIsUsedUp(t *testing.T) {
 	e.refused(pushCall)
 }
 
+// The clock is the test's, so nothing here sleeps or depends on how slow the machine is: the approval
+// is signed at a fixed time, a point of the second where truncating its end used to leave it almost
+// nothing, and the hook is run at chosen times after it.
 func TestApprovalEndsAfterItsTime(t *testing.T) {
 	e := newApprovalEnv(t, gitPushPolicy)
+	signed := time.Date(2026, 12, 6, 12, 0, 0, 950*int(time.Millisecond), time.UTC)
+	e.sb.now = func() time.Time { return signed }
 	id := e.refused(pushCall)
 	e.sb.mustRun("approve", id, "--ttl", "1s", "--yes")
-	e.allowed(pushCall)
-	time.Sleep(2100 * time.Millisecond)
+	for _, after := range []time.Duration{0, 400 * time.Millisecond, 999 * time.Millisecond} {
+		at := signed.Add(after)
+		e.sb.now = func() time.Time { return at }
+		if code, stderr := e.hook(pushCall); code != 0 || stderr != "" {
+			t.Errorf("%s into a 1s approval: exit %d\n%s", after, code, stderr)
+		}
+	}
+	// It is not good for more than it was given for plus the rounding of its end to the next second.
+	at := signed.Add(1950 * time.Millisecond)
+	e.sb.now = func() time.Time { return at }
 	code, stderr := e.hook(pushCall)
 	if code != 2 || !strings.Contains(stderr, "expired") {
 		t.Errorf("after the ttl: exit %d\n%s", code, stderr)
+	}
+}
+
+// --ttl is the least an approval lasts: the token counts whole seconds, and rounding its end down
+// ended a 1s approval signed late in a second within a few milliseconds, which a slow machine turned
+// into a refused retry.
+func TestApprovalWindowIsAtLeastTheTTL(t *testing.T) {
+	longest := tag.MaxApprovalLifetime
+	for _, c := range []struct {
+		name       string
+		now        time.Time
+		ttl        time.Duration
+		wantExpiry time.Time
+	}{
+		{"on the second", time.Unix(1000, 0), time.Second, time.Unix(1001, 0)},
+		{"late in the second", time.Unix(1000, 950_000_000), time.Second, time.Unix(1002, 0)},
+		{"early in the second", time.Unix(1000, 10_000_000), time.Second, time.Unix(1002, 0)},
+		{"less than a second", time.Unix(1000, 600_000_000), 500 * time.Millisecond, time.Unix(1002, 0)},
+		{"whole seconds off the second", time.Unix(1000, 250_000_000), 10 * time.Minute, time.Unix(1601, 0)},
+		{"the longest it may be", time.Unix(1000, 250_000_000), longest, time.Unix(1000, 0).Add(longest)},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			issued, expires := approvalWindow(c.now, c.ttl)
+			if issued != c.now.Unix() || expires != c.wantExpiry.Unix() {
+				t.Errorf("window %d..%d, want %d..%d", issued, expires, c.now.Unix(), c.wantExpiry.Unix())
+			}
+			if end := time.Unix(expires, 0); end.Before(c.now.Add(c.ttl)) && c.ttl < longest {
+				t.Errorf("ends %s, %s before the %s asked for", end.Format(time.RFC3339Nano), c.now.Add(c.ttl).Sub(end), c.ttl)
+			}
+			ap := tag.Approval{IssuedAt: issued, ExpiresAt: expires}
+			if time.Duration(ap.ExpiresAt-ap.IssuedAt)*time.Second > tag.MaxApprovalLifetime {
+				t.Errorf("a lifetime of %ds is more than a token may claim", ap.ExpiresAt-ap.IssuedAt)
+			}
+		})
 	}
 }
 

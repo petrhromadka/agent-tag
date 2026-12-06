@@ -114,7 +114,7 @@ agent-tag approve <request id | request file> [--ttl 10m] [--once]
 
 | | |
 | --- | --- |
-| `--ttl D` | How long the approval holds, from now (default `10m`, at most `24h`). |
+| `--ttl D` | How long the approval holds, from now (default `10m`, at most `24h`). The token counts whole seconds and its end is rounded up, so the approval holds for at least `D` and less than a second more (a token may claim 24 hours from the second it was signed in, so a `24h` approval can end up to a second early). |
 | `--once` | The approval is good for one use. A second use is refused as "used up"; to allow another, approve again. The use is claimed with an exclusive file, so two retries at once do not both pass. |
 | `--key FILE` | The approver private key (default: the one in the store). An owner key is refused. |
 | `--dir DIR` | The approvals directory (default as above). |
