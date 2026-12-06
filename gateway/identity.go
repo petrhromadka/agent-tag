@@ -244,18 +244,16 @@ func (v *Verifier) checkIdentityToken(res *Result, t *tag.Tag, h http.Header, no
 	}
 	r, err := jose.VerifyToken(tok, ks, jose.Options{Profile: o.Profile, Audience: o.Audience, Issuer: o.Issuer, At: now, Leeway: o.Leeway})
 	if err != nil {
-		return fail(ReasonIdentityTokenInvalid, "the identity token is not accepted (%s): %v", jose.Reason(err), err)
+		// The detail names the reason code and never repeats what the token
+		// said: a request field may carry a credential, and the log must not.
+		return fail(ReasonIdentityTokenInvalid, "the identity token is not accepted: %s", identityRefusal(jose.Reason(err)))
 	}
 	cmp := identity.Compare(t.Links, identity.Presented{
 		SPIFFEID: r.Identity.SPIFFEID, AgentID: r.Identity.AgentID, ObjectID: r.Identity.ObjectID,
 		Blueprint: r.Identity.Blueprint, Tenant: r.Identity.Tenant,
 	})
 	if cmp.State != identity.StateVerified {
-		why := cmp.Note
-		if why == "" {
-			why = "the token does not name the identity the tag links"
-		}
-		return fail(ReasonIdentityLinkMismatch, "%s", why)
+		return fail(ReasonIdentityLinkMismatch, "the token verifies but does not name the identity the tag's spiffe_id or entra_agent_id link names")
 	}
 	res.IdentityLink, res.IdentityProfile = identity.StateVerified, r.Profile
 	for _, c := range cmp.Checks {
@@ -265,4 +263,35 @@ func (v *Verifier) checkIdentityToken(res *Result, t *tag.Tag, h http.Header, no
 		}
 	}
 	return nil
+}
+
+// identityRefusal explains a jose reason code in words fixed at build time.
+func identityRefusal(code string) string {
+	switch code {
+	case "alg-none":
+		return "the token is unsigned (alg none)"
+	case "alg-hmac":
+		return "the token uses an HMAC algorithm, which is never accepted"
+	case "alg-not-allowed":
+		return "the token's algorithm is not allowed for this kind of token"
+	case "crit":
+		return "the token has a crit header"
+	case "no-keys", "kid-not-found", "kid-required":
+		return "no key of the key file matches the token (" + code + ")"
+	case "key-type":
+		return "the key does not fit the token's algorithm"
+	case "bad-signature":
+		return "the signature does not verify"
+	case "expired":
+		return "the token has expired"
+	case "not-yet-valid":
+		return "the token is not valid yet"
+	case "audience":
+		return "the audience is not the one required"
+	case "issuer":
+		return "the issuer is not the one required"
+	case "typ", "claim", "profile":
+		return "the token does not fit the required kind of token (" + code + ")"
+	}
+	return "the token is malformed"
 }
