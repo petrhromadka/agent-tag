@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/petrhromadka/agent-tag/gateway"
+	"github.com/petrhromadka/agent-tag/internal/chain"
 	"github.com/petrhromadka/agent-tag/internal/telemetry"
 )
 
@@ -357,6 +358,9 @@ type GatewayDay struct {
 func readGateway(data []byte, now time.Time) *gwFile {
 	g := &gwFile{days: map[string]*GatewayDay{}, hosts: map[string]*hostGW{}}
 	_ = telemetry.EachLine(bytes.NewReader(data), func(_ int, line []byte) error {
+		if chain.IsCheckpoint(line) {
+			return nil // a checkpoint describes the log, not a request
+		}
 		var rec gateway.LogRecord
 		if json.Unmarshal(line, &rec) != nil || rec.V != gateway.LogVersion || rec.Time.IsZero() || rec.Decision == "" {
 			g.skipped++

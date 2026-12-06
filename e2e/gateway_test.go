@@ -27,6 +27,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/petrhromadka/agent-tag/internal/chain"
 	"github.com/petrhromadka/agent-tag/internal/httpsig"
 	"github.com/petrhromadka/agent-tag/internal/store"
 	"github.com/petrhromadka/agent-tag/internal/tag"
@@ -353,6 +354,9 @@ func (g *gwProc) records() []gwRecord {
 	var out []gwRecord
 	for _, line := range strings.Split(string(data), "\n") {
 		var r gwRecord
+		if chain.IsCheckpoint([]byte(line)) {
+			continue // the signed checkpoints are lines of the log, not requests
+		}
 		if json.Unmarshal([]byte(line), &r) == nil && line != "" {
 			out = append(out, r)
 		}

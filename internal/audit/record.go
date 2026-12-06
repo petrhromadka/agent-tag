@@ -23,6 +23,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/petrhromadka/agent-tag/internal/chain"
 )
 
 // EnvPath overrides the action log file.
@@ -150,6 +152,12 @@ type Record struct {
 	Status    string   `json:"status,omitempty"`
 	ExitCode  *int     `json:"exit_code,omitempty"`
 	Truncated []string `json:"truncated,omitempty"`
+
+	// Seq and Prev chain the record to the one before it (internal/chain):
+	// its number in the log, and the SHA-256 of the previous line. Records
+	// written before version 42 have neither.
+	Seq  uint64 `json:"seq,omitempty"`
+	Prev string `json:"prev,omitempty"`
 }
 
 // Path returns $AGENT_TAG_ACTION_LOG, or actions.jsonl next to the launch
@@ -162,36 +170,23 @@ func Path(markerDir string) string {
 	return filepath.Join(filepath.Dir(markerDir), FileName)
 }
 
-// Append writes r as one line. The file is created with mode 0600 (and its
-// directory with 0700) and rotated once it exceeds 10 MiB. Concurrent hooks
-// (an agent runs tool calls in parallel) do not interleave lines: a record is
-// one write.
+// Append writes r as one line, the next link of the log's hash chain
+// (internal/chain). The file is created with mode 0600 (and its directory with
+// 0700) and rotated once it exceeds 10 MiB; the chain continues in the new
+// file. Concurrent hooks (an agent runs tool calls in parallel) do not
+// interleave lines and keep one chain: writers take a lock. Every 100 records,
+// or after 5 minutes, a signed checkpoint follows; a machine without a key
+// writes none.
 func Append(path string, r Record) error {
 	r.V = Version
-	line, err := json.Marshal(r)
-	if err != nil {
-		return err
-	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return err
-	}
-	if fi, err := os.Stat(path); err == nil && fi.Size() >= maxSize {
-		if err := os.Rename(path, path+".1"); err != nil && !errors.Is(err, os.ErrNotExist) {
-			return err
-		}
-	} else if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
-	}
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o600)
-	if err != nil {
-		return err
-	}
-	if _, err := f.Write(append(line, '\n')); err != nil {
-		f.Close()
-		return err
-	}
-	return f.Close()
+	return chain.Append(path, chain.Options{Name: ChainName, Host: r.Host, MaxSize: maxSize, Keep: 1}, func(l chain.Link) ([]byte, error) {
+		r.Seq, r.Prev = l.Seq, l.Prev
+		return json.Marshal(r)
+	})
 }
+
+// ChainName is the name of the action log in its checkpoints.
+const ChainName = "actions"
 
 var (
 	launchIDRe = regexp.MustCompile(`^[0-9a-f]{32}$`)

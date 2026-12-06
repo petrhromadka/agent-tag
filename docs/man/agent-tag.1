@@ -37,7 +37,10 @@ bind a tag to a running agent, from the agent's own hook. See agent\-tag\-attach
 record an agent's tool call in the action log, from its tool hooks. See agent\-tag\-hook(1).
 .TP
 .B agent\-tag audit
-import an agent's OpenTelemetry tool events into the action log. See agent\-tag\-audit(1).
+check the hash chain and signed checkpoints of the logs; import OpenTelemetry tool events. See agent\-tag\-audit(1).
+.TP
+.B agent\-tag evidence
+write and check a signed evidence bundle of the logs, the reconcile output and the tags. See agent\-tag\-evidence(1).
 .TP
 .B agent\-tag integrate
 print the hook and wrapper configuration for an agent. See agent\-tag\-integrate(1).
@@ -161,6 +164,11 @@ A tag issued or imported on this machine.
 .BR agent\-tag\-hook (1),
 .BR agent\-tag\-audit (1),
 .BR agent\-tag\-audit\-import (1),
+.BR agent\-tag\-audit\-verify (1),
+.BR agent\-tag\-audit\-seal (1),
+.BR agent\-tag\-evidence (1),
+.BR agent\-tag\-evidence\-export (1),
+.BR agent\-tag\-evidence\-verify (1),
 .BR agent\-tag\-integrate (1),
 .BR agent\-tag\-catalog (1),
 .BR agent\-tag\-list (1),

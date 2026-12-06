@@ -21,6 +21,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/petrhromadka/agent-tag/internal/chain"
 	"github.com/petrhromadka/agent-tag/internal/proc"
 )
 
@@ -300,6 +301,9 @@ func (e *env) launchLog() []launchRecord {
 	sc := bufio.NewScanner(f)
 	for sc.Scan() {
 		var r launchRecord
+		if chain.IsCheckpoint(sc.Bytes()) {
+			continue // the signed checkpoints are lines of the log, not launches
+		}
 		if err := json.Unmarshal(sc.Bytes(), &r); err != nil {
 			e.t.Fatalf("launch log line %q: %v", sc.Text(), err)
 		}

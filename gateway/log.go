@@ -5,7 +5,12 @@ import (
 	"io"
 	"sync"
 	"time"
+
+	"github.com/petrhromadka/agent-tag/internal/chain"
 )
+
+// ChainName is the name of the gateway log in its checkpoints.
+const ChainName = "gateway"
 
 // LogVersion is the value of the "v" member of a log record.
 const LogVersion = 1
@@ -99,6 +104,12 @@ type LogRecord struct {
 	RequestBytes  int64 `json:"request_bytes"`
 	ResponseBytes int64 `json:"response_bytes"`
 	DurationMS    int64 `json:"duration_ms"`
+
+	// Seq and Prev chain the record to the one before it (internal/chain):
+	// its number in the log, and the SHA-256 of the previous line. A gateway
+	// started with a chain sets them; records of older gateways have neither.
+	Seq  uint64 `json:"seq,omitempty"`
+	Prev string `json:"prev,omitempty"`
 }
 
 // setResult copies the verdict and claims of a verification.
@@ -124,6 +135,10 @@ type Logger interface {
 type LogWriter struct {
 	// OnError, when set, is called with a failed write or encoding.
 	OnError func(error)
+	// Chain, when set, makes the log tamper-evident: each record gets the
+	// seq and prev members, and signed checkpoints follow every N records
+	// (docs/audit.md). The stream must be the only writer of the log.
+	Chain *chain.Stream
 
 	mu sync.Mutex
 	w  io.Writer
@@ -136,16 +151,42 @@ func NewLogWriter(w io.Writer) *LogWriter { return &LogWriter{w: w} }
 func (l *LogWriter) Log(rec LogRecord) {
 	rec.V = LogVersion
 	rec.Time = rec.Time.UTC()
-	b, err := json.Marshal(rec)
-	if err == nil {
-		b = append(b, '\n')
-		l.mu.Lock()
-		_, err = l.w.Write(b)
-		l.mu.Unlock()
-	}
+	l.mu.Lock()
+	err := l.write(rec)
+	l.mu.Unlock()
 	if err != nil && l.OnError != nil {
 		l.OnError(err)
 	}
+}
+
+// write encodes and writes one record, and the checkpoint that is due after
+// it. The caller holds mu, which also orders the chain.
+func (l *LogWriter) write(rec LogRecord) error {
+	if l.Chain == nil {
+		b, err := json.Marshal(rec)
+		if err != nil {
+			return err
+		}
+		_, err = l.w.Write(append(b, '\n'))
+		return err
+	}
+	line, cp, err := l.Chain.Record(func(k chain.Link) ([]byte, error) {
+		rec.Seq, rec.Prev = k.Seq, k.Prev
+		return json.Marshal(rec)
+	})
+	if err != nil {
+		return err
+	}
+	if _, err := l.w.Write(append(line, '\n')); err != nil {
+		return err
+	}
+	if cp == nil {
+		return nil
+	}
+	if _, err := l.w.Write(append(cp, '\n')); err != nil {
+		return err
+	}
+	return l.Chain.Checkpointed(cp)
 }
 
 // discard is the Logger used when none is configured.

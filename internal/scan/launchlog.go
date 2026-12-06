@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 
+	"github.com/petrhromadka/agent-tag/internal/chain"
 	"github.com/petrhromadka/agent-tag/internal/launchlog"
 	"github.com/petrhromadka/agent-tag/internal/telemetry"
 	"github.com/petrhromadka/agent-tag/internal/telemetry/launches"
@@ -101,6 +102,9 @@ func (l *LaunchLog) read(path string, offset int64) ([]launchlog.Record, int64, 
 	end := bytes.LastIndexByte(data, '\n') + 1
 	var recs []launchlog.Record
 	err = telemetry.EachLine(bytes.NewReader(data[:end]), func(_ int, line []byte) error {
+		if chain.IsCheckpoint(line) {
+			return nil // a checkpoint describes the log, not a launch
+		}
 		rec, err := launches.Decode(line)
 		if err != nil {
 			if len(l.Problems) < 100 {

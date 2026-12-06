@@ -74,6 +74,7 @@ Linux, macOS and Windows.
 | v53 | OpenTelemetry in and out: `reconcile --input otel:`, `audit import otel:`, the `unaudited-session` finding, `reconcile --format otlp` and `report --otlp`, and the Activity tab of `top` (done) | An audit trail that only existed where an agent's hooks ran, while Claude Code and Codex already export every tool decision and result as OpenTelemetry; verdicts that only agent-tag's own files could carry into an OTLP backend; a `top` that showed who the agents are and not what they did |
 
 | v39 | MCP, skill, hook and rules-file inventory with artifact hashes, a signed allow-list published through the registry, and drift: `agent-tag inventory`, `allow`, `scan --inventory` (done) | Agent inventory that stopped at the process: no view of the MCP servers, skills, hooks and rules files an agent loads, no hash of the artifact itself, no way to say which are approved, and no finding for a hook a repository plants |
+| v42 | Tamper-evident logs and an evidence bundle: `seq` and `prev` on the launch, action and gateway logs, signed checkpoints, `agent-tag audit verify`, `evidence export` and `evidence verify` (done) | Logs that anyone with the account could edit, delete, reorder or cut off without a trace; no way to hand an auditor the logs, the reconcile output and the tags as one file that checks offline |
 
 ### v2: Honest baseline
 
@@ -1462,6 +1463,50 @@ that showed.
 - Not done: fetching keys from a `jku` (refused by design), A2A cards signed with other
   algorithms, ECMAScript number formatting for RFC 8785, and serving the card (a registry is a
   directory of files).
+
+### v42: Tamper-evident logs and an evidence bundle
+
+- **The three logs are hash chains.** The launch log, the action log (v38) and the gateway log have
+  `seq` (the record's number) and `prev` (the SHA-256 of the previous line). Editing, deleting and
+  reordering a record each break a link and are reported at the record's number; a log written
+  before this version is *unchained*, not an error. Rotation (v28) continues the chain across files:
+  the first record of the new file links to the last of the old one, and `audit verify` reads the
+  rotated files. Writers of separate processes (hooks, launchers) take a lock on `<log>.lock` and
+  read only the last line; the gateway keeps the end of its chain in memory. A record costs about
+  40 microseconds, flat in the size of the log (`internal/chain` benchmark and a test with a limit).
+- **Signed checkpoints.** After every 100 records, after 5 minutes (checked when a record is written)
+  and after the first record of a new file, a checkpoint record says which record the log ends with
+  and its hash, signed with the device key (or the only owner key). It goes into the log and into
+  `checkpoints/<log file>`, so that cutting off the tail is found, and rewriting the chain needs the
+  key. `agent-tag audit seal` writes one now. Readers (reconcile, report, the dashboard, `top`, the
+  gateway summary) skip checkpoint lines.
+- **`agent-tag audit verify [<log>...]`** reports the first broken link, a missing tail, a record out
+  of order, an added line, a checkpoint that does not match, and a checkpoint signed by a key that is
+  not trusted (`--key`, `--signer <fingerprint>`); notes for an unchained log, a chain that starts
+  late and records after the last checkpoint (`--strict` fails on those). `--json` and exit status 1
+  on a break.
+- **`agent-tag evidence export --since --until --out <dir>`** writes the records of the window as a
+  contiguous run of each chain, the checkpoints that cover them, the reconcile report of the
+  records, the tags the records name, the keys and revocation lists that verify them and a manifest
+  that lists every file with its SHA-256, signed with the device key or the owner key. **`evidence
+  verify <dir>`** checks it on any machine with no state directory: the signature, the files
+  against the manifest (one changed byte, an added or a deleted file fail), every chain from its
+  anchor and its checkpoints. Without `--signer <fingerprint>` the signer is what the bundle says it is.
+- Tests: the unit tests in `internal/chain` (edit, delete, reorder, duplicate, added line, cut-off
+  tail, rewritten chain, wrong signer, unchained and mixed logs, rotation, a missing rotated file,
+  parallel writers, the gateway's stream across a restart and a rotation, an altered checkpoint) and
+  `e2e/evidence_test.go`, which writes the logs with the real commands and runs the same
+  tampering through `audit verify`, exports a bundle and verifies it from another `HOME`.
+- Deviations and decisions: the checkpoint is a record of the log (and its copy), so that removing
+  it breaks the chain; after a rotation the checkpoint comes after the first record of the new
+  file, because the gateway's size-based rotation is decided inside its writer. The first record of
+  a log is checkpointed at once, so a machine with a key attests from record 1. A key that is not on the
+  machine (no device key, several owner keys) means no checkpoints, not an error.
+- Not done and not validated: the signing key is a file of the account (limit 24); there is no
+  off-machine anchor (a timestamp service, a transparency log) and no shipping of checkpoints beyond
+  the log shippers that already read the log; `top` and the dashboard do not show the chain status;
+  `doctor` does not check it. The format has no second implementation. Not changed: a log written
+  before this version is not rewritten.
 
 ## Not planned
 

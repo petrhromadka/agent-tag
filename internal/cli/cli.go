@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/petrhromadka/agent-tag/internal/chain"
 	"github.com/petrhromadka/agent-tag/internal/store"
 )
 
@@ -64,7 +65,8 @@ Commands:
   wrap       the same for an agent product's process wrapper setting
   attach     bind a tag to a running agent, from the agent's own hook
   hook       record an agent's tool call in the action log, from its tool hooks
-  audit      import an agent's OpenTelemetry tool events into the action log
+  audit      check the hash chain and signed checkpoints of the logs; import OpenTelemetry tool events
+  evidence   write and check a signed evidence bundle of the logs, the reconcile output and the tags
   integrate  print the hook and wrapper configuration for an agent
   catalog    list and search the AI agents agent-tag knows, and how each can be attached
   list       show running tagged agents, known tags with --tags, revoked ids with --revoked
@@ -136,6 +138,8 @@ func (a *App) Run(args []string) int {
 		return a.hook(rest)
 	case "audit":
 		return a.audit(rest)
+	case "evidence":
+		return a.evidenceCmd(rest)
 	case "integrate":
 		return a.integrate(rest)
 	case "catalog":
@@ -373,6 +377,7 @@ func (a *App) open(home string) (*store.Store, bool) {
 		a.errorf("%v", err)
 		return nil, false
 	}
+	chain.SetStoreRoot(s.Root)
 	return s, true
 }
 

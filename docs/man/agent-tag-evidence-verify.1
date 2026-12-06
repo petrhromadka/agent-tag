@@ -1,0 +1,33 @@
+.TH AGENT\-TAG\-EVIDENCE\-VERIFY 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-evidence\-verify \- check a bundle offline: the signature, every file's digest and every log's chain
+.SH SYNOPSIS
+.B agent\-tag
+evidence verify <bundle directory> [flags]
+.SH DESCRIPTION
+.PP
+Check a bundle offline: the signature, every file's digest and every log's chain.
+.PP
+Checks a bundle with nothing but the bundle, on any machine and any account: the manifest's
+signature, that the files are exactly those the manifest lists with the digests it lists (one
+changed byte fails), and the chain and checkpoints of every log. Without \-\-signer the signer is only
+what the bundle says it is; give the fingerprint you expect (the exporting machine's 'agent\-tag
+device show') to rule out a bundle somebody else re\-signed. Exit 1 when it does not verify.
+.SH OPTIONS
+.TP
+\fB\-\-json\fR
+print the result as JSON on stdout (no colour, stable keys); errors then go to stderr as JSON too
+.TP
+\fB\-\-key\fR \fIvalue\fR
+also accept checkpoint signatures of this public key file (repeatable)
+.TP
+\fB\-\-signer\fR \fIvalue\fR
+require the manifest to be signed by the key with this fingerprint (repeatable); without it the signer is only what the bundle says it is
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag evidence verify ./bundle \-\-signer 5f2a9c41d07be3a815c0b1d2e3f4a5b6
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

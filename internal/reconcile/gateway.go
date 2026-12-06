@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/petrhromadka/agent-tag/internal/chain"
 	"github.com/petrhromadka/agent-tag/internal/telemetry"
 )
 
@@ -203,6 +204,9 @@ func (r *Reconciler) ReadGatewayLog(rd io.Reader, file string) error {
 	r.inputs = append(r.inputs, Input{Format: GatewayFormat, File: file})
 	idx := len(r.inputs) - 1
 	return telemetry.EachLine(rd, func(n int, line []byte) error {
+		if chain.IsCheckpoint(line) {
+			return nil // a checkpoint describes the log, not a request
+		}
 		rec, at, err := decodeGateway(line)
 		if err != nil {
 			r.Problem("%s %s: line %d: skipped: %v", GatewayFormat, file, n, err)

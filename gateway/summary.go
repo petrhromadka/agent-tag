@@ -6,6 +6,7 @@ import (
 	"sort"
 	"time"
 
+	"github.com/petrhromadka/agent-tag/internal/chain"
 	"github.com/petrhromadka/agent-tag/internal/telemetry"
 )
 
@@ -256,6 +257,9 @@ func (s *QuotaStat) Fill() float64 {
 // returns the number of lines that are not records.
 func SummarizeLog(r io.Reader, a *Aggregator) (skipped int, err error) {
 	err = telemetry.EachLine(r, func(_ int, line []byte) error {
+		if chain.IsCheckpoint(line) {
+			return nil // a checkpoint describes the log, not a request
+		}
 		if rec, ok := parseRecord(line); ok {
 			a.Add(rec)
 		} else {

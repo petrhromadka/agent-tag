@@ -135,7 +135,7 @@ agent-tag gateway [--listen 127.0.0.1:8443] [--mode observe|require] [--route /p
                   [--pub F]... [--revocations F]... [--reload 1m] [--authz] [--authz-prefix P]
                   [--trust-forwarded] [--home DIR]
                   [--policy FILE] [--ops-listen ADDR] [--reload-file FILE]
-                  [--log-max-size SIZE] [--log-keep N] [--drain-delay D] [--shutdown-timeout D]
+                  [--log-max-size SIZE] [--log-keep N] [--checkpoint-every N] [--checkpoint-interval D] [--drain-delay D] [--shutdown-timeout D]
                   [--check]
 ```
 
@@ -458,6 +458,14 @@ size, `gateway.jsonl` becomes `gateway.jsonl.1`, `.1` becomes `.2` and so on, th
 dropped. If a rotation fails (on Windows, a log forwarder that holds the file open without allowing
 renames), the record goes to the current file, the error is printed once, and the next record
 tries again. Rotation needs `--log FILE`, not standard output.
+
+The log is a hash chain with signed checkpoints ([Tamper-evident logs](audit.md#tamper-evident-logs)):
+every record has `seq` and `prev`, the chain continues in the new file, and after every
+`--checkpoint-every` records (default 100), `--checkpoint-interval` (default 5 minutes) and the first
+record of a new file the gateway appends a checkpoint, signed with the device key or the only owner key
+of its state directory, to the log and to `checkpoints/<log file>` next to it. `agent-tag audit verify
+gateway.jsonl` checks the log and its rotated files. Only the gateway may write the log, and
+`copytruncate` forks the chain; a gateway with no key writes the chain without checkpoints.
 
 To rotate with another tool (logrotate without `copytruncate`), move the file away and send
 SIGHUP (or the flag file): the gateway opens a new file at the old path.

@@ -1,0 +1,55 @@
+.TH AGENT\-TAG\-EVIDENCE\-EXPORT 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-evidence\-export \- write the logs of a time window, their checkpoints, the reconcile output, the tags used and the keys, with a signed manifest
+.SH SYNOPSIS
+.B agent\-tag
+evidence export [flags]
+.SH DESCRIPTION
+.PP
+Write the logs of a time window, their checkpoints, the reconcile output, the tags used and the keys, with a signed manifest.
+.PP
+Writes a bundle into a new directory: logs/ (the records of the window, a contiguous run of each
+chain), checkpoints/, reconcile/ (the reconcile report of those records), tags/ and trust/ (the tags
+the records name and the keys that verify them), revocations/, and manifest.json, which lists every
+file with its SHA\-256 and is signed with this machine's device key (or the owner key). A log whose
+chain does not verify is refused unless \-\-allow\-broken is given. The bundle is for an auditor or a
+ticket; it holds what the logs hold (with \-\-record\-args the action log holds arguments in clear).
+.SH OPTIONS
+.TP
+\fB\-\-action\-log\fR \fIstring\fR
+the action log (default: actions.jsonl next to the launch log)
+.TP
+\fB\-\-allow\-broken\fR
+export a log whose chain does not verify, marked as broken in the manifest, instead of refusing
+.TP
+\fB\-\-gateway\-log\fR \fIstring\fR
+a gateway log to include (a gateway has no default location)
+.TP
+\fB\-\-home\fR \fIstring\fR
+state directory (default $AGENT_TAG_HOME or the user config dir)
+.TP
+\fB\-\-json\fR
+print the result as JSON on stdout (no colour, stable keys); errors then go to stderr as JSON too
+.TP
+\fB\-\-key\fR \fIstring\fR
+owner key to sign the manifest with (default: this machine's device key, else the only owner key)
+.TP
+\fB\-\-launch\-log\fR \fIstring\fR
+the launch log (default: launches.jsonl in the state directory)
+.TP
+\fB\-\-out\fR \fIstring\fR
+the directory to write the bundle into; it must not exist or be empty (required)
+.TP
+\fB\-\-since\fR \fIstring\fR
+only records from this time on (RFC 3339; default: from the first record)
+.TP
+\fB\-\-until\fR \fIstring\fR
+only records up to this time (RFC 3339; default: to the last record)
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag evidence export \-\-since 2026\-12\-01T00:00:00Z \-\-until 2026\-12\-02T00:00:00Z \-\-out ./bundle
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

@@ -1,26 +1,33 @@
 .TH AGENT\-TAG\-AUDIT 1 "" "agent-tag" "agent-tag manual"
 .SH NAME
-agent\-tag\-audit \- import an agent's OpenTelemetry tool events into the action log
+agent\-tag\-audit \- check the hash chain and signed checkpoints of the logs; import OpenTelemetry tool events
 .SH SYNOPSIS
 .B agent\-tag
-audit import otel:<file> [flags]
+audit verify|seal|import [flags]
 .SH DESCRIPTION
 .PP
-agent\-tag audit import otel:<file> [flags]
+.nf
+agent\-tag audit verify [<log>...] [flags]
+  agent\-tag audit seal [<log>...] [flags]
+  agent\-tag audit import otel:<file> [flags]
+.fi
 .PP
-import reads the OTLP JSON log file of an agent that exports OpenTelemetry events (Claude Code, Codex)
+verify checks the hash chain and the signed checkpoints of the launch log, the action log and the
+gateway log, and reports the first broken link, a missing tail and a checkpoint signed by a key you
+do not trust. seal writes a checkpoint now, so that the records written so far are attested without
+waiting for the next one. import reads the OTLP JSON log file of an agent that exports OpenTelemetry events (Claude Code, Codex)
 and appends its tool decisions, tool results and prompts to the action log, the records 'agent\-tag
 hook' would have written, marked source otel. Prompt text, tool arguments, tool output and error
-messages are never copied. Run 'agent\-tag help audit import' for the flags.
+messages are never copied. Run 'agent\-tag help audit verify', 'audit seal' or 'audit import' for the flags.
 .PP
 .nf
 Example:
-  agent\-tag audit import otel:claude\-logs.jsonl
+  agent\-tag audit verify
 .fi
 .SH EXAMPLES
 .nf
 .RS
-agent\-tag audit import otel:claude\-logs.jsonl
+agent\-tag audit verify
 .RE
 .fi
 .SH SEE ALSO

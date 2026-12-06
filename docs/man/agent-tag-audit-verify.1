@@ -1,0 +1,46 @@
+.TH AGENT\-TAG\-AUDIT\-VERIFY 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-audit\-verify \- report the first broken link, a missing tail and a wrong signer in a log
+.SH SYNOPSIS
+.B agent\-tag
+audit verify [<log>...] [flags]
+.SH DESCRIPTION
+.PP
+Report the first broken link, a missing tail and a wrong signer in a log.
+.PP
+Checks the hash chain of each log (every record names the SHA\-256 of the line before it, and the
+chain runs through the rotated files next to the log) and its signed checkpoints (checkpoints/<log
+file> next to it): editing, deleting, reordering and cutting off records are each reported with the
+record number, and so is a checkpoint signed by a key you do not trust. Records written before
+version 42 have no chain: the log reads as unchained, which is not an error. Without arguments it
+checks the launch log and the action log of this account. Exit 1 when any log has a break.
+.SH OPTIONS
+.TP
+\fB\-\-checkpoints\fR \fIvalue\fR
+the checkpoints file of the log (default: checkpoints/<log file name> next to it); with several logs, one per log in order
+.TP
+\fB\-\-home\fR \fIstring\fR
+state directory (default $AGENT_TAG_HOME or the user config dir)
+.TP
+\fB\-\-json\fR
+print the result as JSON on stdout (no colour, stable keys); errors then go to stderr as JSON too
+.TP
+\fB\-\-key\fR \fIvalue\fR
+also trust this public key file for checkpoint signatures (repeatable; default: this machine's trusted keys, owner keys and device key)
+.TP
+\fB\-\-no\-rotated\fR
+check only the file given, not the rotated files (FILE.1, FILE.2 ...) next to it
+.TP
+\fB\-\-signer\fR \fIvalue\fR
+trust only checkpoints signed by the key with this fingerprint, even without its key file (repeatable)
+.TP
+\fB\-\-strict\fR
+also fail when records after the last checkpoint are not attested, or there is no checkpoint at all
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag audit verify gateway.jsonl \-\-signer 5f2a9c41d07be3a815c0b1d2e3f4a5b6
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

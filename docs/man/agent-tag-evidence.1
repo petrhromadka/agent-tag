@@ -1,0 +1,32 @@
+.TH AGENT\-TAG\-EVIDENCE 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-evidence \- write and check a signed evidence bundle of the logs, the reconcile output and the tags
+.SH SYNOPSIS
+.B agent\-tag
+evidence export|verify [flags]
+.SH DESCRIPTION
+.PP
+.nf
+agent\-tag evidence export \-\-out <dir> [\-\-since <time>] [\-\-until <time>] [flags]
+  agent\-tag evidence verify <dir> [flags]
+.fi
+.PP
+export writes a bundle of what happened in a time window: the launch, action and gateway log
+records with their checkpoints, the reconcile output, the tags used and the keys that verify
+them, and a manifest that lists every file with its SHA\-256 and is signed with this machine's
+device key (or the owner key). verify checks a bundle offline, on any machine, with nothing but
+the bundle.
+Run 'agent\-tag help evidence export' or 'agent\-tag help evidence verify' for the flags.
+.PP
+.nf
+Example:
+  agent\-tag evidence verify ./bundle
+.fi
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag evidence verify ./bundle
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

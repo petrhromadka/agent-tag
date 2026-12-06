@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/petrhromadka/agent-tag/gateway"
+	"github.com/petrhromadka/agent-tag/internal/chain"
 	"github.com/petrhromadka/agent-tag/internal/statuslist"
 	"github.com/petrhromadka/agent-tag/internal/store"
 	"github.com/petrhromadka/agent-tag/internal/tag"
@@ -62,6 +63,8 @@ func (a *App) gateway(args []string) int {
 	reloadFile := fs.String("reload-file", "", "reload (and delete this file) whenever it appears; for platforms without SIGHUP, such as Windows")
 	logMax := fs.String("log-max-size", "0", "rotate --log when it would pass this size, in bytes or with a KiB/MiB/GiB suffix; 0 never rotates")
 	logKeep := fs.Int("log-keep", gateway.DefaultLogKeep, "rotated log files to keep (FILE.1 is the newest)")
+	cpEvery := fs.Int("checkpoint-every", chain.DefaultEvery, "write a signed checkpoint of the log (a device or owner key signs it; docs/audit.md) every this many records; -1 turns the chain's checkpoints off")
+	cpInterval := fs.Duration("checkpoint-interval", chain.DefaultInterval, "also write a checkpoint when this long has passed since the last one and a record is written")
 	drain := fs.Duration("drain-delay", 0, "on SIGINT or SIGTERM, report not ready for this long before the listener stops, so a load balancer can move away")
 	grace := fs.Duration("shutdown-timeout", 10*time.Second, "how long requests in flight may take to finish on SIGINT or SIGTERM")
 	check := fs.Bool("check", false, "load the trust and the policy, report, and exit without listening")
@@ -188,13 +191,27 @@ func (a *App) gateway(args []string) int {
 		return exitOK
 	}
 
-	out, reopenLog, closeLog, err := a.openGatewayLog(*logFile, rotateAt, *logKeep, metrics)
+	chainPath := *logFile
+	if chainPath == "-" {
+		chainPath = ""
+	}
+	host, _ := os.Hostname()
+	stream, err := chain.NewStream(chainPath, chain.Options{Name: gateway.ChainName, Host: host, Signer: chain.StoreSigner(s.Root), Every: *cpEvery, Interval: *cpInterval})
+	if err != nil {
+		a.errorf("gateway: --log: continuing the chain of %s: %v", chainPath, err)
+		return exitInvalid
+	}
+	out, reopenLog, closeLog, err := a.openGatewayLog(*logFile, rotateAt, *logKeep, func() {
+		metrics.LogRotated()
+		stream.NoteRotation()
+	})
 	if err != nil {
 		a.errorf("gateway: --log: %v", err)
 		return exitInvalid
 	}
 	defer closeLog()
 	lw := gateway.NewLogWriter(out)
+	lw.Chain = stream
 	lw.OnError = func(err error) {
 		metrics.LogWriteError()
 		a.errorf("gateway: writing the log: %v", err)
@@ -320,13 +337,13 @@ func quotaNote(n int, sep string) string {
 // 0600 and rotated at maxSize (0: never) keeping keep rotated files, or
 // standard output for "-". reopen, nil for standard output, makes the next
 // record go to a fresh file at path (after an external rotation).
-func (a *App) openGatewayLog(path string, maxSize int64, keep int, m *gateway.Metrics) (w io.Writer, reopen func() error, closeFn func(), err error) {
+func (a *App) openGatewayLog(path string, maxSize int64, keep int, onRotate func()) (w io.Writer, reopen func() error, closeFn func(), err error) {
 	if path == "" || path == "-" {
 		return &syncedWriter{w: a.Stdout}, nil, func() {}, nil
 	}
 	f, err := gateway.OpenRotatingFile(gateway.RotateConfig{
 		Path: path, MaxSize: maxSize, Keep: keep,
-		OnRotate: m.LogRotated,
+		OnRotate: onRotate,
 		OnError:  func(err error) { a.errorf("gateway: %v (the record is written to the current file)", err) },
 	})
 	if err != nil {
