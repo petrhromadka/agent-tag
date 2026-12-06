@@ -642,7 +642,9 @@ func (a *App) watch(args []string) int {
 	}
 	if enf != nil {
 		enf.halted = func() halt.State { return haltState(t.store) }
+		enf.signals = ssfState(t.store)
 	}
+	sw := a.newSSFWatch(t.store)
 	unlock, err := tryLock(t.log.Path + ".watch-lock")
 	if err != nil {
 		a.errorf("%v", err)
@@ -679,14 +681,16 @@ func (a *App) watch(args []string) int {
 				first = false
 			}
 			mw.check(res.rep.Processes)
-			var recs []launchlog.Record
+			var recs, enforced []launchlog.Record
+			sw.remember(state)
 			state, recs = diffWatch(state, res.rep, t.device, now)
 			a.writeWatch(t.log.Path, recs)
 			if enf != nil {
-				enforced := enf.apply(res, t.device)
+				enforced = enf.apply(res, t.device)
 				a.writeWatch(t.log.Path, enforced)
 				enf.alerts(enforced)
 			}
+			sw.emit(res, recs, enforced)
 		}
 		select {
 		case <-stop:

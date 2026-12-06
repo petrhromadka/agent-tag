@@ -191,7 +191,10 @@ func (p *painter) enforceLines(a *Agent) []dline {
 			st = p.th.Err
 		}
 		out := []dline{{label: "enforce", value: e.Outcome + " (" + e.Action + " mode) " + p.ts(e.Time), st: st}}
-		if v := p.join(Sanitize(e.Reason), Sanitize(e.Detail)); v != "" {
+		if strings.HasPrefix(e.Reason, "ssf:") && e.Detail != "" {
+			// A received Shared Signals event: the detail already says "SSF: session-revoked from <issuer>".
+			out = append(out, dline{label: "because", value: Sanitize(e.Detail), st: p.th.Normal})
+		} else if v := p.join(Sanitize(e.Reason), Sanitize(e.Detail)); v != "" {
 			out = append(out, dline{label: "because", value: strings.Replace(v, p.sep(), ": ", 1), st: p.th.Normal})
 		}
 		return out

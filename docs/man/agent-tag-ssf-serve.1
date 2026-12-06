@@ -1,0 +1,35 @@
+.TH AGENT\-TAG\-SSF\-SERVE 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-ssf\-serve \- serve the transmitter's poll endpoint (RFC 8936), its metadata and its keys on loopback
+.SH SYNOPSIS
+.B agent\-tag
+ssf serve [flags]
+.SH DESCRIPTION
+.PP
+Serve the transmitter's poll endpoint (RFC 8936), its metadata and its keys on loopback.
+.PP
+Serves what a receiver that polls needs: POST /ssf/poll/<receiver> (RFC 8936: maxEvents, ack,
+setErrs; a bearer token per receiver from the configuration), the transmitter configuration metadata
+at /.well\-known/ssf\-configuration and the signing keys at /.well\-known/ssf\-jwks.json. The SETs it
+serves are the ones 'revoke' and 'watch \-\-enforce' queued for the receivers whose delivery is poll;
+an acknowledged SET leaves the queue. It listens on the loopback interface only: terminate TLS in
+front of it to serve a network. The answer to a poll is always immediate (returnImmediately is not
+waited on).
+.SH OPTIONS
+.TP
+\fB\-\-config\fR \fIstring\fR
+the Shared Signals configuration (default ssf.json in the state directory)
+.TP
+\fB\-\-home\fR \fIstring\fR
+state directory (default $AGENT_TAG_HOME or the user config dir)
+.TP
+\fB\-\-listen\fR \fIstring\fR
+loopback address to serve on; put a TLS terminator in front of it to serve a network (default 127.0.0.1:8936)
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag ssf serve \-\-listen 127.0.0.1:8936
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

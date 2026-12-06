@@ -1064,3 +1064,41 @@ What they do not do:
 8. **`require_approval` rules, quotas and the gateway's identity checks are not evaluated by the PDP**, and `pdp serve` keeps no
    chained log: `--log` is plain JSON lines.
 9. **The Access Request and Approval Profile (Draft 1)** is not implemented; mapping it to `agent-tag approve` is the next step.
+
+## Shared Signals
+
+What `agent-tag ssf`, and the events `revoke` and `watch --enforce` send (v59), do not do.
+
+1. **No stream management.** There is no SSF stream configuration API (`/ssf/streams`, status, verification
+   events). Receivers are listed in `ssf.json` by hand, and a transmitter that insists on creating a stream
+   through the API cannot push to agent-tag. `publish` writes the metadata file only.
+2. **Poll answers at once.** `ssf serve` ignores `returnImmediately`: there is no long poll. A poller that
+   waits on the connection gets an empty answer and asks again.
+3. **One event per SET.** A SET that carries two events is refused (`events`), although SSF allows it, and a
+   transmitter that batches events into one SET cannot be received.
+4. **Keys are never fetched.** A receiver reads the key file of each transmitter you configure; there is no
+   `jwks_uri` fetch. A rotated key is a new file, and a SET signed with a key that is not in the file is
+   refused. `ssf serve` and `publish` serve and write the transmitter's own keys; they are not signed
+   metadata (`signed_metadata` is not supported).
+5. **Not run against a live provider.** The tests run the real binary and the transport with keys of the test.
+   Nothing was exchanged with Microsoft Entra, Okta, Google, SailPoint or any other transmitter or
+   receiver, so the claims they put in a real SET (an `iss_sub` of their own, a subject `format` agent-tag does
+   not know, an `aud` array) are read from the specifications, not from observed traffic. A subject that is not
+   understood matches nothing.
+6. **WISE is a draft.** `credential-revoked` and `workload-disabled` follow draft 04 and may not survive it.
+   They are off unless `wise` is set. `credential_type: agent-tag` is not a registered value; a receiver that
+   enumerates credential types may ignore the event.
+7. **A received revocation stays until you clear it.** There is no expiry: a credential revocation holds for as
+   long as the file does, and `ssf clear` is a person's command. A session revocation covers only the sessions
+   that started at or before the event (one second of slack), so a clock that is wrong on the transmitter, in
+   either direction, covers too few or too many.
+8. **A planted file is ignored, a deleted file is not noticed.** A received SET is verified again on every read,
+   so an agent that writes into your store cannot make one. It can delete one, which lifts the revocation; as
+   with a halt in your store ([limit 1](#emergency-halt-and-approved-calls)), only the machine policy
+   directory protects against an agent that runs as you, and the SET directory is not in it.
+9. **Receiving is a process you run.** `ssf receive` takes SETs in only while it runs (or in `--once` from
+   cron). A SET that arrives while it does not run is lost unless the transmitter retries.
+10. **The receiver's push endpoint is loopback, plain HTTP.** Terminate TLS and authenticate the transmitter in
+    front of it. A push needs `--bearer` to be accepted from anything but the same machine.
+11. **The browser views were checked at two widths only** (1280 and 390 pixels, light and dark); no other
+    browser than Chrome was used.

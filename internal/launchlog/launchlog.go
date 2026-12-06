@@ -89,6 +89,25 @@ const (
 	OutcomeSkipped    = "skipped"    // not signalled: this agent-tag process runs inside it
 )
 
+// Events of the Shared Signals side (docs/shared-signals.md). An ssf-emit
+// record says that a Security Event Token was handed to a receiver (Outcome:
+// delivered, queued, written or failed; Reason the event, Action the delivery
+// and Receiver and JTI name the receiver and the token). An ssf-receive record
+// says what became of a token that arrived (Outcome: accepted, ignored or
+// rejected; Reason the event or the rejection code, Issuer and JTI name the
+// transmitter and the token). They observe the signal traffic, not an agent.
+const (
+	SSFEmit    = "ssf-emit"
+	SSFReceive = "ssf-receive"
+)
+
+// Outcomes of an ssf-receive record.
+const (
+	SSFAccepted = "accepted" // verified, and it revokes: kept as a revocation input
+	SSFIgnored  = "ignored"  // verified, and says nothing agent-tag acts on
+	SSFRejected = "rejected" // refused: Reason is the rejection code
+)
+
 // AgentVerdict is the event of a verdict record that 'scan --jsonl' and
 // 'reconcile --jsonl' write: the verdict of one agent in one scan or one
 // reconcile run, not a change (see Source). They go to a file a log shipper
@@ -196,6 +215,12 @@ type Record struct {
 	Action  string `json:"action,omitempty"`
 	Outcome string `json:"outcome,omitempty"`
 	Pids    []int  `json:"pids,omitempty"`
+
+	// Receiver, Issuer and JTI belong to the ssf-emit and ssf-receive records:
+	// the receiver a token was sent to, the issuer it came from and its jti.
+	Receiver string `json:"receiver,omitempty"`
+	Issuer   string `json:"issuer,omitempty"`
+	JTI      string `json:"jti,omitempty"`
 
 	// Gate is what the configuration gate was set to do (GateReport or
 	// GateRefuse) and Config the artifacts it found unapproved, on a

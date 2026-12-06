@@ -13,6 +13,7 @@ already know about an agent in one system can be found from the tag, and the oth
 | A signed bill of materials of the agent (harness, model, MCP servers, skills, hooks, rules files), and its digest in a passport | [`bom`](bom.md), [`export passport --bom`](#export-an-agent-passport) | CycloneDX 1.6, in-toto Statement v1, DSSE 1.0, draft-le-agent-passport-03 |
 | Your A2A Agent Card signed by the owner key, and checked on another machine without fetching anything | [`card sign` and `card verify`](#sign-an-a2a-agent-card) | A2A v1.0 section 8.4, reference library `a2acrypto` |
 | A Signature Agent Card that is also an MCP Client ID Metadata Document | [`export sig-agent-card`](#publish-a-signature-agent-card) | draft-meunier-webbotauth-registry-04, draft-ietf-oauth-client-id-metadata-document-03 |
+| A revocation that your identity provider or SIEM sees and agent-tag sees, in both directions | [`ssf`](shared-signals.md): `revoke` and `watch --enforce` send CAEP and RISC events, `ssf receive` takes them in | RFC 8417 SET, OpenID SSF 1.0, CAEP 1.0, RISC 1.0, RFC 8935 and 8936, WISE draft 04 |
 | A gateway or a Web Bot Auth verifier to find the keys that certify launches | [`publish`](#publish-a-key-directory) writes a key directory | Web Bot Auth key directory (draft-ietf-webbotauth-httpsig-protocol-01) |
 
 The formats, the claim mapping and the test vectors are in [the specification](spec.md#15-standards-interop).
@@ -114,6 +115,16 @@ the identity the tag links. The refusals are `identity-token-missing`, `identity
 
 What this is not: a token is a bearer credential, a copy is as good as the original, and nothing binds
 it to the launch key. See [limits](limits.md#foreign-identity-tokens).
+
+## Shared Signals
+
+`agent-tag ssf` sends and receives Security Event Tokens (RFC 8417) with the CAEP `session-revoked` and
+`credential-change` events and the RISC `credential-compromise` event, over push (RFC 8935), poll
+(RFC 8936) or files, with the `opaque`, `uri`, `iss_sub` and `complex` subjects, signed with EdDSA or RS256.
+`revoke` sends one event per receiver; a received `session-revoked` for a tag, an Entra agent id or a SPIFFE
+ID of one of your agents makes `watch --enforce` and the gateway act on it within one interval. The page is
+[Shared Signals](shared-signals.md); the specification is [section 18](spec.md#18-shared-signals); what is not
+validated is in [limits](limits.md#shared-signals).
 
 ## OpenTelemetry attributes
 

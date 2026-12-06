@@ -182,6 +182,7 @@ var fixes = map[string]string{
 	ReasonReceiptParentMismatch: "The receipts are not a chain under this tag: one is missing, out of order or for another parent. Start the sub-agent again with 'agent-tag run --receipt <the last receipt>'.",
 	ReasonReceiptChainMismatch:  "The receipts do not hash to the chain the launch certificate names. Start the sub-agent again.",
 	DenyReceiptRoute:            "The receipt of this sub-agent does not allow this route. Ask the owner for a receipt that names it, or send the request to a route the receipt allows.",
+	DenySignal:                  "A Shared Signals event (CAEP or RISC) that this machine received revokes this agent: the owner, or the identity provider, revoked its tag or its session. Start the agent again with a new tag, or ask the gateway operator to clear the event ('agent-tag ssf clear').",
 	DenyHalted:                  "A person stopped the agents with an emergency halt. Wait until they clear it ('agent-tag halt --clear' on the gateway's host or the agent's), and retry then.",
 	DenyToolScope:               "The tool scope signed in the tag (or in the receipt of this sub-agent) does not allow this host or MCP server. Ask the owner for a tag or a receipt whose scope covers it.",
 	DenyPolicy:                  "The gateway policy does not allow this owner, agent and purpose on this route. Ask the gateway operator to allow it in the policy file.",

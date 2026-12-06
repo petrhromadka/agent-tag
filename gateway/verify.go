@@ -108,12 +108,16 @@ type Result struct {
 	Kind    string
 	Purpose string
 
-	LaunchID   string
-	Launch     string // launch mode of the certificate: run or wrap
-	Host       string // host the launch was certified on
-	Device     string // fingerprint of the key that signed the launch certificate
-	Delegation string // delegation id; empty in personal mode
-	LaunchKey  string // fingerprint of the per-launch key
+	// Links are the links of the tag (spiffe_id, entra_agent_id, ...).
+	Links map[string]string
+
+	LaunchID     string
+	LaunchIssued time.Time // when the launch certificate was issued: the start of the session
+	Launch       string    // launch mode of the certificate: run or wrap
+	Host         string    // host the launch was certified on
+	Device       string    // fingerprint of the key that signed the launch certificate
+	Delegation   string    // delegation id; empty in personal mode
+	LaunchKey    string    // fingerprint of the per-launch key
 
 	// IdentityLink, IdentityID and IdentityProfile are set when the gateway
 	// requires an identity token (IdentityTokenOptions) and the request's
@@ -652,6 +656,7 @@ func tagReason(err error) (reason, detail string) {
 
 func (r *Result) setTag(t *tag.Tag) {
 	r.TagID, r.KID, r.Owner, r.Agent, r.Kind, r.Purpose = t.ID, t.KID, t.Owner, t.Agent, t.Kind, t.Purpose
+	r.Links = t.Links
 	r.Scopes = nil
 	if !t.ToolScope.Empty() {
 		r.Scopes = []ScopeRef{{By: "tag", Scope: t.ToolScope}}
@@ -660,6 +665,7 @@ func (r *Result) setTag(t *tag.Tag) {
 
 func (r *Result) setCert(c *tag.LaunchCert) {
 	r.LaunchID, r.Launch, r.Host, r.Device, r.Delegation = c.LaunchID, c.Launch, c.Host, c.KID, c.Delegation
+	r.LaunchIssued = c.Issued()
 	if k := c.LaunchKey(); k != nil {
 		r.LaunchKey = tag.Fingerprint(k)
 	}

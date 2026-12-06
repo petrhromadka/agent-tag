@@ -126,6 +126,9 @@ sign an A2A Agent Card with the owner key, or verify its signatures offline. See
 .B agent\-tag token
 verify an agent identity token (JWT\-SVID, Entra, ID\-JAG, Txn\-Token) offline against a key file. See agent\-tag\-token(1).
 .TP
+.B agent\-tag ssf
+send and receive Shared Signals (CAEP and RISC events in Security Event Tokens). See agent\-tag\-ssf(1).
+.TP
 .B agent\-tag bom
 write and verify the agent's signed bill of materials: harness, model, MCP servers, skills, hooks and rules files. See agent\-tag\-bom(1).
 .TP
@@ -247,6 +250,15 @@ A tag issued or imported on this machine.
 .BR agent\-tag\-card\-verify (1),
 .BR agent\-tag\-token (1),
 .BR agent\-tag\-token\-verify (1),
+.BR agent\-tag\-ssf (1),
+.BR agent\-tag\-ssf\-serve (1),
+.BR agent\-tag\-ssf\-receive (1),
+.BR agent\-tag\-ssf\-emit (1),
+.BR agent\-tag\-ssf\-flush (1),
+.BR agent\-tag\-ssf\-status (1),
+.BR agent\-tag\-ssf\-clear (1),
+.BR agent\-tag\-ssf\-verify (1),
+.BR agent\-tag\-ssf\-jwks (1),
 .BR agent\-tag\-bom (1),
 .BR agent\-tag\-bom\-verify (1),
 .BR agent\-tag\-dashboard (1),

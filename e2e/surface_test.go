@@ -39,9 +39,9 @@ func TestCLISurface(t *testing.T) {
 				return
 			}
 			out, errs, code := e.do(c, "-h")
-			// A command that only dispatches to subcommands (export, card, managed, pdp, audit, evidence, receipt, token) lists them
+			// A command that only dispatches to subcommands (export, card, managed, pdp, ssf, audit, evidence, receipt, token) lists them
 			// and has no flags of its own; respond, sentinel and rules read no state directory.
-			if code != 0 || !strings.Contains(out+errs, "Usage") || (c != "export" && c != "card" && c != "managed" && c != "pdp" && c != "audit" && c != "evidence" && c != "receipt" && c != "token" && c != "hook" && c != "respond" && c != "sentinel" && c != "rules" && !strings.Contains(out+errs, "-home")) {
+			if code != 0 || !strings.Contains(out+errs, "Usage") || (c != "export" && c != "card" && c != "managed" && c != "pdp" && c != "ssf" && c != "audit" && c != "evidence" && c != "receipt" && c != "token" && c != "hook" && c != "respond" && c != "sentinel" && c != "rules" && !strings.Contains(out+errs, "-home")) {
 				t.Errorf("%s -h: exit %d, want 0 with a usage and the flags\nstdout: %.200s\nstderr: %.300s", c, code, out, errs)
 			}
 			// attach and hook never fail their agent: they exit 0 on bad input by design

@@ -1,0 +1,32 @@
+.TH AGENT\-TAG\-SSF\-VERIFY 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-ssf\-verify \- read a SET and check it against the receiver configuration
+.SH SYNOPSIS
+.B agent\-tag
+ssf verify <file|\-> [flags]
+.SH DESCRIPTION
+.PP
+Read a SET and check it against the receiver configuration.
+.PP
+Prints the claims of a SET (issuer, audience, jti, subject, event) and says whether it verifies
+against the transmitters and keys of the receiver section of ssf.json: the signature, the audience
+and the SSF claim rules. It keeps nothing and does not look at the jti. Exits 0 when the SET is
+valid and 1 when it is not.
+.SH OPTIONS
+.TP
+\fB\-\-config\fR \fIstring\fR
+the Shared Signals configuration whose transmitters and keys verify the SET (default ssf.json in the state directory)
+.TP
+\fB\-\-home\fR \fIstring\fR
+state directory (default $AGENT_TAG_HOME or the user config dir)
+.TP
+\fB\-\-json\fR
+print the result as JSON on stdout (no colour, stable keys); errors then go to stderr as JSON too
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag ssf verify set.jws
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

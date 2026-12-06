@@ -168,6 +168,8 @@
   function enforceWhy(reason) {
     if (!reason) return 'Not valid';
     if (ENFORCE_WHY[reason]) return ENFORCE_WHY[reason];
+    // A Shared Signals event that this machine received: "ssf:session-revoked" reads "SSF: session-revoked".
+    if (reason.startsWith('ssf:')) return 'SSF: ' + reason.slice(4);
     return reason.startsWith('binding-mismatch') ? 'Binding mismatch' : reason;
   }
 

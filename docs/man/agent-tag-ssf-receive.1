@@ -1,0 +1,55 @@
+.TH AGENT\-TAG\-SSF\-RECEIVE 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-ssf\-receive \- take in Security Event Tokens from a directory, a push endpoint or a poll, and keep the ones that revoke
+.SH SYNOPSIS
+.B agent\-tag
+ssf receive [flags]
+.SH DESCRIPTION
+.PP
+Take in Security Event Tokens from a directory, a push endpoint or a poll, and keep the ones that revoke.
+.PP
+Verifies each SET against the keys of the transmitters in the receiver section of ssf.json (files,
+never fetched): the issuer must be one you trust, the signature must verify with its key and an
+algorithm you allow (none and HMAC never), the audience must be yours, the claims must follow SSF
+(typ secevent+jwt, no exp, no sub, a sub_id, one event), the iat must be recent and the jti new (a
+replay is refused). A SET that revokes (CAEP session\-revoked, credential\-change with change_type
+revoke, RISC credential\-compromise; with wise in the configuration also WISE credential\-revoked and
+workload\-disabled) is kept, and 'watch \-\-enforce' and the gateway read it on their next pass: the
+agents whose tag id, Entra agent id or SPIFFE ID link the subject names are reported or, with
+\-\-enforce=stop, stopped. Every SET, kept or not, is recorded in the launch log (ssf\-receive).
+.SH OPTIONS
+.TP
+\fB\-\-bearer\fR \fIstring\fR
+env:NAME or file:PATH of the bearer token: the token \-\-poll sends, and the token a push to \-\-listen must carry
+.TP
+\fB\-\-config\fR \fIstring\fR
+the Shared Signals configuration (default ssf.json in the state directory)
+.TP
+\fB\-\-dir\fR \fIstring\fR
+a directory of SET files (one compact SET per file) to take in; accepted files move to accepted/, refused ones to rejected/
+.TP
+\fB\-\-home\fR \fIstring\fR
+state directory (default $AGENT_TAG_HOME or the user config dir)
+.TP
+\fB\-\-interval\fR \fIduration\fR
+time between looks at \-\-dir and \-\-poll (at least 1s) (default 5s)
+.TP
+\fB\-\-json\fR
+print the result as JSON on stdout (no colour, stable keys); errors then go to stderr as JSON too
+.TP
+\fB\-\-listen\fR \fIstring\fR
+loopback address of a push endpoint (RFC 8935), POST /ssf/events, for example 127.0.0.1:8935; put a TLS terminator in front of it to serve a network
+.TP
+\fB\-\-once\fR
+take in what is there once and stop (a push endpoint is not served)
+.TP
+\fB\-\-poll\fR \fIstring\fR
+URL of a transmitter's poll endpoint (RFC 8936) to take SETs from (https, or http to a loopback address)
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag ssf receive \-\-dir /var/spool/ssf/inbox \-\-once
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

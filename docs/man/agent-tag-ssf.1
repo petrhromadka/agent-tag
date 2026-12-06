@@ -1,0 +1,39 @@
+.TH AGENT\-TAG\-SSF 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-ssf \- send and receive Shared Signals (CAEP and RISC events in Security Event Tokens)
+.SH SYNOPSIS
+.B agent\-tag
+ssf serve|receive|emit|flush|status|clear|verify|jwks [flags]
+.SH DESCRIPTION
+.PP
+.nf
+agent\-tag ssf serve [\-\-listen 127.0.0.1:8936]
+  agent\-tag ssf receive [\-\-dir <inbox>] [\-\-listen 127.0.0.1:8935] [\-\-poll <url>] [\-\-once]
+  agent\-tag ssf emit <tag id> \-\-kind revoke|status\-flip|expiry|stop|verdict\-change
+  agent\-tag ssf flush
+  agent\-tag ssf status
+  agent\-tag ssf clear [<jti>|\-\-all]
+  agent\-tag ssf verify <file|\->
+  agent\-tag ssf jwks
+.fi
+.PP
+The OpenID Shared Signals Framework side of agent\-tag (docs/shared\-signals.md): the transmitter sends a
+Security Event Token (SET) with a CAEP or RISC event when a tag is revoked or a running agent is stopped
+or fails its tag, and the receiver turns a SET that revokes a tag, an Entra agent id or a SPIFFE ID into
+a revocation that 'watch \-\-enforce' and the gateway honour. serve is the poll endpoint (RFC 8936) of the
+transmitter; receive takes SETs in from a directory, a push endpoint (RFC 8935) or a poll; flush sends
+again what a push could not deliver. Both sides are configured in ssf.json in the state directory.
+Run 'agent\-tag help ssf <subcommand>' for the flags.
+.PP
+.nf
+Example:
+  agent\-tag ssf status
+.fi
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag ssf status
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

@@ -1,0 +1,35 @@
+.TH AGENT\-TAG\-SSF\-CLEAR 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-ssf\-clear \- remove a received revocation (or all of them)
+.SH SYNOPSIS
+.B agent\-tag
+ssf clear <jti>|\-\-all
+.SH DESCRIPTION
+.PP
+Remove a received revocation (or all of them).
+.PP
+A received SET stays in force until you remove it: a credential revocation (a tag revoked at its
+owner) holds whenever the agent started, and a session revocation only covers the agents that
+started before it. Removing the SET lifts it; the jti stays remembered, so the same SET cannot be
+received again.
+.SH OPTIONS
+.TP
+\fB\-\-all\fR
+remove every received revocation
+.TP
+\fB\-\-config\fR \fIstring\fR
+the Shared Signals configuration (default ssf.json in the state directory)
+.TP
+\fB\-\-home\fR \fIstring\fR
+state directory (default $AGENT_TAG_HOME or the user config dir)
+.TP
+\fB\-\-json\fR
+print the result as JSON on stdout (no colour, stable keys); errors then go to stderr as JSON too
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag ssf clear \-\-all
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

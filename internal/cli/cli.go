@@ -107,6 +107,7 @@ Commands:
   export     render a tag as an Agent Passport claim set or a Signature Agent Card, or verify a passport
   card       sign an A2A Agent Card with the owner key, or verify its signatures offline
   token      verify an agent identity token (JWT-SVID, Entra, ID-JAG, Txn-Token) offline against a key file
+  ssf        send and receive Shared Signals (CAEP, RISC): a revocation out, a revoked session in
   bom        write and verify the agent's signed bill of materials (CycloneDX, in-toto, DSSE)
   reconcile  verify the agent launches in EDR process telemetry; --from and --push
              pull it from EDR and SIEM APIs and push the verdicts back
@@ -212,6 +213,8 @@ func (a *App) Run(args []string) int {
 		return a.export(rest)
 	case "token":
 		return a.tokenCmd(rest)
+	case "ssf":
+		return a.ssfCmd(rest)
 	case "card":
 		return a.card(rest)
 	case "bom":

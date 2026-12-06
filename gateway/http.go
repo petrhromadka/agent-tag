@@ -45,6 +45,9 @@ type base struct {
 	// halt is asked for every request whether an emergency halt order
 	// covers it; nil: none is looked for.
 	halt HaltFunc
+	// signals is asked for every request of an agent whether a received
+	// Shared Signals event revokes it; nil: none is looked for.
+	signals SignalFunc
 }
 
 func newBase(v *Verifier, mode string, authz bool, maxBody int64, log Logger, hostname string, sessions []string, now func() time.Time) (base, error) {

@@ -241,6 +241,12 @@ findings. A code the table lists as *none* has no id on purpose and says why.
 | `no-route` | none | Operational: the gateway has no upstream for the path. It says nothing about an adversary. | | | | | |
 | `no-verdict` | none | Says how an egress-unattributed finding was reached (the process is known and no agent verdict covers it); the finding carries the ids. | | | | | |
 | `process-not-in-telemetry` | none | Says how an egress-unattributed finding was reached (the network telemetry names a process the process telemetry does not have); the finding carries the ids. | | | | | |
+| `ssf-revoked` | none | Operator control: a Shared Signals event (CAEP or RISC) that this machine received revokes the agent's tag or session. It is the response to a threat that another system saw, not a finding about the agent, so it maps to none. | | | | | |
+| `ssf:credential-change` | none | Operator control: a received CAEP credential-change event (change_type revoke) stopped (or flagged) the agent. A response, not a finding, so it maps to none. | | | | | |
+| `ssf:credential-compromise` | none | Operator control: a received RISC credential-compromise event stopped (or flagged) the agent. A response, not a finding, so it maps to none. | | | | | |
+| `ssf:credential-revoked` | none | Operator control: a received WISE (draft) credential-revoked event stopped (or flagged) the agent. A response, not a finding, so it maps to none. | | | | | |
+| `ssf:session-revoked` | none | Operator control: a received CAEP session-revoked event stopped (or, in report mode, flagged) the agent. A response, not a finding, so it maps to none. | | | | | |
+| `ssf:workload-disabled` | none | Operator control: a received WISE (draft) workload-disabled event stopped (or flagged) the agent. A response, not a finding, so it maps to none. | | | | | |
 | `upstream-error` | none | Operational: the upstream model API failed or was unreachable. | | | | | |
 | `verified` | none | A valid claim is the control working, not a threat signal. | | | | | |
 | `verifier-unavailable` | none | Operational: the gateway could not load its trust material and refuses everything. That is an outage, not an attack. | | | | | |

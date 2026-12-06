@@ -108,6 +108,11 @@
       "type": "otlp-http",
       "url": "https://otel-collector.example.com:4318",
       "headers": { "Authorization": "env:AGENT_TAG_OTLP_AUTHORIZATION" }
+    },
+    "idp-signals": {
+      "type": "ssf-push",
+      "url": "https://idp.example.com/ssf/events",
+      "token": "env:AGENT_TAG_SSF_PUSH_TOKEN"
     }
   }
 }

@@ -744,6 +744,7 @@ Each line is one JSON object:
 | `gateway` | start | the gateway URL without its query, when the launch has a sidecar (`--proxy`, section 14.5); self-reported |
 | `receipt`, `chain`, `chain_depth`, `sub_agent`, `receipts` | start, stop, refused | for a launch under delegation receipts (section 17): the id of the last receipt, the chain hash (17.5), the number of receipts, the sub-agent's name, and the receipt ids root to leaf; self-reported. A reconciler checks the ids against the revocation lists (13.3) |
 | `gate`, `config`, `config_total` | config-findings, refused | for the configuration gate (section 6.9): `report` or `refuse`; the artifacts that no trusted allow-list approved (`kind`, `agent`, `scope`, `name`, `source`, `hash`; at most 32) and how many there were; self-reported. A refused record of the gate has a `reason` that starts with `config:` |
+| `receiver`, `issuer`, `jti` | ssf-emit, ssf-receive | for a Shared Signals event (section 18): the receiver a SET was sent to (`ssf-emit`), the issuer of a SET that was received (`ssf-receive`), and the `jti` of the SET. `event` is `ssf-emit` or `ssf-receive`; `reason` is the event name (`credential-change`) or, for a refusal, the code (`replay`); `outcome` is `delivered`, `queued`, `written`, `failed` or `acknowledged` for `ssf-emit`, `accepted`, `ignored` or `rejected` for `ssf-receive` |
 | `findings` | config-findings, refused | `["config-unapproved-at-launch"]` |
 | `exit_code` | stop | exit code the launcher returns |
 | `reason` | refused, config-findings | why verification, a binding or the configuration gate failed |
@@ -2898,3 +2899,84 @@ fails the chain at hop 2 (`revoked`).
 
 This vector is checked by `TestSpecVectorReceipts` in `internal/tag`, which also reads this file and fails
 when the tokens above are not the ones it computes.
+
+## 18. Shared Signals
+
+Status: implemented by `agent-tag ssf` and by `revoke` and `watch --enforce` (docs/shared-signals.md).
+
+### 18.1 Security Event Tokens
+
+A SET is a JWS compact serialisation whose header has `typ: secevent+jwt`, an `alg` of `EdDSA` or
+`RS256` (a receiver MAY allow others, never `none` or an HMAC) and a `kid`, and whose payload is
+the claim set of RFC 8417 with the SSF 1.0 restrictions:
+
+| Claim | Rule |
+| --- | --- |
+| `iss` | The transmitter's issuer URL. |
+| `aud` | The receiver's audience: a string or an array that contains it. |
+| `iat` | Seconds since the epoch. A receiver refuses a SET more than 5 minutes in the future, and one older than its `max_age` (default 168 hours). |
+| `jti` | Unique per issuer. A receiver refuses a second SET with the same `iss` and `jti`. |
+| `sub_id` | A subject (18.2). Required. |
+| `events` | An object with exactly one member: an event type URI and its payload. |
+| `txn` | Optional, a string. |
+| `exp`, `sub` | MUST NOT be present. |
+
+A transmitter makes one event per SET. A SET is at most 16 KiB. The kid of an EdDSA SET is the owner key
+fingerprint; for RS256 it is the RFC 7638 thumbprint. The key set of a transmitter is a JWKS file and
+is never fetched by a receiver.
+
+### 18.2 Subjects
+
+`sub_id` is an RFC 9493 subject identifier or an SSF `complex` subject:
+
+| `format` | Members | Names |
+| --- | --- | --- |
+| `opaque` | `id` | a tag id, a launch id or an Entra agent id |
+| `uri` | `uri` | a SPIFFE ID link of a tag, or `urn:agent-tag:tag:<tag id>` |
+| `iss_sub` | `iss`, `sub` | `sub` as a SPIFFE ID or an Entra agent id |
+| `complex` | `application`, `session` (each a subject) | every member that is present must match; a member that is not understood makes the whole subject match nothing |
+
+Matching is case-insensitive for `opaque` and `iss_sub`. A subject nesting deeper than two levels is
+refused.
+
+### 18.3 Events
+
+| Event | URI | Sent when | Revokes |
+| --- | --- | --- | --- |
+| session revoked | `https://schemas.openid.net/secevent/caep/event-type/session-revoked` | `watch --enforce` stopped an agent, a tag expired under a running agent, a verdict went from `verified` to `claim-invalid` | the session |
+| credential change | `https://schemas.openid.net/secevent/caep/event-type/credential-change` | `revoke` (`change_type: revoke`, `credential_type: agent-tag`, `initiating_entity: admin`) | the credential, when `change_type` is `revoke` or `delete` |
+| credential compromise | `https://schemas.openid.net/secevent/risc/event-type/credential-compromise` | `revoke` when the reason says compromise, leak, stolen or exposed | the credential |
+| credential revoked (WISE, draft 04) | `https://schemas.openid.net/secevent/wise/event-type/credential-revoked` | as credential change, with `profile: wise` | the credential, when `wise` is on |
+| workload disabled (WISE, draft 04) | `https://schemas.openid.net/secevent/wise/event-type/workload-disabled` | as session revoked, with `profile: wise` | the session, when `wise` is on |
+
+`event_timestamp` is the time of the occurrence. `reason_admin` is the reason of the person, as a
+language map, when there is one.
+
+A **credential** revocation names a tag (or the identities that link to it) and holds whenever the agent
+started. A **session** revocation holds for agents that started at or before `event_timestamp` plus one
+second, and for the gateway, for requests whose launch certificate was issued by then (a request with no
+launch is covered). An event a receiver does not know, or a `credential-change` whose `change_type` is not
+`revoke` or `delete`, is accepted and ignored.
+
+### 18.4 Delivery
+
+- **Push** (RFC 8935): `POST` of the SET with `Content-Type: application/secevent+jwt`; `202` accepts; a `400` carries
+  `{"err": ..., "description": ...}` with `invalid_request`, `invalid_key`, `invalid_issuer` or
+  `invalid_audience`. A transmitter retries a 5xx and a 429 with the same `jti` and gives up after 8 attempts.
+- **Poll** (RFC 8936): `POST` with `maxEvents`, `ack` and `setErrs`; the answer is `{"sets": {"<jti>": "<SET>"}, "moreAvailable": bool}`, always
+  immediately. The endpoint is `/ssf/poll/<receiver>` and wants the receiver's bearer token.
+- **File:** one SET per file, written whole (to a dotfile and renamed).
+
+A transmitter MAY publish `/.well-known/ssf-configuration` (SSF 1.0 section 7) with `spec_version`
+`1_0`, `issuer`, `jwks_uri` and `delivery_methods_supported` (the push and poll URNs).
+
+### 18.5 Receiving
+
+A receiver checks, in order: the SET parses; `iss` is a configured transmitter; the signature verifies with
+a key of that transmitter and an allowed algorithm; `aud` is the configured audience; the SSF rules of
+18.1; `iat`; and last, so that a refused SET is never remembered, the `jti`. A SET that revokes is kept
+as the original JWS and verified again on every read.
+
+The enforcement reason of an agent that a received event covers is `ssf:<event>` (`ssf:session-revoked`)
+and its detail `SSF: <event> from <issuer>[: <reason>]`; the gateway's is the refusal `ssf-revoked`
+(403).

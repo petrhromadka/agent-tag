@@ -747,7 +747,13 @@
     "account-has-no-accepted-agent": "Says how an egress-unattributed finding was reached (a proxy log with accounts only: the account runs no agent with a valid verdict); the finding carries the ids.",
     "client-not-in-telemetry": "Says how an egress-unattributed finding was reached (a client address that no telemetry names); the finding carries the ids.",
     "base-url-variable": "Says how a relay-candidate finding was reached (a base-URL variable on a command line); the finding carries the ids.",
-    "model-api-path": "Says how a relay-candidate finding was reached (a request on a model API path); the finding carries the ids."
+    "model-api-path": "Says how a relay-candidate finding was reached (a request on a model API path); the finding carries the ids.",
+    "ssf-revoked": "Operator control: a Shared Signals event (CAEP or RISC) that this machine received revokes the agent's tag or session. It is the response to a threat that another system saw, not a finding about the agent, so it maps to none.",
+    "ssf:session-revoked": "Operator control: a received CAEP session-revoked event stopped (or, in report mode, flagged) the agent. A response, not a finding, so it maps to none.",
+    "ssf:credential-change": "Operator control: a received CAEP credential-change event (change_type revoke) stopped (or flagged) the agent. A response, not a finding, so it maps to none.",
+    "ssf:credential-compromise": "Operator control: a received RISC credential-compromise event stopped (or flagged) the agent. A response, not a finding, so it maps to none.",
+    "ssf:credential-revoked": "Operator control: a received WISE (draft) credential-revoked event stopped (or flagged) the agent. A response, not a finding, so it maps to none.",
+    "ssf:workload-disabled": "Operator control: a received WISE (draft) workload-disabled event stopped (or flagged) the agent. A response, not a finding, so it maps to none."
   },
   "rules": {
     "sigma/agent-tag-inventory.yml": {

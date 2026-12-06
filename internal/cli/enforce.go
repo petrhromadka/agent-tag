@@ -19,6 +19,7 @@ import (
 	"github.com/petrhromadka/agent-tag/internal/policy"
 	"github.com/petrhromadka/agent-tag/internal/proc"
 	"github.com/petrhromadka/agent-tag/internal/reconcile"
+	"github.com/petrhromadka/agent-tag/internal/ssf"
 	"github.com/petrhromadka/agent-tag/internal/telemetry"
 )
 
@@ -87,8 +88,11 @@ type enforcer struct {
 	// every pass, so that a halt and its clearing take effect without a
 	// restart; nil reads none.
 	halted func() halt.State
-	alert  string
-	notify bool
+	// signals reads the Shared Signals events this machine received, on every
+	// pass (docs/shared-signals.md); nil reads none.
+	signals func() ssf.State
+	alert   string
+	notify  bool
 	// seen is the last (reason, outcome) recorded per agent, so that a watch
 	// records an agent once.
 	seen       map[watchKey]seenEnforce
@@ -184,6 +188,10 @@ func (e *enforcer) apply(res *scanResult, device string) []launchlog.Record {
 	if e.halted != nil {
 		halted = e.halted()
 	}
+	var signals ssf.State
+	if e.signals != nil {
+		signals = e.signals()
+	}
 	var items []*item
 	for i := range res.rep.Processes {
 		row := &res.rep.Processes[i]
@@ -199,6 +207,9 @@ func (e *enforcer) apply(res *scanResult, device string) []launchlog.Record {
 		f, ok := enforce.Decide(row, e.untagged)
 		if !ok {
 			f, ok = haltFinding(row, halted)
+		}
+		if !ok {
+			f, ok = ssfFinding(row, signals)
 		}
 		if !ok {
 			continue
@@ -433,6 +444,7 @@ func (a *App) enforceCmd(args []string) int {
 		return code
 	}
 	e.halted = func() halt.State { return haltState(t.store) }
+	e.signals = ssfState(t.store)
 	res, err := t.scan(time.Now())
 	if err != nil {
 		a.errorf("%v", err)
@@ -448,6 +460,7 @@ func (a *App) enforceCmd(args []string) int {
 		}
 	}
 	e.alerts(recs)
+	a.newSSFWatch(t.store).emit(res, nil, recs)
 	code = exitOK
 	for _, r := range recs {
 		if r.Outcome == launchlog.OutcomeDenied || r.Outcome == launchlog.OutcomeFailed {

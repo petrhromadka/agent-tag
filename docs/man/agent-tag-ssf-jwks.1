@@ -1,0 +1,31 @@
+.TH AGENT\-TAG\-SSF\-JWKS 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-ssf\-jwks \- print the public keys that verify this transmitter's SETs
+.SH SYNOPSIS
+.B agent\-tag
+ssf jwks [flags]
+.SH DESCRIPTION
+.PP
+Print the public keys that verify this transmitter's SETs.
+.PP
+Prints the key set (JWKS) of the transmitter's signing key, for a receiver to put in its
+configuration. 'agent\-tag publish' writes the same file next to the transmitter configuration
+metadata.
+.SH OPTIONS
+.TP
+\fB\-\-config\fR \fIstring\fR
+the Shared Signals configuration (default ssf.json in the state directory)
+.TP
+\fB\-\-home\fR \fIstring\fR
+state directory (default $AGENT_TAG_HOME or the user config dir)
+.TP
+\fB\-\-out\fR \fIstring\fR
+write the key set to this file instead of standard output
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag ssf jwks \-\-out agent\-tag\-jwks.json
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

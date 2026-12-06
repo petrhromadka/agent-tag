@@ -1,0 +1,31 @@
+.TH AGENT\-TAG\-SSF\-FLUSH 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-ssf\-flush \- send again the SETs that a push could not deliver
+.SH SYNOPSIS
+.B agent\-tag
+ssf flush [flags]
+.SH DESCRIPTION
+.PP
+Send again the SETs that a push could not deliver.
+.PP
+A push that failed (the receiver was down or answered 5xx for every attempt) leaves its SET in the
+receiver's queue. flush pushes each again, with the same jti, and removes the ones the receiver
+accepts. Exits 1 when one still fails.
+.SH OPTIONS
+.TP
+\fB\-\-config\fR \fIstring\fR
+the Shared Signals configuration (default ssf.json in the state directory)
+.TP
+\fB\-\-home\fR \fIstring\fR
+state directory (default $AGENT_TAG_HOME or the user config dir)
+.TP
+\fB\-\-json\fR
+print the result as JSON on stdout (no colour, stable keys); errors then go to stderr as JSON too
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag ssf flush
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)
