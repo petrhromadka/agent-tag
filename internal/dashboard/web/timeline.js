@@ -22,7 +22,6 @@
   // Rows show the time of day without AM or PM, which would not fit a phone; the details have the whole date and time.
   const timeFmt = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
   const minuteFmt = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', hour12: false });
-  const fullFmt = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'medium' });
 
   async function load() {
     const id = route().arg;
@@ -37,6 +36,11 @@
   function clockOf(ev) {
     const t = new Date(ev.t);
     return isNaN(t) ? '' : timeFmt.format(t);
+  }
+
+  function zoneOf(ev) {
+    const t = new Date(ev.t);
+    return isNaN(t) ? null : window.ATTime.full(t);
   }
 
   function num(n) { return n.toLocaleString(); }
@@ -178,8 +182,9 @@
     const ev = row.ev;
     const at = new Date(ev.t);
     const pairs = [
-      ['When', h('time', { datetime: ev.t, text: isNaN(at) ? ev.t : fullFmt.format(at) })],
-      ['Since the start', first ? M.offset(Date.parse(ev.t) - first) : ''],
+      ['When', h('time', { datetime: ev.t, title: isNaN(at) ? null : window.ATTime.full(at), text: isNaN(at) ? ev.t : window.ATTime.local(at) })],
+      // An event dated before the launch (a clock that differs, or work the launch did not start) is "before the start".
+      ['Since the start', first ? (Date.parse(ev.t) < first ? M.duration(first - Date.parse(ev.t)) + ' before the start' : M.offset(Date.parse(ev.t) - first)) : ''],
     ];
     let extra = null;
     switch (ev.kind) {
@@ -270,7 +275,7 @@
             seen.add(key);
             const cx = labelW + (i + 0.5) * slotW + (seen.size - 1) * 7, cy = rowY[ev.kind] || y0 + 20;
             const cls = 'tl-mark tl-mark-' + ev.kind + (ev.tone ? ' tl-tone-' + ev.tone : '');
-            const t = svg('title', {}, document.createTextNode(clockOf(ev) + ' ' + ev.title));
+            const t = svg('title', {}, document.createTextNode(clockOf(ev) + ' ' + window.ATTime.zoneShort(new Date(ev.t)) + ' ' + ev.title));
             let g;
             if (ev.kind === 'launch') g = svg('path', { class: cls, d: 'M' + cx + ' ' + (cy - 5) + 'l5 5-5 5-5-5z' });
             else if (ev.kind === 'enforce') g = svg('rect', { class: cls, x: cx - 4, y: cy - 4, width: 8, height: 8 });
@@ -292,7 +297,7 @@
         const badH = bad ? Math.max(3, (hh * bad) / total) : 0;
         const x = labelW + i * slotW + 0.5, w = Math.max(1, slotW - 1.5);
         const g = svg('g', { class: 'tl-bar tl-bar-' + lane.key });
-        g.append(svg('title', {}, document.createTextNode(minuteFmt.format(new Date(slotTime(i))) + ' to ' + minuteFmt.format(new Date(slotTime(i + 1))) + ': ' +
+        g.append(svg('title', {}, document.createTextNode(minuteFmt.format(new Date(slotTime(i))) + ' to ' + minuteFmt.format(new Date(slotTime(i + 1))) + ' ' + window.ATTime.zoneShort(new Date(slotTime(i))) + ': ' +
           (lane.key === 'tool' ? plural(total, 'tool call') + (bad ? ', ' + bad + ' refused or failed' : '') : plural(total, 'gateway request') + (bad ? ', ' + bad + ' refused' : '')))));
         if (hh - badH > 0) g.append(svg('rect', { class: 'tl-fill', x, y: y0 + laneH - (hh - badH), width: w, height: hh - badH, rx: 1.5 }));
         if (badH) g.append(svg('rect', { class: 'tl-bad', x, y: y0 + laneH - hh, width: w, height: badH, rx: 1.5 }));
@@ -303,7 +308,7 @@
     const ay = lanes.length * (laneH + laneGap) + 13;
     [[0, 'start'], [0.5, 'middle'], [1, 'end']].forEach(([f, anchor]) => {
       const t = new Date(first + (last - first) * f);
-      el.append(svg('text', { class: 'tl-axis', x: labelW + plotW * f, y: ay, 'text-anchor': anchor }, document.createTextNode(timeFmt.format(t))));
+      el.append(svg('text', { class: 'tl-axis', x: labelW + plotW * f, y: ay, 'text-anchor': anchor }, svg('title', {}, document.createTextNode(window.ATTime.full(t))), document.createTextNode(timeFmt.format(t))));
     });
     // a press on the chart jumps to that time in the list
     const hit = svg('rect', { class: 'tl-hit', x: labelW, y: 0, width: plotW, height: height - axisH });
@@ -326,18 +331,23 @@
 
   // ---------- the page ----------
 
-  // sourceChip: one source in the strip, with a word for its state (never only a colour or a glyph).
-  function sourceChip(s) {
+  // sourceChip: one source in the strip, with a word for its state (never only a colour or a glyph). A source that is
+  // not recorded is a button: it opens what is missing, why and the command that records it, right under the strip,
+  // so that the events (what the page is for) start high on the page and the teaching is one click away.
+  function sourceChip(s, open, toggle) {
     const ok = s.state === 'recorded';
-    return h('li', { class: 'tl-chip-src', 'data-state': ok ? 'ok' : 'missing', title: s.where || null },
-      h('span', { class: 'tl-src-icon', 'aria-hidden': 'true' }, icon(ok ? 'check' : 'minus', 12)),
+    const inner = [h('span', { class: 'tl-src-icon', 'aria-hidden': 'true' }, icon(ok ? 'check' : 'minus', 12)),
       h('span', { class: 'tl-src-label', text: s.label }),
-      h('span', { class: 'tl-src-state', text: ok ? num(s.count) : 'not recorded' }));
+      h('span', { class: 'tl-src-state', text: ok ? num(s.count) : 'not recorded' })];
+    if (ok || s.kind === 'process') return h('li', { class: 'tl-chip-src', 'data-state': ok ? 'ok' : 'missing', title: s.where || null }, inner);
+    return h('li', { class: 'tl-chip-src', 'data-state': 'missing', 'data-open': open ? '' : null },
+      h('button', { type: 'button', class: 'tl-src-btn', 'aria-expanded': String(open), 'aria-controls': 'tl-miss-' + s.kind, 'data-fk': 'src-' + s.kind,
+        title: 'How to record ' + s.label.toLowerCase(), onclick: () => toggle(s.kind) }, inner, icon('chevron', 12)));
   }
 
   // sourceMissing: what is missing, why, and the command that records it.
   function sourceMissing(s) {
-    return h('li', { class: 'tl-miss' },
+    return h('li', { class: 'tl-miss', id: 'tl-miss-' + s.kind },
       h('strong', { text: s.label + ': not recorded' }),
       h('p', { class: 'small', text: s.why || '' }),
       s.command ? AT.cmdBlock(s.command, 'the command') : null);
@@ -415,7 +425,7 @@
         'data-tone': tn || null, 'aria-level': row.level, 'aria-posinset': row.pos, 'aria-setsize': row.size, 'aria-selected': String(idx === st.active),
         'aria-expanded': row.type === 'group' ? String(row.open) : null,
       },
-      h('time', { class: 'tl-time', datetime: ev.t, text: clockOf(ev) }),
+      h('time', { class: 'tl-time', datetime: ev.t, title: zoneOf(ev), text: clockOf(ev) }),
       h('span', { class: 'tl-rail', 'aria-hidden': 'true' }, h('span', { class: 'tl-dot' }, icon(row.type === 'group' ? (row.open ? 'arrow' : 'chevron') : KIND[kind].icon, 12))),
       h('span', { class: 'tl-main' }, h('span', { class: 'tl-title', text: t }), s ? h('span', { class: 'tl-sum', text: s }) : null),
       h('span', { class: 'tl-end' }, rowBadge(row)));
@@ -595,13 +605,27 @@
         h('div', { class: 'card-body' }, dl.childElementCount ? dl : h('p', { class: 'muted', text: 'The logs name no owner, tag or purpose for this launch.' }))));
     }
 
+    // The sources whose "how to record it" is open stay open through a refresh.
+    const openSrc = new Set();
+    let srcData = null;
+    function toggleSource(kind) {
+      if (openSrc.has(kind)) openSrc.delete(kind); else openSrc.add(kind);
+      renderSources(srcData);
+      const again = srcHost.querySelector('[data-fk="src-' + kind + '"]');
+      if (again) again.focus({ preventScroll: true });
+    }
+
     function renderSources(d) {
-      const missing = d.sources.filter((s) => s.state !== 'recorded');
+      srcData = d;
+      const missing = d.sources.filter((s) => s.state !== 'recorded' && s.kind !== 'process');
       const trunc = Object.entries(d.truncated || {}).map(([k, n]) => 'The ' + n + ' oldest ' + (KIND[k] ? KIND[k].label.toLowerCase() : k) + ' events are not shown.');
+      const shown = missing.filter((s) => openSrc.has(s.kind));
+      const hint = missing.length ? h('span', { class: 'tl-src-hint muted small', text: missing.length === 1 ? 'Press the source with an arrow to see how to record it.' : 'Press a source with an arrow to see how to record it.' }) : null;
       srcHost.replaceChildren(...[
         h('div', { class: 'tl-src-row' }, h('h2', { class: 'tl-src-title', text: 'Sources' }),
-          h('ul', { class: 'tl-src', 'aria-label': 'Sources and what each recorded' }, d.sources.map(sourceChip))),
-        missing.some((s) => s.kind !== 'process') ? h('ul', { class: 'tl-missing', 'aria-label': 'Sources that are not recorded' }, missing.filter((s) => s.kind !== 'process').map(sourceMissing)) : null,
+          h('ul', { class: 'tl-src', 'aria-label': 'Sources and what each recorded' }, d.sources.map((s) => sourceChip(s, openSrc.has(s.kind), toggleSource))), hint,
+          h('span', { class: 'tl-zone muted small', title: window.ATTime.local(new Date()) + ' · ' + window.ATTime.utcText(new Date()), text: 'Times in ' + window.ATTime.zoneShort(new Date()) }) ),
+        shown.length ? h('ul', { class: 'tl-missing', 'aria-label': 'How to record the sources that are not recorded' }, shown.map(sourceMissing)) : null,
         trunc.length ? h('p', { class: 'muted small', text: trunc.join(' ') }) : null].filter(Boolean));
     }
 

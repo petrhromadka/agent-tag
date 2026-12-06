@@ -773,6 +773,43 @@ What the dashboard, `top` and the report say about missing, future, old and repe
 4. **Only the gateway log of `top` says how many lines were skipped.** The count is exact (the list of problems is capped at 1000), the reason is the commonest one with its value taken out (`unknown verdict`), and the message replaces the empty-log text only when no launch row could be built. A log with some valid lines and some skipped ones lists the skipped lines in the notes (`n`) and says nothing on the table itself. The same fields (`skipped`, `skipped_why` on the gateway input) are in the reconcile JSON, and are not shown by the report or the dashboard.
 5. **"Nothing to look at yet" covers the Overview and the Agents page.** An account with no tags, no agents and no logs shows it there. The other pages keep their own empty states, and `top`, the report and the Markdown summary were not changed.
 
+## Dense logs and time zones
+
+What the compact rows, the left-out columns, the lighter polling and the time zones of v81 do and do not do
+([Dashboard](dashboard.md#dense-logs)).
+
+1. **Compact cuts, and the cut text is in the hover text.** A compact row is one line: a long agent name, path,
+   reason or host name ends in an ellipsis, and what a row drops (the age under a time, the tag id, the upstream, the
+   duration) is in the `title` of the cell or in the row's detail. A `title` is for a pointer: a keyboard or a
+   touch screen reaches the same text through the row's detail (the arrow at its end), not through the hover. The
+   column widths are fixed from 721 pixels up and were tuned at 1,280; between 721 and 1,000 pixels more is cut.
+2. **The choice is stored in the browser.** One string (`comfortable` or `compact`) in local storage, under one
+   key, for the three pages together. The origin includes the port, so a dashboard on another port has its own
+   setting, and a browser that blocks storage starts at comfortable after a reload. This is the one thing the page
+   stores; a test fails for any other use. It is a change to the earlier "no web storage" rule of the dashboard.
+3. **Empty columns are judged on the loaded rows.** The Gateway page looks at the newest 1,000 requests it holds, not
+   the whole log: a column that only older requests fill is left out until one of its values is among the loaded ones.
+   A column with one value in a thousand rows is shown. Hosts leaves out Gateway only; the other tables keep every
+   column, and `top` and the report were not changed.
+4. **The requests are the last block of the Gateway page.** In compact mode 25 rows fit a 1,280x900 window once the
+   page is scrolled to the table (its header at the top); the page opens on the totals, the chart and the
+   breakdowns. The "Go to the requests" button of the page head and a press on a bar of the breakdowns scroll there.
+5. **Polling is lighter, not minimal.** The Overview no longer reads the newest thousand requests (about 530 KB for
+   1,500 requests against about 500 bytes), but it still asks for seven endpoints every 5 seconds (the launch log
+   is the biggest: 110 KB for 500 records, answered with a 304 when it did not change). Fleet, Hosts and Changes
+   ask every 30 seconds and Tags and the report every 15, so a report dropped in the fleet directory shows after up
+   to 30 seconds (the pill says how old the data is; "Live" turns to stale after three missed refreshes of that
+   page). The server reads the whole gateway log again after a change, once for each of the two answers, and does
+   not tail it.
+6. **A time zone is the browser's.** The zone on hover is the one of the browser, not of the machine that wrote the
+   log, and the UTC time is the log's own. It is on hover only: a touch screen has no hover, and the visible text of
+   a time carries no zone, except the timeline ("Times in CET") and the full time in its detail. The names of the
+   zone come from the browser (`CET`, or `GMT+1` where it has no short name). Fleet and Changes count days in UTC and
+   say so.
+7. **Checked in Chrome only,** at 1,280x900 (light and dark) and on a phone width for the cards; the browser test
+   (`TestDashboardDenseLogs`) skips on Windows like the layout test, and runs with a time zone of the machine's
+   (the zone is only asserted under node, with `TZ=Europe/Prague`).
+
 ## Dashboard layout
 
 v76 keeps the dashboard inside its window ([Dashboard](dashboard.md#look-and-accessibility)). What that does and

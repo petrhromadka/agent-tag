@@ -85,5 +85,43 @@
     return out;
   }
 
-  window.ATTime = { SKEW_MS, clockFmt, net, setOffline, asOfText, parse, unset, span, ahead, agoRaw, ago };
+  // Absolute times and their time zone. A time on a page is in this browser's zone, and the rows say how long ago
+  // it was; what the page does not say is which zone that clock is in. Every absolute time therefore carries it on
+  // hover: the local time with the zone's name ("CET"), then the same moment in UTC, which is what the logs hold.
+  const zoneFmt = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'long' });
+
+  // utcText writes a moment in UTC to the second: 2026-12-06 09:00:00 UTC.
+  function utcText(when) {
+    const t = when instanceof Date ? when : parse(when);
+    return t ? t.toISOString().replace('T', ' ').replace(/\.\d+Z$/, ' UTC') : '';
+  }
+
+  // zoneName is this browser's time zone: the IANA name (Europe/Prague), or "local time" where it cannot tell.
+  function zoneName() {
+    try { return new Intl.DateTimeFormat().resolvedOptions().timeZone || 'local time'; } catch (e) { return 'local time'; }
+  }
+
+  // zoneShort is the zone's short name now (CET, or GMT+1 where the browser has no short name).
+  function zoneShort(when) {
+    const t = when instanceof Date ? when : new Date();
+    const part = zoneFmt.formatToParts(t).find((p) => p.type === 'timeZoneName');
+    return part ? part.value : '';
+  }
+
+  // local writes a moment with its zone's short name: Dec 6, 2026, 10:00:00 AM CET.
+  function local(when) {
+    const t = when instanceof Date ? when : parse(when);
+    return t ? zoneFmt.format(t) : '';
+  }
+
+  // note says in which zone the times of a text are: for a line that has a clock in it ("written 10:33 PM").
+  function note() { return 'Times are in ' + zoneName() + ' (' + zoneShort() + ').'; }
+
+  // full is the hover text of an absolute time: local with the zone, then UTC.
+  function full(when) {
+    const t = when instanceof Date ? when : parse(when);
+    return t ? local(t) + ' · ' + zoneName() + ' · ' + utcText(t) : '';
+  }
+
+  window.ATTime = { SKEW_MS, clockFmt, net, setOffline, asOfText, parse, unset, span, ahead, agoRaw, ago, utcText, zoneName, zoneShort, local, full, note };
 })();

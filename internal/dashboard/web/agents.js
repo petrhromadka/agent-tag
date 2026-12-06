@@ -21,6 +21,7 @@
     root.append(head.el, slot, ...tbl.el);
     return (scan) => {
       head.sub.textContent = 'A live scan of this machine’s process table: ' + plural(scan.agents.length, 'agent') + ' on ' + scan.device + ', scanned ' + ago(scan.time) + ' in ' + scan.took_ms + ' ms.';
+      emptyText.title = window.ATTime.note();
       emptyText.textContent = 'The scan of ' + clock(scan.time) + ' found no known agent in this machine’s process table. Run it as root or administrator to see other accounts’ agents.';
       slot.replaceChildren(notes([...(scan.notes || []), ...(scan.problems || [])]) || '');
       tbl.update(scan.agents);

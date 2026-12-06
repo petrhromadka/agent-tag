@@ -5,6 +5,8 @@
 .gw .card + .card, .gw .grid + .card, .gw .card + .grid { margin-top: 0; }
 .gw .grid + .grid { margin-top: 0; }
 .gw-h2 { font-size: 16px; margin: 4px 0 12px; }
+.gw-go[hidden] { display: none; }
+.gw-go svg { transform: rotate(90deg); }
 
 /* When the file cannot be read now, the page keeps the last good version and says so. */
 main:has(.error-box) .gw > :not(.card.empty) { filter: grayscale(1); }

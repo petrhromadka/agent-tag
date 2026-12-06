@@ -107,7 +107,7 @@
       sortSel.addEventListener('change', () => { view.sort = sortSel.value; view.dir = 'asc'; renderList(); });
       const sortBox = h('div', { class: 'groupby sortby' }, h('label', { for: sortId, text: 'Sort by' }), sortSel);
       const toggle = AT.filterToggle([verdicts.el, stales.el, sortBox]);
-      const toolbar = h('div', { class: 'fl-toolbar' }, search, toggle.el, verdicts.el, stales.el, sortBox, count);
+      const toolbar = h('div', { class: 'fl-toolbar' }, search, toggle.el, verdicts.el, stales.el, sortBox, count, AT.densityToggle());
 
       const cols = [['host', 'Host'], ['seen', 'Last report'], ['status', 'Status'], ['attention', 'Verdicts'], ['spark', '14 days'], ['gw', 'Gateway']];
       const heads = cols.map(([c, label]) => (SORTS[c] ? sortHeader(c, label, view, (col) => {
@@ -116,12 +116,13 @@
         renderList();
       }) : h('th', { scope: 'col', text: label })));
       const tbody = h('tbody');
-      const table = h('table', {}, h('caption', { class: 'sr-only', text: 'Hosts of the fleet' }), h('thead', {}, h('tr', {}, heads)), tbody);
+      const table = h('table', { class: 'fl-hosts' }, h('caption', { class: 'sr-only', text: 'Hosts of the fleet' }), h('thead', {}, h('tr', {}, heads)), tbody);
       const more = h('div', { class: 'fl-more' });
+      const hiddenCols = h('p', { class: 'small muted fl-hiddencols', hidden: true });
       const empty = h('div', { class: 'empty', hidden: true }, h('h2', { text: 'No host matches' }), h('p', { text: 'Clear the search or a filter to see more of the fleet.' }),
         button('Show all hosts', () => { view.q = ''; view.v = ''; view.stale = ''; search.querySelector('input').value = ''; renderList(); }));
-      const wrap = h('section', { class: 'card', 'aria-label': 'Hosts' }, h('div', { class: 'table-wrap' }, table), empty, more);
-      return { toolbar, verdicts, stales, count, heads, tbody, more, empty, wrap, toggle, sortSel, search };
+      const wrap = h('section', { class: 'card', 'aria-label': 'Hosts' }, h('div', { class: 'table-wrap' }, table), hiddenCols, empty, more);
+      return { toolbar, verdicts, stales, count, heads, tbody, more, empty, wrap, toggle, sortSel, search, table, hiddenCols };
     }
 
     function row(r) {
@@ -157,6 +158,11 @@
       list.sortSel.value = view.sort;
       list.count.textContent = rows.length === hosts.length ? plural(hosts.length, 'host') : rows.length + ' of ' + plural(hosts.length, 'host');
       list.toggle.setActive((view.v ? 1 : 0) + (view.stale ? 1 : 0));
+      // A column that no host has anything in (no host sent gateway traffic) is left out, and the page says so.
+      const noGw = !hosts.some((r) => r.has_gateway);
+      list.table.classList.toggle('no-gw', noGw);
+      list.hiddenCols.hidden = !noGw;
+      list.hiddenCols.textContent = noGw ? 'Not shown, because no host has anything in it: Gateway.' : '';
       const shown = rows.slice(0, view.limit);
       list.tbody.replaceChildren(...shown.map(row));
       list.empty.hidden = rows.length > 0;
@@ -256,5 +262,5 @@
     };
   }
 
-  AT.routes.hosts = { title: 'Hosts', load: loadHosts, mount: mountHosts };
+  AT.routes.hosts = { title: 'Hosts', load: loadHosts, refreshMs: 30000, mount: mountHosts };
 })();

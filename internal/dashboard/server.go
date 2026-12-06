@@ -388,7 +388,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "/api/report":
 		s.serveFile(w, r, s.src.Report, "report", func(p string) (any, error) { return loadReport(p) })
 	case "/api/gateway":
-		s.serveFile(w, r, s.src.GatewayLog, "gateway log", func(p string) (any, error) { return loadGatewayAt(p, s.now()) })
+		s.serveGateway(w, r)
 	case "/api/timeline":
 		s.serveTimeline(w, r)
 	case "/api/fleet":
@@ -740,6 +740,29 @@ func fileSig(paths ...string) string {
 // read again only when its size or modification time changed. The file is
 // never chosen by the request.
 func (s *Server) serveFile(w http.ResponseWriter, r *http.Request, path, what string, load func(string) (any, error)) {
+	s.serveFileAs(w, r, path, what, "", load)
+}
+
+// serveGateway answers the gateway log: its newest requests, or with ?summary=1 only what the whole log adds up
+// to. The Overview polls every few seconds and needs the totals alone, so it does not carry the requests along.
+func (s *Server) serveGateway(w http.ResponseWriter, r *http.Request) {
+	load := func(p string) (any, error) { return loadGatewayAt(p, s.now()) }
+	variant := ""
+	if r.URL.Query().Get("summary") == "1" {
+		variant = "summary"
+		load = func(p string) (any, error) {
+			g, err := loadGatewayAt(p, s.now())
+			if err != nil {
+				return nil, err
+			}
+			return g.Totals(), nil
+		}
+	}
+	s.serveFileAs(w, r, s.src.GatewayLog, "gateway log", variant, load)
+}
+
+// serveFileAs is serveFile with a variant of the file's payload: each variant is cached by itself.
+func (s *Server) serveFileAs(w http.ResponseWriter, r *http.Request, path, what, variant string, load func(string) (any, error)) {
 	if path == "" {
 		fail(w, http.StatusNotFound, fmt.Errorf("no %s was given: start the dashboard with its flag", what))
 		return
@@ -751,7 +774,8 @@ func (s *Server) serveFile(w http.ResponseWriter, r *http.Request, path, what st
 	}
 	s.fileMu.Lock()
 	defer s.fileMu.Unlock()
-	if c := s.reports[path]; c != nil && c.size == fi.Size() && c.mod.Equal(fi.ModTime()) {
+	key := path + "\x00" + variant
+	if c := s.reports[key]; c != nil && c.size == fi.Size() && c.mod.Equal(fi.ModTime()) {
 		s.send(w, r, jsonType, c.blob, "")
 		return
 	}
@@ -766,7 +790,7 @@ func (s *Server) serveFile(w http.ResponseWriter, r *http.Request, path, what st
 		return
 	}
 	b := newBlob(body)
-	s.reports[path] = &cached{size: fi.Size(), mod: fi.ModTime(), blob: b}
+	s.reports[key] = &cached{size: fi.Size(), mod: fi.ModTime(), blob: b}
 	s.send(w, r, jsonType, b, "")
 }
 

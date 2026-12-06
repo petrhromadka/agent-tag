@@ -69,6 +69,26 @@ T.setOffline(false);
 assert.strictEqual(dim, false);
 assert.strictEqual(T.net.offline, false);
 assert.strictEqual(T.ago(at(-2 * MIN), NOW), '2m ago', 'back online: no mark');
+
+// Every absolute time says its time zone on hover: the local time with the zone's name, the zone, and the same
+// moment in UTC, which is what the logs hold.
+const nine = new Date(Date.UTC(2026, 11, 6, 9, 0, 0));
+assert.strictEqual(T.utcText(nine), '2026-12-06 09:00:00 UTC');
+assert.strictEqual(T.utcText('2026-12-06T09:00:00.123456Z'), '2026-12-06 09:00:00 UTC', 'to the second');
+assert.strictEqual(T.utcText('0001-01-01T00:00:00Z'), '', 'a zero time has no text');
+assert.strictEqual(T.full('0001-01-01T00:00:00Z'), '');
+assert.strictEqual(T.full('not a time'), '');
+const zone = T.zoneName();
+assert.ok(zone.length > 0, 'a zone name');
+const full = T.full(nine);
+assert.ok(full.endsWith(' · ' + zone + ' · 2026-12-06 09:00:00 UTC'), full);
+assert.ok(T.full(nine.toISOString()) === full, 'an ISO string and a Date give the same text');
+assert.ok(T.zoneShort(nine).length > 0, 'a short zone name');
+if (zone === 'Europe/Prague') {
+  assert.match(T.local(nine), /10:00:00/, T.local(nine));
+  assert.match(T.local(nine), /CET|GMT\+1/, T.local(nine));
+  assert.match(T.zoneShort(nine), /^(CET|GMT\+1)$/);
+}
 console.log('ok');
 `
 
@@ -89,7 +109,9 @@ func TestTimeHelpersRunUnderNode(t *testing.T) {
 	if err := os.WriteFile(src, []byte(webFiles(t)["timefmt.js"]), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	out, err := exec.CommandContext(t.Context(), node, harness, src).CombinedOutput()
+	cmd := exec.CommandContext(t.Context(), node, harness, src)
+	cmd.Env = append(os.Environ(), "TZ=Europe/Prague")
+	out, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("node: %v\n%s", err, out)
 	}

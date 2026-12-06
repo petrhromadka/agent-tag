@@ -31,9 +31,22 @@ td.cell-act2 .gw-tl { min-height: 32px; }
 .tl-src-icon { flex: none; display: inline-flex; width: 20px; height: 20px; align-items: center; justify-content: center; border-radius: 50%; }
 .tl-chip-src[data-state="ok"] .tl-src-icon { background: var(--mine-bg); color: var(--mine-ink); }
 .tl-chip-src[data-state="missing"] .tl-src-icon { background: var(--neutral-bg); color: var(--neutral-ink); }
+/* a source that is not recorded opens its "how to record it" under the strip: the chip is a button, with a chevron */
+.tl-chip-src:has(> .tl-src-btn) { padding: 0; }
+.tl-src-btn {
+  all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; min-height: 28px;
+  padding: 2px 8px 2px 6px; border-radius: 999px;
+}
+.tl-src-btn:hover { background: var(--surface-3); }
+.tl-src-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.tl-src-btn > svg:last-child { flex: none; color: var(--muted); transition: transform 0.12s ease; }
+.tl-src-btn[aria-expanded="true"] > svg:last-child { transform: rotate(90deg); }
+.tl-chip-src[data-open] { border-style: solid; border-color: var(--accent); }
+.tl-src-hint { flex: 1 1 auto; }
+.tl-zone { margin-left: auto; white-space: nowrap; }
 .tl-src-label { font-weight: 600; }
 .tl-src-state { color: var(--muted); font-variant-numeric: tabular-nums; }
-.tl-missing { list-style: none; margin: var(--sp-4) 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: var(--sp-3); }
+.tl-missing { list-style: none; margin: var(--sp-3) 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: var(--sp-3); }
 .tl-missing:empty { display: none; }
 .tl-miss { min-width: 0; padding: var(--sp-3); border: 1px dashed var(--border-strong); border-radius: var(--radius-sm); background: var(--surface-2); }
 .tl-miss p { margin: var(--sp-1) 0 0; color: var(--muted); }

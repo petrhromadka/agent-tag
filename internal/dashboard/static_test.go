@@ -144,7 +144,7 @@ func TestScriptsBuildPagesOnlyFromText(t *testing.T) {
 		{"window.open", `\bwindow\s*\.\s*open\b`},
 		{"a script, style, iframe, link, object or embed element", `createElement(?:NS)?\s*\([^)]*['"` + "`" + `](?:script|style|iframe|link|object|embed|frame|base|meta)['"` + "`" + `]`},
 		{"document.cookie", `document\s*\.\s*cookie`},
-		{"web storage", `\b(?:localStorage|sessionStorage|indexedDB)\b`},
+		{"web storage", `\b(?:sessionStorage|indexedDB)\b`},
 		{"postMessage", `\bpostMessage\b`},
 		{"a navigation", `\b(?:location|window\.location|document\.location)\s*(?:\.\s*(?:href|assign|replace)\s*(?:=|\()|=[^=])`},
 	}
@@ -153,6 +153,14 @@ func TestScriptsBuildPagesOnlyFromText(t *testing.T) {
 			continue
 		}
 		body := code(src)
+		// The one thing the page keeps in this browser is the row density of the log pages (core.js, DENSITY_KEY):
+		// the string "comfortable" or "compact". Nothing else may touch local storage, and nothing may read it
+		// back into the page as anything but that choice.
+		for _, m := range regexp.MustCompile(`\blocalStorage\b[^;]*`).FindAllString(body, -1) {
+			if name != "core.js" || !regexp.MustCompile(`^localStorage\.(?:getItem\(DENSITY_KEY\)|setItem\(DENSITY_KEY, b\.dataset\.density\))`).MatchString(m) {
+				t.Errorf("%s uses web storage (%q): only core.js keeps the row density in it, under DENSITY_KEY", name, m)
+			}
+		}
 		for _, f := range forbidden {
 			if m := regexp.MustCompile(f.pattern).FindString(body); m != "" {
 				t.Errorf("%s uses %s (%q): the page must be built from text nodes and classes", name, f.what, m)

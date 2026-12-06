@@ -342,7 +342,7 @@
         body.append(bar);
       }
       const when = over.last && !AT.unset(over.last) ? 'Newest report ' + ago(over.last) + ' (' + clock(over.last) + ')' : '';
-      body.append(h('p', { class: 'fl-p-foot muted', text: [num(over.reports) + (over.reports === 1 ? ' report' : ' reports'), plural(over.hosts.total, 'host'), when].filter(Boolean).join(' · ') + '. Silent after ' + windowText(over.window) + '.' }));
+      body.append(h('p', { class: 'fl-p-foot muted', title: window.ATTime.note(), text: [num(over.reports) + (over.reports === 1 ? ' report' : ' reports'), plural(over.hosts.total, 'host'), when].filter(Boolean).join(' · ') + '. Silent after ' + windowText(over.window) + '.' }));
       box.append(body);
       return box;
     }
@@ -722,6 +722,6 @@
   }
 
   AT.fleet = { mix, counts, segmented, hostIcon, staleChip, hostHref, hostLink, num, fmtDay, attention, notConfigured, noReports, card, windowText, CLASSES };
-  AT.routes.fleet = { title: 'Fleet', load: loadFleet, mount: mountFleet };
-  AT.routes.changes = { title: 'What changed', load: loadChanges, mount: mountChanges };
+  AT.routes.fleet = { title: 'Fleet', load: loadFleet, refreshMs: 30000, mount: mountFleet };
+  AT.routes.changes = { title: 'What changed', load: loadChanges, refreshMs: 30000, mount: mountChanges };
 })();

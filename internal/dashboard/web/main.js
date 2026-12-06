@@ -8,6 +8,8 @@
 //  - the data every page loaded last is kept, so a route change paints at once and refreshes in the
 //    background; after the first paint the other pages' data is fetched quietly, one at a time;
 //  - nothing polls while the tab is hidden, and polling backs off while the server cannot be reached;
+//  - a refresh asks for the data of the page that is open and nothing else (the Overview reads the gateway log's
+//    totals, not its requests), and a page whose data is a file that changes now and then asks less often;
 //  - API GETs are sent with cache mode no-cache, so the browser revalidates with the ETag the server
 //    gives (a 304 has no body) instead of downloading what did not change, and identical requests
 //    that are in flight at once share one.
@@ -230,10 +232,14 @@
   function schedule() {
     clearTimeout(app.timer);
     if (!app.live || document.hidden || failures >= 99) return;
+    // A page says how often its data changes (refreshMs): the fleet directory and a reconcile report are files that
+    // are written now and then, the process table and the launch log are not.
+    const every = (ROUTES[route().name] && ROUTES[route().name].refreshMs) || REFRESH_MS;
+    app.refreshMs = every; // the live pill calls the data stale after three missed refreshes of this page
     app.timer = setTimeout(async () => {
       await show(false);
       schedule();
-    }, Math.min(REFRESH_MS * 2 ** failures, 60000));
+    }, Math.min(every * 2 ** failures, 60000));
   }
 
   async function refreshNow() {
@@ -282,9 +288,15 @@
       if (!name) return;
       if (!document.hidden && failures === 0) {
         try {
-          const data = await loadRoute(name);
-          last.set(name, { data, sig: JSON.stringify(data), at: Date.now() });
-          navCounts(name, data);
+          if (ROUTES[name].heavy) {
+            // A page with a lot of data is not fetched ahead of a visit: only the totals the navigation shows.
+            const totals = await ROUTES[name].summary().catch((e) => (e.status === 404 ? { unconfigured: true } : null));
+            if (totals) navCounts(name, totals);
+          } else {
+            const data = await loadRoute(name);
+            last.set(name, { data, sig: JSON.stringify(data), at: Date.now() });
+            navCounts(name, data);
+          }
         } catch (e) { /* the page shows the error when it is opened */ }
       }
       idle(next);

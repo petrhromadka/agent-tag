@@ -69,6 +69,13 @@ func serveDashboard(t *testing.T, e *env, args ...string) (addr, token string) {
 // of a launch that a require_approval rule holds, and so approvals waiting.
 func layoutDemo(t *testing.T, bin string) (addr, token, launch string) {
 	t.Helper()
+	return layoutDemoWith(t, bin, "")
+}
+
+// layoutDemoWith is layoutDemo with a gateway log of the caller's (a path; "" keeps the small one of the
+// reconcile tests).
+func layoutDemoWith(t *testing.T, bin, gatewayLog string) (addr, token, launch string) {
+	t.Helper()
 	e := newEnv(t, bin)
 	e.keygen()
 	host, err := os.Hostname()
@@ -133,6 +140,9 @@ func layoutDemo(t *testing.T, bin string) (addr, token, launch string) {
 	report, gwlog := filepath.Join(data, "report.json"), filepath.Join(data, "gateway.jsonl")
 	copyFile(t, filepath.Join("..", "internal", "reconcile", "testdata", "events.golden.json"), report)
 	copyFile(t, filepath.Join("..", "internal", "reconcile", "testdata", "gateway.jsonl"), gwlog)
+	if gatewayLog != "" {
+		copyFile(t, gatewayLog, gwlog)
+	}
 	fleetDir := filepath.Join(data, "fleet")
 	if err := synth.Generate(fleetDir, synth.Config{Hosts: 14, Days: 10, Seed: 1, Gateway: true}); err != nil {
 		t.Fatal(err)
