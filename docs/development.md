@@ -189,7 +189,7 @@ agent-tag keygen
 | Marker | Block | Meaning |
 | --- | --- | --- |
 | `<!-- doctest: run [fresh] [agent] [exit=N] [skip=WORD,...] -->` | `sh` | Run the commands in order. `fresh` starts with a new account; the state otherwise carries over from block to block of a page. `agent` keeps an agent under the current tag running (a copy of the test binary named `claude`) while the block runs, for `agent-tag list`. `exit=N` is the exit status of the last command (125 for a refused `run`); the others must exit 0. `skip=` lists commands not to run, by first word (`go`) or subcommand (`top`). |
-| `<!-- doctest: output -->` | `text` | The shown text is the output of the last command that ran. `<!-- doctest: output cmd: agent-tag help verify -->` runs that command first. |
+| `<!-- doctest: output [unix] [cmd: COMMAND] -->` | `text` | The shown text is the output of the last command that ran; `cmd:` runs that command first (`<!-- doctest: output cmd: agent-tag help verify -->`). `unix` compares it on Linux and macOS only: the output names Unix paths, modes and files that Windows prints differently, and the command still runs there. |
 | `<!-- doctest: skip REASON -->` | any | Not tested, and why (it needs the network, Docker, a terminal or the shell's own directories). |
 
 Every `sh` and `text` block of the pages in scope needs one of the three, so that a new block cannot
@@ -205,7 +205,7 @@ What the test does:
   sandbox issued.
 - **Tolerant output.** Every line the page shows must be a line of the real output, in order; the real
   output may have more. Ids, key ids, fingerprints, signed tokens, times, dates, process ids, the host,
-  the account and the home directory are placeholders, white space is one space, a shown line with `...`
+  the account and the home directory are placeholders (the platform's state directory, `~/Library/Application Support` or `%APPDATA%`, is `~/.config`), white space is one space, a shown line with `...`
   has to match only up to the `...`, a line that is only `...` matches anything, and the prompt lines of a
   terminal transcript and `$ command` lines are not compared (the transcript in
   [Onboarding](onboarding.md#agent-tag-init) is compared with the output of `init --yes` with the same

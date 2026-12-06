@@ -1176,6 +1176,9 @@ What the test of the quick start pages and of the CLI reference (v67, [Developme
    flag that the page names in prose outside the table is not seen.
 7. **A flag on the right row is not a flag with the right meaning.** The check finds a renamed or removed
    flag and a new one that is not listed, not a description that no longer matches what the flag does.
-8. **The Windows run was checked in CI only.** The paths in the shown output are the Linux and macOS ones
-   (`~/.config/agent-tag`); the test maps the Windows profile directory to them, and the mode line of `init`
-   ("mode 0600, only you can read it") is not shown on Windows.
+8. **The `init` transcript is not compared on Windows.** Its output names Unix paths, a file mode and the hook
+   files of Linux and macOS, and Windows prints other ones (`%USERPROFILE%\.claude\settings.json`, "readable by your
+   account"). The command runs there and must succeed; the shown text is compared on Linux and macOS only. Elsewhere
+   the test maps the Windows profile directory and macOS's `~/Library/Application Support` to the `~/.config` the
+   pages show, so the shown paths are true on Linux only, and the other two are the same page read through a
+   mapping.

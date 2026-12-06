@@ -14,7 +14,7 @@ agent-tag init
 In a terminal it asks a few questions and walks through five steps, each with one line that says what
 it does:
 
-<!-- doctest: output cmd: agent-tag init --yes --owner "Platform team" --agent claude-code --kind claude-code --attach auto -->
+<!-- doctest: output unix cmd: agent-tag init --yes --owner "Platform team" --agent claude-code --kind claude-code --attach auto -->
 ```text
 agent-tag init - set up builder on build-1
 state directory: /home/builder/.config/agent-tag

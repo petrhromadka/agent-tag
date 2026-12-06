@@ -27,7 +27,7 @@ import (
 // between the two):
 //
 //	<!-- doctest: run [fresh] [agent] [exit=N] [skip=WORD,...] -->   a sh block: run its commands
-//	<!-- doctest: output [cmd: COMMAND LINE] -->                     a text block: output to compare
+//	<!-- doctest: output [unix] [cmd: COMMAND LINE] -->                a text block: output to compare
 //	<!-- doctest: skip REASON -->                                     not run, and why
 //
 // Inside the pages in scope every sh and text block needs one of the three, so that a new block
@@ -44,7 +44,8 @@ import (
 // is an empty line).
 //
 // output: the shown text belongs to the last command of the last run block, or to the command
-// line after "cmd:", which runs first.
+// line after "cmd:", which runs first. "unix" compares it on Linux and macOS only: the output
+// names Unix paths and modes that Windows prints differently.
 //
 // Shown output matches when every shown line occurs, in order, as a line of the real output; the
 // real output may have more lines. Both sides are normalised first: a tag id, key id,
@@ -84,6 +85,7 @@ type docMarker struct {
 	kind   string // run, output, skip
 	fresh  bool
 	agent  bool
+	unix   bool // output: not compared on Windows, where the output differs
 	exit   int
 	skip   []string
 	cmd    string // output: the command line to run first
@@ -201,6 +203,8 @@ func parseMarker(text string) (docMarker, error) {
 			mk.fresh = true
 		case o == "agent" && mk.kind == "run":
 			mk.agent = true
+		case o == "unix" && mk.kind == "output":
+			mk.unix = true
 		case strings.HasPrefix(o, "exit=") && mk.kind == "run":
 			n, err := strconv.Atoi(strings.TrimPrefix(o, "exit="))
 			if err != nil {
@@ -359,8 +363,10 @@ type docSandbox struct {
 	env     []string
 	host    string
 	account string
-	tag     string // the id of the tag issued last
-	agent   *docAgent
+	// rawAccount is the account as the system names it (DOMAIN\name on Windows)
+	rawAccount string
+	tag        string // the id of the tag issued last
+	agent      *docAgent
 }
 
 var sandboxEnvDrop = []string{"HOME=", "USERPROFILE=", "APPDATA=", "LOCALAPPDATA=", "AGENT_TAG_", "OTEL_RESOURCE_ATTRIBUTES=", "NO_COLOR=", helperEnv + "="}
@@ -403,6 +409,7 @@ outer:
 	s := &docSandbox{t: t, bin: bin, home: home, work: work, env: env}
 	s.host, _ = os.Hostname()
 	if u, err := user.Current(); err == nil {
+		s.rawAccount = u.Username
 		s.account = u.Username
 		if i := strings.LastIndex(s.account, `\`); i >= 0 {
 			s.account = s.account[i+1:]
@@ -556,8 +563,8 @@ var (
 	reDate     = regexp.MustCompile(`\b\d{4}-\d\d-\d\d\b`)
 	reDaysLeft = regexp.MustCompile(`\(\d+ days? left\)`)
 	rePID      = regexp.MustCompile(`\b\d+ (<TIME>)`)
-	reUID      = regexp.MustCompile(`\buid:\d+`)
-	reSID      = regexp.MustCompile(`\bsid:S-1-[0-9-]+`)
+	reAcctID   = regexp.MustCompile(`\b(uid:\d+|sid:S-1-[0-9-]+)`)
+	rePerms    = regexp.MustCompile(`\((mode [0-7]+, only you can read it|readable by your account[^)]*)\)`)
 	reSpaces   = regexp.MustCompile(`\s+`)
 	rePrompt   = regexp.MustCompile(`\[[^\]]*\]:( |$)|\(Y/n\):`)
 )
@@ -576,8 +583,13 @@ func (s *docSandbox) normActual(text string) []string {
 			text = strings.ReplaceAll(text, h, "~")
 		}
 	}
+	if s.rawAccount != "" {
+		text = strings.ReplaceAll(text, s.rawAccount, docAccount)
+	}
 	text = strings.ReplaceAll(text, "\\", "/")
+	// the state directory of the platform is the one the pages call ~/.config/agent-tag
 	text = strings.ReplaceAll(text, "~/AppData/Roaming/", "~/.config/")
+	text = strings.ReplaceAll(text, "~/Library/Application Support/", "~/.config/")
 	text = strings.ReplaceAll(text, "claude.exe", "claude")
 	if s.host != "" {
 		text = strings.ReplaceAll(text, s.host, docHost)
@@ -604,8 +616,8 @@ func normLine(ln string) string {
 	ln = reDate.ReplaceAllString(ln, "<DATE>")
 	ln = reDaysLeft.ReplaceAllString(ln, "(<N> days left)")
 	ln = rePID.ReplaceAllString(ln, "<PID> $1")
-	ln = reUID.ReplaceAllString(ln, "uid:<N>")
-	ln = reSID.ReplaceAllString(ln, "sid:<S>")
+	ln = reAcctID.ReplaceAllString(ln, "<ACCOUNT-ID>")
+	ln = rePerms.ReplaceAllString(ln, "(<PERMISSIONS>)")
 	return strings.TrimSpace(ln)
 }
 
@@ -626,9 +638,10 @@ func normWant(want []wantLine) []wantLine {
 	return out
 }
 
-// matchOutput checks that every shown line occurs, in order, in the real output and returns what
-// is missing, one message for the first line that is not found.
+// matchOutput checks that every shown line occurs, in order, in the real output and returns every
+// line that does not, each with its line of the page.
 func matchOutput(file string, want []wantLine, got []string) error {
+	var missing []string
 	p := 0
 	for _, w := range want {
 		prefix, elided := w.text, false
@@ -639,16 +652,19 @@ func matchOutput(file string, want []wantLine, got []string) error {
 			}
 		}
 		found := false
-		for ; p < len(got); p++ {
-			if got[p] == prefix || (elided && strings.HasPrefix(got[p], prefix)) {
+		for q := p; q < len(got); q++ {
+			if got[q] == prefix || (elided && strings.HasPrefix(got[q], prefix)) {
 				found = true
-				p++
+				p = q + 1
 				break
 			}
 		}
 		if !found {
-			return fmt.Errorf("%s:%d: the page shows %q, which the command does not print (after the lines before it, in this order)", file, w.line, w.text)
+			missing = append(missing, fmt.Sprintf("%s:%d: the page shows %q, which the command does not print (after the lines before it, in this order)", file, w.line, w.text))
 		}
+	}
+	if len(missing) > 0 {
+		return errors.New(strings.Join(missing, "\n"))
 	}
 	return nil
 }
@@ -769,6 +785,9 @@ func runDoc(t *testing.T, bin string, blocks []docBlock) {
 			}
 		} else if !ran {
 			fail("%s:%d: an output marker with no command before it; use cmd: or put it after a run block", b.file, mk.line)
+			continue
+		}
+		if mk.unix && runtime.GOOS == "windows" {
 			continue
 		}
 		var want []wantLine
