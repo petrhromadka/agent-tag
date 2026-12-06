@@ -57,6 +57,10 @@
     "chain": {"type": "string", "pattern": "^[0-9a-f]{64}$", "description": "Self-reported: the chain hash of those receipts, the same value the launch certificate carries to the gateway."},
     "chain_depth": {"type": "integer", "minimum": 1, "description": "Self-reported: the number of receipts in the chain."},
     "sub_agent": {"type": "string", "description": "Self-reported: the name of the sub-agent the last receipt is for."},
+    "link": {"enum": ["claimed", "verified", "mismatch"], "description": "Self-reported: the state of the tag's spiffe_id or entra_agent_id link after the launcher checked an identity token (--identity-token); absent when none was given."},
+    "link_id": {"type": "string", "description": "Self-reported: the identity the token proved."},
+    "link_profile": {"type": "string", "description": "Self-reported: the kind of token (jwt-svid, entra-agent, aws-sts, id-jag, txn-token)."},
+    "link_problem": {"type": "string", "description": "Self-reported: why a token was not accepted."},
     "receipts": {"type": "array", "items": {"type": "string"}, "description": "Self-reported: the ids of the receipts, root to leaf. The reconciler checks each against the revocation lists."},
     "script_path": {"type": "string", "description": "Self-reported: the script of a script launch."},
     "script_sha256": {"type": "string", "pattern": "^[0-9a-fA-F]{64}$", "description": "Self-reported: the SHA-256 of that script."}

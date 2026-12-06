@@ -81,6 +81,9 @@ func Events(rec launchlog.Record) []telemetry.ProcessEvent {
 		out[0].Gateway = rec.Gateway
 		out[0].Receipt, out[0].Chain, out[0].ChainDepth, out[0].SubAgent, out[0].Receipts = rec.Receipt, rec.Chain, rec.ChainDepth, rec.SubAgent, rec.Receipts
 	}
+	if rec.Event == launchlog.Start || rec.Event == launchlog.Attach {
+		out[0].Link, out[0].LinkID, out[0].LinkProfile, out[0].LinkProblem = rec.Link, rec.LinkID, rec.LinkProfile, rec.LinkProblem
+	}
 	if rec.Event == launchlog.ConfigFindings && rec.ConfigTotal+len(rec.Config) > 0 {
 		out[0].Config = &telemetry.ConfigGate{Mode: rec.Gate, Total: max(rec.ConfigTotal, len(rec.Config))}
 		for _, c := range rec.Config {

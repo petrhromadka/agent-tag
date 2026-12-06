@@ -6,6 +6,11 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"time"
+
+	"github.com/petrhromadka/agent-tag/internal/identity"
+	"github.com/petrhromadka/agent-tag/internal/jose"
+	"github.com/petrhromadka/agent-tag/internal/tag"
 )
 
 // Request fields that carry the verified identity to the upstream with
@@ -169,4 +174,95 @@ func marshalPlain(v any) ([]byte, error) {
 		return nil, err
 	}
 	return bytes.TrimRight(b.Bytes(), "\n"), nil
+}
+
+// HeaderIdentityToken carries the identity token of a request when
+// Authorization holds something else (a provider API key). The gateway
+// consumes it: a forwarded request never carries it.
+const HeaderIdentityToken = "Agent-Tag-Identity-Token" //nolint:gosec // the name of a request field, not a credential
+
+// IdentityTokenOptions make a verifier require, beside the signed proof, an
+// identity token that another system issued for the agent: a JWT-SVID, an
+// Entra agent token. The token comes in "Authorization: Bearer <token>" (a
+// JWS only; an API key there is not mistaken for it) or in
+// Agent-Tag-Identity-Token. It must verify offline against Keys, and name the
+// identity that the tag's spiffe_id or entra_agent_id link names: a request
+// with a valid proof and an identity that does not match the tag is refused as
+// claim-invalid. Authorization is not consumed: it goes upstream as the agent
+// sent it, like any other credential.
+type IdentityTokenOptions struct {
+	// Keys returns the key set that verifies the token, on every request, so
+	// that a rotated bundle file is picked up.
+	Keys func() (*jose.KeySet, error)
+	// Profile is the kind of token (jose.ProfileJWTSVID, ...); empty detects it.
+	Profile string
+	// Audience and Issuer, when set, are required in the token.
+	Audience, Issuer string
+	// Leeway is the clock skew the token's lifetime is checked with.
+	Leeway time.Duration
+}
+
+// identityTokenOf returns the identity token of a request: the field
+// Agent-Tag-Identity-Token, or else a bearer credential in Authorization that
+// has the shape of a compact JWS (three dot-separated parts).
+func identityTokenOf(h http.Header) (token string, err error) {
+	if vals := h.Values(HeaderIdentityToken); len(vals) > 0 {
+		if len(vals) > 1 {
+			return "", fmt.Errorf("more than one %s field", HeaderIdentityToken)
+		}
+		return strings.TrimSpace(vals[0]), nil
+	}
+	auth := strings.TrimSpace(h.Get("Authorization"))
+	if len(auth) > 7 && strings.EqualFold(auth[:7], "bearer ") {
+		tok := strings.TrimSpace(auth[7:])
+		if strings.Count(tok, ".") == 2 && !strings.ContainsAny(tok, " \t") {
+			return tok, nil
+		}
+	}
+	return "", nil
+}
+
+// checkIdentityToken is step 10a of Verify: it returns the failing Result, or
+// nil when the request carries an identity token that verifies and names the
+// identity of the tag's link; it then sets the identity members of res.
+func (v *Verifier) checkIdentityToken(res *Result, t *tag.Tag, h http.Header, now time.Time) *Result {
+	fail := func(reason, format string, args ...any) *Result {
+		res.Verdict, res.Reason, res.Detail = VerdictClaimInvalid, reason, fmt.Sprintf(format, args...)
+		return res
+	}
+	o := v.identity
+	tok, err := identityTokenOf(h)
+	if err != nil {
+		return fail(ReasonMalformed, "%v", err)
+	}
+	if tok == "" {
+		return fail(ReasonIdentityTokenMissing, "the gateway requires an identity token: a JWS in Authorization: Bearer or in %s", HeaderIdentityToken)
+	}
+	ks, err := o.Keys()
+	if err != nil {
+		return fail(ReasonVerifierUnavailable, "identity keys are not available: %v", err)
+	}
+	r, err := jose.VerifyToken(tok, ks, jose.Options{Profile: o.Profile, Audience: o.Audience, Issuer: o.Issuer, At: now, Leeway: o.Leeway})
+	if err != nil {
+		return fail(ReasonIdentityTokenInvalid, "the identity token is not accepted (%s): %v", jose.Reason(err), err)
+	}
+	cmp := identity.Compare(t.Links, identity.Presented{
+		SPIFFEID: r.Identity.SPIFFEID, AgentID: r.Identity.AgentID, ObjectID: r.Identity.ObjectID,
+		Blueprint: r.Identity.Blueprint, Tenant: r.Identity.Tenant,
+	})
+	if cmp.State != identity.StateVerified {
+		why := cmp.Note
+		if why == "" {
+			why = "the token does not name the identity the tag links"
+		}
+		return fail(ReasonIdentityLinkMismatch, "%s", why)
+	}
+	res.IdentityLink, res.IdentityProfile = identity.StateVerified, r.Profile
+	for _, c := range cmp.Checks {
+		if c.State == identity.StateVerified && (c.Name == identity.LinkSPIFFE || c.Name == identity.LinkEntraAgent) {
+			res.IdentityID = c.Want
+			break
+		}
+	}
+	return nil
 }

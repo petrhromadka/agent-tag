@@ -46,7 +46,7 @@ func TestPassportExport(t *testing.T) {
 
 	t.Run("verify shows the links", func(t *testing.T) {
 		out := e.mustDo("verify", id)
-		for _, want := range []string{"  spiffe:   " + spiffeID + "\n", "  entra:    " + strings.ToUpper(entraID) + "\n", "  link:     oidc_sub=release-bot\n"} {
+		for _, want := range []string{"  spiffe:   " + spiffeID + "  [claimed]\n", "  entra:    " + strings.ToUpper(entraID) + "  [claimed]\n", "  link:     oidc_sub=release-bot\n"} {
 			if !strings.Contains(out, want) {
 				t.Errorf("verify lacks %q:\n%s", want, out)
 			}

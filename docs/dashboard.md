@@ -52,7 +52,13 @@ What each page adds beyond the table:
 - **Agent** (`#/agent?k=<device>|<pid>|<start>`) is the page of one running agent: the verdict
   explained, the tag and owner, the process with its image and hash, the processes it started and
   the launch log records of its launch, with copy buttons. Open it from the agent map, the attention
-  list, the search palette, a row's details or `o` on a row; Backspace goes back to the list.
+  list, the search palette, a row's details or `o` on a row; Backspace goes back to the list. The
+  identities the tag links (SPIFFE ID, Entra agent id) show with a state badge: *verified* (the
+  launcher checked an identity token at launch, `run --identity-token`), *claimed* (the tag names it,
+  nothing checked) or *mismatch* (a token named another identity). The badge is the launcher's own
+  record, see [limits](limits.md#foreign-identity-tokens).
+
+  ![An agent page with a verified SPIFFE ID and a claimed Entra agent id](img/identity/agent-page-1280-light.png)
 - **Agent timeline** (`#/agent/<launch id>`) is the whole story of one launch, see
   [Agent timeline](#agent-timeline) below. Open it from an agent's page ("Activity timeline"), from
   a launch in the Launch log, or from a launch of the Gateway page.

@@ -1,0 +1,61 @@
+.TH AGENT\-TAG\-TOKEN\-VERIFY 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-token\-verify \- check an identity token that another system issued for an agent and print its normalised claims
+.SH SYNOPSIS
+.B agent\-tag
+token verify <token|file> \-\-keys <jwks|spiffe\-bundle> [flags]
+.SH DESCRIPTION
+.PP
+Check an identity token that another system issued for an agent and print its normalised claims.
+.PP
+Checks a JWS compact token against a key file you provide, with no network: the signature (EdDSA,
+ES256, ES384, ES512, RS256, RS384, RS512, PS256, PS384, PS512, from a JWKS or a SPIFFE bundle's JWT
+authorities), then its lifetime, audience, issuer and the claims its profile needs. The alg is
+checked against a strict allow\-list per profile; "none" and the HMAC algorithms are refused, so a
+token that swaps its alg for HS256 and signs with the public key fails with its own reason. A key
+set of more than one key needs a kid. Profiles: jwt\-svid (SPIFFE JWT\-SVID), entra\-agent (Microsoft
+Entra agent token: xms_act_fct contains 11, blueprint xms_par_app_azp, tenant tid), aws\-sts (AWS STS
+GetWebIdentityToken), id\-jag (draft\-ietf\-oauth\-identity\-assertion\-authz\-grant\-06: client_id,
+resource, scope) and txn\-token (draft\-ietf\-oauth\-transaction\-tokens\-11: txn, scope, req_wl, tctx).
+auto reads which one the token says it is; name the profile when a policy expects one kind. With
+\-\-tag it also compares the token with the tag's spiffe_id or entra_agent_id link: verified, mismatch
+or claimed. Exits 0 when the token is valid and 1 when it is not.
+.SH OPTIONS
+.TP
+\fB\-\-alg\fR \fIvalue\fR
+replace the profile's allow\-list of signature algorithms (repeatable), for an issuer that signs with another: EdDSA, ES256, ES384, ES512, RS256, RS384, RS512, PS256, PS384, PS512. none and the HMAC algorithms are refused whatever is listed
+.TP
+\fB\-\-at\fR \fIstring\fR
+check the lifetime at this time, RFC 3339 or Unix seconds (default: now)
+.TP
+\fB\-\-aud\fR \fIstring\fR
+require this audience
+.TP
+\fB\-\-home\fR \fIstring\fR
+state directory (default $AGENT_TAG_HOME or the user config dir)
+.TP
+\fB\-\-iss\fR \fIstring\fR
+require this issuer
+.TP
+\fB\-\-json\fR
+print the result as JSON on stdout (no colour, stable keys); errors then go to stderr as JSON too
+.TP
+\fB\-\-keys\fR \fIstring\fR
+the JWKS or SPIFFE bundle file that verifies the token (required; a file, never fetched)
+.TP
+\fB\-\-leeway\fR \fIduration\fR
+clock skew tolerated at both ends of the token's lifetime (default 1m0s)
+.TP
+\fB\-\-profile\fR \fIstring\fR
+what kind of token it is: jwt\-svid, entra\-agent, aws\-sts, id\-jag, txn\-token, auto (a policy that expects one kind names it: auto only reads what the token says it is) (default auto)
+.TP
+\fB\-\-tag\fR \fIstring\fR
+also compare the token with this tag's spiffe_id or entra_agent_id link: a tag id from the store, or a tag file
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag token verify svid.jwt \-\-keys bundle.json \-\-aud https://gateway.example
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

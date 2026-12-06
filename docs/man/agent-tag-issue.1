@@ -34,6 +34,9 @@ state directory (default $AGENT_TAG_HOME or the user config dir)
 \fB\-\-host\fR \fIvalue\fR
 allow only this host name (repeatable, "*.example.com" allowed)
 .TP
+\fB\-\-identity\fR \fIstring\fR
+the identity binding: 'required' makes 'run' and 'attach' refuse to start the agent unless they verified an identity token (\-\-identity\-token) that matches the tag's SPIFFE ID or Entra agent id link; needs one of those links
+.TP
 \fB\-\-json\fR
 print the result as JSON on stdout (no colour, stable keys); errors then go to stderr as JSON too
 .TP

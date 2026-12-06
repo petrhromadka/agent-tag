@@ -298,6 +298,10 @@ type launchRecord struct {
 	Outcome       string `json:"outcome"`
 	Pids          []int  `json:"pids"`
 	Detail        string `json:"detail"`
+	Link          string `json:"link"`
+	LinkID        string `json:"link_id"`
+	LinkProfile   string `json:"link_profile"`
+	LinkProblem   string `json:"link_problem"`
 }
 
 // launchLog reads the launch log that sits next to the marker directory.

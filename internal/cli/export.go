@@ -204,7 +204,7 @@ func (a *App) exportPassport(args []string) int {
 		if mode == "" {
 			mode = launchlog.LaunchRun
 		}
-		facts = &passport.Facts{LaunchID: rec.LaunchID, Host: rec.Host, Launch: mode, ExeSHA256: rec.ExeSHA256}
+		facts = &passport.Facts{LaunchID: rec.LaunchID, Host: rec.Host, Launch: mode, ExeSHA256: rec.ExeSHA256, Link: rec.Link, LinkID: rec.LinkID}
 	}
 
 	var priv ed25519.PrivateKey

@@ -303,15 +303,18 @@ type gwRecord struct {
 	PolicyRule   string `json:"policy_rule"`
 	PolicyReason string `json:"policy_reason"`
 
-	DenyReason   string `json:"deny_reason"`
-	Receipt      string `json:"receipt"`
-	Chain        string `json:"chain"`
-	ChainDepth   int    `json:"chain_depth"`
-	SubAgent     string `json:"sub_agent"`
-	ReceiptRoute string `json:"receipt_route"`
-	ScopeRoute   string `json:"scope_route"`
-	ScopeMatcher string `json:"scope_matcher"`
-	ScopeBy      string `json:"scope_by"`
+	DenyReason      string `json:"deny_reason"`
+	IdentityToken   string `json:"identity_token"`
+	IdentityID      string `json:"identity_id"`
+	IdentityProfile string `json:"identity_profile"`
+	Receipt         string `json:"receipt"`
+	Chain           string `json:"chain"`
+	ChainDepth      int    `json:"chain_depth"`
+	SubAgent        string `json:"sub_agent"`
+	ReceiptRoute    string `json:"receipt_route"`
+	ScopeRoute      string `json:"scope_route"`
+	ScopeMatcher    string `json:"scope_matcher"`
+	ScopeBy         string `json:"scope_by"`
 }
 
 // gwProc is a running `agent-tag gateway`.

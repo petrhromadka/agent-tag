@@ -41,6 +41,18 @@ on SIGINT or SIGTERM, report not ready for this long before the listener stops, 
 \fB\-\-home\fR \fIstring\fR
 state directory (default $AGENT_TAG_HOME or the user config dir)
 .TP
+\fB\-\-identity\-aud\fR \fIstring\fR
+require this audience in the identity token (needs \-\-require\-identity\-token)
+.TP
+\fB\-\-identity\-iss\fR \fIstring\fR
+require this issuer in the identity token (needs \-\-require\-identity\-token)
+.TP
+\fB\-\-identity\-keys\fR \fIstring\fR
+the JWKS or SPIFFE bundle file that verifies the identity tokens (a file, never fetched; re\-read when it changes; needs \-\-require\-identity\-token)
+.TP
+\fB\-\-identity\-profile\fR \fIstring\fR
+what kind of identity token to expect: jwt\-svid, entra\-agent, aws\-sts, id\-jag, txn\-token, auto (needs \-\-require\-identity\-token) (default jwt\-svid)
+.TP
 \fB\-\-listen\fR \fIstring\fR
 address to listen on (default 127.0.0.1:8443)
 .TP
@@ -85,6 +97,9 @@ rebuild the trust (keys, registries, revocation lists) this often; 0 loads it on
 .TP
 \fB\-\-reload\-file\fR \fIstring\fR
 reload (and delete this file) whenever it appears; for platforms without SIGHUP, such as Windows
+.TP
+\fB\-\-require\-identity\-token\fR
+also require an identity token that another system issued for the agent (a JWT\-SVID, an Entra agent token) in 'Authorization: Bearer' or Agent\-Tag\-Identity\-Token: it must verify offline against \-\-identity\-keys and name the identity of the tag's spiffe_id or entra_agent_id link, or the request is claim\-invalid
 .TP
 \fB\-\-revocations\fR \fIvalue\fR
 also read this revocation list file (repeatable)

@@ -49,6 +49,12 @@ const (
 	ReasonReplay              = "replay"
 	ReasonNonceCacheFull      = "nonce-cache-full"
 	ReasonVerifierUnavailable = "verifier-unavailable"
+	// The reasons of --require-identity-token: the request carries no
+	// identity token, the token does not verify, or it does not name the
+	// identity the tag links.
+	ReasonIdentityTokenMissing = "identity-token-missing"
+	ReasonIdentityTokenInvalid = "identity-token-invalid"
+	ReasonIdentityLinkMismatch = "identity-link-mismatch"
 )
 
 // Reasons of a claim-invalid verdict about the delegation receipts a launch
@@ -84,7 +90,7 @@ var errNoTrust = errors.New("no trust loaded yet")
 // ProofFields are the request fields the gateway consumes. A forwarded
 // request never carries them; Authz lists them for the front proxy to remove.
 var ProofFields = []string{"signature", "signature-input", "content-digest",
-	"agent-tag-token", "agent-tag-launch", "agent-tag-delegation", "agent-tag-receipts", "agent-tag-approval", "x-agent-tag"}
+	"agent-tag-token", "agent-tag-launch", "agent-tag-delegation", "agent-tag-receipts", "agent-tag-approval", "agent-tag-identity-token", "x-agent-tag"}
 
 // Result is the outcome of verifying one request: the verdict and, for
 // claim-invalid, the reason, plus the claims that could be read from the
@@ -108,6 +114,15 @@ type Result struct {
 	Device     string // fingerprint of the key that signed the launch certificate
 	Delegation string // delegation id; empty in personal mode
 	LaunchKey  string // fingerprint of the per-launch key
+
+	// IdentityLink, IdentityID and IdentityProfile are set when the gateway
+	// requires an identity token (IdentityTokenOptions) and the request's
+	// verified: IdentityLink is identity.StateVerified, IdentityID the
+	// identity the token proved (a SPIFFE ID or an Entra agent id) and
+	// IdentityProfile the kind of token.
+	IdentityLink    string
+	IdentityID      string
+	IdentityProfile string
 
 	// Receipt, Chain, ChainDepth, SubAgent and ReceiptRoutes describe the
 	// delegation receipts the launch runs under, for a launch certificate
@@ -164,6 +179,10 @@ type VerifierOptions struct {
 	// https when the connection is TLS, else http, and the Host header. Set
 	// it when a TLS terminator sits in front of the gateway.
 	PublicURL string
+	// IdentityToken, when set, makes every proof also need an identity token
+	// (a JWT-SVID, an Entra agent token) that verifies against its keys and
+	// names the identity the tag links.
+	IdentityToken *IdentityTokenOptions
 }
 
 // Verifier checks requests against the proof chain. It is safe for
@@ -175,6 +194,8 @@ type Verifier struct {
 	public *url.URL
 	badPub error
 	hasPub bool
+	// identity is the identity token requirement, nil when there is none.
+	identity *IdentityTokenOptions
 }
 
 // NewVerifier returns a Verifier that takes its trust from the function on
@@ -182,7 +203,7 @@ type Verifier struct {
 // returned error makes every proof fail as verifier-unavailable until the
 // function succeeds again.
 func NewVerifier(trust func() (*Trust, error), opts VerifierOptions) *Verifier {
-	v := &Verifier{trust: trust, maxAge: opts.MaxAge, nonces: opts.Nonces}
+	v := &Verifier{trust: trust, maxAge: opts.MaxAge, nonces: opts.Nonces, identity: opts.IdentityToken}
 	if v.maxAge <= 0 {
 		v.maxAge = DefaultMaxAge
 	}
@@ -246,6 +267,10 @@ func (v *Verifier) Nonces() *NonceCache { return v.nonces }
 //  10. the pair (per-launch key, nonce) was not seen within max age + 60 s
 //     (replay), and the nonce cache has room (nonce-cache-full). The pair is
 //     only recorded after step 9;
+//     10a. with an identity token required (VerifierOptions.IdentityToken):
+//     the request carries one, it verifies offline, and it names the
+//     identity the tag's spiffe_id or entra_agent_id link names
+//     (identity-token-missing, identity-token-invalid, identity-link-mismatch);
 //  11. verdict verified, or other-owner when the tag's key is not one of the
 //     gateway's own (Trust.Mine).
 //
@@ -410,6 +435,13 @@ func (v *Verifier) verify(r *http.Request, body []byte, now time.Time, scheme st
 		return fail(ReasonReplay, "nonce already used by this launch within the last %s", v.maxAge+ClockSkew)
 	case err != nil:
 		return fail(ReasonNonceCacheFull, "%v (%d nonces)", err, v.nonces.Len())
+	}
+
+	// Step 10a.
+	if v.identity != nil {
+		if bad := v.checkIdentityToken(&res, t, r.Header, now); bad != nil {
+			return *bad
+		}
 	}
 
 	// Step 11.

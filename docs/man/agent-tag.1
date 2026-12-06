@@ -108,6 +108,9 @@ render a tag as an Agent Passport claim set or a Signature Agent Card, or verify
 .B agent\-tag card
 sign an A2A Agent Card with the owner key, or verify its signatures offline. See agent\-tag\-card(1).
 .TP
+.B agent\-tag token
+verify an agent identity token (JWT\-SVID, Entra, ID\-JAG, Txn\-Token) offline against a key file. See agent\-tag\-token(1).
+.TP
 .B agent\-tag bom
 write and verify the agent's signed bill of materials: harness, model, MCP servers, skills, hooks and rules files. See agent\-tag\-bom(1).
 .TP
@@ -218,6 +221,8 @@ A tag issued or imported on this machine.
 .BR agent\-tag\-card (1),
 .BR agent\-tag\-card\-sign (1),
 .BR agent\-tag\-card\-verify (1),
+.BR agent\-tag\-token (1),
+.BR agent\-tag\-token\-verify (1),
 .BR agent\-tag\-bom (1),
 .BR agent\-tag\-bom\-verify (1),
 .BR agent\-tag\-dashboard (1),

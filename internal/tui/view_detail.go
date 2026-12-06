@@ -76,6 +76,16 @@ func (p *painter) agentDetail(a *Agent) []dline {
 		}
 		out = append(out, dline{label: label, value: Sanitize(l), st: n})
 	}
+	for _, id := range a.Identities {
+		st := n
+		switch id.State {
+		case "mismatch":
+			st = p.th.Err
+		case "claimed":
+			st = p.th.Dim
+		}
+		out = append(out, dline{label: "identity", value: "linked " + Sanitize(id.Label) + " " + Sanitize(id.Value) + "  [" + Sanitize(id.State) + "]", st: st})
+	}
 	if a.Class == ClassUntagged && a.CatalogAgent != "" {
 		out = append(out, dline{label: "product", value: Sanitize(a.CatalogAgent) + " (recognized by its process name)", st: n})
 	}

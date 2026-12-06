@@ -1,0 +1,25 @@
+.TH AGENT\-TAG\-TOKEN 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-token \- verify an agent identity token (JWT\-SVID, Entra, ID\-JAG, Txn\-Token) offline against a key file
+.SH SYNOPSIS
+.B agent\-tag
+token verify <token|file> \-\-keys <jwks|spiffe\-bundle> [flags]
+.SH DESCRIPTION
+.PP
+verify checks, offline, an identity token that another system issued for an agent (a SPIFFE
+JWT\-SVID, a Microsoft Entra agent token, an AWS STS web identity token, an OAuth Identity
+Assertion JWT Authorization Grant, a Transaction Token) against a key file you provide, and prints
+its normalised claims. Keys are never fetched. Run 'agent\-tag help token verify' for the flags.
+.PP
+.nf
+Example:
+  agent\-tag token verify svid.jwt \-\-keys bundle.json
+.fi
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag token verify svid.jwt \-\-keys bundle.json
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

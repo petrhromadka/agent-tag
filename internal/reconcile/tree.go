@@ -38,6 +38,7 @@ type node struct {
 	config                   *telemetry.ConfigGate // self-reported result of the pre-launch configuration gate
 	receipt, chain, subAgent string                // self-reported delegation receipt chain of the launch
 	chainDepth               int
+	link                     linkFacts // self-reported check of the tag's identity link
 	receipts                 []string
 	attachIDs                []string
 	deviceID                 string
@@ -299,6 +300,7 @@ func (t *tree) fold(d *devIndex, n *node, e *telemetry.ProcessEvent, in int) {
 		fill(&n.receipt, e.Receipt)
 		fill(&n.chain, e.Chain)
 		fill(&n.subAgent, e.SubAgent)
+		n.link.merge(linkFacts{state: e.Link, id: e.LinkID, profile: e.LinkProfile, problem: e.LinkProblem})
 		if n.chainDepth == 0 {
 			n.chainDepth = e.ChainDepth
 		}
@@ -377,6 +379,7 @@ func (t *tree) absorb(a, b *node) {
 	fill(&a.receipt, b.receipt)
 	fill(&a.chain, b.chain)
 	fill(&a.subAgent, b.subAgent)
+	a.link.merge(b.link)
 	if a.chainDepth == 0 {
 		a.chainDepth = b.chainDepth
 	}

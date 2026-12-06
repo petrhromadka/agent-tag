@@ -56,6 +56,7 @@ func (a *App) attach(args []string) int {
 	ref := fs.String("tag", "", "tag to attach: a tag id (default: the machine policy's default_tags for the agent kind and this account)")
 	kind := fs.String("agent", "", "the agent the hook belongs to, as a catalog kind (claude-code, codex, gemini-cli, copilot-cli, opencode, ...) or another name such as cursor (default: the nearest catalog agent)")
 	gateValue := addGateFlag(fs)
+	idf := addIdentityFlags(fs)
 	failClosed := fs.Bool("fail-closed", false, "on failure exit with status 2, which agents that can block the hooked event treat as a block (default: the machine policy's attach_fail_closed)")
 	pos, code, ok := a.parse(fs, args)
 	if !ok {
@@ -63,6 +64,10 @@ func (a *App) attach(args []string) int {
 	}
 	if len(pos) != 0 {
 		a.errorf("attach takes no arguments")
+		return exitUsage
+	}
+	if err := idf.check(); err != nil {
+		a.errorf("%v", err)
 		return exitUsage
 	}
 	if *kind != "" && !kindRe.MatchString(*kind) {
@@ -74,7 +79,7 @@ func (a *App) attach(args []string) int {
 		return exitUsage
 	}
 	in := readHookInput(a.Stdin)
-	err := a.doAttach(*home, *ref, *kind, in, *gateValue)
+	err := a.doAttach(*home, *ref, *kind, in, *gateValue, idf)
 	if err == nil {
 		return exitOK
 	}
@@ -98,7 +103,7 @@ func (a *App) attach(args []string) int {
 	return exitOK
 }
 
-func (a *App) doAttach(home, ref, kind string, in hookInput, gateFlag string) error {
+func (a *App) doAttach(home, ref, kind string, in hookInput, gateFlag string, idf *identityFlags) error {
 	session := in.Session
 	s, err := store.Open(home)
 	if err != nil {
@@ -152,9 +157,14 @@ func (a *App) doAttach(home, ref, kind string, in hookInput, gateFlag string) er
 		hits = ag.UnsafeOnCommandLine(agent.CommandLine)
 	}
 	permMode, why := binding.ModeFacts(hits)
-	if err := binding.Check(t, binding.Facts{User: &user, Exe: x, Launch: mode, Mode: permMode, Why: why}); err != nil {
+	link := idf.run(t, time.Now())
+	linkState, linkWhy := link.facts()
+	if err := binding.Check(t, binding.Facts{User: &user, Exe: x, Launch: mode, Mode: permMode, Why: why, Link: linkState, LinkWhy: linkWhy}); err != nil {
 		a.logRefusal(rec, ref, t, err)
 		return err
+	}
+	if link != nil && (prev == nil || prev.SessionID != session) {
+		a.errorf("note: %s", link.note())
 	}
 	if permMode != catalog.ModeInteractive && (prev == nil || prev.SessionID != session) {
 		a.errorf("note: the agent runs in %s mode (%s), which the tag allows", permMode, why)
@@ -198,6 +208,7 @@ func (a *App) doAttach(home, ref, kind string, in hookInput, gateFlag string) er
 	a.logGateFindings(launchlog.Path(dir), rec, gate)
 	rec.Event, rec.Time = launchlog.Attach, marker.Precise(now)
 	rec.ExeSHA256, rec.ExeSigner = x.SHA256, x.Signer()
+	link.record(&rec)
 	a.appendLog(launchlog.Path(dir), rec)
 	return nil
 }

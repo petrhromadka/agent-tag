@@ -87,6 +87,7 @@ Linux, macOS and Windows.
 | v39 | MCP, skill, hook and rules-file inventory with artifact hashes, a signed allow-list published through the registry, and drift: `agent-tag inventory`, `allow`, `scan --inventory` (done) | Agent inventory that stopped at the process: no view of the MCP servers, skills, hooks and rules files an agent loads, no hash of the artifact itself, no way to say which are approved, and no finding for a hook a repository plants |
 | v42 | Tamper-evident logs and an evidence bundle: `seq` and `prev` on the launch, action and gateway logs, signed checkpoints, `agent-tag audit verify`, `evidence export` and `evidence verify` (done) | Logs that anyone with the account could edit, delete, reorder or cut off without a trace; no way to hand an auditor the logs, the reconcile output and the tags as one file that checks offline |
 | v69 | Flaky Windows tests fixed at the cause: an approval lasts at least its `--ttl` (its end was truncated to the second), the attach test tells a reused process id's records apart by session, a CLI clock for tests, and a weekly and on-demand `-count` flake hunt on Windows that keeps failures (done) | Three tests that failed `main` on the Windows runner: `TestApprovalHook/after_its_time`, `TestApprovalEndsAfterItsTime`, `TestAttachContract/amp`; a shipped rounding bug (`--ttl 1s` could end in milliseconds); no job that looked for the next flake before CI did |
+| v58 | Offline verification of foreign agent identity tokens: `internal/jose` (JWS, JWKS and SPIFFE bundles, no new dependency), `agent-tag token verify`, `--identity-token` on `run`, `wrap` and `attach`, the `identity: required` binding, `link: verified` in `scan`, `reconcile`, the passport, the dashboard and `top`, and `gateway --require-identity-token` (done) | A tag that names a SPIFFE ID or an Entra agent id and nothing that checks the agent really holds it: a link was a claim, and nothing separated a verified identity from a typed one |
 
 ### v2: Honest baseline
 
@@ -2033,3 +2034,40 @@ test that finds the next one.
   or the dashboard, no per-tag or per-agent halt (revoke a tag for that), no expiry or scheduled clear, no signed clearing
   record, `attach` is not refused, nothing was run against a live agent product, and an approval's outcome is read from the
   action log only (no gateway log join, no crash recovery).
+
+### v58: Offline verification of foreign agent identity tokens
+
+- **A verifier of its own, `internal/jose`,** reads a compact JWS (RFC 7515), a JWKS (RFC 7517), a single
+  JWK or a SPIFFE bundle, with the standard library only. Algorithms: EdDSA (RFC 8037), ES256, ES384,
+  RS256, RS384, RS512 and PS256, each profile with its own allow-list. `none` and the HMAC algorithms are
+  refused under their own reasons, so a token that swaps its algorithm for HS256 and signs with the public
+  key fails; an RSA key under 2048 bits, a private member in a key file, a duplicate `kid`, a `crit`
+  header, a padded or duplicated segment and a token over 32 KiB are refused. A key set of more than one
+  key needs a `kid`. The signature is checked before any claim is read.
+- **Profiles:** `jwt-svid`, `entra-agent` (`xms_act_fct`, the tenant and the issuer), `aws-sts`
+  (the `https://sts.amazonaws.com/` claims), `id-jag` (`typ` `oauth-id-jag+jwt`) and `txn-token`
+  (`typ` `txntoken+jwt`); `auto` detects the profile from the unverified header and claims.
+- **`agent-tag token verify <token|file> --keys <file>`** prints the normalised claims, or the reason
+  (`alg-none`, `alg-hmac`, `bad-signature`, `kid-not-found`, `audience`, `expired`, `not-yet-valid`, `key-type`
+  and the others) with a fix line. `--tag` compares the token with the tag's links.
+- **`run`, `wrap` and `attach` take `--identity-token`** (and `--identity-keys`, `--identity-aud`,
+  `--identity-iss`, `--identity-profile`). The launcher verifies the token, compares its subject with the
+  tag's `spiffe_id` or `entra_agent_id` link and writes `link: verified`, `mismatch` or `claimed` to the
+  launch log. The new binding **`identity: required`** (`issue --identity required`) refuses a launch
+  without a verified token with exit 125.
+- **Where it shows:** `verify`, `scan` and `reconcile` list each link as claimed, verified or mismatch;
+  the Agent Passport's `agent_tag` extension says `identity_link` when a token verified or contradicted the
+  link; the dashboard agent card and the detail pane of `top` show "linked identity: verified / claimed /
+  mismatch".
+- **The gateway** takes `--require-identity-token --identity-keys <file>`: after a valid proof it also needs
+  a JWS in `Authorization: Bearer` (or `Agent-Tag-Identity-Token`) that verifies against the key file and names
+  the tag's linked identity. The refusals are `identity-token-missing`, `identity-token-invalid` and
+  `identity-link-mismatch`, each with ATLAS and OWASP ids in `rules/frameworks.json`.
+- **Tests:** `go test ./internal/jose -run 'Vectors|Profiles|Negative'` (the RFC 7515 A.2 and A.3 and RFC 8037
+  vectors, a fixture per profile and every algorithm, and the six negative classes), `FuzzJWS` and
+  `FuzzKeySet`, and the end-to-end tests of the binary (`e2e/identity_token_test.go`,
+  `e2e/gateway_identity_test.go`).
+- Not done: see [Foreign identity tokens in limits](limits.md#foreign-identity-tokens). Keys are never
+  fetched (no JWKS URI, no SPIFFE federation endpoint, no OIDC discovery), the launch log is the launcher's
+  own record and the token is checked once at launch, no live issuer (Entra, SPIRE, AWS) was used, only
+  fixtures that follow the documented claims, and Google Cloud and SAML are out.

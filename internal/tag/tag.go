@@ -77,28 +77,35 @@ var (
 	ErrOldVersion    = errors.New("tag format version not allowed")
 )
 
-// Payload is the signed content of a tag. Users, Exe, Launch, Modes, Config,
+// IdentityRequired is the only value of the identity binding.
+const IdentityRequired = "required"
+
+// Payload is the signed content of a tag. Users, Exe, Launch, Modes, Config, Identity,
 // Links and Status are version 2 members; a version 1 tag never has them. Status is the
 // Token Status List claim (RFC-to-be 10100): where the owner's status list
 // keeps the bit that says whether this tag is revoked. Verifiers that do not
 // know the claim ignore it.
 type Payload struct {
-	V         int               `json:"v"`
-	ID        string            `json:"id"`
-	KID       string            `json:"kid"`
-	Owner     string            `json:"owner"`
-	Agent     string            `json:"agent"`
-	Kind      string            `json:"kind,omitempty"`
-	Purpose   string            `json:"purpose,omitempty"`
-	IssuedAt  int64             `json:"iat"`
-	ExpiresAt int64             `json:"exp"`
-	Hosts     []string          `json:"hosts,omitempty"`
-	Users     []string          `json:"users,omitempty"`
-	Exe       []string          `json:"exe,omitempty"`
-	Launch    []string          `json:"launch,omitempty"`
-	Modes     []string          `json:"modes,omitempty"`
-	Config    string            `json:"config,omitempty"`
-	Links     map[string]string `json:"links,omitempty"`
+	V         int      `json:"v"`
+	ID        string   `json:"id"`
+	KID       string   `json:"kid"`
+	Owner     string   `json:"owner"`
+	Agent     string   `json:"agent"`
+	Kind      string   `json:"kind,omitempty"`
+	Purpose   string   `json:"purpose,omitempty"`
+	IssuedAt  int64    `json:"iat"`
+	ExpiresAt int64    `json:"exp"`
+	Hosts     []string `json:"hosts,omitempty"`
+	Users     []string `json:"users,omitempty"`
+	Exe       []string `json:"exe,omitempty"`
+	Launch    []string `json:"launch,omitempty"`
+	Modes     []string `json:"modes,omitempty"`
+	Config    string   `json:"config,omitempty"`
+	// Identity is the identity binding: IdentityRequired makes a launch
+	// (run, attach) refuse to start unless the launcher verified a token of
+	// the identity system the tag's spiffe_id or entra_agent_id link names.
+	Identity string            `json:"identity,omitempty"`
+	Links    map[string]string `json:"links,omitempty"`
 	// ToolScope is the "scope" claim: what the agent may do (ToolScope).
 	ToolScope *ToolScope        `json:"scope,omitempty"`
 	Status    *statuslist.Claim `json:"status,omitempty"`
@@ -113,11 +120,11 @@ func (p *Payload) StatusRef() *statuslist.Ref {
 }
 
 // HasBindings reports whether the payload restricts users, executables,
-// launch modes or permission modes (hosts are checked by Verify itself). The
-// tool scope is not a binding of the launch: the hook and the gateway
-// enforce it per call.
+// launch modes, permission modes, the config gate or the identity token (hosts
+// are checked by Verify itself). The tool scope is not a binding of the launch:
+// the hook and the gateway enforce it per call.
 func (p *Payload) HasBindings() bool {
-	return len(p.Users) > 0 || len(p.Exe) > 0 || len(p.Launch) > 0 || len(p.Modes) > 0 || p.Config != ""
+	return len(p.Users) > 0 || len(p.Exe) > 0 || len(p.Launch) > 0 || len(p.Modes) > 0 || p.Config != "" || p.Identity != ""
 }
 
 // Tag is a parsed, not necessarily verified, tag.
@@ -173,7 +180,7 @@ func (p *Payload) Validate() error {
 		if !IDPattern.MatchString(p.ID) {
 			return fmt.Errorf("%w: invalid version 1 id %q", ErrMalformed, p.ID)
 		}
-		if len(p.Users) > 0 || len(p.Exe) > 0 || len(p.Launch) > 0 || len(p.Modes) > 0 || p.Config != "" || len(p.Links) > 0 || p.ToolScope != nil || p.Status != nil {
+		if len(p.Users) > 0 || len(p.Exe) > 0 || len(p.Launch) > 0 || len(p.Modes) > 0 || p.Config != "" || p.Identity != "" || len(p.Links) > 0 || p.ToolScope != nil || p.Status != nil {
 			return fmt.Errorf("%w: bindings, links and a status claim need format version 2", ErrMalformed)
 		}
 	case Version:
@@ -229,6 +236,9 @@ func (p *Payload) Validate() error {
 	if p.Config != "" && p.Config != ConfigApproved {
 		return fmt.Errorf("%w: config entry %q is not %q", ErrMalformed, p.Config, ConfigApproved)
 	}
+	if err := checkIdentity(p.Identity, p.Links); err != nil {
+		return err
+	}
 	if len(p.Links) > maxLinks {
 		return fmt.Errorf("%w: too many links", ErrMalformed)
 	}
@@ -275,6 +285,23 @@ func checkModes(modes []string) error {
 		seen[m] = true
 	}
 	return nil
+}
+
+// checkIdentity validates the identity binding. An unknown value is an error,
+// as with modes, because a verifier that ignored one would let an agent start
+// without the proof the owner asked for; and the binding needs a link to
+// compare the token with.
+func checkIdentity(identity string, links map[string]string) error {
+	switch identity {
+	case "":
+		return nil
+	case IdentityRequired:
+		if links["spiffe_id"] == "" && links["entra_agent_id"] == "" {
+			return fmt.Errorf("%w: identity %q needs a spiffe_id or entra_agent_id link to compare the token with", ErrMalformed, identity)
+		}
+		return nil
+	}
+	return fmt.Errorf("%w: identity %q is not %q", ErrMalformed, identity, IdentityRequired)
 }
 
 // checkBindings validates a binding list. Entries of a kind a verifier does
@@ -403,7 +430,7 @@ func decodePayload(raw []byte, v int) (Payload, error) {
 		return p, fmt.Errorf("%w: this serialization must carry version %d, not %d", ErrMalformed, v, p.V)
 	}
 	if v == Version1 {
-		p.Users, p.Exe, p.Launch, p.Modes, p.Config, p.Links, p.ToolScope, p.Status = nil, nil, nil, nil, "", nil, nil, nil
+		p.Users, p.Exe, p.Launch, p.Modes, p.Config, p.Identity, p.Links, p.ToolScope, p.Status = nil, nil, nil, nil, "", "", nil, nil, nil
 	}
 	if err := p.Validate(); err != nil {
 		return p, err

@@ -11,6 +11,7 @@ import (
 
 	"github.com/petrhromadka/agent-tag/catalog"
 	"github.com/petrhromadka/agent-tag/internal/codesign"
+	"github.com/petrhromadka/agent-tag/internal/identity"
 	"github.com/petrhromadka/agent-tag/internal/proc"
 	"github.com/petrhromadka/agent-tag/internal/tag"
 )
@@ -123,7 +124,17 @@ type Facts struct {
 	// checked. Why says which flags it comes from, for the message.
 	Mode string
 	Why  string
+	// Link is what the launcher found out about the tag's identity link
+	// (identity.StateVerified, StateMismatch, StateClaimed, or LinkNone when
+	// it had no usable token); empty is not checked. LinkWhy says why it is
+	// not verified, for the message. Only a launcher can say: EDR telemetry
+	// carries no identity token.
+	Link    string
+	LinkWhy string
 }
+
+// LinkNone is Facts.Link of a launch that has no usable identity token.
+const LinkNone = "none"
 
 // NeedsSignature reports whether checking t's exe bindings needs the code
 // signature of the executable (reading it can be slow on macOS).
@@ -157,6 +168,9 @@ func Check(t *tag.Tag, f Facts) error {
 	if f.Mode != "" && !catalog.ModeAllowed(t.Modes, f.Mode) {
 		return fmt.Errorf("%w: %s", ErrNotSatisfied, ModeMessage(t, f.Mode, f.Why))
 	}
+	if t.Identity == tag.IdentityRequired && f.Link != "" && f.Link != identity.StateVerified {
+		return fmt.Errorf("%w: the tag requires a verified identity token (identity: required) and %s; pass --identity-token and --identity-keys", ErrNotSatisfied, linkWhy(f))
+	}
 	if len(t.Users) > 0 && f.User != nil && !matchAny(t.Users, func(e string) bool { return UserMatches(e, *f.User) }) {
 		return fmt.Errorf("%w: account %s is not allowed (tag allows %s)", ErrNotSatisfied, describeUser(*f.User), strings.Join(t.Users, "; "))
 	}
@@ -164,6 +178,13 @@ func Check(t *tag.Tag, f Facts) error {
 		return fmt.Errorf("%w: executable %s is not allowed (tag allows %s)", ErrNotSatisfied, f.Exe.Describe(), strings.Join(t.Exe, "; "))
 	}
 	return nil
+}
+
+func linkWhy(f Facts) string {
+	if f.LinkWhy != "" {
+		return f.LinkWhy
+	}
+	return "the identity link is " + f.Link
 }
 
 func matchAny(entries []string, match func(string) bool) bool {
