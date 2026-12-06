@@ -259,6 +259,15 @@ func topEvent(r launchlog.Record) tui.Event {
 	if r.AgentPID > 0 {
 		e.PID = r.AgentPID
 	}
+	switch rest, isConfig := strings.CutPrefix(r.Reason, launchlog.ReasonConfig+": "); {
+	case r.Event == launchlog.ConfigFindings:
+		// The gate went ahead and recorded what no allow-list approves.
+		e.Kind, e.Reason = "config", launchlog.ReasonConfig
+		e.Detail = fmt.Sprintf("%d on no allow-list, gate %s", max(r.ConfigTotal, len(r.Config)), r.Gate)
+	case r.Event == launchlog.Refused && isConfig:
+		// The gate refused: the reason is "config", the rest says what.
+		e.Reason, e.Detail = launchlog.ReasonConfig, rest
+	}
 	if r.Verdict != "" {
 		e.Class = classOf(r.Verdict, r.Mine)
 	}

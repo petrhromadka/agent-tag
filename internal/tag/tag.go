@@ -77,8 +77,8 @@ var (
 	ErrOldVersion    = errors.New("tag format version not allowed")
 )
 
-// Payload is the signed content of a tag. Users, Exe, Launch, Modes, Links and
-// Status are version 2 members; a version 1 tag never has them. Status is the
+// Payload is the signed content of a tag. Users, Exe, Launch, Modes, Config,
+// Links and Status are version 2 members; a version 1 tag never has them. Status is the
 // Token Status List claim (RFC-to-be 10100): where the owner's status list
 // keeps the bit that says whether this tag is revoked. Verifiers that do not
 // know the claim ignore it.
@@ -97,6 +97,7 @@ type Payload struct {
 	Exe       []string          `json:"exe,omitempty"`
 	Launch    []string          `json:"launch,omitempty"`
 	Modes     []string          `json:"modes,omitempty"`
+	Config    string            `json:"config,omitempty"`
 	Links     map[string]string `json:"links,omitempty"`
 	// ToolScope is the "scope" claim: what the agent may do (ToolScope).
 	ToolScope *ToolScope        `json:"scope,omitempty"`
@@ -116,7 +117,7 @@ func (p *Payload) StatusRef() *statuslist.Ref {
 // tool scope is not a binding of the launch: the hook and the gateway
 // enforce it per call.
 func (p *Payload) HasBindings() bool {
-	return len(p.Users) > 0 || len(p.Exe) > 0 || len(p.Launch) > 0 || len(p.Modes) > 0
+	return len(p.Users) > 0 || len(p.Exe) > 0 || len(p.Launch) > 0 || len(p.Modes) > 0 || p.Config != ""
 }
 
 // Tag is a parsed, not necessarily verified, tag.
@@ -172,7 +173,7 @@ func (p *Payload) Validate() error {
 		if !IDPattern.MatchString(p.ID) {
 			return fmt.Errorf("%w: invalid version 1 id %q", ErrMalformed, p.ID)
 		}
-		if len(p.Users) > 0 || len(p.Exe) > 0 || len(p.Launch) > 0 || len(p.Modes) > 0 || len(p.Links) > 0 || p.ToolScope != nil || p.Status != nil {
+		if len(p.Users) > 0 || len(p.Exe) > 0 || len(p.Launch) > 0 || len(p.Modes) > 0 || p.Config != "" || len(p.Links) > 0 || p.ToolScope != nil || p.Status != nil {
 			return fmt.Errorf("%w: bindings, links and a status claim need format version 2", ErrMalformed)
 		}
 	case Version:
@@ -225,6 +226,9 @@ func (p *Payload) Validate() error {
 	if err := checkModes(p.Modes); err != nil {
 		return err
 	}
+	if p.Config != "" && p.Config != ConfigApproved {
+		return fmt.Errorf("%w: config entry %q is not %q", ErrMalformed, p.Config, ConfigApproved)
+	}
 	if len(p.Links) > maxLinks {
 		return fmt.Errorf("%w: too many links", ErrMalformed)
 	}
@@ -244,6 +248,13 @@ func (p *Payload) Validate() error {
 	}
 	return nil
 }
+
+// ConfigApproved is the only value of the config claim: the agent's
+// configuration (hooks, MCP servers, skills and rules files) must be approved
+// by a trusted allow-list before 'run', 'wrap' or 'attach' starts or tags it.
+// Like a modes entry an unknown value is an error, because a verifier that
+// ignored one would loosen the tag.
+const ConfigApproved = "approved"
 
 // checkModes validates the modes binding: permission modes the agent may run
 // in, each one of catalog.Modes, without repeats. Unlike the other bindings
@@ -392,7 +403,7 @@ func decodePayload(raw []byte, v int) (Payload, error) {
 		return p, fmt.Errorf("%w: this serialization must carry version %d, not %d", ErrMalformed, v, p.V)
 	}
 	if v == Version1 {
-		p.Users, p.Exe, p.Launch, p.Modes, p.Links, p.ToolScope, p.Status = nil, nil, nil, nil, nil, nil, nil
+		p.Users, p.Exe, p.Launch, p.Modes, p.Config, p.Links, p.ToolScope, p.Status = nil, nil, nil, nil, "", nil, nil, nil
 	}
 	if err := p.Validate(); err != nil {
 		return p, err

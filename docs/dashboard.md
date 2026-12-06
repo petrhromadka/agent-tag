@@ -28,7 +28,7 @@ bar, the history or a screenshot. `--open` opens the browser for you.
 | Agent | One running agent: the verdict and why, the tag and owner, the process and image, the process tree and its launch log records | The same scan and the launch log |
 | Agent timeline | One launch as a vertical timeline: the launch and its refusal, `watch`'s verdicts, every tool call (grouped, collapsible), the MCP servers and skills it was configured with and what drifted, gateway requests per minute with refusals, the processes it started, enforcement. Filters, an activity chart, and for every source that has nothing, the command that records it | The launch log, the [action log](audit.md), the gateway log, the [inventory](inventory.md) baseline and the live scan |
 | Tags | The tags in your store and in pulled registries with their status on this machine, and the revoked tag ids | As `list --tags` and `list --revoked` |
-| Launch log | Every launch, refusal and attach the launchers recorded, and what `watch` saw | The launch log (`launches.jsonl`) |
+| Launch log | Every launch, refusal (one the [configuration gate](inventory.md#the-launch-gate) refused has the reason `config`) and attach the launchers recorded, and what `watch` saw | The launch log (`launches.jsonl`) |
 | Reconcile | A report written by [`agent-tag reconcile`](reconcile.md), with the agents, findings, inputs and gateway usage | `--report <file>` |
 | Gateway | A log written by [`agent-tag gateway --log`](gateway.md): requests by decision and verdict, per launch | `--gateway-log <file>` |
 | Fleet | Totals over many hosts, the hosts to look at first, untagged agents that show up on many hosts, hosts that went quiet, verdicts per day, since yesterday | `--fleet <dir>`, see [Fleet view](fleet.md) |

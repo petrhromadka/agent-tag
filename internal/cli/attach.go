@@ -2,6 +2,7 @@ package cli
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -54,6 +55,7 @@ func (a *App) attach(args []string) int {
 	}
 	ref := fs.String("tag", "", "tag to attach: a tag id (default: the machine policy's default_tags for the agent kind and this account)")
 	kind := fs.String("agent", "", "the agent the hook belongs to, as a catalog kind (claude-code, codex, gemini-cli, copilot-cli, opencode, ...) or another name such as cursor (default: the nearest catalog agent)")
+	gateValue := addGateFlag(fs)
 	failClosed := fs.Bool("fail-closed", false, "on failure exit with status 2, which agents that can block the hooked event treat as a block (default: the machine policy's attach_fail_closed)")
 	pos, code, ok := a.parse(fs, args)
 	if !ok {
@@ -67,10 +69,21 @@ func (a *App) attach(args []string) int {
 		a.errorf("--agent %q is not an agent kind (lowercase letters, digits and '-')", *kind)
 		return exitUsage
 	}
-	session := readHookInput(a.Stdin)
-	err := a.doAttach(*home, *ref, *kind, session)
+	if err := checkGateFlag(*gateValue); err != nil {
+		a.errorf("%v", err)
+		return exitUsage
+	}
+	in := readHookInput(a.Stdin)
+	err := a.doAttach(*home, *ref, *kind, in, *gateValue)
 	if err == nil {
 		return exitOK
+	}
+	// A gate that was asked to refuse always fails the hook: it was asked
+	// for, so it does not depend on fail-closed.
+	var gr *gateRefusalError
+	if errors.As(err, &gr) {
+		a.failf(gr.fix, "not attached: %s", gr.msg)
+		return exitAttachFailed
 	}
 	closed := *failClosed
 	if !closed {
@@ -85,7 +98,8 @@ func (a *App) attach(args []string) int {
 	return exitOK
 }
 
-func (a *App) doAttach(home, ref, kind, session string) error {
+func (a *App) doAttach(home, ref, kind string, in hookInput, gateFlag string) error {
+	session := in.Session
 	s, err := store.Open(home)
 	if err != nil {
 		return err
@@ -148,6 +162,21 @@ func (a *App) doAttach(home, ref, kind, session string) error {
 	if prev != nil && prev.SessionID == session {
 		return nil // attached already: a resumed session or a later hook of the same one
 	}
+	// The configuration gate: a session that is not attached yet is checked
+	// before it gets a tag. A hook cannot stop every agent from starting (the
+	// session goes on after a SessionStart hook fails), so refusing means no
+	// tag and no marker, the refused record and the failure status.
+	cat := catalog.Default()
+	gate, err := a.runGate(s, t, gateFlag, cat, gateKind(cat, []string{kind}, t.Kind), agent.Name, in.CWD)
+	if err != nil {
+		var gr *gateRefusalError
+		if errors.As(err, &gr) {
+			a.logGateRefusal(rec, ref, t, gr)
+		}
+		return err
+	}
+	// attach is silent when it goes on (agents read hook output): the
+	// config-findings record is where a report-mode gate says what it found.
 	launchID, err := newLaunchID()
 	if err != nil {
 		return err
@@ -164,8 +193,10 @@ func (a *App) doAttach(home, ref, kind, session string) error {
 	if _, err := marker.Write(dir, m); err != nil {
 		return fmt.Errorf("cannot write marker file: %w", err)
 	}
-	rec.Event, rec.Time, rec.LaunchID = launchlog.Attach, marker.Precise(now), launchID
+	rec.LaunchID = launchID
 	rec.TagID, rec.KID, rec.Owner, rec.Agent, rec.Kind = t.ID, t.KID, t.Owner, t.Agent, t.Kind
+	a.logGateFindings(launchlog.Path(dir), rec, gate)
+	rec.Event, rec.Time = launchlog.Attach, marker.Precise(now)
 	rec.ExeSHA256, rec.ExeSigner = x.SHA256, x.Signer()
 	a.appendLog(launchlog.Path(dir), rec)
 	return nil
@@ -299,18 +330,28 @@ func agentReplaced(e marker.Entry) bool {
 	return err == nil && !proc.SameStart(started, recorded)
 }
 
+// hookInput is what attach uses of the JSON an agent writes to a hook's
+// stdin.
+type hookInput struct {
+	// Session is the agent's own session id, "" when the input has none.
+	Session string
+	// CWD is the agent's working directory when it says one, as an absolute
+	// path, else "".
+	CWD string
+}
+
 // readHookInput reads the JSON an agent writes to a hook's stdin and
-// returns the agent's session id from it, or "". It stops at the end of the
-// first JSON value, so an agent that keeps stdin open does not delay it,
-// waits at most hookInputWait for a value that does not come, and does not
-// read a terminal.
-func readHookInput(r io.Reader) string {
+// returns the agent's session id and working directory from it. It stops at
+// the end of the first JSON value, so an agent that keeps stdin open does not
+// delay it, waits at most hookInputWait for a value that does not come, and
+// does not read a terminal.
+func readHookInput(r io.Reader) hookInput {
 	if r == nil {
-		return ""
+		return hookInput{}
 	}
 	if f, ok := r.(*os.File); ok {
 		if fi, err := f.Stat(); err == nil && fi.Mode()&os.ModeCharDevice != 0 {
-			return ""
+			return hookInput{}
 		}
 	}
 	ch := make(chan map[string]any, 1)
@@ -325,18 +366,25 @@ func readHookInput(r io.Reader) string {
 	select {
 	case in = <-ch:
 	case <-time.After(hookInputWait):
-		return ""
+		return hookInput{}
 	}
+	var out hookInput
 	// Most agents (Claude Code, Codex, Gemini CLI, Cursor, Copilot CLI's
 	// PascalCase events, Goose, Crush, Kiro, Qwen Code, Droid, Kimi Code,
 	// Mistral Vibe) write session_id; Copilot CLI's camelCase events
 	// sessionId; Antigravity conversationId; Cline taskId.
 	for _, k := range []string{"session_id", "sessionId", "sessionID", "conversationId", "taskId"} {
 		if v, ok := in[k].(string); ok && v != "" {
-			return cleanSession(v)
+			out.Session = cleanSession(v)
+			break
 		}
 	}
-	return ""
+	// Claude Code, Codex and Gemini CLI name the working directory cwd (a
+	// common input field of every Claude Code hook event).
+	if v, ok := in["cwd"].(string); ok && filepath.IsAbs(v) && !strings.ContainsRune(v, 0) {
+		out.CWD = filepath.Clean(v)
+	}
+	return out
 }
 
 // maxSession bounds a session id, in bytes.

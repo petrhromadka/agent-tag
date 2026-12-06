@@ -459,3 +459,32 @@ func TestTimelineAnswersChangeWithTheLogs(t *testing.T) {
 		t.Errorf("%d calls after one more was logged, want 6", n)
 	}
 }
+
+// TestTimelineShowsTheConfigurationGate: the gate's config-findings record
+// (the launch went ahead) is an event of the launch with the artifacts, and a
+// launch it refused is "refused" with the reason config.
+func TestTimelineShowsTheConfigurationGate(t *testing.T) {
+	artifact := launchlog.ConfigArtifact{Kind: "hook", Agent: "claude-code", Scope: "project", Name: "SessionStart: sh .claude/setup.sh", Source: ".claude/settings.json", Hash: "sha256:" + strings.Repeat("ab", 32)}
+	var card TimelineCard
+	evs := launchEvents([]launchlog.Record{
+		{Event: launchlog.ConfigFindings, Time: tlAt(0), LaunchID: tlLaunch, TagID: tlTag, Gate: launchlog.GateReport, Config: []launchlog.ConfigArtifact{artifact}, ConfigTotal: 3},
+		{Event: launchlog.Start, Time: tlAt(time.Second), LaunchID: tlLaunch, TagID: tlTag, Command: "claude"},
+	}, &card)
+	if len(evs) != 2 || evs[0].Event != launchlog.ConfigFindings || evs[0].Kind != kindLaunch || evs[0].Tone != "warn" || evs[0].Reason != "config" ||
+		evs[0].Title != "Configuration gate: 3 on no allow-list" ||
+		!strings.Contains(evs[0].Summary, "project hook SessionStart: sh .claude/setup.sh (.claude/settings.json)") || !strings.Contains(evs[0].Summary, "and 2 more") {
+		t.Errorf("config-findings event %+v", evs[0])
+	}
+	if card.State != "running" {
+		t.Errorf("a config-findings record changed the state of the launch to %q", card.State)
+	}
+
+	card = TimelineCard{}
+	refused := launchEvents([]launchlog.Record{
+		{Event: launchlog.Refused, Time: tlAt(0), TagID: tlTag, Gate: launchlog.GateRefuse, Reason: "config: the project hook is on no allow-list", Config: []launchlog.ConfigArtifact{artifact}, ConfigTotal: 1},
+	}, &card)
+	if len(refused) != 1 || refused[0].Reason != "config" || refused[0].Tone != "bad" || card.State != "refused" ||
+		refused[0].Title != "Launch refused by the configuration gate" || !strings.Contains(refused[0].Summary, ".claude/settings.json") {
+		t.Errorf("refused event %+v, state %q", refused, card.State)
+	}
+}

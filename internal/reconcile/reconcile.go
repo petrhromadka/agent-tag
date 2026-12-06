@@ -166,9 +166,11 @@ type Counts struct {
 	// in the telemetry.
 	LaunchersWithoutAgent int `json:"launchers_without_agent,omitempty"`
 	// UnsafeMode counts the agents with an unsafe-mode finding, and
-	// LifecycleAncestor those with a lifecycle-ancestor finding.
+	// LifecycleAncestor those with a lifecycle-ancestor finding and
+	// ConfigUnapproved those with a config-unapproved-at-launch finding.
 	UnsafeMode        int `json:"unsafe_mode,omitempty"`
 	LifecycleAncestor int `json:"lifecycle_ancestor,omitempty"`
+	ConfigUnapproved  int `json:"config_unapproved,omitempty"`
 }
 
 // Row is the verdict for one process.
@@ -397,6 +399,8 @@ func (r *Reconciler) Finish() *Report {
 					rep.Counts.UnsafeMode++
 				case FindingLifecycleAncestor:
 					rep.Counts.LifecycleAncestor++
+				case FindingConfigUnapproved:
+					rep.Counts.ConfigUnapproved++
 				}
 			}
 		case row.Role == RoleLauncher && row.AgentProcess == nil:

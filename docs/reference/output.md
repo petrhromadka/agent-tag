@@ -75,7 +75,7 @@ report it.
 | 0 | ok | The command did what was asked. verify: the tag is valid. doctor: no check failed. scan, watch and reconcile: the run finished (a verdict such as untagged is output, not an error). enforce: every agent that fails was reported or stopped. |
 | 1 | failed | The command ran and the answer is no, or it could not do its job. verify: the tag is not valid. doctor: a check failed (with --strict, also a warning). enforce: an agent could not be stopped (denied or failed). Everything else: an operation failed; the message says what and ends with a 'fix:' line. |
 | 2 | usage | The command line is wrong: an unknown command or flag, a missing or surplus argument, flags that exclude each other. Nothing was done. attach under fail-closed also exits 2, and so does hook for a call that a require_approval rule holds (docs/approvals.md): agents that can block the hooked event treat it as a block. |
-| 125 | launch refused | run and wrap: agent-tag refused or failed to start the agent (tag invalid, revoked, expired, binding not satisfied, marker or signing proxy failed). Distinct from the agent's own status; the refusal is in the launch log. |
+| 125 | launch refused | run and wrap: agent-tag refused or failed to start the agent (tag invalid, revoked, expired, binding not satisfied, configuration gate set to refuse and a hook, MCP server, skill or rules file on no trusted allow-list, marker or signing proxy failed). Distinct from the agent's own status; the refusal is in the launch log. |
 | 126 | cannot execute | run and wrap: the agent command was found but could not be executed (not executable, wrong format). |
 | 127 | not found | run and wrap: the agent command was not found on PATH. |
 

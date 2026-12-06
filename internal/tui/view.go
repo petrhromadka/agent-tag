@@ -745,6 +745,8 @@ func eventDetail(e *Event, ascii bool) string {
 		if e.Detail != "" {
 			parts = append(parts, e.Detail)
 		}
+	case "config":
+		parts = append(parts, e.Reason, e.Detail)
 	case "enforced":
 		parts = append(parts, e.Reason, e.Outcome+" ("+e.Action+")")
 		if e.TagID != "" {
@@ -837,7 +839,7 @@ func (p *painter) eventCell(x, y int, c colSpec, e *Event) {
 			st = p.th.Class[ClassInvalid]
 		case "stop", "agent-stop":
 			st = p.th.Dim
-		case "enforced":
+		case "enforced", "config":
 			st = p.th.Warn
 		}
 	case "VERDICT":

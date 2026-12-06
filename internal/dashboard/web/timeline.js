@@ -114,7 +114,7 @@
         const cat = AT.catOf({ verdict: ev.verdict, mine: ev.mine });
         return AT.badge(cat, AT.CAT[cat].short);
       }
-      case 'launch': return ev.tone === 'bad' ? tone('bad', 'Refused') : ev.tone === 'warn' ? tone('warn', 'Non-zero exit') : null;
+      case 'launch': return ev.tone === 'bad' ? tone('bad', ev.reason === 'config' ? 'Refused: config' : 'Refused') : ev.event === 'config-findings' ? tone('warn', 'Config') : ev.tone === 'warn' ? tone('warn', 'Non-zero exit') : null;
       case 'config': return ev.event === 'changed' ? tone('bad', 'Changed') : ev.event === 'new' ? tone('warn', 'New') : ev.event === 'removed' ? tone('neutral', 'Removed') : null;
       case 'enforce': return tone(ev.tone === 'bad' ? 'bad' : 'warn', ev.outcome ? ev.outcome : 'pending');
       default: return null;
@@ -197,6 +197,11 @@
         pairs.push(['Verdict', ev.verdict ? AT.badge(AT.catOf({ verdict: ev.verdict, mine: ev.mine })) : ''], ['Reason', ev.reason], ['Tag', ev.tag_id, true], ['Detail', ev.summary]);
         break;
       case 'launch':
+        if (ev.reason === 'config') {
+          pairs.push(['Event', ev.event], ['Not on an allow-list', ev.summary], ['Gate', ev.detail], ['Tag', ev.tag_id, true]);
+          extra = h('p', { class: 'muted small', text: 'Approve what you trust with agent-tag allow, signed with a key this machine trusts; agent-tag inventory lists every artifact.' });
+          break;
+        }
         pairs.push(['Event', ev.event], ['Reason', ev.reason], ['Command', ev.summary, true], ['Launch', ev.detail], ['Tag', ev.tag_id, true]);
         break;
       case 'enforce':

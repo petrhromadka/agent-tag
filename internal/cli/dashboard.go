@@ -269,7 +269,7 @@ func (a *App) dashboardSource(t *tracker, o dashboardOptions) dashboard.Source {
 			for i, l := range tags {
 				out[i] = dashboard.Tag{
 					ID: l.ID, KID: l.KID, Owner: l.Owner, Agent: l.Agent, Kind: l.Kind, Purpose: l.Purpose,
-					Issued: l.Issued, Expires: l.Expires, Hosts: l.Hosts, Users: l.Users, Exe: l.Exe, Launch: l.Launch, Modes: l.Modes, Scope: l.Scope, Links: l.Links, Status: l.Status, Source: l.Source,
+					Issued: l.Issued, Expires: l.Expires, Hosts: l.Hosts, Users: l.Users, Exe: l.Exe, Launch: l.Launch, Modes: l.Modes, Config: l.Config, Scope: l.Scope, Links: l.Links, Status: l.Status, Source: l.Source,
 				}
 			}
 			return out, nil

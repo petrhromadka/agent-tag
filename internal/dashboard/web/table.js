@@ -139,12 +139,12 @@
 
   // findingsBlock lists what the reconciler found besides the verdict: a permission bypass flag, a
   // package lifecycle script as an ancestor (s1ngularity).
-  const FINDING_TITLE = { 'unsafe-mode': 'Unsafe launch mode', 'lifecycle-ancestor': 'Started by a package script' };
+  const FINDING_TITLE = { 'unsafe-mode': 'Unsafe launch mode', 'lifecycle-ancestor': 'Started by a package script', 'config-unapproved-at-launch': 'Launched with unapproved configuration' };
   function findingsBlock(a) {
     const fs = a.findings;
     if (!fs || !fs.length) return null;
     return h('div', { class: 'why-findings' }, fs.map((f) => h('p', { class: 'why-finding', 'data-allowed': f.allowed ? 'yes' : 'no' },
-      h('span', { class: 'mark', text: f.finding === 'unsafe-mode' ? f.mode : 'lifecycle' }),
+      h('span', { class: 'mark', text: f.finding === 'unsafe-mode' ? f.mode : f.finding === 'config-unapproved-at-launch' ? 'config' : 'lifecycle' }),
       h('strong', { text: ' ' + (FINDING_TITLE[f.finding] || f.finding) + (f.allowed ? ', allowed by the tag' : '') + '. ' }),
       f.detail ? f.detail + '.' : '',
       f.flags && f.flags.length ? [' Flags ', f.flags.map((x, i) => [i ? ', ' : '', h('code', { text: x })])] : null)));

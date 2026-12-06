@@ -396,8 +396,8 @@ func writeScanText(w io.Writer, st style, res *scanResult, device string) {
 	c := rep.Counts
 	fmt.Fprintf(w, "%d agents on %s at %s: %d verified (%d mine), %d other owner, %d claim invalid, %d untagged\n",
 		c.Agents, device, res.snap.Time.UTC().Format(time.RFC3339), c.Verified, c.Mine, c.OtherOwner, c.ClaimInvalid, c.Untagged)
-	if c.UnsafeMode > 0 || c.LifecycleAncestor > 0 {
-		fmt.Fprintf(w, "findings: %d in an unsafe permission mode, %d started below a package manager's install script\n", c.UnsafeMode, c.LifecycleAncestor)
+	if c.UnsafeMode > 0 || c.LifecycleAncestor > 0 || c.ConfigUnapproved > 0 {
+		fmt.Fprintf(w, "findings: %d in an unsafe permission mode, %d started below a package manager's install script, %d launched with configuration on no allow-list\n", c.UnsafeMode, c.LifecycleAncestor, c.ConfigUnapproved)
 	}
 	ppid := map[int]int{}
 	for _, p := range res.snap.Procs {

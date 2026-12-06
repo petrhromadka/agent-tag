@@ -42,25 +42,28 @@ var envNames = []string{
 // variables the launcher passes on) and the flags that ask for it. A command
 // the catalog does not recognize is interactive: nothing says otherwise.
 func requestedMode(t *tag.Tag, cmdArgs []string, x *binding.Exe) (mode, why string) {
-	cat := catalog.Default()
-	var ag *catalog.Agent
-	names := []string{filepath.Base(cmdArgs[0]), filepath.Base(x.ScriptPath), filepath.Base(x.Path)}
-	for _, n := range names {
-		if n == "." || n == "" {
-			continue
-		}
-		if ag, _ = cat.Match(n, "", strings.Join(cmdArgs, " ")); ag != nil {
-			break
-		}
-	}
-	if ag == nil {
-		ag = cat.Kind(t.Kind)
-	}
+	ag := launchAgent(catalog.Default(), t, cmdArgs, x)
 	if ag == nil {
 		return catalog.ModeInteractive, ""
 	}
 	hits := append(ag.UnsafeOnArgs(cmdArgs[1:]), ag.UnsafeOnEnv(os.Environ())...)
 	return binding.ModeFacts(hits)
+}
+
+// launchAgent returns the catalog agent a command to launch is: by the names
+// of the command, the script it runs and the image the OS runs, else the
+// agent the tag is for; nil when the catalog knows none.
+func launchAgent(cat *catalog.Catalog, t *tag.Tag, cmdArgs []string, x *binding.Exe) *catalog.Agent {
+	names := []string{filepath.Base(cmdArgs[0]), filepath.Base(x.ScriptPath), filepath.Base(x.Path)}
+	for _, n := range names {
+		if n == "." || n == "" {
+			continue
+		}
+		if ag, _ := cat.Match(n, "", strings.Join(cmdArgs, " ")); ag != nil {
+			return ag
+		}
+	}
+	return cat.Kind(t.Kind)
 }
 
 func (a *App) run(args []string) int { return a.launch(marker.LaunchRun, args) }
@@ -97,9 +100,14 @@ func (a *App) launch(mode string, args []string) int {
 	exportToken := fs.Bool("export-token", false, "also give the agent the full signed tag in AGENT_TAG_TOKEN and AGENT_TAG_HEADER (a replayable credential)")
 	headerEnv := fs.String("header-env", "", "also set this environment variable to \""+HeaderName+": <token>\" for tools that read custom headers from the environment (implies --export-token)")
 	noOTel := fs.Bool("no-otel", false, "do not add the tag to "+otelenv.Var)
+	gateValue := addGateFlag(fs)
 	pf := addProxyFlags(fs)
 	if code, ok := a.parseFlags(fs, args); !ok {
 		return code
+	}
+	if err := checkGateFlag(*gateValue); err != nil {
+		a.errorf("%v", err)
+		return exitUsage
 	}
 	proxy, err := pf.options(fs)
 	if err != nil {
@@ -209,6 +217,22 @@ func (a *App) launch(mode string, args []string) int {
 	if permMode != catalog.ModeInteractive {
 		a.errorf("note: the agent starts in %s mode (%s), which the tag allows", permMode, why)
 	}
+	// The configuration gate runs before anything is started or written: a
+	// refused launch has no marker and no proxy.
+	cat := catalog.Default()
+	gate, err := a.runGate(s, t, *gateValue, cat, launchAgent(cat, t, cmdArgs, x), filepath.Base(cmdArgs[0]), "")
+	if err != nil {
+		var gr *gateRefusalError
+		if errors.As(err, &gr) {
+			rec := launchlog.Record{Host: host, User: &user, LauncherPID: os.Getpid(), LauncherStart: preciseOrEmpty(launcherStart), Launch: mode}
+			a.logGateRefusal(rec, *ref, t, gr)
+			a.failf(gr.fix, "refusing to %s: %s", mode, gr.msg)
+			return exitLauncher
+		}
+		a.errorf("refusing to %s: %v", mode, err)
+		return exitLauncher
+	}
+	a.noteGate(gate)
 
 	dir, err := marker.Dir()
 	if err != nil {
@@ -303,11 +327,15 @@ func (a *App) launch(mode string, args []string) int {
 	sigs := make(chan os.Signal, 4)
 	signal.Notify(sigs, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer signal.Stop(sigs)
+	logPath := launchlog.Path(dir)
+	a.logGateFindings(logPath, launchlog.Record{
+		LaunchID: launchID, TagID: t.ID, KID: t.KID, Owner: t.Owner, Agent: t.Agent, Kind: t.Kind, Host: host, User: &user,
+		LauncherPID: os.Getpid(), LauncherStart: m.LauncherStart, Command: m.Command, Launch: mode,
+	}, gate)
 	if err := cmd.Start(); err != nil {
 		a.errorf("%v", err)
 		return exitNoExec
 	}
-	logPath := launchlog.Path(dir)
 	rec := launchlog.Record{
 		Event: launchlog.Start, Time: marker.Precise(time.Now()), LaunchID: launchID,
 		TagID: t.ID, KID: t.KID, Owner: t.Owner, Agent: t.Agent, Kind: t.Kind, Host: host, User: &user,

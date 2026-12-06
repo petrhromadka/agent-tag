@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -49,6 +50,9 @@ type Options struct {
 	Now    time.Time
 	// Agents limits the agents read, by catalog kind; empty reads all.
 	Agents []string
+	// Scopes limits the files read to these scopes (ScopeUser, ScopeProject,
+	// ScopeManaged); empty reads all.
+	Scopes []string
 }
 
 // HostOS returns this machine's operating system in the catalog's words.
@@ -167,6 +171,9 @@ func (c *collector) readAgent() {
 	a := c.agent
 	for _, cfg := range a.Config {
 		if cfg.OS != "" && cfg.OS != c.opt.OS {
+			continue
+		}
+		if len(c.opt.Scopes) > 0 && !slices.Contains(c.opt.Scopes, cfg.Scope) {
 			continue
 		}
 		userHome := strings.HasPrefix(cfg.Path, "~")

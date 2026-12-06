@@ -7,6 +7,7 @@ import (
 	"github.com/petrhromadka/agent-tag/internal/reconcile"
 	"github.com/petrhromadka/agent-tag/internal/reconcile/scenario"
 	"github.com/petrhromadka/agent-tag/internal/telemetry"
+	"github.com/petrhromadka/agent-tag/internal/telemetry/launches"
 )
 
 // findingsOf returns the names of the findings of a row.
@@ -113,4 +114,39 @@ func TestS1ngularityReplay(t *testing.T) {
 		t.Errorf("counts unsafe_mode=%d lifecycle_ancestor=%d, want 2 and 3", rep.Counts.UnsafeMode, rep.Counts.LifecycleAncestor)
 	}
 	scenario.Golden(t, rep, "s1ngularity")
+}
+
+// TestConfigUnapprovedAtLaunch: the launcher's configuration gate reports
+// what no allow-list approved in a config-findings record of its launch; the
+// agent of that launch carries the finding (and its framework ids) next to
+// its verdict, and the agent of a launch whose gate found nothing does not.
+func TestConfigUnapprovedAtLaunch(t *testing.T) {
+	rep := scenario.Run(t,
+		scenario.Input{Format: "events", Path: "testdata/configgate.events.ndjson", Read: telemetry.ReadEvents},
+		scenario.Input{Format: "launchlog", Path: "testdata/configgate.launches.jsonl", Read: launches.Read})
+	row := scenario.Verdict(rep, scenario.Device, 7002)
+	if row == nil || row.Verdict != reconcile.Verified || row.Role != reconcile.RoleAgent {
+		t.Fatalf("the gated launch: %+v", row)
+	}
+	if len(row.Findings) != 1 {
+		t.Fatalf("findings %q, want one config-unapproved-at-launch", findingsOf(row))
+	}
+	f := row.Findings[0]
+	if f.Finding != reconcile.FindingConfigUnapproved || f.Config == nil || f.Config.Mode != "report" || f.Config.Total != 2 || len(f.Config.Artifacts) != 2 ||
+		f.Config.Artifacts[0].Kind != "hook" || f.Config.Artifacts[0].Source != ".claude/settings.json" ||
+		!strings.Contains(f.Detail, "2 artifacts") || !strings.Contains(f.Detail, "reported by the launcher") {
+		t.Errorf("finding %+v", f)
+	}
+	if f.Frameworks == nil || f.Frameworks.String() != "AML.T0081 AML.M0014 AML.M0038 ASI04 LLM03:2025" {
+		t.Errorf("framework ids of the finding: %v", f.Frameworks)
+	}
+	if row.Frameworks == nil || !strings.Contains(row.Frameworks.String(), "AML.T0081") {
+		t.Errorf("the row's framework ids: %v", row.Frameworks)
+	}
+	if rep.Counts.ConfigUnapproved != 1 {
+		t.Errorf("config_unapproved count %d, want 1", rep.Counts.ConfigUnapproved)
+	}
+	if other := scenario.Verdict(rep, scenario.Device, 7102); other == nil || other.Verdict != reconcile.Verified || len(other.Findings) != 0 {
+		t.Errorf("a launch whose gate reported nothing: %+v", other)
+	}
 }

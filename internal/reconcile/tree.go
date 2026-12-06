@@ -31,11 +31,12 @@ type node struct {
 	startObs bool // start taken from an observed event
 	startIn  int  // input index the start came from
 
-	tagID, launchID          string // self-reported
-	scriptPath, scriptSHA256 string // self-reported
-	launch                   string // self-reported launch mode
-	gateway                  string // self-reported gateway URL of the launch
-	receipt, chain, subAgent string // self-reported delegation receipt chain of the launch
+	tagID, launchID          string                // self-reported
+	scriptPath, scriptSHA256 string                // self-reported
+	launch                   string                // self-reported launch mode
+	gateway                  string                // self-reported gateway URL of the launch
+	config                   *telemetry.ConfigGate // self-reported result of the pre-launch configuration gate
+	receipt, chain, subAgent string                // self-reported delegation receipt chain of the launch
 	chainDepth               int
 	receipts                 []string
 	attachIDs                []string
@@ -292,6 +293,9 @@ func (t *tree) fold(d *devIndex, n *node, e *telemetry.ProcessEvent, in int) {
 		fill(&n.scriptSHA256, e.ScriptSHA256)
 		fill(&n.launch, e.Launch)
 		fill(&n.gateway, e.Gateway)
+		if n.config == nil {
+			n.config = e.Config
+		}
 		fill(&n.receipt, e.Receipt)
 		fill(&n.chain, e.Chain)
 		fill(&n.subAgent, e.SubAgent)
@@ -367,6 +371,9 @@ func (t *tree) absorb(a, b *node) {
 	fill(&a.scriptSHA256, b.scriptSHA256)
 	fill(&a.launch, b.launch)
 	fill(&a.gateway, b.gateway)
+	if a.config == nil {
+		a.config = b.config
+	}
 	fill(&a.receipt, b.receipt)
 	fill(&a.chain, b.chain)
 	fill(&a.subAgent, b.subAgent)

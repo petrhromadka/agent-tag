@@ -103,6 +103,7 @@
 
 .l-detail { border-top: 1px solid var(--border); background: var(--surface-2); }
 .l-detail-in { padding: 14px 16px 16px 20px; }
+.l-cfg { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border); }
 .l-dgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px 32px; }
 .l-dsec { min-width: 0; }
 .l-dsec h3, .l-cmdhead h3 { margin: 0 0 8px; font-size: var(--fs-xs); letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }

@@ -16,6 +16,7 @@ agent-tag issue --owner "Platform team" --agent release-bot --kind claude-code \
 | `--signer <publisher>`, `--exe team:<id>` | executables with a valid code signature of that publisher (Windows Authenticode, macOS) or Apple team id |
 | `--launch run\|wrap\|attach\|attach:<kind>` | how the tag may be applied: by `run`, by `wrap`, by `attach` to any agent kind or to one (`attach:claude-code`) |
 | `--mode auto-approve\|bypass` (repeatable) | the permission modes the agent may run in, and the ones below; `interactive` is always allowed (see below) |
+| `--config approved` | the launch gate: `run`, `wrap` and `attach` refuse while the agent's configuration has artifacts on no trusted allow-list (see below) |
 | `--link name=value` | ids of the same agent elsewhere, for example `entra_agent_id=...` (information only) |
 
 `run` checks what the operating system will actually execute: for a `#!` script that is the
@@ -76,3 +77,25 @@ first are in [Approvals: scope and deny rules](../approvals.md#scope-and-deny-ru
 [section 6.8 of the specification](../spec.md#68-tool-scope). A delegation receipt may
 [narrow it](../receipts.md#narrow-what-a-sub-agent-may-do). Verifiers from before v57 ignore `scope`
 (spec section 4.1): a tag with a scope is enforced only by a hook and a gateway of this version.
+
+## Configuration gate
+
+`--config approved` puts the [launch gate](../inventory.md#the-launch-gate) into the tag. Before the
+agent starts, `run` and `wrap` (and `attach`, when the agent's session-start hook runs it) read the
+agent's hooks, MCP servers, skills and rules files, from your account and the working directory, and
+compare them with the signed allow-lists of the owners the machine trusts. With this claim the launch
+**refuses** when any of them is on none, exit 125, with a `fix:` that names the artifact and the
+`agent-tag allow` command, even when the command line says `--config-gate report` (the default) and
+without a machine policy. A tag without the claim lets the flag, or the machine policy's
+`config_gate`, decide; the strictest of the three wins.
+
+```sh
+agent-tag issue --owner "Platform team" --agent ci-bot --kind claude-code --config approved
+agent-tag run --tag <id> -- claude
+# agent-tag: refusing to run: config: the project hook "SessionStart: sh .claude/setup.sh" (.claude/settings.json) is on no allow-list of a trusted owner
+#   fix: if you trust it, approve it with a key this machine trusts: agent-tag allow hook sha256:81874abd...
+```
+
+The claim takes only the value `approved` (anything else is not issued, and a verifier rejects it).
+Verifiers from before v56 ignore it (spec section 6.9), so only a launcher that has the gate
+enforces it.

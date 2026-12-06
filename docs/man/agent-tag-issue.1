@@ -16,6 +16,9 @@ into the tag store.
 \fB\-\-agent\fR \fIstring\fR
 agent name, e.g. release\-bot (required)
 .TP
+\fB\-\-config\fR \fIstring\fR
+approved: 'run', 'wrap' and 'attach' refuse to start or tag the agent while its configuration (hooks, MCP servers, skills, rules files) has artifacts on no trusted allow\-list, whatever \-\-config\-gate says (see docs/inventory.md)
+.TP
 \fB\-\-entra\-agent\-id\fR \fIstring\fR
 link the agent's Microsoft Entra Agent ID, the object id of its agent identity (same as \-\-link entra_agent_id=...)
 .TP

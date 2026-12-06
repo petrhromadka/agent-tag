@@ -108,6 +108,7 @@ The payload is a JSON object with these members:
 | `exe` | array of string | no | Executables the agent may start as (section 6.3). At most 32 entries. |
 | `launch` | array of string | no | Launch modes allowed (section 6.4). At most 16 entries. |
 | `modes` | array of string | no | Permission modes the agent may run in (section 6.7). At most 3 entries. |
+| `config` | string | no | `"approved"`: the launcher MUST refuse a launch while the agent's configuration has artifacts that no trusted allow-list approves (section 6.9). No other value is valid. |
 | `links` | object | no | Ids of the same agent in other systems (section 6.5). At most 16 members. |
 | `scope` | object | no | What the agent may do: allow and deny lists over its tool calls (section 6.8). |
 | `status` | object | no | Where the owner's Token Status List keeps this tag's revocation bit (section 5.1): `{"status_list":{"idx":<integer, 0 or more>,"uri":<URI>}}`. `uri` is an absolute URI of at most 500 characters without space, control character or fragment. A `status` object without a `status_list` member names a status mechanism this document does not define and is ignored. |
@@ -509,6 +510,28 @@ Verifiers older than this member ignore it (section 4.1), so a tag with a `scope
 a gateway that implements it. The scope is not an access control of the operating system: an agent that does
 not run its hook, or that does something the hook does not see, is not held ([limits](limits.md)).
 
+### 6.9 Configuration gate
+
+`config` makes the pre-launch configuration gate mandatory for the tag. The only value is
+`approved`; any other value makes the tag malformed, because a verifier that ignored a value it does
+not know would loosen the tag, and a format 1 tag has no `config` member. A launcher that implements
+the gate reads, before it starts or tags the agent, the inventory (section 16) of the agent's kind
+for the launching account's files and the project directory, and compares it with the allow-lists
+of the trusted owners (section 16). When any artifact is on none, the gate has one finding for it,
+`config-unapproved-at-launch` (artifact kind, scope, source, hash). The launcher chooses what to do:
+
+- **report**, the default: it starts the agent and appends a `config-findings` record (section 7.5);
+- **refuse**: it MUST NOT start or tag the agent. The reference CLI exits with 125 for `run` and
+  `wrap` and with 2 for `attach`, and appends a `refused` record whose `reason` starts with
+  `config:`.
+
+A launcher MUST refuse when the tag has `config: approved`, when the machine policy has
+`config_gate: "refuse"` (section 9) or when it was asked to (`--config-gate refuse`), and it MUST
+refuse when it was asked to refuse and cannot read the allow-lists or the configuration. Verifiers
+older than this member ignore it (section 4.1), so a tag with `config` is only enforced by a launcher
+that implements it. An `attach` cannot keep an agent from starting (the session goes on when a hook
+fails): refusing leaves the session untagged.
+
 ## 7. Making the tag visible to EDR
 
 A launcher that conforms to this specification MUST do the following, in this order, for every
@@ -662,7 +685,7 @@ Each line is one JSON object:
 | Member | Events | Meaning |
 | --- | --- | --- |
 | `v` | all | `1` |
-| `event` | all | `start`, `stop`, `refused` or `attach`; `agent-start`, `agent-change`, `agent-stop` or `enforced` (written by a tracker, see below) |
+| `event` | all | `start`, `stop`, `refused`, `attach` or `config-findings` (the gate found artifacts and the launch went ahead, written before the `start` or `attach` record of the same `launch_id`); `agent-start`, `agent-change`, `agent-stop` or `enforced` (written by a tracker, see below) |
 | `time` | all | RFC 3339 UTC with fractional seconds |
 | `launch_id` | start, stop, attach | as in the marker |
 | `tag_id`, `kid` | all | the tag |
@@ -675,8 +698,10 @@ Each line is one JSON object:
 | `exe_signer` | start, attach | publisher of the image's verified code signature, when it was read |
 | `gateway` | start | the gateway URL without its query, when the launch has a sidecar (`--proxy`, section 14.5); self-reported |
 | `receipt`, `chain`, `chain_depth`, `sub_agent`, `receipts` | start, stop, refused | for a launch under delegation receipts (section 17): the id of the last receipt, the chain hash (17.5), the number of receipts, the sub-agent's name, and the receipt ids root to leaf; self-reported. A reconciler checks the ids against the revocation lists (13.3) |
+| `gate`, `config`, `config_total` | config-findings, refused | for the configuration gate (section 6.9): `report` or `refuse`; the artifacts that no trusted allow-list approved (`kind`, `agent`, `scope`, `name`, `source`, `hash`; at most 32) and how many there were; self-reported. A refused record of the gate has a `reason` that starts with `config:` |
+| `findings` | config-findings, refused | `["config-unapproved-at-launch"]` |
 | `exit_code` | stop | exit code the launcher returns |
-| `reason` | refused | why verification or a binding failed |
+| `reason` | refused, config-findings | why verification, a binding or the configuration gate failed |
 | `seq`, `prev` | all | the record's number in the log's hash chain and the SHA-256 of the previous line (section 7.7); records written before version 42 have neither |
 
 Members without a value are omitted. The process ids and creation times are the facts an EDR
@@ -919,6 +944,7 @@ understand is never ignored:
 | `attach_fail_closed` | boolean | a failed attach exits with status 2 instead of 0 (section 7.6) |
 | `enforce` | string | `"report"` or `"stop"`: the least `agent-tag watch` and `agent-tag enforce` do about a running agent whose tag was revoked, expired or fails a binding (section 7.5). A command line cannot lower it; without the member the command line decides, and its default is to report only |
 | `untagged` | string | `"ignore"` (the default) or `"stop"`: with `"stop"`, agents that run without a tag are in the scope of `enforce` |
+| `config_gate` | string | `"report"` or `"refuse"`: the least the configuration gate (section 6.9) does on this machine. With `"refuse"` `run`, `wrap` and `attach` refuse a launch whose configuration has artifacts no trusted allow-list approves; a command line cannot lower it |
 
 With a machine policy in force:
 

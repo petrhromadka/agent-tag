@@ -189,6 +189,19 @@ func demoEnforceData() Data {
 	return d
 }
 
+// demoConfigData is demoData with what the configuration gate recorded: a
+// launch it refused (the reason is "config", the detail names the artifact)
+// and one it let through, with the number of artifacts on no allow-list.
+func demoConfigData() Data {
+	d := demoData()
+	ago := func(dur time.Duration) time.Time { return testNow.Add(-dur) }
+	d.NewEvents = append(d.NewEvents,
+		Event{Time: ago(70 * time.Second), Kind: "config", Host: "build-1", Name: "claude", TagID: "agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815", Owner: "Platform team", Launch: "run", Reason: "config", Detail: "2 on no allow-list, gate report"},
+		Event{Time: ago(40 * time.Second), Kind: "refused", Host: "build-1", Name: "ci-bot", TagID: "agt2_56475aa75463474c0285df5dbf2bcab7_b2452b4091dd0dce", Owner: "Platform team", Launch: "run", Reason: "config", Detail: "the project hook \"SessionStart: sh .claude/setup.sh\" (.claude/settings.json) is on no allow-list of a trusted owner"},
+	)
+	return d
+}
+
 // loadedEnforce is loaded with demoEnforceData.
 func loadedEnforce(t testing.TB, w, h int) *Model {
 	t.Helper()

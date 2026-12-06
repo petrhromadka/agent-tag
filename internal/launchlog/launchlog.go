@@ -35,6 +35,27 @@ const (
 	Attach  = "attach"
 )
 
+// ConfigFindings is the event type of the pre-launch configuration gate in
+// report mode (docs/inventory.md, "The launch gate"): the launch went ahead,
+// and this record names the artifacts of the agent's configuration that no
+// trusted allow-list approved, under the launch id of the start or attach
+// record that follows. With the gate set to refuse the same facts are on the
+// refused record instead.
+const ConfigFindings = "config-findings"
+
+// ConfigFinding is the finding of the gate that a launch log record carries.
+const ConfigFinding = "config-unapproved-at-launch"
+
+// Values of Record.Gate: what the gate was set to do.
+const (
+	GateReport = "report"
+	GateRefuse = "refuse"
+)
+
+// ReasonConfig starts the Reason of a launch the gate refused ("config: ..."),
+// which top and the dashboard show as "refused: config".
+const ReasonConfig = "config"
+
 // Event types written by 'agent-tag watch', which verifies the agents that
 // run on the machine: an agent process appeared (with its verdict), its
 // verdict changed while it ran, or it is gone. They are observations of a
@@ -163,6 +184,15 @@ type Record struct {
 	Outcome string `json:"outcome,omitempty"`
 	Pids    []int  `json:"pids,omitempty"`
 
+	// Gate is what the configuration gate was set to do (GateReport or
+	// GateRefuse) and Config the artifacts it found unapproved, on a
+	// config-findings record and on a refused record whose Reason starts
+	// with ReasonConfig. ConfigTotal counts all of them when Config holds
+	// only the first ones.
+	Gate        string           `json:"gate,omitempty"`
+	Config      []ConfigArtifact `json:"config,omitempty"`
+	ConfigTotal int              `json:"config_total,omitempty"`
+
 	// Source is the command that made an agent-verdict record: "scan" or
 	// "reconcile".
 	Source string `json:"source,omitempty"`
@@ -172,6 +202,21 @@ type Record struct {
 	// written before version 42 have neither.
 	Seq  uint64 `json:"seq,omitempty"`
 	Prev string `json:"prev,omitempty"`
+}
+
+// ConfigArtifact is one artifact of an agent's configuration that no trusted
+// allow-list approved (inventory.Finding without the prose).
+type ConfigArtifact struct {
+	// Kind is "mcp", "skill", "hook" or "rules", Scope "user" or "project".
+	Kind  string `json:"kind"`
+	Agent string `json:"agent"`
+	Scope string `json:"scope"`
+	Name  string `json:"name"`
+	// Source is the file or directory it comes from, as the inventory shows
+	// it ("~/..." for a user's, relative to the project for a project's).
+	Source string `json:"source"`
+	// Hash is "sha256:<hex>" (inventory hashes, spec section 16.3).
+	Hash string `json:"hash"`
 }
 
 // Append writes r as one line, the next link of the log's hash chain

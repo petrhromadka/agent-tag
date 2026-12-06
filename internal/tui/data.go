@@ -177,7 +177,7 @@ func (a *Agent) key() agentKey { return agentKey{a.Device, a.PID, a.Start.Unix()
 // Event is one record of the launch log.
 type Event struct {
 	Time   time.Time
-	Kind   string // start, stop, refused, attach, agent-start, agent-change, agent-stop, enforced
+	Kind   string // start, stop, refused, attach, config, agent-start, agent-change, agent-stop, enforced
 	Host   string
 	PID    int
 	Name   string // the agent's file name, or the catalog agent

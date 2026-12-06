@@ -64,7 +64,7 @@ something that identity alone settles. Every note says what is left out.
 | **ASI01** Agent Goal Hijack | none | agent-tag never sees prompts, tool results or model output, so it cannot tell a hijacked goal from a real one. It can only show, afterwards, which tool calls the hook recorded (agent-tag hook) and which approvals a human gave. | nothing |
 | **ASI02** Tool Misuse and Exploitation | partial | The hook audit log, require_approval, the gateway policy rules and the receipt route scopes record or limit tool calls and routes. They apply to agents that run under agent-tag and to the tools the hook or the gateway sees; a tool the agent runs by other means is not seen. | `approval-required`, `binding-mismatch:mode`, `deny-rule`, `no-allow-rule`, `policy-denied`, 9 more codes, 10 rules |
 | **ASI03** Identity and Privilege Abuse | partial | The core of agent-tag: a signed owner tag with host, user, executable, launch and mode bindings, revocation and expiry, verified offline by reconcile and per request by the gateway. It does not scope what an agent may do inside its granted access, and it proves the launch, not the later behaviour. | `claim-invalid`, `other-owner`, `untagged`, `bad-signature`, `binding-mismatch:exe`, 35 more codes, 22 rules |
-| **ASI04** Agentic Supply Chain Vulnerabilities | partial | Launcher hash checks, the agent BOM and its drift check, and the scan of MCP servers, skills and hooks catch a changed launcher or configuration. They do not vet the content of a package, a tool or a model. | `binding-mismatch:exe`, `launcher-not-genuine`, `lifecycle-ancestor`, 3 rules |
+| **ASI04** Agentic Supply Chain Vulnerabilities | partial | Launcher hash checks, the agent BOM and its drift check, and the scan of MCP servers, skills and hooks catch a changed launcher or configuration. They do not vet the content of a package, a tool or a model. The launch gate (run, wrap, attach) checks the hooks, MCP servers, skills and rules files of the user and the project against signed allow-lists before the agent starts, and can refuse. | `binding-mismatch:exe`, `launcher-not-genuine`, `config-unapproved-at-launch`, `lifecycle-ancestor`, 3 rules |
 | **ASI05** Unexpected Code Execution | partial | Reports the pre-conditions of unexpected code execution that show on a process: permission bypass flags and a package manager's install script as an ancestor of an agent. It does not see or stop the code an agent generates and runs. | `lifecycle-ancestor`, `unsafe-mode`, 8 rules |
 | **ASI06** Memory and Context Poisoning | partial | The configuration scan and the BOM drift check notice a changed rules file, skill, hook or MCP server definition. A poisoned memory or context in the model's own store is not visible. | nothing |
 | **ASI07** Insecure Inter-Agent Communication | partial | Delegation receipts bind a sub-agent to its parent, narrow its scope and cap the depth of the chain, and the gateway checks them per request. Messages between agents that do not pass the gateway are not covered. | `receipt-bad-signature`, `receipt-chain-mismatch`, `receipt-depth-exceeded`, `receipt-expired`, `receipt-host`, 12 more codes |
@@ -83,7 +83,7 @@ that are partial are the ones where the agent's *software* and *autonomy* are th
 | --- | --- | --- | --- |
 | **LLM01:2025** Prompt Injection | none | No prompt or content inspection. | nothing |
 | **LLM02:2025** Sensitive Information Disclosure | none | No data loss prevention. The reconcile output holds no command lines, so the report itself does not leak them; that is not a control against disclosure by an agent. | nothing |
-| **LLM03:2025** Supply Chain | partial | The launcher hash and signature checks, the agent BOM and the lifecycle-ancestor finding cover the agent's own software supply chain, not the models or datasets it uses. | `binding-mismatch:exe`, `launcher-not-genuine`, `lifecycle-ancestor`, 3 rules |
+| **LLM03:2025** Supply Chain | partial | The launcher hash and signature checks, the agent BOM and the lifecycle-ancestor finding cover the agent's own software supply chain, not the models or datasets it uses. | `binding-mismatch:exe`, `launcher-not-genuine`, `config-unapproved-at-launch`, `lifecycle-ancestor`, 3 rules |
 | **LLM04:2025** Data and Model Poisoning | none | Out of scope: agent-tag does not look at training data, fine-tuning or model weights. | nothing |
 | **LLM05:2025** Improper Output Handling | none | No inspection of what an agent does with model output. | nothing |
 | **LLM06:2025** Excessive Agency | partial | The modes binding, the unsafe-mode finding, require_approval and the gateway policy limit and expose the autonomy an agent was given. They do not decide how much autonomy is right. | `approval-required`, `binding-mismatch:mode`, `deny-rule`, `no-allow-rule`, `policy-denied`, 7 more codes, 10 rules |
@@ -203,6 +203,7 @@ findings. A code the table lists as *none* has no id on purpose and says why.
 | `unknown-tag` | reason | The tag id is in no trusted registry: a made-up identity. | AML.T0073 AML.T0074 | AML.M0026 | ASI03 |  | NHI4:2025 |
 | `untagged` | reason | A request or an agent that presents no proof at all, where the policy needs one. | AML.T0103 | AML.M0024 AML.M0026 | ASI03 ASI10 |  | NHI4:2025 |
 | `auto-approve` | finding | The inventory says the agent auto-approves its actions and its valid tag does not allow that. | AML.T0053 | AML.M0029 AML.M0037 | ASI02 ASI03 | LLM06:2025 | NHI5:2025 |
+| `config-unapproved-at-launch` | finding | When the agent was launched or tagged, a hook, MCP server, skill or rules file of its configuration was on no trusted allow-list: the planted-configuration shape (a repository or a package that writes the agent's settings). | AML.T0081 | AML.M0014 AML.M0038 | ASI04 | LLM03:2025 |  |
 | `host-mismatch` | finding | The gateway or the action log sees a launch from another host than the telemetry recorded it on: a copied launch identity. | AML.T0091 | AML.M0027 | ASI03 |  | NHI8:2025 NHI9:2025 |
 | `inventoried-untagged` | finding | The EDR inventory lists an agent and no valid tag stands behind it. | AML.T0103 | AML.M0024 AML.M0026 | ASI10 |  | NHI4:2025 |
 | `lifecycle-ancestor` | finding | An untagged agent started below a package manager that was running the install scripts of packages. | AML.T0010.001 AML.T0011.001 | AML.M0014 | ASI04 ASI05 | LLM03:2025 | NHI3:2025 |
@@ -284,6 +285,7 @@ findings. A code the table lists as *none* has no id on purpose and says why.
 | [AML.T0053](https://atlas.mitre.org/techniques/AML.T0053) | AI Agent Tool Invocation | Execution, Privilege Escalation, Lateral Movement | 22 |
 | [AML.T0073](https://atlas.mitre.org/techniques/AML.T0073) | Impersonation | Defense Evasion | 20 |
 | [AML.T0074](https://atlas.mitre.org/techniques/AML.T0074) | Masquerading | Defense Evasion | 15 |
+| [AML.T0081](https://atlas.mitre.org/techniques/AML.T0081) | Modify AI Agent Configuration | Persistence, Defense Evasion | 1 |
 | [AML.T0091](https://atlas.mitre.org/techniques/AML.T0091) | Use Alternate Authentication Material | Lateral Movement | 10 |
 | [AML.T0096](https://atlas.mitre.org/techniques/AML.T0096) | AI Service API | Command and Control | 6 |
 | [AML.T0103](https://atlas.mitre.org/techniques/AML.T0103) | Deploy AI Agent | Execution | 18 |
@@ -293,7 +295,7 @@ findings. A code the table lists as *none* has no id on purpose and says why.
 | --- | --- | --- |
 | [AML.M0004](https://atlas.mitre.org/mitigations/AML.M0004) | Limit AI Service Query Volume and Rate | 3 |
 | [AML.M0013](https://atlas.mitre.org/mitigations/AML.M0013) | Code Signing | 15 |
-| [AML.M0014](https://atlas.mitre.org/mitigations/AML.M0014) | Verify AI Artifacts | 7 |
+| [AML.M0014](https://atlas.mitre.org/mitigations/AML.M0014) | Verify AI Artifacts | 8 |
 | [AML.M0019](https://atlas.mitre.org/mitigations/AML.M0019) | Control Access to AI Models and Data in Production | 7 |
 | [AML.M0024](https://atlas.mitre.org/mitigations/AML.M0024) | AI Telemetry Logging and Monitoring | 34 |
 | [AML.M0026](https://atlas.mitre.org/mitigations/AML.M0026) | Manage AI Agent Service Access | 35 |
@@ -303,7 +305,7 @@ findings. A code the table lists as *none* has no id on purpose and says why.
 | [AML.M0033](https://atlas.mitre.org/mitigations/AML.M0033) | Input and Output Validation for AI Agent Components | 3 |
 | [AML.M0036](https://atlas.mitre.org/mitigations/AML.M0036) | Limit AI Workload Resource Consumption | 2 |
 | [AML.M0037](https://atlas.mitre.org/mitigations/AML.M0037) | AI Agent Authority Expansion Controls | 25 |
-| [AML.M0038](https://atlas.mitre.org/mitigations/AML.M0038) | AI Agent Scope Drift Detection | 1 |
+| [AML.M0038](https://atlas.mitre.org/mitigations/AML.M0038) | AI Agent Scope Drift Detection | 2 |
 <!-- GENERATED END md-fw-atlas -->
 
 ## Changing the mapping

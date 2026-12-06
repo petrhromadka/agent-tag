@@ -24,9 +24,10 @@ Exit codes
 
 125  launch refused
      run and wrap: agent-tag refused or failed to start the agent (tag
-     invalid, revoked, expired, binding not satisfied, marker or signing
-     proxy failed). Distinct from the agent's own status; the refusal is in
-     the launch log.
+     invalid, revoked, expired, binding not satisfied, configuration gate set
+     to refuse and a hook, MCP server, skill or rules file on no trusted
+     allow-list, marker or signing proxy failed). Distinct from the agent's
+     own status; the refusal is in the launch log.
 
 126  cannot execute
      run and wrap: the agent command was found but could not be executed (not

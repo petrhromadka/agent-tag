@@ -87,7 +87,7 @@
       const isRun = r.event === 'start' || r.event === 'stop';
       let it = isRun && r.launch_id ? byId.get(r.launch_id) : null;
       if (!it) {
-        it = { kind: r.event === 'refused' ? 'refused' : r.event === 'enforced' ? 'enforced' : r.event === 'attach' ? 'attach' : r.event.startsWith('agent-') ? 'watch' : isRun ? 'session' : 'other', start: null, stop: null, rec: r };
+        it = { kind: r.event === 'refused' ? 'refused' : r.event === 'config-findings' ? 'config' : r.event === 'enforced' ? 'enforced' : r.event === 'attach' ? 'attach' : r.event.startsWith('agent-') ? 'watch' : isRun ? 'session' : 'other', start: null, stop: null, rec: r };
         items.push(it);
         if (isRun && r.launch_id) byId.set(r.launch_id, it);
       }
@@ -158,6 +158,11 @@
       const e = ENFORCED[m.outcome] || { label: m.outcome || 'Enforced', tone: 'warn', ic: 'bang', text: '' };
       return { label: e.label, tone: e.tone, ic: e.ic, out: m.action ? m.action + ' mode' : '', line2: [m.reason, m.agent_pid ? 'pid ' + m.agent_pid : ''].filter(Boolean).join(' · '), enforced: true, title: e.text };
     }
+    if (it.kind === 'config') {
+      const n = Math.max(m.config_total || 0, (m.config || []).length);
+      const first = (m.config || [])[0];
+      return { label: 'Config gate', tone: 'warn', ic: 'bang', out: plural(n, 'artifact') + ' on no allow-list', line2: first ? first.scope + ' ' + first.kind + ' ' + first.name + ' (' + first.source + ')' : 'config', title: 'The launch went ahead (gate ' + (m.gate || 'report') + '); these artifacts of the agent\'s configuration are on no allow-list of a trusted owner.' };
+    }
     if (it.kind === 'attach') return { label: 'Attached', tone: 'other', ic: 'diamond', out: m.agent_pid ? 'to pid ' + m.agent_pid : '', line2: m.command || m.kind || '' };
     if (it.kind === 'watch') return { label: WATCH_LABEL[it.rec.event] || it.rec.event, tone: '', ic: 'ring', out: '', line2: [m.reason, m.agent_pid ? 'pid ' + m.agent_pid : ''].filter(Boolean).join(' · '), watch: true };
     if (it.kind === 'other') return { label: it.rec.event, tone: '', ic: 'ring', out: '', line2: m.command || '' };
@@ -205,6 +210,10 @@
     return list;
   }
 
+  const KIND_WORD = { mcp: 'MCP server', hook: 'hook', skill: 'skill', rules: 'rules file' };
+
+  function cap(x) { return x ? x.charAt(0).toUpperCase() + x.slice(1) : x; }
+
   function section(title, list) {
     return list.children.length ? h('div', { class: 'l-dsec' }, h('h3', { text: title }), list) : null;
   }
@@ -243,6 +252,17 @@
       ['Session', m.session_id, { mono: true, copy: m.session_id, what: 'session id' }]);
 
     const out = h('div', { class: 'l-detail-in' }, h('div', { class: 'l-dgrid' }, section(it.kind === 'refused' ? 'Refusal' : 'When', kv(when)), section('Who', kv(who)), section('Process', kv(proc))));
+    // The configuration gate: the artifacts that no trusted allow-list approved, each with the command that approves it.
+    if ((m.config || []).length) {
+      const rows = [];
+      for (const c of m.config) {
+        const cmd = 'agent-tag allow ' + c.kind + ' ' + c.hash;
+        rows.push([cap(c.scope) + ' ' + (KIND_WORD[c.kind] || c.kind), [h('strong', { text: c.name }), ' in ', h('span', { class: 'mono', text: c.source })]], ['Approve it', cmd, { mono: true, copy: cmd, what: 'allow command' }]);
+      }
+      const more = Math.max(m.config_total || 0, m.config.length) - m.config.length;
+      if (more > 0) rows.push(['And', plural(more, 'more artifact') + '. agent-tag inventory lists them all.']);
+      out.append(h('div', { class: 'l-dgrid l-cfg' }, section('On no allow-list of a trusted owner (gate ' + (m.gate || 'report') + ')', kv(rows))));
+    }
     if (m.command) {
       out.append(h('div', { class: 'l-cmdhead' }, h('h3', { text: 'Command' }), copyButton(m.command, 'command')), h('pre', { class: 'l-cmd', text: m.command }));
     }

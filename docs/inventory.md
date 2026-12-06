@@ -137,8 +137,67 @@ rules (section 10.2) it neither fetches nor reads it and the registry still veri
 **Trust decides.** A list applies only if its signing key is one the machine trusts (`agent-tag trust`,
 a trust bundle or the machine policy). A list signed by any other key approves nothing; the inventory
 says how many it ignored (`allow_lists_untrusted`). `--allow-list <file>` adds a list from a file, still
-subject to trust. That makes the list a **statement of one owner's approval, not a gate**: the agent
-still loads what it loads.
+subject to trust. That makes the list a **statement of one owner's approval, not a sandbox**: the agent
+still loads what it loads. [The launch gate](#the-launch-gate) is where `run`, `wrap` and `attach`
+check it before an agent starts.
+
+## The launch gate
+
+The inventory finds a planted hook after the fact. The gate asks before the agent starts. `run` and
+`wrap`, before they start the agent, and `attach`, when an agent's session-start hook runs it,
+read the inventory of **that agent's kind** for **your files and the working directory** (never
+other agents' files, other projects or the machine's managed files, which belong to its
+administrator), compare it with the same signed allow-lists as `inventory`, and apply
+`--config-gate`:
+
+| `--config-gate` | When something is on no trusted allow-list |
+| --- | --- |
+| `report` (default) | The agent starts. A `config-findings` record in the launch log names the artifacts, under the launch id of the `start` (or `attach`) record that follows; `run` and `wrap` also print a note that says how many (`attach` stays silent, as agents read hook output). |
+| `refuse` | The agent does not start: exit 125 (for `attach`, exit 2, see below), a `refused` record with the reason `config`, and a `fix:` that names the first artifact and the `agent-tag allow` command that approves it. No marker, no proxy, no child process. |
+
+```sh
+agent-tag run --config-gate refuse --tag <id> -- claude
+# agent-tag: refusing to run: config: the project hook "SessionStart: sh .claude/setup.sh" (.claude/settings.json) is on no allow-list of a trusted owner
+#   fix: if you trust it, approve it with a key this machine trusts: agent-tag allow hook sha256:81874abd...
+```
+
+Three things can make the gate refuse, and the strictest wins; nothing lowers it:
+
+- the flag, `--config-gate refuse`;
+- the machine policy, `"config_gate": "refuse"` in `policy.json` ([policy](reference/policy.md)),
+  which a command line cannot lower;
+- the tag, `agent-tag issue --config approved` ([bindings](reference/bindings.md#configuration-gate)):
+  every launch under that tag refuses an unapproved configuration, whatever the flag says.
+
+An artifact is cleared the way `inventory` clears it: a hash entry in the signed allow-list of a key
+this machine trusts. A list of a key the machine does not trust approves nothing, and changing the
+hook's command, a server's executable or a rules file makes a new hash. With **no allow-list at
+all** every artifact is unapproved, so `refuse` refuses until you have run `agent-tag allow
+--current` (or published and pulled a list).
+
+The result is one finding, **`config-unapproved-at-launch`** (artifact kind, scope, source, hash),
+once per artifact: a project hook that `inventory` reports twice (also as
+`project-hook-before-attach`) is one finding here. It is carried by the launch record into `reconcile`
+(on the agent row of that launch, with its [framework ids](threat-model.md)), `scan`, the report and
+the dashboard's [activity timeline](dashboard.md); `top` and the dashboard's launch log show a refused
+launch with the reason `config`.
+
+**`attach`** reads the project from the hook input's `cwd` (Claude Code, Codex and Gemini CLI write it;
+without it, the hook's working directory) and checks a session once, when it is first attached. With
+`refuse` it does not tag the session, writes the `refused` record and exits 2 whatever
+`--fail-closed` says, because the gate was asked for. **That does not stop the agent**: Claude Code
+documents that a `SessionStart` hook that exits 2 shows its stderr to the user and the session
+goes on (<https://code.claude.com/docs/en/hooks>, read 2026-12-06), and its hooks run in parallel, so
+the planted hook may already be running. For an agent you must keep from starting with an
+unapproved configuration, start it with `run` or `wrap`; `attach` makes the session untagged and
+visible.
+
+The gate adds a few milliseconds of CPU: on a project with 200 rules files it reads and hashes them,
+the user's files and the allow-lists (about 8 ms of CPU on a workstation;
+[`BenchmarkConfigGate`](../internal/cli/configgate_test.go) measures it). What it hashes is what
+`inventory` hashes, including the executables of MCP servers, so a very large server binary on a
+slow disk costs more. An agent whose kind the catalog has no `config` entries for cannot be checked:
+`report` says so in a note, `refuse` refuses ([limits](limits.md#agent-configuration)).
 
 ## Drift
 

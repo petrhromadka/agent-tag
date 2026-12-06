@@ -373,8 +373,9 @@ confirm. It reads files; it is not a runtime control.
 1. **It reports configuration, not behaviour.** A server in the inventory is configured, not proven
    to have started or been used, and an allow-list does not stop an agent from loading what it
    does not list: it makes the difference visible to `scan`, `report` and whoever reads them.
-   Nothing here blocks, and an agent that reads a file at a place the catalog does not list is not
-   seen.
+   Nothing here blocks except the [launch gate](inventory.md#the-launch-gate) (items 9 to 12), at
+   the moment `run`, `wrap` or `attach` starts or tags an agent, and an agent that reads a file at a
+   place the catalog does not list is not seen.
 2. **Only the agents with `config` entries in the catalog are read**: Claude Code, Codex, Cursor
    (the CLI agent), Gemini CLI, VS Code with GitHub Copilot and the Copilot CLI. The other agents of the
    catalog have none yet. Within these:
@@ -425,6 +426,34 @@ confirm. It reads files; it is not a runtime control.
    Copilot harness files, which the catalog lists too; Cursor is being renamed Grok Build and its
    paths may move; Codex's Windows system `config.toml` path is from its source, not its
    documentation; no managed skills or rules path is documented for Gemini CLI or Cursor.
+9. **The launch gate checks the files at one moment and an agent that is already running is not
+   stopped by it.** [`--config-gate`](inventory.md#the-launch-gate) reads the inventory just before
+   `run` or `wrap` starts the agent and when `attach` first tags a session. A file written after the
+   check (a hook an `npm` script plants while the agent runs) is the later drift check's to find, not
+   the gate's. It reads the same files `inventory` does and nothing else: the plugins, extensions and
+   MDM- or cloud-delivered settings of item 2, the managed files (an administrator's), parent
+   directories and subdirectories of the project. The project is the process's working directory, or
+   the `cwd` of the hook input for `attach`; an agent that is told to work in another directory
+   (`claude --add-dir`, an IDE's workspace) loads files the gate did not read.
+10. **`attach` cannot stop the agent.** Claude Code documents that a `SessionStart` hook that exits 2
+    shows its stderr to the user and the session goes on, and runs the hooks of an event in
+    parallel, so a planted hook may already be running when the gate speaks; Codex and Gemini CLI
+    document parallel hooks too. `attach` under `refuse` withholds the tag (the session is
+    `untagged` to every verifier), writes the `refused` record and exits 2. Only `run` and `wrap` keep
+    the agent from starting. The vendor page is <https://code.claude.com/docs/en/hooks>, read on
+    2026-12-06; nothing was run against a live agent.
+11. **`refuse` fails closed, and that has costs.** With no allow-list at all every artifact is
+    unapproved, so a first `--config-gate refuse` refuses every launch that has any hook, server,
+    skill or rules file until `agent-tag allow --current` has been run with a trusted key. An agent
+    whose kind has no `config` entries in the catalog cannot be checked, and `refuse` refuses it
+    (`report` says so in a note); so does a gate that cannot read the allow-lists or the files. An
+    allow-list entry by name approves every artifact of that name, as for `inventory`.
+12. **The gate's cost is the inventory's.** It hashes every artifact it reads, the executables of MCP
+    servers included, on every launch; a very large server binary on a slow disk adds its read time.
+    On a project with 200 rules files it took about 8 ms of CPU (`BenchmarkConfigGate`); the
+    wall-clock figures in the roadmap were taken on a host at a load average near 90 and say little
+    about an idle one. The `config-findings` record names at most 32 artifacts and says how many
+    there were.
 
 ## Agent BOM
 

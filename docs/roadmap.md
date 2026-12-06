@@ -67,6 +67,7 @@ Linux, macOS and Windows.
 | v51 | A2A Agent Card and Signature Agent Card: `card sign` and `card verify`, `export sig-agent-card`, `publish --sig-agent-card` (done) | An agent that A2A and MCP clients meet through a card nobody signed with a key they can trust; a Web Bot Auth card that had to be written by hand |
 | v52 | Agent BOM and provenance statement: `agent-tag bom` and `bom verify`, a CycloneDX 1.6 BOM of the harness, the model, MCP servers, skills, hooks and rules files in an in-toto Statement and a DSSE envelope signed by the owner key; the passport lists its digest; the fleet report lists the agents whose BOM drifted (done) | An agent whose parts nobody could list, hash and sign as one document that other tools read; a passport `agent_build` with no digest of the parts; no report of an agent that changed after its owner vouched for it |
 | v41 | Unsafe launch modes: permission bypass as a tag binding, a finding and generated open rules (done) | A tag that said who owns an agent and nothing about how much the agent may do on its own: `--dangerously-skip-permissions` and `--yolo` ran as freely as an interactive start, the s1ngularity attack on the Nx build system drove the AI CLIs of every developer machine with those flags, and no open rule knew the flags |
+| v56 | Pre-launch configuration gate: `run`, `wrap` and `attach` check hooks, MCP servers, skills and rules files against the signed allow-list before the agent starts, `--config-gate report\|refuse`, a tag claim `config: approved` and the machine policy's `config_gate` (done) | An inventory that found a planted `SessionStart` hook only after the agent had run it: the Tensorlake npm worm (2026-10-08) wrote `.claude/settings.json`, and nothing between the file and the launch asked whether anyone had approved it |
 | v40 | Revocation that reaches running agents: `watch --enforce`, `agent-tag enforce`, alerts, enforcement state in `top` and the dashboard (done) | A revoked or expired tag that changes nothing for an agent that already runs |
 | v38 | Action audit: `agent-tag hook` records the tool calls of an agent's own hooks in an action log joined to the tag and launch (done) | A tag that says whose agent it is and nothing about what it did: no record of the commands, files and MCP servers of a launch, the data that CrowdStrike Agent Graph and SentinelOne sell |
 | v46 | Defender `AgentsInfo` as a reconcile input: inventoried-untagged, tagged-not-inventoried and auto-approve findings (done) | Defender's inventory of local agents and the agent-tag verdicts were two lists that never met: no id joins an `AgentsInfo` profile to a process, so an agent Defender knows but nobody tagged, a tagged agent Defender does not know, and an agent running with auto-approve under a tag that does not allow it, were all invisible |
@@ -1096,6 +1097,43 @@ Details and how to run each check: [Code quality and supply-chain checks](qualit
   stub started with the flag and stays silent for the verified launch.
 - Not validated: no flag was run against the live agent (the catalog states what the vendor
   documents), and nothing ran against a live EDR tenant.
+
+### v56: Pre-launch configuration gate
+
+- **The gate.** Before `run` and `wrap` start an agent, and when `attach` runs from a session-start
+  hook, agent-tag reads the inventory (v39) of the agent's kind for the user's files and the project
+  directory (not managed files, other agents or other projects) and compares it with the signed
+  allow-lists of the trusted owners. `--config-gate report` (the default) writes a `config-findings`
+  launch-log record under the launch id of the start or attach record and goes on; `refuse` exits 125
+  (`attach`: 2) before anything is started or written, with a `fix:` that names the artifact and the
+  `agent-tag allow` command, and a `refused` record with the reason `config`.
+  [The launch gate](inventory.md#the-launch-gate).
+- **Three ways to make it refuse, the strictest wins:** the flag, the machine policy key
+  `config_gate` (a command line cannot lower it) and a tag claim, `agent-tag issue --config approved`
+  (spec section 6.9; the only value; a verifier rejects any other).
+- **A new finding**, `config-unapproved-at-launch` (kind, scope, source, hash), once per artifact,
+  carried by the launch record into `reconcile` (an agent row finding with a `config` object, the
+  `config_unapproved` count, framework ids `AML.T0081`, `AML.M0014`, `AML.M0038`, `ASI04`,
+  `LLM03:2025`), `scan` and the report. The activity timeline shows the `config-findings` record and a
+  launch the gate refused; `top` and the launch log of the dashboard show a refused launch with the
+  reason `config`.
+- **Cost.** About 8 ms of CPU for a project with 200 rules files (`BenchmarkConfigGate`); wall time on
+  the shared build host, at a load average near 90, was 40-60 ms.
+- **ATLAS ids.** The research report named T0080.001 (Thread, under Context Poisoning); the pinned
+  ATLAS v2026.11 file has **AML.T0081 Modify AI Agent Configuration** for a planted hook, and that is
+  the id used.
+- **Tests:** `go test ./e2e -run ConfigGate` (refuse before the child starts, report with the record,
+  an allow-list of a trusted key clears it and one of an untrusted key does not, a tag with
+  `config: approved` refuses under `--config-gate report`, the machine policy forces refuse, attach
+  from a fake hook input with `cwd`, an agent the catalog cannot check); unit tests for the gate's
+  findings, the tag claim, the hook input, the reconcile finding, the timeline events and `top`.
+- Not done: see [Launch gate in limits](limits.md#agent-configuration). Claude Code's `SessionStart`
+  hook cannot stop a session (exit 2 shows stderr and the session goes on), so `attach` can only
+  leave it untagged; the gate trusts the same files `inventory` reads (no plugins, no parent
+  directories, no MDM-delivered settings); it cannot see a file changed after the check; the check is
+  not repeated while an agent runs (v39 drift is the later view); the cost of hashing a very large
+  MCP server binary is paid on every launch (a cache by size and mtime is a follow-up); nothing ran
+  against a live agent.
 
 ### v40: Revocation that reaches running agents
 

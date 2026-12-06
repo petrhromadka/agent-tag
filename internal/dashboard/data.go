@@ -66,7 +66,10 @@ type Tag struct {
 	Modes []string `json:"modes,omitempty"`
 	// Scope is the tool scope the owner signed in the tag: what the agent may
 	// do ('agent-tag hook' enforces it, docs/approvals.md).
-	Scope  *tag.ToolScope    `json:"scope,omitempty"`
+	Scope *tag.ToolScope `json:"scope,omitempty"`
+	// Config is "approved" when the tag makes the launch gate refuse a
+	// configuration that no trusted allow-list approves.
+	Config string            `json:"config,omitempty"`
 	Links  map[string]string `json:"links,omitempty"`
 	Status string            `json:"status"`
 	Source string            `json:"source"`
