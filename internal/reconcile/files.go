@@ -33,18 +33,18 @@ const (
 // Reasons of a file finding: how the writer or the reader relates to an agent
 // or a package manager.
 const (
-	// ReasonLifecycleAncestor: the process descends from a package manager that
+	// FileReasonLifecycle: the process descends from a package manager that
 	// runs the install scripts of packages (npm install, pnpm add, ...).
-	ReasonLifecycleAncestor = "lifecycle-ancestor"
-	// ReasonAgentSelf: the process is an agent (reads a credential that is not
+	FileReasonLifecycle = "lifecycle-ancestor"
+	// FileReasonAgent: the process is an agent (reads a credential that is not
 	// its own; writes the configuration of another agent).
-	ReasonAgentSelf = "agent"
-	// ReasonAgentDescendant: the process is below an agent: a shell, a script or
+	FileReasonAgent = "agent"
+	// FileReasonAgentDescendant: the process is below an agent: a shell, a script or
 	// a tool the agent started.
-	ReasonAgentDescendant = "agent-descendant"
-	// ReasonOtherProcess: agent-config-written by a process that is neither of
+	FileReasonAgentDescendant = "agent-descendant"
+	// FileReasonOther: agent-config-written by a process that is neither of
 	// the above (or whose ancestry the telemetry does not show).
-	ReasonOtherProcess = "other-process"
+	FileReasonOther = "other-process"
 )
 
 // Files is the join of file telemetry with the process tree and the sensitive
@@ -357,7 +357,7 @@ func (r *Reconciler) configWritten(e *files.Event, n *node, hits []catalog.Sensi
 		c.Ignored++
 		return
 	}
-	f := FileFinding{Finding: FindingConfigWritten, Reason: ReasonOtherProcess, Config: h.Kind, ConfigAgent: owners}
+	f := FileFinding{Finding: FindingConfigWritten, Reason: FileReasonOther, Config: h.Kind, ConfigAgent: owners}
 	r.base(&f, e, n, h)
 	var how string
 	switch {
@@ -369,14 +369,14 @@ func (r *Reconciler) configWritten(e *files.Event, n *node, hits []catalog.Sensi
 			c.Ignored++ // the agent writing its own configuration
 			return
 		case agent != nil && self:
-			f.Reason, f.Ancestor = ReasonAgentSelf, refOf(agent)
+			f.Reason, f.Ancestor = FileReasonAgent, refOf(agent)
 			how = sprintf("%s, an agent (%s), is not the agent this file belongs to", name, nz(kind, "unknown kind"))
 		case agent != nil:
-			f.Reason, f.Ancestor = ReasonAgentDescendant, refOf(agent)
+			f.Reason, f.Ancestor = FileReasonAgentDescendant, refOf(agent)
 			how = sprintf("%s was started below the agent %s (pid %d)", name, agent.name(), agent.pid)
 		}
 		if lc := r.lifecycleOf(n); lc != nil {
-			f.Reason, f.Ancestor, f.PackageManager = ReasonLifecycleAncestor, refOf(lc.manager), lc.label
+			f.Reason, f.Ancestor, f.PackageManager = FileReasonLifecycle, refOf(lc.manager), lc.label
 			how = sprintf("%s was started below %s (pid %d), which runs the install scripts of packages%s, and", name, lc.label, lc.manager.pid, lc.via)
 		}
 		if g := agentGroup(agent); g != nil {
@@ -405,10 +405,10 @@ func (r *Reconciler) secretRead(e *files.Event, n *node, hits []catalog.Sensitiv
 	var why string
 	switch {
 	case agent != nil && self:
-		f.Reason, f.Ancestor = ReasonAgentSelf, refOf(agent)
+		f.Reason, f.Ancestor = FileReasonAgent, refOf(agent)
 		why = sprintf("%s, an agent,", n.name())
 	case agent != nil:
-		f.Reason, f.Ancestor = ReasonAgentDescendant, refOf(agent)
+		f.Reason, f.Ancestor = FileReasonAgentDescendant, refOf(agent)
 		why = sprintf("%s, started below the agent %s (pid %d),", n.name(), agent.name(), agent.pid)
 	default:
 		lc := r.lifecycleOf(n)
@@ -416,7 +416,7 @@ func (r *Reconciler) secretRead(e *files.Event, n *node, hits []catalog.Sensitiv
 			c.Unjoined++ // a process that has nothing to do with an agent: ordinary use of the credential
 			return
 		}
-		f.Reason, f.Ancestor, f.PackageManager = ReasonLifecycleAncestor, refOf(lc.manager), lc.label
+		f.Reason, f.Ancestor, f.PackageManager = FileReasonLifecycle, refOf(lc.manager), lc.label
 		why = sprintf("%s, started below %s (pid %d), which runs the install scripts of packages%s,", n.name(), lc.label, lc.manager.pid, lc.via)
 	}
 	// the agent's own credentials are not a finding for it or for its children

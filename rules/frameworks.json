@@ -1075,6 +1075,41 @@
       "owasp_nhi": ["NHI4:2025"]
     },
 
+    "sigma/agent-config-written-windows.yml": {
+      "why": "A process that is not the agent wrote the agent's hooks, MCP servers, skills or rules files (a package's install script, the Tensorlake shape).",
+      "atlas": ["AML.T0081", "AML.T0011.001"],
+      "atlas_mitigations": ["AML.M0014", "AML.M0038"],
+      "owasp_agentic": ["ASI04", "ASI05"],
+      "owasp_llm": ["LLM03:2025"]
+    },
+    "sigma/agent-config-written-linux.yml": {
+      "why": "A process that is not the agent wrote the agent's hooks, MCP servers, skills or rules files (a package's install script, the Tensorlake shape).",
+      "atlas": ["AML.T0081", "AML.T0011.001"],
+      "atlas_mitigations": ["AML.M0014", "AML.M0038"],
+      "owasp_agentic": ["ASI04", "ASI05"],
+      "owasp_llm": ["LLM03:2025"]
+    },
+    "sigma/agent-config-written-macos.yml": {
+      "why": "A process that is not the agent wrote the agent's hooks, MCP servers, skills or rules files (a package's install script, the Tensorlake shape).",
+      "atlas": ["AML.T0081", "AML.T0011.001"],
+      "atlas_mitigations": ["AML.M0014", "AML.M0038"],
+      "owasp_agentic": ["ASI04", "ASI05"],
+      "owasp_llm": ["LLM03:2025"]
+    },
+    "kql/agent-config-written.kql": {
+      "why": "A process that is not the agent wrote the agent's hooks, MCP servers, skills or rules files (a package's install script, the Tensorlake shape).",
+      "atlas": ["AML.T0081", "AML.T0011.001"],
+      "atlas_mitigations": ["AML.M0014", "AML.M0038"],
+      "owasp_agentic": ["ASI04", "ASI05"],
+      "owasp_llm": ["LLM03:2025"]
+    },
+    "elastic/agent-config-written.ndjson#agent-tag-agent-config-written": {
+      "why": "A process that is not the agent wrote the agent's hooks, MCP servers, skills or rules files (a package's install script, the Tensorlake shape).",
+      "atlas": ["AML.T0081", "AML.T0011.001"],
+      "atlas_mitigations": ["AML.M0014", "AML.M0038"],
+      "owasp_agentic": ["ASI04", "ASI05"],
+      "owasp_llm": ["LLM03:2025"]
+    },
     "osquery/agent-tag.conf": {
       "why": "Pack of queries: agent processes with their claimed tag, launcher claims, markers and permission bypass flags.",
       "atlas": ["AML.T0103", "AML.T0073", "AML.T0053"],

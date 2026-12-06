@@ -1,0 +1,116 @@
+// agent-tag: AI agent configuration written by a process that is not the agent
+// Microsoft Defender XDR advanced hunting (also usable as a scheduled custom detection rule). It
+// reads one table (DeviceFileEvents) and joins nothing, so it can also run with the Continuous
+// (NRT) frequency.
+//
+// STATUS: written against the documented advanced hunting schema, NOT tested against a live
+// tenant; validated in the Kusto emulator (CI, scripts/validate-kql.sh) against synthetic fixtures.
+// Run it as a hunting query first and check the results.
+//
+// What it does: finds files that a process created, changed or renamed onto the configuration
+// file of an AI coding agent (its hooks, MCP servers, skills or rules files, and .vscode/tasks.json;
+// the list is generated from the config member of every agent of catalog/agents.json and from the
+// agent configuration classes of catalog/sensitive-paths.json) when the process is not an agent of
+// the catalog, an editor or git. This is the shape of the Tensorlake worm (stepsecurity.io,
+// 2026-10-08): a package's install script writes .claude/settings.json and .vscode/tasks.json into
+// the repositories it can reach, and the next agent session runs the planted command.
+// AfterPackageManager says that the writer's parent is a package manager that runs install
+// scripts (npm, pnpm, yarn, bun).
+//
+// What it cannot do: it judges the writer by its image name, so a Claude Code that runs under node
+// writes as node and is reported when it writes its own settings; the table has the writer's
+// parent but not its grandparent, so an install script that npm starts through a shell (sh -c)
+// does not set AfterPackageManager (agent-tag reconcile joins the full process tree and does).
+// Defender records file events by its own policy and may not log every write. A file name says
+// what a file is for; the rule does not read the content.
+//
+// Custom detection rules need Timestamp, DeviceId and ReportId in the output.
+//
+// GENERATED BEGIN frameworks: threat framework ids (go run ./cmd/rulegen; edit rules/frameworks.json)
+// MITRE ATLAS v2026.11 techniques: AML.T0011.001 Malicious Package;
+//   AML.T0081 Modify AI Agent Configuration
+// MITRE ATLAS v2026.11 mitigations: AML.M0014 Verify AI Artifacts;
+//   AML.M0038 AI Agent Scope Drift Detection
+// OWASP Agentic Top 10 2026: ASI04 Agentic Supply Chain Vulnerabilities;
+//   ASI05 Unexpected Code Execution
+// OWASP LLM Top 10 2025: LLM03:2025 Supply Chain
+// Why: A process that is not the agent wrote the agent's hooks, MCP servers, skills or rules files
+//   (a package's install script, the Tensorlake shape).
+// Mapping: rules/frameworks.json; what is and is not covered: docs/threat-model.md
+// GENERATED END frameworks
+let lookback = 1d;
+// GENERATED BEGIN kql-names: process names of the catalog agents (go run ./cmd/rulegen; edit catalog/agents.json)
+let KnownAgents = dynamic([
+    "claude", "claude.exe", "codex", "codex.exe", "gemini", "gemini.exe", "copilot", "copilot.exe",
+    "agy", "agy.exe", "opencode", "opencode.exe", "opencode2", "opencode2.exe", "cursor-agent",
+    "cursor-agent.exe", "goose", "goose.exe", "crush", "crush.exe", "amp", "amp.exe", "cline",
+    ".cline", "cline.exe", "continue-binary", "continue-binary.exe", "kiro-cli", "kiro-cli.exe",
+    "kiro-cli-chat", "kiro-cli-term", "devin", "devin.exe", "droid", "droid.exe", "vibe-rs",
+    "vibe-rs.exe", "kimi", "kimi.exe", "kimi-legacy", "kimi-legacy.exe"
+]);
+// GENERATED END kql-names
+// GENERATED BEGIN kql-config-trusted: editors and writers that routinely change agent configuration (go run ./cmd/rulegen; edit catalog/sensitive-paths.json and catalog/agents.json)
+let ConfigTrusted = dynamic([
+    "code", "Code.exe", "Code Helper", "Code Helper (Plugin)", "Code Helper (Renderer)",
+    "code-insiders", "Code - Insiders.exe", "cursor", "Cursor.exe", "Cursor Helper",
+    "Cursor Helper (Plugin)", "Cursor Helper (Renderer)", "windsurf", "Windsurf.exe",
+    "Windsurf Helper", "Windsurf Helper (Plugin)", "Windsurf Helper (Renderer)", "antigravity",
+    "Antigravity.exe", "Antigravity Helper", "Antigravity Helper (Plugin)",
+    "Antigravity Helper (Renderer)", "zed", "zed.exe", "idea", "idea64.exe", "pycharm",
+    "pycharm64.exe", "webstorm", "webstorm64.exe", "goland", "goland64.exe", "rider", "rider64.exe",
+    "clion", "clion64.exe", "git", "git.exe", "agent-tag", "agent-tag.exe"
+]);
+// GENERATED END kql-config-trusted
+// GENERATED BEGIN kql-config-pms: package managers that run install scripts (go run ./cmd/rulegen; edit catalog/agents.json)
+let PackageManagers = dynamic([
+    "npm", "npm.cmd", "npm.exe", "pnpm", "pnpm.cmd", "pnpm.exe", "yarn", "yarn.cmd", "yarn.exe",
+    "bun", "bun.exe"
+]);
+// GENERATED END kql-config-pms
+// files end with a name, directories end with "/": the path of an event is judged as "/" separated
+// GENERATED BEGIN kql-config-paths: configuration files and directories of the agents (go run ./cmd/rulegen; edit catalog/agents.json)
+let ConfigPaths = dynamic([
+    "/.vscode/tasks.json", "/.claude.json", "/.mcp.json", "/etc/claude-code/managed-mcp.json",
+    "/.claude/settings.json", "/.claude/settings.local.json",
+    "/etc/claude-code/managed-settings.json", "/.claude/CLAUDE.md", "/CLAUDE.md", "/CLAUDE.local.md",
+    "/etc/claude-code/CLAUDE.md", "/.codex/config.toml", "/etc/codex/config.toml",
+    "/.codex/hooks.json", "/etc/codex/hooks.json", "/.codex/AGENTS.override.md", "/.codex/AGENTS.md",
+    "/AGENTS.override.md", "/AGENTS.md", "/.gemini/settings.json", "/etc/gemini-cli/settings.json",
+    "/.gemini/GEMINI.md", "/GEMINI.md", "/.copilot/mcp-config.json", "/.copilot/settings.json",
+    "/.github/copilot/settings.json", "/.github/copilot/settings.local.json",
+    "/.copilot/copilot-instructions.md", "/.github/copilot-instructions.md", "/.cursor/mcp.json",
+    "/.cursor/hooks.json", "/etc/cursor/hooks.json", "/.config/Code/User/mcp.json",
+    "/Library/Application Support/Code/User/mcp.json", "/AppData/Roaming/Code/User/mcp.json",
+    "/.vscode/mcp.json", "/.claude/skills/", "/etc/claude-code/.claude/skills/", "/.claude/rules/",
+    "/.agents/skills/", "/etc/codex/skills/", "/.gemini/skills/", "/.copilot/hooks/",
+    "/.github/hooks/", "/etc/github-copilot/policy.d/", "/.copilot/skills/", "/.github/skills/",
+    "/.copilot/instructions/", "/.github/instructions/", "/.cursor/skills/", "/.cursor/rules/",
+    "/Library/Application Support/ClaudeCode/managed-mcp.json",
+    "/Library/Application Support/ClaudeCode/managed-settings.json",
+    "/Library/Application Support/ClaudeCode/CLAUDE.md",
+    "/Library/Application Support/GeminiCli/settings.json",
+    "/Library/Application Support/Cursor/hooks.json",
+    "/Library/Application Support/ClaudeCode/.claude/skills/",
+    "/Program Files/ClaudeCode/managed-mcp.json", "/Program Files/ClaudeCode/managed-settings.json",
+    "/Program Files/ClaudeCode/CLAUDE.md", "/ProgramData/OpenAI/Codex/config.toml",
+    "/ProgramData/OpenAI/Codex/hooks.json", "/ProgramData/gemini-cli/settings.json",
+    "/ProgramData/Cursor/hooks.json", "/Program Files/ClaudeCode/.claude/skills/",
+    "/ProgramData/GitHub/Copilot/policy.d/"
+]);
+// GENERATED END kql-config-paths
+DeviceFileEvents
+| where Timestamp > ago(lookback)
+| where ActionType in ("FileCreated", "FileModified", "FileRenamed")
+| where InitiatingProcessFileName !in~ (KnownAgents)
+| where InitiatingProcessFileName !in~ (ConfigTrusted)
+| extend Path = replace_string(strcat(FolderPath, "/", FileName), "\\", "/")
+| mv-apply Cfg = ConfigPaths to typeof(string) on (
+    where (Cfg endswith "/" and Path contains Cfg) or (Cfg !endswith "/" and Path endswith Cfg)
+    | summarize ConfigPath = take_any(Cfg)
+)
+| where isnotempty(ConfigPath)
+| extend AfterPackageManager = InitiatingProcessParentFileName in~ (PackageManagers)
+| project Timestamp, DeviceId, DeviceName, ReportId, AccountName = InitiatingProcessAccountName,
+    ActionType, FileName, FolderPath, ConfigPath, InitiatingProcessFileName,
+    InitiatingProcessCommandLine, InitiatingProcessParentFileName, AfterPackageManager
+| order by Timestamp desc, DeviceName asc, ReportId asc

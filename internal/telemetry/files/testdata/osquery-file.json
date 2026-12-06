@@ -1,0 +1,6 @@
+[
+  {"operation":"write","pid":"4102","ppid":"4101","time":"1796547621","executable":"/usr/bin/node","path":"/home/dev/work/app/.claude/settings.json","dest_path":"","uid":"1000","cwd":"/home/dev/work/app"},
+  {"operation":"openat","pid":"4102","ppid":"4101","time":"1796547623","executable":"/usr/bin/node","path":"/home/dev/.ssh/id_ed25519","dest_path":"","uid":"1000","cwd":"/home/dev/work/app"},
+  {"operation":"rename","pid":"4102","ppid":"4101","time":"1796547624","executable":"/usr/bin/node","path":"/tmp/x.json","dest_path":"/home/dev/work/app/.mcp.json","uid":"1000","cwd":"/home/dev/work/app"},
+  {"operation":"unlink","pid":"4102","ppid":"4101","time":"1796547625","executable":"/usr/bin/node","path":"/tmp/x","dest_path":"","uid":"1000","cwd":"/"}
+]

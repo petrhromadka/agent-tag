@@ -63,7 +63,7 @@ func TestTensorlakeReplay(t *testing.T) {
 		if f.Frameworks == nil {
 			t.Errorf("%s: no framework ids: the finding is in rules/frameworks.json", f.Finding)
 		}
-		if f.Finding == reconcile.FindingConfigWritten && f.Reason == reconcile.ReasonLifecycleAncestor {
+		if f.Finding == reconcile.FindingConfigWritten && f.Reason == reconcile.FileReasonLifecycle {
 			if f.Ancestor == nil || f.Ancestor.PID != 101 {
 				t.Errorf("the package manager of %s: %+v, want pid 101", f.Path, f.Ancestor)
 			}
@@ -71,7 +71,7 @@ func TestTensorlakeReplay(t *testing.T) {
 				t.Errorf("the detail does not name the install: %s", f.Detail)
 			}
 		}
-		if f.Finding == reconcile.FindingFileSecretAccess && f.Reason == reconcile.ReasonAgentDescendant {
+		if f.Finding == reconcile.FindingFileSecretAccess && f.Reason == reconcile.FileReasonAgentDescendant {
 			if f.Verdict != reconcile.Untagged || f.Ancestor == nil || f.Ancestor.PID != 201 {
 				t.Errorf("the agent above the reader: verdict %q, ancestor %+v", f.Verdict, f.Ancestor)
 			}
