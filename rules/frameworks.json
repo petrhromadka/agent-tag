@@ -34,6 +34,7 @@
         "AML.T0053": {"name": "AI Agent Tool Invocation", "tactics": ["AML.TA0005", "AML.TA0012", "AML.TA0015"]},
         "AML.T0073": {"name": "Impersonation", "tactics": ["AML.TA0007"]},
         "AML.T0074": {"name": "Masquerading", "tactics": ["AML.TA0007"]},
+        "AML.T0081": {"name": "Modify AI Agent Configuration", "tactics": ["AML.TA0006", "AML.TA0007"]},
         "AML.T0091": {"name": "Use Alternate Authentication Material", "tactics": ["AML.TA0015"]},
         "AML.T0096": {"name": "AI Service API", "tactics": ["AML.TA0014"]},
         "AML.T0103": {"name": "Deploy AI Agent", "tactics": ["AML.TA0005"]},
@@ -58,6 +59,7 @@
         "AML.TA0001": "AI Attack Adaptation",
         "AML.TA0004": "Initial Access",
         "AML.TA0005": "Execution",
+        "AML.TA0006": "Persistence",
         "AML.TA0007": "Defense Evasion",
         "AML.TA0011": "Impact",
         "AML.TA0012": "Privilege Escalation",
@@ -107,7 +109,7 @@
       "ASI01": {"level": "none", "note": "agent-tag never sees prompts, tool results or model output, so it cannot tell a hijacked goal from a real one. It can only show, afterwards, which tool calls the hook recorded (agent-tag hook) and which approvals a human gave."},
       "ASI02": {"level": "partial", "note": "The hook audit log, require_approval, the gateway policy rules and the receipt route scopes record or limit tool calls and routes. They apply to agents that run under agent-tag and to the tools the hook or the gateway sees; a tool the agent runs by other means is not seen."},
       "ASI03": {"level": "partial", "note": "The core of agent-tag: a signed owner tag with host, user, executable, launch and mode bindings, revocation and expiry, verified offline by reconcile and per request by the gateway. It does not scope what an agent may do inside its granted access, and it proves the launch, not the later behaviour."},
-      "ASI04": {"level": "partial", "note": "Launcher hash checks, the agent BOM and its drift check, and the scan of MCP servers, skills and hooks catch a changed launcher or configuration. They do not vet the content of a package, a tool or a model."},
+      "ASI04": {"level": "partial", "note": "Launcher hash checks, the agent BOM and its drift check, and the scan of MCP servers, skills and hooks catch a changed launcher or configuration. They do not vet the content of a package, a tool or a model. The launch gate (run, wrap, attach) checks the hooks, MCP servers, skills and rules files of the user and the project against signed allow-lists before the agent starts, and can refuse."},
       "ASI05": {"level": "partial", "note": "Reports the pre-conditions of unexpected code execution that show on a process: permission bypass flags and a package manager's install script as an ancestor of an agent. It does not see or stop the code an agent generates and runs."},
       "ASI06": {"level": "partial", "note": "The configuration scan and the BOM drift check notice a changed rules file, skill, hook or MCP server definition. A poisoned memory or context in the model's own store is not visible."},
       "ASI07": {"level": "partial", "note": "Delegation receipts bind a sub-agent to its parent, narrow its scope and cap the depth of the chain, and the gateway checks them per request. Messages between agents that do not pass the gateway are not covered."},
@@ -609,6 +611,13 @@
       "why": "A verified agent ran and no action record or OpenTelemetry stream names its launch: a session nobody can review.",
       "atlas_mitigations": ["AML.M0024"],
       "owasp_agentic": ["ASI02", "ASI10"]
+    },
+    "config-unapproved-at-launch": {
+      "why": "When the agent was launched or tagged, a hook, MCP server, skill or rules file of its configuration was on no trusted allow-list: the planted-configuration shape (a repository or a package that writes the agent's settings).",
+      "atlas": ["AML.T0081"],
+      "atlas_mitigations": ["AML.M0014", "AML.M0038"],
+      "owasp_agentic": ["ASI04"],
+      "owasp_llm": ["LLM03:2025"]
     }
   },
   "unmapped": {

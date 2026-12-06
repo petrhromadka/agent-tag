@@ -39,7 +39,12 @@ enforce` do about a running agent whose tag was revoked, expired or fails a bind
 end it (SIGTERM, then SIGKILL after `--grace`; Windows: `TerminateProcess`) even when started
 without `--enforce`, and a command line cannot lower it. Without the key the command line decides,
 and its default is to report only. `untagged: "stop"` puts the agents that run without a tag in
-the scope of that enforcement; they are otherwise never touched (`"ignore"`, the default). Both keys
+the scope of that enforcement; they are otherwise never touched (`"ignore"`, the default).
+`config_gate: "refuse"` makes `run`, `wrap` and `attach` refuse to start or tag an agent whose
+configuration (hooks, MCP servers, skills, rules files of the user and the project) has artifacts
+that no trusted allow-list approves, even when the command line says `--config-gate report`
+([the launch gate](../inventory.md#the-launch-gate)); `"report"`, the default, records them in the
+launch log and goes on. Both keys
 and their limits are in [Scan and watch](../scan.md#enforce-revocation-that-reaches-running-agents).
 The
 directory and its files must be owned by root (Windows: SYSTEM or Administrators) and writable by

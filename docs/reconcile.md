@@ -506,8 +506,9 @@ whether its claim holds.
 | --- | --- |
 | `unsafe-mode` | The agent's command line has a flag of the [catalog](../catalog/README.md#unsafe-modes) that skips or lowers its permission prompts (`--dangerously-skip-permissions`, `--yolo`, `--trust-all-tools`, ...). `mode` is `bypass` or `auto-approve`, `flags` are the flags found and `allowed` says that the tag of a valid launch allows the mode (its `modes` binding, [bindings](reference/bindings.md#permission-modes)). A launch whose tag forbids the mode is `claim-invalid` with the reason `binding-mismatch:mode`, and the finding is not allowed. |
 | `lifecycle-ancestor` | An agent without a valid launch whose ancestors, in the recorded parents, include a package manager that runs the lifecycle scripts of packages (`npm install`, `pnpm add`, `yarn`, `node` running npm's CLI, ...) with the agent directly below it or below a shell or a runner. This is the shape of the s1ngularity attack on the Nx build system (August 2025): a `postinstall` script started the AI CLIs of the machine with permission bypass flags. `npm exec`, `npx`, `dlx` and `npm run` of a script are a person's choice and are not reported. |
+| `config-unapproved-at-launch` | The launcher's [configuration gate](inventory.md#the-launch-gate) found hooks, MCP servers, skills or rules files of the agent's configuration that no trusted allow-list approved, and let the launch go on (`--config-gate report`). `config` holds how many (`total`) and the first of them (kind, scope, source, hash, name). It comes from the launch log (a `config-findings` record of the same launch), so it is the launcher's own word and does not change the verdict; a launch the gate refused has no agent to carry it. |
 
-Both appear in `counts` (`unsafe_mode`, `lifecycle_ancestor`, left out when 0), in `scan`'s header,
+All three appear in `counts` (`unsafe_mode`, `lifecycle_ancestor`, `config_unapproved`, left out when 0), in `scan`'s header,
 and in the [report](report.md). They hold image names and flag names, never command lines. The
 detection rules generated from the same catalog flag lists are in
 [detection](detection.md).

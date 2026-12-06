@@ -45,6 +45,15 @@ func TestGoldenLogTab(t *testing.T) {
 	golden(t, "log-100x24", screen(m))
 }
 
+// The configuration gate: a refused launch has the reason config and names
+// the artifact, a launch it let through is a config record.
+func TestGoldenConfigLog(t *testing.T) {
+	m := NewModel(Options{Theme: ThemeByName("mono"), Gateway: true}, 100, 24)
+	m.Apply(demoConfigData(), nil, testNow)
+	m.Key(R('2'))
+	golden(t, "config-log-100x24", screen(m))
+}
+
 // The enforcement state: the lapsed count in the summary, the reason and
 // outcome in place of the purpose, the enforce line of the detail pane and
 // the enforced records of the log.

@@ -55,10 +55,11 @@ func Decode(line []byte) (launchlog.Record, error) {
 // yields the launcher, which claimed the tag although it started nothing;
 // an attach record yields the attach process and the agent it names, linked
 // only by the launch id (the attach process is the agent's descendant, and
-// only telemetry can show that). Stop records, and the observations of
+// only telemetry can show that); a config-findings record yields the
+// launcher with what the configuration gate found. Stop records, and the observations of
 // 'agent-tag watch', add nothing: they describe no launch claim.
 func Events(rec launchlog.Record) []telemetry.ProcessEvent {
-	if rec.Event != launchlog.Start && rec.Event != launchlog.Refused && rec.Event != launchlog.Attach {
+	if rec.Event != launchlog.Start && rec.Event != launchlog.Refused && rec.Event != launchlog.Attach && rec.Event != launchlog.ConfigFindings {
 		return nil
 	}
 	at, _ := telemetry.ParseTime(rec.Time)
@@ -79,6 +80,13 @@ func Events(rec launchlog.Record) []telemetry.ProcessEvent {
 	if rec.Event == launchlog.Start {
 		out[0].Gateway = rec.Gateway
 		out[0].Receipt, out[0].Chain, out[0].ChainDepth, out[0].SubAgent, out[0].Receipts = rec.Receipt, rec.Chain, rec.ChainDepth, rec.SubAgent, rec.Receipts
+	}
+	if rec.Event == launchlog.ConfigFindings && rec.ConfigTotal+len(rec.Config) > 0 {
+		out[0].Config = &telemetry.ConfigGate{Mode: rec.Gate, Total: max(rec.ConfigTotal, len(rec.Config))}
+		for _, c := range rec.Config {
+			out[0].Config.Artifacts = append(out[0].Config.Artifacts, telemetry.ConfigArtifact{Kind: c.Kind, Agent: c.Agent, Scope: c.Scope, Name: c.Name, Source: c.Source, Hash: c.Hash})
+		}
+		return out
 	}
 	if rec.Event == launchlog.Attach {
 		if rec.AgentPID <= 0 || rec.LaunchID == "" {

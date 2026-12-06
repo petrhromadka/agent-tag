@@ -525,6 +525,15 @@ func launchEvents(recs []launchlog.Record, card *TimelineCard) []TimelineEvent {
 			ev.Kind, ev.Title, ev.Tone = kindLaunch, "Launch refused", "bad"
 			ev.Summary, ev.Reason = clean(r.Reason, maxTimelineText), clean(r.Reason, maxTimelineText)
 			ev.Detail = launchDetail(r)
+			if strings.HasPrefix(r.Reason, launchlog.ReasonConfig+":") {
+				ev.Title, ev.Reason = "Launch refused by the configuration gate", launchlog.ReasonConfig
+				ev.Summary, ev.Detail = firstNonEmpty(configDetail(r), ev.Summary), "gate refuse, the agent was not started"
+			}
+		case launchlog.ConfigFindings:
+			ev.Kind, ev.Tone, ev.Reason = kindLaunch, "warn", launchlog.ReasonConfig
+			ev.Title = fmt.Sprintf("Configuration gate: %d on no allow-list", max(r.ConfigTotal, len(r.Config)))
+			ev.Summary = configDetail(r)
+			ev.Detail = "gate " + r.Gate + ", the launch went ahead"
 		case launchlog.Attach:
 			if card.State == "unknown" {
 				card.State = "running"
@@ -575,6 +584,22 @@ func firstNonEmpty(ss ...string) string {
 		}
 	}
 	return ""
+}
+
+// maxTimelineConfig is how many unapproved artifacts a timeline event names.
+const maxTimelineConfig = 5
+
+// configDetail names the artifacts of a gate record: scope, kind, name and the
+// file they come from, the first few.
+func configDetail(r *launchlog.Record) string {
+	var parts []string
+	for _, c := range r.Config[:min(len(r.Config), maxTimelineConfig)] {
+		parts = append(parts, fmt.Sprintf("%s %s %s (%s)", c.Scope, c.Kind, clean(c.Name, 120), clean(c.Source, 120)))
+	}
+	if more := max(r.ConfigTotal, len(r.Config)) - len(parts); more > 0 && len(parts) > 0 {
+		parts = append(parts, fmt.Sprintf("and %d more", more))
+	}
+	return clean(strings.Join(parts, "; "), maxTimelineText)
 }
 
 func launchDetail(r *launchlog.Record) string {

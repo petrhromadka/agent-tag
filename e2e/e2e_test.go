@@ -120,9 +120,20 @@ func newEnv(t *testing.T, bin string) *env {
 	return &env{t: t, bin: bin, home: filepath.Join(dir, "home"), active: filepath.Join(dir, "agent-tag", "active")}
 }
 
+// isolation moves the account's home directory to an empty directory of the
+// test, so that agent-tag never reads the configuration of the agents (the
+// hooks, MCP servers and rules files that the configuration gate checks) of
+// whoever runs the tests. A test that wants a fake account sets HOME itself
+// in e.extra, which comes later.
+func (e *env) isolation() []string {
+	uh := filepath.Join(filepath.Dir(e.home), "user")
+	return []string{"HOME=" + uh, "USERPROFILE=" + uh, "XDG_CONFIG_HOME=" + filepath.Join(uh, ".config")}
+}
+
 func (e *env) cmd(args ...string) *exec.Cmd {
 	c := exec.Command(e.bin, args...)
 	c.Env = append(os.Environ(), "AGENT_TAG_HOME="+e.home, "AGENT_TAG_MARKER_DIR="+e.active)
+	c.Env = append(c.Env, e.isolation()...)
 	c.Env = append(c.Env, e.extra...)
 	return c
 }

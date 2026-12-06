@@ -76,13 +76,22 @@ hook` before and after every tool call and write an action log ([Action audit](a
    policy rules, then the bindings: the account running the hook, the agent's executable image
    (its SHA-256 and code signature, read only when the tag has such a binding), and the launch
    mode `attach:<kind>`.
-5. **Records.** A marker `<tag id>.<agent pid>.json` in the marker directory, with `launch`,
+5. **Configuration gate.** For a session that is not attached yet, `attach` reads the agent's
+   hooks, MCP servers, skills and rules files (your account's and the project's, the project taken
+   from the hook input's `cwd`) and compares them with the signed allow-lists: `--config-gate report`
+   (default) records what no list approves in a `config-findings` record; `--config-gate refuse`, the
+   machine policy's `config_gate` or a tag with `config: approved` stop the attach (no tag, no marker,
+   a `refused` record with the reason `config`, exit status 2 whatever `--fail-closed` says). A hook
+   that exits 2 does not stop most agents from starting, so this makes the session untagged and
+   visible; start the agent with `run` or `wrap` to keep it from starting at all
+   ([the launch gate](inventory.md#the-launch-gate)).
+6. **Records.** A marker `<tag id>.<agent pid>.json` in the marker directory, with `launch`,
    `agent_pid`, `agent_start` and `session_id`, and an `attach` record in the launch log with the
    same facts plus the attach process's own id and start time. A later hook of the same session
    (or `UserPromptSubmit` under fail-closed) re-verifies the tag and records nothing new; a new
    session in the same process (`/clear`) is recorded again. Markers of exited agents (or of a
    process id another process now has) are removed by the next attach and by `list --prune`.
-6. **Response.** Nothing on stdout, exit status 0. Agents read hook stdout as context (Claude
+7. **Response.** Nothing on stdout, exit status 0. Agents read hook stdout as context (Claude
    Code, Codex) or as JSON (Gemini CLI, Cursor), so `attach` never writes to it. A failure is a
    `note:` on stderr and exit status 0: the session goes on untagged. With `--fail-closed`, or
    `attach_fail_closed` in the machine policy, a failure is exit status 2, which blocks the

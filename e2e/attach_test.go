@@ -140,6 +140,7 @@ func (e *env) startAgentArgs(path string, argv []string, hooks []hookSpec) *runn
 	c := exec.Command(path, argv...)
 	c.Env = append(os.Environ(), "AGENT_TAG_HOME="+e.home, "AGENT_TAG_MARKER_DIR="+e.active,
 		helperEnv+"=hook", "E2E_HOOKS="+string(spec), "E2E_OUT="+out, "E2E_STOP="+stop)
+	c.Env = append(c.Env, e.isolation()...)
 	c.Env = append(c.Env, e.extra...)
 	c.Stderr = os.Stderr
 	if err := c.Start(); err != nil {

@@ -7,6 +7,7 @@ import (
 	"github.com/petrhromadka/agent-tag/internal/binding"
 	"github.com/petrhromadka/agent-tag/internal/framework"
 	"github.com/petrhromadka/agent-tag/internal/tag"
+	"github.com/petrhromadka/agent-tag/internal/telemetry"
 )
 
 // Findings an agent row can carry besides its verdict. A finding says
@@ -24,6 +25,13 @@ const (
 	// s1ngularity and Shai-Hulud pattern: npm install, postinstall script, AI
 	// CLI with a bypass flag).
 	FindingLifecycleAncestor = "lifecycle-ancestor"
+	// FindingConfigUnapproved: the launcher's pre-launch configuration gate
+	// found artifacts (hooks, MCP servers, skills, rules files) of the
+	// agent's configuration that no trusted allow-list approved when it
+	// started or tagged the agent, and went on (the report mode of the
+	// gate; with refuse there is no agent). Self-reported by the launcher:
+	// the verdict does not depend on it.
+	FindingConfigUnapproved = "config-unapproved-at-launch"
 )
 
 // lifecycleDepth bounds how far above an agent the search for a package
@@ -39,8 +47,11 @@ type RowFinding struct {
 	// Flags are the flags that ask for it, as the catalog writes them.
 	Flags []string `json:"flags,omitempty"`
 	// Allowed is set when the agent's valid tag allows the mode.
-	Allowed bool   `json:"allowed,omitempty"`
-	Detail  string `json:"detail"`
+	Allowed bool `json:"allowed,omitempty"`
+	// Config, for a config-unapproved-at-launch finding, is what the
+	// launcher's gate reported.
+	Config *telemetry.ConfigGate `json:"config,omitempty"`
+	Detail string                `json:"detail"`
 	// Frameworks are the threat framework ids of the finding (rules/frameworks.json).
 	Frameworks *framework.Refs `json:"frameworks,omitempty"`
 }
@@ -92,6 +103,20 @@ func (r *Reconciler) findings(n *node) []RowFinding {
 		default:
 			f.Detail = sprintf("%s was started in %s mode (%s) and no valid tag allows it", name, mode, why)
 		}
+		out = append(out, f)
+	}
+	if g.launcher != nil && g.launcher.config != nil && g.launcher.config.Total > 0 {
+		c := g.launcher.config
+		first := c.Artifacts
+		f := RowFinding{Finding: FindingConfigUnapproved, Config: c}
+		f.Detail = sprintf("At launch, %d artifacts of the agent's configuration were on no trusted allow-list", c.Total)
+		if c.Total == 1 {
+			f.Detail = "At launch, 1 artifact of the agent's configuration was on no trusted allow-list"
+		}
+		if len(first) > 0 {
+			f.Detail += sprintf(": the %s %s %q in %s", first[0].Scope, first[0].Kind, first[0].Name, first[0].Source)
+		}
+		f.Detail += " (reported by the launcher)"
 		out = append(out, f)
 	}
 	if v.verdict == Untagged {

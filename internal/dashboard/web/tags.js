@@ -488,6 +488,7 @@
       add('Allowed programs', t.exe, true);
       add('Launch modes', t.launch && t.launch.join(', '));
       add('Tool scope', AT.scopeView(t.scope));
+      add('Configuration gate', t.config === 'approved' ? 'Refuses a launch while the agent\'s hooks, MCP servers, skills or rules files are on no trusted allow-list' : '');
       add('Permission modes', t.modes && t.modes.length ? t.modes.join(', ') + ' (and below)' : 'Interactive only: a bypass or auto-approve flag is refused');
       if (t.links) for (const [k, v] of Object.entries(t.links)) add('Link ' + k, v, true);
       add('Source', t.source && t.source !== 'store' ? ['Pulled from the registry ', h('span', { class: 'mono', text: t.source })] : 'Your own store: a tag file on this machine');
@@ -501,7 +502,7 @@
       if (r.key === 'untrusted') right.append(cmd('Trust the owner key', 'agent-tag trust <public key file of ' + kid12(t) + '>', 'the trust command'));
       right.append(cmd(r.key === 'revoked' ? 'Issue a replacement' : 'Renew: issue a replacement', renewCommand(t), 'the renew command'));
       if (r.key !== 'revoked' && r.key !== 'expired') right.append(cmd('Revoke', 'agent-tag revoke ' + t.id + ' --reason "..."', 'the revoke command'));
-      right.append(h('p', { class: 'muted small', text: 'Copy any options the old tag had (users, programs, launch modes, links) from: agent-tag verify ' + shortId(t.id) }));
+      right.append(h('p', { class: 'muted small', text: 'Copy any options the old tag had (users, programs, launch modes, the configuration gate, links) from: agent-tag verify ' + shortId(t.id) }));
 
       return h('tr', { class: 'detail', id: 'tdetail-' + cssId(t.id) }, h('td', { colspan: COLS + 1 }, h('div', { class: 'detail-cols' }, h('dl', { class: 'kv' }, kv), right)));
     }

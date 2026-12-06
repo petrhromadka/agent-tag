@@ -15,6 +15,9 @@ every request (RFC 9421) with a per\-launch key certified by this device's deleg
 is replaced by the proxy's base URL, e.g. \-\- codex \-c 'openai_base_url={agent\-tag\-proxy}/openai/v1'.
 .SH OPTIONS
 .TP
+\fB\-\-config\-gate\fR \fIstring\fR
+what to do when the agent's configuration (hooks, MCP servers, skills, rules files of the user and of the project) has artifacts that no trusted allow\-list approves: report (default: record them in the launch log and go on) or refuse (do not start the agent; exit 125). The machine policy's config_gate and a tag with config approved can make it refuse; the strictest of the three wins (default report)
+.TP
 \fB\-\-export\-token\fR
 also give the agent the full signed tag in AGENT_TAG_TOKEN and AGENT_TAG_HEADER (a replayable credential)
 .TP

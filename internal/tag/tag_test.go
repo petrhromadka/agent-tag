@@ -151,6 +151,8 @@ func TestValidate(t *testing.T) {
 		"bad link name":    func(p *Payload) { p.Links = map[string]string{"Bad Key": "x"} },
 		"owner too long":   func(p *Payload) { p.Owner = strings.Repeat("x", 201) },
 		"empty host entry": func(p *Payload) { p.Hosts = []string{""} },
+		"unknown config":   func(p *Payload) { p.Config = "yes" },
+		"v1 with config":   func(p *Payload) { p.V, p.ID, p.Config = Version1, "agt_"+f.kid[:12]+"_0123456789ab", ConfigApproved },
 	}
 	for name, mutate := range bad {
 		p := base
@@ -161,6 +163,32 @@ func TestValidate(t *testing.T) {
 	}
 	if err := base.Validate(); err != nil {
 		t.Fatalf("base payload invalid: %v", err)
+	}
+}
+
+// TestConfigClaim: the config claim is signed, survives a round trip, counts
+// as a binding and takes only the value approved.
+func TestConfigClaim(t *testing.T) {
+	f := newFixture(t)
+	id, _ := NewID(f.kid)
+	p := Payload{V: Version, ID: id, KID: f.kid, Owner: "o", Agent: "a", IssuedAt: 10, ExpiresAt: 20}
+	if p.HasBindings() {
+		t.Fatal("a plain payload has bindings")
+	}
+	p.Config = ConfigApproved
+	if !p.HasBindings() {
+		t.Error("config approved is not a binding")
+	}
+	token, err := Sign(f.priv, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tg, err := Parse(token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tg.Config != ConfigApproved {
+		t.Errorf("config after a round trip: %q", tg.Config)
 	}
 }
 

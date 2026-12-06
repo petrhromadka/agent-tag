@@ -95,6 +95,31 @@ type ProcessEvent struct {
 	ChainDepth int      `json:"chain_depth,omitempty"`
 	SubAgent   string   `json:"sub_agent,omitempty"`
 	Receipts   []string `json:"receipts,omitempty"`
+	// Config is self-reported: what the launcher's pre-launch configuration
+	// gate found unapproved when it started or tagged the agent.
+	Config *ConfigGate `json:"config,omitempty"`
+}
+
+// ConfigGate is the result of the pre-launch configuration gate that a
+// launcher reports about itself (the config-findings record of the launch
+// log): the mode it ran in, how many artifacts of the agent's configuration no
+// trusted allow-list approved and the first of them.
+type ConfigGate struct {
+	// Mode is "report" or "refuse".
+	Mode      string           `json:"mode,omitempty"`
+	Total     int              `json:"total"`
+	Artifacts []ConfigArtifact `json:"artifacts,omitempty"`
+}
+
+// ConfigArtifact is one artifact of an agent's configuration (a hook, MCP
+// server, skill or rules file) that no trusted allow-list approved.
+type ConfigArtifact struct {
+	Kind   string `json:"kind"`
+	Agent  string `json:"agent,omitempty"`
+	Scope  string `json:"scope"`
+	Name   string `json:"name"`
+	Source string `json:"source"`
+	Hash   string `json:"hash"`
 }
 
 // Signature is the code signature of an image as the telemetry records it.

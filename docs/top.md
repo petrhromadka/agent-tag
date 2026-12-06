@@ -404,7 +404,38 @@ log: running `top` next to `watch` is fine. `--launch-log FILE` shows another fi
 ```
 
 `f` filters the records by kind (launch, watch, refused), `/` searches them, Enter shows a
-record in full. The list keeps the last 2000 records.
+record in full. The list keeps the last 2000 records. A launch that the [configuration
+gate](inventory.md#the-launch-gate) refused is a `refused` record whose reason is `config`, followed by the
+artifact that no allow-list approves; one it let through is a `config` record with how many there
+were.
+
+```text
+ agent-tag top  on build-1  │ ✗ 3/7 accounted for      1 Agents   2 Log   3 Activity   4 Pending 3
+ 8 launch log records            g gateway view · /home/alice/.local/state/agent-tag/launches.jsonl
+  TIME         EVENT         VERDICT     AGENT        OWNER              PID  DETAIL
+▶ 11:59:20     refused       ✗ refused   ci-bot       Platform team        –  config: the project …
+  11:58:50     config        –           claude       Platform team        –  config: 2 on no allo…
+  11:59:12     agent-start   ○ untagged  Aider        –                 7420  no launcher
+  11:58:00     stop          –           –            –                 5990  exit 0
+  11:54:53     start         –           gemini       Acme Security     6001  tag agt2_660e45fd…
+  11:51:00     refused       ✗ refused   release-bot  Platform team        –  tag revoked: agt2_56…
+  11:46:00     agent-start   ✗ invalid   Claude Code  Platform team     5002  launcher-not-genuine…
+  09:46:00     start         –           claude       Platform team     4243  tag agt2_56475aa7…
+
+─ detail ───────────────────────────────────────────────────────────────────────────────────── 1/8 ─
+  event     refused 2026-12-05 11:59:20
+  why       config · the project hook "SessionStart: sh .claude/setup.sh" (.claude/settings.json)
+            is on no allow-list of a trusted owner
+  tag       agt2_56475aa75463474c0285df5dbf2bcab7_b2452b4091dd0dce
+  owner     Platform team · agent ci-bot
+  process   host build-1
+  launch    run
+
+
+                                                            n: 1 note · scanned 12:00:00 · every 3s
+ ↑↓ select  Enter detail  f filter  / search  g gateway  Tab activity  p pause      ? help  q quit
+```
+
 
 ### The gateway view
 

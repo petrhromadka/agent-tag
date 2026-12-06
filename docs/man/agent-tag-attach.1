@@ -14,6 +14,9 @@ tag against it and records the attachment in a marker file and the launch log.
 \fB\-\-agent\fR \fIstring\fR
 the agent the hook belongs to, as a catalog kind (claude\-code, codex, gemini\-cli, copilot\-cli, opencode, ...) or another name such as cursor (default: the nearest catalog agent)
 .TP
+\fB\-\-config\-gate\fR \fIstring\fR
+what to do when the agent's configuration (hooks, MCP servers, skills, rules files of the user and of the project) has artifacts that no trusted allow\-list approves: report (default: record them in the launch log and go on) or refuse (do not start the agent; exit 125). The machine policy's config_gate and a tag with config approved can make it refuse; the strictest of the three wins (default report)
+.TP
 \fB\-\-fail\-closed\fR
 on failure exit with status 2, which agents that can block the hooked event treat as a block (default: the machine policy's attach_fail_closed)
 .TP

@@ -67,6 +67,10 @@ type Policy struct {
 	// UntaggedStop puts the agents that run untagged in the scope of
 	// enforcement (untagged: stop); they are otherwise never touched.
 	UntaggedStop bool
+	// ConfigGate is the least the pre-launch configuration gate of 'run',
+	// 'wrap' and 'attach' does on this machine: "" (what the command line
+	// says), "report" or "refuse". A command line cannot lower it.
+	ConfigGate string
 }
 
 // DefaultTag is one default_tags entry.
@@ -118,6 +122,7 @@ type file struct {
 	AttachFailClosed bool         `json:"attach_fail_closed,omitempty"`
 	Enforce          string       `json:"enforce,omitempty"`
 	Untagged         string       `json:"untagged,omitempty"`
+	ConfigGate       string       `json:"config_gate,omitempty"`
 }
 
 // Dir returns the policy directory of this machine:
@@ -212,6 +217,12 @@ func Load() (*Policy, error) {
 		p.UntaggedStop = true
 	default:
 		return nil, fmt.Errorf("machine policy %s: untagged must be \"ignore\" or \"stop\", not %q", path, f.Untagged)
+	}
+	switch f.ConfigGate {
+	case "", "report", "refuse":
+		p.ConfigGate = f.ConfigGate
+	default:
+		return nil, fmt.Errorf("machine policy %s: config_gate must be \"report\" or \"refuse\", not %q", path, f.ConfigGate)
 	}
 	return p, nil
 }

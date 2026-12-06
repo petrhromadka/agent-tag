@@ -48,7 +48,8 @@
         "untagged": {"type": "integer"},
         "launchers_without_agent": {"type": "integer"},
         "unsafe_mode": {"type": "integer", "description": "Agents with the finding unsafe-mode (left out when 0)."},
-        "lifecycle_ancestor": {"type": "integer", "description": "Agents with the finding lifecycle-ancestor (left out when 0)."}
+        "lifecycle_ancestor": {"type": "integer", "description": "Agents with the finding lifecycle-ancestor (left out when 0)."},
+        "config_unapproved": {"type": "integer", "description": "Agents with the finding config-unapproved-at-launch (left out when 0)."}
       }
     },
     "processes": {
@@ -94,10 +95,16 @@
               "type": "object",
               "required": ["finding", "detail"],
               "properties": {
-                "finding": {"enum": ["unsafe-mode", "lifecycle-ancestor"]},
+                "finding": {"enum": ["unsafe-mode", "lifecycle-ancestor", "config-unapproved-at-launch"]},
                 "mode": {"enum": ["auto-approve", "bypass"], "description": "unsafe-mode: the loosest mode the command line asks for."},
                 "flags": {"type": "array", "items": {"type": "string"}, "description": "unsafe-mode: the flags of the catalog that were found."},
                 "allowed": {"type": "boolean", "description": "unsafe-mode: a valid tag of the launch allows the mode."},
+                "config": {"type": "object", "description": "config-unapproved-at-launch: what the launcher's configuration gate reported about itself.", "required": ["total"], "properties": {
+                  "mode": {"enum": ["report", "refuse"]},
+                  "total": {"type": "integer", "description": "Artifacts that no trusted allow-list approved."},
+                  "artifacts": {"type": "array", "description": "The first of them.", "items": {"type": "object", "required": ["kind", "scope", "name", "source", "hash"], "properties": {
+                    "kind": {"enum": ["mcp", "skill", "hook", "rules"]}, "agent": {"type": "string"}, "scope": {"enum": ["user", "project"]},
+                    "name": {"type": "string"}, "source": {"type": "string"}, "hash": {"type": "string"}}}}}},
                 "detail": {"type": "string"},
                 "frameworks": {"$ref": "#/$defs/frameworks"}
               }

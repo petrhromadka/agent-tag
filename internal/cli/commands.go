@@ -121,6 +121,7 @@ func (a *App) issue(args []string) int {
 	fs.Var(&signers, "signer", "allow only executables with a valid code signature of this publisher, same as --exe signer:<publisher> (repeatable)")
 	fs.Var(&launch, "launch", "allow only these launch modes: run (agent-tag run), wrap, gateway, attach or attach:<kind> (repeatable)")
 	fs.Var(&modes, "mode", "allow the agent to run in this permission mode and the ones below it: interactive (default), auto-approve or bypass (repeatable). 'run' refuses a command line that asks for a looser mode ('agent-tag catalog show <kind>' lists the flags)")
+	configClaim := fs.String("config", "", "approved: 'run', 'wrap' and 'attach' refuse to start or tag the agent while its configuration (hooks, MCP servers, skills, rules files) has artifacts on no trusted allow-list, whatever --config-gate says (see docs/inventory.md)")
 	fs.Var(&links, "link", "record an id of this agent in another system as name=value, e.g. oidc_sub=<id> (repeatable)")
 	scopeFile := fs.String("scope", "", "sign what the agent may do: a JSON file of allow and deny lists over tools, classes, commands, paths, mcp_servers, mcp_tools, hosts and args, or - for stdin ('agent-tag hook' enforces it, docs/approvals.md)")
 	statusURI := fs.String("status-uri", "", "the URI of the key's status list (RFC-to-be 10100) the tag points at, for a list you publish at a URL; chosen once per key, default urn:agent-tag:status-list:<key id>")
@@ -217,7 +218,7 @@ func (a *App) issue(args []string) int {
 	token, err := tag.Sign(priv, tag.Payload{
 		V: tag.Version, ID: id, KID: kid, Owner: *owner, Agent: *agent, Kind: *kind,
 		Purpose: *purpose, IssuedAt: now.Unix(), ExpiresAt: now.Add(d).Unix(), Hosts: hosts,
-		Users: users, Exe: exes, Launch: launch, Modes: modes, Links: linkMap, ToolScope: toolScope, Status: status,
+		Users: users, Exe: exes, Launch: launch, Modes: modes, Config: *configClaim, Links: linkMap, ToolScope: toolScope, Status: status,
 	})
 	if err != nil {
 		release()
@@ -307,6 +308,7 @@ type tagInfo struct {
 	Exe     []string          `json:"exe,omitempty"`
 	Launch  []string          `json:"launch,omitempty"`
 	Modes   []string          `json:"modes,omitempty"`
+	Config  string            `json:"config,omitempty"`
 	Links   map[string]string `json:"links,omitempty"`
 	// Scope is the tool scope the owner signed: what the agent may do.
 	Scope *tag.ToolScope `json:"scope,omitempty"`
@@ -335,7 +337,7 @@ func infoOf(t *tag.Tag) *tagInfo {
 	return &tagInfo{
 		V: t.V, ID: t.ID, KID: t.KID, Owner: t.Owner, Agent: t.Agent, Kind: t.Kind, Purpose: t.Purpose,
 		Issued: t.Issued().Format(time.RFC3339), Expires: t.Expires().Format(time.RFC3339), Hosts: t.Hosts,
-		Users: t.Users, Exe: t.Exe, Launch: t.Launch, Modes: t.Modes, Links: t.Links, Scope: nonEmptyScope(t.ToolScope), Status: t.StatusRef(), Identity: identity.FromLinks(t.Links),
+		Users: t.Users, Exe: t.Exe, Launch: t.Launch, Modes: t.Modes, Config: t.Config, Links: t.Links, Scope: nonEmptyScope(t.ToolScope), Status: t.StatusRef(), Identity: identity.FromLinks(t.Links),
 	}
 }
 
@@ -490,6 +492,9 @@ func (a *App) printTag(state string, t *tag.Tag, extra []field) {
 	}
 	if sum := t.ToolScope.Summary(); sum != "" {
 		fields = append(fields, field{"scope", sum})
+	}
+	if t.Config != "" {
+		fields = append(fields, field{"config", t.Config})
 	}
 	for _, l := range identity.FromLinks(t.Links) {
 		switch l.Name {

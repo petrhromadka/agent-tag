@@ -32,7 +32,8 @@ type LaunchLog struct {
 // Update reads the records appended since the last call: on the first call
 // the rotated log (launches.jsonl.1) and the whole log, after a rotation the
 // rest of the rotated file and the new one. It keeps the records that claim
-// a launch (start and attach) for Live, and returns every record it read.
+// a launch (start and attach, and the config-findings of a gate that ran for
+// it) for Live, and returns every record it read.
 //
 // Call it before taking the snapshot that Live filters with: a record read
 // before the snapshot names processes that started before it, so a process
@@ -76,7 +77,7 @@ func (l *LaunchLog) Update() ([]launchlog.Record, error) {
 	l.file, l.offset = fi, l.offset+n
 	recs = append(recs, more...)
 	for _, r := range recs {
-		if r.Event == launchlog.Start || r.Event == launchlog.Attach {
+		if r.Event == launchlog.Start || r.Event == launchlog.Attach || r.Event == launchlog.ConfigFindings {
 			l.claims = append(l.claims, r)
 		}
 	}

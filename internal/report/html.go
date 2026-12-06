@@ -678,6 +678,8 @@ func findingLabel(f reconcile.RowFinding) string {
 		return f.Mode + " mode"
 	case reconcile.FindingLifecycleAncestor:
 		return "package script"
+	case reconcile.FindingConfigUnapproved:
+		return "unapproved configuration"
 	}
 	return f.Finding
 }
