@@ -192,6 +192,9 @@ func (rep *Report) WriteMarkdown(w io.Writer) error {
 	if rep.Cloud != nil {
 		rep.Cloud.writeMarkdown(&b)
 	}
+	if rep.Egress != nil {
+		rep.Egress.writeMarkdown(&b)
+	}
 	var notes []string
 	for _, r := range rep.agents {
 		for _, n := range r.Notes {

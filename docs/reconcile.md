@@ -649,6 +649,58 @@ the **Cloud agents** section of the report and the fleet view. A run with only c
 process counts. Everything about the evidence, the shapes each vendor documents and what the verdicts are
 worth is in [cloud-agents.md](cloud-agents.md). `--input git:-` is refused: the repository is a directory.
 
+## AI egress attribution
+
+Process telemetry shows who started an agent. Network telemetry shows who talks to a model API, and a
+process that calls one without any verdict behind it is an agent nobody vouches for: a script with an SDK,
+a tool somebody installed, an agent started around agent-tag. Six more inputs read network telemetry and
+join it with the verdicts and with the [endpoint catalog](../catalog/README.md#the-endpoint-catalog)
+(`catalog/endpoints.json`: the model APIs, inference platforms, aggregators, gateways, relays, developer
+tools and web assistants that agents reach, each with its provider, confidence, source and, where the
+provider documents them, address ranges):
+
+| `--input` | What it reads | Names the process? |
+| --- | --- | --- |
+| `sysmon-net:<file>` | Sysmon event 3 (network connection, outbound) and event 22 (DNS query), from `wevtutil` XML or `evtx_dump` JSON. The file of the process creations can be read again as it is; other events are skipped. | yes: `ProcessGuid` and `ProcessId` |
+| `defender-net:<file>` | Defender `DeviceNetworkEvents`, as CSV or JSON of advanced hunting, Graph or the Defender for Endpoint API. | yes: `InitiatingProcessId` with `InitiatingProcessCreationTime` |
+| `elastic-net:<file>` | ECS `network` and `dns` events (Elastic Defend, Winlogbeat with Sysmon, Auditbeat), as documents, hits or a `_search` response. | yes: `process.entity_id`, `process.pid` and `process.start` |
+| `zeek:<file>` | Zeek `dns.log` and `conn.log`, as the default tab separated text or as JSON lines; give each log as its own `--input`. | no: the client address |
+| `proxy:<file>` | A web proxy log as CSV (`time, host, user, url, bytes`, and a `client` column if there is one). `--proxy-columns time=ts,host=cs-host,user=cs-username,url=cs-uri,client=c-ip` maps the columns of another product. | no: the account, and the client address if the log has one |
+| `network:<file>` | Normalized events, one JSON object per line ([the type](../internal/telemetry/network/network.go)), for telemetry that has no reader. | as the object says |
+
+```sh
+agent-tag reconcile --input sysmon:processes.xml --input sysmon-net:processes.xml \
+    --input zeek:dns.log --input zeek:conn.log --client-map 10.0.3.13=build-3.example.com
+```
+
+**The join.** A network event that names a process joins the process tree by device and entity id, or by
+device, process id and start time (and, where the log has no start time, by the latest process with that id
+that started before the event: ids are reused). The host of an event is the name the record gives. A
+connection that names no host (Sysmon event 3, Zeek `conn.log`) is named by the latest DNS answer **the
+same client** got for that address in the `--dns-window` before it (default 5 minutes: the Agent Detector
+paper measured one to five minutes for the Windows DNS cache), and failing that by the address ranges the
+endpoint catalog documents (Anthropic publishes its API ranges). A log that names no device (Zeek, a proxy)
+is placed by `--client-map <address>=<device>`, by an address that another input names together with a device,
+or by a client that is itself a device name.
+
+**The findings.** Only hosts of the endpoint catalog count, and **a host the catalog marks `shared`
+(a website that is also an API, a model hub, a cloud AI service) never makes a finding**.
+
+| Finding | When |
+| --- | --- |
+| `egress-unattributed` | A process (or, for a log that names none, a device or an account) reached an AI endpoint and no valid verdict (`verified`, or `other-owner`) stands behind it: the process is untagged, claims a tag that does not hold, belongs to no agent the catalog knows, or is not in the process telemetry at all (reason `no-verdict`, `process-not-in-telemetry`, `device-has-no-accepted-agent`, `account-has-no-accepted-agent`, `client-not-in-telemetry`). Descendants of a verified agent inherit its verdict. Browsers and editors (the catalog's `browsers` and `editors`) are left alone, as the [LLM-egress rules](detection.md#llm-egress-heuristic) leave them. |
+| `egress-outside-scope` | A process with a valid verdict reached an AI host that the `hosts` matcher of its tag's [tool scope](approvals.md#the-scope-in-the-tag) does not allow (an `allow` list without it, or a `deny` entry that matches). It needs a log that names the process; a tag without a `hosts` scope has none to break. |
+| `relay-candidate` | An agent is pointed at a host that is in no catalog: a base-URL variable of the catalog (`ANTHROPIC_BASE_URL`, `OPENAI_BASE_URL`, `GOOGLE_GEMINI_BASE_URL` and the families the Agent Detector paper lists) on the agent's command line or on one of its ancestors' (a shell that set it for the agent), or a request of the agent on a model API path (`/v1/messages`, `/v1/chat/completions`, ...) to such a host. Loopback hosts and the gateway of the launch (`run --proxy`) are left alone. |
+
+A device-level verdict is the weakest: a log without processes can say that a device ran an agent with a valid
+verdict at the time, not that this agent made the connection. Zeek and a proxy therefore report only
+`egress-unattributed`, and only for devices and accounts that ran no such agent.
+
+The report is the member `egress` of the JSON ([schema](schema/reconcile.schema.json)), the section **AI egress** of
+`summary.md`, the **Unattributed AI egress** section of the [report](report.md) (per host, with entries in "What to do"),
+the findings of the Reconcile page of the dashboard and one SIEM event per finding. `--endpoints <file>` reads another
+endpoint catalog; `agent-tag catalog` and `go run ./cmd/rulegen` use the built-in one.
+
 ## Outputs
 
 **`reconcile.json`** (`--format json`) is the full report, described by its
@@ -737,6 +789,7 @@ agent-tag reconcile --input <format>:<file> [--input ...]
     [--launcher-signer <publisher>]... [--hash-file <file>]... [--catalog <file>]
     [--device <name>] [--pub <file>]... [--revocations <file>]... [--home <dir>]
     [--gateway-log <file>]... [--action-log <file>]... [--out <dir>] [--format md|json|csv|otlp]
+    [--proxy-columns <role=name,...>] [--client-map <address>=<device>]... [--dns-window 5m] [--endpoints <file>]
 agent-tag reconcile --from <source> [--from ...] [--push <target>]... [--connectors <file>]
     [--state <dir>] [--lookback 24h] [--overlap 15m] [--interval <duration> | --since <time> [--until <time>]]
     [--input ...] [the flags above]
@@ -756,6 +809,7 @@ agent-tag reconcile --from <source> [--from ...] [--push <target>]... [--connect
 | `--pub`, `--revocations`, `--home` | As for `verify`. |
 | `--gateway-log` | A gateway log (JSON lines, `-` for stdin) to join with the launches; see [Gateway logs](#gateway-logs). Repeatable. |
 | `--action-log` | An action log (`actions.jsonl` of `agent-tag hook`, `-` for stdin) to join with the launches; see [Action logs](#action-logs). Repeatable. |
+| `--proxy-columns`, `--client-map`, `--dns-window`, `--endpoints` | For the network inputs ([AI egress attribution](#ai-egress-attribution)): the column map of a `proxy` log, the device of a client address, how long a DNS answer names an address (default 5m), and another endpoint catalog. |
 | `--out` | Write `reconcile.json`, `lookup.csv` and `summary.md` into a directory. |
 | `--frameworks` | Add the `frameworks` column (MITRE ATLAS and OWASP ids) to the CSV lookup table; the JSON always has the ids. |
 | `--format` | What to print on stdout without `--out`: `md`, `json`, `csv` or `otlp` (the verdicts as OpenTelemetry log records). |
@@ -785,6 +839,11 @@ trust problem (or, with connectors, a source or target that failed), and 2 a usa
   in a browser never appear in endpoint process telemetry. Agents that run in the cloud are judged
   from a GitHub audit log export and from commits, which say less than a process does (see
   [cloud-agents.md](cloud-agents.md)).
+- **Network telemetry joins only as well as it names things.** A log that names no process (Zeek, a proxy) is
+  judged per device and account: a verified agent on a device hides an unattributed process on the same
+  device, and an account that runs a verified agent anywhere hides its other traffic. A DNS answer names an
+  address for the window and no longer, a CDN address that another host also uses can be named wrongly in
+  that window, and traffic over DoH, a VPN or a relay is not seen. See [limits](limits.md#ai-egress).
 - **The inventory join is by names.** Defender gives local agents no id that matches a process, so
   `agentsinfo` joins by device, account and the catalog's name of the agent. Two devices that differ
   only after the first dot, or two accounts that differ only in the domain, are not told apart.

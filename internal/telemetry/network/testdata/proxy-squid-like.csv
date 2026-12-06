@@ -1,0 +1,5 @@
+ts,c-ip,cs-username,cs-host,cs-uri,sc-bytes
+2026-12-01 10:21:10,10.0.1.11,builder,api.anthropic.com,https://api.anthropic.com/,6800
+2026-12-01 10:22:10,10.0.1.11,builder,api.openai.com,https://api.openai.com/,6800
+2026-12-01 10:23:10,10.0.3.13,contractor,api.openai.com,https://api.openai.com/,6800
+2026-12-01 10:24:10,10.0.3.13,contractor,openrouter.ai,https://openrouter.ai/,6800

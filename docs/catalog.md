@@ -65,10 +65,22 @@ Some agents have no process of their own, and the catalog says so instead of gue
 - **Windsurf**: the editor's process names stay on the editors list, which the LLM-egress rules
   leave alone; the catalog entry is the Devin harness (`devin`) that its agent runs as.
 
+## The endpoint catalog
+
+Next to the agent catalog there is a second one, [`catalog/endpoints.json`](../catalog/endpoints.json): the
+hosts of the model APIs and AI services that agents talk to (about 200 of them: model providers, inference
+platforms, aggregators, gateways, relays, developer tools, web assistants), each with its provider, category,
+confidence, source and, where the provider documents them, address ranges, and the `shared` mark for hosts that
+also serve other traffic. The LLM-egress rules list its model and agent backends, and `reconcile` matches
+network telemetry against it ([AI egress attribution](reconcile.md#ai-egress-attribution)). Its members and what
+the confidence levels mean are in [catalog/README.md](../catalog/README.md#the-endpoint-catalog); it is a
+snapshot, mostly taken from the Agent Detector paper's catalog and the agents' vendor sources, and it has not
+been checked against live endpoints. `agent-tag reconcile --endpoints <file>` reads another one.
+
 ## Detection content comes from it
 
 The "known agent without a tag" rules and the LLM-egress model host lists in [`rules/`](../rules/)
-are generated from the catalog:
+are generated from the catalogs:
 
 ```sh
 go run ./cmd/rulegen          # rewrite the lists of every rule
@@ -85,6 +97,9 @@ catalog entry, an attach statement and one `go run ./cmd/rulegen`; the steps are
 
 - The catalog parses, every agent has sources and install paths, and no agent's process name is also
   an editor or browser name that the egress rules skip (`catalog`).
+- The endpoint catalog parses, every entry has a source (and every range a source of its own), every
+  host an agent calls and every host the rules listed before it is in it, and the generated rules list
+  all of them (`catalog`, `rules`: `go test ./catalog ./rules -run Endpoints`).
 - Every rule file is what the generator writes, and every agent, shim, marker and host is in every
   rule that should list it (`rules`, including the Kusto emulator job on the KQL).
 - Every catalog agent has an attach statement, and the generated plans match it (`internal/integrate`).

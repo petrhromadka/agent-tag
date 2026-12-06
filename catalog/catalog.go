@@ -35,8 +35,9 @@ type Catalog struct {
 	// for claude.cmd): such a process is an agent when its command line
 	// names a shim.
 	ScriptHosts []string `json:"script_hosts"`
-	// LLMAPIDomains are the model API hosts of the model providers, which
-	// custom agents (SDK scripts) call, for the LLM-egress detection rules.
+	// LLMAPIDomains are further model API hosts of the model providers, for the
+	// LLM-egress detection rules. The built-in catalog lists none: they are in
+	// endpoints.json, with their categories, confidence and sources.
 	LLMAPIDomains []Domain `json:"llm_api_domains"`
 	// Browsers and Editors are the image names of web browsers and of
 	// editors with built-in AI features. The LLM-egress rules leave their
@@ -46,6 +47,11 @@ type Catalog struct {
 	// Lifecycle says how package managers start install scripts, for the
 	// lifecycle-ancestor finding; nil turns the finding off.
 	Lifecycle *Lifecycle `json:"lifecycle,omitempty"`
+
+	// Endpoints is the endpoint catalog the LLM-egress rules and reconcile's
+	// egress join use: endpoints.json (DefaultEndpoints) unless the caller sets
+	// another. It is not part of the agent catalog file.
+	Endpoints *Endpoints `json:"-"`
 
 	byName  map[string]*Agent
 	interp  map[string]bool
@@ -280,6 +286,7 @@ func Parse(data []byte) (*Catalog, error) {
 	if c.V != Version {
 		return nil, fmt.Errorf("unsupported catalog version %d (want %d)", c.V, Version)
 	}
+	c.Endpoints = DefaultEndpoints()
 	c.byName = map[string]*Agent{}
 	c.interp = setOf(c.Interpreters)
 	c.hosts = setOf(c.ScriptHosts)
@@ -466,8 +473,10 @@ func checkHost(h string) error {
 }
 
 // LLMDomains returns every model API host the catalog knows, sorted and
-// without repeats: the agents' llm_domains and the providers'
-// llm_api_domains. The LLM-egress rules list exactly these.
+// without repeats: the model and agent backends of the endpoint catalog
+// (endpoints.json), the agents' llm_domains and the providers' llm_api_domains
+// of an agent catalog file that still has them. The LLM-egress rules list
+// exactly these.
 func (c *Catalog) LLMDomains() []string {
 	seen := map[string]bool{}
 	var out []string
@@ -484,6 +493,9 @@ func (c *Catalog) LLMDomains() []string {
 	}
 	for _, d := range c.LLMAPIDomains {
 		add(d.Host)
+	}
+	for _, h := range c.Endpoints.RuleHosts() {
+		add(h)
 	}
 	sort.Strings(out)
 	return out

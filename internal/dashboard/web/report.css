@@ -75,6 +75,8 @@
 .rp-kind .rp-sub { margin-bottom: 8px; max-width: 80ch; }
 .rp-items { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .rp-items > li { overflow-wrap: anywhere; }
+.rp-egress { margin-top: 10px; gap: 12px; }
+.rp-egress .rp-eg-who { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin-bottom: 2px; }
 .rp-refused { color: var(--invalid-ink); }
 .rp-pair + .rp-pair::before { content: ", "; }
 .rp-file { overflow-wrap: anywhere; }

@@ -674,6 +674,25 @@
       "atlas_mitigations": ["AML.M0037", "AML.M0028"],
       "owasp_agentic": ["ASI03"],
       "owasp_nhi": ["NHI5:2025"]
+    },
+    "egress-unattributed": {
+      "why": "A process, device or account reached a model API or another AI service and no valid tag stands behind it: an agent nobody vouches for.",
+      "atlas": ["AML.T0103"],
+      "atlas_mitigations": ["AML.M0024", "AML.M0026"],
+      "owasp_agentic": ["ASI10"],
+      "owasp_nhi": ["NHI4:2025"]
+    },
+    "egress-outside-scope": {
+      "why": "A verified agent reached an AI host that the hosts scope signed into its tag does not allow.",
+      "atlas_mitigations": ["AML.M0037", "AML.M0028"],
+      "owasp_agentic": ["ASI03"],
+      "owasp_nhi": ["NHI5:2025"]
+    },
+    "relay-candidate": {
+      "why": "An agent is pointed at an API host that is in no catalog (a base-URL variable, or a request on a model API path): a relay or a gateway between the agent and its model provider.",
+      "atlas": ["AML.T0096"],
+      "owasp_agentic": ["ASI04"],
+      "owasp_llm": ["LLM03:2025"]
     }
   },
   "unmapped": {
@@ -683,7 +702,14 @@
     "bad-path": "Operational: the request path is malformed.",
     "upstream-error": "Operational: the upstream model API failed or was unreachable.",
     "verifier-unavailable": "Operational: the gateway could not load its trust material and refuses everything. That is an outage, not an attack.",
-    "halted": "Operator control: a person ordered every agent (or one owner's agents) stopped with 'agent-tag halt'. It is the response to a threat, not a finding about the agent, so it maps to none."
+    "halted": "Operator control: a person ordered every agent (or one owner's agents) stopped with 'agent-tag halt'. It is the response to a threat, not a finding about the agent, so it maps to none.",
+    "no-verdict": "Says how an egress-unattributed finding was reached (the process is known and no agent verdict covers it); the finding carries the ids.",
+    "process-not-in-telemetry": "Says how an egress-unattributed finding was reached (the network telemetry names a process the process telemetry does not have); the finding carries the ids.",
+    "device-has-no-accepted-agent": "Says how an egress-unattributed finding was reached (a network log without processes: no agent with a valid verdict ran on the device); the finding carries the ids.",
+    "account-has-no-accepted-agent": "Says how an egress-unattributed finding was reached (a proxy log with accounts only: the account runs no agent with a valid verdict); the finding carries the ids.",
+    "client-not-in-telemetry": "Says how an egress-unattributed finding was reached (a client address that no telemetry names); the finding carries the ids.",
+    "base-url-variable": "Says how a relay-candidate finding was reached (a base-URL variable on a command line); the finding carries the ids.",
+    "model-api-path": "Says how a relay-candidate finding was reached (a request on a model API path); the finding carries the ids."
   },
   "rules": {
     "sigma/agent-tag-inventory.yml": {

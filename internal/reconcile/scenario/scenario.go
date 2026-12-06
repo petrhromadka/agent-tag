@@ -125,6 +125,9 @@ var (
 	C1 = "agt2_" + tag.Fingerprint(pubOf(Mine)) + "_00000000000000c1"
 	C2 = "agt2_" + tag.Fingerprint(pubOf(Mine)) + "_00000000000000c2"
 	C3 = "agt2_" + tag.Fingerprint(pubOf(Other)) + "_00000000000000c3"
+	// E1 is the tag of the egress cases (docs/reconcile.md, "AI egress
+	// attribution"): its tool scope allows the Anthropic API hosts and no other.
+	E1 = "agt2_" + tag.Fingerprint(pubOf(Mine)) + "_00000000000000e1"
 )
 
 // T4Expires is when T4 expires; T5Revoked is when T5 is revoked.
@@ -227,6 +230,11 @@ func Tags() map[string]string {
 		T8: mustSign(Mine, tag.Payload{
 			V: tag.Version, ID: T8, KID: fpMine, Owner: "Platform team", Agent: "refactor-bot", Kind: "claude-code",
 			Purpose: "refactoring", IssuedAt: Issued.Unix(), ExpiresAt: Expires.Unix(), Modes: []string{"auto-approve"},
+		}),
+		E1: mustSign(Mine, tag.Payload{
+			V: tag.Version, ID: E1, KID: fpMine, Owner: "Platform team", Agent: "docs-writer", Kind: "claude-code",
+			Purpose: "writes documentation", IssuedAt: Issued.Unix(), ExpiresAt: Expires.Unix(),
+			ToolScope: &tag.ToolScope{Hosts: &tag.ScopeList{Allow: []string{"api.anthropic.com", "*.anthropic.com"}}},
 		}),
 		C1: mustSign(Mine, tag.Payload{
 			V: tag.Version, ID: C1, KID: fpMine, Owner: "Platform team", Agent: "copilot-web", Kind: "copilot-cloud-agent",
@@ -512,6 +520,9 @@ func GoldenSIEM(t *testing.T, rep *reconcile.Report, name string, f siemfmt.Form
 	}
 	if rep.Inventory != nil {
 		want += len(rep.Inventory.Findings)
+	}
+	if rep.Egress != nil {
+		want += len(rep.Egress.Findings)
 	}
 	lines := strings.Split(strings.TrimSuffix(b.String(), "\n"), "\n")
 	if b.Len() == 0 {

@@ -32,6 +32,12 @@
     'no-gateway-traffic': 'The launcher said it pointed its agent at a gateway, and no gateway record names the launch. The agent may bypass the gateway.',
   };
 
+  const EGRESS_FINDINGS = {
+    'egress-unattributed': 'Something talked to an AI endpoint and no valid tag stands behind it: an untagged process, a claim that fails, or (for a log without processes) a device or account that runs no verified agent.',
+    'egress-outside-scope': 'A verified agent reached an AI host that the hosts scope signed into its tag does not allow.',
+    'relay-candidate': 'An agent is pointed at an API host that is in no catalog: a relay between the agent and its model provider, or a provider the catalog lacks.',
+  };
+
   function commandBlock(text) { return h('pre', { class: 'rp-cmd', text }); }
 
   function th(cols) { return h('thead', {}, h('tr', {}, cols.map((x) => h('th', { scope: 'col', text: x })))); }
@@ -61,7 +67,7 @@
     const waitTimer = setTimeout(() => { wait.hidden = false; }, 700);
 
     const sec = {};
-    for (const k of ['fresh', 'tiles', 'findings', 'devices', 'agents', 'launchers', 'llm', 'inputs', 'problems']) sec[k] = h('div', { class: 'rp-' + k });
+    for (const k of ['fresh', 'tiles', 'findings', 'devices', 'agents', 'launchers', 'llm', 'egress', 'inputs', 'problems']) sec[k] = h('div', { class: 'rp-' + k });
     const viewBar = h('div', { class: 'rp-viewbar' });
     let tbl = null;
     let data = null;
@@ -106,7 +112,7 @@
     }
 
     // findings builds the list of what needs a look, worst first.
-    function findings(list, launchers, llmFindings) {
+    function findings(list, launchers, llmFindings, egressFindings) {
       const rows = [];
       const invalid = list.filter((a) => catOf(a) === 'claim-invalid');
       const posing = invalid.filter((a) => a.claims_my_key);
@@ -137,6 +143,11 @@
       for (const [kind, n] of byKind) {
         rows.push({ key: 'llm-' + kind, badge: tone('warn', kind), n, text: LLM_FINDINGS[kind] || 'Gateway traffic that does not add up.', to: sec.llm });
       }
+      const byEgress = new Map();
+      for (const f of egressFindings) byEgress.set(f.finding, (byEgress.get(f.finding) || 0) + 1);
+      for (const [kind, n] of byEgress) {
+        rows.push({ key: 'egress-' + kind, badge: tone('warn', kind), n, text: EGRESS_FINDINGS[kind] || 'AI traffic that does not add up.', to: sec.egress });
+      }
       if (launchers.length) {
         rows.push({ key: 'launchers', badge: tone('', 'launcher without agent'), n: launchers.length,
           text: 'A launcher whose agent process is not in the telemetry: it may have ended before the EDR saw it, or the telemetry has a gap.', to: sec.launchers });
@@ -153,8 +164,8 @@
       return rows;
     }
 
-    function findingsCard(list, launchers, llmFindings) {
-      const rows = findings(list, launchers, llmFindings);
+    function findingsCard(list, launchers, llmFindings, egressFindings) {
+      const rows = findings(list, launchers, llmFindings, egressFindings);
       const attention = rows.filter((r) => !r.info).length;
       const body = [];
       if (!attention) {
@@ -297,6 +308,28 @@
       return card('h-llm', 'Model API traffic', 'What the gateway logs say about each launch the report knows.', null, ...parts);
     }
 
+    // egressCard lists the AI egress findings per host, with the existing finding styles of the page.
+    function egressCard(eg, devFilter) {
+      if (!eg) return null;
+      const finds = (eg.findings || []).filter((f) => !devFilter || !f.device || f.device === devFilter);
+      const hosts = [...new Set(finds.map((f) => f.host))];
+      const parts = [];
+      for (const host of hosts) {
+        const items = finds.filter((f) => f.host === host);
+        const prov = (eg.hosts || []).find((x) => x.host === host);
+        parts.push(h('div', { class: 'rp-kind' },
+          h('div', { class: 'rp-kind-h' }, h('span', {}, h('strong', { text: host }), prov && prov.provider ? h('span', { class: 'muted', text: ' · ' + prov.provider }) : null), h('span', { class: 'num', text: plural(items.length, 'finding') })),
+          h('ul', { class: 'rp-items rp-egress' }, items.slice(0, 50).map((f) => h('li', {},
+            h('div', { class: 'rp-eg-who' }, tone('warn', f.finding), ' ', h('span', { text: f.process ? f.process + (f.pid ? ' (pid ' + f.pid + ')' : '') : (f.via === 'account' ? 'account ' + f.account : f.via === 'device' ? 'a device' : 'client ' + (f.client || '?')) }),
+              f.device ? h('span', { class: 'muted', text: ' on ' + f.device }) : null, h('span', { class: 'muted', text: ' · ' + plural(f.events, 'event') })),
+            h('div', { class: 'cell-sub', text: f.detail }))),
+          items.length > 50 ? h('li', { class: 'muted', text: '... and ' + (items.length - 50) + ' more' }) : null)));
+      }
+      if (!parts.length) parts.push(h('div', { class: 'card-body muted', text: 'No AI traffic without an accepted verdict behind it' + (devFilter ? ' on ' + devFilter : '') + '.' }));
+      const c = eg.counts;
+      return card('h-eg', 'Unattributed AI egress', plural(c.matched, 'network event') + ' to AI endpoints, ' + c.attributed + ' with a valid verdict behind them. Shared hosts make no finding.', null, ...parts);
+    }
+
     function inputsCard() {
       if (!data.inputs || !data.inputs.length) return null;
       const total = data.inputs.reduce((s, i) => s + i.events, 0);
@@ -322,6 +355,7 @@
       const list = data.agents.filter(byDev);
       const launchers = (data.launchers || []).filter(byDev);
       const llmFinds = data.llm ? (data.llm.findings || []).filter((f) => !view.device || !f.device || f.device === view.device) : [];
+      const egressFinds = data.egress ? (data.egress.findings || []).filter((f) => !view.device || !f.device || f.device === view.device) : [];
 
       const t = new Date(data.modified);
       head.sub.textContent = data.file + ' · written ' + (isNaN(t) ? 'at an unknown time' : clock(data.modified) + ' (' + ago(data.modified) + ')') + ' · '
@@ -330,10 +364,11 @@
       const set = (k, node) => { sec[k].replaceChildren(...(node ? [node] : [])); };
       set('fresh', freshness());
       set('tiles', tiles(list));
-      set('findings', findingsCard(list, launchers, llmFinds));
+      set('findings', findingsCard(list, launchers, llmFinds, egressFinds));
       set('devices', devicesCard());
       set('launchers', launchersCard(launchers));
       set('llm', llmCard(data.llm, view.device));
+      set('egress', egressCard(data.egress, view.device));
       set('inputs', inputsCard());
       set('problems', problemsCard());
 

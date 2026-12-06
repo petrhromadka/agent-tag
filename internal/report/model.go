@@ -245,6 +245,10 @@ type Report struct {
 	// servers) that the audit log of a GitHub organisation and the commits of a
 	// repository show; nil when no input has any.
 	Cloud *reconcile.Cloud
+	// Egress is the join of network telemetry with the verdicts and the AI
+	// endpoint catalog (docs/reconcile.md, "AI egress attribution"); nil when no
+	// input has any.
+	Egress *reconcile.Egress
 	// Timelines are the top agents' activity along a time axis, as static SVG in the HTML report.
 	Timelines []AgentTimeline
 	// Configs are the inventories of the inputs that carry one, in input
