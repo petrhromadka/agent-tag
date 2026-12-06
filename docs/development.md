@@ -136,6 +136,11 @@ repository (see [Documentation](#documentation) below).
   `scripts/validate-demo.sh` against it ([Demo lab](demo-lab.md#ci)). The README recordings are VHS
   tapes in `docs/assets/tapes/`, rendered in a sandbox by `scripts/render-demo.sh`
   ([Recordings](recordings.md)); they are committed, and nothing in CI renders them.
+- EDR detection lab (v73): `deploy/demo/compose.edr.yaml` and its scripts in `deploy/demo/edr`
+  (the image is the `edr` stage of `deploy/demo/Dockerfile`); the `edr-lab` job of CI shellchecks
+  them and runs `scripts/validate-edr-lab.sh`, which runs the one documented command against a real
+  Elasticsearch ([Demo lab](demo-lab.md#edr-detection-lab-elastic)). Its sensor is a shell script that
+  writes ECS events from `/proc`; the lab checks the verdicts, not an EDR.
 - CI builds the release for all six targets once (the `release-candidate` job) and checks the release
   machinery of [Install](install.md) against that build: the `reproducible` job builds every
   target a second time (`scripts/check-reproducible.sh --use-a`) and requires the same bytes,

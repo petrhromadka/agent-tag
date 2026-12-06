@@ -2,7 +2,10 @@
 
 Status: contract-tested against documented response shapes, and integration-tested in CI against a
 single-node Elasticsearch 9.5.7 container (`scripts/validate-elastic.sh`, job `elastic`). Not
-live-tested against a production deployment or Elastic Cloud.
+live-tested against a production deployment or Elastic Cloud. To watch the whole loop once, with a
+tagged agent, an impostor and an untagged agent, run the [EDR lab](../demo-lab.md#edr-detection-lab-elastic)
+(`docker compose -f deploy/demo/compose.edr.yaml up --build --abort-on-container-exit`); it uses
+this connector with the privileges below.
 
 ## Configuration
 

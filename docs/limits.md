@@ -1314,3 +1314,37 @@ or faster from one hour to the next, so a run of last week is not a baseline).
     The installer test for Windows had a wait of two minutes in each of its two jobs (the server of the
     test was stopped with `Stop-Job`, which waits for a blocked listener); that is fixed and it is most of the
     time the new CI saves.
+
+## EDR detection lab (v73)
+
+What the [EDR lab](demo-lab.md#edr-detection-lab-elastic) (`deploy/demo/compose.edr.yaml`) does not show.
+
+1. **The sensor is a shell script, not an EDR.** `deploy/demo/edr/endpoint.sh` reads `/proc` and writes
+   documents that have the field names of Elastic Defend's process events. Elastic Defend, the Elastic Agent and
+   Fleet are not in the lab, so nothing of how Defend records a process (its timing, its event ordering, a
+   process that exits before its start event is written, hashes it does not compute) is exercised. The
+   [Elastic connector](connectors/elastic.md#limits) is the same code as in a deployment.
+2. **The DNS events are made up.** The script writes one `lookup_requested` event per agent for the model API
+   host of its catalog entry; no name is resolved and the container has no route out. Elastic Defend records
+   DNS events with a process on Linux only from 9.3 ([install notes](../rules/elastic/install.txt)), which the
+   lab does not test.
+3. **No Kibana, so no alert.** The rule `agent-tag-llm-egress-verdicts` is not imported or scheduled: its ES|QL text
+   is read out of `rules/elastic/llm-egress.ndjson` and run once, over every DNS event, with two columns
+   added. The Kibana import of that file is still not tested against a live tenant.
+4. **Plain indices, not data streams.** Elastic Defend writes data streams (`logs-endpoint.events.process-default`);
+   the lab writes `logs-endpoint.events.process-lab` through a priority 500 index template, because an index
+   cannot take a name that the built-in `logs-*-*` data stream template claims otherwise. Mappings are the ECS
+   fields the reader uses, not the full Defend mapping.
+5. **One forgery, one host.** The impostor is the plainest one: a launcher whose image is not a build the owner
+   vouches for (`launcher-not-genuine`, attack A of [Reconcile](reconcile.md#verdicts)). A copy of the genuine
+   launcher with a stolen tag id and a wrong binding, a revoked or expired tag, another owner's tag and a
+   receipt chain are not in it; the tests of `reconcile` cover them on fixtures. The host name, the account
+   and the process ids are those of one container.
+6. **Throwaway and not hardened as a deployment.** Security is on and the password is in
+   `compose.edr.yaml` (`agent-tag-lab-password`), TLS is off, the one node has a 768 MB heap and a 2 GB limit,
+   and the lab joins Elasticsearch's network namespace so that the connector's plain-http-on-loopback rule
+   holds. A deployment uses TLS and an API key per [Elastic connectors](connectors/elastic.md#configuration).
+7. **Built from the network.** The lab image installs `curl` and `jq` from Alpine's package repository when it
+   is built, and pulls Elasticsearch 9.5.7 by tag and digest; with no network the lab does not start. It was
+   run with Compose v2 on Linux in CI and not on macOS or Windows (Docker Desktop), and the Elastic image
+   needs 2 GB of memory the Docker Desktop VM may not give.

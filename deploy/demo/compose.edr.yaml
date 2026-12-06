@@ -1,0 +1,72 @@
+# The agent-tag EDR detection lab: Elasticsearch, a sample endpoint and agent-tag reconcile, started
+# with one command
+#
+#   docker compose -f deploy/demo/compose.edr.yaml up --build --abort-on-container-exit
+#
+# What happens: the `lab` container is the owner, the endpoint and the SOC in turn (deploy/demo/edr).
+# It creates an owner key and a tag; prepares Elasticsearch with index templates and least-privilege
+# identities; runs three agents for real (one under `agent-tag run`, one whose command line copies
+# the tag id behind a launcher that is not agent-tag, and one that nobody launched) while a sensor
+# writes the ECS process events an EDR would record and ships them to Elasticsearch; runs
+# `agent-tag reconcile --from es --push es-lookup`; and reads the verdicts and the hits of the
+# shipped Elastic rule back with ES|QL. It prints one `verified`, one `claim-invalid` and one
+# `untagged`, and ends with exit code 0 when all of that is so, which stops Elasticsearch too
+# (--abort-on-container-exit).
+#
+# `lab` joins the network namespace of `elasticsearch` (network_mode), so that it reaches
+# Elasticsearch on 127.0.0.1: the connectors send credentials over plain http to a loopback address
+# only. Nothing is published to the host, nothing needs an account, a key or the internet beyond
+# the two base images of the lab's build and the Elastic image, and no DNS name is resolved.
+# The password below is the lab's own: Elasticsearch is reachable from no other machine.
+#
+# docs/demo-lab.md has the walk-through; `down -v` removes everything, volumes included.
+
+name: agent-tag-edr-lab
+
+services:
+  elasticsearch:
+    # Elasticsearch 9.5.7, pinned as in scripts/validate-elastic.sh (the tag and the multi-arch digest).
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.5.7@sha256:8aa3b18f6a26880f4c2fa1ffb37a48213e201b0b6a1a47412c66b1f5d533de91
+    environment:
+      ELASTIC_PASSWORD: agent-tag-lab-password
+      discovery.type: single-node
+      xpack.security.enabled: "true"
+      xpack.security.http.ssl.enabled: "false"
+      xpack.security.enrollment.enabled: "false"
+      xpack.ml.enabled: "false"
+      cluster.routing.allocation.disk.threshold_enabled: "false"
+      ingest.geoip.downloader.enabled: "false"
+      ES_JAVA_OPTS: "-Xms768m -Xmx768m"
+    mem_limit: 2g
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - curl -fsS -u "elastic:$$ELASTIC_PASSWORD" "http://127.0.0.1:9200/_cluster/health?wait_for_status=yellow&timeout=5s" >/dev/null
+      interval: 3s
+      timeout: 10s
+      retries: 60
+      start_period: 10s
+
+  lab:
+    build:
+      context: ../..
+      dockerfile: deploy/demo/Dockerfile
+      target: edr
+    image: agent-tag-edr-lab:local
+    command: ["/edr/lab.sh"]
+    network_mode: "service:elasticsearch"
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    environment:
+      ELASTIC_PASSWORD: agent-tag-lab-password
+    volumes:
+      - state:/state
+    tmpfs:
+      - /tmp
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+volumes:
+  state:

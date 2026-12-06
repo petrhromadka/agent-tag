@@ -6,6 +6,9 @@ no internet beyond the two base images of the build. Everything runs on one loop
 the containers, and the one port it publishes, `127.0.0.1:8443`, is bound to loopback on your
 machine.
 
+A second lab, for the EDR side (Elasticsearch, a sample endpoint and `reconcile`), is
+[further down](#edr-detection-lab-elastic).
+
 ```sh
 docker compose -f deploy/demo/compose.yaml up --build
 ```
@@ -106,3 +109,117 @@ and then removes the containers, the network and the volume. Run it yourself wit
 
 The same scenario without containers is [`examples/04-gateway.sh`](../examples/04-gateway.sh), and
 `go test ./e2e -run TestExamples` runs it on Linux and macOS.
+
+## EDR detection lab (Elastic)
+
+The second lab is the [reconcile](reconcile.md) story: what an EDR can and cannot tell about an agent
+that claims a tag, with Elasticsearch as the EDR's store. It needs Docker with Compose v2 and 2 GB of memory
+for Elasticsearch (the container is limited to that). No account, no licence and no internet beyond
+the images of the build: the Elastic image, which is large, and the Go and Alpine images of the lab's.
+
+```sh
+docker compose -f deploy/demo/compose.edr.yaml up --build --abort-on-container-exit
+```
+
+The first start builds the image and pulls Elasticsearch 9.5.7 (a few minutes on a slow connection),
+then Elasticsearch needs about 30 seconds to come up. The command ends with exit code 0 when what it
+shows is what it should show, and stops Elasticsearch with it. Remove the volume with
+`docker compose -f deploy/demo/compose.edr.yaml down --volumes`. The output, shortened:
+
+```text
+lab-1  | === 3/5 The endpoint runs three agents; its sensor ships ECS process events
+lab-1  | endpoint: what the sensor recorded for the agents (the launch of each, as an EDR sees it):
+lab-1  |   tagged    pid 31  sha256 1c0f6e0b5a7e  /usr/local/bin/agent-tag
+lab-1  |     $ agent-tag run --tag agt2_3f2a...  -- claude --idle 300s
+lab-1  |   tagged    pid 38  sha256 d148823d3911  /edr/bin/claude
+lab-1  |   impostor  pid 32  sha256 8c7b0f4d2e19  /bin/busybox
+lab-1  |     $ /bin/sh /edr/impostor/agent-tag run --tag agt2_3f2a...  -- claude --idle 300s
+lab-1  |   impostor  pid 36  sha256 d148823d3911  /edr/bin/claude
+lab-1  |   untagged  pid 33  sha256 d148823d3911  /edr/bin/codex
+lab-1  | === 4/5 The owner reconciles the events and pushes the verdicts
+lab-1  | 3 agents: 1 verified (1 mine), 0 other owner, 1 claim invalid, 1 untagged
+lab-1  | agent-tag: es-lookup: agent-tag-verdicts: 5 verdicts indexed, 0 rows of earlier runs removed
+lab-1  | === 5/5 The SOC reads the verdicts and the rule hits
+lab-1  | labels.lab_role| process.name  |  process.pid  |    parent     |    verdict    |   verdict_reason   |       tag       |...
+lab-1  | impostor       |claude         |36             |busybox        |claim-invalid  |launcher-not-genuine|agt2_3f2a...     |...
+lab-1  | tagged         |claude         |38             |agent-tag      |verified       |null                |agt2_3f2a...     |...
+lab-1  | untagged       |codex          |33             |busybox        |untagged       |null                |null             |...
+lab-1  | == Rule hits: agent-tag-llm-egress-verdicts (a process asked for a model API host and has no verified verdict)
+lab-1  | codex          |33             |untagged       |null                |api.openai.com   |null             
+lab-1  | claude         |36             |claim-invalid  |launcher-not-genuine|api.anthropic.com|agt2_3f2a...     
+lab-1  | ok: the tagged agent is verified
+lab-1  | ok: the impostor agent is claim-invalid (launcher-not-genuine)
+lab-1  | ok: the untagged agent is untagged
+lab-1  | ok: the rule hits the impostor and the untagged agent, and not the verified one
+lab-1  | edr lab: verified=1 claim-invalid=1 untagged=1 - all checks passed
+lab-1 exited with code 0
+Aborting on container exit...
+```
+
+(The ids, hashes and process ids differ on every run, and compose may print the columns of the
+tables wider than here.)
+
+### What runs
+
+Two containers. `elasticsearch` is the stock image, with security on, one node and nothing published
+to your machine. `lab` joins its network namespace (the connectors send credentials over plain http to
+a loopback address only, so the two must share `127.0.0.1`, as the gateway lab's services do) and runs
+five steps, one script each in [`deploy/demo/edr`](../deploy/demo/edr):
+
+| Step | Who | What happens |
+| --- | --- | --- |
+| 1 `setup.sh` | The owner | `keygen` and `issue`: an owner key and a tag for the agent. |
+| 2 `provision.sh` | The security team | Index templates for Defend-style process and DNS events, and three identities with least privilege ([Elastic connectors](connectors/elastic.md#privileges-least-privilege)): a user that may write the events, an API key that may only read the process events (the `reconcile` source), and a user that may only manage `agent-tag-verdicts` (the target). The administrator is used for the setup and the report only. |
+| 3 `endpoint.sh` | The endpoint | Runs three agents for real: **tagged**, `agent-tag run --tag <id> -- claude`; **impostor**, the same words on the command line behind a launcher that is not agent-tag (`impostor/agent-tag`, a shell script that starts the agent and checks nothing); **untagged**, `codex`, which nobody launched. A sensor records each process as an ECS `process` start event with its parent and ships it to Elasticsearch. |
+| 4 `reconcile.sh` | The owner | `agent-tag reconcile --from es --push es-lookup --launcher /usr/local/bin/agent-tag`: pulls the events by ES\|QL, decides a verdict per agent process and pushes the verdicts to the lookup index. |
+| 5 `report.sh` | The SOC | Joins the process events with the lookup index (`LOOKUP JOIN`), prints a verdict per agent and the hits of the shipped rule, and fails the lab if the answer is not one `verified`, one `claim-invalid` (`launcher-not-genuine`) and one `untagged`. |
+
+The impostor is the point of the lab. Its command line is the tagged agent's, tag id and all, and an
+EDR rule that reads the tag id off a command line (a [detection rule](detection.md)) cannot tell them
+apart: both are "tagged". Only `reconcile` can, because the EDR also recorded what a process cannot
+write about itself, the SHA-256 of the image that ran: one launcher is the build the owner vouches for
+(`--launcher`), the other is `/bin/busybox`.
+
+The rule hits are the rule `agent-tag-llm-egress-verdicts` of
+[`rules/elastic/llm-egress.ndjson`](../rules/elastic/llm-egress.ndjson), "a process asked for a model
+API host and has no verified verdict", whose ES|QL text the report reads out of that file and runs over
+the DNS events of the endpoint, with two columns added for the table. It hits the impostor and the
+untagged agent, and not the verified one. In a deployment Kibana runs that rule on a schedule; the lab
+has no Kibana, so it runs the query once.
+
+### Try things
+
+Read the whole run again without starting anything (the containers stay until `down`):
+
+```sh
+docker compose -f deploy/demo/compose.edr.yaml logs --no-log-prefix lab
+```
+
+Run the lab as often as you like: every run starts from nothing (the lab deletes its indices and its
+state). To see what the impostor changes, edit `deploy/demo/edr/impostor/agent-tag` or the three
+commands in `deploy/demo/edr/endpoint.sh`, for instance run the agent as `--idle 20s` or give the
+untagged agent a launcher, and run the command above again; it rebuilds the image. The expectations
+of `report.sh` (one `verified`, one `claim-invalid`, one `untagged`) are in that script too: change
+them with the scenario.
+
+### What it proves, and what it does not
+
+It shows the loop on one machine: an EDR's process events, `reconcile` over the Elastic connector, the
+lookup index, and a detection rule that uses the verdicts. The processes and their facts are real
+(image path and hash, parent, command line, account and start time come from `/proc`). The sensor is a
+shell script that reads `/proc`, not Elastic Defend, and not an agent of the Elastic Stack: the events
+have Defend's field names, nothing else of Defend. The DNS events are written by the script, one per
+agent, for the model API host that agent's catalog entry names; no name is resolved and the container
+has no route anywhere. There is no Kibana, so no alert is raised, only the rule's query is run. It is one
+host, one launcher build, three processes and a throwaway password. For a real deployment read
+[Elastic connectors](connectors/elastic.md), [Reconcile](reconcile.md) and
+[`rules/elastic/install.txt`](../rules/elastic/install.txt).
+
+### CI (EDR lab)
+
+[`scripts/validate-edr-lab.sh`](../scripts/validate-edr-lab.sh) is the smoke test, and the `edr-lab` job
+of CI runs it on every change: it pulls Elasticsearch while the lab image builds, runs the command above
+and checks that it exits 0, that the lab says one `verified`, one `claim-invalid` (`launcher-not-genuine`)
+and one `untagged`, that reconcile counted the same, that the rule hit the two unverified agents and not
+the verified one, and that no port is published; then it removes everything. Run it yourself with
+`scripts/validate-edr-lab.sh`; `AGENT_TAG_DEMO_KEEP=1` leaves the lab as it is.

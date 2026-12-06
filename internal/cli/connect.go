@@ -58,7 +58,7 @@ func (a *App) reconcileConnectors(job *reconcileJob, o connectorOptions) int {
 	}
 	env := connector.Env{
 		UserAgent: "agent-tag/" + a.Version, Redactor: red, Now: time.Now,
-		Logf: func(format string, args ...any) { app.errorf(format, args...) },
+		Logf: func(format string, args ...any) { app.infof(format, args...) },
 	}
 	reg := all.Registry()
 	runner := &connector.Runner{Lookback: o.lookback, Overlap: o.overlap, Logf: env.Logf}
@@ -119,13 +119,13 @@ func (a *App) reconcileConnectors(job *reconcileJob, o connectorOptions) int {
 		}
 		return exitOK
 	}
-	app.errorf("running every %s until stopped", o.interval)
+	app.infof("running every %s until stopped", o.interval)
 	for {
 		start := time.Now()
 		job.cycle(ctx, runner, o, true)
 		next := start.Add(o.interval)
 		if err := connector.SleepContext(ctx, time.Until(next)); err != nil {
-			app.errorf("stopped")
+			app.infof("stopped")
 			return exitOK
 		}
 	}
@@ -163,7 +163,7 @@ func (j *reconcileJob) cycle(ctx context.Context, runner *connector.Runner, o co
 				a.errorf("source %s: %s", s.Name, connector.Describe(s.Name, err))
 				ok = false
 			} else {
-				a.errorf("source %s: %d events from %s", s.Name, len(bufs[i].Events), w)
+				a.infof("source %s: %d events from %s", s.Name, len(bufs[i].Events), w)
 			}
 		}
 		more = func(r *reconcile.Reconciler) error {
