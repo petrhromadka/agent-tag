@@ -80,7 +80,9 @@ open(sys.argv[2], "w", encoding="utf-8").write(re.sub(r"<!--.*?-->", "", text, f
 PY
 
 # 2. The manager, with the rules and the lists.
-docker run -d --name "$name" "$image" >/dev/null
+# SYS_PTRACE: the active response reads the executable of the stub agent (/proc/<pid>/exe). Root on a host may;
+# in a container the capability is dropped by default, and the response skips with 'cannot be read'.
+docker run -d --name "$name" --cap-add SYS_PTRACE "$image" >/dev/null
 ready() {
   # wazuh-control status exits 1 while any daemon is stopped, and optional ones (wazuh-clusterd,
   # wazuh-maild, ...) always are, so only its output counts.

@@ -24,12 +24,13 @@ func withWazuhAgent(t *testing.T, locations ...string) string {
 	if err := os.WriteFile(filepath.Join(dir, "etc", "ossec.conf"), []byte(conf), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	agentConf := "<!-- <location>/never/read</location> -->\n<agent_config os=\"Linux\">\n"
+	var agentConf strings.Builder
+	agentConf.WriteString("<!-- <location>/never/read</location> -->\n<agent_config os=\"Linux\">\n")
 	for _, l := range locations {
-		agentConf += "<localfile><log_format>json</log_format><location>" + l + "</location></localfile>\n"
+		agentConf.WriteString("<localfile><log_format>json</log_format><location>" + l + "</location></localfile>\n")
 	}
-	agentConf += "</agent_config>\n"
-	if err := os.WriteFile(filepath.Join(dir, "etc", "shared", "agent.conf"), []byte(agentConf), 0o644); err != nil {
+	agentConf.WriteString("</agent_config>\n")
+	if err := os.WriteFile(filepath.Join(dir, "etc", "shared", "agent.conf"), []byte(agentConf.String()), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	old := wazuhAgentDir

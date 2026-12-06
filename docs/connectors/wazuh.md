@@ -252,7 +252,8 @@ Risks, read them before you use `kill`:
 - `<rules_id>` names the rule ids that trigger it (100813). Other ids make it act on other verdicts
   (with `--verdicts`); never put a gateway rule there: a gateway record names no process, so the
   response skips it.
-- The response runs as root on the endpoint, as every Wazuh active response. Its message is a JSON line
+- The response runs as root on the endpoint, as every Wazuh active response. To read the executable of a process it needs the privilege to inspect processes of other accounts: root on a host has it, a container started without `--cap-add SYS_PTRACE` does not, and the response then skips with that reason (the CI job found this in the manager container).
+- Its message is a JSON line
   from `wazuh-execd`; it reads the first line only, at most 1 MiB, and ignores a `delete` command (a
   stateless response has none).
 - It does not restart or contain anything else: the agent's children and the files it wrote stay.

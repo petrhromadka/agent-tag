@@ -79,7 +79,7 @@ func (m *Message) Request() (Request, error) {
 	if s := get("agent_start"); s != "" {
 		t, err := telemetry.ParseTime(s)
 		if err != nil {
-			return req, fmt.Errorf("agent_start %q is not a time: %v", s, err)
+			return req, fmt.Errorf("agent_start %q is not a time: %w", s, err)
 		}
 		req.Start = t
 	}

@@ -127,11 +127,11 @@ func Act(req Request, pol Policy, sys System) Result {
 		return skip("process %d started at %s, the alert says %s (the id was reused, or the record is not true)", req.PID, in.Start.UTC().Format(time.RFC3339), req.Start.UTC().Format(time.RFC3339))
 	}
 	if in.Exe == "" {
-		return skip("the executable of process %d cannot be read", req.PID)
+		return skip("the executable of process %d cannot be read (the response needs the privilege to inspect other accounts' processes)", req.PID)
 	}
 	sum, err := sys.Hash(in.Exe)
 	if err != nil {
-		return skip("the executable of process %d cannot be read: %v", req.PID, err)
+		return skip("the executable of process %d cannot be read: %v (the response needs the privilege to inspect other accounts' processes)", req.PID, err)
 	}
 	if sum != strings.ToLower(req.ExeSHA256) {
 		return skip("process %d runs %s with SHA-256 %s, the alert says %s", req.PID, in.Exe, sum, req.ExeSHA256)
