@@ -1037,8 +1037,9 @@ Details and how to run each check: [Code quality and supply-chain checks](qualit
   table, host name and account, so that nothing of the machine it was made on is shown, and
   `scripts/render-demo.sh` redoes them and refuses a file of 1 MB or more.
 - The README opens with the `top` recording and a 60-second quick start.
-- Not done, and not validated: the lab was written and the compose file checked for syntax where no
-  container runtime was available, so its first run is the `demo-lab` job of CI. The recordings are
+- Not done: the lab was written where no container runtime was usable, so CI is where it runs
+  (two failures of its first runs, a health check on the wrong listener and a too loose check of
+  the fake model's log, were fixed there). The recordings are
   rendered on Linux only (`top` reads the Linux process table in the sandbox), and the older
   dashboard screenshots in `docs/img/dashboard/` were taken on a busy build machine and still show
   its agents; the new overview pair in `docs/assets/` is the clean one.
