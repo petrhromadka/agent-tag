@@ -137,20 +137,24 @@ func Thumbprint(pub ed25519.PublicKey) string { return JWKThumbprint(HolderJWK(p
 
 // JWKThumbprint computes the RFC 7638 thumbprint of an OKP JWK.
 func JWKThumbprint(k JWK) string {
-	// The required members, in lexicographic order, with no white space.
-	in := `{"crv":` + jsonString(k.Crv) + `,"kty":` + jsonString(k.Kty) + `,"x":` + jsonString(k.X) + `}`
-	sum := sha256.Sum256([]byte(in))
+	// The required members, in lexicographic order, with no white space. The
+	// JSON comes from the encoder, never from joining strings: a member value
+	// is read from a passport the verifier does not trust, and a quote or a
+	// backslash in it must be escaped, not close the string (go/unsafe-quoting).
+	// encoding/json writes struct fields in declaration order and nothing else
+	// between them, and cannot fail on three strings.
+	in, _ := json.Marshal(struct {
+		Crv string `json:"crv"`
+		Kty string `json:"kty"`
+		X   string `json:"x"`
+	}{k.Crv, k.Kty, k.X})
+	sum := sha256.Sum256(in)
 	return b64.EncodeToString(sum[:])
 }
 
 // ThumbprintURI is the JWK Thumbprint URI of RFC 9278, a passport's `sub`.
 func ThumbprintURI(thumbprint string) string {
 	return "urn:ietf:params:oauth:jwk-thumbprint:sha-256:" + thumbprint
-}
-
-func jsonString(s string) string {
-	b, _ := json.Marshal(s)
-	return string(b)
 }
 
 // Cnf is the confirmation claim (RFC 7800).

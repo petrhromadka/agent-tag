@@ -105,3 +105,4 @@ on a link or anchor that does not resolve ([Development](development.md#document
 | [Changelog](../CHANGELOG.md) | What changed in each step, v1 onward, linked to its pull request. |
 | [Releasing](releasing.md) | The version scheme (which roadmap step is which version), the release workflow and its dry run, the exact maintainer steps, and how to verify a release: checksums, Sigstore signatures, build provenance, SBOM. |
 | [Code quality and supply-chain checks](quality.md) | golangci-lint, govulncheck, CodeQL, fuzzing, coverage, pinned actions, Dependabot and the OpenSSF Scorecard: what each finds and how to run it. |
+| [OpenSSF Best Practices evidence](openssf-best-practices.md) | The 67 criteria of the passing level, each with the file, workflow or page that answers it, the code scanning findings and what was done, and what only the owner can do. |

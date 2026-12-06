@@ -1,0 +1,160 @@
+# OpenSSF Security Insights (https://github.com/ossf/security-insights), schema 2.2.0, released
+# 2026-01-31. It states, in a form tools can read, what the repository says about its own security;
+# the pages it links are the authority, and docs/openssf-best-practices.md maps it to the
+# criteria of the OpenSSF Best Practices badge. Check it against the schema with
+#   cue vet -d '#SecurityInsights' spec/schema.cue SECURITY-INSIGHTS.yml
+# (spec/schema.cue is in the tag v2.2.0 of the specification). Update last-updated and
+# last-reviewed when the file or the pages it describes change.
+header:
+  schema-version: 2.2.0
+  last-updated: '2026-12-06'
+  last-reviewed: '2026-12-06'
+  url: https://raw.githubusercontent.com/petrhromadka/agent-tag/main/SECURITY-INSIGHTS.yml
+  comment: |
+    One repository, one project: there is no parent file to inherit from.
+
+project:
+  name: agent-tag
+  homepage: https://github.com/petrhromadka/agent-tag
+  roadmap: https://github.com/petrhromadka/agent-tag/blob/main/docs/roadmap.md
+  administrators:
+    - name: Petr Hromádka
+      social: https://github.com/petrhromadka
+      primary: true
+  repositories:
+    - name: agent-tag
+      comment: The only repository of the project (the CLI, the gateway, the readers and the documentation).
+      url: https://github.com/petrhromadka/agent-tag
+  vulnerability-reporting:
+    reports-accepted: true
+    bug-bounty-available: false
+    contact:
+      name: The maintainer, through GitHub private vulnerability reporting (the form is the Security tab of the repository).
+      primary: true
+    policy: https://github.com/petrhromadka/agent-tag/blob/main/SECURITY.md
+    in-scope:
+      - verification of tags, revocation lists, registries, delegations and passports
+      - bindings and launch policy
+      - the gateway and the signing sidecar
+      - the readers of telemetry, launch logs and gateway logs
+      - the dashboard and the reports
+      - secrets and files written by agent-tag
+      - installers and release scripts
+      - the supply chain of this repository
+    out-of-scope:
+      - the limits the project states about itself (docs/limits.md)
+      - vulnerabilities in the agents agent-tag wraps, in EDR and SIEM products, in Go or in an operating system
+      - an attacker who already controls the administrator account or the owner's private key
+      - results of automated scanners without a demonstrated impact
+    comment: |
+      An acknowledgement within 7 days and an assessment within 30 days are intentions of volunteers, not
+      a service level. There is no PGP key: the report goes through the private advisory form.
+  documentation:
+    design: https://github.com/petrhromadka/agent-tag/blob/main/docs/spec.md
+    detailed-guide: https://github.com/petrhromadka/agent-tag/blob/main/docs/README.md
+    code-of-conduct: https://github.com/petrhromadka/agent-tag/blob/main/CODE_OF_CONDUCT.md
+    quickstart-guide: https://github.com/petrhromadka/agent-tag/blob/main/docs/getting-started.md
+    release-process: https://github.com/petrhromadka/agent-tag/blob/main/docs/releasing.md
+    support-policy: https://github.com/petrhromadka/agent-tag/blob/main/SECURITY.md#supported-versions
+    signature-verification: https://github.com/petrhromadka/agent-tag/blob/main/docs/releasing.md#verify-a-release
+
+repository:
+  status: active
+  url: https://github.com/petrhromadka/agent-tag
+  bug-fixes-only: false
+  accepts-change-request: true
+  accepts-automated-change-request: true
+  no-third-party-packages: false
+  core-team:
+    - name: Petr Hromádka
+      social: https://github.com/petrhromadka
+      primary: true
+  documentation:
+    contributing-guide: https://github.com/petrhromadka/agent-tag/blob/main/CONTRIBUTING.md
+    dependency-management-policy: https://github.com/petrhromadka/agent-tag/blob/main/docs/quality.md#dependency-updates
+    governance: https://github.com/petrhromadka/agent-tag/blob/main/GOVERNANCE.md
+    review-policy: https://github.com/petrhromadka/agent-tag/blob/main/CONTRIBUTING.md#pull-requests
+    security-policy: https://github.com/petrhromadka/agent-tag/blob/main/SECURITY.md
+  license:
+    url: https://github.com/petrhromadka/agent-tag/blob/main/LICENSE
+    expression: Apache-2.0
+  security:
+    assessments:
+      self:
+        name: Threat model, limits and test status
+        comment: |
+          The maintainer's own assessment, not an independent audit: the mapping of the project to
+          the OWASP agentic, LLM and non-human-identity lists, and the limits of what a tag proves
+          and what has and has not been tested.
+        evidence: https://github.com/petrhromadka/agent-tag/blob/main/docs/threat-model.md
+        date: '2026-12-06'
+    tools:
+      - name: CodeQL
+        type: SAST
+        comment: The security-extended queries for Go. The job fails on an open high or critical alert (scripts/codeql-gate.sh).
+        rulesets:
+          - security-extended
+        integration:
+          adhoc: true
+          ci: true
+          release: false
+        results: {}
+      - name: golangci-lint
+        type: SAST
+        version: v2.15.0
+        comment: Includes gosec, staticcheck and errorlint; configuration in .golangci.yml, run for Linux, Windows and macOS.
+        rulesets:
+          - .golangci.yml
+        integration:
+          adhoc: true
+          ci: true
+          release: false
+        results: {}
+      - name: govulncheck
+        type: SCA
+        version: v1.10.0
+        comment: Known vulnerabilities in the Go toolchain and in the code the binary calls, on every push and weekly.
+        rulesets:
+          - default
+        integration:
+          adhoc: true
+          ci: true
+          release: false
+        results: {}
+      - name: Go native fuzzing
+        type: fuzzing
+        comment: Eleven fuzz targets over the parsers of untrusted input (docs/quality.md#fuzzing).
+        rulesets:
+          - default
+        integration:
+          adhoc: true
+          ci: true
+          release: false
+        results: {}
+      - name: Dependabot
+        type: SCA
+        comment: Version updates for Go modules, GitHub Actions, the gateway image and the one Python tool of the validation scripts. Security updates are a repository setting.
+        rulesets:
+          - default
+        integration:
+          adhoc: false
+          ci: true
+          release: false
+        results: {}
+  release:
+    automated-pipeline: true
+    changelog: https://github.com/petrhromadka/agent-tag/blob/main/CHANGELOG.md
+    distribution-points:
+      - uri: https://github.com/petrhromadka/agent-tag/releases
+        comment: Signed binaries for Linux, macOS and Windows, checksums, an SBOM and the installers.
+      - uri: https://ghcr.io/petrhromadka/agent-tag-gateway
+        comment: The gateway image.
+    attestations:
+      - name: SBOM (SPDX)
+        location: https://github.com/petrhromadka/agent-tag/releases/download/v{version}/sbom.spdx.json
+        predicate-uri: https://spdx.dev/Document
+        comment: Replace {version} with the release; the file has a Sigstore bundle next to it.
+      - name: Build provenance of the binaries
+        location: https://github.com/petrhromadka/agent-tag/attestations
+        predicate-uri: https://slsa.dev/provenance/v1
+        comment: Check one with `gh attestation verify <file> --repo petrhromadka/agent-tag`.

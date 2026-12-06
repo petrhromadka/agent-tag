@@ -75,6 +75,23 @@ digest, and the documented version together, because `scripts/build-release.sh` 
 "advanced" setup (a workflow file), so the repository's default setup for CodeQL must stay off;
 GitHub refuses the upload of one of the two otherwise.
 
+**The job fails on an open high or critical alert.** After the analysis is uploaded and processed, a
+step asks the code scanning API for the open CodeQL alerts of the ref the job analyzed and
+[`scripts/codeql-gate.sh`](../scripts/codeql-gate.sh) fails when one has GitHub's `high` or `critical`
+security severity (a score of 7.0 or more). So a pull request that adds such a finding is red, and
+`main` and the weekly run go red when a new CodeQL query finds one. An alert that was dismissed in the
+UI (a false positive, with its reason) does not count, which is why the gate reads the alerts and not
+the SARIF file, where a dismissed result still appears. Alerts of lower severity, and the Scorecard
+alerts (which come from a different tool), are shown and do not fail the job. The gate has a test
+(`scripts/test-codeql-gate.sh`) that the job runs first. A fork's pull request has a read-only token
+and no upload, so the step is skipped there. The job is red; it is not a merge condition until a
+branch ruleset requires it (a repository setting, [OpenSSF Best Practices](openssf-best-practices.md#what-only-the-owner-can-do)).
+
+**A finding is fixed in the code.** The first scan found five alerts of the rules
+`go/unsafe-quoting`, `go/clear-text-logging` and `go/incorrect-integer-conversion`; what was done
+with each is in [the evidence page](openssf-best-practices.md#code-scanning-findings-of-v70). A
+finding that is a false positive is explained in a comment next to the code, and dismissed in the UI.
+
 ## Fuzzing
 
 Native Go fuzzing (`func FuzzXxx(f *testing.F)`) tests the code that reads bytes it does not
@@ -177,7 +194,10 @@ release tag (`gh api repos/<owner>/<repo>/commits/<tag> --jq .sha`) and write th
 
 `.github/dependabot.yml` opens one weekly pull request per ecosystem: Go modules (`golang.org/x/*`
 grouped), GitHub Actions (SHA and version comment updated together) and the base images of
-`packaging/docker/Dockerfile`. GitHub opens security updates at once, outside that schedule. The
+`packaging/docker/Dockerfile`, and the pip requirements of [`scripts/requirements`](../scripts/requirements)
+(the one Python tool of `scripts/validate-integrations.sh`, `check-jsonschema`, pinned by version and
+hash with every package it needs, and installed with `--require-hashes`, which is what Scorecard's
+Pinned-Dependencies check looks for). GitHub opens security updates at once, outside that schedule. The
 Go image is excluded on purpose: it moves with the `toolchain` line of `go.mod`, which a person
 bumps together with the Dockerfile and [Install](install.md) (see
 [above](#vulnerabilities-in-dependencies-and-the-toolchain)). The pinned versions of golangci-lint

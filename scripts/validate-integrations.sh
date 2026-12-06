@@ -10,7 +10,8 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 tag="agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef"
 schema="https://json.schemastore.org/claude-code-settings.json"
-checker_version="0.40.0" # check-jsonschema on PyPI, 2026-12-04
+# check-jsonschema and what it needs, pinned by version and hash (scripts/requirements/).
+requirements="$root/scripts/requirements/check-jsonschema.txt"
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
@@ -105,17 +106,26 @@ claude_files=()
 for f in "$work"/out/*/claude-code*/managed-settings.json "$work"/out/*/claude-code-user/settings.json; do
   claude_files+=("$f")
 done
-if command -v pipx >/dev/null 2>&1; then
-  checker=(pipx run "check-jsonschema==$checker_version")
-elif command -v uvx >/dev/null 2>&1; then
-  checker=(uvx "check-jsonschema==$checker_version")
-elif command -v check-jsonschema >/dev/null 2>&1; then
+# Installed into a throwaway virtual environment from the hash-pinned requirements file, so that
+# no package is taken by name alone (OpenSSF Scorecard Pinned-Dependencies); a check-jsonschema
+# that is already on the PATH is the developer's own and is used as it is.
+install_checker() {
+  if command -v uv >/dev/null 2>&1; then
+    uv venv --quiet "$work/venv" &&
+      uv pip install --quiet --require-hashes --python "$work/venv/bin/python" -r "$requirements"
+  elif python3 -m venv "$work/venv" >/dev/null 2>&1; then
+    "$work/venv/bin/python" -m pip install --quiet --require-hashes -r "$requirements"
+  else
+    return 1
+  fi
+}
+checker=()
+if command -v check-jsonschema >/dev/null 2>&1; then
   checker=(check-jsonschema)
-elif python3 -m pip --version >/dev/null 2>&1 && python3 -m pip install --user --quiet "check-jsonschema==$checker_version" >/dev/null 2>&1; then
-  checker=(python3 -m check_jsonschema)
+elif install_checker; then
+  checker=("$work/venv/bin/check-jsonschema")
 else
-  checker=()
-  skip_or_fail "neither pipx, check-jsonschema nor pip is available" "the Claude Code schema check"
+  skip_or_fail "neither uv nor python3 -m venv can install check-jsonschema from $requirements" "the Claude Code schema check"
 fi
 if [ "${#checker[@]}" -gt 0 ]; then
   "${checker[@]}" --schemafile "$schema" "${claude_files[@]}"

@@ -1182,3 +1182,46 @@ What the test of the quick start pages and of the CLI reference (v67, [Developme
    the test maps the Windows profile directory and macOS's `~/Library/Application Support` to the `~/.config` the
    pages show, so the shown paths are true on Linux only, and the other two are the same page read through a
    mapping.
+
+## Code scanning and the Best Practices evidence (v70)
+
+What the fixes of the first CodeQL findings (v70, [Code quality](quality.md#codeql)) and the evidence page ([OpenSSF Best Practices](openssf-best-practices.md)) do not do.
+
+1. **An alert closes when CodeQL says so.** The fixes are in the code, but whether GitHub shows an alert
+   as fixed is the result of the next CodeQL run on `main`, and was checked on the pull request's run only.
+   The three `go/clear-text-logging` alerts are the likeliest to stay: they flag the one request field the
+   gateway logs (the session id), which is an identifier by design, and the fix (refuse credential names,
+   escape the value) is real hardening that CodeQL's model may or may not accept as a barrier. If it does
+   not, they are false positives that the owner dismisses in the GitHub UI with a reason; this repository
+   cannot do that.
+2. **The gate is a red job, not a merge block.** The `analyze` job of `codeql.yml` fails on an open high or
+   critical CodeQL alert of the analyzed ref. Nothing stops a merge on a red job until a branch ruleset
+   requires the check or the `code_scanning` rule (a repository setting that only the owner sets). The
+   step is skipped on a pull request from a fork (no upload, a read-only token), reads only CodeQL alerts
+   (not Scorecard's, not the medium and low ones), and counts only alerts that have a security severity.
+   A new CodeQL query can turn `main` red without a commit.
+3. **The session id is escaped, and a few ids change.** The gateway logs `%XX` for a space, a control
+   character, a byte outside printable ASCII and `%`, so the `session_id` of a request whose id has such
+   a byte no longer equals the raw id that another source (an OpenTelemetry event, the action log of the
+   hook) reports, and the reconciler's join on it does not match. A UUID, a ULID and the like (letters,
+   digits, `-`, `_`, `.`, `:`) are unchanged. A session field whose name contains `token`, `secret`,
+   `password`, `credential`, `signature`, `cookie`, `api-key` or `agent-tag` is refused at start, even
+   when the field holds no credential (a name such as `x-token-count` cannot be used).
+4. **A process id above 2^31-1 is refused.** The Defender reader errors on a `ProcessId` outside 0 to
+   2147483647 and names the column. Windows process ids are 32-bit unsigned numbers in principle; none that
+   large has been seen, and the other readers are not changed by v70 (only the one CodeQL flagged).
+5. **The evidence page is a self-assessment.** The project is not registered for the badge, and registering
+   is the owner's act. The page was written against the criteria as read on 2026-12-06 and says which
+   answers a person must give (`know_secure_design`, `know_common_errors`) and which hold only today
+   (`report_responses`: no report has been filed). The test of the page checks that every criterion has a
+   row with a link, and the link check that the links resolve; neither checks that the page is true.
+6. **`SECURITY-INSIGHTS.yml` was validated by hand.** `cue vet` against the 2.2.0 schema passed on the day
+   it was written (and failed on a copy with a required member removed); CI checks the shape of the file
+   with a test, not the schema, because the module has no YAML parser and CI does not run `cue`. The tools'
+   `results` are empty: there is no attestation of a scan to point at. Nothing reads the file yet.
+7. **The pinned Python tool is installed on Linux only.** `scripts/validate-integrations.sh` runs in the
+   Linux job. Its `scripts/requirements/check-jsonschema.txt` was resolved for Python 3.11 and later on
+   all platforms (`uv pip compile --universal`), and installs through `uv` or `python3 -m venv`; where
+   neither works the script skips the schema check, and in CI it fails. A `check-jsonschema` already on
+   the `PATH` is used as it is, unpinned.
+

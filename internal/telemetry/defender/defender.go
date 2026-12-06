@@ -69,6 +69,7 @@ package defender
 import (
 	"fmt"
 	"io"
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -195,13 +196,23 @@ func num(n int, r row, col string) (int, error) {
 	if v == "" || strings.EqualFold(v, "null") {
 		return 0, nil
 	}
+	// A process id is a small non-negative whole number: the largest id any
+	// supported system hands out is far below 2^31 (Linux pid_max is at most
+	// 2^22), so a value outside 0..MaxInt32 is not a process id. The range is
+	// checked before the narrowing, on 32-bit builds too (CodeQL
+	// go/incorrect-integer-conversion).
+	bad := fmt.Errorf("defender: record %d: column %s: %q is not a process id", n, col, v)
 	i, err := strconv.ParseInt(v, 10, 64)
 	if err != nil {
+		// Advanced hunting exports a number column as a float ("4242.0") in some paths.
 		f, ferr := strconv.ParseFloat(v, 64)
-		if ferr != nil || f != float64(int64(f)) {
-			return 0, fmt.Errorf("defender: record %d: column %s: %q is not a process id", n, col, v)
+		if ferr != nil || f != math.Trunc(f) || f < 0 || f > math.MaxInt32 {
+			return 0, bad
 		}
 		i = int64(f)
+	}
+	if i < 0 || i > math.MaxInt32 {
+		return 0, bad
 	}
 	return int(i), nil
 }
