@@ -69,6 +69,7 @@ Linux, macOS and Windows.
 | v38 | Action audit: `agent-tag hook` records the tool calls of an agent's own hooks in an action log joined to the tag and launch (done) | A tag that says whose agent it is and nothing about what it did: no record of the commands, files and MCP servers of a launch, the data that CrowdStrike Agent Graph and SentinelOne sell |
 | v46 | Defender `AgentsInfo` as a reconcile input: inventoried-untagged, tagged-not-inventoried and auto-approve findings (done) | Defender's inventory of local agents and the agent-tag verdicts were two lists that never met: no id joins an `AgentsInfo` profile to a process, so an agent Defender knows but nobody tagged, a tagged agent Defender does not know, and an agent running with auto-approve under a tag that does not allow it, were all invisible |
 | v44 | Token Status List revocation (RFC-to-be 10100): a signed `statuslist+jwt` per owner key next to the revocation list, a `status` claim on tags and passports, read by verify, run, reconcile and the gateway (done) | Revocation that only agent-tag can read; a passport whose `status` was never written and whose `export verify` check was always skipped |
+| v43 | Delegation receipts for sub-agents: `receipt issue`, `verify --chain`, `run --receipt`, route enforcement at the gateway, a chain column in reconcile, `export passport --receipt` and `export verify --receipts` (done) | A sub-agent that ran under its parent's whole tag, with nothing that said what part of it the parent meant to hand down, no check that a hand-down only narrows, and no way to revoke one hop |
 | v47 | Fleet view with history: `agent-tag snapshot`, `dashboard --fleet <dir>` (Fleet, Hosts, Changes), stable device ids, `report --compare` (done) | A report with no history; reports of hosts that name themselves differently counted twice; no view of many hosts, of change over time or of hosts that went silent |
 | v37 | UI redesign: dashboard shell, overview with an agent map, agent page, command palette; `top` posture bar and fleet gauge (done) | A dashboard that read as a set of pages, not a security product: no single view of fleet health, no page per agent, no search across pages; a `top` header that counted but did not judge |
 | v53 | OpenTelemetry in and out: `reconcile --input otel:`, `audit import otel:`, the `unaudited-session` finding, `reconcile --format otlp` and `report --otlp`, and the Activity tab of `top` (done) | An audit trail that only existed where an agent's hooks ran, while Claude Code and Codex already export every tool decision and result as OpenTelemetry; verdicts that only agent-tag's own files could carry into an OTLP backend; a `top` that showed who the agents are and not what they did |
@@ -1302,6 +1303,53 @@ Research report gap 13: the IETF draft that the Agent Passport draft recommends 
 - Not done: no fetching over HTTP, no CBOR or CWT form, no `aggregation_uri`, no other status
   type written than `VALID` and `INVALID`, no run against a second implementation
   ([the limits](limits.md#limits), number 23).
+
+### v43: Delegation receipts for sub-agents
+
+Research report gap 6 (sub-agent authority): two drafts ([draft-asor-wimse-agent-delegation-chain-03](https://datatracker.ietf.org/doc/html/draft-asor-wimse-agent-delegation-chain)
+and section 5 of draft-le-agent-passport-03) define a chain of signed receipts in which each hop can only
+narrow what the one before it had; a tag alone said nothing about a sub-agent. Format and rules in
+[spec section 17](spec.md#17-delegation-receipts), usage in [Delegation receipts](receipts.md).
+
+- `internal/tag/receipt.go`: the receipt (an owner-key JWS, `typ` `agent-tag-receipt+jwt`), scope
+  narrowing (purposes by equality, routes by prefix, hosts by name or `*.suffix`), the chain and
+  its verification with one reason per rule (`widened`, `outlives-parent`, `principal-changed`,
+  `depth-exceeded`, `parent-mismatch`, `revoked`, ...), the chain hash, and `Chain.Extend`, which refuses a
+  receipt that would widen. The revocation list gets a `receipts` member; the status list covers receipt ids.
+- CLI: `receipt issue|list|export|import`, `verify --chain` (or a receipt id), `revoke agr_...`,
+  `run --receipt` (tag optional, chain verified for the host before the launch, marker, launch log and
+  environment carry the chain, marker expiry is the chain's).
+- Gateway: the launch certificate gets `chain`, the sidecar sends `Agent-Tag-Receipts`, step 8a verifies
+  the chain and requires its hash to equal the certificate's, and the leaf's routes are enforced before
+  the policy (403 `receipt-route` in `require` mode, `receipt_route: deny` logged in `observe`). All
+  receipt reasons have a fix text and the log has the chain members.
+- Reconcile: `receipt`, `chain`, `chain_depth` and `sub_agent` columns from the launch log; a receipt
+  of the chain revoked before the launch makes the claim invalid (`revoked`), revoked after it a lapse.
+  `--receipt` on a launcher's command line counts as a claim.
+- Interop: `export passport --receipt <leaf> --grant-host H --receipts-out F` writes the sub-agent's
+  passport (the configuration digest is the chain's policy) and the chain as Delegation Receipts of the
+  Agent Passport draft; `export verify --receipts F` runs the draft's section 5.8 offline rules (digest links,
+  principal, holder, attenuation, expiry, time, status) and joins them to the native chain. The WIMSE
+  and Passport field mapping, with the differences, is in spec 17.8 and [Standards interop](standards.md#delegate-to-a-sub-agent).
+- Tests: unit tests of every rule and each failure's own reason, a signed three-hop worked example in
+  the spec that `TestSpecVectorReceipts` recomputes and compares with the text of the spec, end-to-end tests
+  of the real binary and gateway (a three-hop chain verifies, a revoked middle hop fails `verify --chain`
+  and `run --receipt`, the gateway refuses a route outside the leaf in `require` mode and only logs it in
+  `observe` mode, crafted chains with a missing, reordered, revoked or foreign receipt are refused, a chain
+  file moves to another home), and of the passport export and its refusals.
+- Deviations and decisions:
+  - The owner key signs every hop; an agent has no key and cannot delegate itself. The drafts let a delegating
+    agent sign, so `iss` and `cnf` have no counterpart and the exported form has the owner key at every hop.
+  - Own `typ` and member names; `par_hash` hashes the whole token like the passport draft, not the signing
+    input like the WIMSE draft, so a WIMSE verifier cannot read it.
+  - Only routes are matched against requests; purposes and hosts are checked as validity and narrowing.
+  - Routes are gateway path prefixes, not host, port and method grants; the export needs `--grant-host`.
+  - A receipt that leaves out `purposes`, `routes` or `hosts` is wider than a parent that has them, so
+    `receipt issue` copies the parent's instead of leaving them out.
+- Not done: delegating agents that hold keys, budgets, approvals and audiences as receipt claims,
+  receipts for `wrap` and `attach`, a policy rule that matches the chain, and a run against an
+  implementation of either draft ([the limits](limits.md#limits), number 26).
+- Conflicts: v44 (the status claim is on receipts too), v48 (gateway verify; step 8a), v41 (tag claims).
 
 ### v31: Wazuh content
 

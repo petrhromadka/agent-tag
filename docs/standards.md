@@ -367,6 +367,54 @@ agent-tag publish --to ./registry --authority agents.example.com --sig-agent-car
 
 Format and a worked example: [spec section 15.8](spec.md#158-a2a-agent-card-and-signature-agent-card).
 
+## Delegate to a sub-agent
+
+A sub-agent gets a [delegation receipt](receipts.md): the owner key signs a statement that narrows a tag or
+another receipt, and the chain is checked hop by hop ([spec section 17](spec.md#17-delegation-receipts)).
+Two Internet-Drafts define the same idea, read on 2026-12-06 and not run against an implementation:
+`draft-asor-wimse-agent-delegation-chain-03` (WIMSE) and section 5 (Delegation Receipts) of
+`draft-le-agent-passport-03`. How agent-tag's fields and failures map:
+
+| agent-tag | WIMSE draft | Agent Passport draft |
+| --- | --- | --- |
+| receipt, owner-key JWS, `typ` `agent-tag-receipt+jwt` | a receipt signed by the delegating agent | Delegation Receipt, `typ` `agent-delegation+jwt` |
+| `parent` and `par_hash` (hash of the whole parent token) | digest of the parent (of its signing input) | `dlg_parent` (digest of the parent token) |
+| `owner`, `kid`, `root` equal along the chain: `principal-changed` | the principal stays: `principal_altered` | `sub` of every receipt |
+| `purposes`, `routes`, `hosts` narrow: `widened` | narrower authority: `not_narrower` | `dlg_grants` narrower (section 5.3) |
+| `exp` no later than the parent's: `outlives-parent`, `expired` | `expired` | `exp` no later than the parent's |
+| `depth`, `max_depth`, at most 8: `depth-exceeded` | `depth_invalid` | at most 8 receipts |
+| `parent-mismatch` | `par_hash_mismatch` | `dlg_parent` does not match |
+| revocation list or status list: `revoked`, `status-unusable` | `revoked`, `status_unknown` | `status` |
+| `bad-signature`, `untrusted-key` | `signature_invalid` | signature with the holder key |
+
+Where they differ, in the order it matters:
+
+- **Who signs.** The drafts let each delegating agent sign the receipt it gives its delegate. agent-tag has
+  no agent keys: the owner key signs every receipt, so a chain says the owner authorized each hop, not that the
+  parent agent did. `iss` and `cnf` of the drafts have no counterpart in a native receipt.
+- **Names and hash target.** The member names and `typ` are agent-tag's own. `par_hash` hashes the whole
+  compact token, as the Passport draft does; WIMSE hashes the JWS signing input, so a WIMSE verifier cannot read it.
+- **Authority.** The drafts name hosts, ports, methods and paths (Passport) or their own grants (WIMSE); a native
+  receipt names the purposes of the tag, path prefixes at a gateway and hosts the sub-agent may run on. No budgets,
+  approvals or audiences.
+- **Verifiers.** A native chain is checked by agent-tag (`verify --chain`, `run`, the gateway) against its trust and
+  revocation lists. The Passport form is checked by `export verify --receipts`.
+
+`agent-tag export passport --receipt <leaf> --issuer URL --controller ORIGIN --model vendor/id --grant-host HOST
+--receipts-out receipts.txt` writes the sub-agent's passport and the chain as Delegation Receipts: the first
+receipt is issued by `--issuer`, each next one by the thumbprint URI of the holder before it, `dlg_grants` has one
+grant for `--grant-host` with `--grant-method`s (default `POST`) and each route as the path pattern `<route>/*`,
+`purp` joins the purposes, `jti` is the receipt id and `status` is kept. A member `agent_tag` joins each receipt to
+the native chain (ids, depth, chain hash). Every receipt but the last delegates to the owner key; the last delegates to
+`--holder`, the key of the passport. `export verify --receipts receipts.txt passport.jwt` then checks the receipts
+the way section 5.8 of the draft says for a verifier that has no network: the shape, EdDSA signatures
+with keys this machine trusts, `dlg_parent` digests, one principal, each `iss` as the delegator, the holder of the last receipt as
+the passport's key, grants narrowing by the draft's section 5.3 rule, no receipt past its parent, validity and status. A
+receipt with `dlg_budget`, `dlg_approval` or `dlg_principal`, which agent-tag does not evaluate, fails instead of being ignored.
+It also verifies the native chain the passport names on this machine (revocation included) and requires the receipts to be its
+exported form. A chain whose hops are signed by different holder keys cannot be produced here, and fails the key check
+with a message that says so.
+
 ## What is validated, and what is not
 
 - The claim set, the JCS digest, the thumbprints and the directory proof are checked by Go tests
@@ -383,5 +431,9 @@ Format and a worked example: [spec section 15.8](spec.md#158-a2a-agent-card-and-
 - No passport has been presented to an Agent Passport relying party (none is published), the
   SPIFFE and Entra ids have not been checked against SPIRE or Entra. The status lists have been
   checked against the draft's test vectors, not read by another implementation.
+- The Delegation Receipts export is checked by Go tests against the rules of the draft's section 5.3 and
+  5.8 as read from its text, and by end-to-end tests of the real binary (export, verify, a spliced chain, a
+  changed receipt, a revoked middle receipt). No Agent Passport or WIMSE verifier has read a receipt, and the
+  WIMSE draft's own field names were mapped from its text, not from a reference implementation.
 - A passport is not stronger than its tag. The model, the tools and the configuration are the
   statement of whoever runs `export`; agent-tag signs them but cannot see them.

@@ -34,7 +34,7 @@ const HeaderName = "X-Agent-Tag"
 var envNames = []string{
 	"AGENT_TAG_ID", "AGENT_TAG_KID", "AGENT_TAG_OWNER", "AGENT_TAG_AGENT",
 	"AGENT_TAG_EXPIRES", "AGENT_TAG_MARKER", "AGENT_TAG_LAUNCH_ID",
-	"AGENT_TAG_TOKEN", "AGENT_TAG_HEADER",
+	"AGENT_TAG_TOKEN", "AGENT_TAG_HEADER", "AGENT_TAG_RECEIPT", "AGENT_TAG_CHAIN", "AGENT_TAG_SUBAGENT",
 }
 
 func (a *App) run(args []string) int { return a.launch(marker.LaunchRun, args) }
@@ -51,7 +51,7 @@ func (a *App) launch(mode string, args []string) int {
 	fs, home := a.flags(mode)
 	refHelp := "tag to launch under: a tag id from the store, a tag file, or the token (required)"
 	fs.Usage = func() {
-		fmt.Fprint(a.Stderr, "Usage: agent-tag run --tag <id|file|token> [flags] -- <command> [args...]\n\n"+proxyUsage+"Flags:\n")
+		fmt.Fprint(a.Stderr, "Usage: agent-tag run --tag <id|file|token> [flags] -- <command> [args...]\n       agent-tag run --receipt <id|file|token> [flags] -- <command> [args...]\n\n"+proxyUsage+"Flags:\n")
 		a.endUsage(fs)
 	}
 	if mode == marker.LaunchWrap {
@@ -64,6 +64,7 @@ func (a *App) launch(mode string, args []string) int {
 		}
 	}
 	ref := fs.String("tag", "", refHelp)
+	receiptRef := fs.String("receipt", "", "launch a sub-agent under this delegation receipt (an id from the store, a chain file, or the token): the whole chain is checked, the tag at its root is the tag, and the launch log and the gateway carry the chain hash")
 	var pub, revs repeated
 	fs.Var(&pub, "pub", "trust only this public key file instead of the store's trusted keys (repeatable)")
 	fs.Var(&revs, "revocations", "also read this revocation list file (repeatable)")
@@ -80,7 +81,7 @@ func (a *App) launch(mode string, args []string) int {
 		return exitUsage
 	}
 	cmdArgs := fs.Args()
-	if len(cmdArgs) == 0 || (*ref == "" && mode == marker.LaunchRun) {
+	if len(cmdArgs) == 0 || (*ref == "" && *receiptRef == "" && mode == marker.LaunchRun) {
 		fs.Usage()
 		return exitUsage
 	}
@@ -94,7 +95,7 @@ func (a *App) launch(mode string, args []string) int {
 	if err != nil {
 		a.errorf("note: cannot read this process's start time (%v); 'agent-tag list' will show the agent as unverified", err)
 	}
-	if *ref == "" {
+	if *ref == "" && *receiptRef == "" {
 		kind := ""
 		if ag, _ := catalog.Default().Match(filepath.Base(cmdArgs[0]), "", ""); ag != nil {
 			kind = ag.Kind
@@ -104,16 +105,42 @@ func (a *App) launch(mode string, args []string) int {
 			return exitLauncher
 		}
 	}
-	t, v, _, err := a.verifyRef(s, *ref, pub, revs, host)
-	if err != nil {
-		a.logRefused(mode, *ref, t, host, user, launcherStart, err)
-		a.errorf("refusing to %s: %v", mode, err)
-		return exitLauncher
+	var (
+		t     *tag.Tag
+		v     *verifier
+		chain *tag.Chain
+	)
+	if *receiptRef != "" {
+		var leaf *tag.Receipt
+		t, v, chain, leaf, err = a.verifyReceiptRef(s, *receiptRef, *ref, pub, revs, host)
+		if err != nil {
+			rec := launchlog.Record{Host: host, User: &user, LauncherPID: os.Getpid(), LauncherStart: preciseOrEmpty(launcherStart), Launch: mode}
+			if leaf != nil {
+				rec.Receipt, rec.Chain, rec.SubAgent = leaf.ID, tag.ChainHash(leaf.Token), leaf.Agent
+			}
+			a.logRefusal(rec, *ref, t, err)
+			a.errorf("refusing to %s: %v", mode, err)
+			return exitLauncher
+		}
+		*ref = t.ID
+	} else {
+		t, v, _, err = a.verifyRef(s, *ref, pub, revs, host)
+		if err != nil {
+			a.logRefused(mode, *ref, t, host, user, launcherStart, err)
+			a.errorf("refusing to %s: %v", mode, err)
+			return exitLauncher
+		}
 	}
 	if note := v.registryNote(t, time.Now()); note != "" {
 		a.errorf("note: %s", note)
 	}
 	switch {
+	case *receiptRef != "":
+		if isReceiptRef(*receiptRef) && tag.IsReceiptToken(*receiptRef) {
+			a.errorf("note: the full signed receipt is on this command line, where other local users and EDR can read and replay it; pass --receipt %s instead", chain.Leaf().ID)
+		} else if !tag.IsReceiptID(*receiptRef) {
+			a.errorf("note: the receipt id is not on this command line, so EDR command-line telemetry will not show it; pass --receipt %s to include it", chain.Leaf().ID)
+		}
 	case tag.IsToken(*ref):
 		a.errorf("note: the full signed tag is on this command line, where other local users and EDR can read and replay it; pass --tag %s instead", t.ID)
 	case !tag.IsID(*ref):
@@ -174,7 +201,7 @@ func (a *App) launch(mode string, args []string) int {
 		if note != "" {
 			a.errorf("note: %s", note)
 		}
-		if sc, err = startProxy(proxy, t, d, signer, host, mode, launchID, func(f string, args ...any) { a.errorf("note: proxy: "+f, args...) }); err != nil {
+		if sc, err = startProxy(proxy, t, chain, d, signer, host, mode, launchID, func(f string, args ...any) { a.errorf("note: proxy: "+f, args...) }); err != nil {
 			a.errorf("refusing to %s: cannot start the signing proxy: %v", mode, err)
 			return exitLauncher
 		}
@@ -188,6 +215,16 @@ func (a *App) launch(mode string, args []string) int {
 		ScriptPath: x.ScriptPath, ScriptSHA256: x.ScriptSHA256,
 		Host: host, User: user, LauncherPID: os.Getpid(), LauncherStart: preciseOrEmpty(launcherStart),
 		Started: marker.Now(now), Expires: marker.Now(t.Expires()), Launch: mode,
+	}
+	var chainEnv []string
+	if chain != nil && chain.Leaf() != nil {
+		leaf := chain.Leaf()
+		m.Expires = marker.Now(chain.Expires())
+		m.Receipt, m.Chain, m.ChainDepth, m.SubAgent = leaf.ID, chain.Hash(), chain.Depth(), leaf.Agent
+		for _, r := range chain.Receipts {
+			m.Receipts = append(m.Receipts, r.ID)
+		}
+		chainEnv = []string{"AGENT_TAG_RECEIPT=" + leaf.ID, "AGENT_TAG_CHAIN=" + chain.Hash(), "AGENT_TAG_SUBAGENT=" + leaf.Agent}
 	}
 	markerPath, err := marker.Write(dir, m)
 	if err != nil {
@@ -206,6 +243,7 @@ func (a *App) launch(mode string, args []string) int {
 		"AGENT_TAG_AGENT="+t.Agent, "AGENT_TAG_EXPIRES="+marker.Now(t.Expires()),
 		"AGENT_TAG_MARKER="+markerPath, "AGENT_TAG_LAUNCH_ID="+launchID,
 	)
+	env = append(env, chainEnv...)
 	if !*noOTel {
 		attrs := otelenv.Merge(os.Getenv(otelenv.Var), otelAttrs(t, launchID))
 		env = append(withoutEnv(env, []string{otelenv.Var}), otelenv.Var+"="+attrs)
@@ -250,6 +288,7 @@ func (a *App) launch(mode string, args []string) int {
 	if sc != nil {
 		rec.Gateway = sc.Gateway()
 	}
+	rec.Receipt, rec.Chain, rec.ChainDepth, rec.SubAgent, rec.Receipts = m.Receipt, m.Chain, m.ChainDepth, m.SubAgent, m.Receipts
 	if childStart, err := proc.StartTime(cmd.Process.Pid); err == nil {
 		rec.ChildStart = marker.Precise(childStart)
 	}
@@ -282,7 +321,7 @@ func (a *App) launch(mode string, args []string) int {
 	a.appendLog(logPath, launchlog.Record{
 		Event: launchlog.Stop, Time: marker.Precise(time.Now()), LaunchID: launchID, TagID: t.ID, KID: t.KID,
 		Host: host, LauncherPID: os.Getpid(), LauncherStart: m.LauncherStart, ChildPID: cmd.Process.Pid,
-		ChildStart: rec.ChildStart, ExitCode: &code, Launch: mode,
+		ChildStart: rec.ChildStart, ExitCode: &code, Launch: mode, Receipt: m.Receipt, Chain: m.Chain,
 	})
 	return code
 }

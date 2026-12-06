@@ -53,6 +53,11 @@
     "launch": {"type": "string", "description": "Self-reported: the launch mode of a launcher, run, wrap or attach:<kind>."},
     "attach_id": {"type": "string", "description": "Self-reported: the launch id of an attach record that names this process as its agent."},
     "gateway": {"type": "string", "description": "Self-reported: the gateway URL, without query, that the launcher pointed the agent at (agent-tag run --proxy)."},
+    "receipt": {"type": "string", "description": "Self-reported: the id of the last delegation receipt the launch runs under (agent-tag run --receipt)."},
+    "chain": {"type": "string", "pattern": "^[0-9a-f]{64}$", "description": "Self-reported: the chain hash of those receipts, the same value the launch certificate carries to the gateway."},
+    "chain_depth": {"type": "integer", "minimum": 1, "description": "Self-reported: the number of receipts in the chain."},
+    "sub_agent": {"type": "string", "description": "Self-reported: the name of the sub-agent the last receipt is for."},
+    "receipts": {"type": "array", "items": {"type": "string"}, "description": "Self-reported: the ids of the receipts, root to leaf. The reconciler checks each against the revocation lists."},
     "script_path": {"type": "string", "description": "Self-reported: the script of a script launch."},
     "script_sha256": {"type": "string", "pattern": "^[0-9a-fA-F]{64}$", "description": "Self-reported: the SHA-256 of that script."}
   }

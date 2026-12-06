@@ -6,6 +6,8 @@ agent\-tag\-run \- verify a tag, then launch an agent command under it
 run \-\-tag <id|file|token> [flags] \-\- <command> [args...]
 .SH DESCRIPTION
 .PP
+agent\-tag run \-\-receipt <id|file|token> [flags] \-\- <command> [args...]
+.PP
 With \-\-proxy <gateway URL>, a loopback signing proxy starts before the agent and the agent's
 ANTHROPIC_BASE_URL, OPENAI_BASE_URL, GOOGLE_GEMINI_BASE_URL and AGENT_TAG_PROXY point at it. It signs
 every request (RFC 9421) with a per\-launch key certified by this device's delegation, or by the owner key
@@ -42,6 +44,9 @@ largest request body the signing proxy signs, in bytes or with a KiB/MiB/GiB suf
 .TP
 \fB\-\-pub\fR \fIvalue\fR
 trust only this public key file instead of the store's trusted keys (repeatable)
+.TP
+\fB\-\-receipt\fR \fIstring\fR
+launch a sub\-agent under this delegation receipt (an id from the store, a chain file, or the token): the whole chain is checked, the tag at its root is the tag, and the launch log and the gateway carry the chain hash
 .TP
 \fB\-\-revocations\fR \fIvalue\fR
 also read this revocation list file (repeatable)

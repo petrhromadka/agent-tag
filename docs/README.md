@@ -50,6 +50,7 @@ on a link or anchor that does not resolve ([Development](development.md#document
 | [OpenTelemetry in and out](opentelemetry.md) | Read the tool events that Claude Code and Codex export (OTLP JSON files) as an audit source next to the hooks, the `unaudited-session` finding, and write verdicts as OTLP log records (`reconcile --format otlp`, `report --otlp`). |
 | [Scan and watch](scan.md) | The same verdicts on one machine without an EDR, plus the osquery pack and the Wazuh rules. |
 | [Wazuh](connectors/wazuh.md) | A 15-minute guide: rules with MITRE ATT&CK ids, shared agent configuration, manager install script, dashboard, an active response that is off by default, and the connectors. |
+| [Delegation receipts](receipts.md) | `agent-tag receipt issue`: a sub-agent gets a narrower part of its parent's authority; `verify --chain`, `run --receipt`, the gateway's route check, reconcile and the Agent Passport export. |
 | [Top](top.md) | `agent-tag top`: the same scan as a live terminal view, with the launch log, the gateway and color themes. |
 | [Fleet view](fleet.md) | `agent-tag snapshot` and `agent-tag dashboard --fleet <dir>`: hosts drop reports into one directory; one page for the fleet, one per host, verdicts per day and what changed between two moments. |
 | [Dashboard](dashboard.md) | `agent-tag dashboard`: a read-only local web page of the same verdicts, the tags and revocations, the launch log, a reconcile report and a gateway log, with its guard and screenshots. |

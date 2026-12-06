@@ -76,6 +76,11 @@ type Config struct {
 	// TagToken is the signed tag, DelegationToken the device delegation
 	// (empty in personal mode); both travel with every request.
 	TagToken, DelegationToken string
+	// ReceiptTokens are the delegation receipts the launch runs under, root
+	// to leaf (empty when it runs under the tag alone); they travel with
+	// every request in the Agent-Tag-Receipts field, and Cert.Chain is the
+	// chain hash the gateway checks them against.
+	ReceiptTokens []string
 	// CertTTL is the lifetime of a launch certificate (DefaultCertTTL).
 	CertTTL time.Duration
 	// NotAfter caps certificate expiry: the earliest of the tag's and the
@@ -392,6 +397,9 @@ func (s *Sidecar) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	add.Set("Agent-Tag-Launch", cert)
 	if s.cfg.DelegationToken != "" {
 		add.Set("Agent-Tag-Delegation", s.cfg.DelegationToken)
+	}
+	if len(s.cfg.ReceiptTokens) > 0 {
+		add.Set("Agent-Tag-Receipts", strings.Join(s.cfg.ReceiptTokens, ","))
 	}
 
 	r.TransferEncoding = nil

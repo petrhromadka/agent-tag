@@ -377,6 +377,9 @@ type VerifyOptions struct {
 	// Host is this machine's name. A tag with a hosts constraint is refused
 	// when Host is empty or not allowed.
 	Host string
+	// AnyHost skips the hosts constraint: the caller is not the machine the
+	// agent runs on, such as the owner who signs a delegation receipt.
+	AnyHost bool
 	// Revocations, when non-nil, is consulted after the signature checks.
 	Revocations RevocationChecker
 	// MinVersion refuses tags of an older format version (0 accepts all).
@@ -417,7 +420,7 @@ func Verify(token string, trust TrustSet, opts VerifyOptions) (*Tag, error) {
 	if now.Add(maxClockSkew).Unix() < t.IssuedAt {
 		return t, fmt.Errorf("%w (issued %s)", ErrNotYetValid, t.Issued().Format(time.RFC3339))
 	}
-	if len(t.Hosts) > 0 && (opts.Host == "" || !HostAllowed(t.Hosts, opts.Host)) {
+	if len(t.Hosts) > 0 && !opts.AnyHost && (opts.Host == "" || !HostAllowed(t.Hosts, opts.Host)) {
 		return t, fmt.Errorf("%w: %q", ErrHostNotAllow, opts.Host)
 	}
 	if opts.Revocations != nil && opts.Revocations.IsRevoked(t.ID) {

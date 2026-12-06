@@ -40,7 +40,7 @@ const captureEnv = "AGENT_TAG_HTTPSIG_CAPTURE"
 // proofFieldNames are the request fields the gateway consumes; the upstream
 // must never see one (lowercase).
 var proofFieldNames = []string{"signature", "signature-input", "content-digest",
-	"agent-tag-token", "agent-tag-delegation", "agent-tag-launch", "x-agent-tag"}
+	"agent-tag-token", "agent-tag-delegation", "agent-tag-launch", "agent-tag-receipts", "x-agent-tag"}
 
 const postBody = `{"model":"claude-test","max_tokens":16,"messages":[{"role":"user","content":"héllo"}]}`
 
@@ -302,6 +302,13 @@ type gwRecord struct {
 	Policy       string `json:"policy"`
 	PolicyRule   string `json:"policy_rule"`
 	PolicyReason string `json:"policy_reason"`
+
+	DenyReason   string `json:"deny_reason"`
+	Receipt      string `json:"receipt"`
+	Chain        string `json:"chain"`
+	ChainDepth   int    `json:"chain_depth"`
+	SubAgent     string `json:"sub_agent"`
+	ReceiptRoute string `json:"receipt_route"`
 }
 
 // gwProc is a running `agent-tag gateway`.
@@ -498,6 +505,9 @@ type gwFixture struct {
 	kid, id string
 	token   string
 	up      *upstream
+	// launch replaces the launcher's "--tag <id>" of runAgent, for a launch
+	// under a delegation receipt ("--receipt", id).
+	launch []string
 }
 
 func newGWFixture(t *testing.T, bin string) *gwFixture {
@@ -530,7 +540,11 @@ func (f *gwFixture) runAgent(proxyURL string, plan []gwStep) (gwAgentOut, string
 		f.t.Fatal(err)
 	}
 	outFile := filepath.Join(f.t.TempDir(), "agent-out.json")
-	c := f.e.cmd("run", "--tag", f.id, "--proxy", proxyURL, "--", selfExe(f.t))
+	launch := f.launch
+	if len(launch) == 0 {
+		launch = []string{"--tag", f.id}
+	}
+	c := f.e.cmd(append(append([]string{"run"}, launch...), "--proxy", proxyURL, "--", selfExe(f.t))...)
 	c.Env = append(c.Env, "E2E_GW_PLAN="+string(planJSON), "E2E_OUT="+outFile, "E2E_GATE_URL="+f.up.srv.URL+"/_gate")
 	var stderr bytes.Buffer
 	c.Stderr = &stderr

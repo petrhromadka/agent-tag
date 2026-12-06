@@ -21,6 +21,9 @@ print the result as JSON on stdout (no colour, stable keys); errors then go to s
 \fB\-\-pub\fR \fIvalue\fR
 trust only this public key file instead of the store's trusted keys (repeatable)
 .TP
+\fB\-\-receipts\fR \fIstring\fR
+the Delegation Receipts the passport is presented with (the file 'export passport \-\-receipts\-out' wrote, or a JSON array), checked by the rules of draft section 5.8
+.TP
 \fB\-\-status\-list\fR \fIvalue\fR
 also read this status list file (RFC\-to\-be 10100), to check the passport's status claim offline (repeatable)
 .SH EXAMPLES

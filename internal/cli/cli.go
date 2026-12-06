@@ -59,7 +59,7 @@ Commands:
   keygen     create an owner key pair
   issue      sign a tag for an agent
   verify     check a tag: signature, expiry, host, revocation
-  revoke     revoke a tag or a device delegation you issued
+  revoke     revoke a tag, a device delegation or a delegation receipt you issued
   run        verify a tag, then launch an agent command under it; --proxy signs
              its model API requests for a gateway
   wrap       the same for an agent product's process wrapper setting
@@ -82,6 +82,7 @@ Commands:
   bundle     sign an org trust bundle: owner keys to trust, registries to pull
   device     create this device's key and install delegations for it
   delegate   let a device key certify launches of your tags (for run --proxy)
+  receipt    sign, list, export and import delegation receipts that narrow a tag for a sub-agent
   gateway    verify signed model API requests and forward them (observe or require)
   export     render a tag as an Agent Passport claim set or a Signature Agent Card, or verify a passport
   card       sign an A2A Agent Card with the owner key, or verify its signatures offline
@@ -170,6 +171,8 @@ func (a *App) Run(args []string) int {
 		return a.device(rest)
 	case "delegate":
 		return a.delegate(rest)
+	case "receipt":
+		return a.receipt(rest)
 	case "gateway":
 		return a.gateway(rest)
 	case "export":

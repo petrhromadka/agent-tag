@@ -147,6 +147,11 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		refuseVerification(sw, rec, res)
 		return
 	}
+	if d := p.applyReceipt(rec, res, r.URL.Path); d != nil {
+		rec.Decision = DecisionRejected
+		refuse(sw, rec, *d)
+		return
+	}
 	if d := p.applyPolicy(rec, res, r.URL.Path); d != nil {
 		rec.Decision = DecisionRejected
 		refuse(sw, rec, *d)

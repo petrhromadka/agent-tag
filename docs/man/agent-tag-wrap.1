@@ -46,6 +46,9 @@ largest request body the signing proxy signs, in bytes or with a KiB/MiB/GiB suf
 \fB\-\-pub\fR \fIvalue\fR
 trust only this public key file instead of the store's trusted keys (repeatable)
 .TP
+\fB\-\-receipt\fR \fIstring\fR
+launch a sub\-agent under this delegation receipt (an id from the store, a chain file, or the token): the whole chain is checked, the tag at its root is the tag, and the launch log and the gateway carry the chain hash
+.TP
 \fB\-\-revocations\fR \fIvalue\fR
 also read this revocation list file (repeatable)
 .TP

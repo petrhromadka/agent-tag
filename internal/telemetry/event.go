@@ -86,6 +86,15 @@ type ProcessEvent struct {
 	// says it pointed the agent at (agent-tag run --proxy). The reconciler
 	// uses it to report launches that sent nothing through the gateway.
 	Gateway string `json:"gateway,omitempty"`
+	// Receipt, Chain, ChainDepth, SubAgent and Receipts are self-reported:
+	// that the launch runs under delegation receipts (spec section 17), the
+	// id of the last, the chain hash, the number of receipts, the
+	// sub-agent's name and the ids of the receipts, root to leaf.
+	Receipt    string   `json:"receipt,omitempty"`
+	Chain      string   `json:"chain,omitempty"`
+	ChainDepth int      `json:"chain_depth,omitempty"`
+	SubAgent   string   `json:"sub_agent,omitempty"`
+	Receipts   []string `json:"receipts,omitempty"`
 }
 
 // Signature is the code signature of an image as the telemetry records it.

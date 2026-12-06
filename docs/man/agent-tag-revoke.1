@@ -1,15 +1,16 @@
 .TH AGENT\-TAG\-REVOKE 1 "" "agent-tag" "agent-tag manual"
 .SH NAME
-agent\-tag\-revoke \- revoke a tag or a device delegation you issued
+agent\-tag\-revoke \- revoke a tag, a device delegation or a delegation receipt you issued
 .SH SYNOPSIS
 .B agent\-tag
 revoke <tag id>...
 .SH DESCRIPTION
 .PP
-Revoke a tag or a device delegation you issued.
+Revoke a tag, a device delegation or a delegation receipt you issued.
 .PP
-Adds tags to your signed revocation list. From then on 'verify' and 'run' refuse them on every
-machine that has the new list; publish it with 'agent\-tag publish'.
+Adds tags, device delegations and delegation receipts to your signed revocation list. From then on
+\&'verify' and 'run' refuse them on every machine that has the new list; publish it with 'agent\-tag
+publish'.
 .SH OPTIONS
 .TP
 \fB\-\-home\fR \fIstring\fR
@@ -25,7 +26,7 @@ owner key id, fingerprint or key file (default: the key that issued the tag or d
 also write the revocation list to this file, to distribute it
 .TP
 \fB\-\-reason\fR \fIstring\fR
-why the tag or delegation is revoked
+why the tag, delegation or receipt is revoked
 .TP
 \fB\-\-refresh\fR
 revoke nothing new: re\-sign the current lists with a new signing time, for verifiers that require a recent list

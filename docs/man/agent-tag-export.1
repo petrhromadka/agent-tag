@@ -8,6 +8,7 @@ export passport|sig\-agent\-card|verify [flags]
 .PP
 .nf
 agent\-tag export passport <tag> \-\-issuer <url> \-\-controller <origin> \-\-model <vendor/model> [flags]
+  agent\-tag export passport \-\-receipt <receipt> \-\-grant\-host <host> \-\-receipts\-out <file> ... (a sub\-agent and its Delegation Receipts)
   agent\-tag export sig\-agent\-card <tag> \-\-client\-id <url> [flags]
   agent\-tag export verify <passport> [flags]
 .fi
@@ -16,7 +17,10 @@ passport renders a tag, and optionally one launch of it, as the claim set of an
 Agent Passport (draft\-le\-agent\-passport\-03), unsigned or signed with the owner key.
 sig\-agent\-card renders a Signature Agent Card (draft\-meunier\-webbotauth\-registry\-04) that is also
 an OAuth Client ID Metadata Document, with a jwks_uri that points at the key directory.
-verify checks a passport or claim set offline against this machine's trust.
+With \-\-receipt it renders a sub\-agent: the passport of the last receipt's agent and, in \-\-receipts\-out, the
+chain of Delegation Receipts (draft section 5), signed by the owner key.
+verify checks a passport or claim set offline against this machine's trust, and with \-\-receipts the
+receipts it is presented with.
 Run 'agent\-tag help export passport', 'export sig\-agent\-card' or 'export verify' for the flags.
 .PP
 .nf

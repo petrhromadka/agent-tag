@@ -1,0 +1,67 @@
+.TH AGENT\-TAG\-RECEIPT\-ISSUE 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-receipt\-issue \- sign a receipt that narrows a tag or a receipt for a sub\-agent
+.SH SYNOPSIS
+.B agent\-tag
+receipt issue [flags]
+.SH DESCRIPTION
+.PP
+Sign a receipt that narrows a tag or a receipt for a sub\-agent.
+.PP
+Signs a delegation receipt under \-\-parent, a tag or another receipt, for the sub\-agent \-\-agent. What
+you leave out you inherit: without \-\-route the sub\-agent may use the parent's routes, without \-\-ttl
+it lives as long as the parent (at most 24 hours). Anything the parent does not cover is refused: a
+purpose, route or host outside it, a lifetime past its end, a depth limit above its own. The receipt
+is signed with the owner key of the tag, stored with the tags and printed on standard output. Revoke
+it with 'agent\-tag revoke <receipt id>'.
+.SH OPTIONS
+.TP
+\fB\-\-agent\fR \fIstring\fR
+name of the sub\-agent the receipt is for (required)
+.TP
+\fB\-\-home\fR \fIstring\fR
+state directory (default $AGENT_TAG_HOME or the user config dir)
+.TP
+\fB\-\-host\fR \fIvalue\fR
+a host name the sub\-agent may run on, narrowing the parent's (repeatable, "*.example.com" allowed; default: the parent's)
+.TP
+\fB\-\-json\fR
+print the result as JSON on stdout (no colour, stable keys); errors then go to stderr as JSON too
+.TP
+\fB\-\-key\fR \fIstring\fR
+owner key id, fingerprint or key file (default: the key that signed the tag)
+.TP
+\fB\-\-max\-depth\fR \fIint\fR
+the most receipts a chain through this one may have (1\-8; default: the parent's limit, 3 under a tag; never above the parent's)
+.TP
+\fB\-\-no\-status\fR
+leave out the status claim: the receipt can then only be revoked through the revocation list
+.TP
+\fB\-\-out\fR \fIstring\fR
+also write the receipt to this file
+.TP
+\fB\-\-parent\fR \fIstring\fR
+the tag or receipt to narrow: an id from the store, a file, or the token (required)
+.TP
+\fB\-\-pub\fR \fIvalue\fR
+trust only this public key file instead of the store's trusted keys (repeatable; not allowed under a machine policy)
+.TP
+\fB\-\-purpose\fR \fIvalue\fR
+a purpose the sub\-agent may act for, narrowing the parent's (repeatable; default: the parent's)
+.TP
+\fB\-\-revocations\fR \fIvalue\fR
+also read this revocation list file (repeatable)
+.TP
+\fB\-\-route\fR \fIvalue\fR
+a gateway path prefix the sub\-agent may use, such as /anthropic/ (repeatable; default: the parent's)
+.TP
+\fB\-\-ttl\fR \fIstring\fR
+validity, e.g. 2h; default: the rest of the parent's life, at most 24h; never past the parent's end
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag receipt issue \-\-parent agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815 \-\-agent reviewer \-\-route /anthropic/ \-\-ttl 2h
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

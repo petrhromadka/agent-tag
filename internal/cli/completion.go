@@ -216,9 +216,22 @@ func posValues(kind string) []string {
 	case valShell:
 		return completionShells
 	case valCmd:
+		// A command and a subcommand may share a word ("issue", "receipt issue"):
+		// every word is offered once.
 		var names []string
+		seen := map[string]bool{}
 		for _, d := range docs {
-			names = append(names, d.Name)
+			if !seen[d.Name] && !strings.Contains(d.Name, " ") {
+				seen[d.Name] = true
+				names = append(names, d.Name)
+				continue
+			}
+			for _, w := range strings.Fields(d.Name) {
+				if !seen[w] {
+					seen[w] = true
+					names = append(names, w)
+				}
+			}
 		}
 		return names
 	}

@@ -1,0 +1,24 @@
+.TH AGENT\-TAG\-RECEIPT\-IMPORT 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-receipt\-import \- store the tag and receipts of a chain file
+.SH SYNOPSIS
+.B agent\-tag
+receipt import <chain file>
+.SH DESCRIPTION
+.PP
+Store the tag and receipts of a chain file.
+.SH OPTIONS
+.TP
+\fB\-\-home\fR \fIstring\fR
+state directory (default $AGENT_TAG_HOME or the user config dir)
+.TP
+\fB\-\-json\fR
+print the result as JSON on stdout (no colour, stable keys); errors then go to stderr as JSON too
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag receipt import chain.txt
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

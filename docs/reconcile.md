@@ -129,6 +129,16 @@ information only.
    does not record never satisfies a binding. For example, Sysmon records the account name but no
    SID, so a tag bound only with `sid:` fails there; bind such tags with `user:` too.
 
+**Delegation receipts.** A launch under [delegation receipts](receipts.md) (`run --receipt`) has the
+receipt, chain hash, depth and sub-agent in its launch log record, and `reconcile` shows them in the
+launch's rows (`receipt`, `chain`, `chain_depth`, `sub_agent`; the `chain` column is the same hash the
+gateway's launch certificate and log carry, so a launch and its gateway requests can be joined on it).
+The only thing it checks is revocation: a receipt id of the chain that a revocation list revoked
+before the process started makes the claim `claim-invalid` (`revoked`); one revoked later is a `revoked`
+lapse, like a tag. The ids come from the launch log, which is a claim; the receipts are not in EDR
+telemetry, so reconcile cannot check the chain's narrowing or signatures. A command line that has
+`--receipt` and no `--tag` is a launcher too; the tag id comes from the launch log.
+
 **The launch log is a claim too.** The launcher writes `launches.jsonl` about itself, and anything
 running as the user can append to it. Reconcile uses it only as a join key: the tag id of a
 tag-file launch, the launch id, and a launch the EDR export missed. Facts in it never make a

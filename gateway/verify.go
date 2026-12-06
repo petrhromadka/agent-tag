@@ -51,6 +51,27 @@ const (
 	ReasonVerifierUnavailable = "verifier-unavailable"
 )
 
+// Reasons of a claim-invalid verdict about the delegation receipts a launch
+// runs under (spec section 17.6). "receipt-" is followed by the word of
+// tag.ReceiptReason, except for the two the gateway adds.
+const (
+	ReasonReceiptMissing        = "receipt-missing"
+	ReasonReceiptMalformed      = "receipt-malformed"
+	ReasonReceiptUntrustedKey   = "receipt-untrusted-key"
+	ReasonReceiptBadSignature   = "receipt-bad-signature"
+	ReasonReceiptExpired        = "receipt-expired"
+	ReasonReceiptNotYetValid    = "receipt-not-yet-valid"
+	ReasonReceiptRevoked        = "receipt-revoked"
+	ReasonReceiptHost           = "receipt-host"
+	ReasonReceiptStatusUnusable = "receipt-status-unusable"
+	ReasonReceiptWidened        = "receipt-widened"
+	ReasonReceiptOutlives       = "receipt-outlives-parent"
+	ReasonReceiptPrincipal      = "receipt-principal-changed"
+	ReasonReceiptDepth          = "receipt-depth-exceeded"
+	ReasonReceiptParentMismatch = "receipt-parent-mismatch"
+	ReasonReceiptChainMismatch  = "receipt-chain-mismatch"
+)
+
 // ClockSkew is how far in the future a signature's created time may lie.
 const ClockSkew = 60 * time.Second
 
@@ -62,7 +83,7 @@ var errNoTrust = errors.New("no trust loaded yet")
 // ProofFields are the request fields the gateway consumes. A forwarded
 // request never carries them; Authz lists them for the front proxy to remove.
 var ProofFields = []string{"signature", "signature-input", "content-digest",
-	"agent-tag-token", "agent-tag-launch", "agent-tag-delegation", "x-agent-tag"}
+	"agent-tag-token", "agent-tag-launch", "agent-tag-delegation", "agent-tag-receipts", "x-agent-tag"}
 
 // Result is the outcome of verifying one request: the verdict and, for
 // claim-invalid, the reason, plus the claims that could be read from the
@@ -86,6 +107,18 @@ type Result struct {
 	Device     string // fingerprint of the key that signed the launch certificate
 	Delegation string // delegation id; empty in personal mode
 	LaunchKey  string // fingerprint of the per-launch key
+
+	// Receipt, Chain, ChainDepth, SubAgent and ReceiptRoutes describe the
+	// delegation receipts the launch runs under, for a launch certificate
+	// that names a chain: the id of the last receipt, the chain hash, the
+	// number of receipts, the sub-agent's name and the routes the last
+	// receipt allows (empty: it restricts none). The identity of the result
+	// stays the tag's: a receipt only narrows what the tag may do.
+	Receipt       string
+	Chain         string
+	ChainDepth    int
+	SubAgent      string
+	ReceiptRoutes []string
 }
 
 // OK reports whether the request carries a valid proof.
@@ -171,7 +204,7 @@ func (v *Verifier) Nonces() *NonceCache { return v.nonces }
 // claim-invalid with the reason in brackets:
 //
 //  1. no signature labelled agent-tag and no Agent-Tag-Token, Agent-Tag-Launch,
-//     Agent-Tag-Delegation or X-Agent-Tag field: untagged;
+//     Agent-Tag-Delegation, Agent-Tag-Receipts or X-Agent-Tag field: untagged;
 //  2. the signature and chain fields parse; the covered components include
 //     @method, @target-uri and content-digest; created, nonce and keyid are
 //     present; alg is ed25519 when present; tag is agent-tag (malformed);
@@ -191,6 +224,10 @@ func (v *Verifier) Nonces() *NonceCache { return v.nonces }
 //     delegation-revoked, launch-cert-invalid);
 //  8. the certificate is within its validity (launch-cert-expired,
 //     launch-cert-invalid);
+//     8a. when the certificate names a receipt chain: the Agent-Tag-Receipts
+//     field holds receipts that verify under the tag (VerifyReceipts) and
+//     whose last one hashes to the certificate's chain (receipt-missing and
+//     the receipt-* reasons, revocations-stale);
 //  9. keyid is the fingerprint of the certificate's per-launch key and the
 //     signature verifies over the request as received (signature-invalid);
 //  10. the pair (per-launch key, nonce) was not seen within max age + 60 s
@@ -336,6 +373,13 @@ func (v *Verifier) verify(r *http.Request, body []byte, now time.Time, scheme st
 		return fail(ReasonLaunchCertInvalid, "%v", err)
 	}
 
+	// Step 8a.
+	if cert.Chain != "" {
+		if bad := v.checkReceipts(&res, cert, t, ts, trust, r.Header, now); bad != nil {
+			return *bad
+		}
+	}
+
 	// Step 9.
 	launchKey := cert.LaunchKey()
 	fp := tag.Fingerprint(launchKey)
@@ -404,6 +448,58 @@ func (v *Verifier) checkDelegation(res *Result, cert *tag.LaunchCert, t *tag.Tag
 	return nil
 }
 
+// checkReceipts runs step 8a. It returns the failing Result, or nil when the
+// receipts verify under the tag and are the chain the certificate names; it
+// then sets the receipt members of res.
+func (v *Verifier) checkReceipts(res *Result, cert *tag.LaunchCert, t *tag.Tag, ts tag.TrustSet, trust *Trust, h http.Header, now time.Time) *Result {
+	fail := func(reason, format string, args ...any) *Result {
+		res.Verdict, res.Reason, res.Detail = VerdictClaimInvalid, reason, fmt.Sprintf(format, args...)
+		return res
+	}
+	if len(h.Values("Agent-Tag-Receipts")) > 1 {
+		return fail(ReasonMalformed, "more than one Agent-Tag-Receipts field")
+	}
+	var toks []string
+	for _, tok := range strings.Split(h.Get("Agent-Tag-Receipts"), ",") {
+		if tok = strings.TrimSpace(tok); tok != "" {
+			toks = append(toks, tok)
+		}
+	}
+	if len(toks) == 0 {
+		return fail(ReasonReceiptMissing, "the launch certificate names the receipt chain %s but no Agent-Tag-Receipts field came with it", cert.Chain)
+	}
+	chain, err := tag.VerifyReceipts(t, toks, ts, tag.ChainOptions{Now: now, Host: cert.Host, Revocations: revoked(trust.Revoked), Statuses: trust.Status})
+	if err != nil {
+		return fail(receiptReason(err), "Agent-Tag-Receipts: %v", err)
+	}
+	if chain.Hash() != cert.Chain {
+		return fail(ReasonReceiptChainMismatch, "the receipts hash to chain %s, the launch certificate names %s", chain.Hash(), cert.Chain)
+	}
+	if trust.FreshStatus != nil {
+		for _, r := range chain.Receipts {
+			if ref := r.StatusRef(); ref != nil {
+				if err := trust.FreshStatus(r.KID, *ref, now); err != nil {
+					return fail(ReasonRevocationsStale, "%v", err)
+				}
+			}
+		}
+	}
+	leaf := chain.Leaf()
+	res.Receipt, res.Chain, res.ChainDepth, res.SubAgent, res.ReceiptRoutes = leaf.ID, chain.Hash(), chain.Depth(), leaf.Agent, leaf.Routes
+	return nil
+}
+
+// receiptReason is the reason of a receipt chain failure: "receipt-" and the
+// word of tag.ReceiptReason.
+func receiptReason(err error) string {
+	switch word := tag.ReceiptReason(err); word {
+	case tag.ReceiptReasonMalformed:
+		return ReasonReceiptMalformed
+	default:
+		return "receipt-" + word
+	}
+}
+
 // targetURI builds the @target-uri the signature covers: scheme and host
 // from the public URL or the request, then the request-target as received.
 func (v *Verifier) targetURI(r *http.Request, scheme string) string {
@@ -452,7 +548,7 @@ func checkSignatureShape(s *httpsig.Signature) error {
 
 // hasChainFields reports whether the request carries any chain field.
 func hasChainFields(h http.Header) bool {
-	for _, n := range []string{"Agent-Tag-Token", "Agent-Tag-Launch", "Agent-Tag-Delegation", "X-Agent-Tag"} {
+	for _, n := range []string{"Agent-Tag-Token", "Agent-Tag-Launch", "Agent-Tag-Delegation", "Agent-Tag-Receipts", "X-Agent-Tag"} {
 		if len(h.Values(n)) > 0 {
 			return true
 		}
