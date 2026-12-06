@@ -1,0 +1,33 @@
+.TH AGENT\-TAG\-AUDIT\-IMPORT 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-audit\-import \- append the tool calls of an agent's OTLP JSON log file to the action log
+.SH SYNOPSIS
+.B agent\-tag
+audit import otel:<file> [flags]
+.SH DESCRIPTION
+.PP
+Append the tool calls of an agent's OTLP JSON log file to the action log.
+.PP
+Reads a file of OTLP JSON log records (one export request per line, what the OpenTelemetry
+Collector's file exporter writes) from an agent that exports OpenTelemetry events: Claude Code
+(claude_code.tool_decision, tool_result and user_prompt) and Codex (codex.tool_decision, tool_result
+and user_prompt). Each decision becomes a pre record and each result a post record of the action
+log, marked source otel, with the tag and launch ids the agent's resource attributes carry
+(agent_tag.id, agent_tag.launch_id, gen_ai.agent.id) and the agent's session id. Prompt text, tool
+arguments, tool output and error messages are never copied, redacted or not. Importing the same file
+twice adds nothing.
+.SH OPTIONS
+.TP
+\fB\-\-json\fR
+print the result as JSON on stdout (no colour, stable keys); errors then go to stderr as JSON too
+.TP
+\fB\-\-log\fR \fIstring\fR
+the action log to append to, '\-' to print the records on stdout instead (default: actions.jsonl next to the launch log, or $AGENT_TAG_ACTION_LOG)
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag audit import otel:claude\-logs.jsonl
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

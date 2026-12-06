@@ -9,10 +9,15 @@ import (
 
 	"github.com/petrhromadka/agent-tag/internal/audit"
 	"github.com/petrhromadka/agent-tag/internal/telemetry"
+	"github.com/petrhromadka/agent-tag/internal/telemetry/otel"
 )
 
 // ActionFormat is the input format name of action logs in the report.
 const ActionFormat = "actionlog"
+
+// OTelFormat is the input format name of OTLP JSON log files of the agents'
+// own OpenTelemetry export ('--input otel:<file>').
+const OTelFormat = "otel"
 
 // maxActionTools caps the distinct tool names listed per launch: the ones
 // called most often stay, ties broken by name, so the result never depends on
@@ -30,6 +35,11 @@ const (
 	// FindingActionHostMismatch: the host of the action records differs from
 	// the device the telemetry recorded the launch on.
 	FindingActionHostMismatch = "host-mismatch"
+	// FindingUnauditedSession: a verified agent ran, and neither an action
+	// record nor an OpenTelemetry stream names its launch. Reported only
+	// when an action log or an OTel file was given: without one, nothing
+	// was looked for.
+	FindingUnauditedSession = "unaudited-session"
 )
 
 // Actions is the correlation of action logs ('agent-tag hook') with the
@@ -70,6 +80,9 @@ type ActionLaunch struct {
 	TagID   string `json:"tag_id,omitempty"`
 	Owner   string `json:"owner,omitempty"`
 	Agent   string `json:"agent,omitempty"`
+	// Sources are where the records came from: hook (agent-tag hook) and
+	// otel (the agent's OpenTelemetry export), sorted.
+	Sources []string `json:"sources"`
 	// Calls is the number of tool calls: the larger of the pre and the post
 	// records, because an agent can have only one of the two hooks.
 	Calls int `json:"calls"`
@@ -79,6 +92,9 @@ type ActionLaunch struct {
 	// whose decision is deny.
 	Failed int `json:"failed,omitempty"`
 	Denied int `json:"denied,omitempty"`
+	// Prompts counts the user prompts an OpenTelemetry stream reported; a
+	// prompt is not a tool call and is not in Calls.
+	Prompts int `json:"prompts,omitempty"`
 	// Tools are the tools called, most often first (at most 32); the counts
 	// are of the pre records, or of the post records when there are none.
 	Tools []ToolCount `json:"tools"`
@@ -106,6 +122,8 @@ type ActionFinding struct {
 // actAgg is everything the records of one launch id add up to.
 type actAgg struct {
 	pre, post, failed, denied int
+	prompts                   int
+	sources                   map[string]bool
 	toolsPre, toolsPost       map[string]int
 	classes                   map[string]int
 	mcp, sessions, hosts      map[string]bool
@@ -117,6 +135,21 @@ type actionState struct {
 	given        bool
 	launches     map[string]*actAgg
 	unattributed int
+	// pending are the OpenTelemetry records and streams that name no launch
+	// id: they are joined to a launch by session id, or by tag id when the
+	// tag has one launch, once every input is read.
+	pending []pendingOTel
+	// otel are the launches whose agent exported OpenTelemetry to a file
+	// that was read, whether or not it held a tool event.
+	otel map[string]bool
+}
+
+// pendingOTel is a record (rec set) or a stream (rec nil) of an OTLP file
+// whose resource named no launch.
+type pendingOTel struct {
+	origin otel.Origin
+	rec    *audit.Record
+	at     time.Time
 }
 
 // ReadActionLog reads an action log ('agent-tag hook', docs/audit.md) into
@@ -126,6 +159,9 @@ type actionState struct {
 func (r *Reconciler) ReadActionLog(rd io.Reader, file string) error {
 	if r.act.launches == nil {
 		r.act.launches = map[string]*actAgg{}
+	}
+	if r.act.otel == nil {
+		r.act.otel = map[string]bool{}
 	}
 	r.act.given = true
 	r.inputs = append(r.inputs, Input{Format: ActionFormat, File: file})
@@ -142,16 +178,137 @@ func (r *Reconciler) ReadActionLog(rd io.Reader, file string) error {
 	})
 }
 
+// ReadOTel reads an OTLP JSON logs file (the file exporter's format) of the
+// agents' own OpenTelemetry export into the reconciler: the tool decisions,
+// tool results and prompts of Claude Code and Codex become action records
+// (source otel) and join the launches like the records of the hook. Lines
+// that are not export requests are listed as problems of the report and
+// skipped; an error is returned only for input that cannot be read at all.
+func (r *Reconciler) ReadOTel(rd io.Reader, file string) error {
+	if r.act.launches == nil {
+		r.act.launches = map[string]*actAgg{}
+	}
+	if r.act.otel == nil {
+		r.act.otel = map[string]bool{}
+	}
+	r.act.given = true
+	r.inputs = append(r.inputs, Input{Format: OTelFormat, File: file})
+	idx := len(r.inputs) - 1
+	st, err := otel.Read(rd, func(n int, err error) {
+		r.Problem("%s %s: line %d: skipped: %v", OTelFormat, file, n, err)
+	}, func(ev otel.Event) {
+		if ev.Rec == nil {
+			r.act.stream(ev.Origin)
+			return
+		}
+		r.inputs[idx].Events++
+		if ev.Origin.LaunchID != "" {
+			r.act.add(*ev.Rec, ev.At)
+			return
+		}
+		rec := *ev.Rec
+		r.act.pending = append(r.act.pending, pendingOTel{ev.Origin, &rec, ev.At})
+	})
+	if st.NoTime > 0 {
+		r.Problem("%s %s: %d tool events have no time and were skipped", OTelFormat, file, st.NoTime)
+	}
+	return err
+}
+
+// stream notes that the agent of a launch exported OpenTelemetry.
+func (s *actionState) stream(o otel.Origin) {
+	if o.LaunchID != "" {
+		s.otel[o.LaunchID] = true
+		return
+	}
+	s.pending = append(s.pending, pendingOTel{origin: o})
+}
+
+// resolve joins the OpenTelemetry records that name no launch to a launch:
+// by the session id of records that do (the hook's, or an OTel stream with the
+// launch id), else by tag id when exactly one launch used the tag. What it
+// cannot join counts as unattributed.
+func (s *actionState) resolve(byID map[string]*node, tagOf func(*node) string) {
+	sessions := map[string]string{}
+	for id, a := range s.launches {
+		for sess := range a.sessions {
+			if sess == "" {
+				continue
+			}
+			if prev, ok := sessions[sess]; ok && prev != id {
+				sessions[sess] = ""
+			} else {
+				sessions[sess] = id
+			}
+		}
+	}
+	byTag := map[string][]string{}
+	for id, n := range byID {
+		if t := tagOf(n); t != "" {
+			byTag[t] = append(byTag[t], id)
+		}
+	}
+	launchOf := func(o otel.Origin) string {
+		if id := sessions[o.SessionID]; id != "" && o.SessionID != "" {
+			return id
+		}
+		if ids := byTag[o.TagID]; o.TagID != "" && len(ids) == 1 {
+			return ids[0]
+		}
+		return ""
+	}
+	for _, p := range s.pending {
+		id := launchOf(p.origin)
+		switch {
+		case id != "" && p.rec != nil:
+			rec := *p.rec
+			rec.LaunchID = id
+			s.add(rec, p.at)
+			s.otel[id] = true
+		case id != "":
+			s.otel[id] = true
+		case p.rec != nil:
+			s.unattributed++
+		}
+	}
+	s.pending = nil
+}
+
+func (s *actionState) agg(id string) *actAgg {
+	a := s.launches[id]
+	if a == nil {
+		a = &actAgg{toolsPre: map[string]int{}, toolsPost: map[string]int{}, classes: map[string]int{},
+			mcp: map[string]bool{}, sessions: map[string]bool{}, hosts: map[string]bool{}, tagIDs: map[string]bool{},
+			sources: map[string]bool{}}
+		s.launches[id] = a
+	}
+	return a
+}
+
 func (s *actionState) add(rec audit.Record, at time.Time) {
 	if rec.LaunchID == "" {
 		s.unattributed++
 		return
 	}
-	a := s.launches[rec.LaunchID]
-	if a == nil {
-		a = &actAgg{toolsPre: map[string]int{}, toolsPost: map[string]int{}, classes: map[string]int{},
-			mcp: map[string]bool{}, sessions: map[string]bool{}, hosts: map[string]bool{}, tagIDs: map[string]bool{}}
-		s.launches[rec.LaunchID] = a
+	a := s.agg(rec.LaunchID)
+	if rec.Source == audit.SourceOTel {
+		a.sources[audit.SourceOTel] = true
+		s.otel[rec.LaunchID] = true
+	} else {
+		a.sources[audit.SourceHook] = true
+	}
+	if rec.Class == audit.ClassPrompt {
+		a.prompts++
+		if a.first.IsZero() || at.Before(a.first) {
+			a.first = at
+		}
+		if at.After(a.last) {
+			a.last = at
+		}
+		addCapped(a.sessions, rec.SessionID)
+		addCapped(a.hosts, strings.TrimSpace(rec.Host))
+		addCapped(a.tagIDs, rec.TagID)
+		return
 	}
 	if rec.Phase == audit.Pre {
 		a.pre++
@@ -216,8 +373,20 @@ func (a *actAgg) tools() []ToolCount {
 // actions joins the action records with the launches of the process tree.
 // nodes are all processes, ordered by device, start time and process id.
 func (r *Reconciler) actions(nodes []*node) *Actions {
-	out := &Actions{Launches: []ActionLaunch{}, Unattributed: r.act.unattributed}
 	byID := launchNodes(nodes)
+	r.act.resolve(byID, func(n *node) string {
+		if g := n.group; g != nil {
+			p := n
+			if g.agent != nil {
+				p = g.agent
+			}
+			if row := r.row(p); row.TagID != "" {
+				return row.TagID
+			}
+		}
+		return n.tagID
+	})
+	out := &Actions{Launches: []ActionLaunch{}, Unattributed: r.act.unattributed}
 	type entry struct {
 		start time.Time
 		l     ActionLaunch
@@ -233,8 +402,8 @@ func (r *Reconciler) actions(nodes []*node) *Actions {
 			continue
 		}
 		l := ActionLaunch{
-			LaunchID: id, Device: n.device, Calls: a.calls(), Pre: a.pre, Post: a.post, Failed: a.failed, Denied: a.denied,
-			Tools: a.tools(), Classes: a.classes, MCPServers: sortedKeys(a.mcp),
+			LaunchID: id, Device: n.device, Sources: sortedKeys(a.sources), Calls: a.calls(), Pre: a.pre, Post: a.post, Failed: a.failed, Denied: a.denied,
+			Prompts: a.prompts, Tools: a.tools(), Classes: a.classes, MCPServers: sortedKeys(a.mcp),
 			First: telemetry.FormatTime(a.first), Last: telemetry.FormatTime(a.last), SessionIDs: sortedKeys(a.sessions),
 		}
 		if len(l.Classes) == 0 {
@@ -280,6 +449,7 @@ func (r *Reconciler) actions(nodes []*node) *Actions {
 		}
 		entries = append(entries, entry{start, l})
 	}
+	out.Findings = append(out.Findings, r.unaudited(byID)...)
 	sort.Slice(entries, func(i, j int) bool {
 		a, b := entries[i], entries[j]
 		if a.l.Device != b.l.Device {
@@ -293,7 +463,7 @@ func (r *Reconciler) actions(nodes []*node) *Actions {
 	for _, e := range entries {
 		out.Launches = append(out.Launches, e.l)
 	}
-	rank := map[string]int{FindingActionUnknownLaunch: 0, FindingActionTagMismatch: 1, FindingActionHostMismatch: 2}
+	rank := map[string]int{FindingActionUnknownLaunch: 0, FindingActionTagMismatch: 1, FindingActionHostMismatch: 2, FindingUnauditedSession: 3}
 	sort.Slice(out.Findings, func(i, j int) bool {
 		a, b := out.Findings[i], out.Findings[j]
 		if rank[a.Finding] != rank[b.Finding] {
@@ -304,6 +474,34 @@ func (r *Reconciler) actions(nodes []*node) *Actions {
 		}
 		return a.LaunchID < b.LaunchID
 	})
+	return out
+}
+
+// unaudited lists the verified launches whose agent process was recorded and
+// that neither an action record nor an OpenTelemetry stream names: a session
+// whose tool calls nobody audits. Launches of an agent that has no tool hooks
+// and no OpenTelemetry export are among them, which is the point: the
+// finding says where the audit has a gap, not that the agent did something.
+func (r *Reconciler) unaudited(byID map[string]*node) []ActionFinding {
+	var out []ActionFinding
+	for id, n := range byID {
+		g := n.group
+		if g == nil || g.agent == nil || r.act.launches[id] != nil || r.act.otel[id] {
+			continue
+		}
+		row := r.row(g.agent)
+		if row.Verdict != Verified {
+			continue
+		}
+		who := row.Agent
+		if who == "" {
+			who = row.Name
+		}
+		out = append(out, ActionFinding{
+			Finding: FindingUnauditedSession, LaunchID: id, Device: n.device, TagID: row.TagID,
+			Detail: sprintf("the verified agent %s (launch %s) has no action record and no OpenTelemetry stream: its tool calls are not audited", who, id),
+		})
+	}
 	return out
 }
 
@@ -333,12 +531,12 @@ func launchNodes(nodes []*node) map[string]*node {
 // writeMarkdown appends the Markdown section of the action correlation.
 func (a *Actions) writeMarkdown(b *strings.Builder) {
 	b.WriteString("\n## Agent actions (tool calls)\n\n")
-	b.WriteString("What each launch's own tool hooks recorded: self-reported by the endpoint, joined by launch id. The arguments are not shown.\n\n")
+	b.WriteString("What each launch's own tool hooks and OpenTelemetry export recorded: self-reported by the endpoint, joined by launch id. The arguments are not shown.\n\n")
 	if len(a.Launches) == 0 {
 		b.WriteString("No action record names a launch that the launch logs or the telemetry know.\n")
 	} else {
-		b.WriteString("| Device | Agent process | Verdict | Tag | Owner | Calls | Failed | Tools | MCP servers | First | Last |\n")
-		b.WriteString("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n")
+		b.WriteString("| Device | Agent process | Verdict | Tag | Owner | Source | Calls | Failed | Tools | MCP servers | First | Last |\n")
+		b.WriteString("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n")
 		for _, x := range a.Launches {
 			verdict := x.Verdict
 			if x.Reason != "" {
@@ -348,8 +546,8 @@ func (a *Actions) writeMarkdown(b *strings.Builder) {
 			if x.TagID != "" {
 				tag = "`" + x.TagID + "`"
 			}
-			fmt.Fprintf(b, "| %s | %s | %s | %s | %s | %d | %d | %s | %s | %s | %s |\n",
-				cell(x.Device), procCell(x.AgentProcess), cell(verdict), tag, cell(x.Owner), x.Calls, x.Failed,
+			fmt.Fprintf(b, "| %s | %s | %s | %s | %s | %s | %d | %d | %s | %s | %s | %s |\n",
+				cell(x.Device), procCell(x.AgentProcess), cell(verdict), tag, cell(x.Owner), strings.Join(x.Sources, ", "), x.Calls, x.Failed,
 				cell(toolsCell(x.Tools)), cell(strings.Join(x.MCPServers, ", ")), x.First, x.Last)
 		}
 	}

@@ -47,6 +47,7 @@ on a link or anchor that does not resolve ([Development](development.md#document
 | [Reconcile](reconcile.md) | Verify the launches in exported EDR telemetry, offline: the verdicts, the input formats and the outputs. |
 | [Connectors](connectors.md) | Pull telemetry from EDR and SIEM APIs, push verdicts back, on a schedule. Per product: [Microsoft](connectors/microsoft.md), [Elastic](connectors/elastic.md), [CrowdStrike Falcon](connectors/falcon.md), [Wazuh](connectors/wazuh.md). |
 | [Action audit](audit.md) | `agent-tag hook`: the tool calls an agent made, from its own hooks, in an action log joined to the tag and launch; `integrate --audit` for 17 agents; the record format and `reconcile --action-log`. |
+| [OpenTelemetry in and out](opentelemetry.md) | Read the tool events that Claude Code and Codex export (OTLP JSON files) as an audit source next to the hooks, the `unaudited-session` finding, and write verdicts as OTLP log records (`reconcile --format otlp`, `report --otlp`). |
 | [Scan and watch](scan.md) | The same verdicts on one machine without an EDR, plus the osquery pack and the Wazuh rules. |
 | [Wazuh](connectors/wazuh.md) | A 15-minute guide: rules with MITRE ATT&CK ids, shared agent configuration, manager install script, dashboard, an active response that is off by default, and the connectors. |
 | [Top](top.md) | `agent-tag top`: the same scan as a live terminal view, with the launch log, the gateway and color themes. |

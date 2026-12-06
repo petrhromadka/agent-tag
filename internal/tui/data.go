@@ -205,6 +205,32 @@ func (e *Event) group() string {
 	return "launch"
 }
 
+// Activity is one record of the action log: a tool call of an agent as its
+// own tool hook ('agent-tag hook') or its OpenTelemetry export reported it.
+// It holds what the record holds: no arguments.
+type Activity struct {
+	Time time.Time
+	// Source is "hook" or "otel"; Phase "pre" or "post".
+	Source, Phase string
+	// Event is the event as the agent names it, Kind the agent's catalog
+	// kind.
+	Event, Kind, Host string
+	TagID, LaunchID   string
+	SessionID, CallID string
+	Tool, Class       string
+	// Summary is the command's program, the file path, the web host or the
+	// MCP server and tool.
+	Summary string
+	// Decision is allow, deny or ask; Status ok, error or unknown (post
+	// records only).
+	Decision, Status string
+	Exit             int
+	HasExit          bool
+	ArgsBytes        int
+
+	seq int // the order the model read the record in
+}
+
 // Gateway is what the gateway logs say about the launches: the 'reconcile
 // --gateway-log' correlation.
 type Gateway struct {
@@ -289,6 +315,12 @@ type Data struct {
 	// NewEvents are the launch log records read since the last refresh (all
 	// of them at the first).
 	NewEvents []Event
+	// NewActivity are the action records read since the last refresh (all of
+	// them at the first), from the hook's action log and the OpenTelemetry
+	// files that were given.
+	NewActivity []Activity
+	// ActivityFiles name the files the Activity tab reads.
+	ActivityFiles []string
 	// Gateway is set when gateway logs were given.
 	Gateway *Gateway
 	// Notes are things worth knowing about this refresh: unreadable

@@ -136,6 +136,10 @@ func actions(r *Report) []Action {
 			case reconcile.FindingActionTagMismatch:
 				add(2, 1, fmt.Sprintf("Tool calls of launch %s name another tag than the launch used", shortID(f.LaunchID)),
 					sentence(f.Detail)+" Records written by another process, or a tag copied into a hook.", "")
+			case reconcile.FindingUnauditedSession:
+				add(4, 1, fmt.Sprintf("Verified agent of launch %s has no audit trail", shortID(f.LaunchID)),
+					sentence(f.Detail)+" Install the agent's tool hooks, or have it export OpenTelemetry to a file and import that file; until then what it did is unknown.",
+					"agent-tag integrate <agent> --tag <tag id> --audit")
 			default:
 				add(3, 1, fmt.Sprintf("Tool calls of launch %s were recorded on another host", shortID(f.LaunchID)),
 					sentence(f.Detail)+" A copied action log, or a launch id used on another machine.", "")

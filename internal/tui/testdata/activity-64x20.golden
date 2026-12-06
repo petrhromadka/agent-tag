@@ -1,0 +1,20 @@
+ agent-tag top  on build-1       1 Agents   2 Log   3 Activity
+ 10 tool calls   1 failed   1 refused   2 prompts     hook 7 ·…
+  TIME         AGENT        TOOL         WHAT         RESULT
+▶ 11:59:55     release-bot  Bash         go           running
+  11:59:40     release-bot  mcp__memor…  memory/cre…  ok
+  11:59:15     release-bot  Edit         /work/src/…  ok
+  11:58:50     review-bot   create_ent…  memory/cre…  ok
+  11:58:30     release-bot  Bash         npm          ✗ error
+  11:58:20     audit-bot    web_fetch    docs.examp…  running
+  11:58:10     release-bot  Read         /work/READ…  ok
+─ detail ──────────────────────────────────────────────── 1/12 ─
+  call      Bash · class shell · summary go
+  result    running
+  decision  allow · event PreToolUse
+  agent     ● mine  release-bot · owner Platform team · pid
+            4243
+  tag       agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a
+            … 6 more lines: Enter shows all
+                        n: 1 note · scanned 12:00:00 · every 3s
+ ↑↓ select  Enter detail  f filter  / search    ? help  q quit

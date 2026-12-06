@@ -43,6 +43,8 @@ func TestMain(m *testing.M) {
 		os.Exit(treeAgent())
 	case "alert":
 		os.Exit(alertSink())
+	case "otel":
+		os.Exit(otelAgent())
 	default:
 		os.Exit(helperAgent())
 	}

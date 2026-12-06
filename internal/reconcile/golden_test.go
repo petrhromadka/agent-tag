@@ -18,6 +18,7 @@ func TestGoldenEvents(t *testing.T) {
 	scenario.Check(t, rep)
 	scenario.CheckCases(t, rep, scenario.ExtraCases)
 	scenario.Golden(t, rep, "events")
+	scenario.GoldenOTLP(t, rep, "events")
 }
 
 // TestGoldenGateway reconciles the scenario with a launch log whose start
@@ -58,4 +59,5 @@ func TestGoldenGateway(t *testing.T) {
 		t.Errorf("want three gateway findings, got %+v", rep.LLM)
 	}
 	scenario.Golden(t, rep, "gateway")
+	scenario.GoldenOTLP(t, rep, "gateway")
 }

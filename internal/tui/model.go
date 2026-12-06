@@ -36,6 +36,8 @@ type Options struct {
 const (
 	tabAgents = iota
 	tabLog
+	tabActivity
+	numTabs
 )
 
 // Lists that keep their own selection.
@@ -43,6 +45,7 @@ const (
 	listAgents = iota
 	listLog
 	listGateway
+	listActivity
 	numLists
 )
 
@@ -102,6 +105,11 @@ type Model struct {
 	events   []Event // oldest first
 	seq      int
 	gw       *Gateway
+	// acts are the tool calls of the Activity tab, oldest first; calls finds
+	// the one a record belongs to.
+	acts   []*call
+	calls  map[string]*call
+	actSeq int
 
 	tab     int
 	gwView  bool
@@ -173,6 +181,7 @@ func (m *Model) Apply(d Data, err error, at time.Time) {
 	if d.Gateway != nil {
 		m.gw = d.Gateway
 	}
+	m.addActivity(d.NewActivity)
 	m.reselectAll()
 }
 
@@ -187,6 +196,8 @@ func (m *Model) list() int {
 	switch {
 	case m.tab == tabAgents:
 		return listAgents
+	case m.tab == tabActivity:
+		return listActivity
 	case m.gwView:
 		return listGateway
 	}
@@ -339,6 +350,13 @@ func (m *Model) keys(i int) []string {
 			out[j] = strconv.Itoa(e.seq)
 		}
 		return out
+	case listActivity:
+		rows := m.actRows()
+		out := make([]string, len(rows))
+		for j, c := range rows {
+			out[j] = strconv.Itoa(c.seq)
+		}
+		return out
 	}
 	rows := m.gwRows()
 	out := make([]string, len(rows))
@@ -423,8 +441,10 @@ func (m *Model) Key(k Key) Action {
 		m.moveOrScroll(0, true)
 	case KeyEnd:
 		m.moveOrScroll(-1, true)
-	case KeyTab, KeyBackTab, KeyLeft, KeyRight:
-		m.setTab((m.tab + 1) % 2)
+	case KeyTab, KeyRight:
+		m.setTab((m.tab + 1) % numTabs)
+	case KeyBackTab, KeyLeft:
+		m.setTab((m.tab + numTabs - 1) % numTabs)
 	case KeyEnter:
 		m.zoom, m.dscroll = !m.zoom, 0
 	case KeyEsc:
@@ -449,7 +469,7 @@ func (m *Model) hasFilter() bool {
 	if m.list() == listAgents {
 		return ls.filter >= 0
 	}
-	return m.list() == listLog && ls.filter != 0
+	return (m.list() == listLog || m.list() == listActivity) && ls.filter != 0
 }
 
 func (m *Model) clearFilter() {
@@ -507,6 +527,8 @@ func (m *Model) runeKey(r rune) Action {
 		m.setTab(tabAgents)
 	case '2':
 		m.setTab(tabLog)
+	case '3':
+		m.setTab(tabActivity)
 	case 'g':
 		if m.opt.Gateway && m.tab == tabLog {
 			m.gwView, m.zoom, m.dscroll = !m.gwView, false, 0
@@ -546,6 +568,9 @@ func (m *Model) runeKey(r rune) Action {
 			m.reselect(i)
 		case listLog:
 			ls.filter = (ls.filter + 1) % len(logGroups)
+			m.reselect(i)
+		case listActivity:
+			ls.filter = (ls.filter + 1) % len(actGroups)
 			m.reselect(i)
 		}
 	case '/':

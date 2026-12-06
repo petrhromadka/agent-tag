@@ -195,6 +195,7 @@ tags, and `agent-tag report` writes the [fleet report](docs/report.md):
 | Launch traces | `run` and `wrap` start any agent as a child of the launcher, with a marker file, a launch log and OpenTelemetry attributes. | [What EDR sees](docs/edr-traces.md) |
 | Attach (v6) | Tag agents that an IDE, a desktop app or a shell starts, from their own session-start hook; hook configuration for 17 agents (v24). | [Attach](docs/attach.md) |
 | Action audit (v38) | `agent-tag hook` records every tool call of an agent's own hooks (17 agents) in an action log joined to the tag and launch; `reconcile` and `report` count the calls and list the tools. | [Action audit](docs/audit.md) |
+| OpenTelemetry in and out (v53) | `reconcile --input otel:` and `audit import` read the OTLP tool events of Claude Code and Codex as action records (no prompts or arguments), `unaudited-session` finds verified agents with no audit trail, `--format otlp` and `report --otlp` write verdicts as OTLP logs, and `top` has an Activity tab. | [OpenTelemetry](docs/opentelemetry.md) |
 | Registry (v4) | Publish tags and revocations as static signed files, pull them elsewhere, trust an org through a signed bundle. | [Registry](docs/registry.md) |
 | Machine policy | Let an administrator fix whose tags a machine trusts and how fresh revocations must be. | [Machine policy](docs/reference/policy.md) |
 | Reconcile (v5) | Verify launches in exported EDR telemetry (Defender, Sysmon, Falcon, osquery, Elastic) and emit verdicts as JSON, CSV and Markdown. | [Reconcile](docs/reconcile.md) |

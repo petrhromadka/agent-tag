@@ -35,7 +35,7 @@ signatures itself. Give it files, any mix of:
 | --- | --- | --- |
 | A reconcile report | `agent-tag scan --json`, `agent-tag reconcile --format json`, or `reconcile.json` in a `reconcile --out` directory | The agents and their verdicts. |
 | The same, with model API usage | `reconcile --gateway-log <log> ...` ([Gateway](gateway.md#the-reconciler-join)) | Requests and rejections per launch, so per owner and per host, and the gateway findings (`unknown-launch`, `host-mismatch`, `no-gateway-traffic`). |
-| The same, with tool calls | `reconcile --action-log <log> ...` ([Action audit](audit.md#reconcile-and-report)) | The tool calls of each launch (calls, failures, tools called, MCP servers), and the findings (`unknown-launch`, `tag-mismatch`, `host-mismatch`). |
+| The same, with tool calls | `reconcile --action-log <log> ...` ([Action audit](audit.md#reconcile-and-report)) or `reconcile --input otel:<file> ...` ([OpenTelemetry](opentelemetry.md)) | The tool calls of each launch (calls, failures, tools called, MCP servers, and whether the hook or the agent's OpenTelemetry export reported them), and the findings (`unknown-launch`, `tag-mismatch`, `host-mismatch`, `unaudited-session`). |
 | A gateway log | `agent-tag gateway --log <file>` | Requests by gateway verdict and per owner, without agents. A log alone gives a traffic-only report. |
 | A scan with its configuration | `agent-tag scan --inventory --json` | The **Agent configuration** section, and an action. |
 | An inventory | `agent-tag inventory --json` | The same, without the process verdicts. |
@@ -121,6 +121,7 @@ the scan found; the allow-list decisions were made when the inventory ran.
 | `--out <dir>` | Write `report.html`, `report.md` and `report.json` into the directory. |
 | `--html <file>`, `--md <file>` | Write one of them to a file; `-` is stdout. |
 | `--format md\|html\|json`, `--json` | What to print on stdout when no file is named (default `md`). `--json` is `--format json` and, as on every command, also turns errors into JSON on stderr. The JSON has the numbers, agents, owners, hosts, timeline, traffic and actions of the other two, for scripts and dashboards. |
+| `--otlp <file>` | Write the agents' verdicts and the tool-call findings as OpenTelemetry log records (OTLP JSON, one export request on one line, `-` is stdout) with `gen_ai.agent.id`, `gen_ai.agent.name` and `agent_tag.*` attributes ([OpenTelemetry](opentelemetry.md#out-verdicts-as-opentelemetry-log-records)). The records are timed at the report's generation time. |
 | `--title <text>` | The title (default `Fleet report`). |
 | `--generated-at <RFC 3339>` | The time shown as the generation time, for reproducible output. |
 | `--fail` | Exit 1 when any agent is untagged, foreign or invalid, for a CI or cron job that should alert. |

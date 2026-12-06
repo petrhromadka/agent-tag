@@ -68,6 +68,17 @@ const (
 	ClassMCP   = "mcp"
 	ClassWeb   = "web"
 	ClassOther = "other"
+	// ClassPrompt marks the record of a user prompt that an agent's
+	// OpenTelemetry stream reports (source otel). It is not a tool call and
+	// is not counted as one.
+	ClassPrompt = "prompt"
+)
+
+// Sources of a record: where the record came from. A record without a source
+// was written by 'agent-tag hook'.
+const (
+	SourceHook = "hook"
+	SourceOTel = "otel"
 )
 
 // Notes (Record.Truncated) say which parts of a record were cut or could not
@@ -96,8 +107,13 @@ type Record struct {
 	Phase string `json:"phase"`
 	// Event is the event name as the agent calls it ("PreToolUse",
 	// "preToolUse", "BeforeTool", "tool.execute.before"), when the hook
-	// was given one.
+	// was given one; for a record of an OpenTelemetry stream, the event's
+	// name ("claude_code.tool_result").
 	Event string `json:"event,omitempty"`
+	// Source is SourceOTel for a record made from an agent's OpenTelemetry
+	// log records ('audit import', 'reconcile --input otel:'), and empty
+	// (SourceHook) for a record 'agent-tag hook' wrote.
+	Source string `json:"source,omitempty"`
 	// Kind is the agent's catalog kind or integrate name (claude-code,
 	// codex, cursor, ...).
 	Kind string `json:"kind,omitempty"`
@@ -218,6 +234,8 @@ func Decode(line []byte) (Record, time.Time, error) {
 		return r, at, fmt.Errorf("tag_id %q is not a tag id", r.TagID)
 	case r.ArgsSHA256 != "" && !digestRe.MatchString(r.ArgsSHA256):
 		return r, at, fmt.Errorf("args_sha256 %q is not 64 lowercase hex digits", r.ArgsSHA256)
+	case r.Source != "" && r.Source != SourceHook && r.Source != SourceOTel:
+		return r, at, fmt.Errorf("unknown source %q", r.Source)
 	case r.Status != "" && r.Status != StatusOK && r.Status != StatusError && r.Status != StatusUnknown:
 		return r, at, fmt.Errorf("unknown status %q", r.Status)
 	}

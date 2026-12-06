@@ -49,7 +49,8 @@ var inventoryFormats = map[string]telemetry.InventoryReader{
 }
 
 func formatNames() string {
-	names := make([]string, 0, len(inputFormats)+len(inventoryFormats))
+	names := make([]string, 0, len(inputFormats)+len(inventoryFormats)+1)
+	names = append(names, reconcile.OTelFormat)
 	for n := range inputFormats {
 		names = append(names, n)
 	}
@@ -65,6 +66,8 @@ const (
 	outJSON = "reconcile.json"
 	outCSV  = "lookup.csv"
 	outMD   = "summary.md"
+	// outOTLP is written with --format otlp: the verdicts as OTLP JSON log records.
+	outOTLP = "reconcile.otlp.json"
 )
 
 // input is one --input.
@@ -73,6 +76,9 @@ type input struct {
 	read         telemetry.Reader
 	// inventory reads an inventory export (read is nil then).
 	inventory telemetry.InventoryReader
+	// otel marks an OTLP JSON logs file of an agent's own OpenTelemetry
+	// export, which joins the action records instead of the process tree.
+	otel bool
 }
 
 // reconcileJob is what one reconciliation needs besides the telemetry: the
@@ -111,7 +117,7 @@ func (a *App) reconcile(args []string) int {
 	}
 	var inputs, registries, me, launchers, signers, hashFiles, from, push, gateways, actionLogs multi
 	var pub, revs repeated
-	fs.Var(&inputs, "input", "telemetry to read, as <format>:<file> ('-' reads stdin) (repeatable)")
+	fs.Var(&inputs, "input", "telemetry to read, as <format>:<file> ('-' reads stdin) (repeatable); otel:<file> reads an agent's OTLP JSON log file (tool events of Claude Code and Codex) as action records")
 	fs.Var(&gateways, "gateway-log", "join this gateway log (JSON lines of 'agent-tag gateway --log') with the launches, to show the LLM usage of each (repeatable; '-' reads stdin)")
 	fs.Var(&actionLogs, "action-log", "join this action log (JSON lines of 'agent-tag hook', actions.jsonl) with the launches, to show the tool calls of each (repeatable; '-' reads stdin)")
 	fs.Var(&from, "from", "pull telemetry from this source of the connector configuration (repeatable)")
@@ -127,7 +133,7 @@ func (a *App) reconcile(args []string) int {
 	device := fs.String("device", "", "device name for events that name none (osqueryi output)")
 	out := fs.String("out", "", "write "+outJSON+", "+outCSV+" and "+outMD+" into this directory")
 	jsonl := fs.String("jsonl", "", "append one agent-verdict record per agent of every run (JSON lines, the format of the launch log) to this file, for a log shipper such as the Wazuh agent; '-' prints them on stdout instead of the report")
-	format := fs.String("format", "md", "what to print on stdout without --out: md, json or csv (--json is --format json)")
+	format := fs.String("format", "md", "what to print on stdout without --out: md, json, csv or otlp, the verdicts as OpenTelemetry log records (--json is --format json)")
 	conns := fs.String("connectors", "", "connector configuration file (default: connectors.json in the state directory)")
 	stateDir := fs.String("state", "", "where --from keeps checkpoints and pulled events (default: connector-state in the state directory)")
 	lookback := fs.String("lookback", "24h", "with --from: how much telemetry history the verdicts cover (e.g. 24h, 7d)")
@@ -154,11 +160,11 @@ func (a *App) reconcile(args []string) int {
 		fs.Usage()
 		return exitUsage
 	}
-	if *format != "md" && *format != "json" && *format != "csv" {
-		a.errorf("--format must be md, json or csv")
+	if *format != "md" && *format != "json" && *format != "csv" && *format != "otlp" {
+		a.errorf("--format must be md, json, csv or otlp")
 		return exitUsage
 	}
-	if *jsonl == "-" && (*format == "json" || *out != "") {
+	if *jsonl == "-" && (*format == "json" || *format == "otlp" || *out != "") {
 		a.failf("write the records to a file with --jsonl <file>", "--jsonl - prints on stdout, as --json does, and cannot go with --out either")
 		return exitUsage
 	}
@@ -178,14 +184,15 @@ func (a *App) reconcile(args []string) int {
 	for _, in := range inputs {
 		f, file, ok := strings.Cut(in, ":")
 		read, inv := inputFormats[f], inventoryFormats[f]
-		if !ok || file == "" || (read == nil && inv == nil) {
+		isOTel := f == reconcile.OTelFormat
+		if !ok || file == "" || (read == nil && inv == nil && !isOTel) {
 			a.errorf("--input %q: want <format>:<file> with a format of %s", in, formatNames())
 			return exitUsage
 		}
 		if file == "-" {
 			stdin++
 		}
-		job.ins = append(job.ins, input{format: f, file: file, read: read, inventory: inv})
+		job.ins = append(job.ins, input{format: f, file: file, read: read, inventory: inv, otel: isOTel})
 	}
 	for _, g := range gateways {
 		if g == "" {
@@ -413,9 +420,12 @@ func (j *reconcileJob) readInput(r *reconcile.Reconciler, in input) error {
 		rd, name = f, filepath.Base(in.file)
 	}
 	var err error
-	if in.inventory != nil {
+	switch {
+	case in.otel:
+		err = r.ReadOTel(rd, name)
+	case in.inventory != nil:
 		err = in.inventory(rd, r.AddInventory(in.format, name, j.device))
-	} else {
+	default:
 		err = in.read(rd, r.AddInput(in.format, name, j.device))
 	}
 	if err != nil {
@@ -484,6 +494,8 @@ func (j *reconcileJob) write(rep *reconcile.Report, brief bool) error {
 			return rep.WriteJSON(a.Stdout)
 		case "csv":
 			return rep.WriteCSV(a.Stdout)
+		case "otlp":
+			return rep.WriteOTLP(a.Stdout, a.Version, time.Now())
 		}
 		return rep.WriteMarkdown(a.Stdout)
 	}
@@ -494,18 +506,26 @@ func (j *reconcileJob) write(rep *reconcile.Report, brief bool) error {
 		name  string
 		write func(io.Writer) error
 	}{{outJSON, rep.WriteJSON}, {outCSV, rep.WriteCSV}, {outMD, rep.WriteMarkdown}}
+	files := []string{outJSON, outCSV, outMD}
+	if j.format == "otlp" {
+		writers = append(writers, struct {
+			name  string
+			write func(io.Writer) error
+		}{outOTLP, func(w io.Writer) error { return rep.WriteOTLP(w, a.Version, time.Now()) }})
+		files = append(files, outOTLP)
+	}
 	for _, w := range writers {
 		if err := writeOutput(filepath.Join(j.out, w.name), w.write); err != nil {
 			return err
 		}
 	}
 	if a.jsonMode() {
-		line, _ := json.Marshal(map[string]any{"counts": c, "dir": j.out, "files": []string{outJSON, outCSV, outMD}})
+		line, _ := json.Marshal(map[string]any{"counts": c, "dir": j.out, "files": files})
 		fmt.Fprintln(a.Stdout, string(line))
 		return nil
 	}
 	fmt.Fprintln(a.Stdout, counts)
-	fmt.Fprintf(a.Stdout, "wrote %s, %s and %s in %s\n", outJSON, outCSV, outMD, j.out)
+	fmt.Fprintf(a.Stdout, "wrote %s and %s in %s\n", strings.Join(files[:len(files)-1], ", "), files[len(files)-1], j.out)
 	return nil
 }
 

@@ -22,7 +22,7 @@ and `--push` are **connector contract-tested, not live-tested**: they run agains
 the vendors' documented responses, and the Elastic ones against a real Elasticsearch container in
 CI; see [connectors](connectors.md). The gateway and the signing sidecar are tested against local
 fake upstreams, and CI checks their signatures with an independent Python RFC 9421 implementation,
-but they are **not tested against live vendor APIs**; see [gateway](gateway.md). No releases are
+but they are **not tested against live vendor APIs**; see [gateway](gateway.md). The OpenTelemetry events of Claude Code and Codex that `audit import` and `reconcile --input otel:` read follow the vendors' documentation and the Codex source, and are **not tested against live agents**; see [OpenTelemetry](opentelemetry.md#limits). No releases are
 published yet: build from source. What is planned next, and why, is in the [roadmap](roadmap.md).
 
 ## Limits
@@ -224,6 +224,23 @@ published yet: build from source. What is planned next, and why, is in the [road
     revocation can look later than it was. Registries published by an agent-tag older than v44
     carry no status list, and a machine policy with `require_revocations` refuses their tags that
     have a status claim.
+24. **An OpenTelemetry export is the agent's word, and a fixture is not a live agent.** `reconcile
+    --input otel:` and `audit import` read the OTLP JSON file an agent's own export wrote and a
+    collector shipped: whoever controls the agent or the collector can leave records out or write
+    others, and a user can set the exporter to `none` unless managed settings pin it, like a hook
+    that is switched off. The reader copies names, ids and counts and nothing else (no prompt
+    text, arguments, output or e-mail address, redacted or not), so a record says that `curl` ran,
+    not what it fetched, and has no summary at all when the agent's tool details are off. Claude
+    Code's MCP tool is `mcp_tool` and Codex's decision does not say MCP: both show up as less than
+    they were. `unaudited-session` says where the audit has a gap (no hook, no export, a file not
+    shipped), not that the agent did anything, and an agent that cannot be audited (Aider, Continue,
+    Roo Code) is always one. The event formats follow the vendors' documentation of 2026-12-06
+    (Claude Code 2.1.336 era; Codex source at `a4f5ee362b77`) and are **not tested against a live
+    agent**; the vendors change them often. The verdicts that `--format otlp` and `report --otlp`
+    write use the GenAI semantic conventions of v0.1.0, all at stability *Development*: a later
+    release can rename them, and a tag id is the identifier of an agent identity where the convention
+    names a hosted agent resource. Files only: nothing is received or sent over the network (see
+    [OpenTelemetry](opentelemetry.md#limits)).
 
 ## Fleet view
 

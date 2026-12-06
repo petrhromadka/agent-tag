@@ -243,6 +243,11 @@ func classify(c *Call) {
 	}
 }
 
+// Classify sets the class, the MCP server and tool, and the summary of c from
+// its tool name and arguments, as 'agent-tag hook' does for a hook input. The
+// OpenTelemetry importer uses it for the tool details an agent exports.
+func (c *Call) Classify() { classify(c) }
+
 func hasAny(m map[string]json.RawMessage, keys []string) bool {
 	for _, k := range keys {
 		if _, ok := m[k]; ok {

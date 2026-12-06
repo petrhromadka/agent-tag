@@ -71,6 +71,7 @@ Linux, macOS and Windows.
 | v44 | Token Status List revocation (RFC-to-be 10100): a signed `statuslist+jwt` per owner key next to the revocation list, a `status` claim on tags and passports, read by verify, run, reconcile and the gateway (done) | Revocation that only agent-tag can read; a passport whose `status` was never written and whose `export verify` check was always skipped |
 | v47 | Fleet view with history: `agent-tag snapshot`, `dashboard --fleet <dir>` (Fleet, Hosts, Changes), stable device ids, `report --compare` (done) | A report with no history; reports of hosts that name themselves differently counted twice; no view of many hosts, of change over time or of hosts that went silent |
 | v37 | UI redesign: dashboard shell, overview with an agent map, agent page, command palette; `top` posture bar and fleet gauge (done) | A dashboard that read as a set of pages, not a security product: no single view of fleet health, no page per agent, no search across pages; a `top` header that counted but did not judge |
+| v53 | OpenTelemetry in and out: `reconcile --input otel:`, `audit import otel:`, the `unaudited-session` finding, `reconcile --format otlp` and `report --otlp`, and the Activity tab of `top` (done) | An audit trail that only existed where an agent's hooks ran, while Claude Code and Codex already export every tool decision and result as OpenTelemetry; verdicts that only agent-tag's own files could carry into an OTLP backend; a `top` that showed who the agents are and not what they did |
 
 | v39 | MCP, skill, hook and rules-file inventory with artifact hashes, a signed allow-list published through the registry, and drift: `agent-tag inventory`, `allow`, `scan --inventory` (done) | Agent inventory that stopped at the process: no view of the MCP servers, skills, hooks and rules files an agent loads, no hash of the artifact itself, no way to say which are approved, and no finding for a hook a repository plants |
 
@@ -1480,3 +1481,43 @@ Defender's local AI agent inventory for discovery, Entra Agent ID and SPIFFE for
 identity, RFC 9421, WIMSE and Web Bot Auth for request signatures, the OpenTelemetry GenAI
 conventions for telemetry, Sigma for detection logic, and the Agent Passport draft for the
 owner-binding vocabulary.
+### v53: OpenTelemetry in and out
+
+- **`reconcile --input otel:<file>`** and **`agent-tag audit import otel:<file>`** read OTLP JSON
+  logs (one export request per line: the OpenTelemetry Collector's file exporter, `format: json`) of
+  agents that export tool events. Claude Code (`claude_code.tool_decision`, `tool_result`,
+  `user_prompt`) and Codex (`codex.tool_decision`, `tool_result`, `user_prompt`) map to the action
+  records of v38: a decision is a `pre` record (`allow` or `deny`, never an unknown word as `allow`),
+  a result a `post` record with its status, a prompt a record of class `prompt` that is not a tool
+  call. Records are marked `"source":"otel"` and join launches by the `agent_tag.launch_id` that
+  `run` and `wrap` already put into `OTEL_RESOURCE_ATTRIBUTES`, else by session id, else by a tag
+  with one launch (the join keys the brief names: session id and `gen_ai.agent.id`).
+- **Redacted fields stay redacted, and so do the ones that are not.** No prompt text, tool arguments,
+  tool output, error text or e-mail address is copied, whether the agent redacted it or not; there is
+  no `args` and no digest; the summary is what the hook writes without `--record-args` and exists only
+  when the agent exported its tool details. Codex exports arguments and an output preview on every
+  `tool_result`; none reaches a record.
+- **`unaudited-session`**: a verified agent process whose launch no action record and no OTel stream
+  names, reported only when an audit input was given. It is in `reconcile` (JSON, Markdown, schema),
+  the fleet report's *What to do*, and the OTLP output.
+- **`reconcile --format otlp`** and **`report --otlp FILE`** write the verdicts and the action
+  findings as OTLP JSON log records: `gen_ai.agent.id` and `gen_ai.agent.name` (only for a claim that
+  holds; a claim that fails is `agent_tag.claimed_tag_id`), `agent_tag.*`, `process.*` and
+  `host.name`, severity by verdict. The attribute names are pinned to
+  `semantic-conventions-genai` v0.1.0 (released 2026-11-21, every attribute *Development*) and
+  documented as such.
+- **`top` has a third tab, Activity**: the tool calls of the action log (`--action-log`, default
+  `actions.jsonl`) and of OTLP files (`--otel-log`), newest first, followed live (each refresh reads
+  what was appended), a call's before and after record and a hook and an export record of the same
+  call in one row (`hook`, `otel` or `both`), filters by tool class, failed and denied, search, and a
+  detail pane.
+- Reports and the dashboard-facing JSON carry `sources` and `prompts` per launch; the action record
+  schema has `source` and the class `prompt`.
+- Tests: golden action records of a Claude Code and a Codex session; redaction; the join and the
+  finding; golden OTLP output (the writer and two reconcile scenarios) read back by the reader;
+  golden screens of the Activity tab; an end-to-end test of a stub agent under `run` that writes OTLP
+  (`reconcile --input otel:`, `audit import`, `--format otlp`, the finding).
+- Not done: an OTLP receiver or exporter over the network (files only), protobuf and compressed
+  files, other agents' events (OpenCode, Copilot CLI and others export OpenTelemetry too), metrics and
+  traces, and a test against a live agent: the fixtures follow the vendors' documentation of
+  2026-12-06 and the Codex source. [Limits](limits.md) item 24 says what an export does not show.

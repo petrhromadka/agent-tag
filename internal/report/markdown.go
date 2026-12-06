@@ -245,7 +245,7 @@ func (r *Report) mdToolCalls(b *strings.Builder) {
 		return
 	}
 	b.WriteString("## Tool calls\n\n")
-	fmt.Fprintf(b, "%d tool call%s by %d launch%s as the agents' own hooks recorded them (%d failed, %d record%s without a launch id). The arguments are not shown.", t.Calls, plural(t.Calls, "", "s"),
+	fmt.Fprintf(b, "%d tool call%s by %d launch%s as the agents' own hooks and OpenTelemetry export recorded them (%d failed, %d record%s without a launch id). The arguments are not shown.", t.Calls, plural(t.Calls, "", "s"),
 		len(t.Launches), plural(len(t.Launches), "", "es"), t.Failed, t.Unattributed, plural(t.Unattributed, "", "s"))
 	if len(t.MCPServers) > 0 {
 		fmt.Fprintf(b, " MCP servers called: %s.", mdText(strings.Join(t.MCPServers, ", ")))
@@ -259,14 +259,14 @@ func (r *Report) mdToolCalls(b *strings.Builder) {
 		fmt.Fprintf(b, "Most called: %s.\n\n", strings.Join(parts, ", "))
 	}
 	if len(t.Launches) > 0 {
-		b.WriteString("| Agent | Host | Owner | Verdict | Calls | Failed | Tools | MCP servers | Last call |\n| --- | --- | --- | --- | ---: | ---: | --- | --- | --- |\n")
+		b.WriteString("| Agent | Host | Owner | Verdict | Source | Calls | Failed | Tools | MCP servers | Last call |\n| --- | --- | --- | --- | --- | ---: | ---: | --- | --- | --- |\n")
 		for i, l := range t.Launches {
 			if i == maxListed {
 				fmt.Fprintf(b, "\nand %d more launches: see the JSON the report was built from.\n", len(t.Launches)-maxListed)
 				break
 			}
-			fmt.Fprintf(b, "| %s | %s | %s | %s | %d | %s | %s | %s | %s |\n", mdText(nz(l.Agent, shortID(l.LaunchID))), mdText(deviceOr(l.Device)), mdText(nz(l.Owner, "-")),
-				mdText(l.Verdict), l.Calls, dash(l.Failed), mdText(toolList(l.Tools, 5)), mdText(strings.Join(l.MCPServers, ", ")), timeText(l.Last))
+			fmt.Fprintf(b, "| %s | %s | %s | %s | %s | %d | %s | %s | %s | %s |\n", mdText(nz(l.Agent, shortID(l.LaunchID))), mdText(deviceOr(l.Device)), mdText(nz(l.Owner, "-")),
+				mdText(l.Verdict), mdText(nz(strings.Join(l.Sources, ", "), "-")), l.Calls, dash(l.Failed), mdText(toolList(l.Tools, 5)), mdText(strings.Join(l.MCPServers, ", ")), timeText(l.Last))
 		}
 		b.WriteString("\n")
 	}

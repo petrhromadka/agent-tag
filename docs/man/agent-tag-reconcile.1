@@ -10,7 +10,7 @@ agent\-tag reconcile \-\-from <source> [\-\-from ...] [\-\-push <target> ...] [\
 .PP
 Verifies the agent launches that process telemetry shows: which processes run under a valid tag
 of yours or of another trusted owner, which claim a tag they have no right to, and which known
-agents run untagged. \-\-input reads exported files (formats: agentsinfo, defender, elastic, events, falcon, launchlog, osquery, sysmon);
+agents run untagged. \-\-input reads exported files (formats: agentsinfo, defender, elastic, events, falcon, launchlog, osquery, otel, sysmon);
 \-\-from pulls from the sources of the connector configuration (EDR and SIEM APIs, osquery
 logs) and \-\-push sends the verdicts to its targets (see docs/connectors.md).
 .SH OPTIONS
@@ -28,7 +28,7 @@ connector configuration file (default: connectors.json in the state directory)
 device name for events that name none (osqueryi output)
 .TP
 \fB\-\-format\fR \fIstring\fR
-what to print on stdout without \-\-out: md, json or csv (\-\-json is \-\-format json) (default md)
+what to print on stdout without \-\-out: md, json, csv or otlp, the verdicts as OpenTelemetry log records (\-\-json is \-\-format json) (default md)
 .TP
 \fB\-\-from\fR \fIvalue\fR
 pull telemetry from this source of the connector configuration (repeatable)
@@ -43,7 +43,7 @@ learn the SHA\-1 of this file, so that telemetry that records only SHA\-1 matche
 state directory (default $AGENT_TAG_HOME or the user config dir)
 .TP
 \fB\-\-input\fR \fIvalue\fR
-telemetry to read, as <format>:<file> ('\-' reads stdin) (repeatable)
+telemetry to read, as <format>:<file> ('\-' reads stdin) (repeatable); otel:<file> reads an agent's OTLP JSON log file (tool events of Claude Code and Codex) as action records
 .TP
 \fB\-\-interval\fR \fIstring\fR
 with \-\-from: run again every interval (e.g. 1h) until stopped; without it, run once

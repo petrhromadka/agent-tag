@@ -64,6 +64,7 @@ Commands:
   wrap       the same for an agent product's process wrapper setting
   attach     bind a tag to a running agent, from the agent's own hook
   hook       record an agent's tool call in the action log, from its tool hooks
+  audit      import an agent's OpenTelemetry tool events into the action log
   integrate  print the hook and wrapper configuration for an agent
   catalog    list and search the AI agents agent-tag knows, and how each can be attached
   list       show running tagged agents, known tags with --tags, revoked ids with --revoked
@@ -133,6 +134,8 @@ func (a *App) Run(args []string) int {
 		return a.attach(rest)
 	case "hook":
 		return a.hook(rest)
+	case "audit":
+		return a.audit(rest)
 	case "integrate":
 		return a.integrate(rest)
 	case "catalog":
