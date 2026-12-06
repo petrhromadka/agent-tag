@@ -322,22 +322,26 @@
 
     function bannerEl(over) {
       const bm = bannerModel(over);
-      const box = h('div', { class: 'ov-banner', 'data-tone': bm.tone, role: 'status' },
-        h('div', { class: 'ov-b-main' },
-          h('span', { class: 'ov-b-icon' }, icon(bm.icon, 24)),
-          h('div', { class: 'ov-b-text' }, h('h2', { class: 'ov-b-title', text: bm.title }), h('p', { class: 'ov-b-sub', text: bm.sub })),
-          bm.action ? h('div', { class: 'ov-b-act' }, h('a', { class: 'ov-btn', href: bm.action.href }, bm.action.text, icon('chevron', 14))) : null));
+      // The posture card of the Overview (overview.css), for the fleet: the sentence, the action, the
+      // agents of the fleet as one stacked bar, and where the numbers come from.
+      const box = h('section', { class: 'card ov-posture fl-posture', 'data-tone': bm.tone, role: 'status' },
+        h('div', { class: 'ov-p-main' },
+          h('span', { class: 'ov-p-icon', 'aria-hidden': 'true' }, icon(bm.icon, 22)),
+          h('div', { class: 'ov-p-text' }, h('h2', { class: 'ov-p-title', text: bm.title }), h('p', { class: 'ov-p-sub', text: bm.sub })),
+          bm.action ? h('div', { class: 'ov-p-act' }, h('a', { class: 'btn btn-primary ov-p-btn', href: bm.action.href }, bm.action.text, icon('forward', 15))) : null));
+      const body = h('div', { class: 'fl-p-body' });
       if (bm.segs.length) {
-        const bar = h('div', { class: 'ov-bar', role: 'img', 'aria-label': bm.segs.map(([c, n]) => n + ' ' + CAT[c].label.toLowerCase()).join(', ') });
+        const bar = h('div', { class: 'fl-pbar', role: 'img', 'aria-label': bm.segs.map(([c, n]) => n + ' ' + CAT[c].label.toLowerCase()).join(', ') });
         for (const [c, n] of bm.segs) {
-          const seg = h('span', { class: 'ov-seg', 'data-cat': c });
+          const seg = h('span', { class: 'fl-pseg', 'data-cat': c });
           seg.style.flexGrow = n;
           bar.append(seg);
         }
-        box.append(bar);
+        body.append(bar);
       }
       const when = over.last ? 'Newest report ' + ago(over.last) + ' (' + clock(over.last) + ')' : '';
-      box.append(h('p', { class: 'ov-b-foot', text: [num(over.reports) + (over.reports === 1 ? ' report' : ' reports'), plural(over.hosts.total, 'host'), when].filter(Boolean).join(' · ') + '. Silent after ' + windowText(over.window) + '.' }));
+      body.append(h('p', { class: 'fl-p-foot muted', text: [num(over.reports) + (over.reports === 1 ? ' report' : ' reports'), plural(over.hosts.total, 'host'), when].filter(Boolean).join(' · ') + '. Silent after ' + windowText(over.window) + '.' }));
+      box.append(body);
       return box;
     }
 

@@ -1385,6 +1385,11 @@ that showed.
   `docs/assets/`, and the `top` recording. Two `top` screens are in [docs/img/top](img/top/).
 - Merged with v40 and v48: an agent on a lapsed tag has a ring on the agent map and leads the posture
   in the dashboard and in `top`; the quota table keeps its short cells on one line next to the rail.
+- Merged with v47: Fleet, Hosts and Changes are a third group in the navigation (keys `7` to `9`, with
+  their own icons, and in the palette); the Fleet page leads with the same posture card as the
+  Overview, its tiles lost their coloured edges, and host names no longer break at a hyphen. The
+  Overview's map of this machine's agents is the *agent map*, so that *fleet* means the many hosts of
+  `--fleet`. Their 16 screenshots were taken again in the sandbox, over v47's synthetic fleet.
 - Not done: a theme switch in the page (the dashboard follows the operating system, and its
   Content-Security-Policy and read-only design keep it from storing a choice); the reconcile and
   gateway pages kept their layout and only took the new shell and tokens.
