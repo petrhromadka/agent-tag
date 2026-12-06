@@ -22,7 +22,11 @@ import (
 	"github.com/petrhromadka/agent-tag/internal/proc"
 )
 
-const helperEnv = "AGENT_TAG_E2E_HELPER"
+const (
+	helperEnv = "AGENT_TAG_E2E_HELPER"
+	// coverDirEnv names a directory; when set, the binary under test is built with coverage.
+	coverDirEnv = "AGENT_TAG_E2E_COVERDIR"
+)
 
 // TestMain lets the test binary double as the "agent" that agent-tag launches:
 // when helperEnv is set it records what the launcher gave it and exits.
@@ -35,6 +39,11 @@ func TestMain(m *testing.M) {
 		os.Exit(gatewayAgent())
 	default:
 		os.Exit(helperAgent())
+	}
+	// scripts/coverage.sh sets coverDirEnv: the binaries built below are then instrumented, and every
+	// run of them (also by the agents they launch) leaves its coverage counters in that directory.
+	if dir := os.Getenv(coverDirEnv); dir != "" {
+		_ = os.Setenv("GOCOVERDIR", dir)
 	}
 	code := m.Run()
 	if sharedBin.dir != "" {
@@ -171,13 +180,16 @@ func goBuild(dir string, ldflags ...string) (string, error) {
 		bin += ".exe"
 	}
 	args := []string{"build", "-buildvcs=false", "-o", bin}
+	if os.Getenv(coverDirEnv) != "" {
+		args = append(args, "-cover", "-coverpkg=github.com/petrhromadka/agent-tag/...")
+	}
 	if len(ldflags) > 0 {
 		args = append(args, "-ldflags="+strings.Join(ldflags, " "))
 	}
 	c := exec.Command("go", append(args, "./cmd/agent-tag")...)
 	c.Dir = ".."
 	if out, err := c.CombinedOutput(); err != nil {
-		return "", fmt.Errorf("go build: %v\n%s", err, out)
+		return "", fmt.Errorf("go build: %w\n%s", err, out)
 	}
 	return bin, nil
 }
@@ -453,7 +465,7 @@ func TestLifecycle(t *testing.T) {
 			if r.LaunchID != m.LaunchID {
 				continue
 			}
-			r := r
+
 			switch r.Event {
 			case "start":
 				start = &r

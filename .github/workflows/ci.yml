@@ -17,8 +17,10 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
       - name: gofmt
@@ -52,11 +54,30 @@ jobs:
       - name: install fish for the completion tests (macOS)
         if: runner.os == 'macOS'
         run: brew install fish
+      # On Linux the same run measures coverage (scripts/coverage.sh: the unit tests, plus the binary
+      # that the end-to-end tests drive, built with coverage) and prints a table per package into the
+      # job summary. Nothing is uploaded to a coverage service; the profile and an HTML report are
+      # attached to the run.
       - name: test
+        shell: bash
         env:
           AGENT_TAG_REQUIRE_OSQUERY: ${{ runner.os != 'Windows' && '1' || '' }}
           AGENT_TAG_REQUIRE_SHELLS: ${{ runner.os == 'Windows' && 'pwsh' || 'zsh,fish,pwsh' }}
-        run: go test -count=1 ./...
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            scripts/coverage.sh --out "$RUNNER_TEMP/coverage" --summary "$GITHUB_STEP_SUMMARY"
+          else
+            go test -count=1 ./...
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: runner.os == 'Linux'
+        with:
+          name: coverage
+          path: |
+            ${{ runner.temp }}/coverage/cover.out
+            ${{ runner.temp }}/coverage/cover.html
+            ${{ runner.temp }}/coverage/summary.md
+          retention-days: 14
       # The first run of a new user: init, init again (nothing changes), verify, launch under the tag.
       - name: scripted init (first run, twice, then verify and run)
         shell: bash
@@ -71,7 +92,7 @@ jobs:
         env:
           AGENT_TAG_REPORT_DIR: ${{ runner.temp }}/fleet-report
         run: go test ./e2e -run '^(TestFleetScenario|TestReportEscapesTelemetry|TestCLISurface)$' -v -count=1
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: fleet-report-${{ runner.os }}
@@ -88,8 +109,10 @@ jobs:
     name: documentation links
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
       # Standard library only, no network: every relative link and #anchor of every Markdown file
@@ -101,8 +124,10 @@ jobs:
     name: wazuh rules (wazuh-logtest)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
       - name: validate the Wazuh rules in a wazuh-manager container
@@ -112,8 +137,10 @@ jobs:
     name: KQL rules (Kusto emulator)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
       # Starts the Azure Data Explorer emulator (image pinned by digest in the script), loads the
@@ -126,8 +153,10 @@ jobs:
     name: Elastic connector (Elasticsearch container)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
       # Starts a single-node Elasticsearch (image pinned by tag and digest in the script), pulls the
@@ -140,12 +169,14 @@ jobs:
     name: Sigma rules (sigma check, pySigma conversions)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       # setup-uv v10.4.2 (2026-12-03); the script pins sigma-cli, pySigma and every backend.
-      - uses: astral-sh/setup-uv@v10.4.2
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: sigma check, then convert every rule to Kusto, Splunk and ES|QL
         run: scripts/validate-sigma.sh "$RUNNER_TEMP/sigma-conversions"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: sigma-conversions
@@ -155,12 +186,14 @@ jobs:
     name: RFC 9421 interop (Python http-message-signatures)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
       # setup-uv v10.4.2 (2026-12-03); the script pins http-message-signatures 3.1.0 and cryptography 51.0.1.
-      - uses: astral-sh/setup-uv@v10.4.2
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       # Signs requests with the real sidecar through the real gateway (e2e TestGatewayHTTPSigCapture),
       # then verifies every captured request and the spec 14.8 vector with the Python library.
       - name: verify captured launch proofs with an independent RFC 9421 implementation
@@ -174,8 +207,10 @@ jobs:
       AGENT_TAG_REQUIRE_SYSMON: "1"
       AGENT_TAG_SYSMON_ARTIFACTS: ${{ github.workspace }}\sysmon-artifacts
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
       # The Sysinternals URL always serves the latest Sysmon, so a fixed hash would break with
@@ -210,7 +245,7 @@ jobs:
           "AGENT_TAG_CHAINSAW_MAPPING=$d\chainsaw\mappings\sigma-event-logs-all.yml" >> $env:GITHUB_ENV
       - name: run the scenarios under Sysmon and hunt with the Sigma rules
         run: go test ./e2e -run '^TestSysmonChainsaw$' -v -count=1
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: sysmon-evtx
@@ -231,8 +266,10 @@ jobs:
           - {goos: windows, goarch: amd64}
           - {goos: windows, goarch: arm64}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
       - name: build static binary
@@ -249,8 +286,10 @@ jobs:
     name: reproducible release build (two builds, same bytes)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
       - name: build every target twice and compare the bytes
@@ -259,7 +298,7 @@ jobs:
       - name: render the Homebrew formula and the Scoop manifest
         run: scripts/render-packaging.sh "$RUNNER_TEMP/repro/a/SHA256SUMS" --version 0.0.0-ci --out "$RUNNER_TEMP/packaging"
       # A CI artifact for inspection, not a release: nothing is published from here.
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-candidate
           path: |
@@ -277,8 +316,10 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest]
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
       - run: scripts/test-install.sh
@@ -291,8 +332,10 @@ jobs:
       matrix:
         shell: [powershell, pwsh]
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
       # The shell of a step cannot come from the matrix, so one step per edition.
@@ -312,8 +355,10 @@ jobs:
     name: gateway image (distroless)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
       - name: build the release binary for linux/amd64
@@ -351,8 +396,10 @@ jobs:
     name: release workflow and scripts
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
       # actionlint 1.7.12 also runs shellcheck over every run: block. It is a tool of this job, not

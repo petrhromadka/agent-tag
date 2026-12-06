@@ -59,6 +59,7 @@ Linux, macOS and Windows.
 | v30 | End-to-end hardening: one scenario across the whole CLI on three OSes (done) | A full life cycle (issue, publish, pull, run, scan, reconcile, report) that no single test exercised; flaky tests |
 | v33 | Community and project health files (done) | A public repository with no contribution guide, security policy, code of conduct, issue forms, pull request template, owners file or changelog |
 | v35 | Release automation: a tag-triggered workflow with reproducible builds, SBOM, Sigstore signatures, build provenance, the gateway image on ghcr.io, release notes from the changelog, a dry run, and the version scheme (done) | Releases made by hand with nothing to check them against; roadmap steps that map to no version; `agent-tag version` that cannot say which step a binary is |
+| v34 | Code quality and supply-chain CI: golangci-lint, govulncheck, CodeQL, fuzzing, coverage, pinned actions, Dependabot, Scorecard (done) | 520 lint findings nobody had looked at; a standard-library vulnerability in the pinned compiler; parsers never fed hostile input; workflow actions that tags could change; no coverage figure |
 
 ### v2: Honest baseline
 
@@ -636,7 +637,7 @@ Linux, macOS and Windows.
   The version, the commit and the build date (from `SOURCE_DATE_EPOCH`, by default the commit
   time) are stamped into the binary; `agent-tag version` prints them with the Go version and
   platform. Development builds still print `agent-tag dev`.
-- `go.mod` pins the toolchain (`toolchain go1.27.3`). The script refuses any other Go, and CI's
+- `go.mod` pins the toolchain (`toolchain go1.27.4`). The script refuses any other Go, and CI's
   `setup-go` reads the same line, so a release and its rebuild use one compiler.
 - `scripts/check-reproducible.sh` builds every target twice, the second time from a copy of the
   tree in another directory with an empty build cache, another time zone, locale and umask, and
@@ -983,6 +984,37 @@ Linux, macOS and Windows.
   real attestation. The Windows and macOS binaries are built and hashed, not run by the workflow.
   No tag ruleset, package visibility or other repository setting was changed (they are listed in
   Releasing). No tag, release, package or image was published.
+
+### v34: Code quality and supply-chain CI
+
+Details and how to run each check: [Code quality and supply-chain checks](quality.md).
+
+- golangci-lint v2 with `.golangci.yml` (the `standard` set plus gosec, errorlint, noctx, bodyclose,
+  bidichk and others), run for Linux, Windows and macOS by `scripts/lint.sh`. The first run
+  reported 523 findings; every one is fixed in the code, with a handful of reasoned `//nolint`
+  lines (public files written with mode 0644, SHA-1 printed because EDRs print it, `unsafe` calls
+  into Windows APIs) and two reasoned rule exclusions for tests. The fixes include a typo in a
+  Defender error message, dead code (`serDictionary`, `Runner.now`), `%v` where `%w` belonged in
+  over forty error paths, an `exec` without a context, shadowed `min` and `max`, and a cookie
+  that now carries `Secure` when the request came over TLS.
+- govulncheck found GO-2026-6859 (net/http, fixed in go1.27.4) in the pinned toolchain. The
+  toolchain line of `go.mod`, the Go image of the gateway Dockerfile (tag and digest) and the
+  install documentation moved to go1.27.4. The `govulncheck` workflow also runs weekly.
+- CodeQL for Go (`security-extended`), the OpenSSF Scorecard workflow with published results,
+  and `dependabot.yml` for Go modules, GitHub Actions and the gateway image (the Go image stays
+  with the toolchain line).
+- Every action in every workflow is pinned to a commit SHA with its version in a comment, every
+  workflow sets `permissions:`, and checkout does not persist the token; `scripts/lint.sh
+  workflows` keeps it so.
+- Native fuzz targets for the tag parser and verifier, the other signed documents, and the RFC 9421
+  `Signature-Input`, `Signature` and `Content-Digest` parsers and signer. They run as seeds in
+  `go test`, for 15 seconds each in the `fuzz` workflow on every pull request and for 5 minutes
+  each weekly (`scripts/fuzz.sh`).
+- Coverage without a service: `scripts/coverage.sh` merges the unit profile (`-coverpkg=./...`) with
+  the counters of the instrumented binary that the end-to-end tests drive, and the Linux `test` job
+  prints a table per package into its summary and attaches the profile and an HTML report. The
+  whole suite reads 79 percent.
+- README badges: CI, Go reference, Go Report Card, OpenSSF Scorecard, license.
 
 ## Not planned
 

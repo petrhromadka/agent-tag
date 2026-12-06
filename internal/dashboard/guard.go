@@ -1,6 +1,7 @@
 package dashboard
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/base64"
@@ -77,7 +78,7 @@ func Listen(addr string, allowRemote bool) (net.Listener, error) {
 			return nil, fmt.Errorf("--listen %q: %s is not on the loopback interface (%w); the dashboard shows what runs on this machine, so it listens only on 127.0.0.1 or [::1] unless you pass --allow-remote and --token-file", addr, host, ErrNotLoopback)
 		}
 	}
-	ln, err := net.Listen("tcp", net.JoinHostPort(host, port))
+	ln, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", net.JoinHostPort(host, port))
 	if err != nil {
 		return nil, err
 	}

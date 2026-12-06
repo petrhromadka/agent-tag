@@ -22,6 +22,7 @@
 package rulegen
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -123,7 +124,7 @@ func Sync(root string, cat *catalog.Catalog, write bool) ([]string, error) {
 		}
 		changed = append(changed, rel)
 		if write {
-			if err := os.WriteFile(path, []byte(out), 0o644); err != nil {
+			if err := os.WriteFile(path, []byte(out), 0o644); err != nil { //nolint:gosec // generated detection rules are source files of this repository
 				return changed, err
 			}
 		}
@@ -170,7 +171,7 @@ func Render(text string, cat *catalog.Catalog) (string, error) {
 		found++
 	}
 	if found == 0 {
-		return "", fmt.Errorf("no GENERATED BEGIN block (were the markers removed?)")
+		return "", errors.New("no GENERATED BEGIN block (were the markers removed?)")
 	}
 	return strings.Join(out, "\n"), nil
 }
@@ -587,7 +588,7 @@ func rewriteOsquery(text string, c *catalog.Catalog) (string, error) {
 	}
 	where += ") AND COALESCE(pp.name, '') NOT IN (" + q(names(c)) + ");"
 	if !osqueryAgents.MatchString(text) {
-		return "", fmt.Errorf("the agent_tag_agents query has no agent WHERE clause in the expected form")
+		return "", errors.New("the agent_tag_agents query has no agent WHERE clause in the expected form")
 	}
 	return osqueryAgents.ReplaceAllLiteralString(text, where), nil
 }
@@ -604,14 +605,16 @@ func rewriteElastic(text string, c *catalog.Catalog) (string, error) {
 		exact = append(exact, esc(h))
 	}
 	cond := `(dns_name IN (` + strings.Join(exact, ", ") + `)`
+	var condSb607 strings.Builder
 	for _, h := range c.LLMDomains() {
 		if strings.Contains(h, "*") {
-			cond += ` OR dns_name LIKE ` + esc(h)
+			condSb607.WriteString(` OR dns_name LIKE ` + esc(h))
 		}
 	}
+	cond += condSb607.String()
 	cond += `)\n| WHERE NOT proc_name`
 	if !elasticHosts.MatchString(text) {
-		return "", fmt.Errorf("no dns_name host condition in the expected form")
+		return "", errors.New("no dns_name host condition in the expected form")
 	}
 	return elasticHosts.ReplaceAllLiteralString(text, cond), nil
 }

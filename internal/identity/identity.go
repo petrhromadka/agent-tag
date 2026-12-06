@@ -7,6 +7,7 @@
 package identity
 
 import (
+	"errors"
 	"fmt"
 	"regexp"
 	"sort"
@@ -122,31 +123,31 @@ const maxSPIFFE = 2048
 func ParseSPIFFE(id string) (trustDomain, path string, err error) {
 	rest, ok := strings.CutPrefix(id, "spiffe://")
 	if !ok {
-		return "", "", fmt.Errorf("must start with spiffe://")
+		return "", "", errors.New("must start with spiffe://")
 	}
 	if len(id) > maxSPIFFE {
 		return "", "", fmt.Errorf("longer than %d bytes", maxSPIFFE)
 	}
 	if strings.ContainsAny(rest, "?#") {
-		return "", "", fmt.Errorf("query and fragment are not allowed")
+		return "", "", errors.New("query and fragment are not allowed")
 	}
 	td, p, hasPath := strings.Cut(rest, "/")
 	switch {
 	case td == "":
-		return "", "", fmt.Errorf("trust domain is empty")
+		return "", "", errors.New("trust domain is empty")
 	case strings.Contains(td, "@"):
-		return "", "", fmt.Errorf("user info is not allowed")
+		return "", "", errors.New("user info is not allowed")
 	case strings.Contains(td, ":"):
-		return "", "", fmt.Errorf("port is not allowed")
+		return "", "", errors.New("port is not allowed")
 	case !trustDomainRe.MatchString(td):
 		return "", "", fmt.Errorf("trust domain %q must use lowercase letters, digits, '.', '-' and '_'", td)
 	case !hasPath || p == "":
-		return "", "", fmt.Errorf("a workload id needs a path after the trust domain")
+		return "", "", errors.New("a workload id needs a path after the trust domain")
 	}
 	for _, seg := range strings.Split(p, "/") {
 		switch {
 		case seg == "":
-			return "", "", fmt.Errorf("path has an empty segment")
+			return "", "", errors.New("path has an empty segment")
 		case seg == "." || seg == "..":
 			return "", "", fmt.Errorf("path has a %q segment", seg)
 		case !segmentRe.MatchString(seg):
@@ -160,7 +161,7 @@ func ParseSPIFFE(id string) (trustDomain, path string, err error) {
 // shape of every Microsoft Entra object id and tenant id.
 func CheckGUID(s string) error {
 	if !guidRe.MatchString(s) {
-		return fmt.Errorf("want a GUID such as 00000000-0000-0000-0000-000000000000")
+		return errors.New("want a GUID such as 00000000-0000-0000-0000-000000000000")
 	}
 	return nil
 }

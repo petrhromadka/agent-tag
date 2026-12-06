@@ -20,6 +20,7 @@ import (
 	"bytes"
 	"encoding/csv"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -251,17 +252,17 @@ func kqlCheckValue(typ, v string) error {
 		_, err = strconv.ParseInt(v, 10, 64)
 	case "bool":
 		if v != "true" && v != "false" {
-			err = fmt.Errorf("not a bool")
+			err = errors.New("not a bool")
 		}
 	case "datetime":
 		_, err = time.Parse(time.RFC3339Nano, v)
 	case "dynamic":
 		if !json.Valid([]byte(v)) {
-			err = fmt.Errorf("not JSON")
+			err = errors.New("not JSON")
 		}
 	}
 	if err != nil {
-		return fmt.Errorf("%q is not a %s: %v", v, typ, err)
+		return fmt.Errorf("%q is not a %s: %w", v, typ, err)
 	}
 	return nil
 }
@@ -306,7 +307,7 @@ func (c *kustoClient) call(path, csl string, options map[string]any) (*kustoResu
 		body["properties"] = map[string]any{"Options": options}
 	}
 	data, _ := json.Marshal(body)
-	req, err := http.NewRequest("POST", c.url+path, bytes.NewReader(data))
+	req, err := http.NewRequest(http.MethodPost, c.url+path, bytes.NewReader(data))
 	if err != nil {
 		return nil, err
 	}
@@ -370,7 +371,7 @@ func kustoParse(raw []byte) (*kustoResult, error) {
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.UseNumber()
 	if err := dec.Decode(&resp); err != nil {
-		return nil, fmt.Errorf("not a v1 response: %v: %.300s", err, raw)
+		return nil, fmt.Errorf("not a v1 response: %w: %.300s", err, raw)
 	}
 	if len(resp.Tables) == 0 {
 		return nil, fmt.Errorf("the response has no table: %.300s", raw)
@@ -383,7 +384,7 @@ func kustoParse(raw []byte) (*kustoResult, error) {
 		rd := json.NewDecoder(bytes.NewReader(rows))
 		rd.UseNumber()
 		if err := rd.Decode(&res.Rows); err != nil {
-			return nil, fmt.Errorf("the rows of the response do not parse: %v: %.300s", err, rows)
+			return nil, fmt.Errorf("the rows of the response do not parse: %w: %.300s", err, rows)
 		}
 	}
 	for _, c := range tbl.Columns {
@@ -817,7 +818,7 @@ func TestKustoEmulator(t *testing.T) {
 	// 4. Every rule.
 	expectedSeen := map[string]bool{}
 	for _, rule := range kqlRuleFiles(t) {
-		rule := rule
+
 		t.Run(rule, func(t *testing.T) {
 			raw, err := os.ReadFile(filepath.Join("kql", filepath.FromSlash(rule)))
 			if err != nil {

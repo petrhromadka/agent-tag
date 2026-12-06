@@ -227,8 +227,8 @@ func (c *Client) Do(ctx context.Context, req *Request) (*Response, error) {
 		if attempt >= attempts {
 			return nil, fmt.Errorf("%w (gave up after %d attempts)", last, attempts)
 		}
-		if wait == 0 && !(he != nil && he.Status == http.StatusUnauthorized) {
-			wait = backoff + time.Duration(rand.Int64N(int64(backoff)/4+1))
+		if wait == 0 && (he == nil || he.Status != http.StatusUnauthorized) {
+			wait = backoff + time.Duration(rand.Int64N(int64(backoff)/4+1)) //nolint:gosec // retry jitter needs spread, not unpredictability
 			backoff = min(backoff*2, maxBackoff)
 		}
 		if wait > maxWait {
@@ -331,16 +331,16 @@ func (c *Client) once(ctx context.Context, req *Request, safe string) (*Response
 		return nil, fmt.Errorf("%s %s: %s", req.Method, safe, c.Redactor.Redact(err.Error()))
 	}
 	defer resp.Body.Close()
-	max := c.MaxBody
-	if max <= 0 {
-		max = DefaultMaxBody
+	limit := c.MaxBody
+	if limit <= 0 {
+		limit = DefaultMaxBody
 	}
-	data, err := io.ReadAll(io.LimitReader(resp.Body, max+1))
+	data, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
 	if err != nil {
 		return nil, fmt.Errorf("%s %s: reading the response: %s", req.Method, safe, c.Redactor.Redact(err.Error()))
 	}
-	if int64(len(data)) > max {
-		return nil, fmt.Errorf("%s %s: the response is larger than %d MiB; ask for less (a shorter window or a smaller page)", req.Method, safe, max>>20)
+	if int64(len(data)) > limit {
+		return nil, fmt.Errorf("%s %s: the response is larger than %d MiB; ask for less (a shorter window or a smaller page)", req.Method, safe, limit>>20)
 	}
 	if !accepted(resp.StatusCode, req.OK) {
 		return nil, &HTTPError{
@@ -366,10 +366,10 @@ func accepted(status int, ok []int) bool {
 
 // snippet returns the start of a body on one line.
 func snippet(b []byte) string {
-	const max = 512
+	const limit = 512
 	s := strings.Join(strings.Fields(string(b)), " ")
-	if len(s) > max {
-		cut := max
+	if len(s) > limit {
+		cut := limit
 		for cut > 0 && !utf8.RuneStart(s[cut]) {
 			cut--
 		}

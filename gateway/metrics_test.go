@@ -132,7 +132,7 @@ func TestMetricsHistogramBuckets(t *testing.T) {
 
 func TestMetricsOwnerLabelsAreBounded(t *testing.T) {
 	m := NewMetrics("v", "observe")
-	for i := 0; i < maxOwnerLabels+10; i++ {
+	for i := range maxOwnerLabels + 10 {
 		m.Log(LogRecord{Verdict: VerdictVerified, Mine: yes(), Owner: fmt.Sprintf("owner-%d", i), Route: "/r/", Decision: DecisionForwarded})
 	}
 	var sb strings.Builder
@@ -148,9 +148,9 @@ func TestMetricsOwnerLabelsAreBounded(t *testing.T) {
 func TestMetricsConcurrent(t *testing.T) {
 	m := NewMetrics("v", "observe")
 	done := make(chan struct{})
-	for i := 0; i < 8; i++ {
+	for range 8 {
 		go func() {
-			for j := 0; j < 200; j++ {
+			for j := range 200 {
 				m.Log(LogRecord{Verdict: VerdictVerified, Mine: yes(), Owner: "o", Route: "/r/", Decision: DecisionForwarded, DurationMS: int64(j)})
 				var sb strings.Builder
 				_, _ = m.WriteTo(&sb)
@@ -158,7 +158,7 @@ func TestMetricsConcurrent(t *testing.T) {
 			done <- struct{}{}
 		}()
 	}
-	for i := 0; i < 8; i++ {
+	for range 8 {
 		<-done
 	}
 	var sb strings.Builder

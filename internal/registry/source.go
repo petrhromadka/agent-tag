@@ -5,6 +5,7 @@
 package registry
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -107,17 +108,17 @@ func NewFetcher(userAgent string) *Fetcher {
 // errTooLarge reports a file larger than the caller allows.
 var errTooLarge = errors.New("larger than allowed")
 
-// Get reads the file at loc, refusing more than max bytes.
-func (f *Fetcher) Get(loc string, max int64) ([]byte, error) {
+// Get reads the file at loc, refusing more than limit bytes.
+func (f *Fetcher) Get(loc string, limit int64) ([]byte, error) {
 	if !IsURL(loc) {
 		fh, err := os.Open(loc)
 		if err != nil {
 			return nil, err
 		}
 		defer fh.Close()
-		return readMax(fh, max)
+		return readMax(fh, limit)
 	}
-	req, err := http.NewRequest(http.MethodGet, loc, nil)
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, loc, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -132,16 +133,16 @@ func (f *Fetcher) Get(loc string, max int64) ([]byte, error) {
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("GET %s: %s", loc, resp.Status)
 	}
-	return readMax(resp.Body, max)
+	return readMax(resp.Body, limit)
 }
 
-func readMax(r io.Reader, max int64) ([]byte, error) {
-	data, err := io.ReadAll(io.LimitReader(r, max+1))
+func readMax(r io.Reader, limit int64) ([]byte, error) {
+	data, err := io.ReadAll(io.LimitReader(r, limit+1))
 	if err != nil {
 		return nil, err
 	}
-	if int64(len(data)) > max {
-		return nil, fmt.Errorf("%w (%d bytes)", errTooLarge, max)
+	if int64(len(data)) > limit {
+		return nil, fmt.Errorf("%w (%d bytes)", errTooLarge, limit)
 	}
 	return data, nil
 }

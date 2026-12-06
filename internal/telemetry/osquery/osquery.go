@@ -51,6 +51,7 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"strconv"
@@ -74,7 +75,7 @@ func Read(r io.Reader, emit func(telemetry.ProcessEvent) error) error {
 		_, _ = br.Discard(3)
 	}
 	first, err := firstNonSpace(br)
-	if err == io.EOF {
+	if errors.Is(err, io.EOF) {
 		return nil
 	}
 	if err != nil {

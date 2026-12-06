@@ -2,6 +2,7 @@ package e2e
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -189,7 +190,7 @@ func TestSysmonChainsaw(t *testing.T) {
 	refusedPID := refusedCmd.Process.Pid
 	if err := refusedCmd.Wait(); err == nil {
 		t.Fatal("the launch of a revoked tag succeeded")
-	} else if ee, ok := err.(*exec.ExitError); !ok || ee.ExitCode() != 125 {
+	} else if ee := (*exec.ExitError)(nil); !errors.As(err, &ee) || ee.ExitCode() != 125 {
 		t.Fatalf("the launch of a revoked tag: %v, want exit code 125", err)
 	}
 

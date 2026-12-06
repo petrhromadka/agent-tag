@@ -130,7 +130,7 @@ func (a *App) doctor(args []string) int {
 	for _, c := range r.checks {
 		sum[c.Status]++
 	}
-	okAll := sum[checkFail] == 0 && !(*strict && sum[checkWarn] > 0)
+	okAll := sum[checkFail] == 0 && (!*strict || sum[checkWarn] <= 0)
 	rep := doctorReport{
 		Version: a.Version, Platform: runtime.GOOS + "/" + runtime.GOARCH, Home: s.Root,
 		CheckedAt: r.now.UTC().Format(time.RFC3339), OK: okAll, Summary: sum, Checks: r.checks,
@@ -289,8 +289,8 @@ func (r *doctorRun) trust() *verifier {
 		r.fail("trusted keys", r.a.fixFor(err.Error()), "cannot load trust: %v", err)
 		return nil
 	}
-	switch n := len(v.trust); {
-	case n == 0:
+	switch n := len(v.trust); n {
+	case 0:
 		r.warn("trusted keys", "run 'agent-tag keygen' for your own key (it trusts it), or 'agent-tag trust <owner.pub>' for another owner's", "none: every tag is refused as not trusted")
 	default:
 		r.pass("trusted keys", "%d", n)
@@ -375,19 +375,19 @@ func (r *doctorRun) revocations(v *verifier) {
 			when = ago(-age) + " in the future"
 		}
 		detail := fmt.Sprintf("seq %d, %d revoked, signed %s", l.Seq, len(l.Revoked)+len(l.Delegations), when)
-		max := revocationWarnAge
+		maxAge := revocationWarnAge
 		fix := "run 'agent-tag pull' to fetch the owner's current list; the owner can re-sign an unchanged one with 'agent-tag revoke --refresh'"
 		if pol != nil && pol.RequireRevocations != nil {
-			max = pol.RequireRevocations.MaxAge
+			maxAge = pol.RequireRevocations.MaxAge
 			switch {
-			case age > max:
-				r.fail(name, fix, "%s: older than the %s the machine policy allows, so launches under this key are refused", detail, max)
+			case age > maxAge:
+				r.fail(name, fix, "%s: older than the %s the machine policy allows, so launches under this key are refused", detail, maxAge)
 				continue
-			case age > max*3/4:
-				r.warn(name, fix, "%s: close to the %s the machine policy allows", detail, max)
+			case age > maxAge*3/4:
+				r.warn(name, fix, "%s: close to the %s the machine policy allows", detail, maxAge)
 				continue
 			}
-		} else if age > max {
+		} else if age > maxAge {
 			r.warn(name, fix, "%s: a list this old can miss recent revocations", detail)
 			continue
 		}

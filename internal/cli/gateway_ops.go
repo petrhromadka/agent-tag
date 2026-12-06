@@ -184,7 +184,7 @@ func (a *App) gatewayOps(c gatewayOpsConfig) (*gatewayOpsSet, string, error) {
 	set.main = gateway.NewOps(gateway.OpsConfig{Metrics: c.metrics, Trust: c.trust, HideMetrics: c.listen == "" && !c.mainLoopback})
 	switch {
 	case c.listen != "":
-		ln, err := net.Listen("tcp", c.listen)
+		ln, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", c.listen)
 		if err != nil {
 			return nil, "", fmt.Errorf("--ops-listen: %w", err)
 		}

@@ -10,6 +10,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -73,7 +74,7 @@ func findRoot(args []string) (string, error) {
 		}
 		parent := filepath.Dir(dir)
 		if parent == dir {
-			return "", fmt.Errorf("no go.mod above the working directory; pass the repository root")
+			return "", errors.New("no go.mod above the working directory; pass the repository root")
 		}
 		dir = parent
 	}

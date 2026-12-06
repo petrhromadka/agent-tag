@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -157,7 +158,7 @@ func Unauthorized(w http.ResponseWriter) {
 
 // TooMany writes a 429 with Retry-After in seconds.
 func TooMany(w http.ResponseWriter, seconds int) {
-	w.Header().Set("Retry-After", fmt.Sprint(seconds))
+	w.Header().Set("Retry-After", strconv.Itoa(seconds))
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusTooManyRequests)
 	_, _ = w.Write([]byte(`{"error":{"code":"TooManyRequests","message":"Too many requests"}}`))

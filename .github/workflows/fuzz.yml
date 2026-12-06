@@ -1,0 +1,47 @@
+name: fuzz
+
+# Native Go fuzzing of the tag parser and verifier and of the RFC 9421 signature parser
+# (docs/quality.md#fuzzing). Every push and pull request mutates each target for a few seconds;
+# once a week each target gets minutes. A crashing input is attached to the run as an artifact:
+# commit it under testdata/fuzz/ with the fix and `go test` runs it from then on.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "53 2 * * 0"
+  workflow_dispatch:
+    inputs:
+      time:
+        description: Fuzz time per target, as a Go duration (30s, 10m)
+        default: 5m
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fuzz-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fuzz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      FUZZ_TIME: ${{ github.event_name == 'schedule' && '5m' || github.event_name == 'workflow_dispatch' && inputs.time || '15s' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: fuzz every target for ${{ env.FUZZ_TIME }}
+        run: scripts/fuzz.sh --time "$FUZZ_TIME"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: fuzz-crashers
+          path: "**/testdata/fuzz/**"
+          if-no-files-found: ignore

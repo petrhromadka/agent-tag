@@ -30,6 +30,15 @@ func (l *lockedBuffer) Write(p []byte) (int, error) {
 }
 func (l *lockedBuffer) String() string { l.mu.Lock(); defer l.mu.Unlock(); return l.b.String() }
 
+// reply is what the dashboard test keeps of a response whose body it has already read and closed.
+type reply struct {
+	StatusCode int
+	Header     http.Header
+	cookies    []*http.Cookie
+}
+
+func (r reply) Cookies() []*http.Cookie { return r.cookies }
+
 func copyFile(t *testing.T, from, to string) {
 	t.Helper()
 	data, err := os.ReadFile(from)
@@ -122,7 +131,7 @@ func TestDashboard(t *testing.T) {
 
 	client := &http.Client{Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	var cookie *http.Cookie
-	do := func(method, path string, mod func(*http.Request)) (*http.Response, []byte) {
+	do := func(method, path string, mod func(*http.Request)) (reply, []byte) {
 		t.Helper()
 		req, err := http.NewRequest(method, base+path, nil)
 		if err != nil {
@@ -140,13 +149,13 @@ func TestDashboard(t *testing.T) {
 		if csp := res.Header.Get("Content-Security-Policy"); !strings.Contains(csp, "default-src 'none'") || strings.Contains(csp, "unsafe") {
 			t.Errorf("%s %s -> %d: Content-Security-Policy %q", method, path, res.StatusCode, csp)
 		}
-		return res, body
+		return reply{StatusCode: res.StatusCode, Header: res.Header, cookies: res.Cookies()}, body
 	}
 	withCookie := func(r *http.Request) { r.AddCookie(cookie) }
 	getJSON := func(path string, v any) {
 		t.Helper()
 		res, body := do("GET", path, withCookie)
-		if res.StatusCode != 200 {
+		if res.StatusCode != http.StatusOK {
 			t.Fatalf("GET %s = %d: %s", path, res.StatusCode, body)
 		}
 		if err := json.Unmarshal(body, v); err != nil {
@@ -181,10 +190,10 @@ func TestDashboard(t *testing.T) {
 		t.Fatalf("cookie = %+v, want an HttpOnly, SameSite=Strict, Path=/ cookie with the token", cookie)
 	}
 	res, page := do("GET", "/", withCookie)
-	if res.StatusCode != 200 || !strings.Contains(string(page), "<title>agent-tag dashboard</title>") {
+	if res.StatusCode != http.StatusOK || !strings.Contains(string(page), "<title>agent-tag dashboard</title>") {
 		t.Fatalf("GET / with the cookie = %d: %.200s", res.StatusCode, page)
 	}
-	if res, _ := do("GET", "/api/meta", func(r *http.Request) { r.Header.Set("Authorization", "Bearer "+token) }); res.StatusCode != 200 {
+	if res, _ := do("GET", "/api/meta", func(r *http.Request) { r.Header.Set("Authorization", "Bearer "+token) }); res.StatusCode != http.StatusOK {
 		t.Errorf("GET /api/meta with the bearer token = %d", res.StatusCode)
 	}
 

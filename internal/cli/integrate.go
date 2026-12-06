@@ -141,7 +141,7 @@ func integrateBin(bin, osName string) (string, error) {
 	case osName == runtime.GOOS:
 		exe, err := os.Executable()
 		if err != nil {
-			return "", fmt.Errorf("cannot find this executable (%v): pass --bin", err)
+			return "", fmt.Errorf("cannot find this executable (%w): pass --bin", err)
 		}
 		return filepath.Abs(exe)
 	case osName == "windows":

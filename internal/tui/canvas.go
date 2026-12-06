@@ -86,7 +86,7 @@ func (c *Canvas) Restyle(x, y, w int, f func(Style) Style) {
 // Row returns the text of row y without styles, trailing blanks removed.
 func (c *Canvas) Row(y int) string {
 	var b strings.Builder
-	for x := 0; x < c.W; x++ {
+	for x := range c.W {
 		if r := c.At(x, y).R; r != 0 {
 			b.WriteRune(r)
 		}
@@ -129,13 +129,13 @@ func (c *Canvas) rowEqual(o *Canvas, y int) bool {
 // where it changes; every row ends in the default style.
 func (c *Canvas) ANSI(prev *Canvas) []byte {
 	var b strings.Builder
-	for y := 0; y < c.H; y++ {
+	for y := range c.H {
 		if c.rowEqual(prev, y) {
 			continue
 		}
 		b.WriteString("\x1b[" + strconv.Itoa(y+1) + ";1H")
 		cur := Style{FG: -2} // matches no style: the first cell sets its own
-		for x := 0; x < c.W; x++ {
+		for x := range c.W {
 			cell := c.cells[y*c.W+x]
 			if cell.R == 0 {
 				continue

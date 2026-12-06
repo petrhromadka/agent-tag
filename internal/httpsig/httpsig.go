@@ -101,13 +101,13 @@ func CheckContentDigest(field string, body []byte) error {
 	}
 	sum256 := sha256.Sum256(body)
 	if err := digest("sha-256", sum256[:]); err != nil {
-		if err == errNoDigest {
+		if errors.Is(err, errNoDigest) {
 			return sfFail("content-digest has no sha-256 member")
 		}
 		return err
 	}
 	sum512 := sha512.Sum512(body)
-	if err := digest("sha-512", sum512[:]); err != nil && err != errNoDigest {
+	if err := digest("sha-512", sum512[:]); err != nil && !errors.Is(err, errNoDigest) {
 		return err
 	}
 	return nil

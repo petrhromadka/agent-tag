@@ -381,7 +381,7 @@ func Golden(t *testing.T, rep *reconcile.Report, name string) {
 		}
 		path := filepath.Join("testdata", name+o.ext)
 		if *update {
-			if err := os.WriteFile(path, b.Bytes(), 0o644); err != nil {
+			if err := os.WriteFile(path, b.Bytes(), 0o644); err != nil { //nolint:gosec // golden files are source files of this repository
 				t.Fatal(err)
 			}
 			continue

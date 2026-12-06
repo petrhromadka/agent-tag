@@ -188,13 +188,13 @@ func TestMovementKeysClampAndPage(t *testing.T) {
 
 func TestScrollingKeepsTheSelectionOnScreen(t *testing.T) {
 	d := Data{Time: testNow, Device: "h"}
-	for i := 0; i < 60; i++ {
+	for i := range 60 {
 		d.Agents = append(d.Agents, Agent{Device: "h", PID: 1000 + i, Start: testNow.Add(-time.Duration(i) * time.Minute), Class: ClassUntagged, Name: "claude"})
 	}
 	m := NewModel(Options{Theme: ThemeByName("mono")}, 80, 20)
 	m.Apply(d, nil, testNow)
 	m.View(testNow)
-	for i := 0; i < 40; i++ {
+	for i := range 40 {
 		m.Key(R('j'))
 		s := screen(m)
 		if !strings.Contains(s, "▶") {
@@ -273,7 +273,7 @@ func TestLogFilterAndNewestFirst(t *testing.T) {
 func TestLogKeepsTheLastRecordsOnly(t *testing.T) {
 	m := NewModel(Options{Theme: ThemeByName("mono")}, 100, 30)
 	var evs []Event
-	for i := 0; i < maxEvents+50; i++ {
+	for i := range maxEvents + 50 {
 		evs = append(evs, Event{Time: testNow, Kind: "start", PID: i + 1})
 	}
 	m.Apply(Data{Time: testNow, NewEvents: evs}, nil, testNow)
@@ -284,7 +284,7 @@ func TestLogKeepsTheLastRecordsOnly(t *testing.T) {
 
 func TestRefreshErrorKeepsOldDataAndSaysSo(t *testing.T) {
 	m := loaded(t, 100, 30, Options{})
-	m.Apply(Data{}, errTest("launch log: permission denied"), testNow)
+	m.Apply(Data{}, testError("launch log: permission denied"), testNow)
 	s := screen(m)
 	if !strings.Contains(s, "refresh failed, showing the last scan: launch log: permission denied") || !strings.Contains(s, "release-bot") {
 		t.Errorf("the error shows and the old agents stay:\n%s", s)
@@ -295,16 +295,16 @@ func TestRefreshErrorKeepsOldDataAndSaysSo(t *testing.T) {
 	}
 }
 
-type errTest string
+type testError string
 
-func (e errTest) Error() string { return string(e) }
+func (e testError) Error() string { return string(e) }
 
 func TestFirstScanFailureIsShown(t *testing.T) {
 	m := NewModel(Options{Theme: ThemeByName("mono")}, 100, 30)
 	if !strings.Contains(screen(m), "scanning") {
 		t.Error("before the first scan the screen says scanning")
 	}
-	m.Apply(Data{}, errTest("cannot read the host name"), testNow)
+	m.Apply(Data{}, testError("cannot read the host name"), testNow)
 	if !strings.Contains(screen(m), "scan failed: cannot read the host name") {
 		t.Errorf("a failed first scan says why:\n%s", screen(m))
 	}
@@ -331,14 +331,14 @@ func TestPauseIntervalThemeAndQuit(t *testing.T) {
 	if m.Interval() != 2*time.Second {
 		t.Errorf("+ speeds up, got %v", m.Interval())
 	}
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		m.Key(R('+'))
 	}
 	if m.Interval() != time.Second {
 		t.Errorf("the fastest refresh is 1s, got %v", m.Interval())
 	}
 	seen := map[string]bool{m.Theme().Name: true}
-	for i := 0; i < len(ThemeNames); i++ {
+	for range ThemeNames {
 		m.Key(R('t'))
 		seen[m.Theme().Name] = true
 	}
@@ -379,7 +379,7 @@ func TestZoomScrollsTheDetailAndSteps(t *testing.T) {
 		t.Fatal("Enter zooms the detail")
 	}
 	first := screen(m)
-	for i := 0; i < 30; i++ {
+	for range 30 {
 		m.Key(Key{Code: KeyDown})
 	}
 	if screen(m) == first {
@@ -402,7 +402,7 @@ func TestSmallTerminalsGetAMessageNotABrokenLayout(t *testing.T) {
 	}
 	for _, size := range [][2]int{{40, 6}, {41, 7}, {60, 10}, {80, 24}, {200, 60}} {
 		m.Resize(size[0], size[1])
-		for _, key := range []Key{R('1'), R('2'), R('g'), R('1'), Key{Code: KeyEnter}, Key{Code: KeyEnter}} {
+		for _, key := range []Key{R('1'), R('2'), R('g'), R('1'), {Code: KeyEnter}, {Code: KeyEnter}} {
 			m.Key(key)
 			c := m.View(testNow)
 			if c.W != size[0] || c.H != size[1] {

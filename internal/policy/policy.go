@@ -211,7 +211,7 @@ func checkDefaultTag(d DefaultTag) error {
 	for _, u := range d.Users {
 		kind, v, _ := strings.Cut(u, ":")
 		if v == "" || (kind != "uid" && kind != "sid" && kind != "user" && kind != "upn") {
-			return fmt.Errorf("users entry %q is not uid:, sid:, user: or upn:", u)
+			return fmt.Errorf("users entry %q needs one of the prefixes uid:, sid:, user: or upn: before the value", u)
 		}
 	}
 	return nil

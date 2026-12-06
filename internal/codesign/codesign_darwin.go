@@ -119,7 +119,7 @@ func stripTeamSuffix(s string) string {
 func runCodesign(args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), codesignTimeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, codesignBin, args...)
+	cmd := exec.CommandContext(ctx, codesignBin, args...) //nolint:gosec // codesignBin is a fixed path and the arguments are file paths, never a shell
 	cmd.Env = []string{"LC_ALL=C", "PATH=/usr/bin:/bin"}
 	var buf bytes.Buffer
 	cmd.Stdout = &buf

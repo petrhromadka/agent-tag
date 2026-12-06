@@ -26,7 +26,7 @@ Questions and usage help: [SUPPORT.md](SUPPORT.md). A security problem: [SECURIT
 
 You need:
 
-- **Go.** `go.mod` says `go 1.26.0` and pins `toolchain go1.27.3`. With Go 1.21 or newer the
+- **Go.** `go.mod` says `go 1.26.0` and pins `toolchain go1.27.4`. With Go 1.21 or newer the
   `go` command downloads the pinned toolchain by itself the first time (`GOTOOLCHAIN=auto`, the
   default). Release builds refuse any other compiler, so that a build can be rebuilt by anyone
   ([Install](docs/install.md)).
@@ -80,6 +80,12 @@ package or one test instead of everything:
 go test ./internal/reconcile
 go test ./e2e -run TestFleetScenario -count=1
 ```
+
+CI also runs `scripts/lint.sh` (golangci-lint for Linux, Windows and macOS, govulncheck, and a check
+that every workflow action is pinned to a commit) and fuzzes the tag and signature parsers
+(`scripts/fuzz.sh`). Run `scripts/lint.sh lint` before you push Go code: it builds the pinned
+golangci-lint, and a finding is fixed in the code rather than waived
+([Code quality and supply-chain checks](docs/quality.md)).
 
 [`.editorconfig`](.editorconfig) describes the whitespace rules (tabs in Go, two spaces elsewhere,
 LF line endings, a final newline). `gofmt` is the authority for Go.

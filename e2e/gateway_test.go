@@ -331,7 +331,7 @@ func startGateway(t *testing.T, e *env, upstreamURL, mode string, extra ...strin
 	go func() { done <- c.Wait() }()
 	t.Cleanup(func() {
 		_ = c.Process.Kill()
-		<-done
+		t.Logf("the gateway ended: %v", <-done)
 	})
 	select {
 	case url := <-out.found:
@@ -694,7 +694,7 @@ func (f *gwFixture) request(c craft, target string) *http.Request {
 	}
 	h.Set("Signature-Input", input)
 	h.Set("Signature", sig)
-	req, err := http.NewRequest("POST", target, bytes.NewReader(body))
+	req, err := http.NewRequest(http.MethodPost, target, bytes.NewReader(body))
 	if err != nil {
 		f.t.Fatal(err)
 	}
@@ -910,7 +910,7 @@ func TestGateway(t *testing.T) {
 
 	t.Run("untagged request: refused in require mode, forwarded and logged in observe mode", func(t *testing.T) {
 		plain := func(url string) *http.Request {
-			req, err := http.NewRequest("POST", url+"/anthropic/v1/messages", strings.NewReader(postBody))
+			req, err := http.NewRequest(http.MethodPost, url+"/anthropic/v1/messages", strings.NewReader(postBody))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -952,7 +952,7 @@ func TestGateway(t *testing.T) {
 	t.Run("invalid proof fields never reach the upstream, even in observe mode", func(t *testing.T) {
 		f := newGWFixture(t, bin)
 		gw := startGateway(t, f.e, f.up.srv.URL, "observe")
-		req, err := http.NewRequest("POST", gw.url+"/anthropic/v1/messages", strings.NewReader(postBody))
+		req, err := http.NewRequest(http.MethodPost, gw.url+"/anthropic/v1/messages", strings.NewReader(postBody))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1039,7 +1039,7 @@ func TestGatewayHTTPSigCapture(t *testing.T) {
 				}
 			}
 			caps := h.captured()
-			if len(caps) != len(plan) || string(caps[0].Body) != postBody || len(caps[1].Body) != 0 || caps[1].Method != "GET" {
+			if len(caps) != len(plan) || string(caps[0].Body) != postBody || len(caps[1].Body) != 0 || caps[1].Method != http.MethodGet {
 				t.Fatalf("the hop captured %d requests: %+v", len(caps), caps)
 			}
 		})

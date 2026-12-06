@@ -137,7 +137,7 @@ func (a *App) writeReport(rep *report.Report, out, htmlFile, mdFile, format stri
 	}
 	var targets []target
 	if out != "" {
-		if err := os.MkdirAll(out, 0o755); err != nil {
+		if err := os.MkdirAll(out, 0o755); err != nil { //nolint:gosec // the report directory is meant to be handed on: to a ticket, a colleague or a web server
 			a.errorf("%v", err)
 			return exitInvalid
 		}

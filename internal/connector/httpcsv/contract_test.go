@@ -68,7 +68,7 @@ func newBlob(t *testing.T) *blob {
 	return b
 }
 
-func (b *blob) push(t *testing.T, headers map[string]string) (error, *connectortest.Sleeps) {
+func (b *blob) push(t *testing.T, headers map[string]string) (*connectortest.Sleeps, error) {
 	t.Helper()
 	env, sl := connectortest.Env(t, "blob")
 	env.Transport = b.srv.Client().Transport
@@ -82,12 +82,12 @@ func (b *blob) push(t *testing.T, headers map[string]string) (error, *connectort
 	if err != nil {
 		t.Fatal(err)
 	}
-	return tg.Push(t.Context(), &connector.Verdicts{CSV: body, RunID: "r"}), sl
+	return sl, tg.Push(t.Context(), &connector.Verdicts{CSV: body, RunID: "r"})
 }
 
 func TestUploadExactBytesAndHeaders(t *testing.T) {
 	b := newBlob(t)
-	err, _ := b.push(t, map[string]string{"x-ms-blob-type": "BlockBlob", "x-ms-version": "2023-11-03"})
+	_, err := b.push(t, map[string]string{"x-ms-blob-type": "BlockBlob", "x-ms-version": "2023-11-03"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,7 +104,7 @@ func TestUploadExactBytesAndHeaders(t *testing.T) {
 
 func TestContentTypeOverride(t *testing.T) {
 	b := newBlob(t)
-	if err, _ := b.push(t, map[string]string{"x-ms-blob-type": "BlockBlob", "Content-Type": "text/csv; charset=utf-8"}); err != nil {
+	if _, err := b.push(t, map[string]string{"x-ms-blob-type": "BlockBlob", "Content-Type": "text/csv; charset=utf-8"}); err != nil {
 		t.Fatal(err)
 	}
 	if ct := b.headers.Get("Content-Type"); ct != "text/csv; charset=utf-8" {
@@ -121,7 +121,7 @@ func TestForbiddenHoldsNoSAS(t *testing.T) {
 		fmt.Fprintf(w, `<Error><Code>AuthenticationFailed</Code><Message>Server failed to authenticate the request. Request URL: %s?%s</Message></Error>`, r.URL.Path, r.URL.RawQuery)
 		return true
 	}
-	err, _ := b.push(t, map[string]string{"x-ms-blob-type": "BlockBlob"})
+	_, err := b.push(t, map[string]string{"x-ms-blob-type": "BlockBlob"})
 	if err == nil {
 		t.Fatal("no error")
 	}
@@ -147,7 +147,7 @@ func TestRetryAfter(t *testing.T) {
 		}
 		return false
 	}
-	err, sl := b.push(t, map[string]string{"x-ms-blob-type": "BlockBlob"})
+	sl, err := b.push(t, map[string]string{"x-ms-blob-type": "BlockBlob"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -167,7 +167,7 @@ func TestGivesUp(t *testing.T) {
 		w.WriteHeader(http.StatusTooManyRequests)
 		return true
 	}
-	err, _ := b.push(t, map[string]string{"x-ms-blob-type": "BlockBlob"})
+	_, err := b.push(t, map[string]string{"x-ms-blob-type": "BlockBlob"})
 	if err == nil || !strings.Contains(err.Error(), "gave up") || strings.Contains(err.Error(), "sig=") {
 		t.Fatalf("got %v", err)
 	}

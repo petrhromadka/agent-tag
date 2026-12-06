@@ -30,9 +30,7 @@ type Runner struct {
 	// Overlap is how far before the checkpoint a pull starts; zero is
 	// DefaultOverlap.
 	Overlap time.Duration
-	// Now is the clock; nil is time.Now.
-	Now  func() time.Time
-	Logf func(format string, args ...any)
+	Logf    func(format string, args ...any)
 }
 
 // PullResult is what one source's pull did.
@@ -46,13 +44,6 @@ type PullResult struct {
 	// Reset is set when the configuration changed and the spool started over.
 	Reset bool
 	Err   error
-}
-
-func (r *Runner) now() time.Time {
-	if r.Now != nil {
-		return r.Now()
-	}
-	return time.Now()
 }
 
 func (r *Runner) logf(format string, args ...any) {
@@ -148,7 +139,7 @@ func (r *Runner) pullOne(ctx context.Context, s NamedSource, now time.Time) Pull
 		if res.Err == nil {
 			res.Err = cerr
 		} else {
-			res.Err = fmt.Errorf("%w; saving what was pulled failed too: %v", res.Err, cerr)
+			res.Err = fmt.Errorf("%w; saving what was pulled failed too: %w", res.Err, cerr)
 		}
 	}
 	return res

@@ -64,7 +64,7 @@ func NewLookupTarget(raw json.RawMessage, env *connector.Env) (connector.Target,
 		return nil, fmt.Errorf("%s: bulk_size %d: want 1 to 100000", env.Name, t.bulk)
 	}
 	var err error
-	if t.c, err = cfg.access.open(env); err != nil {
+	if t.c, err = cfg.open(env); err != nil {
 		return nil, err
 	}
 	return t, nil
@@ -104,7 +104,7 @@ func document(header, row []string, runID string) (id string, doc map[string]any
 func (t *lookup) Push(ctx context.Context, v *connector.Verdicts) error {
 	rows, err := csv.NewReader(bytes.NewReader(v.CSV)).ReadAll()
 	if err != nil || len(rows) == 0 {
-		return fmt.Errorf("%s: the verdicts are not a lookup.csv: %v", t.c.name, err)
+		return fmt.Errorf("%s: the verdicts are not a lookup.csv: %w", t.c.name, err)
 	}
 	header, rows := rows[0], rows[1:]
 	if err := t.ensureIndex(ctx); err != nil {
@@ -216,7 +216,7 @@ func (t *lookup) bulkRequest(ctx context.Context, body []byte, n int) (failed in
 		} `json:"items"`
 	}
 	if err := json.Unmarshal(resp.Body, &r); err != nil {
-		return 0, "", fmt.Errorf("%s: _bulk into %s: unreadable response: %v", t.c.name, t.index, err)
+		return 0, "", fmt.Errorf("%s: _bulk into %s: unreadable response: %w", t.c.name, t.index, err)
 	}
 	if len(r.Items) != n {
 		return 0, "", fmt.Errorf("%s: _bulk into %s: %d items answered for %d documents", t.c.name, t.index, len(r.Items), n)
@@ -258,7 +258,7 @@ func (t *lookup) removeOtherRuns(ctx context.Context, runID string) (int, error)
 		TimedOut         bool              `json:"timed_out"`
 	}
 	if err := json.Unmarshal(resp.Body, &r); err != nil {
-		return 0, fmt.Errorf("%s: remove old rows: unreadable response: %v", t.c.name, err)
+		return 0, fmt.Errorf("%s: remove old rows: unreadable response: %w", t.c.name, err)
 	}
 	if len(r.Failures) > 0 || r.TimedOut {
 		reason := "timed out"

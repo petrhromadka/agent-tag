@@ -217,8 +217,8 @@ func (p *Payload) Validate() error {
 // checkBindings validates a binding list. Entries of a kind a verifier does
 // not know are syntactically fine but never match, so an unknown kind can
 // only make a tag stricter, never looser.
-func checkBindings(name string, entries []string, pattern *regexp.Regexp, max int) error {
-	if len(entries) > max {
+func checkBindings(name string, entries []string, pattern *regexp.Regexp, limit int) error {
+	if len(entries) > limit {
 		return fmt.Errorf("%w: too many %s entries", ErrMalformed, name)
 	}
 	for _, e := range entries {
@@ -232,10 +232,10 @@ func checkBindings(name string, entries []string, pattern *regexp.Regexp, max in
 	return nil
 }
 
-func checkText(name, s string, min, max int) error {
+func checkText(name, s string, minLen, maxLen int) error {
 	n := len([]rune(s))
-	if n < min || n > max {
-		return fmt.Errorf("%w: %s must be %d-%d characters", ErrMalformed, name, min, max)
+	if n < minLen || n > maxLen {
+		return fmt.Errorf("%w: %s must be %d-%d characters", ErrMalformed, name, minLen, maxLen)
 	}
 	for _, r := range s {
 		if unicode.IsControl(r) {

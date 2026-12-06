@@ -319,7 +319,7 @@ func (p *sfParser) bytes() (sfBare, error) {
 	}
 	enc := p.s[p.i : p.i+end]
 	p.i += end + 1
-	for i := 0; i < len(enc); i++ {
+	for i := range len(enc) {
 		if !isSFBase64Char(enc[i]) {
 			return sfBare{}, sfFail("invalid character in a byte sequence")
 		}
@@ -358,7 +358,7 @@ func (b sfBare) serialize() (string, error) {
 	case sfString:
 		var sb strings.Builder
 		sb.WriteByte('"')
-		for i := 0; i < len(b.s); i++ {
+		for i := range len(b.s) {
 			c := b.s[i]
 			if c < 0x20 || c >= 0x7f {
 				return "", sfFail("string %q has a character that structured fields cannot carry", b.s)
@@ -371,7 +371,7 @@ func (b sfBare) serialize() (string, error) {
 		sb.WriteByte('"')
 		return sb.String(), nil
 	case sfToken:
-		if b.s == "" || !(isSFAlpha(b.s[0]) || b.s[0] == '*') {
+		if b.s == "" || (!isSFAlpha(b.s[0]) && b.s[0] != '*') {
 			return "", sfFail("invalid token %q", b.s)
 		}
 		for i := 1; i < len(b.s); i++ {
@@ -431,35 +431,4 @@ func serInnerList(list []sfItem, params []sfParam) (string, error) {
 	}
 	ps, err := serParams(params)
 	return "(" + strings.Join(parts, " ") + ")" + ps, err
-}
-
-func serDictionary(members []sfMember) (string, error) {
-	parts := make([]string, len(members))
-	for i, m := range members {
-		k, err := serKey(m.key)
-		if err != nil {
-			return "", err
-		}
-		switch {
-		case m.inner:
-			v, err := serInnerList(m.list, m.params)
-			if err != nil {
-				return "", err
-			}
-			parts[i] = k + "=" + v
-		case m.item.val.kind == sfBool && m.item.val.t:
-			ps, err := serParams(m.item.params)
-			if err != nil {
-				return "", err
-			}
-			parts[i] = k + ps
-		default:
-			v, err := serItem(m.item)
-			if err != nil {
-				return "", err
-			}
-			parts[i] = k + "=" + v
-		}
-	}
-	return strings.Join(parts, ", "), nil
 }

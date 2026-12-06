@@ -87,7 +87,7 @@ func verifyTrust(path string) bool {
 		RevocationChecks:                windows.WTD_REVOKE_NONE,
 		UnionChoice:                     windows.WTD_CHOICE_FILE,
 		StateAction:                     windows.WTD_STATEACTION_VERIFY,
-		FileOrCatalogOrBlobOrSgnrOrCert: unsafe.Pointer(fileInfo),
+		FileOrCatalogOrBlobOrSgnrOrCert: unsafe.Pointer(fileInfo), //nolint:gosec // WinVerifyTrust takes the file info as an untyped pointer
 	}
 	verifyErr := windows.WinVerifyTrustEx(windows.InvalidHWND, &windows.WINTRUST_ACTION_GENERIC_VERIFY_V2, data)
 	data.StateAction = windows.WTD_STATEACTION_CLOSE

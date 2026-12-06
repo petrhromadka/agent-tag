@@ -264,7 +264,7 @@ func (t *detectionsTarget) list(ctx context.Context) (map[string]remoteRule, err
 			Next  string       `json:"@odata.nextLink"`
 		}
 		if err := json.Unmarshal(resp.Body, &page); err != nil {
-			return nil, fmt.Errorf("%s: list custom detection rules: unexpected response: %v", t.env.Name, err)
+			return nil, fmt.Errorf("%s: list custom detection rules: unexpected response: %w", t.env.Name, err)
 		}
 		for _, r := range page.Value {
 			if _, dup := out[r.DisplayName]; !dup {

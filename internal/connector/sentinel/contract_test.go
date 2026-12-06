@@ -135,7 +135,7 @@ func (a *arm) seq() string {
 	return strings.Join(a.calls, " ")
 }
 
-func (a *arm) push(t *testing.T, extra map[string]any, csvData string) (error, *connectortest.Sleeps) {
+func (a *arm) push(t *testing.T, extra map[string]any, csvData string) (*connectortest.Sleeps, error) {
 	t.Helper()
 	env, sl := connectortest.Env(t, "watchlist")
 	m := map[string]any{
@@ -151,7 +151,7 @@ func (a *arm) push(t *testing.T, extra map[string]any, csvData string) (error, *
 	if err != nil {
 		t.Fatal(err)
 	}
-	return tg.Push(t.Context(), &connector.Verdicts{CSV: []byte(csvData), RunID: "run-1", Time: connectortest.Now}), sl
+	return sl, tg.Push(t.Context(), &connector.Verdicts{CSV: []byte(csvData), RunID: "run-1", Time: connectortest.Now})
 }
 
 func checkPut(t *testing.T, a *arm) {
@@ -170,7 +170,7 @@ func checkPut(t *testing.T, a *arm) {
 func TestReplaceExisting(t *testing.T) {
 	a := newARM(t)
 	a.exists = true
-	err, sl := a.push(t, nil, csv)
+	sl, err := a.push(t, nil, csv)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -187,7 +187,7 @@ func TestReplaceExisting(t *testing.T) {
 
 func TestCreateNew(t *testing.T) {
 	a := newARM(t)
-	if err, _ := a.push(t, map[string]any{"alias": "agent-tag-verdicts", "display_name": "Verdicts"}, csv); err != nil {
+	if _, err := a.push(t, map[string]any{"alias": "agent-tag-verdicts", "display_name": "Verdicts"}, csv); err != nil {
 		t.Fatal(err)
 	}
 	if want := "GET PUT GET GET GET"; a.seq() != want {
@@ -204,7 +204,7 @@ func TestWaitsForRunningUpload(t *testing.T) {
 	a := newARM(t)
 	a.exists, a.status, a.statusGets = true, "InProgress", 2
 	a.finalStatus = "Complete"
-	err, sl := a.push(t, nil, csv)
+	sl, err := a.push(t, nil, csv)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -219,7 +219,7 @@ func TestWaitsForRunningUpload(t *testing.T) {
 func TestTooLargeChangesNothing(t *testing.T) {
 	a := newARM(t)
 	a.exists = true
-	err, _ := a.push(t, nil, strings.Repeat("x", sentinel.MaxRawContent+1))
+	_, err := a.push(t, nil, strings.Repeat("x", sentinel.MaxRawContent+1))
 	if err == nil || !strings.Contains(err.Error(), "3.8 MB") || !strings.Contains(err.Error(), "nothing was changed") {
 		t.Fatalf("got %v", err)
 	}
@@ -249,7 +249,7 @@ func TestRateLimitAndExpiredToken(t *testing.T) {
 		}
 		inner.ServeHTTP(w, r)
 	})
-	err, sl := a.push(t, nil, csv)
+	sl, err := a.push(t, nil, csv)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -268,7 +268,7 @@ func TestPartialFailureAfterDelete(t *testing.T) {
 	a.exists = true
 	a.putStatus = http.StatusBadRequest
 	a.putFailBody = `{"error":{"code":"BadRequest","message":"bad watchlist for ` + appSecret + `"}}`
-	err, _ := a.push(t, nil, csv)
+	_, err := a.push(t, nil, csv)
 	if err == nil {
 		t.Fatal("no error")
 	}
@@ -286,7 +286,7 @@ func TestPartialFailureAfterDelete(t *testing.T) {
 func TestUploadFailed(t *testing.T) {
 	a := newARM(t)
 	a.finalStatus = "Failed"
-	err, _ := a.push(t, nil, csv)
+	_, err := a.push(t, nil, csv)
 	if err == nil || !strings.Contains(err.Error(), "Failed") {
 		t.Fatalf("got %v", err)
 	}

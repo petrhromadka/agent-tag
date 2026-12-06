@@ -2,6 +2,7 @@ package reconcile
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"sort"
@@ -153,7 +154,7 @@ func decodeGateway(line []byte) (gwRecord, time.Time, error) {
 	case rec.LaunchID != "" && !isLaunchID(rec.LaunchID):
 		return rec, at, fmt.Errorf("launch_id %q is not 32 lowercase hex digits", rec.LaunchID)
 	case rec.RequestBytes < 0 || rec.ResponseBytes < 0:
-		return rec, at, fmt.Errorf("negative byte count")
+		return rec, at, errors.New("negative byte count")
 	}
 	return rec, at, nil
 }
@@ -258,13 +259,13 @@ func addCapped(set map[string]bool, s string) {
 	if len(set) <= maxGatewaySet {
 		return
 	}
-	var max string
+	var latest string
 	for k := range set {
-		if k > max {
-			max = k
+		if k > latest {
+			latest = k
 		}
 	}
-	delete(set, max)
+	delete(set, latest)
 }
 
 func minNonEmpty(a, b string) string {
@@ -308,7 +309,7 @@ func (r *Reconciler) llm(nodes []*node) *LLM {
 			continue
 		}
 		isLauncher := n.group != nil && n.group.launcher == n
-		if cur := byID[n.launchID]; cur == nil || (isLauncher && !(cur.group != nil && cur.group.launcher == cur)) {
+		if cur := byID[n.launchID]; cur == nil || (isLauncher && (cur.group == nil || cur.group.launcher != cur)) {
 			byID[n.launchID] = n
 		}
 	}

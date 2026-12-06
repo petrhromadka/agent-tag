@@ -366,7 +366,7 @@ func (rs *rules) serve(f *fake) {
 			}
 			sortStrings(ids)
 			from := 0
-			fmt.Sscan(r.URL.Query().Get("skip"), &from)
+			_, _ = fmt.Sscan(r.URL.Query().Get("skip"), &from)
 			to := len(ids)
 			next := ""
 			if rs.page > 0 && from+rs.page < len(ids) {
@@ -443,7 +443,7 @@ func (rs *rules) writes() []string {
 	return out
 }
 
-func pushDetections(t *testing.T, f *fake, extra map[string]any) (error, *connectortest.Sleeps) {
+func pushDetections(t *testing.T, f *fake, extra map[string]any) (*connectortest.Sleeps, error) {
 	t.Helper()
 	env, sl := connectortest.Env(t, "detections")
 	cfg := map[string]any{"lookup_url": "env:LOOKUP_URL"}
@@ -454,7 +454,7 @@ func pushDetections(t *testing.T, f *fake, extra map[string]any) (error, *connec
 	if err != nil {
 		t.Fatal(err)
 	}
-	return tg.Push(t.Context(), &connector.Verdicts{CSV: []byte("device\n"), RunID: "r1"}), sl
+	return sl, tg.Push(t.Context(), &connector.Verdicts{CSV: []byte("device\n"), RunID: "r1"})
 }
 
 func TestDetectionsCreateThenIdempotent(t *testing.T) {
@@ -463,7 +463,7 @@ func TestDetectionsCreateThenIdempotent(t *testing.T) {
 		"foreign": {"id": "foreign", "displayName": "someone else's rule", "status": "enabled"},
 	}}
 	rs.serve(f)
-	if err, _ := pushDetections(t, f, nil); err != nil {
+	if _, err := pushDetections(t, f, nil); err != nil {
 		t.Fatal(err)
 	}
 	if w := rs.writes(); fmt.Sprint(w) != "[POST POST]" {
@@ -487,7 +487,7 @@ func TestDetectionsCreateThenIdempotent(t *testing.T) {
 
 	// Nothing changed: one list, no writes.
 	rs.calls = nil
-	if err, _ := pushDetections(t, f, nil); err != nil {
+	if _, err := pushDetections(t, f, nil); err != nil {
 		t.Fatal(err)
 	}
 	if fmt.Sprint(rs.calls) != "[GET]" {
@@ -497,7 +497,7 @@ func TestDetectionsCreateThenIdempotent(t *testing.T) {
 	// A different schedule and a rule the service turned off: updates only.
 	rs.calls = nil
 	rs.byID["agent-tag-claim-invalid"]["status"] = "autoDisabled"
-	if err, _ := pushDetections(t, f, map[string]any{"schedule": "PT3H"}); err != nil {
+	if _, err := pushDetections(t, f, map[string]any{"schedule": "PT3H"}); err != nil {
 		t.Fatal(err)
 	}
 	if w := rs.writes(); fmt.Sprint(w) != "[PATCH agent-tag-agent-not-verified PATCH agent-tag-claim-invalid]" &&
@@ -513,7 +513,7 @@ func TestDetectionsCreateThenIdempotent(t *testing.T) {
 	// A changed query (here: a changed lookup URL) is an update too.
 	rs.calls = nil
 	t.Setenv("LOOKUP_URL", "https://store.blob.example.net/agent-tag/lookup.csv?sv=2024-11-04&sig=ANOTHERSIGNATURE00")
-	if err, _ := pushDetections(t, f, map[string]any{"schedule": "PT3H"}); err != nil {
+	if _, err := pushDetections(t, f, map[string]any{"schedule": "PT3H"}); err != nil {
 		t.Fatal(err)
 	}
 	if len(rs.writes()) != 2 {
@@ -524,7 +524,7 @@ func TestDetectionsCreateThenIdempotent(t *testing.T) {
 func TestDetectionsListPagesRateLimitAndExpiredToken(t *testing.T) {
 	f := newFake(t)
 	rs := &rules{byID: map[string]map[string]any{}, page: 1}
-	for i := 0; i < 3; i++ {
+	for i := range 3 {
 		id := fmt.Sprintf("other-%d", i)
 		rs.byID[id] = map[string]any{"id": id, "displayName": id}
 	}
@@ -549,7 +549,7 @@ func TestDetectionsListPagesRateLimitAndExpiredToken(t *testing.T) {
 		}
 		inner.ServeHTTP(w, r)
 	})
-	err, sl := pushDetections(t, f, nil)
+	sl, err := pushDetections(t, f, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -568,7 +568,7 @@ func TestDetectionsPartialFailure(t *testing.T) {
 	f := newFake(t)
 	rs := &rules{byID: map[string]map[string]any{}, failCreate: "agent-tag-agent-not-verified"}
 	rs.serve(f)
-	err, _ := pushDetections(t, f, nil)
+	_, err := pushDetections(t, f, nil)
 	if err == nil || !strings.Contains(err.Error(), "1 of 2") || !strings.Contains(err.Error(), "agent-tag: agent-not-verified") {
 		t.Fatalf("want an error that counts the failed rules, got %v", err)
 	}

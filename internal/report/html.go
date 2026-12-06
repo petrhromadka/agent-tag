@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/petrhromadka/agent-tag/internal/reconcile"
@@ -448,7 +449,7 @@ func (r *Report) htmlInputs(b *strings.Builder) {
 	b.WriteString("<section id=\"inputs\" aria-labelledby=\"h-inputs\">\n<h2 id=\"h-inputs\">Inputs</h2>\n")
 	b.WriteString("<div class=\"scroll\"><table class=\"compact\"><thead><tr><th scope=\"col\">File</th><th scope=\"col\">Kind</th><th scope=\"col\" class=\"num\">Agents</th><th scope=\"col\" class=\"num\">Events</th></tr></thead><tbody>\n")
 	for _, s := range r.Sources {
-		agents := fmt.Sprint(s.Agents)
+		agents := strconv.Itoa(s.Agents)
 		if s.Kind == "gateway-log" {
 			agents = "&ndash;"
 		}

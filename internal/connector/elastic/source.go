@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -100,7 +101,7 @@ func NewSource(raw json.RawMessage, env *connector.Env) (connector.Source, error
 		s.query = DefaultQuery(index, catalog.Default(), cfg.Filter == nil || *cfg.Filter)
 	}
 	var err error
-	if s.c, err = cfg.access.open(env); err != nil {
+	if s.c, err = cfg.open(env); err != nil {
 		return nil, err
 	}
 	return s, nil
@@ -227,7 +228,7 @@ func bound(t time.Time) string {
 func (s *source) Fingerprint() string { return s.statement() }
 
 func (s *source) statement() string {
-	q := s.query + "\n| SORT @timestamp ASC\n| LIMIT " + fmt.Sprint(s.pageLimit+1)
+	q := s.query + "\n| SORT @timestamp ASC\n| LIMIT " + strconv.Itoa(s.pageLimit+1)
 	if !s.custom {
 		q += "\n| KEEP _source"
 	}
@@ -265,7 +266,7 @@ func (s *source) page(ctx context.Context, w connector.Window) (connector.Page, 
 	dec.UseNumber()
 	var r esqlResponse
 	if err := dec.Decode(&r); err != nil {
-		return connector.Page{}, fmt.Errorf("%s: ES|QL query for %s: unreadable response: %v", s.c.name, w, err)
+		return connector.Page{}, fmt.Errorf("%s: ES|QL query for %s: unreadable response: %w", s.c.name, w, err)
 	}
 	if r.IsPartial {
 		return connector.Page{}, fmt.Errorf("%s: ES|QL query for %s: Elasticsearch returned a partial result (is_partial: shards failed or the query timed out); rows are missing, so the slice is not used", s.c.name, w)

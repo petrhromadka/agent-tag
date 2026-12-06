@@ -1,7 +1,7 @@
 package tui
 
 import (
-	"fmt"
+	"errors"
 	"os"
 
 	"golang.org/x/term"
@@ -49,7 +49,7 @@ const (
 // or the user's terminal stays in raw mode.
 func OpenTTY(in, out *os.File) (*TTY, error) {
 	if !IsTerminal(in) || !IsTerminal(out) {
-		return nil, fmt.Errorf("not an interactive terminal")
+		return nil, errors.New("not an interactive terminal")
 	}
 	restoreOut, err := prepareOutput(out)
 	if err != nil {

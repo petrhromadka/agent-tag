@@ -370,7 +370,7 @@ func TestGatewayLog(t *testing.T) {
 func TestGatewayLogKeepsOnlyTheNewestRecords(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "gateway.jsonl")
 	var b strings.Builder
-	for i := 0; i < gatewayRecords+50; i++ {
+	for i := range gatewayRecords + 50 {
 		b.WriteString(`{"v":1,"time":"` + time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC).Add(time.Duration(i)*time.Second).Format(time.RFC3339) + `","decision":"forwarded"}` + "\n")
 	}
 	write(t, path, b.String())
@@ -448,7 +448,7 @@ func TestServesOverRealListener(t *testing.T) {
 	}
 	_, port, _ := net.SplitHostPort(ln.Addr().String())
 	srv := &http.Server{Handler: New(Source{Device: "d"}, testToken, LoopbackHosts(port))}
-	go srv.Serve(ln)
+	go func() { _ = srv.Serve(ln) }()
 	defer srv.Close()
 
 	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
@@ -460,7 +460,7 @@ func TestServesOverRealListener(t *testing.T) {
 	if res.StatusCode != http.StatusSeeOther {
 		t.Errorf("GET %s = %d, want 303", URL(ln.Addr().String(), testToken), res.StatusCode)
 	}
-	req, _ := http.NewRequest("GET", "http://"+ln.Addr().String()+"/api/meta", nil)
+	req, _ := http.NewRequest(http.MethodGet, "http://"+ln.Addr().String()+"/api/meta", nil)
 	req.Header.Set("Authorization", "Bearer "+testToken)
 	res, err = client.Do(req)
 	if err != nil {
@@ -468,7 +468,7 @@ func TestServesOverRealListener(t *testing.T) {
 	}
 	body, _ := io.ReadAll(res.Body)
 	res.Body.Close()
-	if res.StatusCode != 200 || !strings.Contains(string(body), `"device":"d"`) {
+	if res.StatusCode != http.StatusOK || !strings.Contains(string(body), `"device":"d"`) {
 		t.Errorf("meta = %d %s", res.StatusCode, body)
 	}
 }

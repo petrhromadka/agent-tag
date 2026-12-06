@@ -163,7 +163,7 @@ func (b *blob) gzipped() []byte {
 	b.once.Do(func() {
 		var buf bytes.Buffer
 		zw, _ := gzip.NewWriterLevel(&buf, gzip.BestCompression)
-		zw.Write(b.body)
+		_, _ = zw.Write(b.body)
 		if zw.Close() == nil && buf.Len() < len(b.body) {
 			b.gz = buf.Bytes()
 		}
@@ -326,7 +326,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			deny(w, http.StatusUnauthorized, "missing or wrong access token")
 			return
 		}
-		http.SetCookie(w, &http.Cookie{Name: CookieName, Value: s.token, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode})
+		http.SetCookie(w, &http.Cookie{Name: CookieName, Value: s.token, Path: "/", HttpOnly: true, Secure: r.TLS != nil, SameSite: http.SameSiteStrictMode}) //nolint:gosec // Secure is set when the request came over TLS; a plain-HTTP loopback dashboard cannot send a Secure cookie on every browser
 		http.Redirect(w, r, "/", http.StatusSeeOther)
 		return
 	}
@@ -397,7 +397,7 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 func writeRaw(w http.ResponseWriter, code int, body []byte) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(code)
-	w.Write(body)
+	_, _ = w.Write(body) // the client may be gone
 }
 
 func fail(w http.ResponseWriter, code int, err error) {
@@ -465,7 +465,7 @@ func (s *Server) send(w http.ResponseWriter, r *http.Request, ctype string, b *b
 	h.Set("Content-Length", strconv.Itoa(len(body)))
 	w.WriteHeader(http.StatusOK)
 	if r.Method != http.MethodHead {
-		w.Write(body)
+		_, _ = w.Write(body) //nolint:gosec // the body is the server's own JSON, HTML and JS, built from escaped data and sent under a CSP that forbids inline script; the client may be gone
 	}
 }
 
@@ -537,7 +537,9 @@ func (s *Server) Warm() {
 	if s.src.Scan == nil {
 		return
 	}
-	go s.scanMemo.get(context.Background(), s.now, memoOptions{TTL: scanTTL}, s.computeScan)
+	go func() {
+		_, _, _ = s.scanMemo.get(context.Background(), s.now, memoOptions{TTL: scanTTL}, s.computeScan)
+	}()
 }
 
 func (s *Server) computeScan(ctx context.Context) (*blob, error) {
@@ -680,7 +682,7 @@ func (s *Server) serveFile(w http.ResponseWriter, r *http.Request, path, what st
 	}
 	fi, err := os.Stat(path)
 	if err != nil {
-		fail(w, http.StatusUnprocessableEntity, fmt.Errorf("cannot read the %s: %v", what, err))
+		fail(w, http.StatusUnprocessableEntity, fmt.Errorf("cannot read the %s: %w", what, err))
 		return
 	}
 	s.fileMu.Lock()
@@ -691,7 +693,7 @@ func (s *Server) serveFile(w http.ResponseWriter, r *http.Request, path, what st
 	}
 	v, err := load(path)
 	if err != nil {
-		fail(w, http.StatusUnprocessableEntity, fmt.Errorf("cannot read the %s: %v", what, err))
+		fail(w, http.StatusUnprocessableEntity, fmt.Errorf("cannot read the %s: %w", what, err))
 		return
 	}
 	body, err := json.Marshal(v)

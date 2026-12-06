@@ -1,7 +1,6 @@
 package gateway
 
 import (
-	"crypto/ed25519"
 	"errors"
 	"fmt"
 	"net/http"
@@ -289,7 +288,7 @@ func (v *Verifier) verify(r *http.Request, body []byte, now time.Time, scheme st
 		host = cert.Host
 	}
 	if _, err := tag.Verify(tagTok, ts, tag.VerifyOptions{Now: now, Host: host, Revocations: revoked(trust.Revoked)}); err != nil {
-		if !(certErr != nil && errors.Is(err, tag.ErrHostNotAllow)) {
+		if certErr == nil || !errors.Is(err, tag.ErrHostNotAllow) {
 			reason, detail := tagReason(err)
 			return fail(reason, "%s", detail)
 		}
@@ -507,6 +506,6 @@ func (r *Result) setTag(t *tag.Tag) {
 func (r *Result) setCert(c *tag.LaunchCert) {
 	r.LaunchID, r.Launch, r.Host, r.Device, r.Delegation = c.LaunchID, c.Launch, c.Host, c.KID, c.Delegation
 	if k := c.LaunchKey(); k != nil {
-		r.LaunchKey = tag.Fingerprint(ed25519.PublicKey(k))
+		r.LaunchKey = tag.Fingerprint(k)
 	}
 }

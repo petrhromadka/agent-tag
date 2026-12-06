@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -19,11 +20,11 @@ import (
 func validity(now time.Time, ttl, next string) (tag.Validity, error) {
 	life, err := parseTTL(ttl)
 	if err != nil {
-		return tag.Validity{}, fmt.Errorf("--ttl: %v", err)
+		return tag.Validity{}, fmt.Errorf("--ttl: %w", err)
 	}
 	nu, err := parseTTL(next)
 	if err != nil {
-		return tag.Validity{}, fmt.Errorf("--next-update: %v", err)
+		return tag.Validity{}, fmt.Errorf("--next-update: %w", err)
 	}
 	if nu > life {
 		return tag.Validity{}, errors.New("--next-update must not be later than --ttl")
@@ -145,7 +146,7 @@ func (a *App) publish(args []string) int {
 		{"revocations", rev},
 	}
 	if len(hashes) > 0 {
-		fields = append(fields, field{"launchers", fmt.Sprint(len(hashes))})
+		fields = append(fields, field{"launchers", strconv.Itoa(len(hashes))})
 	}
 	fields = append(fields, field{"directory", fmt.Sprintf("%s (owner key and %s)", registry.DirectoryPath, plural(len(m.Devices), "device key"))})
 	if m.Authority != "" {
@@ -367,7 +368,7 @@ func (a *App) bundle(args []string) int {
 		return exitUsage
 	}
 	if *out != "" {
-		if err := os.WriteFile(*out, []byte(token+"\n"), 0o644); err != nil {
+		if err := os.WriteFile(*out, []byte(token+"\n"), 0o644); err != nil { //nolint:gosec // a tag is a signed statement, not a secret; the other accounts of the host read it
 			a.errorf("%v", err)
 			return exitInvalid
 		}

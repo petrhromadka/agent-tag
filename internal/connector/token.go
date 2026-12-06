@@ -137,7 +137,7 @@ func (cc *ClientCredentials) Fetch(ctx context.Context) (Token, error) {
 	}
 	var tr tokenResponse
 	if err := json.Unmarshal(resp.Body, &tr); err != nil {
-		return Token{}, fmt.Errorf("token response of %s: %v", SafeURL(cc.TokenURL), err)
+		return Token{}, fmt.Errorf("token response of %s: %w", SafeURL(cc.TokenURL), err)
 	}
 	if tr.AccessToken == "" {
 		return Token{}, fmt.Errorf("token response of %s has no access_token: %s %s", SafeURL(cc.TokenURL), tr.Error, tr.Description)

@@ -117,6 +117,7 @@ func TestPlansAreComplete(t *testing.T) {
 			}
 			names := map[string]bool{}
 			joined := ""
+			var joinedSb120 strings.Builder
 			for _, f := range p.Files {
 				if names[f.Name] {
 					t.Errorf("%s %s: two files named %s", agent, osName, f.Name)
@@ -125,8 +126,9 @@ func TestPlansAreComplete(t *testing.T) {
 				if f.Dest == "" || f.Note == "" {
 					t.Errorf("%s %s: file %s lacks its destination or install note", agent, osName, f.Name)
 				}
-				joined += string(f.Content)
+				joinedSb120.WriteString(string(f.Content))
 			}
+			joined += joinedSb120.String()
 			if !strings.Contains(joined, testTag) || !strings.Contains(joined, "attach") {
 				t.Errorf("%s %s: no attach command with the tag in the generated files", agent, osName)
 			}

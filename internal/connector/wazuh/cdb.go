@@ -121,7 +121,7 @@ func NewCDBTarget(raw json.RawMessage, env *connector.Env) (connector.Target, er
 					} `json:"data"`
 				}
 				if err := json.Unmarshal(resp.Body, &j); err != nil {
-					return connector.Token{}, fmt.Errorf("authenticate: not a token response: %v", err)
+					return connector.Token{}, fmt.Errorf("authenticate: not a token response: %w", err)
 				}
 				tok = j.Data.Token
 			}
@@ -272,7 +272,7 @@ func (t *target) put(ctx context.Context, path string, body []byte, ctype string
 	}
 	var res apiResult
 	if err := json.Unmarshal(resp.Body, &res); err != nil {
-		return fmt.Errorf("not a Wazuh API answer: %v", err)
+		return fmt.Errorf("not a Wazuh API answer: %w", err)
 	}
 	return res.check()
 }

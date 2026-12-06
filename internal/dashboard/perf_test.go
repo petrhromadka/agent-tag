@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -154,7 +155,7 @@ func TestGzipOnlyForClientsThatAcceptIt(t *testing.T) {
 	s := newServer(t, Source{Scan: func(context.Context) (*ScanResult, error) { return sampleScan(), nil }})
 
 	plain := get(t, s, "/api/scan", bearer)
-	if plain.Header().Get("Content-Encoding") != "" || plain.Header().Get("Content-Length") != fmt.Sprint(plain.Body.Len()) {
+	if plain.Header().Get("Content-Encoding") != "" || plain.Header().Get("Content-Length") != strconv.Itoa(plain.Body.Len()) {
 		t.Fatalf("a client that does not ask gets Content-Encoding %q, Content-Length %q for %d bytes", plain.Header().Get("Content-Encoding"), plain.Header().Get("Content-Length"), plain.Body.Len())
 	}
 	zipped := get(t, s, "/api/scan", both(bearer, gzipped))
@@ -170,7 +171,7 @@ func TestGzipOnlyForClientsThatAcceptIt(t *testing.T) {
 	if zipped.Header().Get("ETag") == plain.Header().Get("ETag") {
 		t.Error("two encodings of one body share a validator")
 	}
-	if zipped.Header().Get("Content-Length") != fmt.Sprint(zipped.Body.Len()) {
+	if zipped.Header().Get("Content-Length") != strconv.Itoa(zipped.Body.Len()) {
 		t.Errorf("Content-Length %q for a %d byte body", zipped.Header().Get("Content-Length"), zipped.Body.Len())
 	}
 	for _, ae := range []string{"gzip;q=0", "identity", "br, deflate", "gzip; q=0.0"} {
@@ -417,7 +418,7 @@ func TestLaunchesAndReportAreCachedUntilTheFileChanges(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.WriteString(rec("b"))
+	_, _ = f.WriteString(rec("b"))
 	f.Close()
 	w := get(t, s, "/api/launches", both(bearer, ifNoneMatch(etag)))
 	if w.Code != 200 || w.Header().Get("ETag") == etag || !strings.Contains(w.Body.String(), `"b"`) {

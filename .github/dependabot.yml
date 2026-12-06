@@ -1,0 +1,44 @@
+# Dependabot version updates (docs/quality.md#dependency-updates). One weekly pull request
+# per ecosystem keeps the review load small; security updates are opened at once by GitHub
+# regardless of these schedules.
+version: 2
+updates:
+  # golang.org/x/sys and golang.org/x/term are the only modules; the standard library is the rest.
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: "deps"
+    groups:
+      golang-x:
+        patterns:
+          - "golang.org/x/*"
+
+  # The workflows pin every action to a commit SHA with its version in a comment; Dependabot
+  # updates both and scripts/lint.sh workflows keeps new ones pinned.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: "ci"
+    groups:
+      actions:
+        patterns:
+          - "*"
+
+  # The gateway image: base images are pinned by tag and digest in packaging/docker/Dockerfile.
+  - package-ecosystem: docker
+    directory: /packaging/docker
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: "deps"
+    ignore:
+      # The Go image moves together with go.mod's toolchain line, which scripts/build-release.sh
+      # checks against the compiler it runs: bump both, and docs/install.md, in one pull request.
+      - dependency-name: golang

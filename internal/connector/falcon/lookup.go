@@ -81,7 +81,7 @@ func NewLookupTarget(raw json.RawMessage, env *connector.Env) (connector.Target,
 		return t, nil
 	}
 	var err error
-	if t.ep, err = cfg.Endpoint.resolve(env); err != nil {
+	if t.ep, err = cfg.resolve(env); err != nil {
 		return nil, err
 	}
 	switch {
@@ -207,7 +207,7 @@ func envelopeErrors(body []byte) error {
 		} `json:"errors"`
 	}
 	if len(bytes.TrimSpace(body)) == 0 || json.Unmarshal(body, &env) != nil || len(env.Errors) == 0 {
-		return nil
+		return nil //nolint:nilerr // a body that is not an error envelope is not an API error; the HTTP status reports it
 	}
 	msgs := make([]string, 0, len(env.Errors))
 	for _, e := range env.Errors {
@@ -238,7 +238,7 @@ func (t *lookupTarget) pushRepository(ctx context.Context, csv []byte) error {
 // directory, so a reader never sees half a file.
 func writeAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o755); err != nil { //nolint:gosec // the lookup file is uploaded by another account or tool, which has to read it
 		return err
 	}
 	f, err := os.CreateTemp(dir, ".lookup-*.tmp")
@@ -252,7 +252,7 @@ func writeAtomic(path string, data []byte) error {
 		_ = os.Remove(tmp)
 		return err
 	}
-	if err := os.Chmod(tmp, 0o644); err != nil {
+	if err := os.Chmod(tmp, 0o644); err != nil { //nolint:gosec // the lookup file is uploaded by another account or tool, which has to read it
 		_ = os.Remove(tmp)
 		return err
 	}

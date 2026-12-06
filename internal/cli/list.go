@@ -9,6 +9,7 @@ import (
 	"os"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -159,7 +160,7 @@ func (a *App) list(args []string) int {
 	st := a.outStyle()
 	rows := make([][]string, 0, len(out))
 	for _, e := range out {
-		rows = append(rows, []string{e.TagID, e.Owner, e.Agent, e.Command, e.Launch, fmt.Sprint(e.pid()), e.Started, st.state(e.State)})
+		rows = append(rows, []string{e.TagID, e.Owner, e.Agent, e.Command, e.Launch, strconv.Itoa(e.pid()), e.Started, st.state(e.State)})
 	}
 	writeTable(a.Stdout, st, []column{{"TAG ID", false}, {"OWNER", false}, {"AGENT", false}, {"COMMAND", false}, {"LAUNCH", false}, {"PID", true}, {"STARTED", false}, {"STATE", false}}, rows)
 	for _, e := range out {
@@ -486,14 +487,14 @@ func (a *App) listRevoked(home, format string, maxPattern int) int {
 // ".*" on both sides. The regexes use only literals, groups and alternation,
 // which RE2 (Go), PCRE and Lucene all read the same way. Ids that share a
 // prefix up to the last '_' (the same key) are grouped as prefix(a|b), which
-// keeps the regex short. A regex is at most max characters long, unless one
+// keeps the regex short. A regex is at most limit characters long, unless one
 // id alone needs more; ids are never split. ids must be sorted.
-func falconPatterns(ids []string, max int) []string {
+func falconPatterns(ids []string, limit int) []string {
 	var out []string
 	var cur []string
 	for _, id := range ids {
 		next := append(cur[:len(cur):len(cur)], id)
-		if len(cur) > 0 && len(falconRegex(next)) > max {
+		if len(cur) > 0 && len(falconRegex(next)) > limit {
 			out = append(out, falconRegex(cur))
 			next = []string{id}
 		}

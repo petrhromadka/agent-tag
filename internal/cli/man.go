@@ -28,12 +28,12 @@ func (a *App) man(args []string) int {
 		_, _ = a.Stdout.Write(pages[0].Body)
 		return exitOK
 	}
-	if err := os.MkdirAll(*out, 0o755); err != nil {
+	if err := os.MkdirAll(*out, 0o755); err != nil { //nolint:gosec // man pages are public documentation, installed where every account reads them
 		a.errorf("%v", err)
 		return exitInvalid
 	}
 	for _, p := range pages {
-		if err := os.WriteFile(filepath.Join(*out, p.File), p.Body, 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(*out, p.File), p.Body, 0o644); err != nil { //nolint:gosec // man pages are public documentation, installed where every account reads them
 			a.errorf("%v", err)
 			return exitInvalid
 		}

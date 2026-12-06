@@ -19,7 +19,16 @@
 
 ```sh
 scripts/check.sh      # gofmt, go vet, the documentation link check and all tests; CI runs the same on Linux, Windows and macOS
+scripts/lint.sh       # golangci-lint on three platforms, govulncheck and the workflow checks, with pinned tool versions
+scripts/fuzz.sh       # every fuzz target for 20 s each (--time to change); `go test` already runs their seeds
+scripts/coverage.sh   # the tests with coverage, merged with the end-to-end binary's, as coverage/cover.html
 ```
+
+`scripts/check.sh` is the quick pre-push check; the other three are what CI adds, and
+[Code quality and supply-chain checks](quality.md) says what each finds and how a failure is
+answered. The `lint`, `govulncheck`, `codeql`, `fuzz` and `scorecard` workflows run them (and the
+coverage table lands in the job summary of `ci`); `.github/dependabot.yml` keeps the Go modules,
+the actions and the base images current.
 
 `go run ./scripts/linkcheck` checks every relative link and anchor in the Markdown files of the
 repository (see [Documentation](#documentation) below).

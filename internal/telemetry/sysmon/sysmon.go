@@ -159,7 +159,7 @@ func readXML(r io.Reader, emit func(telemetry.ProcessEvent) error) error {
 	n := 0
 	for {
 		tok, err := d.Token()
-		if err == io.EOF {
+		if errors.Is(err, io.EOF) {
 			return nil
 		}
 		if err != nil {
@@ -245,7 +245,7 @@ type recordLines struct {
 func (f *recordLines) Read(p []byte) (int, error) {
 	for len(f.buf) == 0 {
 		line, err := f.br.ReadBytes('\n')
-		if len(line) > 0 && !(line[0] == 'R' && bytes.HasPrefix(line, []byte("Record "))) {
+		if len(line) > 0 && (line[0] != 'R' || !bytes.HasPrefix(line, []byte("Record "))) {
 			f.buf = line
 		}
 		if err != nil && len(f.buf) == 0 {

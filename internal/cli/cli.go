@@ -359,7 +359,7 @@ type multi []string
 func (m *multi) String() string { return strings.Join(*m, "; ") }
 func (m *multi) Set(v string) error {
 	if v = strings.TrimSpace(v); v == "" {
-		return fmt.Errorf("empty value")
+		return errors.New("empty value")
 	}
 	*m = append(*m, v)
 	return nil

@@ -151,7 +151,7 @@ func TestConnectorSecretsRedacted(t *testing.T) {
 	for _, root := range []string{out, state, e.home} {
 		_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
 			if err != nil || d.IsDir() {
-				return nil
+				return nil //nolint:nilerr // a file that cannot be read cannot hold the secret either
 			}
 			data, err := os.ReadFile(p)
 			if err != nil {

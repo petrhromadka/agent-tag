@@ -104,8 +104,11 @@ func checkSecure(path string) error {
 	ignored := parseSIDs(ignoredSIDStrings)
 
 	owner, _, err := sd.Owner()
-	if err != nil || owner == nil {
-		return fmt.Errorf("%s: cannot determine owner: %v", path, err)
+	if err != nil {
+		return fmt.Errorf("%s: cannot determine owner: %w", path, err)
+	}
+	if owner == nil {
+		return fmt.Errorf("%s: cannot determine owner: the security descriptor has none", path)
 	}
 	if !sidIn(owner, admins) {
 		return fmt.Errorf("%s is owned by %s, not an administrator account", path, describeSID(owner))
@@ -119,7 +122,7 @@ func checkSecure(path string) error {
 		return fmt.Errorf("%s has no DACL, so everyone has full access", path)
 	}
 
-	for i := uint32(0); i < uint32(dacl.AceCount); i++ {
+	for i := range uint32(dacl.AceCount) {
 		var ace *windows.ACCESS_ALLOWED_ACE
 		if err := windows.GetAce(dacl, i, &ace); err != nil {
 			return fmt.Errorf("%s: reading ACE %d: %w", path, i, err)
@@ -133,7 +136,7 @@ func checkSecure(path string) error {
 		if uint32(ace.Mask)&modifyMask == 0 {
 			continue
 		}
-		sid := (*windows.SID)(unsafe.Pointer(&ace.SidStart))
+		sid := (*windows.SID)(unsafe.Pointer(&ace.SidStart)) //nolint:gosec // the SID of an ACE starts at SidStart; the Windows API gives no other way to read it
 		if sidIn(sid, admins) || sidIn(sid, ignored) {
 			continue
 		}

@@ -192,7 +192,7 @@ func TestRegistryPublishPull(t *testing.T) {
 	}
 	pub, err := io.ReadAll(resp.Body)
 	resp.Body.Close()
-	if err != nil || resp.StatusCode != 200 {
+	if err != nil || resp.StatusCode != http.StatusOK {
 		t.Fatalf("fetch key: %v, status %d", err, resp.StatusCode)
 	}
 	pubFile := filepath.Join(t.TempDir(), "owner.pub")

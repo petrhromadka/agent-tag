@@ -101,7 +101,7 @@ An existing install is never touched by a failed run. What this does **not** pro
 For the same source tree, version, commit, `SOURCE_DATE_EPOCH` and Go toolchain,
 `scripts/build-release.sh` produces the same bytes on any machine, in any directory:
 
-- the toolchain is pinned in `go.mod` (`toolchain go1.27.3`) and the script refuses any other;
+- the toolchain is pinned in `go.mod` (`toolchain go1.27.4`) and the script refuses any other;
 - `CGO_ENABLED=0`, `-trimpath` (no build paths), `-buildvcs=false` (no checkout state),
   `-buildid=` (no build cache id), `GOAMD64=v1`, `GOARM64=v8.0`, `-mod=readonly`;
 - the only inputs that vary are three `-X` values: `main.version`, `main.commit` and

@@ -162,20 +162,20 @@ func (ix *indexer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	switch {
-	case r.Method == "POST" && strings.HasSuffix(r.URL.Path, "/_search/point_in_time"):
+	case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/_search/point_in_time"):
 		if r.URL.Path != "/wazuh-alerts-4.x-*/_search/point_in_time" || r.URL.Query().Get("keep_alive") == "" {
 			ix.t.Errorf("point in time request %s?%s", r.URL.Path, r.URL.RawQuery)
 		}
 		ix.creates++
 		fmt.Fprint(w, `{"pit_id":"pit-1","_shards":{"total":3,"successful":3,"skipped":0,"failed":0},"creation_time":1764576000000}`)
-	case r.Method == "DELETE" && r.URL.Path == "/_search/point_in_time":
+	case r.Method == http.MethodDelete && r.URL.Path == "/_search/point_in_time":
 		var b struct {
 			PitID []string `json:"pit_id"`
 		}
 		_ = json.NewDecoder(r.Body).Decode(&b)
 		ix.deleted = append(ix.deleted, b.PitID...)
 		fmt.Fprint(w, `{"pits":[{"pit_id":"pit-1","successful":true}]}`)
-	case r.Method == "POST" && r.URL.Path == "/_search":
+	case r.Method == http.MethodPost && r.URL.Path == "/_search":
 		ix.search(w, r)
 	default:
 		http.NotFound(w, r)
@@ -596,7 +596,7 @@ func (a *api) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	a.calls = append(a.calls, r.Method+" "+r.URL.Path)
 	w.Header().Set("Content-Type", "application/json")
 	if r.URL.Path == "/security/user/authenticate" {
-		if u, p, ok := r.BasicAuth(); !ok || u != user || p != secretPassword || r.Method != "POST" || r.URL.Query().Get("raw") != "true" {
+		if u, p, ok := r.BasicAuth(); !ok || u != user || p != secretPassword || r.Method != http.MethodPost || r.URL.Query().Get("raw") != "true" {
 			w.WriteHeader(http.StatusUnauthorized)
 			fmt.Fprint(w, `{"title":"Unauthorized","detail":"Invalid credentials"}`)
 			return
@@ -612,14 +612,14 @@ func (a *api) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch {
-	case r.Method == "PUT" && strings.HasPrefix(r.URL.Path, "/lists/files/"):
+	case r.Method == http.MethodPut && strings.HasPrefix(r.URL.Path, "/lists/files/"):
 		b, _ := io.ReadAll(r.Body)
 		a.uploads = append(a.uploads, upload{r.URL.Path, r.URL.RawQuery, r.Header.Get("Content-Type"), string(b), r.Header.Get("Authorization")})
 		if a.put != nil && a.put(len(a.uploads), w) {
 			return
 		}
 		fmt.Fprint(w, `{"data":{"affected_items":["etc/lists/agent-tag-verdicts"],"total_affected_items":1,"total_failed_items":0,"failed_items":[]},"message":"CDB list file uploaded successfully","error":0}`)
-	case r.Method == "PUT" && r.URL.Path == "/manager/analysisd/reload":
+	case r.Method == http.MethodPut && r.URL.Path == "/manager/analysisd/reload":
 		if a.reload != nil && a.reload(w) {
 			return
 		}

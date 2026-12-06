@@ -256,14 +256,12 @@ func readTokenFile(path string) (string, error) {
 
 // openBrowser asks the desktop to open url in the default browser.
 func openBrowser(url string) error {
-	var c *exec.Cmd
+	name, args := "xdg-open", []string{url}
 	switch runtime.GOOS {
 	case "darwin":
-		c = exec.Command("open", url)
+		name = "open"
 	case "windows":
-		c = exec.Command("rundll32", "url.dll,FileProtocolHandler", url)
-	default:
-		c = exec.Command("xdg-open", url)
+		name, args = "rundll32", []string{"url.dll,FileProtocolHandler", url}
 	}
-	return c.Start()
+	return exec.CommandContext(context.Background(), name, args...).Start() //nolint:gosec // the program is one of three fixed names and the argument is the URL this process built
 }

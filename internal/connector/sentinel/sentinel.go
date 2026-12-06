@@ -200,7 +200,7 @@ func (t *target) get(ctx context.Context) (*watchlist, error) {
 	}
 	var w watchlist
 	if err := json.Unmarshal(resp.Body, &w); err != nil {
-		return nil, fmt.Errorf("unexpected response: %v", err)
+		return nil, fmt.Errorf("unexpected response: %w", err)
 	}
 	return &w, nil
 }

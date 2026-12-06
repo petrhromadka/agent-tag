@@ -39,12 +39,12 @@ type nonceEntry struct {
 }
 
 // NewNonceCache returns a cache that remembers a pair for ttl and holds at
-// most max pairs (DefaultMaxNonces when max <= 0).
-func NewNonceCache(ttl time.Duration, max int) *NonceCache {
-	if max <= 0 {
-		max = DefaultMaxNonces
+// most limit pairs (DefaultMaxNonces when limit <= 0).
+func NewNonceCache(ttl time.Duration, limit int) *NonceCache {
+	if limit <= 0 {
+		limit = DefaultMaxNonces
 	}
-	return &NonceCache{ttl: ttl, max: max, seen: map[string]int64{}}
+	return &NonceCache{ttl: ttl, max: limit, seen: map[string]int64{}}
 }
 
 // Add records the pair (key, nonce) at time now. It returns ErrReplay when

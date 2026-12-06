@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
@@ -193,7 +194,7 @@ func (a *App) launch(mode string, args []string) int {
 		a.errorf("refusing to %s: cannot write marker file: %v", mode, err)
 		return exitLauncher
 	}
-	defer marker.Remove(markerPath)
+	defer func() { _ = marker.Remove(markerPath) }()
 
 	replaced := append([]string{*headerEnv}, envNames...)
 	if sc != nil {
@@ -223,7 +224,7 @@ func (a *App) launch(mode string, args []string) int {
 		env = append(env, proxyEnv(sc.BaseURL())...)
 		agentArgs = replaceProxyPlaceholder(agentArgs, sc.BaseURL())
 	}
-	cmd := exec.Command(bin, agentArgs...)
+	cmd := exec.CommandContext(context.Background(), bin, agentArgs...) //nolint:gosec // running the command the user named is what the launcher is for
 	cmd.Args[0] = cmdArgs[0]
 	cmd.Env = env
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr

@@ -1,6 +1,10 @@
 package proc
 
-import "golang.org/x/sys/windows"
+import (
+	"errors"
+
+	"golang.org/x/sys/windows"
+)
 
 // currentUPN returns the user principal name of the current account, or ""
 // for local accounts that have none.
@@ -12,7 +16,7 @@ func currentUPN() string {
 		if err == nil {
 			return windows.UTF16ToString(buf[:n])
 		}
-		if err != windows.ERROR_MORE_DATA {
+		if !errors.Is(err, windows.ERROR_MORE_DATA) {
 			return ""
 		}
 	}

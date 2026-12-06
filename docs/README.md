@@ -83,3 +83,4 @@ on a link or anchor that does not resolve ([Development](development.md#document
 | [Contributing](../CONTRIBUTING.md), [Support](../SUPPORT.md), [Governance](../GOVERNANCE.md) | How to set up and send a change, where to ask for help, and who decides. [Security policy](../SECURITY.md) and [Code of Conduct](../CODE_OF_CONDUCT.md). |
 | [Changelog](../CHANGELOG.md) | What changed in each step, v1 onward, linked to its pull request. |
 | [Releasing](releasing.md) | The version scheme (which roadmap step is which version), the release workflow and its dry run, the exact maintainer steps, and how to verify a release: checksums, Sigstore signatures, build provenance, SBOM. |
+| [Code quality and supply-chain checks](quality.md) | golangci-lint, govulncheck, CodeQL, fuzzing, coverage, pinned actions, Dependabot and the OpenSSF Scorecard: what each finds and how to run it. |
