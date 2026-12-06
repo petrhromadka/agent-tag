@@ -1028,3 +1028,40 @@ joins a daemon that left its launcher to its launch ([Runners](runners.md)). Wha
 11. **The findings are in `scan`, `watch`, `top`, the dashboard and the JSON.** The SIEM formats, the CSV and the
     fleet report carry the counts in `reconcile.json` and nothing more; there is no `listen` column in the Agents table of
     the dashboard (the agent page has it).
+
+
+## AuthZEN
+
+`authzen` in the hook and gateway policy and `agent-tag pdp serve` ([AuthZEN](authzen.md)) speak the AuthZEN Authorization API 1.0.
+What they do not do:
+
+1. **Nothing here ran against a PDP product.** The client and the server are tested against the examples of the specification
+   (`api/authorization-api-1_0.md` of `openid/authzen`, read on 2026-12-06 through the GitHub API; the file last changed
+   2026-09-10) and against each other. No Cedar, OPA, Topaz, Cerbos or other PDP, and no LiteLLM or Envoy as a PEP of
+   `pdp serve`, was run; a PDP that reads `subject.properties` or `context` in another shape than the one on that page will
+   need a policy written for it. The date of AuthZEN 1.0 Final (2026-01-11) comes from the research report, not from the OpenID
+   Foundation's announcement.
+2. **A subset of the API.** The evaluation endpoints and the metadata document only. No search endpoints, no signed metadata
+   (`signed_metadata`), no capabilities. The PEP does not fetch the PDP's metadata: `url` is the base URL, and a PDP that serves its
+   endpoints elsewhere cannot be named. A PDP is reached over TLS with an optional bearer token; there is no client certificate.
+3. **The arguments of a tool call do not go to the PDP**, only the tool, its class, the MCP server and tool, and the `summary` (the
+   command's first word, the file path, the web host). A PDP cannot judge `git push --force` or the second path of `cp`; the deny
+   rules and the scope read the whole command locally, before the PDP is asked.
+4. **The answer is as late as the PDP.** Each PreToolUse event of a hook with `cache_ttl: 0` waits for a round trip, up to `timeout`
+   (2 s by default) before `on_error` decides. A cache entry is keyed on the whole request, which holds the launch id and the host:
+   a cache never carries a decision across launches, and a decision outlives a revocation at the PDP by up to `cache_ttl`.
+5. **The decision is the PDP's, the enforcement is the agent's hook.** The hook is a hook: an agent that can edit its own hook
+   configuration, or that runs without one, is not asked about at all ([Limits](#limits), [managed settings](managed.md)). `on_error:
+   allow` is a fail-open choice for the case where the PDP is down.
+6. **`run` records only a refusal** (in the launch log, as for any refusal); an allowed launch, and a denial in report mode (a note on
+   stderr), leave no record. The gateway does not ask about a request without a valid proof, and its ext_authz endpoint does not know
+   the upstream, so it sends no `host`.
+7. **`pdp serve` answers from what this account holds.** It reads the store of the account that runs it (or a token in the
+   request), so a tag issued on another machine is unknown to it until its token or its registry is there; a revocation reaches it
+   within `--reload` (10 s). The PEP's claims in the request (`owner`, `kind`, `purpose`) are read from the verified tag, not from the
+   request, but the **resource** (the tool, the route, the host) is taken as the PEP sent it, which is the trust model of the
+   specification. Anybody who can reach the listener and knows a tag id can ask what its scope allows, so a listener that is not
+   loopback needs the bearer token and should have TLS.
+8. **`require_approval` rules, quotas and the gateway's identity checks are not evaluated by the PDP**, and `pdp serve` keeps no
+   chained log: `--log` is plain JSON lines.
+9. **The Access Request and Approval Profile (Draft 1)** is not implemented; mapping it to `agent-tag approve` is the next step.

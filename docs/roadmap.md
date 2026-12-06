@@ -93,6 +93,7 @@ Linux, macOS and Windows.
 | v69 | Flaky Windows tests fixed at the cause: an approval lasts at least its `--ttl` (its end was truncated to the second), the attach test tells a reused process id's records apart by session, a CLI clock for tests, and a weekly and on-demand `-count` flake hunt on Windows that keeps failures (done) | Three tests that failed `main` on the Windows runner: `TestApprovalHook/after_its_time`, `TestApprovalEndsAfterItsTime`, `TestAttachContract/amp`; a shipped rounding bug (`--ttl 1s` could end in milliseconds); no job that looked for the next flake before CI did |
 | v58 | Offline verification of foreign agent identity tokens: `internal/jose` (JWS, JWKS and SPIFFE bundles, no new dependency), `agent-tag token verify`, `--identity-token` on `run`, `wrap` and `attach`, the `identity: required` binding, `link: verified` in `scan`, `reconcile`, the passport, the dashboard and `top`, and `gateway --require-identity-token` (done) | A tag that names a SPIFFE ID or an Entra agent id and nothing that checks the agent really holds it: a link was a claim, and nothing separated a verified identity from a typed one |
 | v61 | Cloud and background coding agents: the tag claims `identities`, `repos` and `requesters`; `reconcile --input github-audit:<export>` (GitHub enterprise and organisation audit logs, JSON or NDJSON) and `--input git:<repository>` (commits and their trailers) give each agent session and commit a verdict (`verified`, `other-owner`, `claim-invalid`, `untagged`); a catalog `identity` member and class `cloud` with the documented actors, authors and trailers and their sources; the findings `cloud-agent-untagged` and `cloud-agent-workflow-write`; a "Cloud agents" section in the report and the fleet view (done) | Agents that run on a vendor's servers (Copilot's coding agent, Cursor's Cloud Agents, Devin, Jules, Codex cloud) that no endpoint control could see and nothing judged: their pull requests were as anonymous as the pull request of anybody with a token |
+| v60 | AuthZEN 1.0: the hook (PreToolUse), the gateway (per request) and `run` (per launch) ask an AuthZEN policy decision point (`authzen: {url, timeout, on_error, cache_ttl}` in the hook and gateway policy) with the verified agent as subject, the tool or route as action and resource, and the verdict, the scope result, the launch id and the framework ids as context; the PDP's `context.reason` is in the refusal and in the chained log (`denied:authzen`, `authzen-denied`); `agent-tag pdp serve` answers `/access/v1/evaluation`, `/evaluations` and `/.well-known/authzen-configuration` from the tag's signature, expiry, revocation and scope, the hook deny rules, a halt and a gateway policy file (done) | Policies that could only be written in agent-tag's own files: a team that decides with Cedar, CEL or OPA could not govern a tag's tool calls, and LiteLLM, Envoy or an MCP gateway could not ask what agent-tag knew about one |
 
 ### v2: Honest baseline
 
@@ -2136,6 +2137,33 @@ test that finds the next one.
   fetched (no JWKS URI, no SPIFFE federation endpoint, no OIDC discovery), the launch log is the launcher's
   own record and the token is checked once at launch, no live issuer (Entra, SPIRE, AWS) was used, only
   fixtures that follow the documented claims, and Google Cloud and SAML are out.
+
+### v60: AuthZEN 1.0: ask a policy decision point, or be one
+
+- **`internal/authzen`** is the AuthZEN 1.0 HTTPS JSON binding, standard library only: the information model, a client (timeout,
+  `on_error`, no redirects, a bearer token from an environment variable, a decision cache in memory or in files keyed on the whole
+  request and the PDP's URL, single and boxcarred evaluations) and a server (`/access/v1/evaluation`, `/evaluations` with defaults and
+  the three `evaluations_semantic` values, `/.well-known/authzen-configuration`, bearer authentication, `X-Request-ID`, the errors of
+  the specification's table). The wire vectors are the examples of `api/authorization-api-1_0.md`.
+- **The hook** asks after the halt, the deny rules and the scope and before `require_approval`: `denied:authzen` in enforce mode
+  (`scope_mode`), `authzen: would-deny` in report mode, the reason on stderr; `error` with `on_error` deny or allow, each recorded
+  with `authzen_reason` and `authzen_cached` in the chained action log, the schema and the timeline and `top`. **The gateway** asks for
+  a request with a valid proof after the scope and the policy rules (403 `authzen-denied`, 503 `authzen-error`; logged in observe
+  mode). **`run` and `wrap`** ask before the launch with `authzen.launch: true` (exit 125).
+- **`agent-tag pdp serve`** verifies the tag (signature, expiry, revocation, status; from the store or `subject.properties.token`),
+  honours a halt, and decides `tool.call` from the hook policy's deny rules and the scope of the tag and its receipt, `http.request`
+  from the scope's hosts and MCP servers, the receipt's routes and a gateway policy file, and `agent.launch` from the tag; any other
+  action is denied. A listener that is not loopback needs a bearer token.
+- **Tests:** the specification's examples against the server and the client; the client's failures (timeout, 401, 500, a redirect, a
+  body that is not a decision) under both `on_error` values; the cache against a clock (the TTL to the second, every member of the
+  request as part of the key, failures never kept, the file cache across hook processes); the hook per agent dialect with a fake PDP
+  in `httptest` (every `Bash` call denied with its reason, no `Read` call, report mode, timeout, the cache); the gateway through the
+  binary with a fake PDP that denies one route (require, observe, `on_error`, the cache); `run` through the binary; `pdp serve`
+  through the binary (scope, hosts, MCP servers, revocation, halt, bearer token, the hook that asks it).
+- Not done: see [AuthZEN in limits](limits.md#authzen). The Access Request and Approval Profile (Draft 1) is only noted as a later mapping
+  to `agent-tag approve`; no search endpoints and no signed metadata; the PEP does not read the PDP's metadata; no tool arguments go to
+  the PDP; nothing was run against Cedar, OPA, Topaz or another live PDP; `pdp serve` does not evaluate `require_approval` rules or quotas
+  and keeps no chained log.
 
 ### v61: Cloud and background coding agents
 
