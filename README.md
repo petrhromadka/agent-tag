@@ -13,12 +13,43 @@
   <a href="docs/README.md"><img alt="Documentation" src="https://img.shields.io/badge/docs-index-informational"></a>
 </p>
 
+<p align="center">
+  <img src="docs/assets/top.gif" alt="agent-tag top: six agents on a machine and their verdicts: two under the owner's tags, one under another trusted owner's tag, one claiming a tag from a launcher that is not an agent-tag build, two that nobody launched" width="860">
+  <br><sub><code>agent-tag top</code> on a sample fleet. <a href="docs/recordings.md">How the recordings are made</a>, <a href="#see-it">more of them</a>.</sub>
+</p>
+
 An agent tag is a small Ed25519-signed statement: *this agent belongs to this owner, for this
 purpose, until this date*, and optionally *only on these hosts, as these accounts, from this
 executable*. The `agent-tag` CLI issues tags, launches any agent command under one in a way endpoint
 tools record, and later checks what the EDR recorded against the tags. It is a single static Go
 binary for Linux, macOS and Windows that depends only on the standard library,
 `golang.org/x/sys` and `golang.org/x/term`.
+
+## Try it in 60 seconds
+
+You need [Go 1.26 or newer](https://go.dev/dl/); no releases are published yet, so agent-tag is built
+from source. The same commands work on Linux, macOS and Windows.
+
+```sh
+go install github.com/petrhromadka/agent-tag/cmd/agent-tag@latest
+agent-tag init --owner "Platform team" --yes     # an owner key, trust and a first tag, in one command
+agent-tag run --tag <the id init printed> -- claude    # any agent command works
+agent-tag top                                    # from another terminal: every agent and its verdict
+```
+
+`go install` puts the binary in `$(go env GOPATH)/bin`; add that directory to your `PATH` if
+`agent-tag` is not found. Without an agent installed, `-- sh -c "echo hello"` (Linux and macOS) or
+`-- cmd /c echo hello` (Windows) works as the command. [Quick start](#quick-start) below does the
+same step by step.
+
+Prefer to look first? From a checkout, [`examples/`](examples/README.md) has four scenarios that run
+in a minute each (tag a session, verify and scan, reconcile sample EDR telemetry, the gateway with a
+fake model API), and the [demo lab](docs/demo-lab.md) starts the gateway, a fake model endpoint and a
+sample agent in containers with one command:
+
+```sh
+docker compose -f deploy/demo/compose.yaml up --build
+```
 
 ## The problem
 
@@ -70,9 +101,9 @@ flowchart TB
 
 ## Quick start
 
-Two minutes, the same commands on Linux, macOS and Windows (PowerShell or cmd). You need
-[Go 1.26 or newer](https://go.dev/dl/); no releases are published yet, so agent-tag is built from
-source.
+The 60 seconds above, one command at a time (two minutes), with what each one prints. The same
+commands work on Linux, macOS and Windows (PowerShell or cmd), and you need the same
+[Go 1.26 or newer](https://go.dev/dl/).
 
 ```sh
 go install github.com/petrhromadka/agent-tag/cmd/agent-tag@latest
@@ -128,6 +159,31 @@ command line, which every EDR records, and the token is a replayable credential.
 [Getting started](docs/getting-started.md) continues from here: bindings, other machines, and what
 the EDR sees.
 
+## See it
+
+The real commands on a sample fleet, in a sandbox that shows no real machine
+([how the recordings are made](docs/recordings.md)).
+
+**One command sets up an account**, then the tag is verified and an agent runs under it
+(`agent-tag init`, [Onboarding](docs/onboarding.md)):
+
+<p align="center"><img src="docs/assets/init.gif" alt="agent-tag init creates an owner key, trusts it and issues a first tag; agent-tag verify checks the tag; agent-tag run starts a command under it" width="760"></p>
+
+**Telemetry in, verdicts out**: `agent-tag reconcile` joins sample EDR process events with the signed
+tags, and `agent-tag report` writes the [fleet report](docs/report.md):
+
+<p align="center"><img src="docs/assets/report.gif" alt="agent-tag reconcile finds 1 verified agent, 2 claims that do not hold and 1 untagged agent; agent-tag report writes report.html, report.md and report.json" width="760"></p>
+
+**The same verdicts in a browser**: `agent-tag dashboard`, read-only and on loopback
+([Dashboard](docs/dashboard.md)), in light and dark:
+
+<table>
+  <tr>
+    <td><img src="docs/assets/dashboard-light.png" alt="The dashboard overview in the light theme: one tag claim does not hold, two agents are untagged, one belongs to another owner, two are yours" width="440"></td>
+    <td><img src="docs/assets/dashboard-dark.png" alt="The same overview in the dark theme" width="440"></td>
+  </tr>
+</table>
+
 ## What agent-tag can do
 
 | Capability | What it does | Docs |
@@ -154,6 +210,7 @@ the EDR sees.
 | Fleet report (v29) | `agent-tag report` turns scan, reconcile and gateway output into one offline HTML page (print-friendly, light and dark) and a Markdown file: totals, untagged and foreign agents first, owners, hosts, timeline, what to do. | [Fleet report](docs/report.md) |
 | Release automation (v35) | A tag-triggered workflow builds the six binaries reproducibly, adds an SBOM, Sigstore signatures and SLSA build provenance, pushes a signed gateway image to ghcr.io and publishes after verifying its own draft; a dry run rehearses it. Pre-1.0, the minor version is the roadmap step. | [Releasing](docs/releasing.md) |
 | Code quality (v34) | golangci-lint, govulncheck, CodeQL, fuzzing of the tag and signature parsers, coverage in the job summary, pinned actions, Dependabot and the OpenSSF Scorecard, all in free CI. | [Code quality](docs/quality.md) |
+| Examples and demo lab (v36) | Four runnable scenarios in [`examples/`](examples/README.md), a one-command Docker Compose lab (gateway, fake model API, sample agent) checked in CI, and the recordings and screenshots above. | [Demo lab](docs/demo-lab.md), [Recordings](docs/recordings.md) |
 | Docs overhaul (v11, v12) | This landing page, the docs index and reorganised pages, and a CI link check. | [Docs index](docs/README.md) |
 | Terminal UI (v15, v16) | `agent-tag top`: a live full-screen view of the running agents and their verdicts, with the launch log and gateway on a second tab and `NO_COLOR`-aware themes. | [Top](docs/top.md) |
 | Web dashboard (v17, v18) | `agent-tag dashboard`: a read-only local web page on 127.0.0.1 with a token, in light and dark and on a phone: agents, tags, launch log, reconcile report, gateway log. | [Dashboard](docs/dashboard.md) |

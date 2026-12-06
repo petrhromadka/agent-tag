@@ -26,6 +26,8 @@ on a link or anchor that does not resolve ([Development](development.md#document
 | [Install, verify and rebuild](install.md) | Verified installers for Linux, macOS and Windows, reproducible builds, Homebrew and Scoop templates and the gateway image. |
 | [Onboarding: init, completion, man pages](onboarding.md) | `agent-tag init` for a first run in one command, also for scripts and CI; shell completion for bash, zsh, fish and PowerShell; help text and man pages. |
 | [What EDR sees](edr-traces.md) | The traces a launch leaves (command line, parent, marker file, launch log, environment) and which EDR records which. |
+| [Examples](../examples/README.md) | Four scenarios that run from a checkout in a minute each: tag a Claude Code or Codex session, verify and scan, reconcile sample EDR telemetry, the gateway with a fake model API. |
+| [Demo lab](demo-lab.md) | The gateway, a fake model API and a sample agent in containers, started with one `docker compose` command; what it shows and how CI checks it. |
 | [Limits and test status](limits.md) | What a tag proves and what it does not, plus what has and has not been tested. |
 | [`agent-tag doctor`](doctor.md) | Check keys and their permissions, trust, registry and revocation freshness, attach hooks, the launch log and the clock, with a fix for every problem. |
 
@@ -78,6 +80,7 @@ on a link or anchor that does not resolve ([Development](development.md#document
 | --- | --- |
 | [Limits and test status](limits.md) | The numbered limits, stated plainly, and what has been tested where. |
 | [How agent-tag relates to Defender and Entra Agent ID](comparison.md) | What it adds next to Microsoft's agent inventory and agent identities. |
+| [Recordings and screenshots](recordings.md) | How the terminal recordings and dashboard screenshots of the README are made in a sandbox, and how to redo them. |
 | [Roadmap](roadmap.md) | The steps taken so far (v2 onward), why, and what is planned. |
 | [Development](development.md) | Design constraints, how to run the checks, a map of the code, how CI validates the rules, and how these docs are kept consistent. |
 | [Contributing](../CONTRIBUTING.md), [Support](../SUPPORT.md), [Governance](../GOVERNANCE.md) | How to set up and send a change, where to ask for help, and who decides. [Security policy](../SECURITY.md) and [Code of Conduct](../CODE_OF_CONDUCT.md). |
