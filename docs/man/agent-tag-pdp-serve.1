@@ -1,0 +1,54 @@
+.TH AGENT\-TAG\-PDP\-SERVE 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-pdp\-serve \- answer AuthZEN evaluations about a tag from its scope, the hook deny rules and the gateway policy
+.SH SYNOPSIS
+.B agent\-tag
+pdp serve [flags]
+.SH DESCRIPTION
+.PP
+Serves an AuthZEN 1.0 policy decision point: POST /access/v1/evaluation, POST
+/access/v1/evaluations and GET /.well\-known/authzen\-configuration. A PEP (LiteLLM,
+Envoy, an MCP gateway, another agent\-tag hook or gateway) asks whether an agent
+may do something; the answer comes from agent\-tag's own policies: the signature,
+expiry and revocation of the tag, the tool scope of the tag and of its delegation
+receipt, the hook policy's deny rules, the gateway policy file and an emergency
+halt. See docs/authzen.md.
+Run 'agent\-tag help pdp serve' for the flags.
+.PP
+.nf
+Example:
+  agent\-tag pdp serve \-\-listen 127.0.0.1:8181
+.fi
+.SH OPTIONS
+.TP
+\fB\-\-gateway\-policy\fR \fIstring\fR
+a gateway policy file: its deny and allow rules and the receipt routes decide http.request evaluations (read again on SIGHUP)
+.TP
+\fB\-\-home\fR \fIstring\fR
+state directory (default $AGENT_TAG_HOME or the user config dir)
+.TP
+\fB\-\-listen\fR \fIstring\fR
+address to listen on (default 127.0.0.1:8181)
+.TP
+\fB\-\-log\fR \fIstring\fR
+append one JSON line per evaluation to this file (mode 0600); \- is standard output
+.TP
+\fB\-\-public\-url\fR \fIstring\fR
+the PDP's identifier in its metadata document, such as https://pdp.example.com (default: derived from the request)
+.TP
+\fB\-\-tls\-cert\fR \fIstring\fR
+serve TLS with this certificate chain file (needs \-\-tls\-key)
+.TP
+\fB\-\-tls\-key\fR \fIstring\fR
+private key file of \-\-tls\-cert
+.TP
+\fB\-\-token\-env\fR \fIstring\fR
+name of the environment variable that holds the bearer token a PEP must present (required for an address that is not loopback)
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag pdp serve \-\-listen 0.0.0.0:8181 \-\-token\-env PDP_BEARER \-\-tls\-cert pdp.pem \-\-tls\-key pdp.key
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

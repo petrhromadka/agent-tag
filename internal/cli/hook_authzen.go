@@ -52,10 +52,10 @@ func (a *App) authzenAgent(h *hookTag, rec *audit.Record) (authzen.Agent, string
 // is a refusal when on_error is deny (the default), a pass when it is allow;
 // the record says "error" either way.
 func (a *App) authzenCall(pol *approval.HookPolicy, h *hookTag, scoped bool, call audit.Call, rec *audit.Record, stateDir string) string {
-	cfg := pol.AuthZEN
-	if cfg == nil {
+	if pol == nil || pol.AuthZEN == nil {
 		return ""
 	}
+	cfg := pol.AuthZEN
 	cl, err := authzen.NewClient(*cfg, authzen.WithCache(authzen.FileCache{Dir: filepath.Join(stateDir, "authzen-cache")}))
 	if err != nil { // ParsePolicy checked the configuration
 		a.errorf("note: hook: the AuthZEN policy decision point was not asked: %v", err)

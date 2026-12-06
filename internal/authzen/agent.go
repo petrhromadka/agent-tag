@@ -33,12 +33,12 @@ const (
 
 // Agent is who asks: the claims of a tag the PEP has verified.
 type Agent struct {
-	TagID   string
-	Owner   string
+	TagID    string
+	Owner    string
 	OwnerKey string // short key id of the owner key
-	Name    string // the agent name of the tag
-	Kind    string
-	Purpose string
+	Name     string // the agent name of the tag
+	Kind     string
+	Purpose  string
 	// Receipt is the id of the last delegation receipt, ReceiptDepth the
 	// number of receipts the launch runs under (0 without).
 	Receipt      string

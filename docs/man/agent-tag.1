@@ -48,6 +48,9 @@ sign a short\-lived human approval for a tool call or gateway route that a rule 
 .B agent\-tag halt
 emergency stop: refuse every tool call, launch and gateway request until cleared. See agent\-tag\-halt(1).
 .TP
+.B agent\-tag pdp
+serve an AuthZEN 1.0 policy decision point that answers from agent\-tag's own policies. See agent\-tag\-pdp(1).
+.TP
 .B agent\-tag integrate
 print the hook and wrapper configuration for an agent. See agent\-tag\-integrate(1).
 .TP
@@ -199,6 +202,8 @@ A tag issued or imported on this machine.
 .BR agent\-tag\-evidence\-verify (1),
 .BR agent\-tag\-approve (1),
 .BR agent\-tag\-halt (1),
+.BR agent\-tag\-pdp (1),
+.BR agent\-tag\-pdp\-serve (1),
 .BR agent\-tag\-integrate (1),
 .BR agent\-tag\-managed (1),
 .BR agent\-tag\-managed\-generate (1),
