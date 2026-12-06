@@ -20,7 +20,7 @@
 ```sh
 scripts/check.sh      # gofmt, go vet, the documentation link check and all tests; CI runs the same on Linux, Windows and macOS
 scripts/lint.sh       # golangci-lint on three platforms, govulncheck and the workflow checks, with pinned tool versions
-scripts/fuzz.sh       # every fuzz target for 20 s each (--time to change); `go test` already runs their seeds
+scripts/fuzz.sh       # every fuzz target for 20 s each (--time to change, --shard K/N, --check-docs); `go test` already runs their seeds
 scripts/coverage.sh   # the tests with coverage, merged with the end-to-end binary's, as coverage/cover.html
 ```
 

@@ -180,6 +180,10 @@ func parse(raw json.RawMessage) (ev telemetry.CloudEvent, relevant bool, err err
 	if ev.Repo == "" {
 		ev.Repo = clip(string(r.Repository))
 	}
+	if ev.Action == "" {
+		// an action of blanks and control characters is no action
+		return telemetry.CloudEvent{}, false, errors.New("a record without an action")
+	}
 	ev.TokenScopes = clip(scopesText(r.TokenScopes))
 	ev.WorkflowWrite = GrantsWorkflowWrite(ev.TokenScopes)
 	// An event can be about an agent when the platform flags its actor as an

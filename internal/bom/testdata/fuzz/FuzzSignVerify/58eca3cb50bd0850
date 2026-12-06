@@ -1,0 +1,6 @@
+go test fuzz v1
+string("\xd4")
+[]byte("0")
+string("0")
+[]byte("0")
+int(0)
