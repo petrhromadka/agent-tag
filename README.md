@@ -153,6 +153,7 @@ the EDR sees.
 | Terminal UI (v15, v16) | `agent-tag top`: a live full-screen view of the running agents and their verdicts, with the launch log and gateway on a second tab and `NO_COLOR`-aware themes. | [Top](docs/top.md) |
 | Web dashboard (v17, v18) | `agent-tag dashboard`: a read-only local web page on 127.0.0.1 with a token, in light and dark and on a phone: agents, tags, launch log, reconcile report, gateway log. | [Dashboard](docs/dashboard.md) |
 | Install and reproducible builds (v21, v22) | Release binaries rebuild byte for byte (CI builds twice and compares); `install.sh` and `install.ps1` verify the download against `SHA256SUMS`; Homebrew and Scoop templates; a distroless gateway image. | [Install](docs/install.md) |
+| Community files (v33) | Contributing guide, security policy, code of conduct, support and governance notes, issue forms, a pull request template and a changelog. | [Contributing](CONTRIBUTING.md), [Security](SECURITY.md), [Changelog](CHANGELOG.md) |
 
 Every command and flag is in the [CLI reference](docs/reference/cli.md). The whole documentation is
 indexed in [docs/README.md](docs/README.md).
@@ -185,6 +186,15 @@ agent-tag is attribution and inventory, not authentication. Read these before yo
 - [Roadmap](docs/roadmap.md): the steps so far and what is planned. [Development](docs/development.md):
   the code map and CI.
 - [How this relates to Defender and Entra Agent ID](docs/comparison.md).
+
+## Contributing and community
+
+Bug reports, detection rules, agents for the [catalog](docs/catalog.md) and pull requests are welcome.
+[CONTRIBUTING.md](CONTRIBUTING.md) covers setup, the checks and conventions, [SUPPORT.md](SUPPORT.md)
+where to ask, and the [issue forms](https://github.com/petrhromadka/agent-tag/issues/new/choose) the
+shape of a good report. Report a vulnerability privately as [SECURITY.md](SECURITY.md) describes, not in
+a public issue. Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md); who decides
+what is in [GOVERNANCE.md](GOVERNANCE.md), and what changed is in the [changelog](CHANGELOG.md).
 
 ## Development
 

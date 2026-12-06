@@ -80,3 +80,5 @@ on a link or anchor that does not resolve ([Development](development.md#document
 | [How agent-tag relates to Defender and Entra Agent ID](comparison.md) | What it adds next to Microsoft's agent inventory and agent identities. |
 | [Roadmap](roadmap.md) | The steps taken so far (v2 onward), why, and what is planned. |
 | [Development](development.md) | Design constraints, how to run the checks, a map of the code, how CI validates the rules, and how these docs are kept consistent. |
+| [Contributing](../CONTRIBUTING.md), [Support](../SUPPORT.md), [Governance](../GOVERNANCE.md) | How to set up and send a change, where to ask for help, and who decides. [Security policy](../SECURITY.md) and [Code of Conduct](../CODE_OF_CONDUCT.md). |
+| [Changelog](../CHANGELOG.md) | What changed in each step, v1 onward, linked to its pull request. |

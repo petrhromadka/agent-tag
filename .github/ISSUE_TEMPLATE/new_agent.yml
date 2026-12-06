@@ -1,0 +1,102 @@
+name: New agent for the catalog
+description: An AI agent that the agent catalog does not know, or one it describes wrongly (a process name, an install path, a model host, hook support).
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The [agent catalog](https://github.com/petrhromadka/agent-tag/blob/main/catalog/README.md)
+        says how to recognize an agent in process telemetry, where it installs, which model hosts it
+        calls and whether a hook can tag it. The detection rules are generated from it.
+
+        **Every fact needs a source**: the project's own documentation, manifest or source code, and the
+        date and version you read it. A process name that "seems right" is not a fact. Run
+        `agent-tag catalog search <name>` first; the agent may already be there under another name.
+  - type: input
+    id: agent-name
+    attributes:
+      label: Agent name and vendor
+      placeholder: "Example Agent (Example Inc.)"
+    validations:
+      required: true
+  - type: input
+    id: homepage
+    attributes:
+      label: Project or documentation URL
+    validations:
+      required: true
+  - type: dropdown
+    id: class
+    attributes:
+      label: Kind of product
+      description: The catalog's `class`.
+      options:
+        - CLI (a command in a terminal)
+        - Desktop app
+        - Editor (an IDE or a fork of one)
+        - Extension (runs inside an editor, no process of its own)
+        - Other or not sure
+    validations:
+      required: true
+  - type: textarea
+    id: processes
+    attributes:
+      label: Process names and how it is started
+      description: Executable names per operating system, the interpreter if it is a script (`python`, `node`), the package name (npm, PyPI, crates) and any marker that appears on its command line.
+      placeholder: |
+        Linux and macOS: `exampleagent`; Windows: `exampleagent.exe`
+        npm package: `@example/agent` (started by `node`)
+    validations:
+      required: true
+  - type: textarea
+    id: paths
+    attributes:
+      label: Install paths
+      description: Where the official installer puts it, per operating system.
+  - type: textarea
+    id: hosts
+    attributes:
+      label: Model API hosts
+      description: The hostnames it connects to for model calls (used by the LLM-egress rules and by the gateway).
+  - type: textarea
+    id: hooks
+    attributes:
+      label: Hooks, plugins or managed settings
+      description: Does it run a command at session start (a hook), and where is it configured per user and for an administrator? Can a user turn it off? Link the documentation.
+  - type: textarea
+    id: sources
+    attributes:
+      label: Sources
+      description: One line per fact above, with the URL, the date you read it and the version.
+      placeholder: |
+        process names: https://example.com/docs/install, read 2026-12-06, v1.4.2
+        model host: https://example.com/docs/network, read 2026-12-06
+    validations:
+      required: true
+  - type: dropdown
+    id: verified
+    attributes:
+      label: Did you check it on a real installation?
+      options:
+        - "Yes, on the version I name in Sources"
+        - "No, from documentation only"
+    validations:
+      required: true
+  - type: dropdown
+    id: contribute
+    attributes:
+      label: Would you send a pull request?
+      description: The recipe is in [CONTRIBUTING.md](https://github.com/petrhromadka/agent-tag/blob/main/CONTRIBUTING.md#add-an-agent-to-the-catalog).
+      options:
+        - "Yes"
+        - "Yes, with some guidance"
+        - "No, I am only asking"
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you submit
+      options:
+        - label: I searched `agent-tag catalog` and the open and closed issues.
+          required: true

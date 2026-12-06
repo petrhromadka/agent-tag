@@ -1,0 +1,96 @@
+name: Bug report
+description: A command fails or crashes, a verdict is wrong, or the documentation says something the code does not do.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. A security problem (a forged tag that verifies, a bypassed
+        binding, a leaked key or token) is **not** a bug report: follow
+        [SECURITY.md](https://github.com/petrhromadka/agent-tag/blob/main/SECURITY.md) instead.
+
+        This tracker is public. Remove tag tokens (`agt1.` and `eyJ...` strings), private keys and
+        credentials of any EDR or SIEM from everything you paste. A tag **id** (`agt2_...`) is fine.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you ran and what went wrong, in a few sentences.
+      placeholder: "`agent-tag reconcile` reports `untagged` for an agent that I started with `agent-tag run`."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected instead
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: The exact commands, in order, ideally against a throwaway `AGENT_TAG_HOME`. Synthetic keys and tags only.
+      render: shell
+      placeholder: |
+        export AGENT_TAG_HOME="$(mktemp -d)"
+        agent-tag init --yes --owner "Me" --agent test-bot --kind claude-code
+        agent-tag run --tag <tag id> -- sh -c "echo hello"
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: The full output of the failing command, with `--json` where the command has it. Paste text, not a screenshot.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: agent-tag version
+      description: The output of `agent-tag version`. For a build from source also give the commit you built (`git rev-parse --short HEAD`).
+      placeholder: "agent-tag dev, built from commit 3ddd28b"
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Linux
+        - macOS
+        - Windows
+        - Other (say which)
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How you installed it
+      options:
+        - Built from source (go install or go build)
+        - A release binary and install.sh or install.ps1
+        - Homebrew or Scoop
+        - The gateway container image
+        - Other (say which)
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: "`agent-tag doctor` output"
+      description: Optional, but it often shows the cause (key permissions, stale revocation list, a clock that is off, a missing hook).
+      render: text
+  - type: textarea
+    id: context
+    attributes:
+      label: Anything else
+      description: The agent and EDR or SIEM involved, the input format of a reconcile, a machine policy in force, a proxy, anything unusual about the machine.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you submit
+      options:
+        - label: I searched the open and closed issues and did not find this one.
+          required: true
+        - label: I removed tag tokens, private keys and credentials from everything above.
+          required: true

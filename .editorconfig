@@ -1,0 +1,52 @@
+# https://editorconfig.org
+# Go is formatted by gofmt (tabs); everything else uses two spaces and LF line endings, the same
+# as .gitattributes enforces for the files that are compared byte for byte.
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 2
+
+[*.go]
+indent_style = tab
+
+[go.{mod,sum}]
+indent_style = tab
+
+[*.ps1]
+indent_size = 4
+
+[Dockerfile*]
+indent_size = 4
+
+# Test fixtures and golden files are compared byte for byte, and some are exports kept exactly as a
+# product writes them (CRLF, a byte order mark, trailing spaces). Leave them alone.
+[**/testdata/**]
+end_of_line = unset
+insert_final_newline = unset
+trim_trailing_whitespace = unset
+indent_style = unset
+indent_size = unset
+charset = unset
+
+# Generated man pages and recordings.
+[docs/man/*]
+indent_style = unset
+indent_size = unset
+trim_trailing_whitespace = unset
+
+[docs/top-demo.cast]
+indent_style = unset
+indent_size = unset
+trim_trailing_whitespace = unset
+insert_final_newline = unset
+
+[*.{png,jpg,svg}]
+charset = unset
+end_of_line = unset
+insert_final_newline = unset
+trim_trailing_whitespace = unset

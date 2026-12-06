@@ -57,6 +57,7 @@ Linux, macOS and Windows.
 | v24 | Attach coverage for every agent with a hook, rules generated from the catalog (done) | Attach for 6 agents; detection lists that drifted from the catalog; no honest per-agent statement of what can be bypassed |
 | v29 | Fleet report: `agent-tag report` (done) | Verdicts nobody could open, print or hand to a colleague: JSON and a terminal listing only |
 | v30 | End-to-end hardening: one scenario across the whole CLI on three OSes (done) | A full life cycle (issue, publish, pull, run, scan, reconcile, report) that no single test exercised; flaky tests |
+| v33 | Community and project health files (done) | A public repository with no contribution guide, security policy, code of conduct, issue forms, pull request template, owners file or changelog |
 
 ### v2: Honest baseline
 
@@ -888,6 +889,41 @@ Linux, macOS and Windows.
 - `go build` of the binary under test ran about 35 times per run, and one build stalled for more
   than four minutes on a busy machine. The default binary is now built once per test process; the
   few tests that need build flags (the machine policy directory) still build their own.
+
+### v33: Community and project health files
+
+- [CONTRIBUTING.md](../CONTRIBUTING.md): setup (the pinned Go toolchain, optional tools), the design
+  constraints (no new module dependency), `scripts/check.sh`, the test layout, the generated files
+  and how to regenerate them, commit and pull request conventions, recipes for a catalog agent, a
+  detection rule and a command, and how versions and this roadmap work.
+- [SECURITY.md](../SECURITY.md): supported versions (the latest commit on `main`, as there is no
+  release), private reporting through GitHub security advisories, what is in and out of scope
+  (the documented [limits](limits.md) are out), and response intentions without a service level.
+  [CODE_OF_CONDUCT.md](../CODE_OF_CONDUCT.md) is Contributor Covenant 2.1 unchanged except for the
+  enforcement contact; [SUPPORT.md](../SUPPORT.md) and [GOVERNANCE.md](../GOVERNANCE.md) say where
+  to ask and who decides.
+- `.github/`: issue forms for a bug, a feature (and questions), a detection rule and a new agent for
+  the catalog, with `blank_issues_enabled: false` and links to the documentation, the support page
+  and the private security form; a pull request template with a checklist that includes "what was
+  not verified"; `CODEOWNERS`. `.editorconfig` states the whitespace rules the repository already
+  follows (tabs in Go, two spaces elsewhere, LF).
+- [CHANGELOG.md](../CHANGELOG.md) in Keep a Changelog format with one hand-written section per
+  step, v1 to v30, from the history and this roadmap, each linked to its pull request.
+- Deviations and decisions:
+  - No contact address anywhere: reports go through GitHub. GitHub's **private vulnerability
+    reporting** was **not enabled** on the repository when this was written, and a pull request
+    cannot enable it (it is a repository setting). SECURITY.md and the Code of Conduct therefore say
+    what to do when the form is not offered (a public issue with no details that asks for a private
+    channel). Enabling it removes the fallback.
+  - The changelog's versions are roadmap steps, not releases: no tag exists to compare, so the
+    links point at the pull requests. When the first release is cut, its section replaces
+    `Unreleased` and the links become tag comparisons.
+  - There is one maintainer, so CODEOWNERS, the review rule and the "becoming a maintainer" path in
+    GOVERNANCE.md are written for that, not for a committee.
+- Not done: CI workflows and release automation (other steps own them), labels, branch protection,
+  GitHub discussions and any repository setting. The issue forms assign the existing `bug` and `enhancement`
+  labels; a form cannot create a label. The forms and the template
+  were checked as YAML and Markdown and by the link check, not rendered by GitHub before merge.
 
 ## Not planned
 

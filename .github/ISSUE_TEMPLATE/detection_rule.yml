@@ -1,0 +1,95 @@
+name: Detection rule request
+description: A new rule or a fix for a rule, for Defender, Sentinel, Sigma, Sysmon, Falcon, Elastic, osquery, Wazuh or another SIEM or EDR.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The shipped rules and what CI validates for each are listed in
+        [rules/README.md](https://github.com/petrhromadka/agent-tag/blob/main/rules/README.md);
+        [Detection content](https://github.com/petrhromadka/agent-tag/blob/main/docs/detection.md)
+        explains how to deploy them. Rules that name agents, hosts or markers are generated from the
+        agent catalog, so a missing agent is a [new agent](https://github.com/petrhromadka/agent-tag/issues/new?template=new_agent.yml)
+        request rather than a rule request.
+
+        Use synthetic data only: no real tenant names, hostnames, usernames or tag tokens.
+  - type: dropdown
+    id: product
+    attributes:
+      label: Product or language
+      options:
+        - Microsoft Defender (KQL)
+        - Microsoft Sentinel (KQL, watchlist)
+        - Sigma
+        - Sysmon
+        - CrowdStrike Falcon
+        - Elastic (ES|QL, Elastic Defend)
+        - osquery
+        - Wazuh
+        - Splunk
+        - Another product (say which)
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What kind of request
+      options:
+        - A new rule for a product that has none yet
+        - A new rule next to the existing ones
+        - A false positive in a shipped rule
+        - A false negative or an evasion of a shipped rule
+        - A rule that does not run on the current version of the product
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: What should be detected
+      description: The behavior, in terms of what an agent-tag launch, a tag claim or an agent process leaves in the telemetry. Say whether it is a claim to look at or something a verdict can decide ([rules/README.md](https://github.com/petrhromadka/agent-tag/blob/main/rules/README.md) explains the difference).
+      placeholder: "Alert when a process named like an agent has a parent that is not agent-tag, and its command line carries a tag id."
+    validations:
+      required: true
+  - type: textarea
+    id: telemetry
+    attributes:
+      label: The telemetry it reads
+      description: The table, index or event (for example `DeviceProcessEvents`, Sysmon event 1, `ProcessRollup2`), the fields it needs and the product and version where you know they exist.
+    validations:
+      required: true
+  - type: textarea
+    id: sample
+    attributes:
+      label: A sample event
+      description: One synthetic event (or a few) that should match, and one that should not. Remove everything that identifies a real system.
+      render: json
+  - type: textarea
+    id: draft
+    attributes:
+      label: A draft of the rule, if you have one
+      description: Paste it, or link to a branch. Say whether you ran it and against what.
+      render: text
+  - type: textarea
+    id: false-positives
+    attributes:
+      label: Expected false positives
+      description: Normal activity that looks the same (a developer running an agent by hand, an IDE, a browser).
+  - type: dropdown
+    id: contribute
+    attributes:
+      label: Would you send a pull request?
+      options:
+        - "Yes"
+        - "Yes, with some guidance"
+        - "No, I am only asking"
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you submit
+      options:
+        - label: I searched the open and closed issues and the existing rules.
+          required: true
+        - label: The samples contain no real tenant, host, user or token data.
+          required: true

@@ -1,0 +1,75 @@
+name: Feature request
+description: A new command, flag, input format, output, integration or documentation page. Also for questions the documentation did not answer.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Larger changes are agreed here before anyone writes code
+        ([CONTRIBUTING.md](https://github.com/petrhromadka/agent-tag/blob/main/CONTRIBUTING.md)).
+        Read [Limits and test status](https://github.com/petrhromadka/agent-tag/blob/main/docs/limits.md)
+        first: agent-tag is attribution and inventory, and some things it cannot do by design.
+
+        A question? Start the title with "Question:" and describe what you tried to find in the docs.
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What you are trying to do, who needs it, and what stops you today. Describe the situation, not only the solution.
+      placeholder: "We run Claude Code on 300 laptops and want a weekly report of agents that no one has tagged."
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you would like
+      description: The command, flag, output or behavior you have in mind, with an example of how it would be used.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What you tried or considered
+      description: Existing commands that almost do it, scripts you wrote, other tools.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      multiple: true
+      options:
+        - Tags, keys, bindings and the format
+        - Launching (run, wrap, attach, integrate)
+        - Registry and revocation
+        - Reconcile, scan and watch
+        - Connectors (EDR and SIEM APIs)
+        - Gateway and sidecar
+        - Terminal UI, dashboard and report
+        - Detection rules
+        - Agent catalog
+        - Install, packaging and releases
+        - Documentation
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: honesty
+    attributes:
+      label: What would it claim, and what could it not prove?
+      description: If the feature produces a verdict, a label or a statement about an agent, say what it rests on and how it could be fooled. The project states its limits on purpose.
+  - type: dropdown
+    id: contribute
+    attributes:
+      label: Would you send a pull request?
+      options:
+        - "Yes"
+        - "Yes, with some guidance"
+        - "No, I am only asking"
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you submit
+      options:
+        - label: I searched the open and closed issues and the [documentation index](https://github.com/petrhromadka/agent-tag/blob/main/docs/README.md).
+          required: true
