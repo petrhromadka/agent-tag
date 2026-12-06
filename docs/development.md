@@ -180,7 +180,7 @@ the repository (required checks, a merge queue) are not part of the workflow; th
   and the real names are never created), so `test`, `install-sh` and `install-ps1` always run, on a
   Linux runner, and skip their steps.
 - **Concurrency.** A newer push to a pull request cancels the run in progress; a run of `main` and of
-  a merge group is never cancelled. The workflow `lint` cancels in the same way.
+  a merge group is never cancelled. The workflow `lint` cancels superseded runs as it did before.
 - **Timeouts.** Every job has `timeout-minutes`, two to three times the slowest of the last ten runs
   on `main` (December 2026) and at least five minutes: 15 for `test`, 12 for `reproducible`, 10 for
   `install-ps1` and `race`, 8 for the container and Windows jobs, 5 for the quick ones. A hung test

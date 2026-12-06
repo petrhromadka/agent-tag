@@ -1273,3 +1273,44 @@ What the fuzz targets of v71 ([Code quality](quality.md#fuzzing)) do not do.
 7. **The quickstart's output is matched, not byte-compared.** Ids, times, process ids and the host are placeholders and extra lines are
    allowed ([Executable docs](development.md#executable-docs)); the page is as good as that comparison. It needs Go to install, or a release
    installer, and neither is run by the test (the network).
+## CI speed and hygiene
+
+What the CI changes of v68 ([Development](development.md#ci)) do not do. Numbers are medians of ten
+runs of the whole workflow, December 2026, measured in the same hours (the runners are 10-15 % slower
+or faster from one hour to the next, so a run of last week is not a baseline).
+
+1. **The runner-seconds target was missed.** Before: 2207 runner-seconds and 324 s of wall time (six
+   re-runs of a run of `main`); after: 1816 and 300 s (ten runs of the pull request): 18 % fewer
+   runner-seconds, 7 % less wall time. The aim was 30 %. What is left is mostly the test jobs: the `e2e`
+   package runs its 133 tests one after the other and takes 150 s on Linux, 150 s on Windows and 240 s
+   on macOS, about 30 % of all runner-seconds. Running them in parallel is a change of the tests, not
+   of CI, and was not made here.
+2. **A documentation-only change skips the matrix, so it trusts the file list.** Only Markdown (not
+   `CHANGELOG.md`, not under `testdata/`), screenshots in `docs/img` and `docs/assets`, `LICENSE` and the
+   issue forms count. The tests that read Markdown are found by a search for `.md` in the test sources
+   (`git grep`); a test that finds its page some other way (a glob, a variable) is not run for such a
+   change until a code change runs everything.
+3. **Windows and macOS do not run for a documentation change.** A page that reads differently there
+   (the executable docs run on Windows too) is caught by the next change of code, not by that one.
+4. **Jobs with a matrix still start a runner** (a Linux one, a few seconds) when they skip, because
+   a job-level skip would leave the names of the required checks unsatisfiable. The skipped steps
+   show as green.
+5. **A merge queue is not exercised.** `merge_group` is a trigger of `ci.yml` and `lint.yml` and the
+   `changes` job has a branch for it, but no merge queue exists, so that path has never run. Required
+   checks and the queue are the owner's call.
+6. **The race detector covers unit tests only.** The end-to-end tests drive a binary built without
+   `-race`. The job found no race in the code of this version.
+7. **The release candidate is a single point.** If it fails, `reproducible`, `install.ps1` and the
+   gateway image do not run (their checks show as skipped, which counts as success); the red check is
+   the candidate's. `reproducible` no longer builds A itself, so it proves that a second build matches
+   the first, which is the same claim, but the release workflow (`check-reproducible.sh` without
+   `--use-a`) is the only place both are built in one job.
+8. **Timeouts come from ten runs.** Two to three times the slowest of them, at least five minutes. A
+   slow day or a new job that takes longer fails a job that is healthy; the number is in the workflow,
+   one line to change.
+9. **Cancelling superseded runs cancels a run you may have wanted.** Push again or re-run it.
+10. **Measured and not changed:** queue time, the cost of Windows and macOS minutes on a private
+    repository (they bill at a multiple; the repository is public), and the cache hit rate of `setup-go`.
+    The installer test for Windows had a wait of two minutes in each of its two jobs (the server of the
+    test was stopped with `Stop-Job`, which waits for a blocked listener); that is fixed and it is most of the
+    time the new CI saves.

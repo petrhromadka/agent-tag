@@ -11,6 +11,7 @@ runners and needs no token, secret or account at another service.
 | [CodeQL](#codeql) | Data-flow security bugs | `codeql.yml` | (GitHub only) |
 | [Fuzzing](#fuzzing) | Panics, writes and wrong answers on hostile input in every parser of untrusted bytes: tags, signatures, telemetry exports, logs, receipts, BOMs, status lists, approvals, agent configuration | `fuzz.yml` | `scripts/fuzz.sh` |
 | [Coverage](#coverage) | Code no test runs | `ci.yml` (Linux) | `scripts/coverage.sh` |
+| [Race detector](#race-detector) | Unsynchronised access to shared memory in the gateway, sidecar, `watch`, dashboard and the rest of the unit tests | `ci.yml` (Linux) | `go test -race ./internal/...` |
 | [Flake hunt](#flake-hunt) | Tests that fail now and then, on Windows | `flake-hunt.yml` | `go test -count=50 -run <test> <package>` |
 | [Pinned actions](#pinned-actions-and-token-permissions) | Workflow steps that can change under you; tokens with more rights than a job needs | `lint.yml` | `scripts/lint.sh workflows` |
 | [Dependency updates](#dependency-updates) | Outdated Go modules, actions and base images | Dependabot | (GitHub only) |
@@ -198,6 +199,19 @@ Run `scripts/coverage.sh` locally (it writes to `coverage/`, which Git ignores) 
 `coverage/cover.html` to see which lines a change leaves untested. The number is a map, not a
 goal: no threshold fails the build. The end-to-end fleet scenario and the platform files that only
 run on Windows or macOS (the job measures Linux) are why some packages read low.
+
+## Race detector
+
+The `race` job of CI runs `go test -race -count=1` over every package except `e2e`, on Linux (the
+race detector needs cgo, which the runner has). The gateway, the sidecar, `watch` and the
+dashboard serve requests on several goroutines, so a data race there is a bug that a normal run
+passes most of the time. The job has a timeout of its own (10 minutes; the run takes about 80
+seconds).
+
+The end-to-end tests are not part of it: they drive a separate `agent-tag` binary that the test
+builds without `-race`, so the detector would only watch the test harness. Running them against a
+binary built with `-race` is a follow-up. Locally: `go test -race ./internal/... ./gateway/...`
+(slow on a laptop; pick the package you changed).
 
 ## Flake hunt
 
