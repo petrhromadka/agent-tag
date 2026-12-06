@@ -1,0 +1,9 @@
+# The generator of the documentation site that scripts/build-docs.sh runs. docs.txt pins it and
+# everything it needs by version and hash; regenerate it after a change here with
+#
+#   uv pip compile scripts/requirements/docs.in --generate-hashes --universal \
+#     --python-version 3.11 --no-header -o scripts/requirements/docs.txt
+#
+# Dependabot (the pip entry of .github/dependabot.yml) opens the pull request for a new version.
+# Zensical is the successor of Material for MkDocs by the same authors (docs/development.md#documentation-site).
+zensical==0.1.5 # PyPI, 2026-12-02

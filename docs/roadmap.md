@@ -103,6 +103,7 @@ Linux, macOS and Windows.
 | v72 | Five-minute quickstart and three new examples: `docs/quickstart.md` (install, `init`, `run`, `top --once`, `scan`, `report`, `revoke`, with the output of every command, run by v67's test) and `examples/05-revoke-a-running-agent.sh` (`watch --enforce` in report mode, then `--enforce=stop` ends a revoked agent and its child, an untagged agent is left alone), `06-human-approval.sh` (a `git push` held by a `require_approval` rule, `approve`, one use, `audit verify`, a signed evidence bundle that fails when a byte changes) and `07-config-drift.sh` (`inventory baseline` and `diff`, a signed BOM that stops verifying, `scan --inventory`, `report`), run with the other four by `TestExamples` in under 90 s each; the examples now run with `HOME` and the working directory in their scratch directory (done) | the README still sent a new reader to four scenarios that show nothing of v38, v39, v40, v42, v49 or v52, and had no page that walks the first five minutes |
 | v68 | CI speed and hygiene: `ci.yml` has a concurrency group (a new push cancels the run of a pull request, never one of `main`), `timeout-minutes` on every job of every workflow, a `merge_group` trigger (also in `lint.yml`), a `changes` job (`scripts/ci-changes.sh`) that lets a documentation-only change skip the matrix, the containers, the Windows jobs and the release build while every check keeps its name (matrix jobs run and skip their steps), and a `docs-tests` job that still runs the tests that read Markdown; the six `build` jobs are replaced by one `release-candidate` job whose artifact `reproducible` (`check-reproducible.sh --use-a`), `install.ps1` (`test-install.ps1 -ReleaseDir`) and the gateway image consume instead of building their own; a Linux `race` job (`go test -race` over the unit packages); the two-minute wait of the installer test for Windows is gone (done) | A push to a pull request left 24 jobs of the replaced run running, a hung test would have burned six hours, a typo in the README ran the Windows, macOS and container jobs, three jobs compiled the release again, and no test ran under the race detector although the gateway, sidecar and dashboard are concurrent |
 | v73 | EDR detection lab (Elastic) in Docker Compose: `docker compose -f deploy/demo/compose.edr.yaml up --build --abort-on-container-exit` starts Elasticsearch 9.5.7 and a `lab` container that creates an owner key and a tag, provisions least-privilege identities, runs a tagged agent, an impostor that copies the tag id behind a launcher that is not agent-tag and an untagged agent while a sensor ships their ECS process events, runs `reconcile --from es --push es-lookup`, and prints one `verified`, one `claim-invalid` and one `untagged` with the hits of the shipped `agent-tag-llm-egress-verdicts` rule; CI job `edr-lab` runs it with `scripts/validate-edr-lab.sh`. Found on the way: `reconcile --from --push` printed a `fix: run 'agent-tag doctor'` line after every progress line (done) | The reconcile story (an EDR records a claim, only the owner can check it) had to be read, not seen; the Elastic connector was tested against fixtures and a bare container, never with a live tagged agent, an impostor and a rule that uses the verdicts |
+| v74 | Documentation site, built in CI and not published: `scripts/build-docs.sh` turns `docs/` (and the README files it links to) into a static site with the navigation of `docs/README.md`, search that works from a folder, light and dark colours, the CLI reference and the 85 manual pages, with Zensical as the generator (pinned by version and hash); `scripts/docsite` stages the pages and checks the HTML (links, anchors, search index, nothing from the network); the `docs` workflow uploads the folder as an artifact; no page under `docs/` changes (done) | A reader on GitHub gets files, no search, no sidebar and no manual pages; the comparable projects publish a site (trivy, falco, sigstore, grype) |
 
 ### v2: Honest baseline
 
@@ -2505,3 +2506,35 @@ test that finds the next one.
 - Not done: the target of -30 % (see above); `e2e` in parallel or under `-race`; a coverage threshold; required checks and a merge queue
   (the owner's call); a merge-group run; the Windows and macOS jobs for a documentation change; `fuzz`, `codeql` and the other workflows are not
   skipped for documentation (CodeQL and Scorecard still run).
+
+
+### v74: Documentation site, built in CI
+
+- **Generator.** Zensical 0.1.5 (PyPI, 2026-12-02, "Beta"), by the team that made Material for MkDocs. The choice, from sources read on
+  2026-12-06:
+
+  | Candidate | Finding | Source |
+  | --- | --- | --- |
+  | Material for MkDocs | In maintenance mode since 2025-11-05: critical fixes only, support until 2027-05-05; MkDocs 2.0 drops the plugin system and is not compatible with it. Starting a site on it means a migration within months. | [fdetimes.net](https://fdetimes.net/en/tools/material-for-mkdocs-end-of-support-handover-docs/) (2026-12-06), [duerrenberger.dev](https://duerrenberger.dev/blog/2025/11/06/material-for-mkdocs-is-no-more-long-live-zensical/) (2025-11-06) |
+  | Zensical | Active (0.1.5 on 2026-12-02), MIT, reads the Material configuration; an `offline` plugin "makes sure that the site search works when you distribute the contents of your site directory", with a shim for the `file://` scheme (`setup/offline.md` of the Zensical docs, read with `ctx7` as `/zensical/docs`). No hooks yet, which this build does not use. | [PyPI](https://pypi.org/project/zensical/), Zensical docs |
+  | Starlight | Search is Pagefind, which "uses ES modules which don't work with file:// protocol"; a folder opened from disk has no search. Needs Node and an npm dependency tree. | [Starlight docs](https://starlight.astro.build/guides/site-search/), [stardust commit](https://github.com/nexlabstudio/stardust/commit/ca7b4aa8c4ed33eedd173944f7c63718cd5398f9) (2026-01-18) |
+  | Hugo | One Go binary and CommonMark rendering like GitHub's, but no search of its own (the Hugo docs list third-party tools) and no docs theme that works from a folder; it would mean writing and keeping a theme and a search. | [Hugo docs, search tools](https://gohugo.io/tools/search/) |
+
+  The generator is isolated behind `scripts/docsite stage`, which writes its input, so replacing it later (Zensical's own CommonMark
+  engine is on its roadmap) changes `config.go` and nothing in `docs/`.
+- **What it builds.** 62 pages (`docs/` and the pages it links to), 85 manual pages and the CLI reference, a sidebar from `docs/README.md`,
+  search over 1,406 sections, 37 MB (the screenshots that pages show are copied, the rest of `docs/img` is not). Opened from a folder in
+  Chrome at 1280 and 390 pixels, in light and dark: search finds "egress attribution" in the Reconcile, Roadmap, Limits and Detection pages;
+  the network panel lists only `file:` and `data:` requests.
+- **Checks.** `scripts/docsite check` fails on a broken link or anchor (15,633 resolve), an address starting with `/`, anything loaded from
+  the network, a missing page, search entry or search file; it found the generator's own `404.html` (links with `/`, removed by the script)
+  and the README's badges (the README stays on GitHub, which is where it is read). `zensical build --strict` adds its own link check.
+- **GitHub keeps its reading order.** No file under `docs/` is edited for the site; the stage copies adjust nested lists, blank lines and
+  table pipes where Python-Markdown and CommonMark differ.
+- **Tests:** none of Go's own (the tool is checked by building the site in the `docs` workflow, and by breaking a link, an anchor, the shim
+  and a page in a copy of the output, which `check` reported); no new Go module dependency; the Python generator is pinned by hash in
+  `scripts/requirements/docs.txt`.
+- Not done: see [limits](limits.md#documentation-site-v74). Not published (Pages, a domain, the repository homepage are C6); no versioned
+  docs; no custom logo, theme or favicon; the site is checked in Chrome only; the nav and the staging rules are only as good as
+  `docs/README.md`; a page that GitHub renders with features Python-Markdown lacks (alerts, task lists) would differ, and none of the pages
+  in the site does today.

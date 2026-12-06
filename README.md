@@ -283,6 +283,7 @@ numbers are steps of the [roadmap](docs/roadmap.md), not versions you can instal
 | Install and reproducible builds (v21, v22) | `v0.35.0` | Release binaries rebuild byte for byte (CI builds twice and compares); `install.sh` and `install.ps1` verify the download against `SHA256SUMS`; Homebrew and Scoop templates; a distroless gateway image. | [Install](docs/install.md) |
 | Community files (v33) | `v0.35.0` | Contributing guide, security policy, code of conduct, support and governance notes, issue forms, a pull request template and a changelog. | [Contributing](CONTRIBUTING.md), [Security](SECURITY.md), [Changelog](CHANGELOG.md) |
 | Executable docs (v67) | `main` | The commands and shown output of this page's quick start, [Getting started](docs/getting-started.md) and [Onboarding](docs/onboarding.md), and the flags of the CLI reference, are run and compared against the binary by a test in CI. | [Development](docs/development.md#executable-docs) |
+| Documentation site (v74) | `main` | `scripts/build-docs.sh` builds these docs into a static site with a sidebar, search that works from a folder, light and dark colours, the CLI reference and every man page; CI checks every link and uploads it as an artifact. It is not published. | [Development](docs/development.md#documentation-site) |
 
 Every command and flag is in the [CLI reference](docs/reference/cli.md). The whole documentation is
 indexed in [docs/README.md](docs/README.md).
