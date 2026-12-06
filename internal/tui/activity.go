@@ -102,7 +102,7 @@ func (c *call) source() string {
 
 func (c *call) failed() bool { return c.post != nil && c.post.Status == "error" }
 func (c *call) denied() bool {
-	return c.pre != nil && (c.pre.Decision == "deny" || c.pre.Decision == "denied:scope" || c.pre.Decision == "denied:rule")
+	return c.pre != nil && (c.pre.Decision == "deny" || c.pre.Decision == "denied:scope" || c.pre.Decision == "denied:rule" || c.pre.Decision == "denied:halt")
 }
 
 func (c *call) group() string { return c.class() }

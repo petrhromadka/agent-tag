@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/petrhromadka/agent-tag/internal/enforce"
+	"github.com/petrhromadka/agent-tag/internal/halt"
 	"github.com/petrhromadka/agent-tag/internal/launchlog"
 	"github.com/petrhromadka/agent-tag/internal/marker"
 	"github.com/petrhromadka/agent-tag/internal/policy"
@@ -82,8 +83,12 @@ type enforcer struct {
 	mode     enforce.Mode
 	untagged bool
 	stopper  *enforce.Stopper
-	alert    string
-	notify   bool
+	// halted reads the emergency halt orders in force (docs/halt.md), on
+	// every pass, so that a halt and its clearing take effect without a
+	// restart; nil reads none.
+	halted func() halt.State
+	alert  string
+	notify bool
 	// seen is the last (reason, outcome) recorded per agent, so that a watch
 	// records an agent once.
 	seen       map[watchKey]seenEnforce
@@ -175,6 +180,10 @@ func (e *enforcer) apply(res *scanResult, device string) []launchlog.Record {
 		byPID[p.PID] = p
 	}
 	live := map[watchKey]bool{}
+	var halted halt.State
+	if e.halted != nil {
+		halted = e.halted()
+	}
 	var items []*item
 	for i := range res.rep.Processes {
 		row := &res.rep.Processes[i]
@@ -188,6 +197,9 @@ func (e *enforcer) apply(res *scanResult, device string) []launchlog.Record {
 		k := watchKey{row.PID, start}
 		live[k] = true
 		f, ok := enforce.Decide(row, e.untagged)
+		if !ok {
+			f, ok = haltFinding(row, halted)
+		}
 		if !ok {
 			continue
 		}
@@ -248,6 +260,24 @@ func (e *enforcer) apply(res *scanResult, device string) []launchlog.Record {
 		out = append(out, rec)
 	}
 	return out
+}
+
+// haltFinding is the finding for a tagged agent that an emergency halt order
+// covers: every tagged agent for an order without an owner, else the agents
+// whose tag names the owner's key. Untagged agents are not the halt's to stop.
+func haltFinding(row *reconcile.Row, st halt.State) (enforce.Finding, bool) {
+	if len(st) == 0 || row.TagID == "" {
+		return enforce.Finding{}, false
+	}
+	e := st.For(row.TagID)
+	if e == nil {
+		return enforce.Finding{}, false
+	}
+	detail := "an emergency halt is in force (" + e.ID() + ")"
+	if r := e.Reason(); r != "" {
+		detail += ": " + r
+	}
+	return enforce.Finding{Reason: enforce.ReasonHalted, Detail: detail, Row: row}, true
 }
 
 // alerts runs --alert-exec and --notify for the records, together, and
@@ -402,6 +432,7 @@ func (a *App) enforceCmd(args []string) int {
 	if !ok {
 		return code
 	}
+	e.halted = func() halt.State { return haltState(t.store) }
 	res, err := t.scan(time.Now())
 	if err != nil {
 		a.errorf("%v", err)

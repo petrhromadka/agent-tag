@@ -61,6 +61,8 @@ type AuthzConfig struct {
 	UpstreamIdentity UpstreamIdentity
 	// Approvals is as in ProxyConfig.
 	Approvals *Approvals
+	// Halt is as in ProxyConfig.
+	Halt HaltFunc
 	// Log, Hostname, SessionHeaders and Now are as in ProxyConfig.
 	Log            Logger
 	Hostname       string
@@ -90,7 +92,7 @@ func NewAuthz(cfg AuthzConfig) (*Authz, error) {
 	if cfg.UpstreamIdentity.Body {
 		return nil, errors.New("gateway: the authz endpoint cannot rewrite the body (the front proxy forwards it); use UpstreamIdentity.Header")
 	}
-	b.policy, b.identity, b.approvals = cfg.Policy, cfg.UpstreamIdentity, cfg.Approvals
+	b.policy, b.identity, b.approvals, b.halt = cfg.Policy, cfg.UpstreamIdentity, cfg.Approvals, cfg.Halt
 	return &Authz{base: b, prefix: cfg.Prefix, forward: cfg.TrustForwarded}, nil
 }
 
@@ -144,6 +146,12 @@ func (a *Authz) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	res := a.verifier.verify(orig, body, start, scheme)
 	rec.setResult(res)
 	rec.Path = pathOf(uri)
+
+	if d := a.applyHalt(rec, res); d != nil {
+		rec.Decision = DecisionDenied
+		refuse(sw, rec, *d)
+		return
+	}
 
 	if a.require && !res.OK() {
 		rec.Decision = DecisionDenied

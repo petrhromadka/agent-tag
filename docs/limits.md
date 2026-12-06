@@ -710,3 +710,36 @@ does not show:
 5. **The "more below" shadow** is a CSS technique (`background-attachment: local`); a browser without it
    shows the list without the shadow, still as tall as its rows up to the limit and scrollable.
 
+## Emergency halt and approved calls
+
+1. **A halt in your own store is only as strong as your account.** An agent that runs as you can delete
+   `halt.jws` there, or take the owner key and sign its own clearing. `halt --machine` puts the order in the
+   machine policy directory, which must be owned by an administrator and writable by nobody else, so an
+   agent that runs as you cannot remove it; that protects against the agent, not against the administrator.
+2. **The hook stops what the agent's hook contract lets it stop.** The hook refuses with exit status 2 where
+   the agent product documents that as a block; an agent started with hooks off, with its hook file removed, or
+   one whose hook ignores exit status 2, is not stopped. The post hook still records what finished. As in
+   [Tool scope](#tool-scope), **nothing here has run against a live agent product**: the tests run the real
+   binary as the hook and feed it the documented payload.
+3. **`run`, `wrap` and the gateway stop only what goes through them.** An agent that is already running keeps
+   running; only `watch --enforce=stop` (or `enforce --stop`), opt-in and running, ends its processes, and only
+   the tagged ones it can verify. An agent that does not use the gateway reaches the model API directly.
+   `attach` and `integrate` are not refused by a halt; their hooks are.
+4. **A halt has no expiry and no history.** It holds until someone runs `halt --clear`; the order is deleted,
+   not archived, and the action, launch and gateway logs are the record that it was in force. One order stands in
+   each place at a time, so two people halting different owners must clear and halt again.
+5. **A file that cannot be verified halts everyone.** A halt can only refuse, so an order whose signature fails,
+   whose signer is not trusted or whose machine file is not administrator-owned counts against every agent
+   rather than for none. Anyone who can write into your store can therefore stop your own agents with a junk
+   `halt.jws`; clearing it is `halt --clear`. The gateway verifies with the trust of the machine policy or of the
+   account it runs as, not with its `--pub` keys, and reads the orders once a second.
+6. **"Approved, not run" is a statement about the action log.** `approve --list` says an approved call ran when the
+   action log holds a post record of the same tag, tool and arguments digest from the second the approval was
+   signed. It says `not run` when no such record is there, which is also what a missing after-tool hook, a log
+   that was rotated twice (only the current and the `.1` file are read), a hook run without the tag id that
+   the request had, or an agent product that does not run its post hook for a failed call looks like. Without
+   a readable log it says `unknown`. It does not follow a call across a crash of the agent or tell whether the
+   effect of a call that exited 0 happened, and it does not read the gateway log, so a gateway request shows
+   `unknown`.
+7. **Not checked in a browser.** The halt and the outcome are text in the CLI and `doctor`; the dashboard and `top`
+   do not show a halt or an outcome yet, and no page was checked at 1280 or 390 pixels.

@@ -18,6 +18,9 @@ request. \-\-list shows the pending requests, \-\-install stores an approval sig
 Keep the approver key where the agent cannot read it.
 .SH OPTIONS
 .TP
+\fB\-\-action\-log\fR \fIstring\fR
+action log that \-\-list reads to tell whether an approved call ran (default $AGENT_TAG_ACTION_LOG or actions.jsonl next to the launch log)
+.TP
 \fB\-\-dir\fR \fIstring\fR
 approvals directory (default $AGENT_TAG_APPROVALS or approvals/ next to the action log)
 .TP
@@ -34,7 +37,7 @@ print the result as JSON on stdout (no colour, stable keys); errors then go to s
 approver key id, fingerprint or key file (default: the only approver key in the store)
 .TP
 \fB\-\-list\fR
-list the requests waiting for an approval and the approvals in force, and sign nothing
+list the requests waiting for an approval and the approvals in force, and whether the approved calls ran, and sign nothing
 .TP
 \fB\-\-once\fR
 the approval is good for one use only

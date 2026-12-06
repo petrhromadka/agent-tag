@@ -108,9 +108,24 @@ func (a *App) doHook(o audit.Options, ref string) (refusal string, err error) {
 		rec.TagID = ref
 	}
 	if o.Phase == audit.Pre {
-		refusal = a.gateCall(call, &rec, approval.DirFor(dir))
+		if refusal = a.haltCall(&rec); refusal == "" {
+			refusal = a.gateCall(call, &rec, approval.DirFor(dir))
+		}
 	}
 	return refusal, audit.Append(audit.Path(dir), rec)
+}
+
+// haltCall refuses a tool call while an emergency halt order covers the agent's tag
+// (docs/halt.md), before any policy, scope or approval is looked at: nothing
+// lets a call through a halt. It records the decision and returns the text
+// to refuse the call with, or "" when nothing is halted.
+func (a *App) haltCall(rec *audit.Record) string {
+	e := haltStateOf("").For(rec.TagID)
+	if e == nil {
+		return ""
+	}
+	rec.Decision, rec.Halt = audit.DeniedHalt, e.ID()
+	return haltMessage(e)
 }
 
 // hookPolicy loads the hook policy: the machine policy directory's

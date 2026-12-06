@@ -392,6 +392,16 @@ the scope is a 403 with the reason `tool-scope` (code `agent_tag_tool_scope`) an
 refused request uses no quota. A gateway older than v57 ignores the scope. The authorization endpoint (`--authz`)
 knows no upstream: it judges only the MCP server of the path.
 
+## Emergency halt
+
+While an [emergency halt](halt.md) covers a request, the gateway answers **503** with the reason `halted`
+(`Agent-Tag-Deny-Reason: halted`, code `agent_tag_halted`) and the halt id as the rule, in `observe` mode as in
+`require` mode, before the route, the policy, the quotas and the upstream are touched. A halt for one owner covers
+the requests whose tag names that owner's key; a halt for every agent covers every request, tagged or not. The log
+record has `deny_reason: halted` and `halt`. The gateway reads the orders in its account's store and in the machine
+policy directory at most once a second, so a halt and its clearing reach a running gateway within moments. It does
+not look at `--pub` keys: the order is verified with the trust of the machine policy or of the account.
+
 ## Operations
 
 This is what to run the gateway in production with: probes for the load balancer, metrics for the

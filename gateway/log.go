@@ -71,6 +71,10 @@ type LogRecord struct {
 	TokensOut int64  `json:"tokens_out,omitempty"`
 	Usage     string `json:"usage,omitempty"`
 
+	// Halt is the id of the emergency halt order that refused the request
+	// (reason "halted").
+	Halt string `json:"halt,omitempty"`
+
 	// Approval is "required" or "granted" when a require_approval rule of the
 	// policy matched the request (valid proof). ApprovalRule is the rule,
 	// ApprovalRequest the request id ('agent-tag approve' takes it) and, for

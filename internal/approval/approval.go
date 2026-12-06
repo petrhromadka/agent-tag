@@ -336,6 +336,10 @@ type Entry struct {
 	// Previous says why an earlier approval no longer counts, for a pending
 	// request that had one: "expired", "used" or an error text.
 	Previous string
+	// Grant is the approval that was stored for the request, valid or not
+	// (a pending request whose approval expired or was used up has one):
+	// RunOf asks whether the call ran after it.
+	Grant *tag.Approval
 }
 
 // Scan lists the requests of the directory, newest refusal first. A request
@@ -357,6 +361,9 @@ func Scan(dir string, now time.Time, approvers tag.TrustSet) ([]Entry, error) {
 		}
 		e := Entry{Request: r, State: Pending}
 		a, err := grantOf(dir, r, approvers, now)
+		if a != nil && (err == nil || errors.Is(err, ErrUsed) || errors.Is(err, ErrExpired)) {
+			e.Grant = a
+		}
 		switch {
 		case err == nil:
 			e.State, e.Approval = Approved, a

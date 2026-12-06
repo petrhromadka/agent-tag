@@ -76,6 +76,11 @@ func (m Mode) Action() string {
 // puts in scope (untagged: stop).
 const ReasonUntagged = "untagged"
 
+// ReasonHalted is the reason of a tagged agent that an emergency halt order
+// covers (docs/halt.md): the person who halted wants it stopped, whatever its
+// tag says.
+const ReasonHalted = "halted"
+
 // Finding is an agent the enforcer acts on.
 type Finding struct {
 	// Reason is why: revoked, expired, not-yet-valid, binding-mismatch:<kind>

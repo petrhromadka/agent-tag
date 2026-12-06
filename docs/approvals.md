@@ -123,7 +123,8 @@ agent-tag approve <request id | request file> [--ttl 10m] [--once]
 | `--key FILE` | The approver private key (default: the one in the store). An owner key is refused. |
 | `--dir DIR` | The approvals directory (default as above). |
 | `--yes` | Do not ask. Without a terminal and without `--yes` the command refuses, so a script cannot approve by accident. |
-| `--list` | List the requests (`--json` for scripts): pending, approved, and why an earlier approval no longer counts (`expired`, `used`). |
+| `--list` | List the requests (`--json` for scripts): pending, approved, and why an earlier approval no longer counts (`expired`, `used`), and for every approval whether the approved call [ran](#did-the-approved-call-run). |
+| `--action-log FILE` | With `--list`: the action log to read for that (default `$AGENT_TAG_ACTION_LOG`, else `actions.jsonl` next to the launch log; the rotated `.1` file is read too). |
 | `--install FILE` | Store an approval that was signed on another machine (`approve ... --out FILE` there). It is verified against the trusted approvers first. |
 | `--out FILE` | Also write the token to a file. |
 | `--json` | Machine-readable output. |
@@ -131,6 +132,38 @@ agent-tag approve <request id | request file> [--ttl 10m] [--once]
 `approve` prints the call as the agent made it (secrets such as `Authorization: Bearer ...`,
 `--password x`, `TOKEN=x` words and the credentials in URLs are replaced by `***`, and control
 characters are removed, so a call cannot rewrite what you read), then asks `Approve for 10m? [y/N]`.
+
+### Did the approved call run?
+
+An approval says a person allowed a call. It does not say the agent made it: the agent may have
+given up, run something else, or been stopped. `approve --list` joins each approval to the agent's
+own after-tool hook record of the same call, the PostToolUse record of the [action log](audit.md):
+the same tag, tool, MCP server and tool, and arguments digest as the request, written at or after the
+second the approval was signed.
+
+```
+apr_c896e13f0f8267c8  approved  hook  Bash: git push origin main
+  until 2026-12-06T12:02:39Z, rule git-push, asked 1 time(s), last 2026-12-06T11:52:38.64Z
+  approved, ran (exit 0), last run 2026-12-06T11:53:10Z
+apr_4f674e725bb8669a  approved  hook  Bash: git push origin dev
+  until 2026-12-06T12:02:39Z, rule git-push, asked 1 time(s), last 2026-12-06T11:52:38.64Z
+  approved, not run
+apr_9a0e17c4d2b35f68  approved  hook  Bash: git push origin feature
+  until 2026-12-06T12:02:39Z, rule git-push, asked 1 time(s), last 2026-12-06T11:52:38.64Z
+  approved, ran, failed (exit 1), last run 2026-12-06T11:53:41Z
+```
+
+| Outcome (`ran.outcome` in `--json`) | Text | Meaning |
+| --- | --- | --- |
+| `ran` | `approved, ran (exit 0)` | A post record of the call exists and it ended well: exit status 0, or, where the agent gives no exit status, `(ok)`; `(status unknown)` for an agent that runs its after-tool hook whatever happened (Codex). |
+| `failed` | `approved, ran, failed (exit 1)` | A post record exists and the call failed (a non-zero exit status, or an error the hook input carries). |
+| `not-run` | `approved, not run` | The log was read and holds no post record of the call after the approval. |
+| `unknown` | `approved, outcome unknown` | No action log could be read, or the request is a gateway request (the [gateway log](gateway.md) has those). |
+
+An approval for repeated use can be run more than once; the text then adds `, 3 runs`, and the
+state is that of the latest run. A pending request whose earlier approval expired or was used up
+shows what became of that approval, as `earlier approval: ...`. The join is only as good as the
+agent's after-tool hook: see [Approved calls in limits](limits.md#emergency-halt-and-approved-calls).
 
 ## The gateway
 

@@ -1,0 +1,50 @@
+.TH AGENT\-TAG\-HALT 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-halt \- emergency stop: refuse every tool call, launch and gateway request until cleared
+.SH SYNOPSIS
+.B agent\-tag
+halt [\-\-owner <key id>] [\-\-reason <text>] [\-\-machine] | \-\-clear | \-\-status
+.SH DESCRIPTION
+.PP
+Emergency stop: refuse every tool call, launch and gateway request until cleared.
+.PP
+Signs a halt order with your owner key and stores it (your store, or with \-\-machine the machine
+policy directory, which an agent running as you cannot remove). While it is in force the hook
+refuses every tool call (exit 2, decision denied:halt), 'run' and 'wrap' refuse to start an agent
+(exit 125), the gateway answers 503 with the reason halted, and 'watch \-\-enforce=stop' ends the
+tagged agents that run. \-\-owner halts only the agents whose tag was issued by that owner key. An
+order that is there but cannot be verified halts every agent. \-\-clear removes the order; \-\-status
+shows what is in force.
+.SH OPTIONS
+.TP
+\fB\-\-clear\fR
+remove the halt order, in the store and in the machine policy directory, so that the agents work again
+.TP
+\fB\-\-home\fR \fIstring\fR
+state directory (default $AGENT_TAG_HOME or the user config dir)
+.TP
+\fB\-\-json\fR
+print the result as JSON on stdout (no colour, stable keys); errors then go to stderr as JSON too
+.TP
+\fB\-\-key\fR \fIstring\fR
+owner key that signs the order: key id, fingerprint or key file (default: the only owner key in the store)
+.TP
+\fB\-\-machine\fR
+keep the order in the machine policy directory, which every account's agents obey and an agent's account cannot remove (needs an administrator)
+.TP
+\fB\-\-owner\fR \fIstring\fR
+halt only the agents whose tag was issued by this owner key (a key id or fingerprint); default: every agent
+.TP
+\fB\-\-reason\fR \fIstring\fR
+why, for the agents' refusals and the log (at most 240 characters)
+.TP
+\fB\-\-status\fR
+show the orders in force and sign nothing
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag halt \-\-reason "leaked API key, investigating"
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

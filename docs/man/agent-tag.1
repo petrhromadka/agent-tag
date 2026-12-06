@@ -45,6 +45,9 @@ write and check a signed evidence bundle of the logs, the reconcile output and t
 .B agent\-tag approve
 sign a short\-lived human approval for a tool call or gateway route that a rule holds. See agent\-tag\-approve(1).
 .TP
+.B agent\-tag halt
+emergency stop: refuse every tool call, launch and gateway request until cleared. See agent\-tag\-halt(1).
+.TP
 .B agent\-tag integrate
 print the hook and wrapper configuration for an agent. See agent\-tag\-integrate(1).
 .TP
@@ -180,6 +183,7 @@ A tag issued or imported on this machine.
 .BR agent\-tag\-evidence\-export (1),
 .BR agent\-tag\-evidence\-verify (1),
 .BR agent\-tag\-approve (1),
+.BR agent\-tag\-halt (1),
 .BR agent\-tag\-integrate (1),
 .BR agent\-tag\-catalog (1),
 .BR agent\-tag\-list (1),

@@ -42,6 +42,9 @@ type base struct {
 	// approvals is where approvals of gated requests are looked up and
 	// refused requests are written; nil: no approvals directory.
 	approvals *Approvals
+	// halt is asked for every request whether an emergency halt order
+	// covers it; nil: none is looked for.
+	halt HaltFunc
 }
 
 func newBase(v *Verifier, mode string, authz bool, maxBody int64, log Logger, hostname string, sessions []string, now func() time.Time) (base, error) {

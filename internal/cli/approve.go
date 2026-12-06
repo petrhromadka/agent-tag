@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/petrhromadka/agent-tag/internal/approval"
+	"github.com/petrhromadka/agent-tag/internal/audit"
 	"github.com/petrhromadka/agent-tag/internal/marker"
 	"github.com/petrhromadka/agent-tag/internal/registry"
 	"github.com/petrhromadka/agent-tag/internal/store"
@@ -80,7 +81,8 @@ func (a *App) approve(args []string) int {
 	keyRef := fs.String("key", "", "approver key id, fingerprint or key file (default: the only approver key in the store)")
 	dirFlag := fs.String("dir", "", "approvals directory (default $AGENT_TAG_APPROVALS or approvals/ next to the action log)")
 	yes := fs.Bool("yes", false, "do not ask for confirmation (needed when not run from a terminal)")
-	list := fs.Bool("list", false, "list the requests waiting for an approval and the approvals in force, and sign nothing")
+	list := fs.Bool("list", false, "list the requests waiting for an approval and the approvals in force, and whether the approved calls ran, and sign nothing")
+	actionLog := fs.String("action-log", "", "action log that --list reads to tell whether an approved call ran (default $AGENT_TAG_ACTION_LOG or actions.jsonl next to the launch log)")
 	install := fs.String("install", "", "verify an approval token signed elsewhere (a file, or - for stdin) and store it for the hook and the gateway")
 	out := fs.String("out", "", "also write the approval token to this file")
 	asJSON := a.jsonFlag(fs)
@@ -103,7 +105,7 @@ func (a *App) approve(args []string) int {
 			a.errorf("approve --list takes no request")
 			return exitUsage
 		}
-		return a.approveList(s, dir, *asJSON)
+		return a.approveList(s, dir, *actionLog, *asJSON)
 	case *install != "":
 		if len(pos) != 0 {
 			a.errorf("approve --install takes the approval, not a request")
@@ -294,9 +296,38 @@ type approvalRow struct {
 	Once     bool   `json:"once,omitempty"`
 	Previous string `json:"previous,omitempty"`
 	Command  string `json:"command"`
+	// Ran says whether the call of an approved request ran, from the post
+	// records of the action log: absent without an approval on file.
+	Ran *ranRow `json:"ran,omitempty"`
 }
 
-func (a *App) approveList(s *store.Store, dir string, asJSON bool) int {
+// ranRow is the outcome of an approval: "ran", "failed", "not-run" or
+// "unknown", the words of it, and for a call that ran, how often, when last
+// and how it ended.
+type ranRow struct {
+	Outcome  string `json:"outcome"`
+	Text     string `json:"text"`
+	Runs     int    `json:"runs,omitempty"`
+	Last     string `json:"last,omitempty"`
+	Status   string `json:"status,omitempty"`
+	ExitCode *int   `json:"exit_code,omitempty"`
+}
+
+// actionLogFiles returns the action log files that tell whether an approved call ran: the rotated
+// file first, then the current one.
+func actionLogFiles(flagValue string) ([]string, error) {
+	path := flagValue
+	if path == "" {
+		dir, err := marker.Dir()
+		if err != nil {
+			return nil, fmt.Errorf("cannot locate the action log: %w", err)
+		}
+		path = audit.Path(dir)
+	}
+	return []string{path + ".1", path}, nil
+}
+
+func (a *App) approveList(s *store.Store, dir, actionLog string, asJSON bool) int {
 	trust, err := approverTrust(s)
 	if err != nil {
 		a.errorf("note: %v (no approval counts as in force)", err)
@@ -307,6 +338,23 @@ func (a *App) approveList(s *store.Store, dir string, asJSON bool) int {
 		a.errorf("%v", err)
 		return exitInvalid
 	}
+	want := map[string]bool{}
+	for _, e := range entries {
+		if e.Grant != nil {
+			want[e.Request.Digest] = true
+		}
+	}
+	var runs approval.Runs
+	if len(want) > 0 {
+		files, err := actionLogFiles(actionLog)
+		if err == nil {
+			runs, err = approval.ReadRuns(files, want)
+		}
+		if err != nil {
+			a.errorf("note: %v (whether the approved calls ran is not known)", err)
+			runs = approval.Runs{}
+		}
+	}
 	rows := make([]approvalRow, 0, len(entries))
 	for _, e := range entries {
 		r := e.Request
@@ -314,6 +362,12 @@ func (a *App) approveList(s *store.Store, dir string, asJSON bool) int {
 			Count: r.Count, Created: r.Created, Last: r.Last, Previous: e.Previous, Command: r.Command()}
 		if e.Approval != nil {
 			row.Expires, row.Once = stampOf(e.Approval.ExpiresAt), e.Approval.Once
+		}
+		if ran, ok := e.RunOf(runs); ok {
+			row.Ran = &ranRow{Outcome: ran.Outcome, Text: ran.Text(), Runs: ran.Count, Status: ran.Status, ExitCode: ran.ExitCode}
+			if ran.Count > 0 {
+				row.Ran.Last = stampOf(ran.Last.Unix())
+			}
 		}
 		rows = append(rows, row)
 	}
@@ -336,6 +390,22 @@ func (a *App) approveList(s *store.Store, dir string, asJSON bool) int {
 			line = "until " + r.Expires + ", " + line
 		}
 		fmt.Fprintf(a.Stdout, "  %s\n", st.dim(line))
+		if r.Ran != nil {
+			text := r.Ran.Text
+			if r.State == approval.Pending {
+				text = "earlier approval: " + text // it expired or was used up
+			}
+			if r.Ran.Last != "" {
+				text += ", last run " + r.Ran.Last
+			}
+			colour := st.green
+			if r.Ran.Outcome == approval.OutcomeFailed {
+				colour = st.red
+			} else if r.Ran.Outcome != approval.OutcomeRan {
+				colour = st.yellow
+			}
+			fmt.Fprintf(a.Stdout, "  %s\n", colour(text))
+		}
 		if r.State == approval.Pending {
 			fmt.Fprintf(a.Stdout, "  %s\n", r.Command)
 		}

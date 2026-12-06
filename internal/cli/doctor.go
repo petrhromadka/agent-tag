@@ -164,6 +164,32 @@ func (r *doctorRun) run() {
 	r.wazuh()
 	r.section = "Clock"
 	r.clock()
+	r.halted()
+}
+
+// halted warns while an emergency halt order is in force: the agents refuse to work, and a
+// machine that is set up well and cannot run an agent is what a person looks at doctor for. Nothing
+// is added when no order is there.
+func (r *doctorRun) halted() {
+	st := haltState(r.s)
+	if len(st) == 0 {
+		return
+	}
+	r.section = "Emergency halt"
+	for _, row := range haltRows(st) {
+		who := "every agent"
+		if row.Owner != "" {
+			who = "the agents of owner key " + row.Owner
+		}
+		detail := row.Reason
+		if row.Invalid != "" {
+			detail = "the file cannot be used (" + row.Invalid + "), which halts every agent"
+		}
+		if detail == "" {
+			detail = "no reason given"
+		}
+		r.warn("halt "+row.ID, "when the cause is dealt with, a person clears it: 'agent-tag halt --clear' ('agent-tag halt --status' shows it)", "%s halted in %s (%s): %s", who, row.Path, row.Source, detail)
+	}
 }
 
 // privateMode reports whether m gives no access to group and others.

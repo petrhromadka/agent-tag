@@ -17,6 +17,7 @@ import (
 
 	"github.com/petrhromadka/agent-tag/gateway"
 	"github.com/petrhromadka/agent-tag/internal/chain"
+	"github.com/petrhromadka/agent-tag/internal/halt"
 	"github.com/petrhromadka/agent-tag/internal/statuslist"
 	"github.com/petrhromadka/agent-tag/internal/store"
 	"github.com/petrhromadka/agent-tag/internal/tag"
@@ -227,10 +228,10 @@ func (a *App) gateway(args []string) int {
 	var handler http.Handler
 	if *authz {
 		handler, err = gateway.NewAuthz(gateway.AuthzConfig{Verifier: verifier, Mode: *mode, Prefix: *authzPrefix,
-			TrustForwarded: *trustForwarded, MaxBody: bodyLimit, Policy: policies, UpstreamIdentity: identity, Approvals: approvals, Log: logger, SessionHeaders: sessions})
+			TrustForwarded: *trustForwarded, MaxBody: bodyLimit, Policy: policies, UpstreamIdentity: identity, Approvals: approvals, Halt: gatewayHalt(s), Log: logger, SessionHeaders: sessions})
 	} else {
 		handler, err = gateway.NewProxy(gateway.ProxyConfig{Verifier: verifier, Routes: parsed, Mode: *mode,
-			MaxBody: bodyLimit, Policy: policies, UpstreamIdentity: identity, Approvals: approvals, Log: logger, SessionHeaders: sessions})
+			MaxBody: bodyLimit, Policy: policies, UpstreamIdentity: identity, Approvals: approvals, Halt: gatewayHalt(s), Log: logger, SessionHeaders: sessions})
 	}
 	if err != nil {
 		a.errorf("gateway: %v", err)
@@ -337,6 +338,30 @@ func approvalNote(n int, sep string) string {
 		return ""
 	}
 	return sep + plural(n, "require_approval rule")
+}
+
+// gatewayHalt returns the gateway's halt check: whether an emergency halt order
+// in the machine policy directory or in the store of the gateway's account
+// covers the agents of an owner key. The orders are read at most once a
+// second, so that a halt, and its clearing, reach a running gateway within
+// moments and a request costs nothing while none is in force.
+func gatewayHalt(s *store.Store) gateway.HaltFunc {
+	var mu sync.Mutex
+	var state halt.State
+	var read time.Time
+	return func(kid string) *gateway.HaltOrder {
+		mu.Lock()
+		if time.Since(read) >= time.Second {
+			state, read = haltState(s), time.Now()
+		}
+		st := state
+		mu.Unlock()
+		e := st.ForKey(kid)
+		if e == nil {
+			return nil
+		}
+		return &gateway.HaltOrder{ID: e.ID(), Reason: e.Reason()}
+	}
 }
 
 // gatewayApprovals returns where the gateway keeps approvals: the approvals
