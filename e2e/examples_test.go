@@ -13,11 +13,18 @@ import (
 
 // TestExamples runs the scenarios of examples/ the way a reader does, with
 // sh, and checks that each one prints what its README promises: a tagged
-// session, verify and scan, reconcile against sample telemetry, and the
-// gateway with a fake model API. The scripts build the two helper programs
+// session, verify and scan, reconcile against sample telemetry, the
+// gateway with a fake model API, a revocation that ends a running agent,
+// a human approval of a held tool call and drift of an agent's
+// configuration. A script exits non-zero when the behaviour it shows does not
+// happen, and has to finish within exampleBudget. The scripts build the two helper programs
 // with the Go toolchain themselves and run against the agent-tag binary of
 // this test. They are POSIX sh and not run on Windows (examples/README.md).
 func TestExamples(t *testing.T) {
+	// The budget of examples/README.md: "each runs in under 90 seconds". The scripts take a few
+	// seconds; the rest is the build of the helpers and a loaded runner.
+	const exampleBudget = 90 * time.Second
+
 	if runtime.GOOS == "windows" {
 		t.Skip("the examples are POSIX sh scripts for Linux and macOS")
 	}
@@ -52,6 +59,25 @@ func TestExamples(t *testing.T) {
 			"forwarded 200 verified /openai/v1/chat/completions", "rejected 401 untagged /anthropic/v1/messages",
 			"(launch log)", "Done.",
 		}},
+		{"05-revoke-a-running-agent.sh", []string{
+			"are still running", "revoked agt2_", "revoked: r", "the tag was revoked at",
+			"reason=revoked action=report outcome=reported",
+			"reason=revoked action=stop outcome=terminated",
+			": gone", "is not the revocation's to stop: still running", "Done.",
+		}},
+		{"06-human-approval.sh", []string{
+			"hook> allowed (exit 0)", "hook> refused (exit 2)", "this tool call needs a human approval",
+			"approved apr_", "(10m0s, one use)", "the approval was for one use and is used up",
+			"intact", "tail:        none: the last record is attested", `"approval":"granted"`, `"approved_by":`,
+			"signer pinned: the signer is the key you named", "does not match the manifest",
+			"(exit 1, as expected)", "Done.",
+		}},
+		{"07-config-drift.sh", []string{
+			"nothing is new, changed or removed", "agent BOM valid", "2 new, 2 changed, 0 removed",
+			"the executable's content", "the file's content", "project-hook",
+			"fail  drift      MCP server docs-helper", "agent BOM not valid",
+			"config-unapproved-at-launch", "(exit 1, as expected)", "Done.",
+		}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.script, func(t *testing.T) {
@@ -61,7 +87,11 @@ func TestExamples(t *testing.T) {
 			tmp := t.TempDir()
 			c := exec.CommandContext(ctx, sh, filepath.Join("..", "examples", tc.script))
 			c.Env = append(os.Environ(), "AGENT_TAG_BIN="+bin, "TMPDIR="+tmp)
+			began := time.Now()
 			out, err := c.CombinedOutput()
+			if took := time.Since(began); err == nil && took > exampleBudget {
+				t.Errorf("%s took %s, want less than %s", tc.script, took.Round(time.Second), exampleBudget)
+			}
 			if err != nil {
 				t.Fatalf("%s: %v\n%s", tc.script, err, out)
 			}

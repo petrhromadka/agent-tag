@@ -100,6 +100,7 @@ Linux, macOS and Windows.
 | v66 | Docs truth pass after v0.35.0: SECURITY.md, GOVERNANCE.md, CONTRIBUTING.md, `limits.md` and the getting-started page say that `v0.35.0` exists and which versions get fixes; the README, SECURITY.md and the specification say what limit 7 says about revocation (`watch --enforce=stop` ends a running agent, opt-in); the README capability table has a **Since** column (`v0.35.0` or `main`) and the `go install ...@main` alternative; the quick start shows the output of `issue` under `issue`; the two broken tables of the CLI reference render; `mkdir -p` before the completion scripts, bash for `gen-man.sh`, `--out` for the release build in `install.md` (done) | A new user installed `v0.35.0` and met `unknown command` on 13 commands the README presented as available, a security reviewer found a policy that said no release existed, and the README said a revoked agent keeps running although v40 stops it |
 | v67 | Executable docs: an end-to-end test (`e2e/docs_test.go`) runs the commands of the README ("Try it in 60 seconds", "Quick start"), `getting-started.md` and `onboarding.md` in a sandbox account against the built binary, with `sh -c "echo hello"` for the agent, and compares the output the pages show with the real output (ids, times, paths and process ids are placeholders); a marker comment in front of every `sh` and `text` block says run, output or skip with a reason; `TestCLIReferenceMatchesHelp` checks `docs/reference/cli.md` against `agent-tag man` in both directions (a documented command or flag that does not exist, a command or flag that is neither on the page nor on the list of flags left out on purpose); both run in the `test` job on Linux, macOS and Windows in a few seconds; the page now documents `--home` and the bindings, `--pub`, `--revocations` and `--host` flags of `issue`, `verify` and `run` (done) | The commands of the README were checked once by hand (the audit of round 2) and nothing kept them true: a renamed flag or a changed output line would have reached a new user first |
 | v71 | Fuzz the parsers of untrusted input: 67 native fuzz targets in 26 packages (every reconcile telemetry reader, the launch, action, gateway and chain log readers, receipts, the DSSE and in-toto BOM verifier, status lists, approval records, the agent-config parsers of `inventory`, and `reconcile` itself); `scripts/fuzz.sh` takes `--shard K/N` and `--check-docs`, the `fuzz` workflow runs eight slices so the weekly 5-minute run covers every target inside the job limit (done) | SECURITY.md puts a crafted telemetry export, launch log, gateway log or catalog file that crashes the process in scope and only 11 targets, none of them a reader of those files, existed |
+| v72 | Five-minute quickstart and three new examples: `docs/quickstart.md` (install, `init`, `run`, `top --once`, `scan`, `report`, `revoke`, with the output of every command, run by v67's test) and `examples/05-revoke-a-running-agent.sh` (`watch --enforce` in report mode, then `--enforce=stop` ends a revoked agent and its child, an untagged agent is left alone), `06-human-approval.sh` (a `git push` held by a `require_approval` rule, `approve`, one use, `audit verify`, a signed evidence bundle that fails when a byte changes) and `07-config-drift.sh` (`inventory baseline` and `diff`, a signed BOM that stops verifying, `scan --inventory`, `report`), run with the other four by `TestExamples` in under 90 s each; the examples now run with `HOME` and the working directory in their scratch directory (done) | the README still sent a new reader to four scenarios that show nothing of v38, v39, v40, v42, v49 or v52, and had no page that walks the first five minutes |
 
 ### v2: Honest baseline
 
@@ -2368,7 +2369,7 @@ test that finds the next one.
 - Not done: see [limits](limits.md#executable-docs). Only four pages are run (not `install.md`, `doctor.md`, `scan.md`, `report.md`, the
   examples' README); `go install`, the `install.sh` download, Docker, `agent-tag top`, the interactive `init` and the completion installation
   are skipped with a reason; shown output may omit lines the command prints; the 107 flags on the baseline are not documented; the
-  README's "Try it" and "Quick start" commands are run, but `docs/quickstart.md` (v72) does not exist yet, so it is listed and not run.
+  README's "Try it" and "Quick start" commands are run; `docs/quickstart.md` was added by v72 and is run too.
 
 ### v70: Code scanning findings closed and Best Practices evidence prepared
 
@@ -2427,3 +2428,28 @@ test that finds the next one.
 - Not done: see [limits](limits.md#fuzzing). No OSS-Fuzz or ClusterFuzzLite (a captain call); the readers are fuzzed one at a time through
   their Go API, not through the CLI; there is no corpus kept between CI runs; the gateway's request path and the dashboard's handlers are
   not fuzzed; `git.Read` (a `git` process) and the code that reads a directory tree of skills beyond one `SKILL.md` are not.
+
+### v72: Five-minute quickstart and three new examples
+
+- **`docs/quickstart.md`.** Seven steps: install, `init` (with the agent, kind and purpose of the first tag), `run`, `list`, `top --once` and
+  `scan`, `report --html`, `revoke`. Every block carries a `doctest` marker, so the commands run in v67's sandbox account and the output the
+  page shows is compared with what they print. The README, the docs index and `examples/README.md` link it.
+- **Example 5, revoke a running agent.** A tagged agent with a child process and an untagged agent run; `watch --enforce` in report mode logs
+  one `enforced` record (`report`/`reported`) and ends nothing; after `--enforce=stop` the agent and its child are gone (`terminated`) and the
+  untagged agent still runs. `top --once` and `scan` show the lapsed tag. The script fails if report mode ends anything, if either process of
+  the tree survives 20 s, or if the untagged agent is touched.
+- **Example 6, human approval.** The hooks `integrate --audit` writes are run the way Claude Code runs them (the tool call as JSON on stdin,
+  exit status 2 is a refusal). A `require_approval` rule holds `git push`; `approve --once` lets the retry through once; the second retry and
+  a `git push --force` are held; `audit seal` and `audit verify` find the log intact with the approval recorded (`approved_by`), and
+  `evidence export` / `evidence verify --signer` check a signed bundle that stops verifying after one byte is appended.
+- **Example 7, configuration drift.** A project with a rules file and an MCP server is saved with `inventory baseline` and signed into a BOM
+  (`bom`, `bom verify`); a project `SessionStart` hook, a second server, a changed server program and a rules line are added; `inventory diff`
+  says "2 new, 2 changed, 0 removed" with the reason for each, `bom verify` fails naming the four components, and `report --inventory` lists
+  the findings (`project-hook` first).
+- **The harness.** `examples/lib.sh` now points `HOME` and `XDG_CONFIG_HOME` at the scratch directory after the builds and runs the script
+  there, so the examples read neither the agent configuration of the account that runs them (a `claude` session of the developer showed up as
+  a configuration finding) nor the project files of the checkout. `TestExamples` also fails an example that takes 90 s or more.
+- **Tests:** `TestExamples` has seven cases; `TestDocsExecutable` runs the new page; no new dependency.
+- Not done: see [limits](limits.md#examples-and-the-quickstart-v72). The examples use stand-in agents and a hand-made hook call, not a live
+  Claude Code or Codex; Windows is not covered (the scripts are POSIX shell, use WSL); the quickstart's `top` is shown with `--once`, the
+  interactive view is not tested; nothing is recorded as a terminal cast.
