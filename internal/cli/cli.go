@@ -85,6 +85,7 @@ Commands:
   evidence   write and check a signed evidence bundle of the logs, the reconcile output and the tags
   approve    sign a short-lived human approval for a tool call or gateway route that a rule holds
   halt       emergency stop: refuse every tool call, launch and gateway request until cleared
+  pdp        serve an AuthZEN 1.0 policy decision point that answers from agent-tag's own policies
   integrate  print the hook and wrapper configuration for an agent
   managed    generate and verify the administrator-owned settings files of Claude Code and Codex
   catalog    list and search the AI agents agent-tag knows, and how each can be attached
@@ -169,6 +170,8 @@ func (a *App) Run(args []string) int {
 		return a.approve(rest)
 	case "halt":
 		return a.halt(rest)
+	case "pdp":
+		return a.pdp(rest)
 	case "integrate":
 		return a.integrate(rest)
 	case "managed":

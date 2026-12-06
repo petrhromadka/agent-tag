@@ -6,6 +6,7 @@ import (
 	"sort"
 	"time"
 
+	"github.com/petrhromadka/agent-tag/internal/authzen"
 	"github.com/petrhromadka/agent-tag/internal/chain"
 	"github.com/petrhromadka/agent-tag/internal/telemetry"
 )
@@ -121,6 +122,9 @@ func (a *Aggregator) Add(rec LogRecord) {
 		}
 		if rec.ScopeRoute == ScopeRouteDeny {
 			a.denial(DenyToolScope, rec.ScopeMatcher, rec.Time, 0, false)
+		}
+		if rec.AuthZEN == authzen.StateDeny {
+			a.denial(DenyAuthZEN, "", rec.Time, 0, false)
 		}
 		if rec.Approval == ApprovalRequired {
 			a.denial(DenyApproval, rec.ApprovalRule, rec.Time, 0, false)

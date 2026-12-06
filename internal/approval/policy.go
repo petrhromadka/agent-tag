@@ -14,6 +14,7 @@ import (
 	"unicode"
 
 	"github.com/petrhromadka/agent-tag/internal/audit"
+	"github.com/petrhromadka/agent-tag/internal/authzen"
 	"github.com/petrhromadka/agent-tag/internal/tag"
 )
 
@@ -100,6 +101,10 @@ type HookPolicy struct {
 	// Rules are the require_approval rules, Deny the deny rules.
 	Rules []Rule
 	Deny  []Rule
+	// AuthZEN, when set, names the AuthZEN policy decision point that the
+	// hook asks about every tool call (docs/authzen.md), after the deny rules
+	// and the scope and before the require_approval rules.
+	AuthZEN *authzen.Config
 	// Sources are the files it was read from.
 	Sources []string
 }
@@ -112,12 +117,13 @@ func (p *HookPolicy) Enforced() bool { return p != nil && p.Mode == ModeEnforce 
 func (p *HookPolicy) ScopeEnforced() bool { return p != nil && p.ScopeMode == ModeEnforce }
 
 type policyFile struct {
-	V               int    `json:"v"`
-	Mode            string `json:"mode,omitempty"`
-	ScopeMode       string `json:"scope_mode,omitempty"`
-	Workspace       string `json:"workspace,omitempty"`
-	RequireApproval []Rule `json:"require_approval"`
-	Deny            []Rule `json:"deny,omitempty"`
+	V               int             `json:"v"`
+	Mode            string          `json:"mode,omitempty"`
+	ScopeMode       string          `json:"scope_mode,omitempty"`
+	Workspace       string          `json:"workspace,omitempty"`
+	RequireApproval []Rule          `json:"require_approval"`
+	Deny            []Rule          `json:"deny,omitempty"`
+	AuthZEN         *authzen.Config `json:"authzen,omitempty"`
 }
 
 var ruleIDRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
@@ -138,7 +144,12 @@ func ParsePolicy(data []byte) (*HookPolicy, error) {
 	if f.V != PolicyVersion {
 		return nil, fmt.Errorf("hook policy: v must be %d", PolicyVersion)
 	}
-	p := &HookPolicy{Mode: ModeReport, ScopeMode: ModeReport, Workspace: f.Workspace, Rules: f.RequireApproval, Deny: f.Deny}
+	p := &HookPolicy{Mode: ModeReport, ScopeMode: ModeReport, Workspace: f.Workspace, Rules: f.RequireApproval, Deny: f.Deny, AuthZEN: f.AuthZEN}
+	if p.AuthZEN != nil {
+		if err := p.AuthZEN.Normalize(); err != nil {
+			return nil, fmt.Errorf("hook policy: %w", err)
+		}
+	}
 	switch f.Mode {
 	case "", ModeReport:
 	case ModeEnforce:
@@ -237,6 +248,7 @@ type Source struct {
 // machine policy's. It returns nil when none of the files exists.
 func LoadPolicy(sources ...Source) (*HookPolicy, error) {
 	var merged *HookPolicy
+	var authzenFrom string
 	seen := map[string]string{}
 	for _, src := range sources {
 		p := src.Path
@@ -281,6 +293,12 @@ func LoadPolicy(sources ...Source) (*HookPolicy, error) {
 				return nil, fmt.Errorf("hook policy: rule id %q is in %s and in %s", r.ID, other, p)
 			}
 			seen[r.ID] = p
+		}
+		if pol.AuthZEN != nil {
+			if merged.AuthZEN != nil {
+				return nil, fmt.Errorf("hook policy: authzen is set in %s and in %s (one policy decision point)", authzenFrom, p)
+			}
+			merged.AuthZEN, authzenFrom = pol.AuthZEN, p
 		}
 		merged.Rules = append(merged.Rules, pol.Rules...)
 		merged.Deny = append(merged.Deny, pol.Deny...)

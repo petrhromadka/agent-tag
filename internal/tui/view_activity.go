@@ -181,6 +181,16 @@ func (p *painter) activityDetail(c *call) []dline {
 			}
 			out = append(out, dline{label: "scope", value: p.join(scopeWord(c.pre.Scope), Sanitize(c.pre.ScopeMatcher), labeled("by", Sanitize(c.pre.ScopeBy)), Sanitize(c.pre.ScopeDetail)), st: st})
 		}
+		if c.pre.AuthZEN != "" {
+			st := p.th.Dim
+			if c.pre.AuthZEN != "allow" {
+				st = p.th.Warn
+				if c.denied() {
+					st = p.th.Class[ClassInvalid]
+				}
+			}
+			out = append(out, dline{label: "pdp", value: p.join(Sanitize(c.pre.AuthZEN), Sanitize(c.pre.AuthZENReason)), st: st})
+		}
 	}
 	if ag := m.agentOf(a); ag != nil {
 		out = append(out, dline{label: "agent", badge: ag.Class.Symbol(p.ascii) + " " + ag.Class.Label(), badgeSt: p.th.Badge[ag.Class],

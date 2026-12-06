@@ -60,7 +60,8 @@ func TestSchemaMatchesRecord(t *testing.T) {
 	}
 	for name, want := range map[string][]string{
 		"phase":      {Pre, Post},
-		"decision":   {Allow, Deny, DeniedScope, DeniedRule, DeniedHalt, Ask},
+		"decision":   {Allow, Deny, DeniedScope, DeniedRule, DeniedHalt, DeniedAuthZEN, Ask},
+		"authzen":    {AuthZENAllow, AuthZENDeny, AuthZENWouldDeny, AuthZENError},
 		"scope":      {ScopeDenied, ScopeWouldDeny, ScopeCannotTell},
 		"approval":   {ApprovalRequired, ApprovalGranted},
 		"status":     {StatusOK, StatusError, StatusUnknown},
@@ -81,7 +82,7 @@ func TestSchemaMatchesRecord(t *testing.T) {
 	}
 	for name, want := range map[string]int{"tool": MaxTool, "mcp_server": MaxTool, "mcp_tool": MaxTool, "event": MaxTool,
 		"summary": MaxSummary, "session_id": MaxID, "call_id": MaxID, "args": MaxArgs, "approval_rule": MaxTool,
-		"scope_by": MaxTool, "scope_matcher": MaxTool, "scope_detail": MaxSummary} {
+		"scope_by": MaxTool, "scope_matcher": MaxTool, "scope_detail": MaxSummary, "authzen_reason": MaxSummary} {
 		if got := limit(name); got != want {
 			t.Errorf("%s: the schema limits it to %d bytes, the code to %d", name, got, want)
 		}

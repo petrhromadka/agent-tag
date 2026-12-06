@@ -78,7 +78,8 @@ Read `actions.jsonl` (`approval` is `required` on every call a rule would have h
 | `workspace` | An absolute path, the workspace for `outside_workspace`. Default: the working directory the hook input names, else the one the hook runs in. |
 | `require_approval` | The rules. The first that matches gates the call. |
 | `deny` | Rules that refuse a call outright, with the same matchers ([scope and deny rules](#scope-and-deny-rules)). |
-| `scope_mode` | `report` (default) or `enforce`: whether a call outside the tag's scope, or one that a `deny` rule matches, is refused. Separate from `mode`; the strictest of the files wins. |
+| `scope_mode` | `report` (default) or `enforce`: whether a call outside the tag's scope, or one that a `deny` rule matches, is refused. Separate from `mode`; the strictest of the files wins. It also decides whether a denial of the `authzen` policy decision point refuses the call. |
+| `authzen` | An [AuthZEN](authzen.md) policy decision point the hook asks about every call: `url`, `timeout`, `on_error`, `cache_ttl`, `token_env` and `launch`. At most one across the files ([Ask a policy decision point](#ask-a-policy-decision-point)). |
 
 A rule has an `id` (unique across both files), an optional `message` (up to 512 bytes; the
 operator's note to the agent's user and to the approver) and at least one matcher. A rule
@@ -312,6 +313,15 @@ and `scope_detail` (the value, redacted and cut) for any call the scope or a rul
 `agent-tag top` shows the scope on the agent and marks the refused calls (`denied`) and those that would be (`would deny`)
 on the Activity tab; the dashboard shows the scope on the agent's card and in Tags, and marks the calls on the
 timeline. A [gateway](gateway.md#tool-scope-on-the-route) maps the `hosts` and `mcp_servers` of the scope onto its routes.
+
+### Ask a policy decision point
+
+The hook policy can also name an [AuthZEN](authzen.md) policy decision point, in an `authzen` member
+(`{"url": "https://pdp.example.com", "timeout": "2s", "on_error": "deny", "cache_ttl": "30s"}`). The hook asks it about
+every call that the halt, the deny rules and the scope let through, before the `require_approval` rules: a denial is
+`denied:authzen` in enforce mode (`scope_mode`), `authzen: would-deny` in report mode, and the PDP's reason is on stderr and in
+the record. A PDP that cannot answer is a refusal when `on_error` is `deny` (the default) and a pass when it is `allow`. See
+[AuthZEN](authzen.md).
 
 ## What it is not
 

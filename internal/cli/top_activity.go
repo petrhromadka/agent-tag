@@ -136,7 +136,7 @@ func activityOf(r audit.Record, at time.Time) tui.Activity {
 	a := tui.Activity{
 		Time: at, Source: audit.SourceHook, Phase: r.Phase, Event: r.Event, Kind: r.Kind, Host: r.Host, TagID: r.TagID, LaunchID: r.LaunchID,
 		SessionID: r.SessionID, CallID: r.CallID, Tool: r.Tool, Class: r.Class, Summary: r.Summary, Decision: r.Decision, Status: r.Status,
-		Scope: r.Scope, ScopeBy: r.ScopeBy, ScopeMatcher: r.ScopeMatcher, ScopeDetail: r.ScopeDetail,
+		Scope: r.Scope, ScopeBy: r.ScopeBy, ScopeMatcher: r.ScopeMatcher, ScopeDetail: r.ScopeDetail, AuthZEN: r.AuthZEN, AuthZENReason: r.AuthZENReason,
 		ArgsBytes: r.ArgsBytes,
 	}
 	if r.Source == audit.SourceOTel {

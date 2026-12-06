@@ -642,6 +642,22 @@ The policy narrows what a verified agent may do; it does not make the proof stro
 only traffic that reaches the gateway, and the owner name it matches is the display name the
 owner signed into the tag.
 
+### AuthZEN policy decision point
+
+A policy can name an [AuthZEN 1.0](authzen.md) policy decision point that the gateway asks about every request with a valid proof,
+after the tool scope and the deny and allow rules, before approvals and quotas:
+
+```json
+{"version": 1, "authzen": {"url": "https://pdp.example.com", "timeout": "2s", "on_error": "deny", "cache_ttl": "30s"}}
+```
+
+The subject is the verified agent (`agent`, the tag id, with owner, kind, purpose and the receipt depth), the action `http.request`
+and the resource the `route` (the request path, with the upstream `host` and the MCP server of an `/mcp/<server>/` route); the
+context has the verdict, the scope result, the launch id and the framework ids. In `require` mode a denial is a 403 with the
+reason `authzen-denied` and the PDP's reason in the message, and a PDP that cannot answer while `on_error` is `deny` a 503 with
+`authzen-error`; in `observe` mode both are logged (`authzen`, `authzen_reason`, `authzen_cached`) and the request is forwarded.
+`launch` is not a setting of the gateway. The decision cache lives in memory and is dropped with a reload.
+
 ### Require approval
 
 A route can wait for a person. A `require_approval` rule in the same policy file matches like a deny
@@ -779,6 +795,8 @@ Content-Type: application/json
 | a verification reason (`digest-mismatch`, `stale`, `unknown-tag`, `replay`, ...) | 403, or 503 for `nonce-cache-full` and `verifier-unavailable` | the proof fails; [the list](#the-chain) |
 | `policy-denied` | 403 | a deny rule matched, or no allow rule did; `rule` names the deny rule |
 | `approval-required` | 403 | a `require_approval` rule holds the route and no valid approval came; `rule` names the rule, the message the request id and the command to approve it |
+| `authzen-denied` | 403 | the [AuthZEN policy decision point](#authzen-policy-decision-point) denied the request; the message carries its reason |
+| `authzen-error` | 503 | the PDP could not be asked, or did not answer with a decision, and `on_error` is `deny` |
 | `quota-exceeded` | 429 | a quota is used up; `Retry-After` says when to try again |
 | `no-route` | 404 | the path is not one of the routes |
 | `body-too-large` | 413 | the body is over `--max-body` |

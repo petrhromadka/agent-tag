@@ -66,13 +66,33 @@ const (
 	// is in force (docs/halt.md), whatever the policy and the scope say;
 	// Record.Halt names the order.
 	DeniedHalt = "denied:halt"
+	// DeniedAuthZEN is a call the hook refused because the AuthZEN policy
+	// decision point denied it, or could not be asked and on_error is deny
+	// (docs/authzen.md). Record.AuthZEN and AuthZENReason say which.
+	DeniedAuthZEN = "denied:authzen"
 )
 
 // IsDenied reports whether a decision refused the call: Deny, DeniedScope,
-// DeniedRule or DeniedHalt.
+// DeniedRule, DeniedHalt or DeniedAuthZEN.
 func IsDenied(decision string) bool {
-	return decision == Deny || decision == DeniedScope || decision == DeniedRule || decision == DeniedHalt
+	return decision == Deny || decision == DeniedScope || decision == DeniedRule || decision == DeniedHalt || decision == DeniedAuthZEN
 }
+
+// AuthZEN states of a record (Record.AuthZEN): what the policy decision point
+// of the hook policy's authzen member answered.
+const (
+	// AuthZENAllow: the PDP permitted the call.
+	AuthZENAllow = "allow"
+	// AuthZENDeny: the PDP denied the call and the hook refused it (decision
+	// denied:authzen).
+	AuthZENDeny = "deny"
+	// AuthZENWouldDeny: the same, in report mode (scope_mode): the call ran.
+	AuthZENWouldDeny = "would-deny"
+	// AuthZENError: the PDP could not be asked, or answered with something
+	// that is not a decision. The decision of the record follows on_error:
+	// denied:authzen for deny (in enforce mode), allow for allow.
+	AuthZENError = "error"
+)
 
 // Scope states of a record (Record.Scope): what the tool scope of the tag, or
 // a deny rule of the hook policy, found for the call.
@@ -211,13 +231,20 @@ type Record struct {
 	// says whose ("tag", "receipt agr_...", "rule <id>"), ScopeMatcher which
 	// matcher failed ("paths.deny", "tools.allow", "commands.cannot-tell") and
 	// ScopeDetail the value, redacted and bounded.
-	Scope        string   `json:"scope,omitempty"`
-	ScopeBy      string   `json:"scope_by,omitempty"`
-	ScopeMatcher string   `json:"scope_matcher,omitempty"`
-	ScopeDetail  string   `json:"scope_detail,omitempty"`
-	Status       string   `json:"status,omitempty"`
-	ExitCode     *int     `json:"exit_code,omitempty"`
-	Truncated    []string `json:"truncated,omitempty"`
+	// AuthZEN is AuthZENAllow, AuthZENDeny, AuthZENWouldDeny or AuthZENError
+	// when the hook policy names an AuthZEN policy decision point and the
+	// hook asked it; AuthZENReason is the PDP's context.reason (or the text of
+	// the failure) and AuthZENCached says the answer came from the cache.
+	AuthZEN       string   `json:"authzen,omitempty"`
+	AuthZENReason string   `json:"authzen_reason,omitempty"`
+	AuthZENCached bool     `json:"authzen_cached,omitempty"`
+	Scope         string   `json:"scope,omitempty"`
+	ScopeBy       string   `json:"scope_by,omitempty"`
+	ScopeMatcher  string   `json:"scope_matcher,omitempty"`
+	ScopeDetail   string   `json:"scope_detail,omitempty"`
+	Status        string   `json:"status,omitempty"`
+	ExitCode      *int     `json:"exit_code,omitempty"`
+	Truncated     []string `json:"truncated,omitempty"`
 
 	// Seq and Prev chain the record to the one before it (internal/chain):
 	// its number in the log, and the SHA-256 of the previous line. Records
@@ -301,6 +328,8 @@ func Decode(line []byte) (Record, time.Time, error) {
 		return r, at, fmt.Errorf("unknown approval state %q", r.Approval)
 	case r.Scope != "" && r.Scope != ScopeDenied && r.Scope != ScopeWouldDeny && r.Scope != ScopeCannotTell:
 		return r, at, fmt.Errorf("unknown scope state %q", r.Scope)
+	case r.AuthZEN != "" && r.AuthZEN != AuthZENAllow && r.AuthZEN != AuthZENDeny && r.AuthZEN != AuthZENWouldDeny && r.AuthZEN != AuthZENError:
+		return r, at, fmt.Errorf("unknown authzen state %q", r.AuthZEN)
 	case r.Status != "" && r.Status != StatusOK && r.Status != StatusError && r.Status != StatusUnknown:
 		return r, at, fmt.Errorf("unknown status %q", r.Status)
 	}

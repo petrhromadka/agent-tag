@@ -88,20 +88,24 @@ type TimelineEvent struct {
 	// rule of the hook policy, found the call outside what is allowed;
 	// ScopeBy, ScopeMatcher and ScopeDetail say whose, which matcher and the
 	// value (docs/approvals.md#scope-and-deny-rules).
-	Scope        string   `json:"scope,omitempty"`
-	ScopeBy      string   `json:"scope_by,omitempty"`
-	ScopeMatcher string   `json:"scope_matcher,omitempty"`
-	ScopeDetail  string   `json:"scope_detail,omitempty"`
-	Status       string   `json:"status,omitempty"`
-	ExitCode     *int     `json:"exit_code,omitempty"`
-	MCPServer    string   `json:"mcp_server,omitempty"`
-	MCPTool      string   `json:"mcp_tool,omitempty"`
-	CallID       string   `json:"call_id,omitempty"`
-	DurationMS   int64    `json:"ms,omitempty"`
-	ArgsSHA256   string   `json:"args_sha256,omitempty"`
-	ArgsBytes    int      `json:"args_bytes,omitempty"`
-	Args         string   `json:"args,omitempty"`
-	Cut          []string `json:"truncated,omitempty"`
+	Scope        string `json:"scope,omitempty"`
+	ScopeBy      string `json:"scope_by,omitempty"`
+	ScopeMatcher string `json:"scope_matcher,omitempty"`
+	ScopeDetail  string `json:"scope_detail,omitempty"`
+	// AuthZEN is what the AuthZEN policy decision point answered (allow, deny,
+	// would-deny or error) and AuthZENReason its reason (docs/authzen.md).
+	AuthZEN       string   `json:"authzen,omitempty"`
+	AuthZENReason string   `json:"authzen_reason,omitempty"`
+	Status        string   `json:"status,omitempty"`
+	ExitCode      *int     `json:"exit_code,omitempty"`
+	MCPServer     string   `json:"mcp_server,omitempty"`
+	MCPTool       string   `json:"mcp_tool,omitempty"`
+	CallID        string   `json:"call_id,omitempty"`
+	DurationMS    int64    `json:"ms,omitempty"`
+	ArgsSHA256    string   `json:"args_sha256,omitempty"`
+	ArgsBytes     int      `json:"args_bytes,omitempty"`
+	Args          string   `json:"args,omitempty"`
+	Cut           []string `json:"truncated,omitempty"`
 
 	// Verdicts and launches.
 	Verdict string `json:"verdict,omitempty"`
@@ -801,6 +805,7 @@ func toolEvent(r *audit.Record, at time.Time, n int) TimelineEvent {
 	ev.Title = ev.Tool
 	ev.Event = r.Phase
 	setScope(&ev, r)
+	setAuthZEN(&ev, r)
 	toolTone(&ev)
 	return ev
 }
@@ -819,6 +824,7 @@ func finishTool(ev *TimelineEvent, r *audit.Record, at time.Time) {
 		ev.Decision = r.Decision
 	}
 	setScope(ev, r)
+	setAuthZEN(ev, r)
 	if ev.Summary == "" {
 		ev.Summary = clean(r.Summary, maxTimelineText)
 	}
@@ -839,11 +845,20 @@ func setScope(ev *TimelineEvent, r *audit.Record) {
 	ev.ScopeDetail = clean(r.ScopeDetail, audit.MaxSummary)
 }
 
+// setAuthZEN copies the answer of the policy decision point, bounded and cleaned.
+func setAuthZEN(ev *TimelineEvent, r *audit.Record) {
+	if r.AuthZEN == "" {
+		return
+	}
+	ev.AuthZEN = r.AuthZEN
+	ev.AuthZENReason = clean(r.AuthZENReason, audit.MaxSummary)
+}
+
 func toolTone(ev *TimelineEvent) {
 	switch {
 	case audit.IsDenied(ev.Decision):
 		ev.Tone = "bad"
-	case ev.Decision == audit.Ask, ev.Scope == audit.ScopeWouldDeny:
+	case ev.Decision == audit.Ask, ev.Scope == audit.ScopeWouldDeny, ev.AuthZEN == audit.AuthZENWouldDeny:
 		ev.Tone = "warn"
 	case ev.Status == audit.StatusError:
 		ev.Tone = "warn"
