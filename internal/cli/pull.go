@@ -101,11 +101,14 @@ func (a *App) pull(args []string) int {
 			if r.RevSeq > 0 {
 				rev = fmt.Sprintf("revocation list seq %d", r.RevSeq)
 			}
-			j.Tags, j.RevocationSeq, j.StatusListSeq = r.Tags, r.RevSeq, r.StatusSeq
+			j.Tags, j.RevocationSeq, j.StatusListSeq, j.AllowListSeq = r.Tags, r.RevSeq, r.StatusSeq, r.AllowSeq
 			if r.StatusSeq > 0 {
 				rev += fmt.Sprintf(", status list seq %d", r.StatusSeq)
 			}
 			what = fmt.Sprintf("registry of key %s, seq %d, %d tags, %s", j.Key, r.Seq, r.Tags, rev)
+			if r.AllowSeq > 0 {
+				what += fmt.Sprintf(", allow-list seq %d", r.AllowSeq)
+			}
 		}
 		js = append(js, j)
 		rows = append(rows, []string{st.green(state), r.Source, what, r.Expires.Format(time.RFC3339)})
@@ -132,6 +135,7 @@ type pullJSON struct {
 	Tags          int    `json:"tags,omitempty"`
 	RevocationSeq int64  `json:"revocation_seq,omitempty"`
 	StatusListSeq int64  `json:"status_list_seq,omitempty"`
+	AllowListSeq  int64  `json:"allow_list_seq,omitempty"`
 	OwnerKeys     int    `json:"owner_keys,omitempty"`
 	Registries    int    `json:"registries,omitempty"`
 	Expires       string `json:"expires,omitempty"`

@@ -37,6 +37,8 @@ signatures itself. Give it files, any mix of:
 | The same, with model API usage | `reconcile --gateway-log <log> ...` ([Gateway](gateway.md#the-reconciler-join)) | Requests and rejections per launch, so per owner and per host, and the gateway findings (`unknown-launch`, `host-mismatch`, `no-gateway-traffic`). |
 | The same, with tool calls | `reconcile --action-log <log> ...` ([Action audit](audit.md#reconcile-and-report)) | The tool calls of each launch (calls, failures, tools called, MCP servers), and the findings (`unknown-launch`, `tag-mismatch`, `host-mismatch`). |
 | A gateway log | `agent-tag gateway --log <file>` | Requests by gateway verdict and per owner, without agents. A log alone gives a traffic-only report. |
+| A scan with its configuration | `agent-tag scan --inventory --json` | The **Agent configuration** section, and an action. |
+| An inventory | `agent-tag inventory --json` | The same, without the process verdicts. |
 
 ```sh
 agent-tag scan --json > laptop.json
@@ -101,6 +103,17 @@ The page is one file, built to stay that way:
   latest launches are a table.
 - Colors are never the only signal: each verdict has a name next to its color.
 
+### Agent configuration
+
+When an input carries an inventory, the report has an **Agent configuration** section after the model
+API traffic: per input, how many MCP servers, skills, hooks and rules files the agents have, how many
+are not on a trusted allow-list, whether an allow-list was applied (and how many were ignored because
+their key is not trusted), and a table of the findings: planted project hooks first (high), then the
+artifacts that no allow-list approves. The *what to do* list gains "N hooks defined in a project
+directory, on no allow-list" (urgent, with the invalid-claim actions) and "N agent configuration
+artifacts not on an allow-list". `report.json` has them as `configuration`. The report only shows what
+the scan found; the allow-list decisions were made when the inventory ran.
+
 ## Flags
 
 | Flag | Meaning |
@@ -113,6 +126,7 @@ The page is one file, built to stay that way:
 | `--fail` | Exit 1 when any agent is untagged, foreign or invalid, for a CI or cron job that should alert. |
 | `--compare <earlier>` | An earlier scan, reconcile or snapshot file, or a directory of snapshots: adds the *What changed* section (new untagged agents, new foreign tags, tags that started failing, hosts that went silent, and what was resolved) to the HTML, Markdown and JSON report. See [Fleet view](fleet.md#the-same-diff-in-a-report). |
 | `--me`, `--launcher`, `--catalog`, `--home` | Only when no file is given and the report scans this machine: the same flags as [`scan`](scan.md). |
+| `--inventory`, `--project`, `--agent`, `--allow-list`, `--all-users`, `--path` | Only when the report scans this machine: also read the agents' MCP servers, skills, hooks and rules files and show what no trusted allow-list approves, as `scan --inventory` does ([Inventory](inventory.md)). |
 
 When a report goes to stdout (`--md -`), the summary and file names go to stderr, so a pipe carries
 only the report.

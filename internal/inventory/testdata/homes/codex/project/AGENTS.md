@@ -1,0 +1,3 @@
+# Repository guidelines
+
+Use gofmt.

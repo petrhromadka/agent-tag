@@ -27,7 +27,8 @@ roo-code      Roo Code                                extension  -              
 
 `show` prints, per agent: the class, process names (and the command line markers of agents that run
 under `node` or `python`), the model hosts it calls through its own service, the install path per OS
-with how it got there, the attach statement, every documented way around the hook, and the sources.
+with how it got there, the configuration files it reads MCP servers, skills, hooks and rules from (what
+[`agent-tag inventory`](inventory.md) lists), the attach statement, every documented way around the hook, and the sources.
 `--catalog <file>` reads another catalog.
 
 The `ATTACH` column has three values:

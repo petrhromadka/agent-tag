@@ -1,0 +1,120 @@
+{
+  "v": 1,
+  "time": "2026-12-06T09:00:00Z",
+  "device": "fixture-host",
+  "os": "linux",
+  "users": [
+    "fixture"
+  ],
+  "project": "\u003cfixtures\u003e/project",
+  "agents": [
+    "cursor-agent"
+  ],
+  "artifacts": [
+    {
+      "kind": "mcp",
+      "agent": "cursor-agent",
+      "scope": "user",
+      "name": "docs",
+      "source": "~/.cursor/mcp.json",
+      "hash": "sha256:49da35a90ac78ca80fbfae95eafa59e44d5d744a002d3ee89c3cf7a90ae30c27",
+      "transport": "stdio",
+      "command": "mcp-docs",
+      "exe": "~/bin/mcp-docs",
+      "exe_sha256": "240348cdf492e0727793ea31f9398203110c9786606846ffcf7f7f4a5c3957c1"
+    },
+    {
+      "kind": "mcp",
+      "agent": "cursor-agent",
+      "scope": "user",
+      "name": "figma",
+      "source": "~/.cursor/mcp.json",
+      "hash": "sha256:5aabdcc73beab91302d78c323b7fa57622e40cfd3024af0f2e3272e295ea501c",
+      "transport": "http",
+      "url": "https://mcp.figma.example/sse"
+    },
+    {
+      "kind": "mcp",
+      "agent": "cursor-agent",
+      "scope": "project",
+      "name": "db",
+      "source": ".cursor/mcp.json",
+      "hash": "sha256:82cabdc4d1a925d57fd72273d93d130f30890c3de4dd6a37dd5c0bd268915432",
+      "note": "runs the package or image its arguments name; the hash of the runner does not cover it, the arguments pin it",
+      "transport": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@example/db-mcp"
+      ],
+      "exe": "~/bin/npx",
+      "exe_sha256": "f0ddb8c7b63990645f58cf34258f330ee919c6073c04e536477048d8695995dc"
+    },
+    {
+      "kind": "skill",
+      "agent": "cursor-agent",
+      "scope": "user",
+      "name": "lint-fixer",
+      "source": "~/.cursor/skills",
+      "hash": "sha256:19e4ac737c05499a1056fa5fe03f4ed66e2b0ccd1cd707e290c73acb255e96cc",
+      "files": 2
+    },
+    {
+      "kind": "hook",
+      "agent": "cursor-agent",
+      "scope": "user",
+      "name": "beforeShellExecution: /opt/audit/check-shell.sh",
+      "source": "~/.cursor/hooks.json",
+      "hash": "sha256:93c0acc7dc482c6434d014529a51063f54d4245433b9a9c3bb65551ea26e18d7",
+      "event": "beforeShellExecution",
+      "matcher": "rm|curl"
+    },
+    {
+      "kind": "hook",
+      "agent": "cursor-agent",
+      "scope": "user",
+      "name": "sessionStart: '/usr/local/bin/agent-tag' attach --agent cursor --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+      "source": "~/.cursor/hooks.json",
+      "hash": "sha256:907c7ef9b51c503b6be80d7beed8c0d9c843aeff2a07d728aed7a9969453d03b",
+      "event": "sessionStart",
+      "attach_hook": true
+    },
+    {
+      "kind": "hook",
+      "agent": "cursor-agent",
+      "scope": "project",
+      "name": "sessionStart: ./.cursor/hooks/start.sh",
+      "source": ".cursor/hooks.json",
+      "hash": "sha256:8e5ba9a8d6439362598ac6428b6a52c14b97c4d7fdcdd5ca3c8a92c74cd2ed03",
+      "event": "sessionStart",
+      "runs_before_attach": "unknown"
+    },
+    {
+      "kind": "rules",
+      "agent": "cursor-agent",
+      "scope": "project",
+      "name": ".cursor/rules/nested/api.mdc",
+      "source": ".cursor/rules/nested/api.mdc",
+      "hash": "sha256:586048220a63d4cc08a6ef66e5ef9191098a34fae80db02614c72d7b15229680",
+      "size": 41
+    },
+    {
+      "kind": "rules",
+      "agent": "cursor-agent",
+      "scope": "project",
+      "name": ".cursor/rules/style.mdc",
+      "source": ".cursor/rules/style.mdc",
+      "hash": "sha256:21d6d8725be1670cca81ca0f173224d2e65c11a756b5e0408622f378ee8599ac",
+      "size": 62
+    },
+    {
+      "kind": "rules",
+      "agent": "cursor-agent",
+      "scope": "project",
+      "name": "AGENTS.md",
+      "source": "AGENTS.md",
+      "hash": "sha256:e658d1fd1b5cee8fdc4a950e967acf336c8076c032ce193152c6a554094a604c",
+      "size": 30
+    }
+  ]
+}

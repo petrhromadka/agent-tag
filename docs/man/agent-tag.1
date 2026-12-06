@@ -48,6 +48,12 @@ show running tagged agents, known tags with \-\-tags, revoked ids with \-\-revok
 .B agent\-tag scan
 verify the agents running on this machine, from its process table. See agent\-tag\-scan(1).
 .TP
+.B agent\-tag inventory
+list the MCP servers, skills, hooks and rules files of the agents on this machine, with hashes and drift. See agent\-tag\-inventory(1).
+.TP
+.B agent\-tag allow
+sign an allow\-list of the MCP servers, skills, hooks and rules files you approve. See agent\-tag\-allow(1).
+.TP
 .B agent\-tag watch
 scan every interval and log agents that appear, change or stop; \-\-enforce acts on revoked ones. See agent\-tag\-watch(1).
 .TP
@@ -154,6 +160,10 @@ A tag issued or imported on this machine.
 .BR agent\-tag\-catalog (1),
 .BR agent\-tag\-list (1),
 .BR agent\-tag\-scan (1),
+.BR agent\-tag\-inventory (1),
+.BR agent\-tag\-inventory\-baseline (1),
+.BR agent\-tag\-inventory\-diff (1),
+.BR agent\-tag\-allow (1),
 .BR agent\-tag\-watch (1),
 .BR agent\-tag\-enforce (1),
 .BR agent\-tag\-top (1),

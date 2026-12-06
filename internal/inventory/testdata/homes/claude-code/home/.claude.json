@@ -1,0 +1,40 @@
+{
+  "numStartups": 12,
+  "mcpServers": {
+    "filesystem": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-filesystem",
+        "/srv/data"
+      ],
+      "env": {
+        "LOG_LEVEL": "debug"
+      }
+    },
+    "docs": {
+      "command": "mcp-docs",
+      "args": [
+        "--api-key",
+        "sk-fixture-0123456789",
+        "--port=7777"
+      ]
+    },
+    "remote": {
+      "type": "http",
+      "url": "https://mcp.example.com/mcp?api_key=fixture-secret",
+      "headers": {
+        "Authorization": "Bearer fixture-token"
+      }
+    },
+    "scripted": {
+      "command": "node",
+      "args": [
+        "--no-warnings",
+        "srv/server.js",
+        "--stdio"
+      ]
+    }
+  }
+}

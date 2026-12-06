@@ -17,6 +17,15 @@ network. With \-\-compare <earlier report> it also says what changed since then.
 and \-\-md, the Markdown report goes to stdout.
 .SH OPTIONS
 .TP
+\fB\-\-agent\fR \fIvalue\fR
+only this agent, by catalog kind (repeatable; see 'agent\-tag catalog')
+.TP
+\fB\-\-all\-users\fR
+read the files of every account on this machine, not only yours (needs administrator rights to see other accounts' files)
+.TP
+\fB\-\-allow\-list\fR \fIvalue\fR
+also apply this allow\-list file (repeatable); its signing key must be one you trust
+.TP
 \fB\-\-catalog\fR \fIstring\fR
 agent catalog file (default: the built\-in catalog, catalog/agents.json)
 .TP
@@ -38,6 +47,9 @@ state directory (default $AGENT_TAG_HOME or the user config dir)
 \fB\-\-html\fR \fIstring\fR
 write the HTML report to this file ('\-' for stdout)
 .TP
+\fB\-\-inventory\fR
+when scanning this machine, also read the agents' MCP servers, skills, hooks and rules files and report what no trusted allow\-list approves
+.TP
 \fB\-\-json\fR
 print the result as JSON on stdout (no colour, stable keys); errors then go to stderr as JSON too
 .TP
@@ -52,6 +64,12 @@ count tags of this key as mine: a fingerprint or short key id (repeatable; defau
 .TP
 \fB\-\-out\fR \fIstring\fR
 write report.html, report.md and report.json into this directory
+.TP
+\fB\-\-path\fR \fIstring\fR
+PATH a server's command is looked up in (default: this process's PATH)
+.TP
+\fB\-\-project\fR \fIstring\fR
+project directory whose own MCP, hook, skill and rules files are read ("none" reads no project)
 .TP
 \fB\-\-title\fR \fIstring\fR
 title of the report (default Fleet report)

@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "docs": {
+      "command": "mcp-docs"
+    },
+    "figma": {
+      "url": "https://mcp.figma.example/sse"
+    }
+  }
+}

@@ -12,6 +12,15 @@ tag they have no right to, and which known agents run untagged, each with the pr
 started. Run it as root or administrator to see other accounts' agents.
 .SH OPTIONS
 .TP
+\fB\-\-agent\fR \fIvalue\fR
+only this agent, by catalog kind (repeatable; see 'agent\-tag catalog')
+.TP
+\fB\-\-all\-users\fR
+read the files of every account on this machine, not only yours (needs administrator rights to see other accounts' files)
+.TP
+\fB\-\-allow\-list\fR \fIvalue\fR
+also apply this allow\-list file (repeatable); its signing key must be one you trust
+.TP
 \fB\-\-catalog\fR \fIstring\fR
 agent catalog file (default: the built\-in catalog, catalog/agents.json)
 .TP
@@ -20,6 +29,9 @@ also write the process snapshot as normalized events to this file, for 'reconcil
 .TP
 \fB\-\-home\fR \fIstring\fR
 state directory (default $AGENT_TAG_HOME or the user config dir)
+.TP
+\fB\-\-inventory\fR
+also read the agents' MCP servers, skills, hooks and rules files and flag what no trusted allow\-list approves ('agent\-tag inventory')
 .TP
 \fB\-\-json\fR
 print the result as JSON on stdout (no colour, stable keys); errors then go to stderr as JSON too
@@ -32,6 +44,12 @@ also accept this agent\-tag build as a genuine launcher: a file or sha256:<hex> 
 .TP
 \fB\-\-me\fR \fIvalue\fR
 count tags of this key as mine: a fingerprint or short key id (repeatable; default: the owner keys in your store)
+.TP
+\fB\-\-path\fR \fIstring\fR
+PATH a server's command is looked up in (default: this process's PATH)
+.TP
+\fB\-\-project\fR \fIstring\fR
+project directory whose own MCP, hook, skill and rules files are read ("none" reads no project)
 .SH EXAMPLES
 .nf
 .RS

@@ -274,6 +274,14 @@ var supports = []Support{
 			"The archived Python kimi-cli (kimi-legacy) reads ~/.kimi/config.toml and ignores this layer. SessionStart is observation-only.",
 		},
 	},
+	{
+		Kind: "vscode", Mechanism: MechNone, Enforcement: NotApplicable,
+		Note: "VS Code is an editor, not a launched agent: the agent mode of GitHub Copilot runs inside its extension host and has no process of its own. The entry exists for the configuration files 'agent-tag inventory' reads.",
+		Bypass: []string{
+			"The Copilot CLI is a separate catalog agent with a hook of its own.",
+		},
+		Tools: ToolHooks{Note: "VS Code is an editor with no hook of agent-tag's to generate: the Copilot CLI is the catalog agent that has tool hooks."},
+	},
 }
 
 // Supports returns the attach support of every catalog agent, in catalog

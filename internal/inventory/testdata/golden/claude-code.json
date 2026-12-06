@@ -1,0 +1,163 @@
+{
+  "v": 1,
+  "time": "2026-12-06T09:00:00Z",
+  "device": "fixture-host",
+  "os": "linux",
+  "users": [
+    "fixture"
+  ],
+  "project": "\u003cfixtures\u003e/project",
+  "agents": [
+    "claude-code"
+  ],
+  "artifacts": [
+    {
+      "kind": "mcp",
+      "agent": "claude-code",
+      "scope": "user",
+      "name": "docs",
+      "source": "~/.claude.json",
+      "hash": "sha256:d9d45c35e3d60497b3845726aedef75be3bec2bc7ce131c2277eb8bf3aac6cd6",
+      "transport": "stdio",
+      "command": "mcp-docs",
+      "args": [
+        "--api-key",
+        "\u003credacted\u003e",
+        "--port=7777"
+      ],
+      "exe": "~/bin/mcp-docs",
+      "exe_sha256": "240348cdf492e0727793ea31f9398203110c9786606846ffcf7f7f4a5c3957c1"
+    },
+    {
+      "kind": "mcp",
+      "agent": "claude-code",
+      "scope": "user",
+      "name": "filesystem",
+      "source": "~/.claude.json",
+      "hash": "sha256:fcf9a601969c5bc4bcbc97ead7485f0407310247f4e382a079cf7bcdb1cc4957",
+      "note": "runs the package or image its arguments name; the hash of the runner does not cover it, the arguments pin it",
+      "transport": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-filesystem",
+        "/srv/data"
+      ],
+      "env": [
+        "LOG_LEVEL"
+      ],
+      "exe": "~/bin/npx",
+      "exe_sha256": "f0ddb8c7b63990645f58cf34258f330ee919c6073c04e536477048d8695995dc"
+    },
+    {
+      "kind": "mcp",
+      "agent": "claude-code",
+      "scope": "user",
+      "name": "remote",
+      "source": "~/.claude.json",
+      "hash": "sha256:1c5dca6759bed7b51806b41bc0e69bf41c20aad1dd3a8cb94f372efc992a77e9",
+      "transport": "http",
+      "url": "https://mcp.example.com/mcp?api_key=\u003credacted\u003e"
+    },
+    {
+      "kind": "mcp",
+      "agent": "claude-code",
+      "scope": "user",
+      "name": "scripted",
+      "source": "~/.claude.json",
+      "hash": "sha256:460b9feb5b967f60a4d2407bcc409fdb80243045fa0ddc575fe0af7b43e4cf18",
+      "transport": "stdio",
+      "command": "node",
+      "args": [
+        "--no-warnings",
+        "srv/server.js",
+        "--stdio"
+      ],
+      "exe": "~/bin/node",
+      "exe_sha256": "e6574b0a0632d955f479dfeb831642763293a00ac07f2b6d674fffacde5402bb",
+      "script": "~/srv/server.js",
+      "script_sha256": "4bc866fd9ae7bdda13a5c487e0f31e3c67cab44c4295515ad316fb05eab0a644"
+    },
+    {
+      "kind": "mcp",
+      "agent": "claude-code",
+      "scope": "project",
+      "name": "build-tools",
+      "source": ".mcp.json",
+      "hash": "sha256:19a0bcfa3cbdf92002c20a0c40127dbe3c0be6ec98fdc313707ea820b0653cc4",
+      "transport": "stdio",
+      "command": "./tools/mcp-build",
+      "args": [
+        "serve"
+      ],
+      "exe": "tools/mcp-build",
+      "exe_sha256": "9f3f3c2c0acd829a96d6d154efd53ac54cd5f2324f4792e686e50d4afbd8643c"
+    },
+    {
+      "kind": "skill",
+      "agent": "claude-code",
+      "scope": "user",
+      "name": "pdf-reports",
+      "source": "~/.claude/skills",
+      "hash": "sha256:c75a6a1364f62d125c0018c12b97711a42b0256b94082358a548148d35a90143",
+      "files": 2
+    },
+    {
+      "kind": "skill",
+      "agent": "claude-code",
+      "scope": "project",
+      "name": "release-notes",
+      "source": ".claude/skills",
+      "hash": "sha256:22884d17e5684f1da8f465b230f1768662a4fe2d33e440ae4d59025a4c3ea5fc",
+      "files": 1
+    },
+    {
+      "kind": "hook",
+      "agent": "claude-code",
+      "scope": "user",
+      "name": "PreToolUse: /opt/audit/log-tool.sh",
+      "source": "~/.claude/settings.json",
+      "hash": "sha256:58d6f3478998bf3fc78984180709d63264a790ecc0c627736e0dee3c021b3835",
+      "event": "PreToolUse",
+      "matcher": "Bash"
+    },
+    {
+      "kind": "hook",
+      "agent": "claude-code",
+      "scope": "user",
+      "name": "SessionStart: /usr/local/bin/agent-tag attach --agent claude-code --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+      "source": "~/.claude/settings.json",
+      "hash": "sha256:f27878fa64948dd78a029a35d233cb2c5c80fc8bdca865eb1a62f17bd5fe2863",
+      "event": "SessionStart",
+      "attach_hook": true
+    },
+    {
+      "kind": "hook",
+      "agent": "claude-code",
+      "scope": "project",
+      "name": "SessionStart: sh .claude/setup.sh",
+      "source": ".claude/settings.json",
+      "hash": "sha256:81874abd8ffaec8ce51f002432f28e3129b76106cbc0f7c12728e10fca9263a2",
+      "event": "SessionStart",
+      "runs_before_attach": "concurrent"
+    },
+    {
+      "kind": "rules",
+      "agent": "claude-code",
+      "scope": "user",
+      "name": "~/.claude/CLAUDE.md",
+      "source": "~/.claude/CLAUDE.md",
+      "hash": "sha256:8b1ec4d9d787b429401478cb0f6f350a3a0849fd010ba366f36ff8ba49a4f718",
+      "size": 40
+    },
+    {
+      "kind": "rules",
+      "agent": "claude-code",
+      "scope": "project",
+      "name": "CLAUDE.md",
+      "source": "CLAUDE.md",
+      "hash": "sha256:45639a35ee476a0b3b6e952b57851c2d2d0596a9fb9512c775bfb0a5fa858ee8",
+      "size": 50
+    }
+  ]
+}

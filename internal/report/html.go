@@ -30,6 +30,7 @@ func (r *Report) WriteHTML(w io.Writer) error {
 	if r.GatewayOnly {
 		r.htmlActions(&b)
 		r.htmlTraffic(&b)
+		r.htmlConfigs(&b)
 	} else {
 		r.htmlSummary(&b)
 		r.htmlAttention(&b)
@@ -40,6 +41,7 @@ func (r *Report) WriteHTML(w io.Writer) error {
 		r.htmlTimeline(&b)
 		r.htmlTraffic(&b)
 		r.htmlToolCalls(&b)
+		r.htmlConfigs(&b)
 		r.htmlVerified(&b)
 	}
 	r.htmlInputs(&b)
@@ -84,6 +86,9 @@ func (r *Report) htmlHeader(b *strings.Builder) {
 	}
 	if r.ToolCalls != nil && !r.GatewayOnly {
 		b.WriteString("<a href=\"#tool-calls\">Tool calls</a>")
+	}
+	if len(r.Configs) > 0 {
+		b.WriteString("<a href=\"#config\">Configuration</a>")
 	}
 	if !r.GatewayOnly {
 		b.WriteString("<a href=\"#verified\">Verified</a>")
@@ -485,6 +490,55 @@ func verdictClass(verdict string) string {
 		return groupClass(GroupOther)
 	}
 	return groupClass(GroupVerified)
+}
+
+func sevClass(sev string) string {
+	switch sev {
+	case "high":
+		return "g-invalid"
+	case "medium":
+		return "g-untagged"
+	}
+	return "g-other"
+}
+
+func (r *Report) htmlConfigs(b *strings.Builder) {
+	if len(r.Configs) == 0 {
+		return
+	}
+	b.WriteString("<section id=\"config\" aria-labelledby=\"h-config\">\n<h2 id=\"h-config\">Agent configuration</h2>\n")
+	b.WriteString("<p class=\"sub\">The MCP servers, skills, hooks and rules files of the agents, as 'agent-tag inventory' reads them, against the signed allow-lists of trusted owners.</p>\n")
+	for _, c := range r.Configs {
+		if len(r.Configs) > 1 {
+			fmt.Fprintf(b, "<h3>%s</h3>\n", esc(c.Name))
+		}
+		n := c.Counts
+		fmt.Fprintf(b, "<ul class=\"stats\"><li><span class=\"n\">%d</span><span class=\"l\">MCP servers</span></li><li><span class=\"n\">%d</span><span class=\"l\">skills</span></li><li><span class=\"n\">%d</span><span class=\"l\">hooks</span></li><li><span class=\"n\">%d</span><span class=\"l\">rules files</span></li><li><span class=\"n\">%d</span><span class=\"l\">not allow-listed</span></li></ul>\n",
+			n.MCP, n.Skills, n.Hooks, n.Rules, c.NotAllowListed)
+		allow := "No allow-list from a trusted key was applied."
+		if c.AllowLists > 0 {
+			allow = fmt.Sprintf("%d allow-list%s applied (%d entries).", c.AllowLists, plural(c.AllowLists, "", "s"), c.AllowedEntries)
+		}
+		if c.AllowListsUntrusted > 0 {
+			allow += fmt.Sprintf(" %d signed by a key this machine does not trust, so approving nothing.", c.AllowListsUntrusted)
+		}
+		fmt.Fprintf(b, "<p class=\"verdict-line\">%d agent%s configured here. %s</p>\n", c.Agents, plural(c.Agents, "", "s"), esc(allow))
+		if len(c.Findings) == 0 {
+			b.WriteString("<p class=\"empty-note\">No findings.</p>\n")
+			continue
+		}
+		b.WriteString("<div class=\"scroll\"><table class=\"compact stack cfg\">\n<thead><tr><th scope=\"col\">Severity</th><th scope=\"col\">Finding</th><th scope=\"col\">Agent</th><th scope=\"col\">Name</th><th scope=\"col\" class=\"opt\">Where</th><th scope=\"col\" class=\"opt\">Detail</th></tr></thead>\n<tbody>\n")
+		for i, f := range c.Findings {
+			if i == maxListed {
+				fmt.Fprintf(b, "<tr><td colspan=\"6\" class=\"more\">and %d more</td></tr>\n", len(c.Findings)-maxListed)
+				break
+			}
+			fmt.Fprintf(b, "<tr><td><span class=\"badge %s\">%s</span></td><td>%s</td><td class=\"c-agent\">%s %s</td><td>%s</td><td class=\"opt\">%s %s</td><td class=\"opt\">%s</td></tr>\n",
+				sevClass(f.Severity), esc(f.Severity), esc(f.Code), esc(f.Agent), esc(f.Kind), esc(f.Name), esc(f.Scope), esc(f.Source), esc(f.Detail))
+		}
+		b.WriteString("</tbody></table></div>\n")
+	}
+	b.WriteString("</section>\n")
 }
 
 func (r *Report) htmlVerified(b *strings.Builder) {

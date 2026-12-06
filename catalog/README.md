@@ -53,11 +53,13 @@ names and signers change between releases, so confirm them on your own fleet.
 | `droid` | Droid | cli | `droid`, `droid.exe` | `node_modules/droid/bin/droid`, `@factory/cli-` | `api.factory.ai`, `api.eu.factory.ai` | hook, enforced |
 | `mistral-vibe` | Mistral Vibe | cli | `vibe-rs`, `vibe-rs.exe` | - | `api.mistral.ai` | hook, bypassable |
 | `kimi-cli` | Kimi Code CLI | cli | `kimi`, `kimi.exe`, `kimi-legacy`, `kimi-legacy.exe` | `@moonshot-ai/kimi-code`, `.kimi-code/bin/kimi`, `kimi_cli` | `api.kimi.com`, `auth.kimi.com` | hook, enforced |
+| `vscode` | VS Code (GitHub Copilot agent mode) | editor | - | - | - | none (run, wrap) |
 <!-- GENERATED END md-agents-table -->
 
-Editors are not listed as agents: the Cursor editor (`Cursor.exe`), the Antigravity IDE, Windsurf's
-editor and VS Code are editors, not launched agents, and listing their process names would flag every
-IDE session. They are in `editors`, which the LLM-egress rules leave alone. Agents that live inside an
+Editors are not listed as agents by their process names: the Cursor editor (`Cursor.exe`), the
+Antigravity IDE, Windsurf's editor and VS Code are editors, not launched agents, and listing their
+process names would flag every IDE session. VS Code has an entry of class `editor` with no process
+names, only so that the configuration files of its agent mode have a place (see [config](#config)). They are in `editors`, which the LLM-egress rules leave alone. Agents that live inside an
 editor (`class` `extension`, like Roo Code) have no process names for the same reason. Cursor's newer
 `agent` command is not listed either, because the name is too generic.
 
@@ -104,7 +106,28 @@ Per agent:
 | `llm_domains` | Model API hosts the agent calls through its own service. The LLM-egress rules list them with the providers' `llm_api_domains`. An agent that calls whichever provider the user configures (Aider, Goose) lists none. |
 | `executables` | Where the agent's program is installed, per OS: `os` (`linux`, `macos` or `windows`), `path` (`~` is the home directory, `%VAR%` a Windows variable, `<npm prefix>` where the package manager decides), `via` (the install method), `source`. |
 | `defender_name` | The name Microsoft Defender's `AgentsInfo` table gives the agent, when it lists it. |
+| `config` | The files and directories the agent reads MCP servers, skills, hooks and rules from, per OS and scope: see [config](#config). Read by [`agent-tag inventory`](../docs/inventory.md). |
+| `hook_order`, `hook_order_source` | How the agent runs the handlers of one hook event that several scopes define: `parallel`, `project-first`, `user-first` or `unspecified`, and where the vendor says so. Decides whether a project hook may run before agent-tag's attach hook. |
 | `sources` | Where the facts come from: a URL and what it proves. |
+
+### config
+
+Each entry of an agent's `config` is one place the agent reads configuration from:
+
+| Member | Meaning |
+| --- | --- |
+| `kind` | `mcp` (MCP servers), `hooks`, `skills` or `rules`. |
+| `os` | `linux`, `macos` or `windows`; left out when the path is the same everywhere. |
+| `scope` | `user` (below the home directory), `project` (relative to a project directory) or `managed` (machine-wide, owned by an administrator). A project entry whose path starts with `~` (Claude Code keeps a project's own MCP servers in `~/.claude.json`) is read only when a project is named. |
+| `path` | `~` is the home directory, `%VAR%` a Windows variable. A rules or hooks path may hold `*` in its file name and `**` for any directory depth (`.cursor/rules/**/*.mdc`). A skills path is a directory whose subdirectories with a `SKILL.md` are the skills. |
+| `format` | `json`, `jsonc` (comments and trailing commas), `toml` for `mcp` and `hooks`; `markdown` for `rules`; `dir` for `skills`. |
+| `key` | The member that holds the entries, dotted (`mcpServers`, `mcp_servers`, `hooks`); `{project}` stands for the absolute project path as one element. |
+| `schema` | `servers` (an object of MCP servers by name: `command`, `args`, `env`, `url` or `httpUrl`, `type`), `hooks-nested` (events, each a list of matcher groups with `hooks` handlers: Claude Code, Codex, Gemini CLI) or `hooks-flat` (events, each a list of handlers: Cursor, Copilot). |
+| `source` | The vendor page the fact comes from. Required. |
+
+The catalog test and the loader refuse an entry without a source or with an unknown kind, scope,
+format or schema. To add a product, add its entries and a fixture home with a golden inventory in
+`internal/inventory/testdata` ([Inventory](../docs/inventory.md#tested)).
 
 Kinds and process names must be unique. Reconcile refuses a catalog with an unknown version or
 member, so a typo never silently drops an agent.

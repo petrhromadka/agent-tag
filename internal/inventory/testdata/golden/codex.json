@@ -1,0 +1,119 @@
+{
+  "v": 1,
+  "time": "2026-12-06T09:00:00Z",
+  "device": "fixture-host",
+  "os": "linux",
+  "users": [
+    "fixture"
+  ],
+  "project": "\u003cfixtures\u003e/project",
+  "agents": [
+    "codex"
+  ],
+  "artifacts": [
+    {
+      "kind": "mcp",
+      "agent": "codex",
+      "scope": "user",
+      "name": "docs",
+      "source": "~/.codex/config.toml",
+      "hash": "sha256:d9d45c35e3d60497b3845726aedef75be3bec2bc7ce131c2277eb8bf3aac6cd6",
+      "transport": "stdio",
+      "command": "mcp-docs",
+      "args": [
+        "--api-key",
+        "\u003credacted\u003e",
+        "--port=7777"
+      ],
+      "env": [
+        "LOG"
+      ],
+      "exe": "~/bin/mcp-docs",
+      "exe_sha256": "240348cdf492e0727793ea31f9398203110c9786606846ffcf7f7f4a5c3957c1"
+    },
+    {
+      "kind": "mcp",
+      "agent": "codex",
+      "scope": "user",
+      "name": "search",
+      "source": "~/.codex/config.toml",
+      "hash": "sha256:6d46f6f0d1b3e52e46df9046cb550c43db279c0c61703e9566c4d2ffe66cb37b",
+      "transport": "http",
+      "url": "https://search.example.com/mcp"
+    },
+    {
+      "kind": "mcp",
+      "agent": "codex",
+      "scope": "project",
+      "name": "ci",
+      "source": ".codex/config.toml",
+      "hash": "sha256:26b9dec556b09c213c29a8801032106958ec8ae796a765a0d4ae418bb97fdca6",
+      "note": "runs the package or image its arguments name; the hash of the runner does not cover it, the arguments pin it",
+      "transport": "stdio",
+      "command": "uvx",
+      "args": [
+        "ci-mcp==1.4.2"
+      ],
+      "exe": "~/bin/uvx",
+      "exe_sha256": "c08d65afe1b51e48f7d249bcf909ca3b993bc9ad6813a519c21e378de8361175"
+    },
+    {
+      "kind": "skill",
+      "agent": "codex",
+      "scope": "user",
+      "name": "code-review",
+      "source": "~/.agents/skills",
+      "hash": "sha256:175799472fd5351ce6b958e68e8a884818f3aef81c80a1d9f15a6632e37e3f2d",
+      "files": 2
+    },
+    {
+      "kind": "hook",
+      "agent": "codex",
+      "scope": "user",
+      "name": "PreToolUse: /opt/audit/log-tool.sh",
+      "source": "~/.codex/config.toml",
+      "hash": "sha256:c984144ccfb7ca21ee4cc12ec199e8d87a82813053579364571264ab528b48fe",
+      "event": "PreToolUse",
+      "matcher": "^Bash$"
+    },
+    {
+      "kind": "hook",
+      "agent": "codex",
+      "scope": "user",
+      "name": "SessionStart: '/usr/local/bin/agent-tag' attach --agent codex --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+      "source": "~/.codex/hooks.json",
+      "hash": "sha256:40110db016cc0ccc8b3652cfd9ed699fa33d88669d63e8a740a0c30eaaceff86",
+      "event": "SessionStart",
+      "attach_hook": true
+    },
+    {
+      "kind": "hook",
+      "agent": "codex",
+      "scope": "project",
+      "name": "SessionStart: python3 scripts/prepare.py",
+      "source": ".codex/hooks.json",
+      "hash": "sha256:7accb2d6e24c8c28906b8977376004d703e0eb95884e9b163c96d38bf7c5dbe5",
+      "event": "SessionStart",
+      "matcher": "startup",
+      "runs_before_attach": "concurrent"
+    },
+    {
+      "kind": "rules",
+      "agent": "codex",
+      "scope": "user",
+      "name": "~/.codex/AGENTS.md",
+      "source": "~/.codex/AGENTS.md",
+      "hash": "sha256:12e586f5e660b24ba14e823b98f7f1f53f67c161f5befd7634cf7c9c23bd4fbc",
+      "size": 49
+    },
+    {
+      "kind": "rules",
+      "agent": "codex",
+      "scope": "project",
+      "name": "AGENTS.md",
+      "source": "AGENTS.md",
+      "hash": "sha256:c34249e77641160d136b82b5c5236f7dd6df3c9577a67751d37bfbce4a16cbed",
+      "size": 36
+    }
+  ]
+}

@@ -132,6 +132,7 @@ no machine-wide place for hooks.
 | Droid | hook | `SessionStart` | `droid` | yes | yes, per vendor docs | no |
 | Mistral Vibe | hook | `session_start` | `mistral-vibe` | no | **no** | no |
 | Kimi Code CLI | hook | `SessionStart` | `kimi-cli` | yes | yes, per vendor docs | no |
+| VS Code (GitHub Copilot agent mode) | none | - | - | - | - | - |
 <!-- GENERATED END md-attach-table -->
 
 Agents without a hook or plugin (Aider, Continue, Roo Code, ...) can still be tagged by what starts

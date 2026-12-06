@@ -72,6 +72,8 @@ Linux, macOS and Windows.
 | v47 | Fleet view with history: `agent-tag snapshot`, `dashboard --fleet <dir>` (Fleet, Hosts, Changes), stable device ids, `report --compare` (done) | A report with no history; reports of hosts that name themselves differently counted twice; no view of many hosts, of change over time or of hosts that went silent |
 | v37 | UI redesign: dashboard shell, overview with an agent map, agent page, command palette; `top` posture bar and fleet gauge (done) | A dashboard that read as a set of pages, not a security product: no single view of fleet health, no page per agent, no search across pages; a `top` header that counted but did not judge |
 
+| v39 | MCP, skill, hook and rules-file inventory with artifact hashes, a signed allow-list published through the registry, and drift: `agent-tag inventory`, `allow`, `scan --inventory` (done) | Agent inventory that stopped at the process: no view of the MCP servers, skills, hooks and rules files an agent loads, no hash of the artifact itself, no way to say which are approved, and no finding for a hook a repository plants |
+
 ### v2: Honest baseline
 
 - The marker no longer contains the signed tag. It is mode `0600` and carries launch metadata: a
@@ -1145,6 +1147,44 @@ Details and how to run each check: [Code quality and supply-chain checks](qualit
   tamper-evident; a hook that is off records nothing; arguments are not recorded by default, so a
   digest and a first word cannot say what a command did. Not changed: the dashboard and the
   terminal UI do not show action records yet.
+### v39: Agent configuration inventory and allow-list
+
+- The [catalog](../catalog/README.md#config) gains, per agent, operating system and scope, the files
+  that define MCP servers, skills, hooks and rules, each entry with the vendor page it comes from,
+  and the documented order in which the agent runs the hooks of several scopes. Six agents have
+  entries: Claude Code, Codex, Cursor, Gemini CLI, the Copilot CLI and (new, class `editor`) VS Code.
+- `agent-tag inventory` ([Inventory](inventory.md)) lists, for you or every account (`--all-users`) and
+  for a project directory: each MCP server with its transport, command, arguments (credentials
+  redacted), URL and the SHA-256 of the executable and, for an interpreter, of the script; each skill
+  with a hash over its directory; each hook, with whether it is agent-tag's attach hook and whether a
+  project hook may run before it; each rules file with its hash. `--json`, `inventory baseline` and
+  `inventory diff` (new, changed or removed, and what changed).
+- A signed **allow-list** (`agent-tag allow mcp|skill|hook|rules <hash or name>`, `--current`,
+  `--remove`, `--list`), specified as [section 16](spec.md#16-allow-lists) and carried by the registry
+  as an optional file kind, `allowlists/<key>.al`, pulled like a revocation list. Older verifiers do
+  not know the path and ignore it. A list signed by a key the machine does not trust approves nothing.
+- `scan --inventory` and `report` (`--inventory`, or `inventory --json` files as input) flag every
+  artifact no trusted allow-list approves, and a planted project hook gets its own findings:
+  `project-hook` and `project-hook-before-attach`.
+- Tested: fixture homes and golden inventories for the five products, the drift and finding scenarios,
+  the allow-list trust cases, the registry file kind, and end to end tests of allow, publish, pull and
+  the findings on a machine that does and does not trust the owner.
+- Deviations and decisions:
+  - **A new catalog agent, `vscode`, class `editor`**, so that VS Code has a place for its files. It has
+    no process names (an editor's name would flag every session) and, unlike the other agents, no
+    install path: the catalog test allows that for an editor.
+  - **No allow-list means every artifact is a finding**, not none. With nothing approved the
+    inventory cannot tell a planted artifact from a wanted one, and `allow --current` approves what is
+    there in one step.
+  - **A hash prefix is accepted by `allow`** (8 or more hex characters, resolved against the current
+    inventory), because the tables show a hash cut to 12 characters.
+  - **Interpreter scripts are hashed** (`node server.js`) besides the executable, because the script is
+    the server; runners such as `npx` and `docker` are not resolved further ([limits](limits.md#agent-configuration)).
+  - **Redaction by name and prefix** keeps credentials out of the inventory while the hash still covers
+    the real arguments.
+- Not done: the dashboard does not show the configuration; plugins, extensions, managed settings
+  delivered by MDM or a registry, nested project files and the other fifteen catalog agents are not
+  read ([limits](limits.md#agent-configuration)); nothing was measured on a live agent.
 
 ### v46: Defender `AgentsInfo` as a reconcile input
 

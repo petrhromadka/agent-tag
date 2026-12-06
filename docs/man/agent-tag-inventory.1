@@ -1,0 +1,54 @@
+.TH AGENT\-TAG\-INVENTORY 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-inventory \- list the MCP servers, skills, hooks and rules files of the agents on this machine, with hashes and drift
+.SH SYNOPSIS
+.B agent\-tag
+inventory [baseline|diff] [flags]
+.SH DESCRIPTION
+.PP
+List the MCP servers, skills, hooks and rules files of the agents on this machine, with hashes and drift.
+.PP
+Lists what each AI agent here is configured with, for your account (or every account with
+\-\-all\-users) and for a project directory: the MCP servers it starts (with the SHA\-256 of the
+executable the command resolves to), its skills (a hash over the directory), its hooks (and whether
+agent\-tag's own attach hook is there, and whether a hook from the project runs before it) and its
+rules files (a hash of the file). Where each agent keeps these files comes from the catalog, from
+the vendors' documentation. Every artifact not on a trusted allow\-list is a finding, and a hook a
+project defines gets its own. 'inventory baseline' saves the current inventory, 'inventory diff'
+lists what is new, changed or removed since. Nothing is executed or sent anywhere.
+.SH OPTIONS
+.TP
+\fB\-\-agent\fR \fIvalue\fR
+only this agent, by catalog kind (repeatable; see 'agent\-tag catalog')
+.TP
+\fB\-\-all\-users\fR
+read the files of every account on this machine, not only yours (needs administrator rights to see other accounts' files)
+.TP
+\fB\-\-allow\-list\fR \fIvalue\fR
+also apply this allow\-list file (repeatable); its signing key must be one you trust
+.TP
+\fB\-\-catalog\fR \fIstring\fR
+agent catalog file (default: the built\-in catalog, catalog/agents.json)
+.TP
+\fB\-\-fail\fR
+exit 1 when an artifact is not allow\-listed
+.TP
+\fB\-\-home\fR \fIstring\fR
+state directory (default $AGENT_TAG_HOME or the user config dir)
+.TP
+\fB\-\-json\fR
+print the result as JSON on stdout (no colour, stable keys); errors then go to stderr as JSON too
+.TP
+\fB\-\-path\fR \fIstring\fR
+PATH a server's command is looked up in (default: this process's PATH)
+.TP
+\fB\-\-project\fR \fIstring\fR
+project directory whose own MCP, hook, skill and rules files are read ("none" reads no project); default: the current directory, unless it is your home directory
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag inventory \-\-project .
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

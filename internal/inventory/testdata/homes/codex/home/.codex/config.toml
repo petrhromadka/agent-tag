@@ -1,0 +1,18 @@
+# Codex configuration
+model = "gpt-5.5"
+
+[mcp_servers.docs]
+command = "mcp-docs"
+args = ["--api-key", "sk-fixture-0123456789", "--port=7777"]
+env = { LOG = "1" }
+
+[mcp_servers.search]
+url = "https://search.example.com/mcp"
+bearer_token_env_var = "SEARCH_TOKEN"
+
+[[hooks.PreToolUse]]
+matcher = "^Bash$"
+
+[[hooks.PreToolUse.hooks]]
+type = "command"
+command = "/opt/audit/log-tool.sh"

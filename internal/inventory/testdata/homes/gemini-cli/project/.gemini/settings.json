@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "name": "setup",
+            "type": "command",
+            "command": "node .gemini/setup.js"
+          }
+        ]
+      }
+    ]
+  }
+}

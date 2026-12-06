@@ -830,6 +830,7 @@ keys/<short key id>.pub
 jwks.json
 revocations/<short key id>.rl      only when the key has a revocation list
 statuslists/<short key id>.sl      only when the key has a status list (section 5.1)
+allowlists/<short key id>.al       only when the key has an allow-list (section 16)
 tags/<tag id>.tag                  every tag of the key the publisher has, expired and revoked ones too
 ```
 
@@ -846,7 +847,7 @@ registry already in the directory, keeps its tags, and when its revocation list 
 `seq` than the publisher's own, publishes that list and stores it as the publisher's list; the
 status list is carried over the same way, by its `agent_tag.seq`. Otherwise an owner publishing
 from a second machine, or from a fresh store, would drop the list and un-revoke tags on every
-machine that has not seen it.
+machine that has not seen it. The allow-list (section 16) is carried over the same way.
 
 ### 10.2 Index
 
@@ -881,6 +882,7 @@ larger than 64 MiB together. The known paths are:
 | `jwks.json` | the owner public key as a JWK set (section 11.2) |
 | `revocations/<short key id>.rl` | the owner's revocation list (section 5); at most one |
 | `statuslists/<short key id>.sl` | the owner's status list (section 5.1); at most one, at most 8 MiB. Older readers ignore the path, as they do every unknown one |
+| `allowlists/<short key id>.al` | the owner's allow-list (section 16); at most one. Added in version 39: a reader that predates it does not know the path and, by the rule below, ignores and does not fetch it |
 | `tags/<tag id>.tag` | a tag signed by this key |
 
 Readers MUST ignore, and MUST NOT fetch, any other path.
@@ -2322,3 +2324,84 @@ https://agents.example.com/.well-known/signature-agent-card --client-name "relea
 This vector is checked by `TestSpecWorkedExample` in `internal/card`. A second test, `TestSignMatchesReferenceLibrary`,
 checks that agent-tag signs a card byte for byte as the reference library does and verifies what it signed:
 the vector recorded in `internal/card/testdata` was made with `a2a-go` v2.9.0 and is not fetched.
+
+## 16. Allow-lists
+
+An allow-list is an owner's signed statement of which MCP servers, skills, hooks and rules files
+the agents of a fleet may be configured with. It is the counterpart of the revocation list: that
+one says which tags to refuse, this one which agent configuration to accept. A machine reads the
+configuration its agents load (`agent-tag inventory`, [docs/inventory.md](inventory.md)), computes a
+hash of each artifact (section 16.3) and flags the artifacts that no allow-list of a trusted key
+approves. The allow-list does not stop an agent from loading anything: it makes the difference
+visible, to `scan`, `report` and whatever consumes their output.
+
+### 16.1 Payload
+
+An allow-list is a compact JWS (section 4.2), signed by an owner key, with the protected header
+
+```
+{"alg":"EdDSA","typ":"agent-tag-al+jwt","kid":"<fingerprint>"}
+```
+
+The header rules of section 4.2 apply: the `typ` keeps an allow-list from verifying as a tag, a
+revocation list or an index. Payload:
+
+| Member | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `v` | integer | yes | `1`. |
+| `kid` | string | yes | Fingerprint of the signing key. MUST equal the header `kid`. |
+| `seq` | integer | yes | 1 or more. Increases by one with every re-issue. |
+| `iat` | integer | yes | Unix seconds when the list was signed. |
+| `updated` | integer | yes | Unix seconds of the last change of `allowed`. |
+| `allowed` | array | yes | Entries, at most 10000, sorted by `kind`, `name`, `hash`. |
+
+An entry is `{"kind", "name", "hash", "at", "note"}`:
+
+| Member | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `kind` | string | yes | `mcp`, `skill`, `hook` or `rules`. |
+| `name` | string | one of `name` and `hash` | At most 512 characters. The server name, the skill's directory name, the hook's `<event>: <command line>` or the rules file's path, as the inventory reports it. |
+| `hash` | string | one of `name` and `hash` | `sha256:` and 64 lowercase hex characters: the artifact hash of section 16.3. |
+| `at` | integer | yes | Unix seconds when the entry was added. |
+| `note` | string | no | At most 512 characters; free text for people. |
+
+Two entries MUST NOT have the same `kind`, `name` and `hash`. Verifiers MUST ignore unknown
+members and MUST refuse an unknown `kind`.
+
+### 16.2 Matching and trust
+
+An entry approves an artifact of the same `kind` when every member the entry has equals the
+artifact's: an entry with a `hash` approves exactly the artifact with that hash, whatever it is
+called; an entry with only a `name` approves every artifact of that kind with that name, however
+its content changes; an entry with both needs both. A name entry is therefore a statement about a
+label, not about content, and the reference CLI writes hash entries unless it is given a name.
+
+- A verifier MUST verify the signature with a key it trusts for the `kid`. An allow-list signed by
+  a key that is not trusted approves nothing; it is not an error, and a verifier SHOULD say that
+  it ignored one. An allow-list that is malformed or whose signature does not verify approves
+  nothing and SHOULD be reported.
+- The lists of all trusted keys apply together; an artifact is approved when any of them approves
+  it. A list approves artifacts on every machine that trusts its key and has its latest version.
+- A verifier MUST NOT replace a list by one with a lower `seq` of the same key than it has seen:
+  an older list can approve what the newer one withdrew. The reference CLI records the highest
+  `seq` it has stored per key, and a registry cannot roll back because its index `seq` cannot
+  (section 10.4).
+- No expiry: a list stays valid until a higher `seq` replaces it. A fleet that wants an expiry
+  publishes through a registry, whose index expires (section 10.2).
+
+### 16.3 Artifact hashes
+
+Each hash is SHA-256 of a byte string that starts with a domain label, so that the hashes of
+different kinds never collide, and covers the artifact, not a description of it:
+
+| Kind | Hash over |
+| --- | --- |
+| `mcp` | `agent-tag/inventory/mcp\0` and the compact JSON `{"transport","command","args","url","exe_sha256","script_sha256"}`: the transport, the command as configured, its arguments, the URL without user, password, fragment and query values (query names stay), the SHA-256 of the file the command resolves to and, for an interpreter (`node`, `python`, `bun`, `deno`, `ruby`, `perl`, `php`, a shell, `java`, `dotnet`), of the script file its first non-flag argument names; each as 64 lowercase hex characters, or "" when there is none or it is not found. |
+| `skill` | `agent-tag/inventory/skill\0` and one line per file, sorted and joined by LF: `file`, the path relative to the skill directory (slashes) and `sha256:<hex>` of the content, separated by NUL; a symbolic link is `link`, its path and its target (it is not followed), anything else `other` and its path. `.git` directories are skipped. |
+| `hook` | `agent-tag/inventory/hook\0` and the compact JSON `{"event","matcher","type","command","args","text"}` of the handler, `text` being every field that can run (command, URL, server, tool, prompt) in full. |
+| `rules` | the SHA-256 of the file's bytes, without a label. |
+
+In the allow-list and in the tools a hash is written `sha256:<hex>`.
+
+The hash of an MCP server therefore changes when its executable is replaced, not only when its
+configuration is edited; the reference CLI shows the executable's hash apart.

@@ -26,6 +26,7 @@ type Registry struct {
 	files  map[string][]byte
 	revSeq int64 // seq of the carried revocation list, 0 when there is none
 	stSeq  int64 // seq of the carried status list, 0 when there is none
+	alSeq  int64 // seq of the carried allow-list, 0 when there is none
 }
 
 // Short returns the owner's short key id.
@@ -68,6 +69,16 @@ func (r *Registry) StatusList() string {
 // StatusSeq returns the seq of the carried status list and whether there is
 // one.
 func (r *Registry) StatusSeq() (int64, bool) { return r.stSeq, r.stSeq > 0 }
+
+// AllowList returns the serialized allow-list the registry carries, or "" when
+// it carries none.
+func (r *Registry) AllowList() string {
+	return strings.TrimSpace(string(r.files[allowListPath(r.Short())]))
+}
+
+// AllowListSeq returns the seq of the carried allow-list and whether there is
+// one.
+func (r *Registry) AllowListSeq() (int64, bool) { return r.alSeq, r.alSeq > 0 }
 
 // RevocationSeq returns the seq of the carried revocation list and whether
 // there is one.
@@ -286,6 +297,13 @@ func verifyEntry(e Entry, trust tag.TrustSet) (*Registry, error) {
 		}
 		r.stSeq = l.Seq()
 	}
+	if al := r.AllowList(); al != "" {
+		l, err := tag.ParseAllowList(al, trustOf(pub))
+		if err != nil {
+			return nil, err
+		}
+		r.alSeq = l.Seq
+	}
 	return r, nil
 }
 
@@ -294,7 +312,7 @@ func verifyEntry(e Entry, trust tag.TrustSet) (*Registry, error) {
 // publisher can add files without breaking older verifiers.
 func known(path, short string) bool {
 	switch {
-	case path == keyPath(short), path == jwksPath, path == revocationPath(short), path == statusPath(short):
+	case path == keyPath(short), path == jwksPath, path == revocationPath(short), path == statusPath(short), path == allowListPath(short):
 		return true
 	case strings.HasPrefix(path, "tags/") && strings.HasSuffix(path, ".tag") && strings.Count(path, "/") == 1:
 		return tag.IsID(strings.TrimSuffix(strings.TrimPrefix(path, "tags/"), ".tag"))

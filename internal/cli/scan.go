@@ -263,6 +263,8 @@ func (a *App) scan(args []string) int {
 		a.endUsage(fs)
 	}
 	asJSON := a.jsonFlag(fs)
+	withInv := fs.Bool("inventory", false, "also read the agents' MCP servers, skills, hooks and rules files and flag what no trusted allow-list approves ('agent-tag inventory')")
+	invf := addInventoryFlags(fs, false, false)
 	eventsOut := fs.String("events", "", "also write the process snapshot as normalized events to this file, for 'reconcile --input events:<file>' (it holds every process's command line)")
 	jsonl := fs.String("jsonl", "", "append one agent-verdict record per agent (JSON lines, the format of the launch log) to this file, for a log shipper such as the Wazuh agent; '-' prints them on stdout instead of the report")
 	tf := addTrackerFlags(fs, home)
@@ -290,6 +292,17 @@ func (a *App) scan(args []string) int {
 	for _, n := range res.notes {
 		a.errorf("note: %s", n)
 	}
+	if *withInv {
+		invf.cat = t.cat
+		run, ok := a.runInventory(t.store, invf, res.snap.Time)
+		if !ok {
+			return exitInvalid
+		}
+		res.rep.Configuration = run.summary
+	} else if invFlagsSet(fs) {
+		a.failf("add --inventory", "--project, --all-users, --agent, --path and --allow-list only apply with --inventory")
+		return exitUsage
+	}
 	if *eventsOut != "" {
 		if err := writeEvents(*eventsOut, res.events); err != nil {
 			a.errorf("%v", err)
@@ -313,10 +326,25 @@ func (a *App) scan(args []string) int {
 		return exitOK
 	}
 	writeScanText(a.Stdout, a.outStyle(), res, t.device)
+	if res.rep.Configuration != nil {
+		writeScanInventory(a.Stdout, a.outStyle(), res.rep.Configuration)
+	}
 	for _, p := range res.rep.Problems {
 		a.errorf("note: %s", p)
 	}
 	return exitOK
+}
+
+// invFlagsSet reports whether a flag that only the inventory reads was given.
+func invFlagsSet(fs *flag.FlagSet) bool {
+	set := false
+	fs.Visit(func(f *flag.Flag) {
+		switch f.Name {
+		case "project", "all-users", "agent", "path", "allow-list":
+			set = true
+		}
+	})
+	return set
 }
 
 // writeEvents writes normalized events, one JSON object per line, readable

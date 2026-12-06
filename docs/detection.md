@@ -59,8 +59,8 @@ connector pushed as a CDB list by launch id. [deploy/wazuh/](../deploy/wazuh/) a
 agent configuration, a manager install script, a dashboard and an active response that is off by
 default. See [Scan and watch](scan.md#osquery-pack) and [connectors/wazuh.md](connectors/wazuh.md).
 
-The agent list is the agent catalog, [catalog/agents.json](../catalog/agents.json) (20 agents; list it
-with `agent-tag catalog`), which `reconcile` reads too; see [catalog/README.md](../catalog/README.md).
+The agent list is the agent catalog, [catalog/agents.json](../catalog/agents.json) (20 agents, and the editor
+VS Code, which has no process of its own; list it with `agent-tag catalog`), which `reconcile` reads too; see [catalog/README.md](../catalog/README.md).
 The rules are **generated** from it: `go run ./cmd/rulegen` rewrites the process names, command-line
 markers, shims and model API hosts of every rule, and `go test ./rules` fails when a rule file
 differs. Process names are best-effort and should be checked on your fleet. The editors themselves

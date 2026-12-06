@@ -1,0 +1,5 @@
+---
+globs: "api/**"
+---
+
+Validate input.

@@ -102,6 +102,7 @@ tbody tr:last-child th,tbody tr:last-child td{border-bottom:0}
 td.g-invalid-c{color:var(--invalid);font-weight:700}td.g-untagged-c{color:var(--untagged);font-weight:700}td.g-other-c{color:var(--other);font-weight:700}td.g-verified-c{color:var(--verified)}
 .g-invalid-h{color:var(--invalid)!important}.g-untagged-h{color:var(--untagged)!important}.g-other-h{color:var(--other)!important}.g-verified-h{color:var(--verified)!important}
 .compact td,.compact th{padding-top:6px;padding-bottom:6px}
+.cfg td{overflow-wrap:anywhere;vertical-align:top}.cfg td:first-child{white-space:nowrap}
 .mine{font-size:11.5px;font-weight:600;color:var(--verified);background:var(--verified-t);border-radius:4px;padding:0 5px;margin-left:4px}
 .more{color:var(--muted);font-size:13px;list-style:none}
 .chart{margin:0}

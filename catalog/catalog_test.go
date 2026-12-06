@@ -40,7 +40,9 @@ func TestEveryAgentIsSourced(t *testing.T) {
 				t.Errorf("%s: no process name and no command line marker: nothing can recognize it", a.Kind)
 			}
 		}
-		if len(a.Executables) == 0 {
+		// An editor is not an agent's program: it has no process names and its
+		// entry exists for the configuration files of its agent mode.
+		if len(a.Executables) == 0 && a.ClassOf() != ClassEditor {
 			t.Errorf("%s: no documented install location (executables)", a.Kind)
 		}
 		for _, x := range a.Executables {

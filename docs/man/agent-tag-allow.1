@@ -1,0 +1,67 @@
+.TH AGENT\-TAG\-ALLOW 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-allow \- sign an allow\-list of the MCP servers, skills, hooks and rules files you approve
+.SH SYNOPSIS
+.B agent\-tag
+allow <mcp|skill|hook|rules> <hash or name>... [flags]
+.SH DESCRIPTION
+.PP
+Sign an allow\-list of the MCP servers, skills, hooks and rules files you approve.
+.PP
+Adds entries to your signed allow\-list: an artifact kind and the hash that 'agent\-tag inventory'
+shows (it approves exactly that artifact) or a name (it approves every artifact of that kind with
+that name, whatever it contains). \-\-current approves everything the inventory finds now. The list is
+signed with your owner key, and 'agent\-tag publish' carries it in your registry; machines that trust
+your key and pull the registry then stop flagging what you approved. A list signed by a key a
+machine does not trust approves nothing there.
+.SH OPTIONS
+.TP
+\fB\-\-agent\fR \fIvalue\fR
+only this agent, by catalog kind (repeatable; see 'agent\-tag catalog')
+.TP
+\fB\-\-all\-users\fR
+read the files of every account on this machine, not only yours (needs administrator rights to see other accounts' files)
+.TP
+\fB\-\-allow\-list\fR \fIvalue\fR
+also apply this allow\-list file (repeatable); its signing key must be one you trust
+.TP
+\fB\-\-catalog\fR \fIstring\fR
+agent catalog file (default: the built\-in catalog, catalog/agents.json)
+.TP
+\fB\-\-current\fR
+allow every artifact the inventory finds now, by name and hash (with \-\-project, \-\-agent and \-\-all\-users)
+.TP
+\fB\-\-home\fR \fIstring\fR
+state directory (default $AGENT_TAG_HOME or the user config dir)
+.TP
+\fB\-\-json\fR
+print the result as JSON on stdout (no colour, stable keys); errors then go to stderr as JSON too
+.TP
+\fB\-\-key\fR \fIstring\fR
+owner key id, fingerprint or key file (default: the only key in the store)
+.TP
+\fB\-\-list\fR
+print the allow\-lists that apply here and exit
+.TP
+\fB\-\-note\fR \fIstring\fR
+a note stored with the entries
+.TP
+\fB\-\-out\fR \fIstring\fR
+also write the signed allow\-list to this file
+.TP
+\fB\-\-path\fR \fIstring\fR
+PATH a server's command is looked up in (default: this process's PATH)
+.TP
+\fB\-\-project\fR \fIstring\fR
+project directory whose own MCP, hook, skill and rules files are read ("none" reads no project); default: the current directory, unless it is your home directory
+.TP
+\fB\-\-remove\fR
+remove the entries instead of adding them
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag allow mcp sha256:3f2a9c1d7e4b5a60c8d1e2f3a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)
