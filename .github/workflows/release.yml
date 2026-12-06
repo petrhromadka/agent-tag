@@ -1,0 +1,430 @@
+name: release
+
+# Builds, signs and publishes a release when a maintainer pushes a vX.Y.Z tag. Run by hand from the
+# Actions tab (workflow_dispatch) it builds and checks everything and publishes nothing: that is the
+# dry run. docs/releasing.md has the maintainer steps and the version scheme.
+#
+#   plan      checks the tag (on main, CI green, notes written), writes the release notes
+#   build     reproducible build of the six binaries, SHA256SUMS, SBOM, package files
+#   image     gateway image: built and checked in both cases, pushed and signed for a release
+#   release   Sigstore signatures, build provenance, draft release, verification, publication
+#   dry-run   what release does, with a throwaway key and no upload, so that nothing is published
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to build, such as v0.35.0. Nothing is published.
+        type: string
+        default: v0.0.0-dryrun
+
+# Every job asks for what it needs.
+permissions: {}
+
+# A run of a tag or a branch is never cancelled by another run of the same tag or branch.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # Pinned: cosign-installer v4.1.4 installs cosign v3.1.5, syft v1.57.2 is the version of the SBOM.
+  SYFT_VERSION: v1.57.2
+
+jobs:
+  plan:
+    name: plan (tag, notes)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      plain: ${{ steps.plan.outputs.plain }}
+      publish: ${{ steps.plan.outputs.publish }}
+      image: ${{ steps.plan.outputs.image }}
+    steps:
+      # Full history: the tag must be an ancestor of main.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: decide the version and whether this run publishes
+        id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [ "$EVENT" = push ] && [ "$REF_TYPE" = tag ]; then
+            version="$REF_NAME"
+            publish=true
+            printf '%s\n' "$version" | grep -Eq '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$' ||
+              { echo "::error::$version is not a release tag (vMAJOR.MINOR.PATCH)"; exit 1; }
+          else
+            version="${INPUT_VERSION:-v0.0.0-dryrun}"
+            publish=false
+            printf '%s\n' "$version" | grep -Eq '^v[0-9][0-9A-Za-z._+-]*$' ||
+              { echo "::error::the version must look like v0.35.0 (letters, digits and ._+- only), got: $version"; exit 1; }
+          fi
+          # The numbers the notes and the image tags are made from: 0.35.0 out of v0.35.0-dryrun.
+          plain="${version#v}"; plain="${plain%%[-+]*}"
+          {
+            echo "version=$version"
+            echo "plain=$plain"
+            echo "publish=$publish"
+            echo "image=ghcr.io/${GITHUB_REPOSITORY,,}-gateway"
+          } >>"$GITHUB_OUTPUT"
+          echo "### Release plan" >>"$GITHUB_STEP_SUMMARY"
+          if [ "$publish" = true ]; then
+            echo "Tag **$version** at \`$GITHUB_SHA\`: this run publishes a release." >>"$GITHUB_STEP_SUMMARY"
+          else
+            echo "**Dry run** of **$version** on \`$GITHUB_REF_NAME\` at \`$GITHUB_SHA\`: everything is built and checked, nothing is published." >>"$GITHUB_STEP_SUMMARY"
+          fi
+      - name: the tag is on main
+        if: steps.plan.outputs.publish == 'true'
+        run: |
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main ||
+            { echo "::error::$GITHUB_SHA is not on main: tag a commit of main"; exit 1; }
+      - name: CI is green for this commit
+        if: steps.plan.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          n="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$GITHUB_SHA" --status success --json databaseId --jq length)"
+          [ "$n" -ge 1 ] || { echo "::error::no successful ci run for $GITHUB_SHA: wait for CI on main, then tag again"; exit 1; }
+      - name: there is no release of this tag yet
+        if: steps.plan.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: |
+          if gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::there is already a release $VERSION: a published release is never replaced, tag the next patch version"
+            exit 1
+          fi
+      - name: release notes from CHANGELOG.md
+        env:
+          PUBLISH: ${{ steps.plan.outputs.publish }}
+          PLAIN: ${{ steps.plan.outputs.plain }}
+        run: |
+          mkdir notes
+          flags=()
+          # A release needs its changelog section; the dry run falls back to Unreleased or the stub.
+          [ "$PUBLISH" = true ] || flags+=(--allow-missing)
+          scripts/release-notes.sh "$PLAIN" --repo "$GITHUB_REPOSITORY" --out notes/release-notes.md ${flags[@]+"${flags[@]}"}
+          { echo '### Release notes'; echo; echo '```markdown'; cat notes/release-notes.md; echo '```'; } >>"$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-notes
+          path: notes/release-notes.md
+          retention-days: 7
+
+  build:
+    name: build (six binaries, checksums, SBOM)
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      # Build A is the release. Build B (another directory, empty build cache, another time zone and
+      # umask) must have the same bytes, and a build with another SOURCE_DATE_EPOCH must differ.
+      - name: build the six binaries twice and compare the bytes
+        run: scripts/check-reproducible.sh --out "$RUNNER_TEMP/repro" --version "$VERSION"
+      - name: the binary reports the version of the tag
+        run: |
+          out="$("$RUNNER_TEMP/repro/a/agent-tag-linux-amd64" version)"
+          echo "$out"
+          case "$out" in "agent-tag $VERSION ("*) ;; *) echo "::error::the binary says: $out"; exit 1 ;; esac
+      # SPDX, of the binaries as built: the Go modules and the standard library that went into each,
+      # with the hash of each binary. The file name carries no path, so the SBOM does not change with
+      # the directory it was made in.
+      - name: SBOM (SPDX JSON)
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        env:
+          SYFT_SOURCE_NAME: agent-tag
+          SYFT_SOURCE_VERSION: ${{ needs.plan.outputs.version }}
+        with:
+          path: ${{ runner.temp }}/repro/a
+          format: spdx-json
+          output-file: ${{ runner.temp }}/sbom.spdx.json
+          syft-version: ${{ env.SYFT_VERSION }}
+          upload-artifact: false
+          upload-release-assets: false
+      - name: assemble the release files
+        run: |
+          mkdir release
+          cp "$RUNNER_TEMP"/repro/a/* release/
+          cp "$RUNNER_TEMP/sbom.spdx.json" release/sbom.spdx.json
+          cp install.sh install.ps1 release/
+          # Homebrew formula and Scoop manifest with the hashes of these binaries, for the tap and the bucket.
+          scripts/render-packaging.sh release/SHA256SUMS --version "$VERSION" --out release
+          jq -e '.spdxVersion == "SPDX-2.3" and (.packages | length) > 0' release/sbom.spdx.json >/dev/null
+          find release -type f -printf "%8s  %f\n" | sort -k2
+          { echo '### Release files'; echo; echo '```'; (cd release && sha256sum -- *); echo '```'; } >>"$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-files
+          path: release
+          retention-days: 7
+          if-no-files-found: error
+
+  image:
+    name: gateway image (ghcr.io)
+    needs: [plan, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write # a release pushes the image
+      id-token: write # a release signs it, keyless
+      attestations: write # and attests its provenance
+      artifact-metadata: write
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      PLAIN: ${{ needs.plan.outputs.plain }}
+      PUBLISH: ${{ needs.plan.outputs.publish }}
+      IMAGE: ${{ needs.plan.outputs.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-files
+          path: release
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: the image is built from the release's own inputs
+        id: inputs
+        run: |
+          info() { sed -n "s/^$1=//p" release/BUILD-INFO; }
+          {
+            echo "commit=$(info commit)"
+            echo "epoch=$(info source_date_epoch)"
+            echo "created=$(date -u -d "@$(info source_date_epoch)" +%Y-%m-%dT%H:%M:%SZ)"
+          } >>"$GITHUB_OUTPUT"
+      # The binary in the image must be the release binary, for both architectures. This builds
+      # each architecture into the local Docker, which is not pushed anywhere.
+      - name: the binary in each image is the release binary
+        env:
+          COMMIT: ${{ steps.inputs.outputs.commit }}
+          EPOCH: ${{ steps.inputs.outputs.epoch }}
+        run: |
+          for arch in amd64 arm64; do
+            docker buildx build -f packaging/docker/Dockerfile --platform "linux/$arch" --load -t "gateway-check:$arch" \
+              --build-arg "VERSION=$VERSION" --build-arg "COMMIT=$COMMIT" --build-arg "SOURCE_DATE_EPOCH=$EPOCH" .
+            id="$(docker create --platform "linux/$arch" "gateway-check:$arch")"
+            docker cp "$id:/usr/local/bin/agent-tag" "$RUNNER_TEMP/image-agent-tag-$arch"
+            docker rm "$id"
+            cmp "release/agent-tag-linux-$arch" "$RUNNER_TEMP/image-agent-tag-$arch"
+            echo "linux/$arch: the binary of the image is agent-tag-linux-$arch"
+          done
+      - name: log in to ghcr.io
+        if: env.PUBLISH == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      # A release pushes the two-architecture image under the version and as latest. The dry run
+      # writes the same image to an OCI archive, which is kept for inspection. rewrite-timestamp
+      # clamps file and image times to SOURCE_DATE_EPOCH. BuildKit's own provenance and SBOM
+      # attestations are off: the attestations of this release are made below, by digest.
+      - name: build the image for linux/amd64 and linux/arm64
+        id: image
+        env:
+          COMMIT: ${{ steps.inputs.outputs.commit }}
+          EPOCH: ${{ steps.inputs.outputs.epoch }}
+          CREATED: ${{ steps.inputs.outputs.created }}
+        run: |
+          if [ "$PUBLISH" = true ]; then
+            output="type=registry,rewrite-timestamp=true"
+          else
+            output="type=oci,dest=$RUNNER_TEMP/gateway-image.tar,rewrite-timestamp=true"
+          fi
+          docker buildx build -f packaging/docker/Dockerfile --platform linux/amd64,linux/arm64 \
+            --build-arg "VERSION=$VERSION" --build-arg "COMMIT=$COMMIT" --build-arg "SOURCE_DATE_EPOCH=$EPOCH" \
+            --provenance=false --sbom=false \
+            --label "org.opencontainers.image.title=agent-tag gateway" \
+            --label "org.opencontainers.image.description=The agent-tag gateway: verifies the launch proof of each model API request" \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.version=$PLAIN" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.created=$CREATED" \
+            --label "org.opencontainers.image.licenses=Apache-2.0" \
+            --tag "$IMAGE:$PLAIN" --tag "$IMAGE:latest" \
+            --output "$output" --metadata-file "$RUNNER_TEMP/image-meta.json" .
+          digest="$(jq -r '."containerimage.digest"' "$RUNNER_TEMP/image-meta.json")"
+          printf '%s\n' "$digest" | grep -Eq '^sha256:[0-9a-f]{64}$' || { echo "::error::no image digest in the build metadata"; exit 1; }
+          echo "digest=$digest" >>"$GITHUB_OUTPUT"
+          echo "### Gateway image" >>"$GITHUB_STEP_SUMMARY"
+          if [ "$PUBLISH" = true ]; then
+            echo "\`$IMAGE:$PLAIN\` and \`:latest\`, digest \`$digest\`" >>"$GITHUB_STEP_SUMMARY"
+          else
+            echo "Dry run: OCI archive of the two-architecture image, digest \`$digest\`, not pushed." >>"$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        if: env.PUBLISH == 'true'
+      - name: sign the image, keyless
+        if: env.PUBLISH == 'true'
+        env:
+          DIGEST: ${{ steps.image.outputs.digest }}
+        run: cosign sign --yes "$IMAGE@$DIGEST"
+      - name: attest the image's build provenance
+        if: env.PUBLISH == 'true'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.image.outputs.digest }}
+          push-to-registry: true
+      - name: verify the signature and the provenance of the pushed image
+        if: env.PUBLISH == 'true'
+        env:
+          DIGEST: ${{ steps.image.outputs.digest }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cosign verify "$IMAGE@$DIGEST" \
+            --certificate-identity "https://github.com/$GITHUB_REPOSITORY/.github/workflows/release.yml@refs/tags/$VERSION" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com >/dev/null
+          gh attestation verify "oci://$IMAGE@$DIGEST" --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" --source-ref "refs/tags/$VERSION" >/dev/null
+          echo "signature and provenance of $IMAGE@$DIGEST verify"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: env.PUBLISH != 'true'
+        with:
+          name: gateway-image-dry-run
+          path: ${{ runner.temp }}/gateway-image.tar
+          retention-days: 7
+          if-no-files-found: error
+
+  release:
+    name: release (sign, attest, draft, verify, publish)
+    needs: [plan, build, image]
+    if: needs.plan.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write # create and publish the release
+      id-token: write # keyless signatures and attestations
+      attestations: write
+      artifact-metadata: write
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-files
+          path: release
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-notes
+          path: notes
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      # One signature per file that others check by itself: the checksums (and so, through them, all
+      # six binaries), the SBOM and the installers. The bundle holds signature, certificate and the
+      # Rekor entry. The signer is this workflow at this tag.
+      - name: sign the checksums, the SBOM and the installers, keyless
+        run: |
+          for f in SHA256SUMS sbom.spdx.json install.sh install.ps1; do
+            cosign sign-blob --yes --bundle "release/$f.sigstore.json" "release/$f"
+          done
+      - name: attest the build provenance of the six binaries (SLSA)
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: release/SHA256SUMS
+      - name: attest the SBOM against the six binaries
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: release/SHA256SUMS
+          sbom-path: release/sbom.spdx.json
+      # A draft is not visible to anyone else, so everything can be checked before it is public.
+      - name: create the draft release
+        run: |
+          gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --draft --verify-tag \
+            --title "$VERSION" --notes-file notes/release-notes.md release/*
+      - name: download the draft and verify it as a user would
+        run: |
+          id="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=30" --jq '.[] | select(.draft and .tag_name == env.VERSION) | .id' | head -n 1)"
+          [ -n "$id" ] || { echo "::error::the draft of $VERSION was not found"; exit 1; }
+          echo "RELEASE_ID=$id" >>"$GITHUB_ENV"
+          mkdir draft
+          gh api "repos/$GITHUB_REPOSITORY/releases/$id/assets" --paginate --jq '.[] | "\(.id) \(.name)"' |
+            while read -r asset name; do
+              gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$asset" >"draft/$name"
+            done
+          # What was uploaded is what was built and signed.
+          diff <(cd release && find . -type f | sort) <(cd draft && find . -type f | sort)
+          for f in release/*; do cmp "$f" "draft/$(basename "$f")"; done
+          chmod +x draft/agent-tag-*
+          scripts/verify-release.sh draft --repo "$GITHUB_REPOSITORY" --tag "$VERSION"
+      - name: install.sh installs the draft's binary
+        run: |
+          sh draft/install.sh --base-url draft --bin-dir "$RUNNER_TEMP/bin"
+          test "$("$RUNNER_TEMP/bin/agent-tag" version | head -n 1 | cut -d' ' -f2)" = "$VERSION"
+      - name: publish the release
+        run: |
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" -F draft=false -f make_latest=true --jq '.html_url' | tee url
+          { echo "### Released $VERSION"; echo; cat url; } >>"$GITHUB_STEP_SUMMARY"
+
+  dry-run:
+    name: dry run (sign with a throwaway key, verify, publish nothing)
+    needs: [plan, build, image]
+    if: needs.plan.outputs.publish != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-files
+          path: release
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-notes
+          path: notes
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      # Keyless signing writes to the public Rekor log, which is publishing: the dry run signs with
+      # a key made on this runner, without a log entry, and checks the same files with the same
+      # script. The keyless path and the attestations are exercised by a real release only.
+      - name: sign the checksums, the SBOM and the installers with a throwaway key
+        env:
+          COSIGN_PASSWORD: ""
+        run: |
+          mkdir "$RUNNER_TEMP/key"
+          (cd "$RUNNER_TEMP/key" && cosign generate-key-pair)
+          for f in SHA256SUMS sbom.spdx.json install.sh install.ps1; do
+            cosign sign-blob --yes --key "$RUNNER_TEMP/key/cosign.key" --use-signing-config=false --tlog-upload=false \
+              --bundle "release/$f.sigstore.json" "release/$f"
+          done
+      - name: verify the release as a user would
+        run: |
+          chmod +x release/agent-tag-*
+          scripts/verify-release.sh release --tag "$VERSION" --key "$RUNNER_TEMP/key/cosign.pub" --no-attestations
+      - name: install.sh installs the binary
+        run: |
+          sh release/install.sh --base-url release --bin-dir "$RUNNER_TEMP/bin"
+          test "$("$RUNNER_TEMP/bin/agent-tag" version | head -n 1 | cut -d' ' -f2)" = "$VERSION"
+      - name: what a release would publish
+        run: |
+          {
+            echo "### Dry run: $VERSION built and checked, nothing published"
+            echo
+            echo "A release of this tag would upload these files (the \`.sigstore.json\` signatures made here with a throwaway key are not kept), with the notes of the \`release-notes\` artifact:"
+            echo '```'
+            find release -type f -printf "%8s  %f\n" | sort -k2
+            echo '```'
+            echo
+            echo "The files are in the \`release-files\` artifact of this run, the image in \`gateway-image-dry-run\` (7 days)."
+          } >>"$GITHUB_STEP_SUMMARY"

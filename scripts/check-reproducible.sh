@@ -4,9 +4,11 @@
 # and umask, and requires every byte to match. A third build with another SOURCE_DATE_EPOCH must
 # differ, so that the comparison cannot pass vacuously. CI runs this on every change.
 #
-# Usage: scripts/check-reproducible.sh [--out DIR] [--targets LIST]
+# Usage: scripts/check-reproducible.sh [--out DIR] [--targets LIST] [--version V]
 #   --out DIR       keep both builds in DIR/a and DIR/b (default: a temporary directory, removed)
 #   --targets LIST  as for scripts/build-release.sh (default: all six targets)
+#   --version V     the version stamped into the binaries (default: as for scripts/build-release.sh).
+#                   The release workflow passes the tag, and ships build A.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -16,10 +18,12 @@ die() { echo "check-reproducible: $*" >&2; exit 1; }
 
 keep=""
 targets=""
+version_flag=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --out) [ $# -ge 2 ] || die "--out needs a directory"; keep="$2"; shift 2 ;;
     --targets) [ $# -ge 2 ] || die "--targets needs a list"; targets="$2"; shift 2 ;;
+    --version) [ $# -ge 2 ] || die "--version needs a value"; version_flag="$2"; shift 2 ;;
     -h|--help) sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d;s/^# \{0,1\}//' ; exit 0 ;;
     *) die "unknown argument: $1 (try --help)" ;;
   esac
@@ -39,7 +43,7 @@ args=()
 if [ -n "$targets" ]; then args+=(--targets "$targets"); fi
 
 echo "== build A: this checkout"
-"$root/scripts/build-release.sh" --out "$work/a" ${args[@]+"${args[@]}"}
+"$root/scripts/build-release.sh" --out "$work/a" ${version_flag:+--version "$version_flag"} ${args[@]+"${args[@]}"}
 
 # Everything build A decided, written down by the script itself.
 info() { sed -n "s/^$1=//p" "$work/a/BUILD-INFO"; }

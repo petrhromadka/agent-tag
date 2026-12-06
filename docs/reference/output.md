@@ -29,7 +29,7 @@ names, no colour and nothing else on stdout.
 
 | Command | `--json` prints |
 | --- | --- |
-| `version` | `{"version"}` |
+| `version` | `{"version"}`, plus `build` for a release build and `roadmap_step` (a number) for a `v0.M.x` release |
 | `keygen` | key id, fingerprint, paths of the private and public key |
 | `issue` | the signed `token` and the tag's fields |
 | `verify` | `valid`, `error` and `fix` when not valid, the tag, what was checked, where trust came from |

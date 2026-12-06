@@ -40,7 +40,7 @@ A maintainer who stops taking part for a long time is moved to an "emeritus" lin
 ## Releases and the repository
 
 No release has been published yet. When they begin, only a maintainer publishes them, from a
-reproducible build ([Install](docs/install.md#cutting-a-release)). Repository settings, branch
+reproducible build, by pushing a tag ([Releasing](docs/releasing.md#cut-a-release)). Repository settings, branch
 protection and secrets belong to the maintainers.
 
 ## Security and conduct
