@@ -136,15 +136,63 @@ repository (see [Documentation](#documentation) below).
   `scripts/validate-demo.sh` against it ([Demo lab](demo-lab.md#ci)). The README recordings are VHS
   tapes in `docs/assets/tapes/`, rendered in a sandbox by `scripts/render-demo.sh`
   ([Recordings](recordings.md)); they are committed, and nothing in CI renders them.
-- CI also cross-builds static binaries for Linux, macOS and Windows on amd64 and arm64, and
-  checks the release machinery of [Install](install.md): the `reproducible` job builds every
-  target twice (`scripts/check-reproducible.sh`) and requires the same bytes, `install-sh` and
-  `install-ps1` run `scripts/test-install.sh` and `scripts/test-install.ps1` against a release
-  built from the tree, and `gateway-image` builds `packaging/docker/Dockerfile` and compares its
-  binary with the release binary. The `release-scripts` job lints the workflows with actionlint and
+- CI builds the release for all six targets once (the `release-candidate` job) and checks the release
+  machinery of [Install](install.md) against that build: the `reproducible` job builds every
+  target a second time (`scripts/check-reproducible.sh --use-a`) and requires the same bytes,
+  `install-sh` runs `scripts/test-install.sh` against a release built from the tree, `install-ps1`
+  runs `scripts/test-install.ps1` against the Windows binary of the candidate, and `gateway-image`
+  builds `packaging/docker/Dockerfile` and compares its binary with the candidate's. The
+  `release-scripts` job lints the workflows with actionlint and
   runs `scripts/test-release.sh` (the version a release reports, the release notes taken from a
   changelog, and `scripts/verify-release.sh` on a release signed with a throwaway key); the release
-  workflow itself runs for a tag or by hand, see [Releasing](releasing.md).
+  workflow itself runs for a tag or by hand, see [Releasing](releasing.md). How the jobs fit
+  together, which ones a documentation change skips and what the timeouts are is under [CI](#ci).
+
+## CI
+
+`.github/workflows/ci.yml` (and `lint.yml`) run on a pull request, on a push to `main` and on a merge
+group, so a merge queue can be switched on later without a change to the workflows. The settings of
+the repository (required checks, a merge queue) are not part of the workflow; they are the owner's call.
+
+| Job | What it runs | Runs when |
+| --- | --- | --- |
+| `changes` | `scripts/ci-changes.sh`: is every changed file documentation | always (about 10 s) |
+| `documentation links` | `go run ./scripts/linkcheck` | always |
+| `tests that read the Markdown` | the packages whose tests name a `.md` file, and the end-to-end tests of the pages and of the CLI reference | only for a documentation-only change |
+| `test (ubuntu-latest, windows-latest, macos-latest)` | gofmt, vet, build, the unit and end-to-end tests (coverage on Linux), the scripted `init`, the fleet scenario | code changed |
+| `race detector (unit packages, linux)` | `go test -race -count=1` over every package except `e2e` | code changed |
+| `release candidate (six targets, built once)` | `scripts/build-release.sh` for all six targets, the packaging templates; uploads the `release-candidate` artifact (`dist/` and `packaging/`) | code changed |
+| `reproducible release build` | `scripts/check-reproducible.sh --use-a`: build B in a copy of the tree with an empty cache, compare every byte with the candidate, then the control build | after the candidate |
+| `install.ps1 (powershell, pwsh)` | `scripts/test-install.ps1 -ReleaseDir`: the candidate's Windows binary, installed and refused | after the candidate |
+| `gateway image (distroless)` | the image is built from the candidate's `BUILD-INFO` and its binary is compared with the candidate's | after the candidate |
+| `install.sh`, `wazuh`, `KQL`, `Elastic`, `Sigma`, `RFC 9421`, `Sysmon`, `release scripts`, `demo lab` | as before | code changed |
+
+- **A documentation-only change** is one whose files are all Markdown (other than `CHANGELOG.md`
+  and anything under `testdata/`), screenshots under `docs/img` and `docs/assets`, `LICENSE` or an
+  issue form. Everything else, `docs/schema`, `docs/man` and `docs/top-demo.cast` included, is read by
+  a test or generated from the code, so it counts as code. It runs the link check, the
+  `lint` workflow and the tests that read the Markdown, about a minute of Linux time. If the
+  `changes` job cannot work out what changed (a new branch, a commit it does not have), it says code
+  and everything runs; if the job itself fails, the jobs behind it run as well.
+- **Names do not change.** A job that is skipped reports success under its own name, so a check that
+  is required later can still be satisfied by a documentation change. A job with a matrix cannot be
+  skipped by a job-level `if` (GitHub reports one check under the unexpanded name, `test (${{ matrix.os }})`,
+  and the real names are never created), so `test`, `install-sh` and `install-ps1` always run, on a
+  Linux runner, and skip their steps.
+- **Concurrency.** A newer push to a pull request cancels the run in progress; a run of `main` and of
+  a merge group is never cancelled. The workflow `lint` cancels superseded runs as it did before.
+- **Timeouts.** Every job has `timeout-minutes`, two to three times the slowest of the last ten runs
+  on `main` (December 2026) and at least five minutes: 15 for `test`, 12 for `reproducible`, 10 for
+  `install-ps1` and `race`, 8 for the container and Windows jobs, 5 for the quick ones. A hung test
+  costs that, not the six hours of GitHub's default.
+- **The race detector** covers the unit tests of every package (the gateway, the sidecar, `watch`
+  and the dashboard are concurrent). The end-to-end tests drive a separate binary built without
+  `-race`, so they are not part of it.
+- **The release candidate** is the output of `scripts/build-release.sh`, built once per run, so a
+  target that does not compile fails there. Run `scripts/check-reproducible.sh --use-a DIR` to
+  check a build you already have; without the flag it builds A itself, as the release workflow does.
+  `scripts/test-install.ps1 -ReleaseDir DIR` installs the Windows binary from such a directory
+  instead of building one.
 
 ## Documentation
 

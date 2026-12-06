@@ -4,43 +4,100 @@ on:
   push:
     branches: [main]
   pull_request:
+  # So that a merge queue can be switched on later: the queue runs this workflow on its merge
+  # group, and a required check that never reports would hold the queue (docs/development.md#ci).
+  merge_group:
 
 permissions:
   contents: read
 
+# A newer push to a branch or pull request replaces the run in progress; main and the merge queue
+# finish every run, because a run of main is what a release is tagged on.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.event_name != 'merge_group' }}
+
+# Every job has a timeout of two to three times the slowest run of the last ten on main (December
+# 2026), so that a hung test costs minutes and not the six hours of the default.
+#
+# A change that touches only documentation skips the heavy jobs (docs/development.md#ci): the
+# `changes` job decides, and every job below reads its answer. A skipped job reports success and
+# keeps its name, so a check that is required stays satisfiable. A job with a matrix cannot be
+# skipped by a job-level `if`: GitHub then reports one check under the unexpanded matrix name and
+# the real names never appear. Those jobs run, on a Linux runner, and skip their steps.
 jobs:
+  changes:
+    name: changes (which jobs run)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # code=false only when every changed file is documentation (scripts/ci-changes.sh); anything
+      # it cannot work out counts as code.
+      - name: is it only documentation
+        id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.sha }}
+          GROUP_BASE: ${{ github.event.merge_group.base_sha }}
+          GROUP_HEAD: ${{ github.event.merge_group.head_sha }}
+        run: |
+          case "$EVENT" in
+            pull_request) scripts/ci-changes.sh --list --three-dot "$PR_BASE" "$PR_HEAD" ;;
+            push) scripts/ci-changes.sh --list "$PUSH_BEFORE" "$PUSH_AFTER" ;;
+            merge_group) scripts/ci-changes.sh --list "$GROUP_BASE" "$GROUP_HEAD" ;;
+            *) echo "code=true" | tee -a "$GITHUB_OUTPUT" ;;
+          esac
+
   test:
     name: test (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
+    needs: changes
+    if: ${{ !cancelled() }}
+    runs-on: ${{ needs.changes.outputs.code != 'false' && matrix.os || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    env:
+      RUN_JOBS: ${{ needs.changes.outputs.code != 'false' }}
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.RUN_JOBS == 'true'
         with:
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: env.RUN_JOBS == 'true'
         with:
           go-version-file: go.mod
       - name: gofmt
-        if: runner.os == 'Linux'
+        if: env.RUN_JOBS == 'true' && runner.os == 'Linux'
         run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
       - name: vet
+        if: env.RUN_JOBS == 'true'
         run: go vet ./...
       - name: build
+        if: env.RUN_JOBS == 'true'
         run: go build ./...
       # osquery 5.24.1 (2026-10-29) for the osquery pack test (e2e TestOsqueryPack); the SHA-256
       # values are the digests GitHub publishes for the release assets.
       - name: install osquery (Linux)
-        if: runner.os == 'Linux'
+        if: env.RUN_JOBS == 'true' && runner.os == 'Linux'
         run: |
           curl --retry 3 --retry-all-errors -fsSL -o "$RUNNER_TEMP/osquery.deb" https://pkg.osquery.io/deb/osquery_5.24.1-1.linux_amd64.deb
           echo "c6a37aec1156712cce0fafeb01a3697a2b73a1863a2b39fc3473b07600aea68d  $RUNNER_TEMP/osquery.deb" | sha256sum -c -
           sudo dpkg -i "$RUNNER_TEMP/osquery.deb"
           osqueryi --version
       - name: install osquery (macOS)
-        if: runner.os == 'macOS'
+        if: env.RUN_JOBS == 'true' && runner.os == 'macOS'
         run: |
           curl --retry 3 --retry-all-errors -fsSL -o "$RUNNER_TEMP/osquery.pkg" https://pkg.osquery.io/darwin/osquery-5.24.1.pkg
           echo "950cc119f68c4d292f3e9407171205633e7174e13fc14ab593f48c75d907bd4f  $RUNNER_TEMP/osquery.pkg" | shasum -a 256 -c -
@@ -49,16 +106,17 @@ jobs:
       # The completion scripts of zsh, fish and PowerShell are loaded into those shells and asked to
       # complete (e2e TestCompletionScriptsParse); groff renders the man pages (TestManPagesRender).
       - name: install shells and groff for the completion and man page tests (Linux)
-        if: runner.os == 'Linux'
+        if: env.RUN_JOBS == 'true' && runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y zsh fish groff
       - name: install fish for the completion tests (macOS)
-        if: runner.os == 'macOS'
+        if: env.RUN_JOBS == 'true' && runner.os == 'macOS'
         run: brew install fish
       # On Linux the same run measures coverage (scripts/coverage.sh: the unit tests, plus the binary
       # that the end-to-end tests drive, built with coverage) and prints a table per package into the
       # job summary. Nothing is uploaded to a coverage service; the profile and an HTML report are
       # attached to the run.
       - name: test
+        if: env.RUN_JOBS == 'true'
         shell: bash
         env:
           AGENT_TAG_REQUIRE_OSQUERY: ${{ runner.os != 'Windows' && '1' || '' }}
@@ -71,7 +129,7 @@ jobs:
             go test -count=1 ./...
           fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: runner.os == 'Linux'
+        if: env.RUN_JOBS == 'true' && runner.os == 'Linux'
         with:
           name: coverage
           path: |
@@ -81,34 +139,37 @@ jobs:
           retention-days: 14
       # The first run of a new user: init, init again (nothing changes), verify, launch under the tag.
       - name: scripted init (first run, twice, then verify and run)
+        if: env.RUN_JOBS == 'true'
         shell: bash
         run: scripts/validate-init.sh
       - name: man pages are up to date
-        if: runner.os == 'Linux'
+        if: env.RUN_JOBS == 'true' && runner.os == 'Linux'
         run: scripts/gen-man.sh --check
       # The whole life of an agent fleet through the real binary on every OS: issue, publish, pull,
       # run, scan, reconcile and report (e2e/fleet_test.go), plus the walk over every command
       # (e2e/surface_test.go). The report it builds is attached, to open in a browser.
       - name: fleet scenario (issue, publish, pull, run, scan, reconcile, report)
+        if: env.RUN_JOBS == 'true'
         env:
           AGENT_TAG_REPORT_DIR: ${{ runner.temp }}/fleet-report
         run: go test ./e2e -run '^(TestFleetScenario|TestReportEscapesTelemetry|TestCLISurface)$' -v -count=1
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+        if: always() && env.RUN_JOBS == 'true'
         with:
           name: fleet-report-${{ runner.os }}
           path: ${{ runner.temp }}/fleet-report
           if-no-files-found: ignore
       - name: validate generated integration configs
-        if: runner.os == 'Linux'
+        if: env.RUN_JOBS == 'true' && runner.os == 'Linux'
         run: scripts/validate-integrations.sh
       - name: benchmark (reconcile 1M events in under a minute)
-        if: runner.os == 'Linux'
+        if: env.RUN_JOBS == 'true' && runner.os == 'Linux'
         run: go test -run '^$' -bench BenchmarkReconcile1M -benchtime 1x -benchmem ./internal/reconcile
 
   docs:
     name: documentation links
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -121,9 +182,55 @@ jobs:
       - name: check the links of every Markdown file
         run: go run ./scripts/linkcheck
 
+  # The race detector over the unit packages (the gateway, the sidecar, watch and the dashboard are
+  # concurrent). The end-to-end tests drive a separate binary and are not run here.
+  race:
+    name: race detector (unit packages, linux)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: go test -race
+        run: |
+          mapfile -t pkgs < <(go list ./... | grep -v '/e2e$')
+          go test -race -count=1 "${pkgs[@]}"
+
+  # A change that is only documentation skips the jobs of the matrix, but some tests read the
+  # Markdown (the spec's test vectors, the CLI reference, the quick start commands), so those run:
+  # every package whose tests name a .md file, and the two end-to-end tests of the pages. A change
+  # of code runs all of them in the jobs above.
+  docs-tests:
+    name: tests that read the Markdown (documentation-only change)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code == 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: the packages that read Markdown, and the pages' end-to-end tests
+        run: |
+          mapfile -t pkgs < <(git grep -lE '\.md\b' -- '*_test.go' | grep -v '^e2e/' | xargs -n1 dirname | sort -u | sed 's|^|./|')
+          go test -count=1 "${pkgs[@]}"
+          go test -count=1 ./e2e -run '^(TestDocsExecutable|TestCLIReferenceMatchesHelp)$'
+
   wazuh:
     name: wazuh manager (rules, agents, API, active response)
     runs-on: ubuntu-latest
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -137,6 +244,9 @@ jobs:
   kql:
     name: KQL rules (Kusto emulator)
     runs-on: ubuntu-latest
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    timeout-minutes: 6
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -153,6 +263,9 @@ jobs:
   elastic:
     name: Elastic connector (Elasticsearch container)
     runs-on: ubuntu-latest
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -169,6 +282,9 @@ jobs:
   sigma:
     name: Sigma rules (sigma check, pySigma conversions)
     runs-on: ubuntu-latest
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -186,6 +302,9 @@ jobs:
   httpsig:
     name: RFC 9421 interop (Python http-message-signatures)
     runs-on: ubuntu-latest
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -203,6 +322,9 @@ jobs:
   sysmon:
     name: Sigma rules on Sysmon events (Windows, Chainsaw)
     runs-on: windows-latest
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    timeout-minutes: 8
     env:
       AGENT_TAG_SYSMON: "1"
       AGENT_TAG_REQUIRE_SYSMON: "1"
@@ -253,19 +375,17 @@ jobs:
           path: sysmon-artifacts
           if-no-files-found: ignore
 
-  cross-build:
-    name: build (${{ matrix.goos }}/${{ matrix.goarch }})
+  # The release candidate: every target of the release, built once by the release script. The jobs
+  # that need a binary (reproducible, install.ps1, gateway image) take these files from the
+  # artifact instead of compiling their own, and the six targets are compiled here, so that a
+  # target that does not build fails this job (it replaces the six `build (goos/goarch)` jobs).
+  # Nothing is published from here.
+  release-candidate:
+    name: release candidate (six targets, built once)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - {goos: linux, goarch: amd64}
-          - {goos: linux, goarch: arm64}
-          - {goos: darwin, goarch: amd64}
-          - {goos: darwin, goarch: arm64}
-          - {goos: windows, goarch: amd64}
-          - {goos: windows, goarch: arm64}
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -273,100 +393,124 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-      - name: build static binary
-        env:
-          CGO_ENABLED: "0"
-          GOOS: ${{ matrix.goos }}
-          GOARCH: ${{ matrix.goarch }}
-        run: go build -trimpath -ldflags "-s -w -X main.version=ci-${{ github.sha }}" -o agent-tag-${{ matrix.goos }}-${{ matrix.goarch }} ./cmd/agent-tag
-
-  # v21: the release build is reproducible. Builds all six targets twice, the second time from a
-  # copy of the tree in another directory with an empty build cache, another time zone and umask,
-  # and requires every byte to match; a control build with another SOURCE_DATE_EPOCH must differ.
-  reproducible:
-    name: reproducible release build (two builds, same bytes)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-      - name: build every target twice and compare the bytes
-        run: scripts/check-reproducible.sh --out "$RUNNER_TEMP/repro"
+      - name: build every target of the release
+        run: scripts/build-release.sh --out "$RUNNER_TEMP/release-candidate/dist"
       # The package templates must fill in from a real SHA256SUMS (jq and ruby check the output).
       - name: render the Homebrew formula and the Scoop manifest
-        run: scripts/render-packaging.sh "$RUNNER_TEMP/repro/a/SHA256SUMS" --version 0.0.0-ci --out "$RUNNER_TEMP/packaging"
-      # A CI artifact for inspection, not a release: nothing is published from here.
+        run: scripts/render-packaging.sh "$RUNNER_TEMP/release-candidate/dist/SHA256SUMS" --version 0.0.0-ci --out "$RUNNER_TEMP/release-candidate/packaging"
+      # A CI artifact for inspection and for the jobs below, not a release: dist/ is the output of
+      # scripts/build-release.sh (binaries, SHA256SUMS, BUILD-INFO), packaging/ the rendered manifests.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-candidate
-          path: |
-            ${{ runner.temp }}/repro/a
-            ${{ runner.temp }}/packaging
+          path: ${{ runner.temp }}/release-candidate
           retention-days: 7
+
+  # v21: the release build is reproducible. Builds all six targets a second time, from a copy of
+  # the tree in another directory with an empty build cache, another time zone and umask, and
+  # requires every byte to match the release candidate; a control build with another
+  # SOURCE_DATE_EPOCH must differ.
+  reproducible:
+    name: reproducible release build (two builds, same bytes)
+    needs: release-candidate
+    if: ${{ !cancelled() && needs.release-candidate.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-candidate
+          path: ${{ runner.temp }}/release-candidate
+      - name: build every target again and compare the bytes with the release candidate
+        run: scripts/check-reproducible.sh --use-a "$RUNNER_TEMP/release-candidate/dist" --out "$RUNNER_TEMP/repro"
 
   # v22: install.sh against a release built from this tree, from a directory and over loopback
   # HTTP, and its refusals (tampered binary, missing or malformed SHA256SUMS entry).
   install-sh:
     name: install.sh (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
+    needs: changes
+    if: ${{ !cancelled() }}
+    runs-on: ${{ needs.changes.outputs.code != 'false' && matrix.os || 'ubuntu-latest' }}
+    timeout-minutes: 6
+    env:
+      RUN_JOBS: ${{ needs.changes.outputs.code != 'false' }}
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.RUN_JOBS == 'true'
         with:
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: env.RUN_JOBS == 'true'
         with:
           go-version-file: go.mod
-      - run: scripts/test-install.sh
+      - if: env.RUN_JOBS == 'true'
+        run: scripts/test-install.sh
 
+  # install.ps1 against the release candidate: the Windows binary of the artifact is installed from a
+  # directory and over loopback HTTP, and the refusals are checked (scripts/test-install.ps1). It
+  # has a matrix, so it always runs and skips its steps when the release candidate was not built.
   install-ps1:
     name: install.ps1 (${{ matrix.shell }})
-    runs-on: windows-latest
+    needs: release-candidate
+    if: ${{ !cancelled() }}
+    runs-on: ${{ needs.release-candidate.result == 'success' && 'windows-latest' || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    env:
+      RUN_JOBS: ${{ needs.release-candidate.result == 'success' }}
     strategy:
       fail-fast: false
       matrix:
         shell: [powershell, pwsh]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.RUN_JOBS == 'true'
         with:
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: env.RUN_JOBS == 'true'
         with:
-          go-version-file: go.mod
+          name: release-candidate
+          path: ${{ runner.temp }}/release-candidate
       # The shell of a step cannot come from the matrix, so one step per edition.
-      - name: install.ps1 against a release built from this tree (Windows PowerShell 5.1)
-        if: matrix.shell == 'powershell'
+      - name: install.ps1 against the release candidate (Windows PowerShell 5.1)
+        if: env.RUN_JOBS == 'true' && matrix.shell == 'powershell'
         shell: powershell
-        run: ./scripts/test-install.ps1
-      - name: install.ps1 against a release built from this tree (PowerShell 7)
-        if: matrix.shell == 'pwsh'
+        run: ./scripts/test-install.ps1 -ReleaseDir "$env:RUNNER_TEMP\release-candidate\dist"
+      - name: install.ps1 against the release candidate (PowerShell 7)
+        if: env.RUN_JOBS == 'true' && matrix.shell == 'pwsh'
         shell: pwsh
-        run: ./scripts/test-install.ps1
+        run: ./scripts/test-install.ps1 -ReleaseDir "$env:RUNNER_TEMP\release-candidate\dist"
 
   # v22: the gateway image builds from this tree, its binary is byte-identical to the release
-  # binary built with the same inputs, and the container refuses an unsigned request. Nothing is
-  # pushed.
+  # binary of the release candidate (built by the same script with the same inputs, outside the
+  # container), and the container refuses an unsigned request. Nothing is pushed.
   gateway-image:
     name: gateway image (distroless)
+    needs: release-candidate
+    if: ${{ !cancelled() && needs.release-candidate.result == 'success' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          go-version-file: go.mod
-      - name: build the release binary for linux/amd64
-        run: scripts/build-release.sh --out "$RUNNER_TEMP/dist" --targets linux/amd64
+          name: release-candidate
+          path: ${{ runner.temp }}/release-candidate
       - name: build the image with the same version, commit and build time
         run: |
-          info() { sed -n "s/^$1=//p" "$RUNNER_TEMP/dist/BUILD-INFO"; }
+          info() { sed -n "s/^$1=//p" "$RUNNER_TEMP/release-candidate/dist/BUILD-INFO"; }
           docker build -f packaging/docker/Dockerfile -t agent-tag-gateway \
             --build-arg "VERSION=$(info version)" --build-arg "COMMIT=$(info commit)" \
             --build-arg "SOURCE_DATE_EPOCH=$(info source_date_epoch)" .
@@ -375,7 +519,7 @@ jobs:
           id="$(docker create agent-tag-gateway)"
           docker cp "$id:/usr/local/bin/agent-tag" "$RUNNER_TEMP/image-agent-tag"
           docker rm "$id"
-          cmp "$RUNNER_TEMP/dist/agent-tag-linux-amd64" "$RUNNER_TEMP/image-agent-tag"
+          cmp "$RUNNER_TEMP/release-candidate/dist/agent-tag-linux-amd64" "$RUNNER_TEMP/image-agent-tag"
           docker image inspect agent-tag-gateway --format 'user={{.Config.User}} entrypoint={{json .Config.Entrypoint}} size={{.Size}}'
           test "$(docker image inspect agent-tag-gateway --format '{{.Config.User}}')" = "65532"
       - name: the gateway container refuses an unsigned request
@@ -396,6 +540,9 @@ jobs:
   release-scripts:
     name: release workflow and scripts
     runs-on: ubuntu-latest
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -408,7 +555,7 @@ jobs:
       - name: lint the workflows
         run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
       - name: shellcheck the release scripts
-        run: shellcheck scripts/release-notes.sh scripts/verify-release.sh scripts/test-release.sh scripts/check-reproducible.sh scripts/build-release.sh
+        run: shellcheck scripts/release-notes.sh scripts/verify-release.sh scripts/test-release.sh scripts/check-reproducible.sh scripts/build-release.sh scripts/ci-changes.sh
       # cosign-installer v4.1.4 (installs cosign v3.1.5), pinned to its commit as in release.yml.
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab
       # The version a release reports, the notes taken from a changelog, and scripts/verify-release.sh
@@ -423,6 +570,9 @@ jobs:
   demo-lab:
     name: demo lab (docker compose)
     runs-on: ubuntu-latest
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    timeout-minutes: 6
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: start the lab, check what it shows, remove it

@@ -23,6 +23,7 @@ jobs:
   analysis:
     name: scorecard analysis
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
       security-events: write # upload the SARIF results to code scanning
