@@ -62,6 +62,7 @@ jobs:
         shell: bash
         env:
           AGENT_TAG_REQUIRE_OSQUERY: ${{ runner.os != 'Windows' && '1' || '' }}
+          AGENT_TAG_REQUIRE_CHROME: ${{ runner.os != 'Windows' && '1' || '' }}
           AGENT_TAG_REQUIRE_SHELLS: ${{ runner.os == 'Windows' && 'pwsh' || 'zsh,fish,pwsh' }}
         run: |
           if [ "$RUNNER_OS" = Linux ]; then

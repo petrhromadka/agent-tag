@@ -290,6 +290,11 @@ mouse-only controls); status is always a word and a shape as well as a colour; t
 WCAG AA contrast in both themes; reduced-motion, forced-colors and print are handled. The
 embedded files are served compressed with ETags, so a refresh of unchanged data costs a few hundred bytes.
 
+No page is wider than its window, down to 320 pixels: a command (in an empty state, an approval, a missing
+source) wraps in its box, a long path or id breaks at the edge of its card, a badge in a heading may run to
+two lines, and a wide table scrolls inside its card. A Chrome check loads every page at 1280, 390 and 320
+pixels, with data and without ([Limits](limits.md#dashboard-layout)).
+
 | Page | Desktop, light | Desktop, dark | Phone, light | Phone, dark |
 | --- | --- | --- | --- | --- |
 | Overview | [view](img/dashboard/overview-desktop-light.png) | [view](img/dashboard/overview-desktop-dark.png) | [view](img/dashboard/overview-phone-light.png) | [view](img/dashboard/overview-phone-dark.png) |

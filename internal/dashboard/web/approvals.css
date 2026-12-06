@@ -16,15 +16,10 @@
 .ap-until { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px; font-size: var(--fs-sm); color: var(--mine-ink); }
 .ap-until svg { flex: none; }
 .ap-until.ending { color: var(--untagged-ink); }
-.ap-cmd { display: flex; align-items: flex-start; gap: var(--sp-2); margin-top: 4px; }
-.ap-cmd code {
-  flex: 1; min-width: 0; display: block; padding: 8px 11px; white-space: pre; overflow-x: auto;
-  font-size: var(--fs-xs); line-height: 1.6; background: var(--surface-2); border-radius: 8px;
-}
-.ap-cmd .copy { flex: none; margin: 3px 0 0; }
+.ap-text > .cmd { margin-top: 4px; }
 
-.ap-how { padding: var(--sp-4) var(--sp-5) var(--sp-5); display: grid; gap: var(--sp-3); max-width: 70ch; margin: 0 auto; text-align: left; }
-.ap-how p { margin: 0; }
+.ap-how { padding: var(--sp-4) var(--sp-5) var(--sp-5); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-3); max-width: 70ch; margin: 0 auto; text-align: left; }
+.ap-how p { margin: 0; overflow-wrap: anywhere; }
 
 /* the overview card */
 .ov-appr .ov-body { padding: 0; }
@@ -34,7 +29,7 @@
 .ov-appr .ov-teach { padding: var(--sp-4); }
 
 @media (max-width: 720px) {
-  .ap-row { flex-direction: column; gap: var(--sp-2); padding: 12px 14px; }
+  .ap-row { flex-direction: column; align-items: stretch; gap: var(--sp-2); padding: 12px 14px; }
   .ap-badges { width: auto; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
   .ov-appr .ap-badges { width: auto; }
 }
@@ -44,6 +39,6 @@
 }
 
 @media print {
-  .ap-cmd .copy { display: none; }
+  .ap-text .cmd > .copy { display: none; }
   .ap-row { break-inside: avoid; }
 }

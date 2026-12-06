@@ -142,6 +142,8 @@ a.fl-row:focus-visible { outline-offset: -3px; border-radius: 0; }
 /* a host name breaks at its dots, not at the hyphen of host-0202 */
 .fl-host a { font-weight: 650; white-space: nowrap; }
 @media (max-width: 720px) { .fl-host a { white-space: normal; overflow-wrap: anywhere; } }
+/* a host name in a list does not break at its hyphen on a wide screen; on a narrow one it breaks rather than widen the page */
+@media (min-width: 1100px) { .fl-hostlink { white-space: nowrap; } }
 .fl-host .cell-sub { display: block; }
 .fl-verdicts { display: flex; flex-direction: column; gap: 6px; min-width: 150px; }
 .fl-spark { color: var(--muted); }
@@ -149,7 +151,8 @@ a.fl-row:focus-visible { outline-offset: -3px; border-radius: 0; }
 .fl-spark path { fill: none; stroke: var(--text); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
 .fl-spark .area { fill: var(--surface-3); stroke: none; }
 .fl-more { display: flex; justify-content: center; gap: var(--sp-2); padding: var(--sp-4); border-top: 1px solid var(--border); }
-.fl-gw { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.fl-gw { font-variant-numeric: tabular-nums; }
+.fl-gw > span { white-space: nowrap; }
 .fl-id { font-family: var(--mono); font-size: var(--fs-sm); overflow-wrap: anywhere; }
 
 /* ---- host detail ---- */
@@ -215,7 +218,8 @@ a.fl-row:focus-visible { outline-offset: -3px; border-radius: 0; }
   .fl-row .fl-mix { grid-column: 1 / -1; grid-row: auto; order: 5; margin-top: 4px; }
   .fl-row-s { grid-column: 1 / -1; }
   .fl-row-n { grid-column: 2; grid-row: 1; }
-  .fl-hist li { grid-template-columns: minmax(0, 1fr) minmax(80px, 120px); }
+  .fl-hist li { grid-template-columns: minmax(0, 1fr) 84px; }
+  .fl-hist li time { white-space: normal; }
   .fl-hist li .fl-hist-c { grid-column: 1 / -1; }
   .fl-chg { grid-template-columns: minmax(0, 1fr); padding: 11px 14px; gap: 2px; }
   .fl-verdicts { min-width: 0; }

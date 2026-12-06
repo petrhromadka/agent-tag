@@ -137,7 +137,7 @@
         td('Verdicts', h('div', { class: 'fl-verdicts' }, F.mix(r), F.counts(r))),
         td('14 days', h('span', { class: 'fl-spark' }, sparkline(spark, { width: 84, height: 24,
           label: 'Agents needing a look at the end of each of the last ' + spark.length + ' days: ' + from + ' at the start, ' + to + ' now' }))),
-        td('Gateway', r.has_gateway ? h('span', { class: 'fl-gw', text: F.num(r.requests) + ' req' + (r.rejected ? ' · ' + F.num(r.rejected) + ' refused' : '') }) : h('span', { class: 'muted', text: 'none' }), r.has_gateway ? '' : 'is-empty'));
+        td('Gateway', r.has_gateway ? h('span', { class: 'fl-gw' }, h('span', { text: F.num(r.requests) + ' req' }), r.rejected ? [' · ', h('span', { text: F.num(r.rejected) + ' refused' })] : null) : h('span', { class: 'muted', text: 'none' }), r.has_gateway ? '' : 'is-empty'));
     }
 
     function renderList() {

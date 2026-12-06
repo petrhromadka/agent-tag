@@ -10,7 +10,7 @@
 
 (() => {
   const AT = window.AT;
-  const { h, icon, tone, parse, ago, timeEl, shortId, plural, api, root, pageHead, copyButton, emptyState } = AT;
+  const { h, icon, tone, parse, ago, timeEl, shortId, plural, api, root, pageHead, emptyState } = AT;
 
   const SURFACE = { hook: 'Tool call', gateway: 'Gateway route' };
 
@@ -60,7 +60,7 @@
         r.once ? ' · one use' : '', r.approved_by ? ' · approver key ' + r.approved_by : ''));
     } else {
       if (r.previous) lines.push(h('span', { class: 'ap-prev muted', text: 'An earlier approval no longer counts: ' + r.previous + '.' }));
-      lines.push(h('div', { class: 'ap-cmd' }, h('code', { text: r.command + ' --ttl 10m' }), copyButton(r.command + ' --ttl 10m', 'the approve command')));
+      lines.push(AT.cmdBlock(r.command + ' --ttl 10m', 'the approve command'));
     }
     return h('li', { class: 'ap-row', 'data-state': r.state, 'data-surface': r.surface },
       h('div', { class: 'ap-badges' }, state, h('span', { class: 'ap-surface muted', text: SURFACE[r.surface] || r.surface })),
@@ -70,7 +70,7 @@
   function howTo(dir) {
     return h('div', { class: 'ap-how' },
       h('p', { class: 'muted', text: 'A require_approval rule holds a tool call (hook-policy.json, in enforce mode) or a gateway route (the gateway policy) until a person with an approver key approves it. Create the key once, then approve what is waiting:' }),
-      h('div', { class: 'ov-cmd' }, h('code', { text: 'agent-tag keygen --approver\nagent-tag approve --list' }), copyButton('agent-tag keygen --approver\nagent-tag approve --list', 'the commands')),
+      AT.cmdBlock('agent-tag keygen --approver\nagent-tag approve --list', 'the commands'),
       h('p', { class: 'muted small', text: 'Reading ' + dir + '. Details: docs/approvals.md.' }));
   }
 

@@ -54,7 +54,7 @@ button.tile[aria-pressed="true"] {
 
 .tg-table td { vertical-align: top; }
 .detail-cols > .kv { align-content: start; }
-.tg-table td:nth-child(3) { min-width: 9.5em; }
+.tg-table td:nth-child(3) { min-width: 11em; }
 .tg-id { color: var(--muted); margin-top: 2px; }
 .tg-col-exp { min-width: 150px; }
 tbody.tg-group + tbody.tg-group { border-top: 0; }

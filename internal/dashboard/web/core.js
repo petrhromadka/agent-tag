@@ -353,7 +353,7 @@
     return h('div', { class: 'card empty' },
       h('span', { class: 'empty-icon' }, icon(o.icon || 'inbox', 20)),
       h('h2', { text: title }), h('p', { text }),
-      command ? h('div', { class: 'cmd' }, h('pre', { text: command }), copyButton(command, 'the command')) : null,
+      command ? cmdBlock(command, 'the command') : null,
       o.action ? button(o.action.label, null, { primary: true, href: o.action.href }) : null);
   }
 
@@ -394,6 +394,11 @@
       setTimeout(() => { b.textContent = 'Copy'; b.removeAttribute('data-done'); }, 1600);
     });
     return b;
+  }
+
+  // cmdBlock: a command that wraps, with its copy button (the .cmd component of app.css).
+  function cmdBlock(text, what) {
+    return h('div', { class: 'cmd' }, h('pre', { text }), copyButton(text, what));
   }
 
   function button(label, onClick, opts) {
@@ -743,6 +748,7 @@
     emptyState,
     notes,
     copyButton,
+    cmdBlock,
     searchBox,
     chipGroup,
     sortHeader,

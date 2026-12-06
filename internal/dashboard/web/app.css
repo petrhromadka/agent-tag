@@ -136,6 +136,8 @@ html {
 
 body {
   margin: 0;
+  /* a path or an id with no place to break is cut at the edge of its box instead of widening the page */
+  overflow-wrap: break-word;
   background: var(--bg);
   color: var(--text);
   font: var(--fs-md)/1.5 var(--sans);
@@ -175,7 +177,9 @@ h1, h2, h3 { text-wrap: balance; }
 main { flex: 1; width: 100%; max-width: var(--page-max); margin: 0 auto; padding: var(--sp-6) var(--page-pad) var(--sp-8); }
 
 .page-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-4); margin-bottom: var(--sp-5); }
-.page-head > h1 { flex: 1 1 auto; min-width: 0; }
+.page-head > * { min-width: 0; }
+.page-head > h1 { flex: 1 1 auto; }
+.page-sub { overflow-wrap: anywhere; }
 .page-head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
 h1 { margin: 0; font-size: var(--fs-2xl); line-height: 1.25; letter-spacing: -0.02em; font-weight: 650; }
 .page-sub { color: var(--muted); margin: 0; flex: 1 0 100%; }
@@ -202,7 +206,9 @@ h3 { font-size: var(--fs-md); }
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px var(--sp-3);
   padding: var(--sp-3) var(--sp-4); border-bottom: 1px solid var(--border); min-height: 48px;
 }
+.card-head > * { min-width: 0; }
 .card-head h2 { font-size: var(--fs-md); font-weight: 650; white-space: nowrap; }
+@media (max-width: 720px) { .card-head h2 { white-space: normal; } }
 .card-head a { font-size: var(--fs-sm); display: inline-flex; align-items: center; min-height: 24px; }
 .card-body { padding: var(--sp-4); }
 .card + .card, .grid + .card, .card + .grid, .tiles + .card { margin-top: var(--gap); }
@@ -294,6 +300,9 @@ a.tile:active { background: var(--surface-2); }
   background: var(--neutral-bg); color: var(--neutral-ink); white-space: nowrap;
 }
 .badge svg { flex: none; }
+/* A badge in a heading is a title, not a status: it may run to two lines instead of widening the page. */
+:is(h1, h2, h3) .badge { max-width: 100%; white-space: normal; border-radius: 12px; align-items: flex-start; padding-top: 2px; padding-bottom: 2px; line-height: 18px; }
+:is(h1, h2, h3) .badge svg { margin-top: 2px; }
 .badge[data-cat="mine"], .badge[data-tone="good"] { background: var(--mine-bg); color: var(--mine-ink); }
 .badge[data-cat="verified"], .badge[data-tone="info"] { background: var(--verified-bg); color: var(--verified-ink); }
 .badge[data-cat="other-owner"], .badge[data-tone="other"] { background: var(--other-bg); color: var(--other-ink); }
@@ -439,6 +448,14 @@ th[aria-sort] .sort { color: var(--text); }
   height: 24px; padding: 0 8px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
   background: var(--surface); color: var(--text); font: 500 var(--fs-xs)/1 var(--sans); vertical-align: 1px;
 }
+/* The command block: a command and its copy button. The one place a command is shown, so that a long one
+   wraps (at spaces, and anywhere inside a path or a flag) instead of widening the card or the page. */
+.cmd { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: var(--sp-2); min-width: 0; max-width: 100%; }
+.cmd > pre, .empty .cmd > pre {
+  display: block; margin: 0; min-width: 0; padding: 8px 11px; text-align: left; white-space: pre-wrap; overflow-wrap: anywhere;
+  font: var(--fs-xs)/1.6 var(--mono); color: var(--text); background: var(--surface-2); border: 0; border-radius: 8px;
+}
+.cmd > .copy { margin: 3px 0 0; }
 .copy:hover { background: var(--surface-3); }
 .copy:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .copy[data-done] { border-color: var(--mine-bar); color: var(--mine-ink); background: var(--mine-bg); }
@@ -465,9 +482,7 @@ th[aria-sort] .sort { color: var(--text); }
   display: inline-block; text-align: left; margin: var(--sp-3) 0 0; padding: 10px 14px; max-width: 100%; overflow-x: auto;
   background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; font: var(--fs-sm)/1.6 var(--mono); color: var(--text);
 }
-.empty .cmd { display: flex; justify-content: center; align-items: center; gap: var(--sp-2); margin-top: var(--sp-3); max-width: 100%; }
-.empty .cmd pre { margin: 0; min-width: 0; }
-.empty .cmd .copy { margin: 0; flex: none; }
+.empty .cmd { justify-content: center; grid-template-columns: minmax(0, auto) auto; margin-top: var(--sp-3); }
 .empty .btn { margin-top: var(--sp-4); }
 
 /* banners: warn by default, .bad, .info, .good. The glyph and the heading carry the meaning, not just the colour. */

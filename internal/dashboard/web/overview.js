@@ -332,7 +332,7 @@
   }
 
   function command(text, what) {
-    return h('div', { class: 'ov-cmd' }, h('code', { text }), AT.copyButton(text, what));
+    return AT.cmdBlock(text, what);
   }
 
   function svg(tag, attrs) {

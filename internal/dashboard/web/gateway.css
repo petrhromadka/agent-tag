@@ -109,7 +109,8 @@ main:has(.error-box) .gw:not(:has(.card.empty))::before {
 
 /* ---- launches ---- */
 
-.gw-pair { display: inline-flex; align-items: center; gap: 4px; margin: 0 8px 2px 0; white-space: nowrap; }
+.gw-pair { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.cv:has(> .gw-pair) { display: flex; flex-wrap: wrap; gap: 2px 8px; }
 .gw-refused-n { font-weight: 700; font-size: var(--fs-note); display: flex; align-items: center; gap: 3px; color: var(--invalid-ink); }
 
 /* ---- requests ---- */

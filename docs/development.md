@@ -98,6 +98,9 @@ repository (see [Documentation](#documentation) below).
   Fleet coverage (`fleet_test.go`): issue, publish, pull, run, scan, reconcile and report in one
   scenario, and the report's escaping of hostile telemetry; `surface_test.go` walks every command
   (usage, unknown flag, documented). CI runs both as a named step on three operating systems.
+  Dashboard layout (`dashboard_layout_test.go`, `chrome_test.go`): every page in a headless Chrome at three
+  window widths, with data and without; it needs a Chrome (`AGENT_TAG_CHROME`, or one on `PATH`), skips
+  without one and fails instead when `AGENT_TAG_REQUIRE_CHROME` is set (CI, Linux and macOS).
 - `rules/`: `go test ./rules` checks every rule against the catalog, the Wazuh samples against
   the launch log format, the JSON content, and that the two variants of each verdict rule differ
   only in their source. In CI (Linux):
