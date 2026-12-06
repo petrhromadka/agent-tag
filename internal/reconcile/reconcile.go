@@ -135,6 +135,13 @@ type Row struct {
 	Verdict string `json:"verdict"`
 	Reason  string `json:"reason,omitempty"`
 	Detail  string `json:"detail,omitempty"`
+	// Lapse is set on an agent whose claim held when it started and no
+	// longer holds now: "revoked" (the tag was revoked after the launch) or
+	// "expired" (it ran past its expiry). The verdict stays verified, as of
+	// the launch; LapseAt is when the tag was revoked or expired. A watch
+	// with --enforce acts on it.
+	Lapse   string `json:"lapse,omitempty"`
+	LapseAt string `json:"lapse_at,omitempty"`
 
 	// Launch is how the tag was claimed: "run", "wrap" or "attach:<kind>"
 	// (for an attach, the kind of the agent it attached to). Untagged
@@ -341,7 +348,7 @@ func (r *Reconciler) row(n *node) Row {
 	v := g.verdict
 	row := Row{
 		Device: n.device, PID: n.pid, Start: formatStart(n), Role: n.role,
-		Verdict: v.verdict, Reason: v.reason, Detail: v.detail,
+		Verdict: v.verdict, Reason: v.reason, Detail: v.detail, Lapse: v.lapse,
 		TagID: v.tagID, Mine: v.mine, ClaimsMyKey: v.claimsMine, TagSource: v.source,
 		Name: n.name(), Sources: n.sources, LaunchID: n.launchID,
 	}
@@ -354,6 +361,9 @@ func (r *Reconciler) row(n *node) Row {
 	im := n.img
 	if !n.observed {
 		im = n.selfImg
+	}
+	if v.lapse != "" {
+		row.LapseAt = fmtUnix(v.lapseAt)
 	}
 	row.Image, row.SHA256 = im.path, im.sha256
 	if row.SHA256 == "" && im.sha1 != "" {

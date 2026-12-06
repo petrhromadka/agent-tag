@@ -56,6 +56,31 @@ What each page adds beyond the table:
   refusals hatched so they do not rely on colour, and filters requests by decision, verdict, reason and
   agent.
 
+## Enforcement state
+
+An agent whose tag no longer holds while it runs (revoked or expired after the launch, or a binding that
+does not match) carries an `enforce` member in `/api/scan` and a state badge in the Agents table, the
+detail view and the Overview, whatever its verdict was at the launch: `Not enforced` (no watch has acted
+on it), `Reported`, `Stopped`, `Killed`, `Not permitted` (another account's agent, no privileges) or
+`Still running`, with the reason (`Revoked since the launch`). The Overview then leads with
+"2 agents run on a tag that no longer holds", and does not count them as accounted for. The `enforced`
+records of [`watch --enforce`](scan.md#enforce-revocation-that-reaches-running-agents) are rows of
+the Launch log, with the outcome and what it means; the status chip *Enforced* filters them. The
+dashboard only shows this: it never stops a process.
+
+```json
+{"pid": 4243, "verdict": "verified", "lapse": "revoked", "lapse_at": "2026-12-06T10:00:01Z",
+ "enforce": {"reason": "revoked", "action": "report", "outcome": "reported", "time": "2026-12-06T10:00:05Z",
+             "detail": "the tag was revoked at 2026-12-06T10:00:01Z, while the agent runs; report mode: the agent was not stopped"}}
+```
+
+`action` and `outcome` are absent until a watch has acted. Reasons are `revoked`, `expired`,
+`not-yet-valid` and `binding-mismatch:<kind>`.
+
+![The Agents page: a revoked agent that watch reported](img/enforce/agents-enforce-light.png)
+![The Launch log with the enforced records](img/enforce/launches-enforce-light.png)
+![On a phone, dark](img/enforce/agents-enforce-phone-dark.png)
+
 The live pages refresh every 5 seconds while the tab is visible; the pause button in the header stops
 it, and the pill next to it says how fresh the data is, or that the dashboard is offline and retrying. The Reconcile and Gateway pages read their file again when it changes, so you can re-run
 `reconcile --out` or let the gateway keep logging and reload.

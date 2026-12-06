@@ -49,6 +49,9 @@ type tracker struct {
 	// gateways are gateway log files 'top' joins with the launches
 	// (reconcile --gateway-log), read again on every scan.
 	gateways []string
+	// enforced is the newest enforced record of each agent process that
+	// still runs, for 'top' and the dashboard.
+	enforced map[watchKey]launchlog.Record
 }
 
 // trackerFlags are the flags scan and watch share.
@@ -133,6 +136,9 @@ type scanResult struct {
 	// recs are the launch log records read since the previous scan (all of
 	// them on the first).
 	recs []launchlog.Record
+	// enforced is the newest enforced record of each agent process of the
+	// snapshot that has one.
+	enforced map[watchKey]launchlog.Record
 }
 
 func (t *tracker) scan(now time.Time) (*scanResult, error) {
@@ -146,6 +152,7 @@ func (t *tracker) scan(now time.Time) (*scanResult, error) {
 	if err != nil {
 		return nil, err
 	}
+	t.noteEnforced(recs, snap)
 	logEvents, named := t.log.Live(snap)
 	events := snap.Events(t.files, t.cat, named)
 
@@ -190,7 +197,37 @@ func (t *tracker) scan(now time.Time) (*scanResult, error) {
 	if n := len(snap.Unhashed); n > 0 {
 		r.Problem("scan: the executable image of %d agent or launcher processes (pids %s) could not be read, so they cannot be verified: they run as another account; scan as root or administrator to verify them", n, pidList(snap.Unhashed))
 	}
-	return &scanResult{rep: r.Finish(), snap: snap, events: events, notes: notes, recs: recs}, nil
+	res := &scanResult{rep: r.Finish(), snap: snap, events: events, notes: notes, recs: recs}
+	if len(t.enforced) > 0 {
+		res.enforced = make(map[watchKey]launchlog.Record, len(t.enforced))
+		for k, v := range t.enforced {
+			res.enforced[k] = v
+		}
+	}
+	return res, nil
+}
+
+// noteEnforced keeps the newest enforced record of each agent process that
+// runs in the snapshot, and forgets the records of processes that are gone.
+func (t *tracker) noteEnforced(recs []launchlog.Record, snap *scan.Snapshot) {
+	for _, r := range recs {
+		if r.Event != launchlog.Enforced || r.Host != t.device {
+			continue
+		}
+		start, ok := parseStart(r.AgentStart)
+		if !ok {
+			continue
+		}
+		if t.enforced == nil {
+			t.enforced = map[watchKey]launchlog.Record{}
+		}
+		t.enforced[watchKey{r.AgentPID, start}] = r
+	}
+	for k := range t.enforced {
+		if !snap.Live(k.pid, k.start) {
+			delete(t.enforced, k)
+		}
+	}
 }
 
 // readGatewayFile adds the records of a gateway log to the reconciler.
@@ -457,11 +494,17 @@ func (a *App) watch(args []string) int {
 			"Scans the running agents (as 'agent-tag scan') every interval until stopped, and appends a record\n"+
 			"to the launch log when an agent appears (agent-start), when its verdict changes (agent-change)\n"+
 			"and when it is gone (agent-stop), so log shippers, osquery and Wazuh get the verdicts as events.\n"+
-			"It also prints each record on stdout, as one JSON object per line with --json.\n\nFlags:\n")
+			"It also prints each record on stdout, as one JSON object per line with --json.\n\n"+
+			"With --enforce it also checks every running agent against the revocations and expiry each interval\n"+
+			"(run 'agent-tag pull' on a schedule to keep them current): an agent whose tag was revoked, expired,\n"+
+			"is not yet valid or fails a binding gets an 'enforced' record and, with --alert-exec or --notify, an\n"+
+			"alert. --enforce=stop also ends it and its processes (SIGTERM, then SIGKILL after --grace). The\n"+
+			"machine policy can set enforce: stop; a command line cannot lower it.\n\nFlags:\n")
 		a.endUsage(fs)
 	}
 	interval := fs.Duration("interval", 10*time.Second, "time between scans (at least 1s)")
 	a.jsonFlag(fs)
+	ef := addEnforceFlags(fs, false)
 	tf := addTrackerFlags(fs, home)
 	pos, code, ok := a.parse(fs, args)
 	if !ok {
@@ -474,6 +517,10 @@ func (a *App) watch(args []string) int {
 	if *interval < time.Second {
 		a.errorf("--interval must be at least 1s")
 		return exitUsage
+	}
+	enf, code, ok := a.newEnforcer(ef.mode.mode, ef, true)
+	if !ok {
+		return code
 	}
 	t, code, ok := a.newTracker(tf)
 	if !ok {
@@ -508,20 +555,18 @@ func (a *App) watch(args []string) int {
 			}
 			if first {
 				state = replayWatch(res.recs, t.device)
+				if enf != nil {
+					enf.seed(res.recs, t.device)
+				}
 				first = false
 			}
 			var recs []launchlog.Record
 			state, recs = diffWatch(state, res.rep, t.device, now)
-			for _, r := range recs {
-				if err := launchlog.Append(t.log.Path, r); err != nil {
-					a.errorf("cannot write launch log %s: %v", t.log.Path, err)
-				}
-				if a.jsonMode() {
-					line, _ := json.Marshal(r)
-					fmt.Fprintln(a.Stdout, string(line))
-					continue
-				}
-				fmt.Fprintln(a.Stdout, describeWatch(r))
+			a.writeWatch(t.log.Path, recs)
+			if enf != nil {
+				enforced := enf.apply(res, t.device)
+				a.writeWatch(t.log.Path, enforced)
+				enf.alerts(enforced)
 			}
 		}
 		select {
@@ -529,6 +574,21 @@ func (a *App) watch(args []string) int {
 			return exitOK
 		case <-time.After(*interval):
 		}
+	}
+}
+
+// writeWatch appends records to the launch log and prints them on stdout.
+func (a *App) writeWatch(path string, recs []launchlog.Record) {
+	for _, r := range recs {
+		if err := launchlog.Append(path, r); err != nil {
+			a.errorf("cannot write launch log %s: %v", path, err)
+		}
+		if a.jsonMode() {
+			line, _ := json.Marshal(r)
+			fmt.Fprintln(a.Stdout, string(line))
+			continue
+		}
+		fmt.Fprintln(a.Stdout, describeWatch(r))
 	}
 }
 
@@ -653,6 +713,9 @@ func watchRecord(row *reconcile.Row, device string, now time.Time) launchlog.Rec
 // "2026-12-04T10:00:05Z agent-start claude (pid 4243): verified, mine, tag
 // agt2_... of Platform team".
 func describeWatch(r launchlog.Record) string {
+	if r.Event == launchlog.Enforced {
+		return describeEnforced(r)
+	}
 	when := r.Time
 	if t, err := time.Parse(time.RFC3339Nano, r.Time); err == nil {
 		when = t.UTC().Format(time.RFC3339)

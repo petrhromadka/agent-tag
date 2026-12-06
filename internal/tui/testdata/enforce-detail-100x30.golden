@@ -1,0 +1,30 @@
+ agent-tag top  on build-1                                                        1 Agents   2 Log
+ ● 2 mine   ◐ 1 other   ✗ 2 invalid   ○ 2 untagged   ⚠ 3 lapsed                        sort verdict
+─ detail (Enter or Esc goes back) ──────────────────────────────────────────────────────────── 1/7 ─
+  verdict   ● mine  the claim held when the agent started, and its tag no longer holds (verified)
+  enforce   reported (report mode) 2026-12-05 11:59:20
+  because   revoked: the tag was revoked at 2026-12-05T11:58:30Z, while the agent runs; report
+            mode: the agent was not stopped
+  tag       agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815
+  owner     Platform team · agent release-bot · for release automation
+  process   claude pid 4243 · started 2026-12-05 09:46:00 (2h14m ago) · account builder (1001)
+  launch    run · by pid 4242 agent-tag · key 56475aa75463474c0285df5dbf2bcab7
+  image     /usr/local/bin/claude
+  sha256    c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1
+  started   node 4250
+               └─ npx 4255
+            └─ git 4301
+
+
+
+
+
+
+
+
+
+
+
+
+                                                            n: 1 note · scanned 12:00:00 · every 3s
+ ↑↓ scroll  [ ] prev/next  Enter back  t theme  n notes                             ? help  q quit

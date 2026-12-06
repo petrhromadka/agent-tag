@@ -42,8 +42,12 @@ func (p *painter) ts(t time.Time) string {
 func (p *painter) agentDetail(a *Agent) []dline {
 	var out []dline
 	n := p.th.Normal
+	meaning := a.Class.Meaning()
+	if a.Lapse != "" && a.Class != ClassInvalid {
+		meaning = "the claim held when the agent started, and its tag no longer holds"
+	}
 	out = append(out, dline{label: "verdict", badge: a.Class.Symbol(p.ascii) + " " + a.Class.Label(), badgeSt: p.th.Badge[a.Class],
-		value: a.Class.Meaning() + " " + verdictWord(a), st: n})
+		value: meaning + " " + verdictWord(a), st: n})
 	if why := p.join(a.Reason, a.Detail); why != "" {
 		st := n
 		if a.Class == ClassInvalid {
@@ -51,6 +55,7 @@ func (p *painter) agentDetail(a *Agent) []dline {
 		}
 		out = append(out, dline{label: "why", value: strings.Replace(why, p.sep(), ": ", 1), st: st})
 	}
+	out = append(out, p.enforceLines(a)...)
 	if a.TagID != "" {
 		v := Sanitize(a.TagID)
 		if a.ClaimsMyKey && a.Class != ClassMine {
@@ -107,6 +112,26 @@ func (p *painter) agentDetail(a *Agent) []dline {
 	return out
 }
 
+// enforceLines say what enforcement did, or would do, about an agent whose
+// tag no longer holds.
+func (p *painter) enforceLines(a *Agent) []dline {
+	switch e := a.Enforce; {
+	case e != nil:
+		st := p.th.Warn
+		if e.failed() {
+			st = p.th.Err
+		}
+		out := []dline{{label: "enforce", value: e.Outcome + " (" + e.Action + " mode) " + p.ts(e.Time), st: st}}
+		if v := p.join(Sanitize(e.Reason), Sanitize(e.Detail)); v != "" {
+			out = append(out, dline{label: "because", value: strings.Replace(v, p.sep(), ": ", 1), st: p.th.Normal})
+		}
+		return out
+	case a.Lapse != "" && a.Class != ClassInvalid:
+		return []dline{{label: "enforce", value: Sanitize(a.Lapse) + ": no 'agent-tag watch --enforce' has acted on this agent", st: p.th.Warn}}
+	}
+	return nil
+}
+
 func signer(s string) string {
 	if s == "" {
 		return ""
@@ -138,6 +163,13 @@ func (p *painter) eventDetail(e *Event) []dline {
 		out = append(out, dline{label: "why", value: p.join(e.Reason, e.Detail), st: p.th.Class[ClassInvalid]})
 	} else if why := p.join(e.Reason, e.Detail); why != "" {
 		out = append(out, dline{label: "why", value: strings.Replace(why, p.sep(), ": ", 1), st: n})
+	}
+	if e.Kind == "enforced" {
+		st := p.th.Warn
+		if e.failed() {
+			st = p.th.Err
+		}
+		out = append(out, dline{label: "enforce", value: e.Outcome + " (" + e.Action + " mode)", st: st})
 	}
 	if e.TagID != "" {
 		out = append(out, dline{label: "tag", value: Sanitize(e.TagID), st: n})

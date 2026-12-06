@@ -15,6 +15,8 @@ import (
 	"time"
 
 	"github.com/petrhromadka/agent-tag/internal/dashboard"
+	"github.com/petrhromadka/agent-tag/internal/launchlog"
+	"github.com/petrhromadka/agent-tag/internal/reconcile"
 	"github.com/petrhromadka/agent-tag/internal/store"
 )
 
@@ -180,7 +182,17 @@ func (a *App) dashboardSource(t *tracker, o dashboardOptions) dashboard.Source {
 			for _, p := range res.snap.Procs {
 				ppid[p.PID] = p.PPID
 			}
-			return &dashboard.ScanResult{Time: res.snap.Time, Device: t.device, Report: res.rep, PPID: ppid, Notes: res.notes}, nil
+			enforced := map[int]launchlog.Record{}
+			for i := range res.rep.Processes {
+				if r := &res.rep.Processes[i]; r.Role == reconcile.RoleAgent {
+					if start, ok := parseStart(r.Start); ok {
+						if rec, ok := res.enforced[watchKey{r.PID, start}]; ok {
+							enforced[r.PID] = rec
+						}
+					}
+				}
+			}
+			return &dashboard.ScanResult{Time: res.snap.Time, Device: t.device, Report: res.rep, PPID: ppid, Notes: res.notes, Enforced: enforced}, nil
 		},
 		Tags: func() ([]dashboard.Tag, error) {
 			s, v, err := a.freshVerifier(t.store.Root)

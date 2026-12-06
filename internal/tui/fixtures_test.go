@@ -74,6 +74,45 @@ func demoData() Data {
 	return d
 }
 
+// demoEnforceData is demoData on a machine where 'agent-tag watch --enforce'
+// runs: the revocation of a tag reached an agent that watch only reports
+// (report mode), another that it could not stop (an account it has no
+// privileges over), and a third whose tag expired while it runs and that no
+// watch has acted on.
+func demoEnforceData() Data {
+	d := demoData()
+	ago := func(dur time.Duration) time.Time { return testNow.Add(-dur) }
+	for i := range d.Agents {
+		a := &d.Agents[i]
+		switch a.PID {
+		case 4243:
+			a.Lapse = "revoked"
+			a.Enforce = &Enforced{Time: ago(40 * time.Second), Action: "report", Outcome: "reported", Reason: "revoked",
+				Detail: "the tag was revoked at 2026-12-05T11:58:30Z, while the agent runs; report mode: the agent was not stopped"}
+		case 5120:
+			a.Lapse = "expired"
+		case 6001:
+			a.Lapse = "revoked"
+			a.Enforce = &Enforced{Time: ago(12 * time.Second), Action: "stop", Outcome: "denied", Reason: "revoked",
+				Detail: "the tag was revoked at 2026-12-05T11:59:00Z, while the agent runs; not permitted to end process 6001, which runs as audit (1002); run agent-tag as root or administrator to stop other accounts' agents"}
+		}
+	}
+	d.NewEvents = append(d.NewEvents,
+		Event{Time: ago(40 * time.Second), Kind: "enforced", Host: "build-1", PID: 4243, Name: "claude", Verdict: "verified", Class: ClassMine, Reason: "revoked", Action: "report", Outcome: "reported", TagID: "agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815", Owner: "Platform team", Detail: "the tag was revoked at 2026-12-05T11:58:30Z, while the agent runs"},
+		Event{Time: ago(30 * time.Second), Kind: "enforced", Host: "build-1", PID: 5990, Name: "codex", Verdict: "verified", Class: ClassMine, Reason: "revoked", Action: "stop", Outcome: "terminated", TagID: "agt2_56475aa75463474c0285df5dbf2bcab7_b2452b4091dd0dce", Owner: "Platform team", Detail: "the tag was revoked at 2026-12-05T11:59:00Z, while the agent runs; 3 processes ended after the request to exit"},
+		Event{Time: ago(12 * time.Second), Kind: "enforced", Host: "build-1", PID: 6001, Name: "gemini", Verdict: "other-owner", Class: ClassOther, Reason: "revoked", Action: "stop", Outcome: "denied", TagID: "agt2_660e45fdcfe7ec4e450330e0bd437be6_ff6554eed4f5ce71", Owner: "Acme Security", Detail: "not permitted to end process 6001, which runs as audit (1002)"},
+	)
+	return d
+}
+
+// loadedEnforce is loaded with demoEnforceData.
+func loadedEnforce(t testing.TB, w, h int) *Model {
+	t.Helper()
+	m := NewModel(Options{Theme: ThemeByName("mono"), Gateway: true}, w, h)
+	m.Apply(demoEnforceData(), nil, testNow)
+	return m
+}
+
 // loaded returns a model of w by h cells with the demo data applied.
 func loaded(t testing.TB, w, h int, opt Options) *Model {
 	t.Helper()

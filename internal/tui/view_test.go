@@ -45,6 +45,31 @@ func TestGoldenLogTab(t *testing.T) {
 	golden(t, "log-100x24", screen(m))
 }
 
+// The enforcement state: the lapsed count in the summary, the reason and
+// outcome in place of the purpose, the enforce line of the detail pane and
+// the enforced records of the log.
+func TestGoldenEnforcedAgents(t *testing.T) {
+	golden(t, "enforce-agents-100x30", screen(loadedEnforce(t, 100, 30)))
+}
+
+func TestGoldenEnforcedAgentsASCII(t *testing.T) {
+	m := NewModel(Options{Theme: ThemeByName("mono"), Gateway: true, ASCII: true}, 100, 24)
+	m.Apply(demoEnforceData(), nil, testNow)
+	golden(t, "enforce-agents-100x24-ascii", screen(m))
+}
+
+func TestGoldenEnforcedDetail(t *testing.T) {
+	m := loadedEnforce(t, 100, 30)
+	m.Key(Key{Code: KeyEnter})
+	golden(t, "enforce-detail-100x30", screen(m))
+}
+
+func TestGoldenEnforcedLog(t *testing.T) {
+	m := loadedEnforce(t, 100, 24)
+	m.Key(R('2'))
+	golden(t, "enforce-log-100x24", screen(m))
+}
+
 func TestGoldenGatewayView(t *testing.T) {
 	m := loaded(t, 100, 24, Options{})
 	m.Key(R('2'))

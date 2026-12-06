@@ -66,6 +66,7 @@
 .l-row { position: relative; border-bottom: 1px solid var(--border); }
 .l-row:last-child { border-bottom: 0; }
 .l-row[data-kind="refused"] { box-shadow: inset 3px 0 0 var(--invalid-bar); background: color-mix(in srgb, var(--invalid-bg) 22%, transparent); }
+.l-row[data-kind="enforced"] { box-shadow: inset 3px 0 0 var(--invalid-bar); background: color-mix(in srgb, var(--invalid-bg) 14%, transparent); }
 .l-row[data-kind="running"] { box-shadow: inset 3px 0 0 var(--verified-bar); }
 .l-row[data-kind="watch"] .l-who strong { font-weight: 600; }
 .l-row.is-new { box-shadow: inset 3px 0 0 var(--accent); animation: l-new 2.4s ease-out 1; }
@@ -96,6 +97,7 @@
 .l-chev svg { transition: transform 0.12s ease; }
 .l-rowbtn[aria-expanded="true"] .l-chev svg { transform: rotate(90deg); }
 .l-row.is-open { background: var(--surface-2); }
+.l-row[data-kind="enforced"].is-open { background: color-mix(in srgb, var(--invalid-bg) 22%, var(--surface-2)); }
 .l-row[data-kind="refused"].is-open { background: color-mix(in srgb, var(--invalid-bg) 30%, var(--surface-2)); }
 
 /* ---- detail ---- */
@@ -153,7 +155,7 @@
 
 @media (forced-colors: active) {
   .l-b-run, .l-b-ref, .l-b-watch { forced-color-adjust: none; }
-  .l-row[data-kind="refused"] { border-left: 4px solid CanvasText; }
+  .l-row[data-kind="refused"], .l-row[data-kind="enforced"] { border-left: 4px solid CanvasText; }
 }
 
 .l-abs { display: block; }

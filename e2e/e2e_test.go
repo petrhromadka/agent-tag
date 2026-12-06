@@ -11,11 +11,13 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"regexp"
 	"runtime"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -37,6 +39,10 @@ func TestMain(m *testing.M) {
 		os.Exit(hookRunner())
 	case "gateway-agent":
 		os.Exit(gatewayAgent())
+	case "tree":
+		os.Exit(treeAgent())
+	case "alert":
+		os.Exit(alertSink())
 	default:
 		os.Exit(helperAgent())
 	}
@@ -63,6 +69,9 @@ type snapshot struct {
 // AGENT_TAG_* variables and OTEL_RESOURCE_ATTRIBUTES) and marker file to
 // $E2E_OUT, waits for $E2E_STOP to exist, then exits with $E2E_EXIT.
 func helperAgent() int {
+	if os.Getenv("E2E_IGNORE_TERM") == "1" {
+		signal.Ignore(syscall.SIGTERM)
+	}
 	snap := snapshot{PID: os.Getpid(), Env: map[string]string{}, Args: os.Args[1:]}
 	for _, kv := range os.Environ() {
 		if k, v, ok := strings.Cut(kv, "="); ok && (strings.HasPrefix(k, "AGENT_TAG_") || k == "OTEL_RESOURCE_ATTRIBUTES") {
@@ -271,6 +280,10 @@ type launchRecord struct {
 	AgentStart    string `json:"agent_start"`
 	SessionID     string `json:"session_id"`
 	Verdict       string `json:"verdict"`
+	Action        string `json:"action"`
+	Outcome       string `json:"outcome"`
+	Pids          []int  `json:"pids"`
+	Detail        string `json:"detail"`
 }
 
 // launchLog reads the launch log that sits next to the marker directory.

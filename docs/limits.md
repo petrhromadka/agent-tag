@@ -76,13 +76,34 @@ published yet: build from source. What is planned next, and why, is in the [road
    connectors are contract-tested against documented API responses (the Elastic ones also against
    an Elasticsearch container), not live-tested: a live tenant may differ from its documentation in
    field types, limits or error shapes.
-7. **Revocation and expiry are checked at launch**, on machines that have your current
-   revocation list. Registries distribute the list, but only to machines that run `pull`; a
-   machine that does not keeps its old data. Only a machine policy with
-   `require_revocations.max_age` turns stale data into a refusal. A running agent is not stopped;
-   `reconcile` reports launches that started after their tag was revoked or had expired. A
-   gateway checks the tag again on every request, with whatever revocation list it has loaded
-   (limit 16).
+7. **Revocation and expiry are checked at launch, and afterwards only where `watch --enforce` runs.**
+   Registries distribute the revocation list, but only to machines that run `pull`; a machine that
+   does not keeps its old data, and only a machine policy with `require_revocations.max_age`
+   turns stale data into a refusal. An agent that already runs keeps running unless something
+   checks it again: `reconcile` and `scan` report a launch whose tag was revoked or expired
+   afterwards, and a gateway checks the tag on every request (limit 16). `agent-tag watch
+   --enforce=stop` (or `enforce: stop` in the machine policy) ends such agents, with these limits:
+   - **It reports by default.** Nothing is signalled without `--enforce=stop` or the policy.
+   - **It is a poll.** An agent runs on a revoked tag until the machine has the new list (its next
+     `pull`, which watch does not do itself) and the next scan (`--interval`, 10 s by default). A
+     watch that is not running, or was ended, enforces nothing; one that runs as the agent's own
+     account is as easy to end as the agent.
+   - **It stops processes, not effects.** It cannot undo what the agent did before, closes no
+     connection the agent handed to another process, and misses the processes that left the agent's
+     tree (a daemon that double-forked is no longer below the agent).
+   - **Other accounts' agents need privileges.** Without root or administrator, an agent of
+     another account is not signalled, and the record says `denied`. A root watch ends any
+     account's agent, so run it as root only where that is meant.
+   - **It enforces the verdicts that mean the owner withdrew the agent**: revoked, expired, not yet
+     valid and binding mismatches. A claim that fails because this machine cannot tell (unknown tag,
+     launcher not recognized) is reported, not enforced; untagged agents only with `untagged: stop`
+     in the machine policy.
+   - **Windows has no polite request**: the tree is ended with `TerminateProcess` at once, and a
+     SIGTERM grace period does not exist there. Desktop notifications (`--notify`) need the
+     desktop user's session, not a service's.
+   - **A wrong clock decides.** The expiry of a tag is compared with this machine's clock; a clock
+     set far ahead makes every tag look expired, and `--enforce=stop` ends the agents. Keep
+     `--enforce=report` first, and `agent-tag doctor` checks the clock.
 8. **Privacy.** Tags carry owner and purpose, readable by EDR administrators, by anyone you give
    the tag to and, if you send the header, by every endpoint that receives it. Everyone who can
    read a registry sees owner, agent, purpose and bindings of every tag in it, including expired

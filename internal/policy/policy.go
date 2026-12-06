@@ -60,6 +60,13 @@ type Policy struct {
 	// agent as one (exit status 2) instead of letting the session go on
 	// untagged.
 	AttachFailClosed bool
+	// Enforce is the least enforcement 'agent-tag watch' and 'agent-tag
+	// enforce' apply on this machine: "" (what the command line says),
+	// "report" or "stop". A command line cannot lower it.
+	Enforce string
+	// UntaggedStop puts the agents that run untagged in the scope of
+	// enforcement (untagged: stop); they are otherwise never touched.
+	UntaggedStop bool
 }
 
 // DefaultTag is one default_tags entry.
@@ -109,6 +116,8 @@ type file struct {
 	Registries       []string     `json:"registries,omitempty"`
 	DefaultTags      []DefaultTag `json:"default_tags,omitempty"`
 	AttachFailClosed bool         `json:"attach_fail_closed,omitempty"`
+	Enforce          string       `json:"enforce,omitempty"`
+	Untagged         string       `json:"untagged,omitempty"`
 }
 
 // Dir returns the policy directory of this machine:
@@ -191,6 +200,19 @@ func Load() (*Policy, error) {
 		}
 	}
 	p.DefaultTags, p.AttachFailClosed = f.DefaultTags, f.AttachFailClosed
+	switch f.Enforce {
+	case "", "report", "stop":
+		p.Enforce = f.Enforce
+	default:
+		return nil, fmt.Errorf("machine policy %s: enforce must be \"report\" or \"stop\", not %q", path, f.Enforce)
+	}
+	switch f.Untagged {
+	case "", "ignore":
+	case "stop":
+		p.UntaggedStop = true
+	default:
+		return nil, fmt.Errorf("machine policy %s: untagged must be \"ignore\" or \"stop\", not %q", path, f.Untagged)
+	}
 	return p, nil
 }
 

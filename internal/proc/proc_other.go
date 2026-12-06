@@ -21,3 +21,6 @@ func Processes() ([]Info, error) { return nil, errors.ErrUnsupported }
 
 // ExeSHA256 is not implemented on this operating system.
 func ExeSHA256(pid int) (string, error) { return "", errors.ErrUnsupported }
+
+// zombie is not implemented on this operating system.
+func zombie(pid int) bool { return false }

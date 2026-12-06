@@ -46,7 +46,10 @@ show running tagged agents, known tags with \-\-tags, revoked ids with \-\-revok
 verify the agents running on this machine, from its process table. See agent\-tag\-scan(1).
 .TP
 .B agent\-tag watch
-scan every interval and log agents that appear, change or stop. See agent\-tag\-watch(1).
+scan every interval and log agents that appear, change or stop; \-\-enforce acts on revoked ones. See agent\-tag\-watch(1).
+.TP
+.B agent\-tag enforce
+check the running agents against the current revocations once, and optionally end the ones that fail. See agent\-tag\-enforce(1).
 .TP
 .B agent\-tag top
 live full\-screen view of the agents on this machine and their verdicts. See agent\-tag\-top(1).
@@ -142,6 +145,7 @@ A tag issued or imported on this machine.
 .BR agent\-tag\-list (1),
 .BR agent\-tag\-scan (1),
 .BR agent\-tag\-watch (1),
+.BR agent\-tag\-enforce (1),
 .BR agent\-tag\-top (1),
 .BR agent\-tag\-trust (1),
 .BR agent\-tag\-publish (1),

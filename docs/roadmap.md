@@ -62,6 +62,7 @@ Linux, macOS and Windows.
 | v34 | Code quality and supply-chain CI: golangci-lint, govulncheck, CodeQL, fuzzing, coverage, pinned actions, Dependabot, Scorecard (done) | 520 lint findings nobody had looked at; a standard-library vulnerability in the pinned compiler; parsers never fed hostile input; workflow actions that tags could change; no coverage figure |
 | v36 | Examples, demo lab and README visuals (done) | A README that told and never showed; no scenario a reader could run in a minute; no way to see the gateway work without a deployment; recordings and screenshots that would drift from the program |
 | v51 | A2A Agent Card and Signature Agent Card: `card sign` and `card verify`, `export sig-agent-card`, `publish --sig-agent-card` (done) | An agent that A2A and MCP clients meet through a card nobody signed with a key they can trust; a Web Bot Auth card that had to be written by hand |
+| v40 | Revocation that reaches running agents: `watch --enforce`, `agent-tag enforce`, alerts, enforcement state in `top` and the dashboard (done) | A revoked or expired tag that changes nothing for an agent that already runs |
 
 ### v2: Honest baseline
 
@@ -1044,6 +1045,47 @@ Details and how to run each check: [Code quality and supply-chain checks](qualit
   rendered on Linux only (`top` reads the Linux process table in the sandbox), and the older
   dashboard screenshots in `docs/img/dashboard/` were taken on a busy build machine and still show
   its agents; the new overview pair in `docs/assets/` is the clean one.
+
+### v40: Revocation that reaches running agents
+
+- `agent-tag watch --enforce[=report|stop]` and `agent-tag enforce [--stop]` check every running
+  agent each interval (or once) against the registries, revocation lists and expiry the machine has
+  at that moment. An agent whose tag was revoked, expired, is not yet valid or fails a binding gets
+  an `enforced` record in the launch log (`reason`, `action`, `outcome`, `pids`), the alerts, and
+  with `stop` its process tree gets SIGTERM and, after `--grace`, SIGKILL (Windows:
+  `TerminateProcess` on each process of the tree). The default is report only; `stop` needs
+  `--enforce=stop` or `enforce: stop` in the machine policy, which a command line cannot lower.
+  Untagged agents are never touched unless the policy says `untagged: stop`.
+- `internal/enforce` decides (`Decide`), finds the tree (`Tree`) and ends it (`Stopper`, over a `System`
+  interface so the other-account case is testable); `internal/proc` has `Terminate`, `Kill` and
+  `Running` per OS: the process id and start time are checked again at the signal, on Linux through a
+  pidfd, and a zombie counts as gone. `reconcile` rows gained `lapse` and `lapse_at` for a tag that held
+  at the launch and no longer does. `--alert-exec <program>` gets the record as JSON on stdin,
+  `--notify` uses `notify-send`, `osascript` or a PowerShell toast.
+- `top` shows the state on the agent (the PURPOSE / REASON column, a `⚠ N lapsed` count, the detail
+  pane) and the records in the Log tab; the dashboard has an `enforce` member per agent, a state badge
+  in the Agents table and detail view, a banner on the Overview and the records in the Launch log.
+  Details and limits: [Scan and watch](scan.md#enforce-revocation-that-reaches-running-agents),
+  [Limits](limits.md) (limit 7 rewritten).
+- Validated: `e2e/enforce_test.go` on the three CI systems (an agent with a child, revoke, pull;
+  report leaves both running and records once, stop ends both within interval plus grace, an agent
+  that ignores SIGTERM is killed after the grace period, the machine policy), unit tests for the
+  other-account case and which verdicts are enforced, golden TUI screens and a dashboard payload test,
+  and a manual run on Linux with the dashboard in a real browser (light and dark, 1280 and 390 px).
+- Deviations and decisions:
+  - Enforcement acts on revoked, expired, not-yet-valid and binding failures only. `unknown-tag`,
+    `launcher-not-genuine` and `bad-signature` are reported, never enforced: they say this machine
+    cannot tell, or that someone copied a tag id, not that an owner withdrew an agent. The task text
+    said "failing a binding"; this narrows "failing a claim" to what an owner controls.
+  - `watch` does not pull registries itself. Schedule `agent-tag pull`; the next scan uses it.
+  - `agent-tag enforce` has `--stop` where `watch` has `--enforce=stop`, because `--enforce` on a
+    command that enforces says nothing; the policy's `enforce: stop` applies to both.
+  - No circuit breaker (a limit of agents stopped per pass): a clock far in the future makes every
+    tag look expired. The limit says so; `report` first is the answer.
+- Not done and not validated: macOS and Windows were not run locally (CI runs the end-to-end test
+  there); the PowerShell toast and `osascript` notifications were not shown on a screen; an agent of
+  another account was not stopped by a real root watch (the denial is a unit test with a fake
+  process table, and Linux's own EPERM); no Wazuh or osquery rule was added for `enforced` records.
 
 ## Not planned
 

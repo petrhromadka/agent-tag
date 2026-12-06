@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/petrhromadka/agent-tag/internal/enforce"
 	"github.com/petrhromadka/agent-tag/internal/launchlog"
 	"github.com/petrhromadka/agent-tag/internal/reconcile"
 	"github.com/petrhromadka/agent-tag/internal/telemetry"
@@ -122,6 +123,13 @@ func topData(res *scanResult, device, logPath string) tui.Data {
 			Image: r.Image, SHA256: r.SHA256, Signer: r.Signer, Notes: r.Notes,
 			Tree: agentTree(rep, r, ppid),
 		}
+		if f, ok := enforce.Decide(r, false); ok {
+			a.Lapse = f.Reason
+		}
+		if rec, ok := res.enforced[watchKey{r.PID, start}]; ok {
+			when, _ := telemetry.ParseTime(rec.Time)
+			a.Enforce = &tui.Enforced{Time: when, Action: rec.Action, Outcome: rec.Outcome, Reason: rec.Reason, Detail: rec.Detail}
+		}
 		if r.Account != nil {
 			a.Account = accountText(r.Account)
 		}
@@ -188,6 +196,7 @@ func topEvent(r launchlog.Record) tui.Event {
 	e := tui.Event{
 		Time: t, Kind: r.Event, Host: r.Host, PID: r.ChildPID, TagID: r.TagID, Owner: r.Owner, Launch: r.Launch,
 		Verdict: r.Verdict, Reason: r.Reason, Detail: r.Detail, Mine: r.Mine, Exe: r.ExePath, LaunchID: r.LaunchID,
+		Action: r.Action, Outcome: r.Outcome,
 	}
 	if r.AgentPID > 0 {
 		e.PID = r.AgentPID

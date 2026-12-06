@@ -54,6 +54,8 @@
                      "binding-mismatch:host", "binding-mismatch:user", "binding-mismatch:exe", "binding-mismatch:launch"]
           },
           "detail": {"type": "string", "description": "Why, in words."},
+          "lapse": {"type": "string", "enum": ["revoked", "expired"], "description": "Set on an agent that held when it started and no longer does: its tag was revoked after the launch, or ran past its expiry. The verdict stays as of the launch; 'watch --enforce' acts on it."},
+          "lapse_at": {"type": "string", "description": "When the tag was revoked or expired (RFC 3339), with lapse."},
           "tag_id": {"type": "string", "description": "The tag the launch claims."},
           "launch": {"type": "string", "description": "How the tag was applied: run, wrap or attach:<kind>. Absent for untagged agents."},
           "kid": {"type": "string", "description": "The key the tag id names, or the signing key once the signature verified."},

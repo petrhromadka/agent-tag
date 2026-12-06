@@ -67,7 +67,8 @@ Commands:
   catalog    list and search the AI agents agent-tag knows, and how each can be attached
   list       show running tagged agents, known tags with --tags, revoked ids with --revoked
   scan       verify the agents running on this machine, from its process table
-  watch      scan every interval and log agents that appear, change or stop
+  watch      scan every interval and log agents that appear, change or stop; --enforce acts on revoked ones
+  enforce    check the running agents against the current revocations once, and optionally end the ones that fail
   top        live full-screen view of the agents on this machine and their verdicts
   trust      trust another owner's public key, or an org key with --org
   publish    write your public key, tags and revocations as a registry
@@ -135,6 +136,8 @@ func (a *App) Run(args []string) int {
 		return a.scan(rest)
 	case "watch":
 		return a.watch(rest)
+	case "enforce":
+		return a.enforceCmd(rest)
 	case "top":
 		return a.top(rest)
 	case "trust":

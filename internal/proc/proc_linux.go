@@ -28,6 +28,9 @@ type stat struct {
 	ppid    int
 	start   time.Time
 	kthread bool
+	// zombie is set for a process that has exited and waits for its parent
+	// to read its status (state Z), or is being reaped (X).
+	zombie bool
 }
 
 // pfKThread is the flag of a kernel thread in /proc/<pid>/stat (PF_KTHREAD).
@@ -70,7 +73,8 @@ func readStatAt(pid int, boot time.Time) (stat, error) {
 		return stat{}, fmt.Errorf("unexpected /proc start time: %w", err)
 	}
 	flags, _ := strconv.ParseUint(fields[6], 10, 64)
-	return stat{ppid: ppid, start: boot.Add(time.Duration(ticks) * (time.Second / userHZ)), kthread: flags&pfKThread != 0}, nil
+	state := fields[0]
+	return stat{ppid: ppid, start: boot.Add(time.Duration(ticks) * (time.Second / userHZ)), kthread: flags&pfKThread != 0, zombie: state == "Z" || state == "X"}, nil
 }
 
 // Processes returns the processes in /proc, without kernel threads. Every
@@ -190,4 +194,11 @@ func ExePath(pid int) (string, error) {
 // file was replaced or deleted after the process started.
 func ExeSHA256(pid int) (string, error) {
 	return FileSHA256(fmt.Sprintf("/proc/%d/exe", pid))
+}
+
+// zombie reports whether process pid has exited and only waits to be
+// reaped.
+func zombie(pid int) bool {
+	st, err := readStat(pid)
+	return err == nil && st.zombie
 }
