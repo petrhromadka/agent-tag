@@ -14,6 +14,57 @@ file lists what changed for users.
 
 ## [Unreleased]
 
+## [v35] - 2026-12-06
+
+[Pull request #22](https://github.com/petrhromadka/agent-tag/pull/22).
+
+### Added
+
+- A release workflow ([`release.yml`](.github/workflows/release.yml)) that runs when a maintainer
+  pushes a `vX.Y.Z` tag, and as a dry run from the Actions tab that publishes nothing. It builds
+  the six binaries twice and requires identical bytes, writes `SHA256SUMS`, an SPDX SBOM and the
+  Homebrew and Scoop files, signs them with Sigstore (keyless), attests the build provenance of
+  the binaries, builds and signs the gateway image for `linux/amd64` and `linux/arm64`, and
+  publishes the release only after it has downloaded and verified its own draft.
+- `scripts/verify-release.sh` checks a downloaded release: hashes, signatures against the
+  identity of the release workflow at that tag, build provenance and the version the binary
+  reports. `scripts/release-notes.sh` writes the release notes from this changelog.
+- A version scheme: before 1.0 the minor version is the highest [roadmap](docs/roadmap.md) step a
+  release includes, so `v0.35.0` is the tree after step v35. `agent-tag version` prints the
+  roadmap step of a release, and `version --json` has `roadmap_step`. See
+  [Releasing](docs/releasing.md).
+
+## [v34] - 2026-12-06
+
+[Pull request #23](https://github.com/petrhromadka/agent-tag/pull/23).
+
+### Added
+
+- Code quality and supply-chain checks in CI, with how to run each one in
+  [Code quality and supply-chain checks](docs/quality.md): golangci-lint v2 for Linux, Windows and
+  macOS, govulncheck (also weekly), CodeQL for Go, OpenSSF Scorecard, and Dependabot for Go
+  modules, GitHub Actions and the gateway image.
+- Native fuzz targets for the tag parser and verifier, the other signed documents and the RFC 9421
+  signature parsers, run briefly on every pull request and longer weekly.
+- Coverage of the unit tests and the end-to-end binary in the job summary, and README badges.
+
+### Changed
+
+- Every action in every workflow is pinned to a commit and every workflow declares its
+  `permissions`.
+- The pinned toolchain, the gateway image and the install documentation moved to Go 1.27.4.
+
+### Fixed
+
+- govulncheck found GO-2026-6859 (`net/http`) in Go 1.27.3; Go 1.27.4 fixes it.
+- The 523 findings of the first lint run: among them error wrapping that lost the cause in over
+  forty places, a typo in a Defender error message, and a dashboard cookie that now carries
+  `Secure` when the request came over TLS.
+
+## [v33] - 2026-12-06
+
+[Pull request #21](https://github.com/petrhromadka/agent-tag/pull/21).
+
 ### Added
 
 - [v33](docs/roadmap.md#v33-community-and-project-health-files): community and project health
@@ -434,7 +485,10 @@ file lists what changed for users.
   foreign tags and inventory.
 - CI on Linux, Windows and macOS; Apache License 2.0.
 
-[Unreleased]: https://github.com/petrhromadka/agent-tag/compare/3ddd28b...main
+[Unreleased]: https://github.com/petrhromadka/agent-tag/compare/a8d9c79...main
+[v35]: https://github.com/petrhromadka/agent-tag/pull/22
+[v34]: https://github.com/petrhromadka/agent-tag/pull/23
+[v33]: https://github.com/petrhromadka/agent-tag/pull/21
 [v30]: https://github.com/petrhromadka/agent-tag/pull/17
 [v29]: https://github.com/petrhromadka/agent-tag/pull/17
 [v28]: https://github.com/petrhromadka/agent-tag/pull/16
