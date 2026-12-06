@@ -22,7 +22,8 @@ agent-tag/keys/*.pub            you add them: public keys of the owners whose ta
 
 ## Steps
 
-1. Build agent-tag for the app's platform (there are no release binaries):
+1. Build agent-tag for the app's platform from a checkout of the version you want (the release's
+   `agent-tag-linux-amd64` from [Install](../../docs/install.md) works too; this builds `main`):
 
    ```sh
    CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o deploy/azure-function/bin/agent-tag ./cmd/agent-tag

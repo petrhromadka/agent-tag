@@ -103,8 +103,10 @@ agent name or binding is a new tag under the same key. Several keys in the store
 ## Shell completion
 
 ```sh
+mkdir -p ~/.local/share/bash-completion/completions
 agent-tag completion bash > ~/.local/share/bash-completion/completions/agent-tag
 agent-tag completion zsh  > "${fpath[1]}/_agent-tag"
+mkdir -p ~/.config/fish/completions
 agent-tag completion fish > ~/.config/fish/completions/agent-tag.fish
 agent-tag completion powershell | Out-String | Invoke-Expression    # put this in $PROFILE
 ```
@@ -147,7 +149,10 @@ The man pages are in [`docs/man/`](man/): `agent-tag.1` and one page per command
 (`agent-tag-issue.1`, `agent-tag-device-init.1`, ...). Read one without installing it with
 `man -l docs/man/agent-tag-init.1`, or install them under `share/man/man1`.
 
-`scripts/gen-man.sh` regenerates them from the binary (`agent-tag man --out docs/man`);
+`scripts/gen-man.sh` regenerates them from the binary (`agent-tag man --out docs/man`). It is a
+bash script that runs the binary with `go run`, so it needs `bash` and Go on `PATH`: run it as
+`scripts/gen-man.sh` or `bash scripts/gen-man.sh`, not with `sh` (that fails with "Bad
+substitution"; on Windows use Git Bash or WSL).
 `scripts/gen-man.sh --check` fails when they are out of date, and the Go test
 `TestManPagesAreUpToDate` does the same in `go test ./...`. After adding a command or a flag, run the
 script and commit the pages.

@@ -197,8 +197,9 @@ Use the [detection rule request](.github/ISSUE_TEMPLATE/detection_rule.yml) form
 ## Versions and the roadmap
 
 agent-tag is built in numbered **steps**, `v1`, `v2`, ... The number names a step of the
-[roadmap](docs/roadmap.md), not a release: **no release, tag or package has been published yet**,
-so there is no semantic version to bump, and `agent-tag version` prints `dev` for a source build.
+[roadmap](docs/roadmap.md), not a release: the only release so far is `v0.35.0`, and releases are
+cut by a maintainer ([Releasing](docs/releasing.md#version-scheme)), so a step does not bump a
+version number, and `agent-tag version` prints `dev` for a source build.
 Each step is one change (or a few pull requests) that keeps CI green on all three operating
 systems and closes a stated gap.
 
@@ -215,7 +216,7 @@ would notice them, in the [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 Changed, Deprecated, Removed, Fixed, Security). The changelog is written by hand for readers, not
 generated from commit messages.
 
-Releases, when they begin, are made by a workflow when a maintainer pushes a `vX.Y.Z` tag, and
+Releases are made by a workflow when a maintainer pushes a `vX.Y.Z` tag, and
 before 1.0 the minor version is the highest roadmap step the release includes
 ([Releasing](docs/releasing.md#version-scheme)). Contributors never need to cut one; see
 [GOVERNANCE.md](GOVERNANCE.md) for who does.

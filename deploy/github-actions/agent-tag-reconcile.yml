@@ -45,7 +45,8 @@ jobs:
         with:
           go-version: "1.26.x"
 
-      # agent-tag publishes no release binaries: build it from source at a commit you reviewed.
+      # Build agent-tag from source at a commit you reviewed (a release binary works too: see
+      # docs/install.md; the README's capability table says what each release has).
       # REPLACE the commit.
       - name: build agent-tag
         env:

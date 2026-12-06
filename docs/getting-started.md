@@ -6,13 +6,18 @@ the [quick start in the README](../README.md#quick-start).
 
 ## Install
 
-agent-tag is one static binary. No releases are published yet, so build it from source (Go 1.26 or
-newer; once a release exists, [Install](install.md) has installers that check the download against its
-`SHA256SUMS`):
+agent-tag is one static binary. The latest release is
+[v0.35.0](https://github.com/petrhromadka/agent-tag/releases/tag/v0.35.0), and [Install](install.md)
+has installers that check the download against its `SHA256SUMS`. To build it from source instead
+(Go 1.26 or newer):
 
 ```sh
 go install github.com/petrhromadka/agent-tag/cmd/agent-tag@latest
 ```
+
+`@latest` is that release. The README's [capability table](../README.md#what-agent-tag-can-do)
+marks what is on `main` only; for those commands install `main` with
+`go install github.com/petrhromadka/agent-tag/cmd/agent-tag@main`.
 
 `go install` puts the binary in `$(go env GOPATH)/bin` (on Windows `%USERPROFILE%\go\bin`); make sure
 that directory is on your `PATH`. Check with `agent-tag version`. Where the state lives is described
