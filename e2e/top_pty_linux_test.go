@@ -92,7 +92,7 @@ func TestTopOnATerminal(t *testing.T) {
 
 	p.waitFor(t, "the alternate screen", func(o string) bool { return strings.Contains(o, "\x1b[?1049h") })
 	// The machine may run other agents, which sort first: the f key filters
-	// by verdict, first mine, then (three presses later) untagged.
+	// by verdict, first mine, then (four presses later: verified, other, invalid) untagged.
 	typeKeys := func(keys string) {
 		t.Helper()
 		if _, err := p.master.WriteString(keys); err != nil {
@@ -105,7 +105,7 @@ func TestTopOnATerminal(t *testing.T) {
 		return strings.Contains(o, "filter: mine") && strings.Contains(o, "mine") && strings.Contains(o, itoa(genuine)) && strings.Contains(o, id[:13])
 	})
 	// A busy machine has more untagged agents than rows: search for the pid.
-	typeKeys("fff/" + itoa(untagged) + "\r")
+	typeKeys("ffff/" + itoa(untagged) + "\r")
 	p.waitFor(t, "the untagged stub", func(o string) bool {
 		return strings.Contains(o, "filter: untagged") && strings.Contains(o, `search: "`+itoa(untagged)+`"`) && strings.Contains(o, "untagged")
 	})

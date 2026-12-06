@@ -186,9 +186,9 @@
       const span = g.first ? dt(Date.parse(g.first)) + ' to ' + dt(Date.parse(g.last)) : '';
       shell.tiles.replaceChildren(
         tile('', null, g.requests, 'Requests', span),
-        tile('mine', 'check', ok, 'Let through', pct(ok, g.requests) + ' of requests'),
-        tile('claim-invalid', 'x', no, 'Refused', pct(no, g.requests) + ' of requests'),
-        tile('untagged', 'bang', err, 'Errors', 'no route, too large, upstream'),
+        tile('through', 'check', ok, 'Let through', pct(ok, g.requests) + ' of requests'),
+        tile('refused', 'x', no, 'Refused', pct(no, g.requests) + ' of requests'),
+        tile('error', 'bang', err, 'Errors', 'no route, too large, upstream'),
         tile('', null, bytes(g.request_bytes), 'Sent', bytes(g.response_bytes) + ' received'));
       const sm = g.summary || {};
       const tokens = (sm.tokens_in || 0) + (sm.tokens_out || 0);
@@ -197,7 +197,7 @@
         shell.tiles.append(tile('', null, tok(tokens), 'Tokens', tok(sm.tokens_in || 0) + ' in · ' + tok(sm.tokens_out || 0) + ' out' + (sm.unknown ? ' · ' + sm.unknown + ' unread' : '')));
         shell.tiles.dataset.n = '6';
       }
-      if (no) shell.tiles.querySelector('[data-cat="claim-invalid"]').classList.add('gw-alarm');
+      if (no) shell.tiles.querySelector('[data-cat="refused"]').classList.add('gw-alarm');
     }
 
     // ---------- breakdown bars ----------

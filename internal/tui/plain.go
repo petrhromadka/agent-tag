@@ -29,6 +29,9 @@ func WritePlain(w io.Writer, d Data, now time.Time, opt PlainOptions) error {
 	n := counts(d.Agents)
 	var parts []string
 	for c := Class(0); c < numClasses; c++ {
+		if c == ClassVerified && n[c] == 0 {
+			continue
+		}
 		parts = append(parts, strconv.Itoa(n[c])+" "+c.Label())
 	}
 	dev := Sanitize(d.Device)

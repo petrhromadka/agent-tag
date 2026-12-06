@@ -294,6 +294,41 @@ page: the shape can change between versions.
 | `/api/fleet/host?key=K` | One host: its agents and its reports; K is the `key` of a row; 404 for an unknown key |
 | `/api/fleet/changes?from=A&to=B` | What changed between two moments, each a day (`2026-12-05`, the end of that day), an RFC 3339 time or `latest` |
 
+## The verdict language
+
+A verdict has one name, one glyph and one color on the dashboard, in the [report](report.md) and in
+[`agent-tag top`](top.md): a person who has learned one has learned all three. The table is the
+same in the three documents; it is generated from `internal/ui/tokens.go` (`go generate ./internal/ui`),
+which also writes the custom properties of `app.css`, the stylesheet of the report and the themes of `top`. A test
+fails when a verdict of the reconciler has no class, when a renderer's copy of the table is out of date, and
+when a color pair loses its contrast (4.5:1 for text, 3:1 for a bar or a dot, light and dark).
+
+<!-- ui:begin colours -->
+| Verdict | Glyph | Color | Mark in light and dark | In `top`: color, bar fill, ASCII | What it says |
+| --- | --- | --- | --- | --- | --- |
+| Claim invalid | `×` | red | `#d12f2f` `#ef6b6b` | red, `▚`, `x` `x` | Claims a tag it has no right to |
+| Untagged | `!` | amber | `#b86e00` `#f0a92e` | yellow, `░`, `!` `.` | A known agent that runs with no tag |
+| Other owner | `◇` | violet | `#6552d0` `#8f82f0` | magenta, `▒`, `~` `=` | A valid tag of another trusted owner |
+| Verified | `○` | teal | `#14788c` `#3bb6c9` | cyan, `▓`, `o` `-` | A valid tag of a key you trust |
+| Mine | `✓` | green | `#178a49` `#3fc47a` | green, `█`, `+` `#` | A valid tag of your own key |
+
+| Gateway decision | Color | Mark in light and dark |
+| --- | --- | --- |
+| Let through | green | `#178a49` `#3fc47a` |
+| Refused | red, always hatched | `#d12f2f` `#ef6b6b` |
+| Error | amber | `#b86e00` `#f0a92e` |
+| Would refuse | violet | `#6552d0` `#8f82f0` |
+<!-- ui:end colours -->
+
+![The dashboard, the report and top in the light theme: the same glyph and hue for each verdict](img/verdict-language/side-by-side-light.png)
+
+![The same three in the dark theme](img/verdict-language/side-by-side-dark.png)
+
+"Let through" is the same green on the Gateway, Fleet and Overview pages, refusals are red and always
+hatched as well, and errors are amber. The approval states (waiting, approved, expired, used, denied, ended,
+running) and the four severities (high, medium, low, info) have tokens of their own (`--state-*`, `--sev-*`) for the pages that
+come next; the Approvals page and the timeline do not use them yet.
+
 ## Look and accessibility
 
 The dashboard follows the operating system's light or dark setting and works from a 320 pixel wide

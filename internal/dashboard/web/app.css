@@ -38,13 +38,31 @@
   --rail-accent: #8fb0ff;
   --rail-field: rgb(255 255 255 / 7%);
 
-  /* verdict and status tones: background, text, and a mark colour for bars and dots (3:1 on surfaces) */
-  --mine-bg: #dcf3e5;      --mine-ink: #0b5128;      --mine-bar: #178a49;
-  --verified-bg: #d9eff4;  --verified-ink: #0b4d59;  --verified-bar: #14788c;
-  --other-bg: #e8e4fb;     --other-ink: #3b2f94;     --other-bar: #6552d0;
-  --invalid-bg: #fde2e2;   --invalid-ink: #8c1616;   --invalid-bar: #d12f2f;
-  --untagged-bg: #fdeccb;  --untagged-ink: #6b3a00;  --untagged-bar: #b86e00;
-  --neutral-bg: #e8ebf0;   --neutral-ink: #323a47;   --neutral-bar: #687386;
+  /* verdict, traffic, state and severity tones: background, text, and a mark colour for bars and dots (3:1 on surfaces).
+     Generated from internal/ui/tokens.go by 'go generate ./internal/ui': change the table, not these lines. */
+  /* ui:begin light */
+  --invalid-bg: #fde2e2; --invalid-ink: #8c1616; --invalid-bar: #d12f2f;
+  --untagged-bg: #fdeccb; --untagged-ink: #6b3a00; --untagged-bar: #b86e00;
+  --other-bg: #e8e4fb; --other-ink: #3b2f94; --other-bar: #6552d0;
+  --verified-bg: #d9eff4; --verified-ink: #0b4d59; --verified-bar: #14788c;
+  --mine-bg: #dcf3e5; --mine-ink: #0b5128; --mine-bar: #178a49;
+  --neutral-bg: #e8ebf0; --neutral-ink: #323a47; --neutral-bar: #687386;
+  --traffic-through-bg: #dcf3e5; --traffic-through-ink: #0b5128; --traffic-through-bar: #178a49;
+  --traffic-refused-bg: #fde2e2; --traffic-refused-ink: #8c1616; --traffic-refused-bar: #d12f2f;
+  --traffic-error-bg: #fdeccb; --traffic-error-ink: #6b3a00; --traffic-error-bar: #b86e00;
+  --traffic-would-refuse-bg: #e8e4fb; --traffic-would-refuse-ink: #3b2f94; --traffic-would-refuse-bar: #6552d0;
+  --state-waiting-bg: #fdeccb; --state-waiting-ink: #6b3a00; --state-waiting-bar: #b86e00;
+  --state-approved-bg: #dcf3e5; --state-approved-ink: #0b5128; --state-approved-bar: #178a49;
+  --state-expired-bg: #e8ebf0; --state-expired-ink: #323a47; --state-expired-bar: #687386;
+  --state-used-bg: #d9eff4; --state-used-ink: #0b4d59; --state-used-bar: #14788c;
+  --state-denied-bg: #fde2e2; --state-denied-ink: #8c1616; --state-denied-bar: #d12f2f;
+  --state-ended-bg: #e8ebf0; --state-ended-ink: #323a47; --state-ended-bar: #687386;
+  --state-running-bg: #e5ecff; --state-running-ink: #173fb0; --state-running-bar: #1f4fd6;
+  --sev-high-bg: #fde2e2; --sev-high-ink: #8c1616; --sev-high-bar: #d12f2f;
+  --sev-medium-bg: #fdeccb; --sev-medium-ink: #6b3a00; --sev-medium-bar: #b86e00;
+  --sev-low-bg: #e8e4fb; --sev-low-ink: #3b2f94; --sev-low-bar: #6552d0;
+  --sev-info-bg: #e8ebf0; --sev-info-ink: #323a47; --sev-info-bar: #687386;
+  /* ui:end light */
 
   /* elevation */
   --shadow: 0 1px 2px rgb(15 22 38 / 5%), 0 1px 3px rgb(15 22 38 / 4%);
@@ -104,12 +122,29 @@
     --accent-soft: #1a2645;
     --focus: #a3bbff;
 
-    --mine-bg: #11392a;      --mine-ink: #8be9b1;      --mine-bar: #3fc47a;
-    --verified-bg: #0f3b43;  --verified-ink: #86dfea;  --verified-bar: #3bb6c9;
-    --other-bg: #2b2660;     --other-ink: #c5bfff;     --other-bar: #8f82f0;
-    --invalid-bg: #4d1a1a;   --invalid-ink: #ffb9b9;   --invalid-bar: #ef6b6b;
-    --untagged-bg: #4a3407;  --untagged-ink: #ffd685;  --untagged-bar: #f0a92e;
-    --neutral-bg: #262d38;   --neutral-ink: #cdd3de;   --neutral-bar: #8a94a6;
+    /* ui:begin dark */
+    --invalid-bg: #4d1a1a; --invalid-ink: #ffb9b9; --invalid-bar: #ef6b6b;
+    --untagged-bg: #4a3407; --untagged-ink: #ffd685; --untagged-bar: #f0a92e;
+    --other-bg: #2b2660; --other-ink: #c5bfff; --other-bar: #8f82f0;
+    --verified-bg: #0f3b43; --verified-ink: #86dfea; --verified-bar: #3bb6c9;
+    --mine-bg: #11392a; --mine-ink: #8be9b1; --mine-bar: #3fc47a;
+    --neutral-bg: #262d38; --neutral-ink: #cdd3de; --neutral-bar: #8a94a6;
+    --traffic-through-bg: #11392a; --traffic-through-ink: #8be9b1; --traffic-through-bar: #3fc47a;
+    --traffic-refused-bg: #4d1a1a; --traffic-refused-ink: #ffb9b9; --traffic-refused-bar: #ef6b6b;
+    --traffic-error-bg: #4a3407; --traffic-error-ink: #ffd685; --traffic-error-bar: #f0a92e;
+    --traffic-would-refuse-bg: #2b2660; --traffic-would-refuse-ink: #c5bfff; --traffic-would-refuse-bar: #8f82f0;
+    --state-waiting-bg: #4a3407; --state-waiting-ink: #ffd685; --state-waiting-bar: #f0a92e;
+    --state-approved-bg: #11392a; --state-approved-ink: #8be9b1; --state-approved-bar: #3fc47a;
+    --state-expired-bg: #262d38; --state-expired-ink: #cdd3de; --state-expired-bar: #8a94a6;
+    --state-used-bg: #0f3b43; --state-used-ink: #86dfea; --state-used-bar: #3bb6c9;
+    --state-denied-bg: #4d1a1a; --state-denied-ink: #ffb9b9; --state-denied-bar: #ef6b6b;
+    --state-ended-bg: #262d38; --state-ended-ink: #cdd3de; --state-ended-bar: #8a94a6;
+    --state-running-bg: #1a2645; --state-running-ink: #b0c6ff; --state-running-bar: #8eadff;
+    --sev-high-bg: #4d1a1a; --sev-high-ink: #ffb9b9; --sev-high-bar: #ef6b6b;
+    --sev-medium-bg: #4a3407; --sev-medium-ink: #ffd685; --sev-medium-bar: #f0a92e;
+    --sev-low-bg: #2b2660; --sev-low-ink: #c5bfff; --sev-low-bar: #8f82f0;
+    --sev-info-bg: #262d38; --sev-info-ink: #cdd3de; --sev-info-bar: #8a94a6;
+    /* ui:end dark */
 
     --shadow: 0 1px 2px rgb(0 0 0 / 40%), 0 0 0 1px rgb(255 255 255 / 2%);
     --shadow-md: 0 10px 28px rgb(0 0 0 / 55%), 0 2px 6px rgb(0 0 0 / 40%);
@@ -242,6 +277,9 @@ a.tile:active { background: var(--surface-2); }
 .tile[data-cat="other-owner"] { --tile: var(--other-bar); --tile-ink: var(--other-ink); }
 .tile[data-cat="claim-invalid"] { --tile: var(--invalid-bar); --tile-ink: var(--invalid-ink); }
 .tile[data-cat="untagged"] { --tile: var(--untagged-bar); --tile-ink: var(--untagged-ink); }
+.tile[data-cat="through"] { --tile: var(--traffic-through-bar); --tile-ink: var(--traffic-through-ink); }
+.tile[data-cat="refused"] { --tile: var(--traffic-refused-bar); --tile-ink: var(--traffic-refused-ink); }
+.tile[data-cat="error"] { --tile: var(--traffic-error-bar); --tile-ink: var(--traffic-error-ink); }
 @media screen and (prefers-color-scheme: dark) {
   .tile[data-cat] .tile-l svg { color: var(--tile); }
 }

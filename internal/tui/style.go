@@ -108,8 +108,18 @@ type Theme struct {
 // ThemeNames lists the themes in the order 't' cycles through them.
 var ThemeNames = []string{"ansi", "dark", "light", "contrast", "mono"}
 
-// classes: mine, other, invalid, untagged. Each theme sets its colors in
-// that order.
+// classStyles returns the text and badge styles of the verdict classes from
+// the tokens of internal/ui: color picks the color of a class in the theme.
+// An invalid claim is bold in every theme, so it stands out without color.
+func classStyles(color func(classToken) Color) (class, badge [numClasses]Style) {
+	for c := Class(0); c < numClasses; c++ {
+		class[c] = fg(color(classTokens[c]))
+		badge[c] = class[c].bold()
+	}
+	class[ClassInvalid] = class[ClassInvalid].bold()
+	return class, badge
+}
+
 func newTheme(name string, colors bool, normal, dim, sel Style, class, badge [numClasses]Style) *Theme {
 	t := &Theme{Name: name, Colors: colors, Normal: normal, Dim: dim, Sel: sel, Class: class, Badge: badge}
 	t.Bar = normal
@@ -131,15 +141,13 @@ func ThemeByName(name string) *Theme {
 	switch strings.ToLower(name) {
 	case "ansi":
 		// The terminal's own palette: right on any background.
-		t := newTheme("ansi", true, p, p.dim(), p.reverse(),
-			[numClasses]Style{fg(2), fg(6), fg(1).bold(), fg(3)},
-			[numClasses]Style{fg(2).bold(), fg(6).bold(), fg(1).bold(), fg(3).bold()})
+		class, badge := classStyles(func(t classToken) Color { return t.ANSI })
+		t := newTheme("ansi", true, p, p.dim(), p.reverse(), class, badge)
 		t.Err, t.Warn = fg(1).bold(), fg(3)
 		return t
 	case "dark":
-		t := newTheme("dark", true, fg(252), fg(244), p.on(238),
-			[numClasses]Style{fg(114), fg(110), fg(203).bold(), fg(221)},
-			[numClasses]Style{fg(114).bold(), fg(110).bold(), fg(203).bold(), fg(221).bold()})
+		class, badge := classStyles(func(t classToken) Color { return t.Dark256 })
+		t := newTheme("dark", true, fg(252), fg(244), p.on(238), class, badge)
 		t.Bar = fg(252).on(236)
 		t.Title = fg(255).bold()
 		t.TabOn = fg(16).on(110).bold()
@@ -148,9 +156,8 @@ func ThemeByName(name string) *Theme {
 		t.Err, t.Warn = fg(203).bold(), fg(221)
 		return t
 	case "light":
-		t := newTheme("light", true, fg(235), fg(243), p.on(254),
-			[numClasses]Style{fg(28), fg(25), fg(160).bold(), fg(130)},
-			[numClasses]Style{fg(28).bold(), fg(25).bold(), fg(160).bold(), fg(130).bold()})
+		class, badge := classStyles(func(t classToken) Color { return t.Light256 })
+		t := newTheme("light", true, fg(235), fg(243), p.on(254), class, badge)
 		t.Bar = fg(235).on(253)
 		t.Title = fg(16).bold()
 		t.TabOn = fg(255).on(25).bold()
@@ -161,9 +168,13 @@ func ThemeByName(name string) *Theme {
 	case "contrast":
 		// Bright colors, bold text and reverse-video badges, for low-contrast
 		// displays and projectors.
-		t := newTheme("contrast", true, p, p.bold(), p.reverse().bold(),
-			[numClasses]Style{fg(10).bold(), fg(14).bold(), fg(9).bold(), fg(11).bold()},
-			[numClasses]Style{fg(0).on(10).bold(), fg(0).on(14).bold(), fg(15).on(9).bold(), fg(0).on(11).bold()})
+		class, badge := classStyles(func(t classToken) Color { return t.Bright })
+		for c := Class(0); c < numClasses; c++ {
+			class[c] = class[c].bold()
+			badge[c] = fg(0).on(class[c].FG).bold()
+		}
+		badge[ClassInvalid] = fg(15).on(class[ClassInvalid].FG).bold()
+		t := newTheme("contrast", true, p, p.bold(), p.reverse().bold(), class, badge)
 		t.Dim = p
 		t.Hint = p
 		t.Rule = p.bold()
@@ -172,9 +183,12 @@ func ThemeByName(name string) *Theme {
 	case "mono":
 		// No colors, for NO_COLOR and monochrome terminals: the badge words
 		// and symbols carry the verdicts, bold marks what needs attention.
-		t := newTheme("mono", false, p, p.dim(), p.reverse(),
-			[numClasses]Style{p, p, p.bold(), p},
-			[numClasses]Style{p, p, p.bold(), p})
+		var class [numClasses]Style
+		for c := range class {
+			class[c] = p
+		}
+		class[ClassInvalid] = p.bold()
+		t := newTheme("mono", false, p, p.dim(), p.reverse(), class, class)
 		t.Err, t.Warn = p.bold(), p.bold()
 		return t
 	}

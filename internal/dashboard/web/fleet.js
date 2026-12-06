@@ -421,7 +421,7 @@
       if (!g || !g.days.length) return null;
       const days = g.days;
       const series = [
-        { key: 'ok', cat: 'gateway', word: 'Let through', get: (d) => d.forwarded + d.errors },
+        { key: 'ok', cat: 'through', word: 'Let through', get: (d) => d.forwarded + d.errors },
         { key: 'refused', cat: 'refused', word: 'Refused', hatch: true, get: (d) => d.rejected },
       ];
       const c = stackChart({
@@ -431,7 +431,7 @@
       requestAnimationFrame(() => c.draw());
       return card('h-gw', 'Model API traffic', num(g.requests) + ' requests in the gateway logs of the directory, ' + num(g.rejected) + ' refused.', null,
         h('div', { class: 'fl-chartbox' }, c.box), c.readout,
-        h('div', { class: 'fl-chartfoot' }, legend([['gateway', 'Let through'], ['refused', 'Refused (hatched)']])));
+        h('div', { class: 'fl-chartfoot' }, legend([['through', 'Let through'], ['refused', 'Refused (hatched)']])));
     }
 
     // The cloud agents belong to no host: their sessions come from the audit log of a GitHub organisation and

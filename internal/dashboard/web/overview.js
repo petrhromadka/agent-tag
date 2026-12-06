@@ -657,7 +657,7 @@
         g.last ? h('span', { class: 'muted' }, skew ? 'last request: ' : 'last request ', rel(g.last)) : h('span', { class: 'muted', text: 'no requests yet' })),
       skew ? h('p', { class: 'ov-warn' }, icon('bang', 14), h('span', {}, h('strong', { text: 'Clock ahead (' + AT.span(skew.ms) + '). ' }),
         plural(skew.requests, 'request') + (skew.requests === 1 ? ' is' : ' are') + ' dated ahead of this machine’s clock.')) : null,
-      miniStats([['neutral', 'Requests', g.requests || 0], ['good', 'Let through', ok], ['bad', 'Refused', ref], ['warn', 'Errors', err]]),
+      miniStats([['neutral', 'Requests', g.requests || 0], ['through', 'Let through', ok], ['refused', 'Refused', ref], ['error', 'Errors', err]]),
       h('p', { class: 'ov-src-verdict' }, ref ? tone('bad', plural(ref, 'request') + ' refused') : tone('good', 'Nothing refused'), ' ',
         h('span', { class: 'muted', text: plural(g.launches || 0, 'launch', 'launches') + ' · ' + bytes((g.request_bytes || 0) + (g.response_bytes || 0)) })));
   }

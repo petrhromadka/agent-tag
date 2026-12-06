@@ -28,8 +28,8 @@ main:has(.error-box) .gw:not(:has(.card.empty))::before {
 @media (min-width: 1500px) { .gw-tiles[data-n="6"] { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 .gw-tile { cursor: default; }
 .gw-tile .cell-sub { margin-top: 2px; }
-.gw-alarm { border-color: var(--invalid-bar); }
-.gw-alarm .tile-n { color: var(--invalid-ink); }
+.gw-alarm { border-color: var(--traffic-refused-bar); }
+.gw-alarm .tile-n { color: var(--traffic-refused-ink); }
 
 /* ---- requests over time ---- */
 
@@ -41,10 +41,10 @@ main:has(.error-box) .gw:not(:has(.card.empty))::before {
 .gw-b { flex: 1 1 0; min-width: 0; max-width: 56px; display: flex; flex-direction: column-reverse; justify-content: flex-start; gap: 1px; }
 .gw-b:hover { background: var(--surface-2); }
 .gw-seg { min-height: 2px; border-radius: 2px 2px 0 0; }
-.gw-seg[data-g="ok"] { background: var(--mine-bar); }
-.gw-seg[data-g="error"] { background: var(--untagged-bar); }
+.gw-seg[data-g="ok"] { background: var(--traffic-through-bar); }
+.gw-seg[data-g="error"] { background: var(--traffic-error-bar); }
 .gw-seg[data-g="refused"] {
-  background-color: var(--invalid-bar);
+  background-color: var(--traffic-refused-bar);
   background-image: repeating-linear-gradient(45deg, rgb(255 255 255 / 70%) 0 2px, transparent 2px 5px);
 }
 @media (prefers-color-scheme: dark) {
@@ -141,8 +141,8 @@ main:has(.error-box) .gw:not(:has(.card.empty))::before {
 .gw-cmd { display: inline-block; text-align: left; }
 
 /* A refused request has a tinted row, an x and the word, so it never depends on colour. */
-.gw-dec[data-group="refused"] { font-weight: 800; box-shadow: inset 0 0 0 1.5px var(--invalid-ink); }
-tbody tr.gw-refused td { background: color-mix(in srgb, var(--invalid-bg) 40%, transparent); }
+.gw-dec[data-group="refused"] { font-weight: 800; box-shadow: inset 0 0 0 1.5px var(--traffic-refused-ink); }
+tbody tr.gw-refused td { background: color-mix(in srgb, var(--traffic-refused-bg) 40%, transparent); }
 
 .gw-detail { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 28px; }
 .gw-detail h3 { margin: 0 0 8px; font-size: var(--fs-xs); letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }

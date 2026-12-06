@@ -179,7 +179,7 @@ func classOf(verdict string, mine bool) tui.Class {
 		if mine {
 			return tui.ClassMine
 		}
-		return tui.ClassOther
+		return tui.ClassVerified
 	case reconcile.OtherOwner:
 		return tui.ClassOther
 	case reconcile.ClaimInvalid:

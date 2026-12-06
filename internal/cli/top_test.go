@@ -6,6 +6,7 @@ import (
 
 	"github.com/petrhromadka/agent-tag/internal/reconcile"
 	"github.com/petrhromadka/agent-tag/internal/tui"
+	"github.com/petrhromadka/agent-tag/internal/ui"
 )
 
 func TestTopClasses(t *testing.T) {
@@ -15,7 +16,7 @@ func TestTopClasses(t *testing.T) {
 		want    tui.Class
 	}{
 		{reconcile.Verified, true, tui.ClassMine},
-		{reconcile.Verified, false, tui.ClassOther}, // no key of yours: a trusted owner's tag
+		{reconcile.Verified, false, tui.ClassVerified}, // no key of yours: a key you trust
 		{reconcile.OtherOwner, false, tui.ClassOther},
 		{reconcile.ClaimInvalid, false, tui.ClassInvalid},
 		{reconcile.ClaimInvalid, true, tui.ClassInvalid},
@@ -25,6 +26,27 @@ func TestTopClasses(t *testing.T) {
 	for _, c := range cases {
 		if got := classOf(c.verdict, c.mine); got != c.want {
 			t.Errorf("classOf(%s, mine=%v) = %v, want %v", c.verdict, c.mine, got, c.want)
+		}
+	}
+}
+
+// TestTopHasAClassForEveryVerdict enumerates the verdicts of internal/reconcile: each lands on a class of the
+// verdict language (internal/ui) that shows that verdict, with the glyph of the dashboard and the report.
+func TestTopHasAClassForEveryVerdict(t *testing.T) {
+	for _, word := range reconcile.AllVerdicts {
+		for _, mine := range []bool{false, true} {
+			c := classOf(word, mine)
+			v, ok := ui.Find(c.Label())
+			if !ok {
+				t.Errorf("classOf(%s, mine=%v) is %q, which is no class of internal/ui", word, mine, c.Label())
+				continue
+			}
+			if v.Reconcile != word {
+				t.Errorf("classOf(%s, mine=%v) is %q, which shows the verdict %q", word, mine, v.Name, v.Reconcile)
+			}
+			if c.Symbol(false) != v.Glyph {
+				t.Errorf("classOf(%s, mine=%v) draws %q, want the glyph %q", word, mine, c.Symbol(false), v.Glyph)
+			}
 		}
 	}
 }

@@ -5,14 +5,14 @@
   11:59:40     release-b…  mcp__memo…  memory/cr…  ok
   11:59:15     release-b…  Edit        /work/src…  ok
   11:58:50     review-bot  create_en…  memory/cr…  ok
-  11:58:30     release-b…  Bash        npm         ✗ error
+  11:58:30     release-b…  Bash        npm         × error
   11:58:20     audit-bot   web_fetch   docs.exam…  running
   11:58:10     release-b…  Read        /work/REA…  ok
 ─ detail ──────────────────────────────────────────────── 1/12 ─
   call      Bash · class shell · summary go
   result    running
   decision  allow · event PreToolUse
-  agent     ● mine  release-bot · owner Platform team · pid
+  agent     ✓ mine  release-bot · owner Platform team · pid
             4243
   tag       agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a
             … 6 more lines: Enter shows all

@@ -1415,3 +1415,28 @@ What the archives and the `.deb` and `.rpm` packages of a release ([Install](ins
    from a terminal do not set that flag. The Windows `.zip` has no installer and no Authenticode signature.
 9. **Removing a package keeps the user's data.** Keys, tags, registries and logs are in the user's own state directory and are not the
    package's: `apt purge` and `dnf remove` leave them, as they should.
+
+## One verdict language (v78)
+
+What the shared table of colours and glyphs ([the dashboard](dashboard.md#the-verdict-language)) does not do.
+
+1. **The report has four verdict groups, the others five.** The report groups agents by the reconciler's verdict word, so an agent of your own key
+   is a *Verified* agent with a green `✓ mine` chip; the dashboard and `top` show it as its own class. Splitting the report's totals, bars and JSON
+   would change its schema and is not done.
+2. **The glyph of the report comes from CSS.** `content: "×" / ""` is the CSS Generated Content syntax with alternative text: Chrome 77, Firefox
+   128 and Safari 17.4 support it (MDN baseline "newly available", 2024-07; checked 2026-12-06). A browser that does not understand the slash drops
+   that line and keeps the plain `content: "×"` before it; screen readers differ in whether they announce either, which is why the word always stands
+   beside the glyph and the glyph is never the only signal. A report opened as text, or converted to Markdown or JSON, has no glyphs.
+3. **The dashboard's glyphs are drawn, not generated.** They are SVG line icons (`x`, `bang`, `diamond`, `ring`, `check` in `core.js`); a test
+   compares their names and the labels to the table, so a change of a glyph in the table fails until the icon is changed by hand.
+4. **`top` draws `▚` for invalid claims in the fleet bar**, a character of the Unicode "Block Elements" range that most terminal fonts have and some
+   (a few bitmap and CJK fonts) draw as a box or at double width. `--charset ascii` uses `x`. The fleet bar was not looked at in the Windows console
+   host or in macOS Terminal.
+5. **Three colours of `top` are not the web's.** In the 16-colour `ansi` theme other owner is magenta and verified cyan, because the palette has no
+   violet or teal; the terminal's own palette decides the exact shade. The 256-colour themes use the closest cube colours (checked by eye in the
+   dark and light themes, not by a contrast calculation, which the terminal's own background makes impossible for `ansi`).
+6. **The state and severity tokens have no page yet.** `--state-*` and `--sev-*` are generated into the dashboard's CSS (and `--sev-*` into the
+   report's), and nothing reads them: the Approvals page, the timeline and the finding rows keep their own colours until v80.
+7. **Old screenshots.** `docs/img/top/*.png`, `docs/assets` and the report screenshots in `docs/img` were taken before this change; the text
+   screens of `top.md` and `top-demo.cast` were regenerated and a test keeps them equal to the golden files, the images were not.
+8. **No print preview.** The report's print scheme reuses the light tokens; it was reasoned about and not checked with print emulation.
