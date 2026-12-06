@@ -701,6 +701,49 @@ The report is the member `egress` of the JSON ([schema](schema/reconcile.schema.
 the findings of the Reconcile page of the dashboard and one SIEM event per finding. `--endpoints <file>` reads another
 endpoint catalog; `agent-tag catalog` and `go run ./cmd/rulegen` use the built-in one.
 
+## Secret access and agent configuration writes
+
+An agent runs commands, and so does whatever an agent's install script or a package's `postinstall` starts. The Tensorlake worm (stepsecurity.io,
+2026-10-08) is the shape this section looks for: an `npm install` runs a script that writes `.claude/settings.json` and `.vscode/tasks.json` into every
+repository it can reach, so that the next agent session runs the planted command, and reads SSH keys and cloud credentials on the way. Five inputs read
+**file telemetry** and join it with the process tree and one classifier of sensitive paths, `catalog/sensitive-paths.json`
+([format](../catalog/README.md)): SSH keys, cloud credentials (AWS, Azure, gcloud), `.npmrc`, `.pypirc`, `.netrc`, `.git-credentials`, kube and
+Vault configs, Docker, Cargo and gem credentials, browser credential stores, the logins of AI tools and, as class `agent-config/<kind>`, the hooks, MCP servers,
+skills and rules files that every agent of `catalog/agents.json` names (and `.vscode/tasks.json`). Every path in it has a source or a reason (a test).
+
+| `--input` | What it reads | Writes | Reads |
+| --- | --- | --- | --- |
+| `sysmon-file:<file>` | Sysmon event 11 (FileCreate: `Image`, `ProcessGuid`, `ProcessId`, `TargetFilename`), from `wevtutil` XML. | create and overwrite | no: Sysmon has no read event |
+| `defender-file:<file>` | Defender `DeviceFileEvents` (`ActionType` FileCreated, FileModified, FileRenamed) and `SensitiveFileRead` of `DeviceEvents`, as CSV or JSON. | yes | `SensitiveFileRead`, which Microsoft does not document: coverage unverified |
+| `osquery-file:<file>` | `process_file_events` rows, as `osqueryi --json` output or a result log. Needs `--disable_audit=false --audit_allow_fim_events=true --audit_allow_config=true` and a file-integrity rule. | write, create, truncate, rename | open |
+| `eslogger:<file>` | `eslogger open create write rename` JSON lines (`event.open.file.path`, `fflag`, `event.create.destination`, `process.audit_token.pid`, `process.executable.path`). | yes | open without write |
+| `files:<file>` | Normalized events, one JSON object per line ([the type](../internal/telemetry/files/files.go)), for telemetry that has no reader. | as the object says | as the object says |
+
+Every reader is written from the vendor documentation read on 2026-12-06 and tested on synthetic exports; none has run against a live Sysmon, tenant, osquery
+audit setup or `eslogger`. The process telemetry of the same machine is given as usual (`--input sysmon:...`); an eslogger or osquery export of one machine
+takes `--device`.
+
+```sh
+agent-tag reconcile --input sysmon:processes.xml --input sysmon-file:processes.xml
+```
+
+| Finding | Reason | When |
+| --- | --- | --- |
+| `agent-config-written` | `lifecycle-ancestor` | A process that is not the agent wrote a hooks, MCP, skills or rules file of an agent, and it descends from a package manager that runs install scripts (`npm install`, `pnpm add`, `yarn`, `bun install`, from the `lifecycle` member of the catalog). The finding names the package manager and the verb. |
+| `agent-config-written` | `agent-descendant` | The writer is below an agent, not the agent itself (a shell the agent started). |
+| `agent-config-written` | `other-process` | Any other writer, including a process the telemetry does not show. |
+| `secret-access` | `lifecycle-ancestor`, `agent`, `agent-descendant` | A process that is an agent, is below an agent or is below a package manager's install script opened a credential file that is not its own agent's (Claude Code reading its own login is left alone). A reader that is not in the process telemetry makes no finding and is counted as `unjoined`. |
+
+The agent writing its own configuration and a trusted writer (git, agent-tag, the editors and browsers of the catalog, `trusted_writers` of the classifier) are counted under `ignored`, not reported. There is one finding per process, file and reason, with the number of events and the
+readers that saw them. `secret-access` is also the finding that [`agent-tag hook`](audit.md#secret-access) puts on an action record; that one comes from the agent's
+own hook and names the call, this one comes from the EDR and names the process. Both carry framework ids (ATLAS `AML.T0083` Credentials from AI Agent
+Configuration, `AML.T0081` Modify AI Agent Configuration, `AML.T0011.001` Malicious Package; OWASP Agentic ASI02, ASI03, ASI04, ASI05).
+
+The report is the member `files` of the JSON ([schema](schema/reconcile.schema.json)), the section **Secret access and agent configuration** of `summary.md` and of
+the [report](report.md) (with entries in "What to do"), and one SIEM event per finding. The generated rules in
+[detection](detection.md#agent-configuration-written-by-a-process-that-is-not-the-agent) look at the same writes without the join. What none of this does:
+[limits](limits.md#secret-access-and-agent-configuration-writes).
+
 ## Outputs
 
 **`reconcile.json`** (`--format json`) is the full report, described by its

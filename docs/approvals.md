@@ -96,7 +96,8 @@ without a matcher is an error, so that no rule gates everything by accident.
 | `mcp_servers`, `mcp_tools` | The MCP server and tool of an MCP call. |
 | `hosts` | The host of a web tool's URL, and of the URLs a shell command names (`curl`, `wget`, `git clone`). |
 | `args` | One member of the tool's input: `{"pointer": "/command", "glob": "*--force*"}`. The pointer is an [RFC 6901](https://www.rfc-editor.org/rfc/rfc6901) JSON pointer into the input, the glob matches the member's value (a string as it is, a number or boolean as JSON, an object or array as compact JSON); `*` matches any run of characters. |
-| `strict` | `true`: a shell command whose paths or hosts cannot be read counts as matching `paths`, `outside_workspace` and `hosts` ([cannot tell](#when-the-hook-cannot-tell)). |
+| `sensitive` | `true`: the call touches a path of a credential class of [`catalog/sensitive-paths.json`](../catalog/sensitive-paths.json) (SSH keys, cloud credentials, `.npmrc`, `.netrc`, browser credential stores, the login of an AI tool; the agent's own login too). The same classification puts `finding: secret-access` on the action record ([audit](audit.md#secret-access)). With `strict`, a shell command that cannot be read matches. |
+| `strict` | `true`: a shell command whose paths or hosts cannot be read counts as matching `paths`, `outside_workspace`, `hosts` and `sensitive` ([cannot tell](#when-the-hook-cannot-tell)). |
 
 The policy file is read on every call (the hook is a short process), at most 1 MiB, with unknown
 members, a wrong version and bad rules refused. The machine file is checked like the machine
@@ -251,7 +252,7 @@ as well, so the narrower of the two holds.
 ```
 
 A `deny` rule is a `require_approval` rule that no approval lifts: the same matchers (`tools`, `classes`,
-`commands`, `paths`, `outside_workspace`, `mcp_servers`, `mcp_tools`, `hosts`, `args`, `strict`), the same
+`commands`, `paths`, `outside_workspace`, `sensitive`, `mcp_servers`, `mcp_tools`, `hosts`, `args`, `strict`), the same
 `id`, the same `message`, and an administrator can write it without touching any tag. The first rule that
 matches refuses the call, and it is checked before the tag's scope. Rule ids are unique across both lists and
 both files.

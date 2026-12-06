@@ -124,6 +124,16 @@ Per agent:
 | `managed` | The administrator-owned settings files the vendor documents, per OS: see [managed](#managed). Read by [`agent-tag managed`](../docs/managed.md). |
 | `sources` | Where the facts come from: a URL and what it proves. |
 
+### The sensitive path catalog
+
+`sensitive-paths.json` classifies the paths an agent should not touch without a reason: classes of category `credential` (SSH keys, cloud
+credentials, `.npmrc`, `.pypirc`, `.netrc`, `.git-credentials`, kube and Vault configs, browser credential stores, the logins of AI tools) and, derived
+when the catalog loads, the class `agent-config/<kind>` for the `config` paths of every agent (hooks, MCP servers, skills, rules files) and `vscode-tasks`.
+A path is `~/...` (the home of any account), absolute, or relative (matched by its tail), with `*`, `?` and `**`, case-insensitive. Every path has a
+`source` URL or a `reason` (a test). `trusted_writers` names the programs whose writes to agent configuration are left alone (git, agent-tag; the editors and
+browsers come from this catalog). The hook (`secret-access` on action records, the `sensitive` policy matcher), `reconcile`'s file inputs and the generated
+`agent-config-written` rules all read it: [Secret access and agent configuration writes](../docs/reconcile.md#secret-access-and-agent-configuration-writes).
+
 ### The endpoint catalog
 
 `endpoints.json` lists the hosts of model APIs and AI services: what an agent talks to. The LLM-egress detection rules

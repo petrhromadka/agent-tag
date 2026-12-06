@@ -133,6 +133,7 @@ lines.
 | `approval_id`, `approved_by` | For a `granted` call: the approval (`apv_...`) and the short key id of the approver. |
 | `scope`, `scope_by`, `scope_matcher`, `scope_detail` | Only when the [tool scope of the tag, or a deny rule](approvals.md#scope-and-deny-rules) found fault with the call: `scope` is `denied` (the call was refused), `would-deny` (report mode: it ran) or `cannot-tell` (part of a shell command could not be read); `scope_by` is `tag`, `receipt <id>` or `rule <id>`; `scope_matcher` is the matcher (`paths.deny`, `tools.allow`, `hosts.allow`, `outside_workspace`, `paths.cannot-tell`); `scope_detail` is the value that matched, redacted and cut. |
 | `authzen`, `authzen_reason`, `authzen_cached` | Only when the hook policy names an [AuthZEN policy decision point](authzen.md): `authzen` is `allow`, `deny` (refused, decision `denied:authzen`), `would-deny` (report mode: it ran) or `error` (the PDP could not be asked; the decision follows `on_error`); `authzen_reason` is its `context.reason` or the text of the failure; `authzen_cached` says the answer came from the decision cache. |
+| `finding`, `sensitive` | Only when the call names a path of the [sensitive path list](#secret-access): `finding` is `secret-access`, `sensitive` the class ids. |
 | `status`, `exit_code` | `post` only: `ok`, `error` or `unknown`, and the exit status of a shell command when the agent's input carries one (as a number, or as `Exit code N` in an error text). |
 | `truncated` | What was cut or could not be read: `input`, `args`, `summary`, `tool`, `digest-raw`. |
 
@@ -140,6 +141,16 @@ lines.
 member, `success: false`, a non-zero exit status), `ok` when it reports a result and no sign of
 failure, and `unknown` for Codex, which runs its after-tool hook for a command that exits non-zero
 and reports no exit status.
+
+### Secret access
+
+`finding` is `secret-access` and `sensitive` lists the class ids (`ssh-private-key`, `aws-credentials`, `gcloud-credentials`, `npmrc`, `kubeconfig`, ... at most 8) when the
+paths of the call, a file tool's path or the paths [v57's extraction](approvals.md#scope-and-deny-rules) reads from a shell command, match a class of
+[`catalog/sensitive-paths.json`](../catalog/sensitive-paths.json) of category `credential`. On the `pre` and the `post` record. The record holds the ids, never a path
+the summary does not already hold. `cat ~/.ssh/id_rsa`, a `Read` of `~/.aws/credentials` and `bash -c 'tar cz ~/.config/gcloud'` are marked; `cat README.md` is not.
+The finding reports what the call names, not that a file was opened, and nothing is refused for it unless a policy rule with `sensitive: true`
+([approvals](approvals.md#the-hook-policy)) says so. `agent-tag reconcile --action-log` makes a per-launch `secret-access` finding of it; the dashboard timeline, the `top`
+Activity tab and the report mark it. Records imported from OpenTelemetry are not classified.
 
 ### The arguments digest
 

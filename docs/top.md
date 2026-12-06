@@ -644,6 +644,8 @@ read from the signed tag, shown after the signature verified.
  ↑↓ scroll  [ ] prev/next  Enter back  t theme  n notes                             ? help  q quit
 ```
 
+On the Activity tab a call whose paths match a credential class of the [sensitive path list](../catalog/README.md#the-sensitive-path-catalog) (a shell command that names an SSH key, a file tool aimed at cloud credentials) has a `!` before its summary, the title counts them (`1 secret access`) and its detail has a `secret` line with the class ids; it says what the call names, not that the file was read ([audit](audit.md#secret-access)).
+
 On the Activity tab a call that the hook refused for being outside the scope (or for a deny rule of the
 hook policy) has the result `denied`, and a call that ran in report mode but would have been refused
 has the result `would deny`; the summary line counts both. The detail of a call says which matcher
