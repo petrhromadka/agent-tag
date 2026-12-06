@@ -60,6 +60,8 @@ type doctorRun struct {
 	lookPath func(string) (string, error)
 	section  string
 	checks   []doctorCheck
+	// offline leaves the event sinks alone: no probe of their endpoints.
+	offline bool
 	// hooked are the agents whose attach hook doctor found, by kind.
 	hooked map[string]bool
 	// evidence are times the machine has recorded that the clock must not
@@ -95,17 +97,19 @@ func (r *doctorRun) fail(name, fix, format string, args ...any) {
 func (a *App) doctor(args []string) int {
 	fs, home := a.flags("doctor")
 	fs.Usage = func() {
-		fmt.Fprint(a.Stderr, "Usage: agent-tag doctor [--json] [--strict] [--home <dir>]\n\n"+
+		fmt.Fprint(a.Stderr, "Usage: agent-tag doctor [--json] [--strict] [--offline] [--home <dir>]\n\n"+
 			"Checks this machine's agent-tag setup and prints a checklist: your keys and their permissions,\n"+
 			"the trust bundle and machine policy, how fresh the pulled registries and revocation lists are,\n"+
 			"whether the attach hooks are installed for the agents found here, whether their managed settings\n"+
 			"files are deployed and as strong as 'agent-tag managed generate' writes them, whether the launch log can be\n"+
-			"written (and, on a machine with a Wazuh agent, collected by it), and whether the clock is sane. Every warning and failure comes with a fix.\n"+
+			"written (and, on a machine with a Wazuh agent, collected by it), for each event target of 'agent-tag forward' whether it answers,\n"+
+			"when it last accepted events and how far behind it is, and whether the clock is sane. Every warning and failure comes with a fix.\n"+
 			"Exit status 1 when a check fails (with --strict, also when one warns).\n\nFlags:\n")
 		a.endUsage(fs)
 	}
 	asJSON := a.jsonFlag(fs)
 	strict := fs.Bool("strict", false, "exit with status 1 on warnings too")
+	offline := fs.Bool("offline", false, "do not contact the event sinks of 'agent-tag forward' (their cursors are still read)")
 	pos, code, ok := a.parse(fs, args)
 	if !ok {
 		return code
@@ -118,7 +122,7 @@ func (a *App) doctor(args []string) int {
 	if !ok {
 		return exitInvalid
 	}
-	r := &doctorRun{a: a, s: s, now: time.Now(), lookPath: exec.LookPath}
+	r := &doctorRun{a: a, s: s, now: time.Now(), lookPath: exec.LookPath, offline: *offline}
 	if a.doctorNow != nil {
 		r.now = a.doctorNow()
 	}
@@ -169,6 +173,7 @@ func (r *doctorRun) run() {
 	r.launchLog()
 	r.section = "Wazuh"
 	r.wazuh()
+	r.forwarding()
 	r.section = "Clock"
 	r.clock()
 	r.halted()

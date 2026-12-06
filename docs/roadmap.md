@@ -80,6 +80,7 @@ Linux, macOS and Windows.
 | v65 | Managed settings: `agent-tag managed generate` writes the administrator-owned file of Claude Code (`managed-settings.json`) and Codex (`requirements.toml`, and the macOS `.mobileconfig`) with the attach and tool hooks, the bypass mode forbidden and user and project hooks ignored; `managed verify` reports `managed-missing`, `managed-weaker` and `managed-drift` against a signed digest kept in the owner's allow-list; a "Managed settings" section in `doctor` and `scan --inventory`, and a once-only `watch` alert for a running agent with neither a hook nor a managed file (done) | A hook in a user's own settings that the user could delete, and no way to tell which machines had the vendor's file that makes it permanent, which had a weaker one, and which one somebody had changed |
 | v53 | OpenTelemetry in and out: `reconcile --input otel:`, `audit import otel:`, the `unaudited-session` finding, `reconcile --format otlp` and `report --otlp`, and the Activity tab of `top` (done) | An audit trail that only existed where an agent's hooks ran, while Claude Code and Codex already export every tool decision and result as OpenTelemetry; verdicts that only agent-tag's own files could carry into an OTLP backend; a `top` that showed who the agents are and not what they did |
 | v54 | SIEM event formats: `--format ocsf\|cef\|leef` on `reconcile`, `scan`, `audit export` (new), `report` and `evidence export`; OCSF 1.10 events checked against a vendored copy of the schema, CEF and LEEF 2.0 with the same fields and correct escaping (done) | Verdicts that left agent-tag only as lookup tables: nothing a SIEM could ingest as events, no ATLAS or OWASP ids on an event, no agent identity in the schema SIEMs are converging on |
+| v55 | Event push targets: `agent-tag forward --to <target>` sends the launch, action and gateway logs to Splunk HEC, the Sentinel Logs Ingestion API, syslog (UDP, TCP, TLS) or OTLP/HTTP, from a cursor that survives a kill, checking the hash chain on the way; `sentinel dcr` and `rules --format splunk` write the table and the add-on; `doctor` shows each sink (done) | Events that could be exported by hand and not sent: a SIEM that wanted the action log had to be fed by a cron job and a `cp`, nothing resumed after a restart without duplicates, and a log that someone had edited was forwarded as if it were intact |
 
 | v45 | Threat framework mapping on every verdict, finding, rule and report: `rules/frameworks.json`, MITRE ATLAS v2026.11 and OWASP Agentic, LLM and NHI ids in `reconcile`, `report`, the dashboard, `top` and the generated rules, a coverage table in [the threat model](threat-model.md) (done) | Verdicts, findings and rules that auditors and SOC tickets could not tie to a framework: no ATLAS technique, no OWASP risk on a revoked tag, a permission bypass or an untagged agent, rules with no tags a SIEM could group by, and no honest statement of what agent-tag does not cover |
 | v76 | Dashboard layout containment: no page wider than its window at 1280, 390 and 320 pixels, one command block that wraps, heading badges that wrap, a timeline list that shows its last row or says there is more, and a Chrome check of every page (done) | A first-run Overview 1,682 pixels wide in a 1,280 window, approval commands that stretched a phone to 534 pixels, a Changes heading that did the same, a Hosts table that stuck out of its card, long paths that widened every page that showed one, and no test that would have noticed |
@@ -1865,6 +1866,66 @@ owner-binding vocabulary.
   the action, gateway and approvals records are); `ai_model`, `charter` and the prompt are not
   written; class 6009 and the profile on Findings wait for a release that has them; the events were
   never fed to a SIEM (see [limits](limits.md#siem-event-formats)).
+
+### v55: Event push targets: Splunk HEC, Sentinel Logs Ingestion API, syslog, OTLP/HTTP
+
+- **`agent-tag forward --to <target>`** follows the launch log, the action log and, with
+  `--gateway-log`, a gateway log, turns each record into the event model of v54 and hands batches to an
+  event target of the connector configuration (a new `Events` registry beside sources and targets;
+  `reconcile --push` refuses an event target and `forward --to` a verdict target, each with a message
+  that names the other command). `--once` for cron; without it the logs are followed until stopped.
+- **The cursor** (`internal/forward`, `forward/<target>.json`): per log the file, the byte offset, the
+  record's `seq` and its hash, written atomically after the target accepted the batch, so a `kill -9`
+  resumes at the first record not accepted. It follows rotation, resumes inside a line that makes
+  several events, leaves a half-written line for the next poll, and takes a rotated-away file that was
+  read to its end for what it is, no break. One forwarder per target (a lock).
+- **The chain is checked as the log is read.** A record whose `seq` is not the next or whose `prev`
+  is not the hash of the line before it, a line added by something that is not the writer, a log
+  shorter than the cursor, a cursor whose line was replaced, and records rotated away unread are a
+  chain break: the records before it are sent, the other logs are sent, `forward` exits 1 naming the
+  log, the record and the reason, and the next run stops at the same place until `--accept-break`.
+  `doctor` shows it.
+- **Four targets**, each with its documented retry rule: `splunk-hec` (`/services/collector/event`,
+  `Authorization: Splunk <token>`, sourcetype `agent-tag:<kind>`, index, request size and event count
+  limits, 429 and every 5xx retried with back-off and `Retry-After`), `sentinel-logs` (the Logs
+  Ingestion API with `api-version=2023-01-01`, Entra client credentials through the existing token
+  code, audience `https://monitor.azure.com`, calls cut at the documented 1 MB), `syslog` (RFC 5424 over
+  UDP, TCP with octet counting or TLS, payload CEF, LEEF or OCSF, facility and hostname options, a
+  dead connection found before the next batch) and `otlp-http` (`POST /v1/logs`, JSON, the encoder
+  of `report --otlp` extended to every kind of event, 429, 502, 503 and 504 retried, partial success
+  logged). Secrets come from `env:` or `file:` and are redacted everywhere; plain `http` only to
+  loopback.
+- **`agent-tag sentinel dcr`** writes an ARM template for the table `AgentTag_CL`, a data collection
+  endpoint and the rule with the stream `Custom-AgentTag_CL`, and the role Monitoring Metrics
+  Publisher for an app; the columns are the event model's, and the first ten are the columns of the
+  verdict lookup, so the shipped `.watchlist.kql` rules' projections work on the table (a test reads
+  them from the rule files). **`agent-tag rules --format splunk`** writes `TA-agent-tag`
+  (`props.conf`, `eventtypes.conf`, `tags.conf`, `app.conf`, `default.meta`): JSON extraction,
+  CIM Alerts aliases and the tag `alert` on the events that are alerts.
+- **`doctor`** has a section "Event forwarding": per target the last success, the records behind,
+  the last error, whether the endpoint answers (`--offline` skips that) and a break; `top` adds
+  "forwarding: N behind (sink)" to its notes.
+- **Tests:** contract tests of the four targets against servers that replay the documented shapes
+  (URL, headers, auth, body, batch size, back-off on 429 and 5xx, a refused token, partial success,
+  a secret echoed by the server) and local TCP, UDP and TLS listeners with a generated certificate
+  that parse the frames; 14 tests of the cursor (failure and restart without duplicates, inside a line,
+  rotation, deleted, edited, truncated, replaced and rotated-away records, a half-written line,
+  unchained logs, `--from-now`, `--reset`, the other logs past a break, the lock); CLI tests of the
+  100 records, a collector that breaks off, 50 more and a restart (exactly 150 events with distinct
+  `seq`), `doctor`, the two new commands; `e2e/forward_test.go` runs the real binary against a fake HEC,
+  kills it with SIGKILL after 100 records, writes 50 more, restarts it and counts 150, then edits the
+  log and checks the break.
+- Not done: contract-tested, not live-tested: no Splunk, Sentinel workspace, syslog collector or OTLP
+  backend has received an event, and the ARM template was not deployed ([limits](limits.md#event-targets-forward));
+  syslog has no acknowledgement, so what a breaking connection swallows is lost; a process that dies
+  between the target's answer and the cursor sends one batch again, and nothing deduplicates but the
+  `event_id` a search or a rule can use; `forward` does not verify the checkpoints' signatures or read
+  a record it has sent again (`audit verify` does); the approvals directory is not forwarded; one
+  target per `forward` process; no Protobuf or gzip for OTLP, no OTLP receiver, no indexer
+  acknowledgement for HEC, no Azure managed identity (a client secret only), no Kafka, S3 or Amazon
+  Security Lake target; `top` shows a lagging sink or a break only in its notes, not in the
+  header, and the dashboard not at all; and the Splunk add-on has no correlation search or dashboard
+  and was not run through AppInspect.
 
 ### v69: Fix the flaky Windows tests
 

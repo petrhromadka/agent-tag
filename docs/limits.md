@@ -624,6 +624,68 @@ What the OCSF, CEF and LEEF output ([SIEM event formats](siem-formats.md)) does 
 7. **Cleaning is lossy on purpose.** A field with control characters, a line break, or more than its
    limit (1024, 256 or 128 bytes) is not what the log has; the log is.
 
+## Event targets (forward)
+
+What `agent-tag forward` and its four targets (`splunk-hec`, `sentinel-logs`, `syslog`, `otlp-http`,
+[connectors](connectors.md#event-targets-agent-tag-forward)) do not show or prove.
+
+1. **Contract-tested, not live-tested.** Each target runs against an `httptest` server that replays
+   what the vendor documents (the pages cite their sources and the date they were read), and the
+   syslog target against local TCP, UDP and TLS listeners that parse the frames. No Splunk, Sentinel
+   workspace, syslog collector or OTLP backend has received an event. Not known from a live run:
+   the request size a Splunk collector takes (1,000,000 bytes in the documentation of older
+   releases, more in newer ones: `max_batch_bytes`), whether `doctor`'s check (the health endpoint,
+   then a request with no event that a collector answers with 400 code 12 after it has checked the
+   token) holds on every release, what a collector does with the `fields` and `time` of an event,
+   and that the template of `agent-tag sentinel dcr` deploys: it is valid JSON with the right
+   columns and was not deployed.
+2. **Once, except for one batch.** The cursor moves after the target accepted a batch and is written
+   atomically; a process that dies between the two sends that batch (at most `--batch` records)
+   again after the restart. HEC and the Logs Ingestion API do not deduplicate. The events carry
+   `event_id` for a search or a rule to deduplicate on; nothing deduplicates for you.
+3. **Syslog has no acknowledgement.** What was written into a TCP or TLS connection that breaks in
+   that moment, and every UDP datagram the network drops, is lost without an error, and `forward`
+   moves its cursor past it. The target finds a connection the collector closed before the next batch,
+   but not one that dies during a write. Use `splunk-hec`, `sentinel-logs` or `otlp-http` where a lost
+   event matters. A message over `max_message_bytes` is dropped and counted (`doctor` shows the count),
+   not cut. The message has no byte order mark and no structured data.
+4. **The chain check sees what the forwarder reads.** It checks that every new record links to the one
+   before it and that the line at the cursor is still there. It does not read a record it has sent
+   again: someone who edits an old record and leaves the line at the cursor and the links after it
+   alone is not noticed by `forward` (`audit verify` notices), and the SIEM keeps what it was sent.
+   It does not verify the signatures of the checkpoints, and a checkpoint is not sent. A truncated
+   log that the writer then extends is found (the line at the cursor is not the one the cursor
+   names); a record that is deleted before the forwarder reads it is found as a missing `seq`; a
+   record the forwarder never read, and that is deleted together with every record after it, is not
+   missing from anything it has seen.
+5. **A break stops that log, and the way out is a person.** One edited line in the launch log stops
+   the launch log's events at that line; the other logs are sent first, then `forward` exits 1 (a
+   following `forward` exits at that point, so a service restarts only when a person has looked).
+   `--accept-break` goes on from the record after the break and discards nothing it can read, but a
+   cursor whose line is gone is resumed at the first record with a higher `seq`, so records the log
+   lost are lost for the SIEM too.
+6. **Only what the logs hold.** The events are those of [audit export](siem-formats.md): the
+   launch, action and gateway logs (a gateway has no default log), cleaned and cut. The approvals
+   directory is not a chained log and is not forwarded. The first run sends the whole of every log
+   it can read (`--from-now` skips them); rotated files are read only while they exist.
+7. **The credential writes into your SIEM.** A HEC token, a Monitoring Metrics Publisher role or an
+   OTLP header lets its holder add events that look like agent-tag's. The SIEM's trust in an event is
+   the trust in the log it came from and in the machine that ran `forward`; the events are not
+   signed. Keep the token apart from the ones that read, and rotate it as you would any other.
+8. **The Splunk add-on and the CIM mapping are a start.** The add-on was not run through AppInspect
+   and not installed in a Splunk. `src` is the agent and `user` the owner, which is one way to read
+   the Alerts model, and which events are alerts (`agent_tag_alert`) is this project's choice. There
+   is no ES correlation search and no dashboard.
+9. **JSON only for OTLP.** The target sends the JSON encoding without compression; a backend that
+   takes only Protobuf, or one with a request limit under `max_batch_bytes` (2,000,000 by default),
+   needs a Collector in front. The log record's attribute names under `agent_tag.*` are this
+   project's, as are the severity numbers; the `gen_ai.*` names are in
+   [`Development` stability](opentelemetry.md#limits).
+10. **Shown in `doctor`, `forward` and the notes of `top`.** `top` adds "forwarding: N behind (sink)" (or
+    a chain break) to its notes, the `n` key and the "n: 1 note" of the status line, once a sink has
+    records waiting and nothing has sent them for a minute; it is not in the header, and the
+    dashboard shows nothing of it. No sink and no screen was checked in a terminal emulator.
+
 ## Flaky-test hunt
 
 What the repeated Windows runs of [flake hunt](quality.md#flake-hunt) do not show.

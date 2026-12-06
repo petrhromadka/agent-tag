@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/petrhromadka/agent-tag/internal/connector"
+	"github.com/petrhromadka/agent-tag/internal/siemfmt"
 	"github.com/petrhromadka/agent-tag/internal/telemetry"
 )
 
@@ -162,4 +163,38 @@ func TooMany(w http.ResponseWriter, seconds int) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusTooManyRequests)
 	_, _ = w.Write([]byte(`{"error":{"code":"TooManyRequests","message":"Too many requests"}}`))
+}
+
+// Events returns n events of the kinds the logs hold, in order, one second
+// apart from Now: verdicts (an untagged and a claim that does not hold),
+// findings, enforcement records, tool calls (allowed and denied) and gateway
+// decisions. Each has a distinct Seq (1 to n) and Key, so each has its own id.
+func Events(n int) []siemfmt.Event {
+	out := make([]siemfmt.Event, n)
+	for i := range out {
+		seq := uint64(i + 1)
+		e := siemfmt.Event{
+			Time: Now.Add(time.Duration(i) * time.Second), Seq: seq, Key: fmt.Sprintf("test|%d", i+1),
+			Device: "host-" + string(rune('a'+i%3)) + ".corp", TagID: "agt2_0123456789abcdef0123456789abcdef_0011223344556677",
+			LaunchID: fmt.Sprintf("%032x", i+1), Agent: "claude-code", AgentKind: "claude-code", Owner: "Platform team", Purpose: "release bot",
+		}
+		switch i % 6 {
+		case 0:
+			e.Kind, e.Source, e.Verdict, e.Reason, e.Mine = siemfmt.KindVerdict, "launchlog", "verified", "tag-valid", true
+			e.PID, e.Start = 4000+i, Now.Add(-time.Hour).Format(time.RFC3339)
+		case 1:
+			e.Kind, e.Source, e.Verdict, e.Reason = siemfmt.KindVerdict, "launchlog", "claim-invalid", "bad-signature"
+			e.PID, e.Image = 4000+i, `C:\tools\claude.exe`
+		case 2:
+			e.Kind, e.Source, e.Finding, e.Mode, e.Flags = siemfmt.KindFinding, "launchlog", "unsafe-mode", "bypassPermissions", []string{"--dangerously-skip-permissions"}
+		case 3:
+			e.Kind, e.Source, e.Phase, e.Tool, e.ToolClass, e.Decision, e.Summary = siemfmt.KindAction, "actionlog", "pre", "Bash", "shell", "allow", "git"
+		case 4:
+			e.Kind, e.Source, e.Phase, e.Tool, e.ToolClass, e.Decision, e.Summary = siemfmt.KindAction, "actionlog", "pre", "Bash", "shell", "denied:scope", "curl"
+		case 5:
+			e.Kind, e.Source, e.GWDecision, e.HTTPStatus, e.Method, e.Path, e.Route = siemfmt.KindGateway, "gatewaylog", "rejected", 403, "POST", "/v1/messages", "anthropic"
+		}
+		out[i] = e
+	}
+	return out
 }

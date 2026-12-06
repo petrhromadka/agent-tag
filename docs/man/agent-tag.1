@@ -105,6 +105,15 @@ verify signed model API requests and forward them (observe or require). See agen
 .B agent\-tag reconcile
 verify the agent launches in EDR process telemetry; \-\-from and \-\-push reach EDR and SIEM APIs. See agent\-tag\-reconcile(1).
 .TP
+.B agent\-tag forward
+send the launch, action and gateway logs to Splunk HEC, Sentinel, syslog or an OTLP endpoint, resuming from a cursor. See agent\-tag\-forward(1).
+.TP
+.B agent\-tag sentinel
+write the Azure template for the table the Sentinel logs target sends to. See agent\-tag\-sentinel(1).
+.TP
+.B agent\-tag rules
+write the detection content that goes with the event targets: the Splunk add\-on. See agent\-tag\-rules(1).
+.TP
 .B agent\-tag export
 render a tag as an Agent Passport claim set or a Signature Agent Card, or verify a passport. See agent\-tag\-export(1).
 .TP
@@ -220,6 +229,10 @@ A tag issued or imported on this machine.
 .BR agent\-tag\-receipt\-import (1),
 .BR agent\-tag\-gateway (1),
 .BR agent\-tag\-reconcile (1),
+.BR agent\-tag\-forward (1),
+.BR agent\-tag\-sentinel (1),
+.BR agent\-tag\-sentinel\-dcr (1),
+.BR agent\-tag\-rules (1),
 .BR agent\-tag\-export (1),
 .BR agent\-tag\-export\-passport (1),
 .BR agent\-tag\-export\-sig-agent-card (1),

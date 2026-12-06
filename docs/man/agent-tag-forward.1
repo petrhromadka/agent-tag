@@ -1,0 +1,69 @@
+.TH AGENT\-TAG\-FORWARD 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-forward \- send the launch, action and gateway logs to Splunk HEC, Sentinel, syslog or an OTLP endpoint, resuming from a cursor
+.SH SYNOPSIS
+.B agent\-tag
+forward \-\-to <target> [\-\-once] [flags]
+.SH DESCRIPTION
+.PP
+Send the launch, action and gateway logs to Splunk HEC, Sentinel, syslog or an OTLP endpoint, resuming from a cursor.
+.PP
+Follows the launch log, the action log and, with \-\-gateway\-log, a gateway log, and sends each record
+as a SIEM event to an event target of the connector configuration (connectors.json,
+docs/connectors.md): splunk\-hec, sentinel\-logs (Azure Monitor Logs Ingestion API), syslog (RFC 5424
+over UDP, TCP or TLS, with CEF, LEEF or OCSF payloads) or otlp\-http. The cursor (the file, the byte
+offset, the record's seq and its hash, per log and per target) is written after each batch the
+target accepted, so a restart or a kill resumes at the first record it did not accept; \-\-once sends
+what is new and exits, for cron. The chain is checked on the way: a record whose prev does not
+match, a gap, or a log that no longer holds the line the cursor stands after is a chain break, which
+is reported and stops the forward until you have looked at it ('agent\-tag audit verify') and pass
+\-\-accept\-break. Secrets come from the environment or a file. Without \-\-once it follows the logs
+until stopped; 'agent\-tag doctor' reports each sink's last success and how far behind it is.
+.SH OPTIONS
+.TP
+\fB\-\-accept\-break\fR
+go on past a chain break (and a cursor whose line is gone) after you have looked at it with 'audit verify'; the break stays in the state and in doctor
+.TP
+\fB\-\-action\-log\fR \fIstring\fR
+the action log (default: actions.jsonl next to the launch log)
+.TP
+\fB\-\-batch\fR \fIint\fR
+log records read and sent at a time (default 200)
+.TP
+\fB\-\-connectors\fR \fIstring\fR
+the connector configuration (default: connectors.json in the state directory)
+.TP
+\fB\-\-from\-now\fR
+a log that has no cursor yet starts at its end: only records written from now on are sent
+.TP
+\fB\-\-gateway\-log\fR \fIstring\fR
+a gateway log to forward as well (a gateway has no default location)
+.TP
+\fB\-\-home\fR \fIstring\fR
+state directory (default $AGENT_TAG_HOME or the user config dir)
+.TP
+\fB\-\-interval\fR \fIduration\fR
+how often to look for new records when following (default 5s)
+.TP
+\fB\-\-json\fR
+print the result as JSON on stdout (no colour, stable keys); errors then go to stderr as JSON too
+.TP
+\fB\-\-launch\-log\fR \fIstring\fR
+the launch log (default: launches.jsonl in the state directory)
+.TP
+\fB\-\-once\fR
+send what is new and exit, for cron or a timer (default: keep following the logs until stopped)
+.TP
+\fB\-\-reset\fR
+forget the cursors first: every record of the logs is sent again from the start
+.TP
+\fB\-\-to\fR \fIstring\fR
+the event target of the connector configuration to send to (types splunk\-hec, sentinel\-logs, syslog, otlp\-http)
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag forward \-\-to splunk \-\-once
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

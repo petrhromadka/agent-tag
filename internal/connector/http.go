@@ -86,6 +86,10 @@ type Request struct {
 	// error (a search). GET, HEAD, PUT and DELETE always are; any request is
 	// retried after 429, 502, 503 and 504, which the server did not act on.
 	Idempotent bool
+	// Retry5xx also retries a 500 and every other 5xx status after the
+	// back-off: a sink that takes events (an HEC indexer, a collector) answers
+	// a restart or an overload with them, and the batch is sent again whole.
+	Retry5xx bool
 	// OK lists the statuses that are not errors; empty means 2xx.
 	OK []int
 }
@@ -216,7 +220,7 @@ func (c *Client) Do(ctx context.Context, req *Request) (*Response, error) {
 			req.Auth.Invalidate()
 			refreshed, retry = true, true
 			attempt-- // a refresh is not a retry
-		case errors.As(err, &he) && retryable(he.Status):
+		case errors.As(err, &he) && (retryable(he.Status) || req.Retry5xx && he.Status >= 500 && he.Status <= 599):
 			retry, wait = true, he.RetryAfter
 		case he == nil && (req.Idempotent || idempotent(req.Method)):
 			retry = true // a network error

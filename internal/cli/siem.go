@@ -55,57 +55,74 @@ func (in siemInputs) inWindow(t time.Time) bool {
 	return (in.since.IsZero() || !t.Before(in.since)) && (in.until.IsZero() || !t.After(in.until))
 }
 
+// lineID is the id of a log line in the key of its events: the first 8 bytes of
+// its SHA-256, in hex.
+func lineID(line []byte) string {
+	sum := sha256.Sum256(line)
+	return hex.EncodeToString(sum[:8])
+}
+
+// decodeLaunchLine turns a line of the launch log into events. ok is false for a
+// line that is no record; a record that makes no event (a start or a stop) is
+// ok with none.
+func decodeLaunchLine(line []byte) (events []siemfmt.Event, ok bool) {
+	var r launchlog.Record
+	if json.Unmarshal(line, &r) != nil || r.Event == "" {
+		return nil, false
+	}
+	t, err := time.Parse(time.RFC3339Nano, r.Time)
+	if err != nil {
+		return nil, false
+	}
+	return launchEvents(r, t, lineID(line)), true
+}
+
+// decodeActionLine turns a line of the action log into its event.
+func decodeActionLine(line []byte) (events []siemfmt.Event, ok bool) {
+	r, t, err := audit.Decode(line)
+	if err != nil {
+		return nil, false
+	}
+	return []siemfmt.Event{actionEvent(r, t, lineID(line))}, true
+}
+
+// decodeGatewayLine turns a line of a gateway log into its event.
+func decodeGatewayLine(line []byte) (events []siemfmt.Event, ok bool) {
+	var r gateway.LogRecord
+	if json.Unmarshal(line, &r) != nil || r.V != gateway.LogVersion || r.Decision == "" {
+		return nil, false
+	}
+	return []siemfmt.Event{gatewayEvent(r, lineID(line))}, true
+}
+
 // siemEvents reads the logs and returns their events, ordered by time. skipped
 // counts the lines that were no records.
 func (a *App) siemEvents(in siemInputs, entries []approval.Entry) (events []siemfmt.Event, skipped int, err error) {
-	if in.launch != "" {
-		err = lineEvents(in.launch, func(line []byte, id string) {
-			var r launchlog.Record
-			if json.Unmarshal(line, &r) != nil || r.Event == "" {
+	read := func(path string, decode func([]byte) ([]siemfmt.Event, bool)) error {
+		if path == "" {
+			return nil
+		}
+		return lineEvents(path, func(line []byte, _ string) {
+			evs, ok := decode(line)
+			if !ok {
 				skipped++
 				return
 			}
-			t, perr := time.Parse(time.RFC3339Nano, r.Time)
-			switch {
-			case perr != nil:
-				skipped++
-			case in.inWindow(t):
-				events = append(events, launchEvents(r, t, id)...)
+			for _, e := range evs {
+				if in.inWindow(e.Time) {
+					events = append(events, e)
+				}
 			}
 		})
-		if err != nil {
-			return nil, 0, err
-		}
 	}
-	if in.action != "" {
-		err = lineEvents(in.action, func(line []byte, id string) {
-			r, t, derr := audit.Decode(line)
-			if derr != nil {
-				skipped++
-				return
-			}
-			if in.inWindow(t) {
-				events = append(events, actionEvent(r, t, id))
-			}
-		})
-		if err != nil {
-			return nil, 0, err
-		}
+	if err = read(in.launch, decodeLaunchLine); err != nil {
+		return nil, 0, err
 	}
-	if in.gateway != "" {
-		err = lineEvents(in.gateway, func(line []byte, id string) {
-			var r gateway.LogRecord
-			if json.Unmarshal(line, &r) != nil || r.V != gateway.LogVersion || r.Decision == "" {
-				skipped++
-				return
-			}
-			if in.inWindow(r.Time) {
-				events = append(events, gatewayEvent(r, id))
-			}
-		})
-		if err != nil {
-			return nil, 0, err
-		}
+	if err = read(in.action, decodeActionLine); err != nil {
+		return nil, 0, err
+	}
+	if err = read(in.gateway, decodeGatewayLine); err != nil {
+		return nil, 0, err
 	}
 	for _, e := range entries {
 		t := e.Request.LastTime()
