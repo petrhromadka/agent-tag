@@ -301,7 +301,7 @@ func (s *Store) SetStatus(priv ed25519.PrivateKey, tagID string, v uint8, now ti
 				return err
 			}
 		}
-		if err := l.Grow(int(slot.Idx) + 1); err != nil {
+		if err := l.EnsureIndex(slot.Idx); err != nil {
 			return err
 		}
 		return l.Set(slot.Idx, v)

@@ -137,6 +137,15 @@ func (l *List) Grow(size int) error {
 	return nil
 }
 
+// EnsureIndex makes the list hold entry idx, growing it when it is shorter.
+// An index no list of at most MaxBytes can hold is an error.
+func (l *List) EnsureIndex(idx int64) error {
+	if idx < 0 || idx >= MaxBytes*8/int64(l.bits) {
+		return fmt.Errorf("%w: index %d cannot be held by a list of %d bits per entry", ErrOutOfRange, idx, l.bits)
+	}
+	return l.Grow(int(idx) + 1)
+}
+
 // Widen changes the list to bits bits per entry, keeping every status. It is
 // how a list that held only Valid and Invalid starts to hold Suspended.
 func (l *List) Widen(bits int) error {
