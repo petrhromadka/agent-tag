@@ -1,0 +1,56 @@
+// agent-tag: export of Defender's local AI agent inventory for 'agent-tag reconcile --input agentsinfo:<file>'
+// Microsoft Defender XDR advanced hunting. This is a hunting/export query, NOT a detection: it raises no
+// alert and must not be used as a custom detection rule (AgentsInfo has no DeviceId or ReportId).
+//
+// STATUS: written against the documented advanced hunting schema (read 2026-12-06), NOT tested against a
+// live tenant; validated in the Kusto emulator (CI, scripts/validate-kql.sh) against synthetic fixtures.
+// Run it in the portal first, check that rows come back and that DeviceName and AccountName are filled,
+// then export it.
+//
+// What it does: Defender for Endpoint discovers the local AI agents on onboarded devices and writes one
+// profile per agent, device and account to AgentsInfo (Platform "LocalAgents"), and a new record each time
+// the profile changes. This query takes the newest record of each profile that is not Deleted or
+// Uninstalled and flattens what reconcile reads out of RawAgentInfo.localAgentMetadata, so the export has
+// one plain column for each. reconcile joins the profiles with its verdicts by device, account and agent
+// name and reports inventoried-untagged, tagged-not-inventoried and auto-approve (docs/reconcile.md).
+//
+// Columns: Timestamp, AgentId, AgentName, Platform, Version, LifecycleStatus (as the table has them);
+// Vendor, DeviceName, AadDeviceId, AccountName, AccountDomain, AccountSid, RelatedProcess (the
+// localAgentMetadata members vendor, deviceName, aadDeviceId, accountName, accountDomain, accountSid and
+// relatedProcess); TrustedProcess and AutoApprove (the strings "true" or "false", as Defender records
+// them); McpServers (the remote MCP servers of the table, as JSON text) and LocalMcps (the ones the agent
+// starts itself, localMcps, as JSON text). The Learn pages disagree on the name column: the table
+// reference lists AgentName, the pages about local agents say Name. The query reads whichever exists.
+//
+// The connector (agent-tag's defender-agentsinfo source) runs this file through Microsoft Graph and
+// rewrites the three lines "let lookback = ...;", "let partCount = ...;" and "let partIndex = ...;" (one each).
+// partCount splits the agents into parts by a hash of AgentId, so a tenant with more profiles than one
+// response holds is read part by part; run by hand, leave them at 1 and 0.
+//
+// What it cannot do:
+// - AgentsInfo is a snapshot of Defender's discovery, not a launch record. Whether Defender writes a new
+//   record for a profile that has not changed is not documented: a profile that did not change for longer
+//   than lookback may be missing, and so would be reported as not inventoried. Raise lookback to the
+//   retention of your advanced hunting data (30 days by default).
+// - No join key: local agents have an empty ObservabilityId, so reconcile joins by names.
+//
+// REPLACE: lookback, if 30 days does not cover your retention.
+let lookback = 30d;
+let partCount = 1;
+let partIndex = 0;
+AgentsInfo
+| where Timestamp > ago(lookback)
+| where Platform == "LocalAgents"
+| where hash(AgentId, partCount) == partIndex
+| extend AgentLabel = coalesce(tostring(column_ifexists("AgentName", "")), tostring(column_ifexists("Name", "")))
+| summarize arg_max(Timestamp, AgentLabel, Version, LifecycleStatus, McpServers, RawAgentInfo) by AgentId
+| where LifecycleStatus !in~ ("Deleted", "Uninstalled")
+| extend Local = RawAgentInfo.localAgentMetadata
+| project Timestamp, AgentId, AgentName = AgentLabel, Platform = "LocalAgents", Version, LifecycleStatus,
+    Vendor = tostring(Local.vendor), DeviceName = tostring(Local.deviceName),
+    AadDeviceId = tostring(Local.aadDeviceId), AccountName = tostring(Local.accountName),
+    AccountDomain = tostring(Local.accountDomain), AccountSid = tostring(Local.accountSid),
+    RelatedProcess = tostring(Local.relatedProcess), TrustedProcess = tostring(Local.trustedProcess),
+    AutoApprove = tostring(Local.autoApprove), McpServers = tostring(McpServers),
+    LocalMcps = tostring(Local.localMcps)
+| order by DeviceName asc, AgentName asc, AccountName asc, AgentId asc

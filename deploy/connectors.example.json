@@ -8,6 +8,12 @@
       "client_id": "11111111-1111-1111-1111-111111111111",
       "client_secret": "env:AGENT_TAG_DEFENDER_CLIENT_SECRET"
     },
+    "defender-agents": {
+      "type": "defender-agentsinfo",
+      "tenant_id": "00000000-0000-0000-0000-000000000000",
+      "client_id": "11111111-1111-1111-1111-111111111111",
+      "client_secret": "env:AGENT_TAG_DEFENDER_CLIENT_SECRET"
+    },
     "elastic": {
       "type": "elastic",
       "url": "https://es.example.com:9200",

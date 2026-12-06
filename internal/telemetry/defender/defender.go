@@ -67,10 +67,6 @@
 package defender
 
 import (
-	"bufio"
-	"encoding/csv"
-	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"strconv"
@@ -78,203 +74,36 @@ import (
 	"time"
 
 	"github.com/petrhromadka/agent-tag/internal/telemetry"
+	"github.com/petrhromadka/agent-tag/internal/telemetry/hunting"
 )
 
 // Source is the value of ProcessEvent.Source this package sets.
 const Source = "defender"
 
 // row is one record: lower-cased column name to text.
-type row map[string]string
+type row = hunting.Row
 
-func (r row) get(col string) string { return strings.TrimSpace(r[strings.ToLower(col)]) }
-
-func (r row) has(col string) bool { _, ok := r[strings.ToLower(col)]; return ok }
+// format says what an export of DeviceProcessEvents looks like.
+var format = hunting.Format{
+	Name:  "defender",
+	Table: "a DeviceProcessEvents export",
+	// The columns that identify the table.
+	Known:    []string{"devicename", "processid", "actiontype", "initiatingprocessid", "processcreationtime", "initiatingprocessfilename"},
+	Expected: "DeviceName, ProcessId, ActionType, ...",
+}
 
 // Read reads one export and calls emit for every process event in it.
 func Read(rd io.Reader, emit func(telemetry.ProcessEvent) error) error {
-	br := bufio.NewReaderSize(rd, 64<<10)
-	if b, err := br.Peek(3); err == nil && b[0] == 0xef && b[1] == 0xbb && b[2] == 0xbf {
-		_, _ = br.Discard(3)
-	}
-	var first byte
-	for {
-		c, err := br.ReadByte()
-		if err == io.EOF {
-			return nil
-		}
-		if err != nil {
-			return fmt.Errorf("defender: %w", err)
-		}
-		if c != ' ' && c != '\t' && c != '\r' && c != '\n' {
-			first = c
-			_ = br.UnreadByte()
-			break
-		}
-	}
-	n := 0
-	handle := func(r row) error {
-		n++
-		return record(n, r, emit)
-	}
-	if first == '[' || first == '{' {
-		return readJSON(br, handle, &n)
-	}
-	return readCSV(br, handle, &n)
-}
-
-// knownColumns identify a DeviceProcessEvents export.
-var knownColumns = []string{"devicename", "processid", "actiontype", "initiatingprocessid", "processcreationtime", "initiatingprocessfilename"}
-
-func readCSV(rd io.Reader, handle func(row) error, n *int) error {
-	cr := csv.NewReader(rd)
-	cr.FieldsPerRecord = -1
-	cr.LazyQuotes = true
-	head, err := cr.Read()
-	if err != nil {
-		return fmt.Errorf("defender: CSV header: %w", err)
-	}
-	for i := range head {
-		head[i] = strings.ToLower(strings.TrimSpace(head[i]))
-	}
-	known := false
-	for _, h := range head {
-		for _, k := range knownColumns {
-			known = known || h == k
-		}
-	}
-	if !known {
-		return errors.New("defender: not a DeviceProcessEvents export: the first line is not a header of column names (expected DeviceName, ProcessId, ActionType, ...)")
-	}
-	for {
-		rec, err := cr.Read()
-		if err == io.EOF {
-			return nil
-		}
-		if err != nil {
-			return fmt.Errorf("defender: CSV record %d: %w", *n+1, err)
-		}
-		r := make(row, len(head))
-		for i, h := range head {
-			if i < len(rec) {
-				r[h] = rec[i]
-			} else {
-				r[h] = ""
-			}
-		}
-		if err := handle(r); err != nil {
-			return err
-		}
-	}
-}
-
-// readJSON reads a stream of JSON values: an array of rows, a response
-// object with "results" (any case), or row objects one after the other.
-func readJSON(rd io.Reader, handle func(row) error, n *int) error {
-	dec := json.NewDecoder(rd)
-	dec.UseNumber()
-	bad := func(err error) error { return fmt.Errorf("defender: JSON near record %d: %w", *n+1, err) }
-	for dec.More() {
-		tok, err := dec.Token()
-		if err != nil {
-			return bad(err)
-		}
-		switch tok {
-		case json.Delim('['):
-			if err := rowsOfArray(dec, handle, bad); err != nil {
-				return err
-			}
-		case json.Delim('{'):
-			single, wrapper := row{}, false
-			for dec.More() {
-				kt, err := dec.Token()
-				if err != nil {
-					return bad(err)
-				}
-				key, _ := kt.(string)
-				if strings.EqualFold(key, "results") {
-					wrapper = true
-					t, err := dec.Token()
-					if err != nil {
-						return bad(err)
-					}
-					if t == nil {
-						continue
-					}
-					if t != json.Delim('[') {
-						return fmt.Errorf("defender: JSON: %q is not an array of rows", key)
-					}
-					if err := rowsOfArray(dec, handle, bad); err != nil {
-						return err
-					}
-					continue
-				}
-				var v any
-				if err := dec.Decode(&v); err != nil {
-					return bad(err)
-				}
-				wrapper = wrapper || strings.EqualFold(key, "schema") || strings.HasPrefix(key, "@")
-				single[strings.ToLower(key)] = text(v)
-			}
-			if _, err := dec.Token(); err != nil { // the closing brace
-				return bad(err)
-			}
-			if len(single) > 0 && !wrapper {
-				if err := handle(single); err != nil {
-					return err
-				}
-			}
-		default:
-			return fmt.Errorf("defender: JSON: unexpected %v where a row, an array of rows or a response object should start", tok)
-		}
-	}
-	return nil
-}
-
-func rowsOfArray(dec *json.Decoder, handle func(row) error, bad func(error) error) error {
-	for dec.More() {
-		var obj map[string]any
-		if err := dec.Decode(&obj); err != nil {
-			return bad(err)
-		}
-		r := make(row, len(obj))
-		for k, v := range obj {
-			r[strings.ToLower(k)] = text(v)
-		}
-		if err := handle(r); err != nil {
-			return err
-		}
-	}
-	if _, err := dec.Token(); err != nil { // the closing bracket
-		return bad(err)
-	}
-	return nil
-}
-
-func text(v any) string {
-	switch x := v.(type) {
-	case nil:
-		return ""
-	case string:
-		return x
-	case json.Number:
-		return x.String()
-	case bool:
-		return strconv.FormatBool(x)
-	}
-	b, err := json.Marshal(v)
-	if err != nil {
-		return ""
-	}
-	return string(b)
+	return hunting.Read(rd, format, func(n int, r row) error { return record(n, r, emit) })
 }
 
 // record turns the n-th record into events.
 func record(n int, r row, emit func(telemetry.ProcessEvent) error) error {
-	if a := r.get("ActionType"); a != "" && !strings.EqualFold(a, "ProcessCreated") {
+	if a := r.Get("ActionType"); a != "" && !strings.EqualFold(a, "ProcessCreated") {
 		return nil
 	}
 	for _, c := range []string{"DeviceName", "ProcessId", "ProcessCreationTime"} {
-		if !r.has(c) {
+		if !r.Has(c) {
 			return fmt.Errorf("defender: record %d: no %s column; this is not a DeviceProcessEvents export, or the query dropped it (see rules/kql/reconcile-export.kql)", n, c)
 		}
 	}
@@ -306,12 +135,12 @@ func record(n int, r row, emit func(telemetry.ProcessEvent) error) error {
 	if err != nil {
 		return err
 	}
-	device, deviceID := r.get("DeviceName"), r.get("DeviceId")
+	device, deviceID := r.Get("DeviceName"), r.Get("DeviceId")
 
 	if gpid > 0 && !gstart.IsZero() {
 		gp := telemetry.ProcessEvent{
 			Source: Source, Time: at, Device: device, DeviceID: deviceID,
-			PID: gpid, Start: gstart, Name: r.get("InitiatingProcessParentFileName"),
+			PID: gpid, Start: gstart, Name: r.Get("InitiatingProcessParentFileName"),
 		}
 		if err := emit(gp); err != nil {
 			return err
@@ -321,14 +150,14 @@ func record(n int, r row, emit func(telemetry.ProcessEvent) error) error {
 		parent := telemetry.ProcessEvent{
 			Source: Source, Time: at, Device: device, DeviceID: deviceID,
 			PID: ipid, Start: istart, PPID: gpid, ParentStart: gstart,
-			Image:        imagePath(r.get("InitiatingProcessFolderPath"), r.get("InitiatingProcessFileName")),
-			Name:         r.get("InitiatingProcessFileName"),
-			OriginalName: r.get("InitiatingProcessVersionInfoOriginalFileName"),
-			SHA256:       r.get("InitiatingProcessSHA256"),
-			SHA1:         r.get("InitiatingProcessSHA1"),
+			Image:        imagePath(r.Get("InitiatingProcessFolderPath"), r.Get("InitiatingProcessFileName")),
+			Name:         r.Get("InitiatingProcessFileName"),
+			OriginalName: r.Get("InitiatingProcessVersionInfoOriginalFileName"),
+			SHA256:       r.Get("InitiatingProcessSHA256"),
+			SHA1:         r.Get("InitiatingProcessSHA1"),
 			Signature:    signature(r, "InitiatingProcess"),
 			CommandLine:  strings.TrimSpace(r["initiatingprocesscommandline"]),
-			Account:      account(r.get("InitiatingProcessAccountDomain"), r.get("InitiatingProcessAccountName"), r.get("InitiatingProcessAccountSid"), r.get("InitiatingProcessAccountUpn")),
+			Account:      account(r.Get("InitiatingProcessAccountDomain"), r.Get("InitiatingProcessAccountName"), r.Get("InitiatingProcessAccountSid"), r.Get("InitiatingProcessAccountUpn")),
 		}
 		if err := emit(parent); err != nil {
 			return err
@@ -337,20 +166,20 @@ func record(n int, r row, emit func(telemetry.ProcessEvent) error) error {
 	child := telemetry.ProcessEvent{
 		Source: Source, Time: at, Device: device, DeviceID: deviceID,
 		PID: pid, Start: start, PPID: ipid, ParentStart: istart,
-		Image:        imagePath(r.get("FolderPath"), r.get("FileName")),
-		Name:         r.get("FileName"),
-		OriginalName: r.get("ProcessVersionInfoOriginalFileName"),
-		SHA256:       r.get("SHA256"),
-		SHA1:         r.get("SHA1"),
+		Image:        imagePath(r.Get("FolderPath"), r.Get("FileName")),
+		Name:         r.Get("FileName"),
+		OriginalName: r.Get("ProcessVersionInfoOriginalFileName"),
+		SHA256:       r.Get("SHA256"),
+		SHA1:         r.Get("SHA1"),
 		Signature:    signature(r, "Process"),
 		CommandLine:  strings.TrimSpace(r["processcommandline"]),
-		Account:      account(r.get("AccountDomain"), r.get("AccountName"), r.get("AccountSid"), r.get("AccountUpn")),
+		Account:      account(r.Get("AccountDomain"), r.Get("AccountName"), r.Get("AccountSid"), r.Get("AccountUpn")),
 	}
 	return emit(child)
 }
 
 func when(n int, r row, col string) (time.Time, error) {
-	v := r.get(col)
+	v := r.Get(col)
 	if v == "" || strings.EqualFold(v, "null") {
 		return time.Time{}, nil
 	}
@@ -362,7 +191,7 @@ func when(n int, r row, col string) (time.Time, error) {
 }
 
 func num(n int, r row, col string) (int, error) {
-	v := r.get(col)
+	v := r.Get(col)
 	if v == "" || strings.EqualFold(v, "null") {
 		return 0, nil
 	}
@@ -413,30 +242,30 @@ func account(domain, name, sid, upn string) *telemetry.Account {
 // of reconcile-export.kql first, then, for the initiating process, the
 // InitiatingProcessSignatureStatus column of the table.
 func signature(r row, prefix string) *telemetry.Signature {
-	signed, okSigned := flag(r.get(prefix + "Signed"))
-	trusted, okTrusted := flag(r.get(prefix + "SignatureTrusted"))
+	signed, okSigned := flag(r.Get(prefix + "Signed"))
+	trusted, okTrusted := flag(r.Get(prefix + "SignatureTrusted"))
 	if okSigned {
 		switch {
 		case !signed:
 			return &telemetry.Signature{Status: telemetry.SigUnsigned}
 		case okTrusted && trusted:
-			return &telemetry.Signature{Status: telemetry.SigValid, Publisher: r.get(prefix + "Signer")}
+			return &telemetry.Signature{Status: telemetry.SigValid, Publisher: r.Get(prefix + "Signer")}
 		case okTrusted:
-			return &telemetry.Signature{Status: telemetry.SigInvalid, Publisher: r.get(prefix + "Signer")}
+			return &telemetry.Signature{Status: telemetry.SigInvalid, Publisher: r.Get(prefix + "Signer")}
 		}
 	}
 	if prefix != "InitiatingProcess" {
 		return nil
 	}
-	switch s := strings.ToLower(r.get("InitiatingProcessSignatureStatus")); s {
+	switch s := strings.ToLower(r.Get("InitiatingProcessSignatureStatus")); s {
 	case "", "unknown":
 		return nil
 	case "valid":
-		return &telemetry.Signature{Status: telemetry.SigValid, Publisher: r.get(prefix + "Signer")}
+		return &telemetry.Signature{Status: telemetry.SigValid, Publisher: r.Get(prefix + "Signer")}
 	case "unsigned":
 		return &telemetry.Signature{Status: telemetry.SigUnsigned}
 	}
-	return &telemetry.Signature{Status: telemetry.SigInvalid, Publisher: r.get(prefix + "Signer")}
+	return &telemetry.Signature{Status: telemetry.SigInvalid, Publisher: r.Get(prefix + "Signer")}
 }
 
 // flag reads a boolean column; ok is false for an empty or unknown value.

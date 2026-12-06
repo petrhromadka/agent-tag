@@ -1,0 +1,5 @@
+device,pid,start,verdict,reason,tag_id,owner,agent,purpose,mine
+build-1.example.com,1001,2026-12-01T10:01:00Z,verified,,agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001,Platform team,release-bot,release automation,true
+build-1.example.com,1002,2026-12-01T10:01:00.25Z,verified,,agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001,Platform team,release-bot,release automation,true
+build-1.example.com,1003,2026-12-01T10:01:01.25Z,verified,,agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001,Platform team,release-bot,release automation,true
+build-2.example.com,9001,2026-12-01T10:21:00Z,untagged,,,,,,false

@@ -23,6 +23,9 @@ func Registry() connector.Registry {
 			osquery.Type: osquery.NewSource,
 			"wazuh":      wazuh.NewSource,
 		},
+		Inventories: map[string]connector.InventoryFactory{
+			defender.InventoryType: defender.NewInventorySource,
+		},
 		Targets: map[string]connector.TargetFactory{
 			"defender-detections": defender.NewDetectionsTarget,
 			elastic.LookupType:    elastic.NewLookupTarget,

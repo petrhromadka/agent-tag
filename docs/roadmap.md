@@ -64,6 +64,7 @@ Linux, macOS and Windows.
 | v51 | A2A Agent Card and Signature Agent Card: `card sign` and `card verify`, `export sig-agent-card`, `publish --sig-agent-card` (done) | An agent that A2A and MCP clients meet through a card nobody signed with a key they can trust; a Web Bot Auth card that had to be written by hand |
 | v40 | Revocation that reaches running agents: `watch --enforce`, `agent-tag enforce`, alerts, enforcement state in `top` and the dashboard (done) | A revoked or expired tag that changes nothing for an agent that already runs |
 | v38 | Action audit: `agent-tag hook` records the tool calls of an agent's own hooks in an action log joined to the tag and launch (done) | A tag that says whose agent it is and nothing about what it did: no record of the commands, files and MCP servers of a launch, the data that CrowdStrike Agent Graph and SentinelOne sell |
+| v46 | Defender `AgentsInfo` as a reconcile input: inventoried-untagged, tagged-not-inventoried and auto-approve findings (done) | Defender's inventory of local agents and the agent-tag verdicts were two lists that never met: no id joins an `AgentsInfo` profile to a process, so an agent Defender knows but nobody tagged, a tagged agent Defender does not know, and an agent running with auto-approve under a tag that does not allow it, were all invisible |
 
 ### v2: Honest baseline
 
@@ -1138,6 +1139,39 @@ Details and how to run each check: [Code quality and supply-chain checks](qualit
   tamper-evident; a hook that is off records nothing; arguments are not recorded by default, so a
   digest and a first word cannot say what a command did. Not changed: the dashboard and the
   terminal UI do not show action records yet.
+
+### v46: Defender `AgentsInfo` as a reconcile input
+
+- `reconcile --input agentsinfo:<file>` reads Defender's inventory of local AI agents (`AgentsInfo`,
+  `Platform == "LocalAgents"`; CSV or JSON, the table as it is or the flat columns of the new
+  [`rules/kql/agentsinfo-export.kql`](../rules/kql/agentsinfo-export.kql)) and joins each profile
+  (device, account, agent, version, process, `TrustedProcess`, `AutoApprove`, MCP servers) with the
+  verdicts by device, account and the catalog's name of the agent. Both `Name` and `AgentName` are
+  read, the two spellings v8 noted. The result is the `inventory` member of `reconcile.json` and a
+  section of `summary.md`.
+- Findings: `inventoried-untagged` (reasons `untagged`, `claim-invalid`, `no-process`),
+  `tagged-not-inventoried` (reasons `agent-not-listed`, `device-not-in-inventory`) and `auto-approve`
+  on an agent whose valid tag does not allow it. A tag cannot declare modes yet (v41), so until then
+  none allows auto-approve; v41 replaces one function (`modesAllowAutoApprove`).
+- The connector `defender-agentsinfo` pulls the same query through the existing Graph
+  `runHuntingQuery` endpoint and app registration, as a snapshot (no checkpoint): a hash of `AgentId`
+  splits the inventory into parts, and a part that comes back full is read again as two. A part that
+  fails leaves the inventory out of the report and blocks the push.
+- The shared advanced hunting reader (CSV, Graph response, API response, JSON array, one object per
+  line) moved to `internal/telemetry/hunting`; the `defender` reader uses it unchanged.
+- Tests: the acceptance export (one tagged and one untagged agent gives one verified and one
+  `inventoried-untagged`, from the table as Microsoft Learn documents it and from the export query's
+  Graph response), each finding, the shared scenario with the KQL fixture, the connector contract
+  test against a paged Graph response, the Kusto emulator on the export query (CI) and an end-to-end
+  test of the real binary.
+- Not validated: nothing ran against a live tenant. The `localAgentMetadata` members come from
+  practitioners' queries, not from Microsoft's table reference. Whether Defender rewrites an
+  unchanged profile is not documented, so a profile older than the hunting window may be reported as
+  not inventoried. The expected result of the new KQL file was derived from the fixture by hand
+  where the Kusto emulator was not available (docker was not reachable on the machine that wrote
+  it); CI is its first run in the emulator.
+- Conflicts: v41 (modes), v45 (framework mapping of the new findings; whichever lands second adds
+  them).
 
 ## Not planned
 

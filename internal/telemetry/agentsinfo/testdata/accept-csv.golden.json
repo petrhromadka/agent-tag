@@ -1,0 +1,228 @@
+{
+  "v": 1,
+  "inputs": [
+    {
+      "format": "events",
+      "file": "accept.events.ndjson",
+      "events": 6
+    },
+    {
+      "format": "agentsinfo",
+      "file": "accept.csv",
+      "events": 2
+    }
+  ],
+  "counts": {
+    "events": 6,
+    "processes": 6,
+    "devices": 2,
+    "agents": 2,
+    "verified": 1,
+    "mine": 1,
+    "other_owner": 0,
+    "claim_invalid": 0,
+    "untagged": 1
+  },
+  "processes": [
+    {
+      "device": "build-1.example.com",
+      "pid": 1001,
+      "start": "2026-12-01T10:01:00Z",
+      "role": "launcher",
+      "verdict": "verified",
+      "launch": "run",
+      "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001",
+      "kid": "56475aa75463474c0285df5dbf2bcab7",
+      "owner": "Platform team",
+      "agent": "release-bot",
+      "kind": "claude-code",
+      "purpose": "release automation",
+      "mine": true,
+      "claims_my_key": true,
+      "tag_source": "registry",
+      "links": {
+        "entra_agent_id": "00000000-0000-0000-0000-00000000c0de"
+      },
+      "name": "agent-tag.exe",
+      "image": "C:\\Program Files\\agent-tag\\agent-tag.exe",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "account": {
+        "id": "S-1-5-21-1000-1000-1000-1001",
+        "name": "EXAMPLE\\builder"
+      },
+      "agent_process": {
+        "pid": 1002,
+        "start": "2026-12-01T10:01:00.25Z",
+        "name": "claude.exe"
+      },
+      "sources": [
+        "events"
+      ]
+    },
+    {
+      "device": "build-1.example.com",
+      "pid": 1002,
+      "start": "2026-12-01T10:01:00.25Z",
+      "role": "agent",
+      "verdict": "verified",
+      "launch": "run",
+      "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001",
+      "kid": "56475aa75463474c0285df5dbf2bcab7",
+      "owner": "Platform team",
+      "agent": "release-bot",
+      "kind": "claude-code",
+      "purpose": "release automation",
+      "mine": true,
+      "claims_my_key": true,
+      "tag_source": "registry",
+      "links": {
+        "entra_agent_id": "00000000-0000-0000-0000-00000000c0de"
+      },
+      "name": "claude.exe",
+      "image": "C:\\Users\\builder\\.local\\bin\\claude.exe",
+      "sha256": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+      "account": {
+        "id": "S-1-5-21-1000-1000-1000-1001",
+        "name": "EXAMPLE\\builder"
+      },
+      "catalog_agent": "Claude Code",
+      "launcher": {
+        "pid": 1001,
+        "start": "2026-12-01T10:01:00Z",
+        "name": "agent-tag.exe"
+      },
+      "sources": [
+        "events"
+      ]
+    },
+    {
+      "device": "build-1.example.com",
+      "pid": 1003,
+      "start": "2026-12-01T10:01:01.25Z",
+      "role": "descendant",
+      "verdict": "verified",
+      "launch": "run",
+      "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001",
+      "kid": "56475aa75463474c0285df5dbf2bcab7",
+      "owner": "Platform team",
+      "agent": "release-bot",
+      "kind": "claude-code",
+      "purpose": "release automation",
+      "mine": true,
+      "claims_my_key": true,
+      "tag_source": "registry",
+      "links": {
+        "entra_agent_id": "00000000-0000-0000-0000-00000000c0de"
+      },
+      "name": "node.exe",
+      "image": "C:\\Program Files\\nodejs\\node.exe",
+      "sha256": "4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e",
+      "account": {
+        "id": "S-1-5-21-1000-1000-1000-1001",
+        "name": "EXAMPLE\\builder"
+      },
+      "launcher": {
+        "pid": 1001,
+        "start": "2026-12-01T10:01:00Z",
+        "name": "agent-tag.exe"
+      },
+      "agent_process": {
+        "pid": 1002,
+        "start": "2026-12-01T10:01:00.25Z",
+        "name": "claude.exe"
+      },
+      "sources": [
+        "events"
+      ]
+    },
+    {
+      "device": "build-2.example.com",
+      "pid": 9001,
+      "start": "2026-12-01T10:21:00Z",
+      "role": "agent",
+      "verdict": "untagged",
+      "detail": "Gemini CLI (by process name) with no agent-tag launcher among its recorded ancestors",
+      "mine": false,
+      "name": "gemini.exe",
+      "image": "C:\\Users\\builder\\AppData\\Local\\gemini\\gemini.exe",
+      "sha256": "9e9e9e9e9e9e9e9e9e9e9e9e9e9e9e9e9e9e9e9e9e9e9e9e9e9e9e9e9e9e9e9e",
+      "account": {
+        "id": "S-1-5-21-1000-1000-1000-1001",
+        "name": "EXAMPLE\\builder"
+      },
+      "catalog_agent": "Gemini CLI",
+      "sources": [
+        "events"
+      ]
+    }
+  ],
+  "inventory": {
+    "counts": {
+      "records": 2,
+      "profiles": 2,
+      "verified": 1,
+      "other_owner": 0,
+      "claim_invalid": 0,
+      "untagged": 1,
+      "no_process": 0,
+      "unmapped": 0,
+      "auto_approve": 0,
+      "findings": 1
+    },
+    "agents": [
+      {
+        "id": "a1000000-0000-0000-0000-000000000001",
+        "name": "Claude Code",
+        "vendor": "Anthropic",
+        "version": "2.1.0",
+        "device": "build-1.example.com",
+        "account": "EXAMPLE\\builder",
+        "process": "claude.exe",
+        "trusted_process": true,
+        "auto_approve": false,
+        "mcp_servers": [
+          "filesystem",
+          "github"
+        ],
+        "recorded": "2026-12-01T09:00:00Z",
+        "verdict": "verified",
+        "processes": 1,
+        "tag_ids": [
+          "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001"
+        ],
+        "owners": [
+          "Platform team"
+        ]
+      },
+      {
+        "id": "a1000000-0000-0000-0000-000000000005",
+        "name": "Gemini CLI",
+        "vendor": "Google",
+        "version": "0.4.0",
+        "device": "build-2.example.com",
+        "account": "EXAMPLE\\builder",
+        "process": "gemini.exe",
+        "trusted_process": true,
+        "auto_approve": false,
+        "recorded": "2026-12-01T09:08:00Z",
+        "verdict": "untagged",
+        "processes": 1,
+        "findings": [
+          "inventoried-untagged"
+        ]
+      }
+    ],
+    "findings": [
+      {
+        "finding": "inventoried-untagged",
+        "reason": "untagged",
+        "device": "build-2.example.com",
+        "account": "EXAMPLE\\builder",
+        "agent": "Gemini CLI",
+        "agent_id": "a1000000-0000-0000-0000-000000000005",
+        "processes": 1,
+        "detail": "Defender lists the agent, and 1 of its 1 agent processes ran without an agent-tag launcher"
+      }
+    ]
+  }
+}

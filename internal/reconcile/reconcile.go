@@ -107,9 +107,12 @@ type Report struct {
 	LLM *LLM `json:"llm,omitempty"`
 	// Actions is the correlation of action logs ('agent-tag hook') with the
 	// launches; present when action logs were given.
-	Actions   *Actions `json:"actions,omitempty"`
-	agents    []*Row   // agent rows, for the summary
-	launchers []*Row   // launcher rows without a recorded agent
+	Actions *Actions `json:"actions,omitempty"`
+	// Inventory is the join of an EDR's inventory of local AI agents with
+	// the verdicts; present when an inventory was given.
+	Inventory *Inventory `json:"inventory,omitempty"`
+	agents    []*Row     // agent rows, for the summary
+	launchers []*Row     // launcher rows without a recorded agent
 }
 
 // Counts summarizes the agents found. Descendants and launchers are not
@@ -215,6 +218,7 @@ type Reconciler struct {
 	attaches []*node // attach processes, in assignment order
 	gw       gatewayState
 	act      actionState
+	inv      invState
 }
 
 // New returns a Reconciler for cfg.
@@ -294,11 +298,13 @@ func (r *Reconciler) Finish() *Report {
 	rep.Counts.Processes = len(nodes)
 	rep.Counts.Devices = len(r.tree.devices)
 	// nodes are ordered by device, start time and process id.
+	var tags []*tag.Tag // the verified tag of each row, for the inventory
 	for _, n := range nodes {
 		if n.group == nil {
 			continue
 		}
 		rep.Processes = append(rep.Processes, r.row(n))
+		tags = append(tags, n.group.verdict.tag)
 	}
 	for i := range rep.Processes {
 		row := &rep.Processes[i]
@@ -329,6 +335,9 @@ func (r *Reconciler) Finish() *Report {
 	}
 	if r.act.given {
 		rep.Actions = r.actions(nodes)
+	}
+	if r.inv.given {
+		rep.Inventory = r.joinInventory(rep, tags)
 	}
 	return rep
 }

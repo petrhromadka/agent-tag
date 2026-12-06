@@ -68,6 +68,17 @@ type Source interface {
 	Pull(ctx context.Context, w Window, sink Sink) error
 }
 
+// InventorySource pulls the inventory of AI agents an EDR knows (Microsoft
+// Defender's AgentsInfo): a snapshot of what is installed now, not a window
+// of events, so it has no checkpoint and no spool; every run asks again.
+type InventorySource interface {
+	// PullInventory delivers every current profile it could read. It returns
+	// an error when it could not read all of them; what it delivered up to
+	// then is a partial inventory, so the caller must not push verdicts that
+	// rest on it.
+	PullInventory(ctx context.Context, emit func(telemetry.InventoryAgent) error) error
+}
+
 // Target receives the verdicts of a reconcile run.
 type Target interface {
 	Push(ctx context.Context, v *Verdicts) error
@@ -172,13 +183,19 @@ func (e *Env) Log(format string, args ...any) {
 // the source, "type" included).
 type SourceFactory func(raw json.RawMessage, env *Env) (Source, error)
 
+// InventoryFactory builds an inventory source from its configuration.
+type InventoryFactory func(raw json.RawMessage, env *Env) (InventorySource, error)
+
 // TargetFactory builds a target from its configuration.
 type TargetFactory func(raw json.RawMessage, env *Env) (Target, error)
 
 // Registry maps connector types to factories.
 type Registry struct {
 	Sources map[string]SourceFactory
-	Targets map[string]TargetFactory
+	// Inventories are the sources of an inventory; they are named in
+	// "sources" of the configuration file like the others.
+	Inventories map[string]InventoryFactory
+	Targets     map[string]TargetFactory
 }
 
 // Decode reads a connector's configuration into v, refusing unknown
@@ -255,13 +272,15 @@ func (f *File) Dir() string {
 	return filepath.Dir(f.path)
 }
 
-// NamedSource is a configured source.
+// NamedSource is a configured source: of process events (Source) or of an
+// inventory (Inventory); exactly one is set.
 type NamedSource struct {
 	Name, Type string
 	// Hash identifies the configuration, so a changed query or endpoint
 	// starts a new checkpoint.
-	Hash   string
-	Source Source
+	Hash      string
+	Source    Source
+	Inventory InventorySource
 }
 
 // NamedTarget is a configured target.
@@ -303,11 +322,25 @@ func (f *File) Source(name string, reg Registry, env Env) (NamedSource, error) {
 	if err != nil {
 		return NamedSource{}, fmt.Errorf("source %q: %w", name, err)
 	}
+	env.Name, env.Dir = name, f.Dir()
+	if mk := reg.Inventories[typ]; mk != nil {
+		inv, err := mk(raw, &env)
+		if err != nil {
+			return NamedSource{}, prefixed("source "+name, err)
+		}
+		return NamedSource{Name: name, Type: typ, Hash: hashOf(raw), Inventory: inv}, nil
+	}
 	mk := reg.Sources[typ]
 	if mk == nil {
-		return NamedSource{}, fmt.Errorf("source %q: unknown type %q (types: %s)", name, typ, keys(reg.Sources))
+		types := map[string]bool{}
+		for t := range reg.Sources {
+			types[t] = true
+		}
+		for t := range reg.Inventories {
+			types[t] = true
+		}
+		return NamedSource{}, fmt.Errorf("source %q: unknown type %q (types: %s)", name, typ, keys(types))
 	}
-	env.Name, env.Dir = name, f.Dir()
 	s, err := mk(raw, &env)
 	if err != nil {
 		return NamedSource{}, prefixed("source "+name, err)

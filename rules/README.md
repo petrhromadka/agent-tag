@@ -56,6 +56,7 @@ Live tenant: no, for every rule.
 | [`kql/foreign-tag.kql`](kql/foreign-tag.kql) | Detection (claim): a launch that claims an owner key that is not yours | Scheduled | E |
 | [`kql/inventory.kql`](kql/inventory.kql) | Hunting (claim): tagged launches by tag id and claimed owner | On demand | E |
 | [`kql/reconcile-export.kql`](kql/reconcile-export.kql) | Export for `agent-tag reconcile`, no alert | On demand | E |
+| [`kql/agentsinfo-export.kql`](kql/agentsinfo-export.kql) | Export of Defender's `AgentsInfo` local agents for `agent-tag reconcile`, no alert | On demand | E |
 
 ### Sigma and Sysmon
 
@@ -142,12 +143,13 @@ it matches any space-delimited `run`, launch or not (`agent-tag verify run --jso
 
 ## Export queries for reconcile
 
-Two files are not detections but exports for [`agent-tag reconcile`](../docs/reconcile.md), which
+Three files are not detections but exports for [`agent-tag reconcile`](../docs/reconcile.md), which
 verifies the launch claims the claim rules can only find. They raise no alert.
 
 | File | Exports |
 | --- | --- |
 | [`kql/reconcile-export.kql`](kql/reconcile-export.kql) | Defender `DeviceProcessEvents` of agents, launchers, launch claims and their children, with the code signers from `DeviceFileCertificateInfo`. Read as `--input defender:<file>`. The `defender` connector runs it through Microsoft Graph. |
+| [`kql/agentsinfo-export.kql`](kql/agentsinfo-export.kql) | Defender's inventory of local AI agents (`AgentsInfo`, `Platform == "LocalAgents"`): the newest record of each agent that is not deleted or uninstalled, with the device, account, process, `TrustedProcess`, `AutoApprove` and MCP servers as plain columns. Read as `--input agentsinfo:<file>`. The `defender-agentsinfo` connector runs it through Microsoft Graph. |
 | [`crowdstrike/reconcile-export.txt`](crowdstrike/reconcile-export.txt) | Falcon `ProcessRollup2` and `SyntheticProcessRollup2` of the chosen hosts, in LogScale and legacy Event Search syntax. Read as `--input falcon:<file>`. The `falcon` connector runs its LogScale query. |
 
 Sysmon, osquery and Elastic need no query file; their export steps are in

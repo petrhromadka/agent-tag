@@ -1,10 +1,11 @@
-# Microsoft connectors (Defender, Sentinel, Defender externaldata)
+# Microsoft connectors (Defender, Defender agent inventory, Sentinel, Defender externaldata)
 
 Status: connector contract-tested against httptest servers that replay the documented response shapes, not live-tested (no tenant was available). The live-run runbook below is not executed: no live tenant.
 
 | Type | Kind | What it does |
 | --- | --- | --- |
 | `defender` | source | Pulls DeviceProcessEvents with the advanced hunting query of `rules/kql/reconcile-export.kql` through Microsoft Graph `POST /v1.0/security/runHuntingQuery`. |
+| `defender-agentsinfo` | source (inventory) | Pulls Defender's inventory of local AI agents (`AgentsInfo`, `Platform == "LocalAgents"`) with the query of `rules/kql/agentsinfo-export.kql` through the same endpoint. See [below](#defender-agentsinfo). |
 | `defender-detections` | target | Deploys the verdict rules as Defender custom detection rules through Graph `/v1.0/security/rules/detectionRules`. Deploys content, ignores the verdict rows. |
 | `sentinel-watchlist` | target | Replaces a Microsoft Sentinel watchlist (default alias `agent-tag-verdicts`, SearchKey `device`) with `lookup.csv`, the data `rules/kql/verdicts/*.watchlist.kql` read. |
 | `https-csv` | target | PUTs `lookup.csv` byte for byte to an HTTPS URL (an Azure Blob SAS URL), the file the `externaldata` rules read. |
@@ -67,7 +68,40 @@ Secrets are `env:NAME` or `file:PATH` references; a literal secret in the file i
 | `login_url` | `https://login.microsoftonline.com` | Token endpoint host. |
 | `tls.ca_file` | none | Extra CA bundle. |
 
-`defender-detections` target: `tenant_id`, `client_id`, `client_secret`, `graph_url`, `login_url`, `tls` as above, and
+### `defender-agentsinfo`
+
+An inventory, not events: reconcile joins it with the verdicts and reports `inventoried-untagged`,
+`tagged-not-inventoried` and `auto-approve` ([Defender's inventory](../reconcile.md#defenders-inventory-of-local-agents-agentsinfo)).
+It uses the same app registration, permission and Graph endpoint as `defender`, so one app can
+serve both; name both in `--from`:
+
+```json
+"defender-agents": {
+  "type": "defender-agentsinfo",
+  "tenant_id": "00000000-0000-0000-0000-000000000000",
+  "client_id": "11111111-1111-1111-1111-111111111111",
+  "client_secret": "env:AGENT_TAG_DEFENDER_SECRET"
+}
+```
+
+```sh
+agent-tag reconcile --from defender --from defender-agents --push watchlist
+```
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `tenant_id`, `client_id`, `client_secret`, `graph_url`, `login_url`, `tls.ca_file` | as `defender` | |
+| `lookback` | `30d` | How far back the newest record of each profile is looked for, from `1h` to `30d` (Defender keeps 30 days of advanced hunting data). |
+| `query_file` | embedded `agentsinfo-export.kql` | Replacement query. It must contain the lines `let lookback = ...;`, `let partCount = ...;` and `let partIndex = ...;` (one each), which the connector rewrites; otherwise the connector refuses to start and says so. It must return the columns the reader takes (`AgentId`, `AgentName` or `Name`, `DeviceName`, `AccountName`, ...; see `internal/telemetry/agentsinfo`). |
+| `page_limit` | `10000` | Rows per query (1 to 99999). The query ends with `| take <page_limit+1>`. |
+
+The API has no cursor. The query keeps the agents whose `hash(AgentId, partCount)` equals `partIndex`; the
+connector reads one part first and splits a part that comes back with more than `page_limit` rows
+into two (up to 1024 parts), so the parts add up to the inventory. Whether Defender writes a new
+record for a profile that has not changed is not documented; a profile that did not change for
+longer than the hunting window may be missing, and is then reported as not inventoried.
+
+, `client_id`, `client_secret`, `graph_url`, `login_url`, `tls` as above, and
 
 | Option | Default | Meaning |
 | --- | --- | --- |
@@ -128,6 +162,7 @@ Use one app registration per connector so a leaked secret opens only that door.
 | Connector | App permission (admin consent) | Other |
 | --- | --- | --- |
 | `defender` source | Microsoft Graph application permission `ThreatHunting.Read.All` | Reads all advanced hunting tables the query touches (DeviceProcessEvents, DeviceFileCertificateInfo). |
+| `defender-agentsinfo` source | Microsoft Graph application permission `ThreatHunting.Read.All` | Reads the `AgentsInfo` table only; the same app registration as `defender` may serve both. |
 | `defender-detections` | Microsoft Graph application permission `CustomDetection.ReadWrite.All` | Can create and edit every custom detection of the tenant, so keep it apart from the source. |
 | `sentinel-watchlist` | none in Graph | Azure RBAC: Microsoft Sentinel Contributor on the workspace resource (narrower: a custom role limited to watchlists). |
 | `https-csv` | none | A SAS URL for one blob with create and write only, short lifetime. Rules read through a separate read-only SAS URL. |
@@ -145,7 +180,7 @@ Use one app registration per connector so a leaked secret opens only that door.
 6. Provoke a known case: start an agent without `agent-tag run`, reconcile again and confirm the process is listed `untagged`/`unverified` and that the rule raises an alert after its next run.
 7. Record the result: the date, the tenant (its name only), the connector and Graph/ARM versions, the number of rows pulled, the number of slices and splits, any 429, the watchlist or blob item count, the alert id of step 6, and any deviation from this page, in the project's live-test log; then change the status of this section from "not live-tested" to "live-tested on <date>" only for the connectors that passed.
 
-## Sources read (2026-12-04)
+## Sources read (2026-12-04; the inventory source 2026-12-06)
 
 - https://learn.microsoft.com/en-us/graph/api/security-security-runhuntingquery (request body, permissions ThreatHunting.Read.All)
 - https://learn.microsoft.com/en-us/graph/api/resources/security-api-overview (100,000 rows, 45 calls per minute, 3 minutes, 50 MB, 429 on the CPU allocation)
@@ -153,3 +188,5 @@ Use one app registration per connector so a leaked secret opens only that door.
 - https://learn.microsoft.com/en-us/rest/api/securityinsights/watchlists/create-or-update?view=rest-securityinsights-2025-09-01 and .../delete (202, uploadStatus InProgress cannot be deleted)
 - https://learn.microsoft.com/en-us/azure/sentinel/watchlists-create (3.8 MB local upload, 500 MB through Azure Storage)
 - https://learn.microsoft.com/en-us/rest/api/storageservices/put-blob (x-ms-blob-type required, x-ms-version, 201 Created)
+- https://learn.microsoft.com/en-us/defender-xdr/advanced-hunting-agentsinfo-table (the `AgentsInfo` columns, `LifecycleStatus` values) and https://techcommunity.microsoft.com/blog/microsoftthreatprotectionblog/now-generally-available-discover-local-ai-agents-with-microsoft-defender/4568216 (local agent discovery, general availability 2026-10-29)
+- https://zerototrust.tech/discover-local-ai-agents-microsoft-defender-endpoint/, https://securesein.com/blog/defender-local-ai-agent-protection/ and https://en.ittrip.xyz/windows-defender/defender-ai-agent-discovery (practitioners' queries: the members of `RawAgentInfo.localAgentMetadata`, `autoApprove` and `trustedProcess` as strings, one record per change of a profile)

@@ -1,0 +1,119 @@
+{
+  "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#microsoft.graph.huntingQueryResults",
+  "schema": [
+    {
+      "name": "Timestamp",
+      "type": "DateTime"
+    },
+    {
+      "name": "AgentId",
+      "type": "String"
+    },
+    {
+      "name": "AgentName",
+      "type": "String"
+    },
+    {
+      "name": "Version",
+      "type": "String"
+    },
+    {
+      "name": "LifecycleStatus",
+      "type": "String"
+    },
+    {
+      "name": "Vendor",
+      "type": "String"
+    },
+    {
+      "name": "DeviceName",
+      "type": "String"
+    },
+    {
+      "name": "AadDeviceId",
+      "type": "String"
+    },
+    {
+      "name": "AccountName",
+      "type": "String"
+    },
+    {
+      "name": "AccountDomain",
+      "type": "String"
+    },
+    {
+      "name": "AccountSid",
+      "type": "String"
+    },
+    {
+      "name": "RelatedProcess",
+      "type": "String"
+    },
+    {
+      "name": "TrustedProcess",
+      "type": "String"
+    },
+    {
+      "name": "AutoApprove",
+      "type": "String"
+    },
+    {
+      "name": "McpServers",
+      "type": "Object"
+    },
+    {
+      "name": "LocalMcps",
+      "type": "Object"
+    }
+  ],
+  "results": [
+    {
+      "Timestamp": "2026-12-01T09:00:00Z",
+      "AgentId": "a1000000-0000-0000-0000-000000000001",
+      "AgentName": "Claude Code",
+      "Version": "2.1.0",
+      "LifecycleStatus": "Active",
+      "Vendor": "Anthropic",
+      "DeviceName": "build-1.example.com",
+      "AadDeviceId": "b1000000-0000-0000-0000-000000000001",
+      "AccountName": "builder",
+      "AccountDomain": "EXAMPLE",
+      "AccountSid": "S-1-5-21-1000-1000-1000-1001",
+      "RelatedProcess": "claude.exe",
+      "TrustedProcess": "true",
+      "AutoApprove": "false",
+      "McpServers": [
+        {
+          "name": "github",
+          "type": "http",
+          "endpoint": "https://api.githubcopilot.com/mcp/"
+        }
+      ],
+      "LocalMcps": [
+        {
+          "name": "filesystem",
+          "transportType": "stdio",
+          "commandName": "npx"
+        }
+      ]
+    },
+    {
+      "Timestamp": "2026-12-01T09:08:00Z",
+      "AgentId": "a1000000-0000-0000-0000-000000000005",
+      "AgentName": "Gemini CLI",
+      "Version": "0.4.0",
+      "LifecycleStatus": "Active",
+      "Vendor": "Google",
+      "DeviceName": "build-2.example.com",
+      "AadDeviceId": "b2000000-0000-0000-0000-000000000002",
+      "AccountName": "builder",
+      "AccountDomain": "EXAMPLE",
+      "AccountSid": "S-1-5-21-1000-1000-1000-1001",
+      "RelatedProcess": "gemini.exe",
+      "TrustedProcess": "true",
+      "AutoApprove": "false",
+      "McpServers": [],
+      "LocalMcps": []
+    }
+  ]
+}

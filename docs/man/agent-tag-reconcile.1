@@ -10,7 +10,7 @@ agent\-tag reconcile \-\-from <source> [\-\-from ...] [\-\-push <target> ...] [\
 .PP
 Verifies the agent launches that process telemetry shows: which processes run under a valid tag
 of yours or of another trusted owner, which claim a tag they have no right to, and which known
-agents run untagged. \-\-input reads exported files (formats: defender, elastic, events, falcon, launchlog, osquery, sysmon);
+agents run untagged. \-\-input reads exported files (formats: agentsinfo, defender, elastic, events, falcon, launchlog, osquery, sysmon);
 \-\-from pulls from the sources of the connector configuration (EDR and SIEM APIs, osquery
 logs) and \-\-push sends the verdicts to its targets (see docs/connectors.md).
 .SH OPTIONS
