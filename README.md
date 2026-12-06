@@ -27,8 +27,10 @@ binary for Linux, macOS and Windows that depends only on the standard library,
 
 ## Try it in 60 seconds
 
-You need [Go 1.26 or newer](https://go.dev/dl/); no releases are published yet, so agent-tag is built
-from source. The same commands work on Linux, macOS and Windows.
+You need [Go 1.26 or newer](https://go.dev/dl/) to build from source, as below; the
+[v0.35.0 release](https://github.com/petrhromadka/agent-tag/releases/tag/v0.35.0) has binaries and
+installers that need no Go (see [Install, verify and rebuild](docs/install.md)). The same commands
+work on Linux, macOS and Windows.
 
 ```sh
 go install github.com/petrhromadka/agent-tag/cmd/agent-tag@latest
@@ -246,8 +248,8 @@ agent-tag is attribution and inventory, not authentication. Read these before yo
   owner and purpose.
 - **Not tested against live tenants.** The rules, readers, connectors, hooks and gateway are tested
   against synthetic and documented data, emulators and local fakes only ([test status](docs/limits.md#test-status)).
-- **No releases yet.** Nothing is published or signed; build from source. The first release will be
-  made and signed by a workflow ([Releasing](docs/releasing.md)).
+- **One release so far.** [v0.35.0](https://github.com/petrhromadka/agent-tag/releases/tag/v0.35.0)
+  is the first; a workflow made and signed it ([Releasing](docs/releasing.md)).
 
 ## Documentation
 

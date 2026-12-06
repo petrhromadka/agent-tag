@@ -1,6 +1,7 @@
 package e2e
 
 import (
+	"bufio"
 	"encoding/json"
 	"errors"
 	"os"
@@ -205,14 +206,38 @@ func TestSysmonChainsaw(t *testing.T) {
 	if err := os.Chmod(browser, 0o755); err != nil {
 		t.Fatal(err)
 	}
+	// The probe stays alive after the lookup, until its input is closed:
+	// Sysmon gets DNS queries from an event trace that can deliver them
+	// seconds late, and a query that arrives after its process has exited is
+	// logged without a process (ProcessGuid all zeros, Image
+	// "<unknown process>"), which no rule can attribute. So the probes exit
+	// only once Sysmon has logged their query.
+	var probes []func()
 	resolve := func(exe string) int {
 		c := exec.Command(exe, "api.anthropic.com")
-		if out, err := c.CombinedOutput(); err != nil {
-			t.Fatalf("%s: %v\n%s", exe, err, out)
-		} else {
-			t.Logf("%s: %s", filepath.Base(exe), strings.TrimSpace(string(out)))
+		in, err := c.StdinPipe()
+		if err != nil {
+			t.Fatal(err)
 		}
-		return c.ProcessState.Pid()
+		stdout, err := c.StdoutPipe()
+		if err != nil {
+			t.Fatal(err)
+		}
+		c.Stderr = os.Stderr
+		if err := c.Start(); err != nil {
+			t.Fatalf("%s: %v", exe, err)
+		}
+		t.Cleanup(func() { _ = c.Process.Kill() })
+		line, err := bufio.NewReader(stdout).ReadString('\n')
+		if err != nil {
+			t.Fatalf("%s: no output after the lookup: %v", exe, err)
+		}
+		t.Logf("%s: %s", filepath.Base(exe), strings.TrimSpace(line))
+		probes = append(probes, func() {
+			_ = in.Close()
+			_ = c.Wait()
+		})
+		return c.Process.Pid
 	}
 	probePID, browserPID := resolve(probe), resolve(browser)
 
@@ -246,6 +271,12 @@ func TestSysmonChainsaw(t *testing.T) {
 			}
 			time.Sleep(500 * time.Millisecond)
 		}
+	}
+
+	// Sysmon has logged the DNS queries with their processes alive: let the
+	// probes exit.
+	for _, release := range probes {
+		release()
 	}
 
 	// Export the log.
