@@ -21,6 +21,7 @@ import (
 	"github.com/petrhromadka/agent-tag/internal/store"
 	"github.com/petrhromadka/agent-tag/internal/tag"
 	"github.com/petrhromadka/agent-tag/internal/telemetry"
+	"github.com/petrhromadka/agent-tag/internal/telemetry/agentsinfo"
 	"github.com/petrhromadka/agent-tag/internal/telemetry/defender"
 	"github.com/petrhromadka/agent-tag/internal/telemetry/elastic"
 	"github.com/petrhromadka/agent-tag/internal/telemetry/falcon"
@@ -40,9 +41,18 @@ var inputFormats = map[string]telemetry.Reader{
 	"elastic":   elastic.Read,
 }
 
+// inventoryFormats are the inventory formats reconcile reads, by --input
+// name: exports of what an EDR knows is installed, not of process starts.
+var inventoryFormats = map[string]telemetry.InventoryReader{
+	reconcile.InventoryFormat: agentsinfo.Read,
+}
+
 func formatNames() string {
-	names := make([]string, 0, len(inputFormats))
+	names := make([]string, 0, len(inputFormats)+len(inventoryFormats))
 	for n := range inputFormats {
+		names = append(names, n)
+	}
+	for n := range inventoryFormats {
 		names = append(names, n)
 	}
 	sort.Strings(names)
@@ -60,6 +70,8 @@ const (
 type input struct {
 	format, file string
 	read         telemetry.Reader
+	// inventory reads an inventory export (read is nil then).
+	inventory telemetry.InventoryReader
 }
 
 // reconcileJob is what one reconciliation needs besides the telemetry: the
@@ -158,15 +170,15 @@ func (a *App) reconcile(args []string) int {
 	stdin := 0
 	for _, in := range inputs {
 		f, file, ok := strings.Cut(in, ":")
-		read := inputFormats[f]
-		if !ok || file == "" || read == nil {
+		read, inv := inputFormats[f], inventoryFormats[f]
+		if !ok || file == "" || (read == nil && inv == nil) {
 			a.errorf("--input %q: want <format>:<file> with a format of %s", in, formatNames())
 			return exitUsage
 		}
 		if file == "-" {
 			stdin++
 		}
-		job.ins = append(job.ins, input{f, file, read})
+		job.ins = append(job.ins, input{format: f, file: file, read: read, inventory: inv})
 	}
 	for _, g := range gateways {
 		if g == "" {
@@ -393,7 +405,13 @@ func (j *reconcileJob) readInput(r *reconcile.Reconciler, in input) error {
 		defer f.Close()
 		rd, name = f, filepath.Base(in.file)
 	}
-	if err := in.read(rd, r.AddInput(in.format, name, j.device)); err != nil {
+	var err error
+	if in.inventory != nil {
+		err = in.inventory(rd, r.AddInventory(in.format, name, j.device))
+	} else {
+		err = in.read(rd, r.AddInput(in.format, name, j.device))
+	}
+	if err != nil {
 		return fmt.Errorf("%s %s: %w", in.format, in.file, err)
 	}
 	return nil

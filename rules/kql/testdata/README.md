@@ -29,7 +29,7 @@ here, and the rules are checked against what reconcile really produces.
 | `DeviceNetworkEvents.csv` | model API connections of verified, claim-invalid, untagged and other-owner agents; of processes with no verdict inside and outside the lag; of browsers and editors (`chrome.exe`, `Code.exe`, `Code Helper (Renderer)`, `firefox-bin`); a URL form of RemoteUrl; wildcard hosts; look-alike hosts that must not match; a connection outside the lookback |
 | `DeviceFileEvents.csv` | marker files of launchers (`<tag id>.<pid>.json`), and ones that must be ignored (modified, wrong folder, not made by a launcher) |
 | `DeviceFileCertificateInfo.csv` | signer records, two for one hash (the newest wins), a signed but untrusted one, an unsigned one |
-| `AgentsInfo.csv` | Defender's local agent profiles: two records of one agent, a profile whose device is a short host name and whose account has a domain, a deleted profile, a profile of another platform, an agent the catalog does not map |
+| `AgentsInfo.csv` | Defender's local agent profiles: two records of one agent, a profile whose device is a short host name and whose account has a domain, a deleted profile, a profile of another platform, an agent the catalog does not map. It is also what `agentsinfo-export.kql` runs on (`expected/agentsinfo-export.csv`), and `internal/telemetry/agentsinfo` reconciles it with the scenario's Defender export |
 | `revoked.csv` | what `agent-tag list --revoked --format csv` prints: `tag_id,kid,revoked_at,reason` |
 
 `Watchlist` and `_GetWatchlist` are built by the test: the Microsoft Sentinel `Watchlist` table

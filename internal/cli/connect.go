@@ -74,6 +74,10 @@ func (a *App) reconcileConnectors(job *reconcileJob, o connectorOptions) int {
 			app.errorf("%v", err)
 			return exitInvalid
 		}
+		if s.Inventory != nil {
+			runner.Inventories = append(runner.Inventories, s)
+			continue
+		}
 		runner.Sources = append(runner.Sources, s)
 	}
 	for _, name := range o.push {
@@ -167,6 +171,37 @@ func (j *reconcileJob) cycle(ctx context.Context, runner *connector.Runner, o co
 				emit := r.AddInput(s.Type, "connector "+s.Name, j.device)
 				for _, e := range bufs[i].Events {
 					if err := emit(e); err != nil {
+						return err
+					}
+				}
+			}
+			return nil
+		}
+	}
+	// An inventory is a snapshot of now, with or without an explicit window.
+	// A part of one that failed is left out of the report: it would make
+	// every agent of the missing part look not inventoried.
+	if invs := runner.PullInventories(ctx); len(invs) > 0 {
+		for _, res := range invs {
+			if res.Err != nil {
+				ok = false
+				a.errorf("source %s: its inventory is left out of the report, which would otherwise list agents it did not read as not inventoried", res.Name)
+			}
+		}
+		prev := more
+		more = func(r *reconcile.Reconciler) error {
+			if prev != nil {
+				if err := prev(r); err != nil {
+					return err
+				}
+			}
+			for _, res := range invs {
+				if res.Err != nil {
+					continue
+				}
+				add := r.AddInventory(res.Type, "connector "+res.Name, j.device)
+				for _, agent := range res.Agents {
+					if err := add(agent); err != nil {
 						return err
 					}
 				}

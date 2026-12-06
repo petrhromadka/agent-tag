@@ -187,3 +187,18 @@ published yet: build from source. What is planned next, and why, is in the [road
     nothing, and it fails open, so a hook that cannot start loses its record silently. The hook
     inputs follow the vendors' documentation of 2026-12-06 and are **not tested against live
     agents** (see [Action audit](audit.md#limits)).
+21. **The Defender inventory join is by names, from a snapshot, and untested live.** Defender gives
+    local agents no id that matches a process (`ObservabilityId` is empty), so `reconcile`
+    joins an `AgentsInfo` export by device, account and the catalog's name of the agent
+    ([reconcile](reconcile.md#defenders-inventory-of-local-agents-agentsinfo)). Two devices that
+    differ only after the first dot, or two accounts that differ only in the domain, are not told
+    apart; an agent the catalog has no process for (an editor, an extension) is listed but never
+    joined; Defender lists Windows and macOS agents, not Linux. `inventoried-untagged` with the
+    reason `no-process` also means an agent that did not run in the telemetry window, and
+    `tagged-not-inventoried` can also mean a profile that Defender did not write again within the
+    hunting window (whether it rewrites an unchanged profile is not documented). `auto-approve`
+    reads the string Defender records and treats every tag as not allowing it until a tag can
+    declare modes. The members of `RawAgentInfo.localAgentMetadata` come from practitioners'
+    queries, not from Microsoft's table reference, and the reader, the connector and the export
+    query have been tested only on synthetic exports and replayed Graph responses, never on a live
+    tenant.

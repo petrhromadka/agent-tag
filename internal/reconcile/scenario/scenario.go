@@ -273,6 +273,8 @@ type Input struct {
 	Format string
 	Path   string // testdata path, read relative to the test's directory
 	Read   telemetry.Reader
+	// Inventory reads an inventory export instead (Read is nil then).
+	Inventory telemetry.InventoryReader
 	// Device is the device of events that do not name one (osqueryi
 	// output), as reconcile's --device sets it.
 	Device string
@@ -287,7 +289,11 @@ func Run(t testing.TB, inputs ...Input) *reconcile.Report {
 		if err != nil {
 			t.Fatal(err)
 		}
-		err = in.Read(f, r.AddInput(in.Format, filepath.Base(in.Path), in.Device))
+		if in.Inventory != nil {
+			err = in.Inventory(f, r.AddInventory(in.Format, filepath.Base(in.Path), in.Device))
+		} else {
+			err = in.Read(f, r.AddInput(in.Format, filepath.Base(in.Path), in.Device))
+		}
 		f.Close()
 		if err != nil {
 			t.Fatalf("%s %s: %v", in.Format, in.Path, err)

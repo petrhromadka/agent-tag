@@ -65,6 +65,11 @@ func TestExampleConfiguration(t *testing.T) {
 			t.Errorf("the example has no source of type %s", typ)
 		}
 	}
+	for typ := range reg.Inventories {
+		if !types[typ] {
+			t.Errorf("the example has no source of type %s", typ)
+		}
+	}
 	for typ := range reg.Targets {
 		if !types[typ] {
 			t.Errorf("the example has no target of type %s", typ)

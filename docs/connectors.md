@@ -25,6 +25,7 @@ that first run.
 | Type | Kind | What it does | Page |
 | --- | --- | --- | --- |
 | `defender` | source | Microsoft Defender XDR `DeviceProcessEvents` through Microsoft Graph `security/runHuntingQuery` (the query of [`rules/kql/reconcile-export.kql`](../rules/kql/reconcile-export.kql)), app registration with client credentials | [microsoft.md](connectors/microsoft.md) |
+| `defender-agentsinfo` | source (inventory) | Microsoft Defender XDR's inventory of local AI agents (`AgentsInfo`, `Platform == "LocalAgents"`) through the same Graph `runHuntingQuery`, with the query of [`rules/kql/agentsinfo-export.kql`](../rules/kql/agentsinfo-export.kql). reconcile joins it with the verdicts ([Defender's inventory](reconcile.md#defenders-inventory-of-local-agents-agentsinfo)). | [microsoft.md](connectors/microsoft.md#defender-agentsinfo) |
 | `elastic` | source | ECS process start events (Elastic Defend, Winlogbeat with Sysmon, Auditbeat) through ES\|QL `POST /_query` | [elastic.md](connectors/elastic.md) |
 | `wazuh` | source | Sysmon event 1 and agent-tag launch log records from the Wazuh indexer (OpenSearch point in time and `search_after`) | [wazuh.md](connectors/wazuh.md) |
 | `falcon` | source | CrowdStrike Falcon `ProcessRollup2` through a Next-Gen SIEM (or Falcon LogScale) query job, with the query of [`rules/crowdstrike/reconcile-export.txt`](../rules/crowdstrike/reconcile-export.txt) | [falcon.md](connectors/falcon.md) |
@@ -103,6 +104,12 @@ verdict rules, and an hourly schedule matches their hourly run. `--overlap 15m` 
 15 minutes before the checkpoint for records that reach the product late; raise it if your product's
 ingestion delay is longer.
 
+- **Inventory sources.** A source of type `defender-agentsinfo` is not a window of events but a
+  snapshot of what Defender knows is installed. It has no checkpoint and no spool: every run reads
+  the whole inventory again (newest record per agent within its `lookback`, in parts when it does
+  not fit one response), and it works with `--since` too, where it is still the inventory of now. A
+  run whose inventory could not be read completely leaves it out of the report, so that no agent of
+  the missing part is reported as not inventoried, and pushes nothing.
 - **State.** Checkpoints and spools live in `connector-state/` of the state directory (`--state`
   moves it): `<source>.checkpoint.json` and `<source>.events.ndjson` (the normalized events, the
   `events` input format; they hold what the telemetry holds, command lines included, so the directory
@@ -228,6 +235,7 @@ For a container or a plain long-running process, `--interval 1h` does the same w
 | Check | What it proves | What it does not |
 | --- | --- | --- |
 | Contract tests, `internal/connector/*/contract_test.go` (all three operating systems) | Each connector against an `httptest` server that replays the documented response shapes: paging (cursor, or slices split when a page is full), 429 with `Retry-After` (the wait taken equals the header), an expired token replaced once, a failure mid-window that keeps the completed slices, partial push failures reported with counts. Pulled scenario fixtures yield the expected verdicts. | That a live tenant answers as its documentation says (field types, limits, error shapes) |
+| Inventory contract tests, `internal/connector/defender/inventory_test.go` | The `defender-agentsinfo` source replays a paged runHuntingQuery response: a part that comes back full is read again as two parts, every agent arrives once, the queries carry the part and the lookback, a failing part fails the pull without leaking a secret | A tenant with more than 100,000 local agent profiles |
 | Runner tests, `internal/connector/runner_test.go` | Checkpoints after a partial failure, resuming from checkpoint minus overlap without duplicates, pruning to the lookback, a changed configuration starting over, slice splitting | |
 | Redaction, `e2e/connectors_test.go` | The real binary against servers that echo the client secret, the access token, the basic credentials and the signed upload URL in their errors: none of them reaches stdout, stderr, the output files, the state or the home; a failed source blocks the push; a literal secret in the configuration is refused | |
 | Elasticsearch in CI, job "Elastic connector (Elasticsearch container)" (`scripts/validate-elastic.sh`, `e2e/elastic_test.go`) | The binary pulls the Elastic Defend fixture from a real single-node Elasticsearch through ES\|QL, reconciles, pushes the lookup index with a least-privilege user, and a `LOOKUP JOIN` over the agent processes returns exactly the unverified agents of the scenario (the six failed claims and the untagged agent); a second run replaces the rows | Elastic Cloud, other versions than the pinned 9.5.7, production data |

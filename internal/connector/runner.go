@@ -23,8 +23,11 @@ const (
 // target.
 type Runner struct {
 	Sources []NamedSource
-	Targets []NamedTarget
-	State   *State
+	// Inventories are the sources of an inventory (NamedSource.Inventory),
+	// pulled whole on every run by PullInventories.
+	Inventories []NamedSource
+	Targets     []NamedTarget
+	State       *State
 	// Lookback is how far back the spools reach; zero is DefaultLookback.
 	Lookback time.Duration
 	// Overlap is how far before the checkpoint a pull starts; zero is
@@ -143,6 +146,39 @@ func (r *Runner) pullOne(ctx context.Context, s NamedSource, now time.Time) Pull
 		}
 	}
 	return res
+}
+
+// InventoryResult is what one inventory source's pull did.
+type InventoryResult struct {
+	Name, Type string
+	// Agents are the profiles the pull delivered; with an error, the ones it
+	// read before it failed.
+	Agents []telemetry.InventoryAgent
+	Err    error
+}
+
+// PullInventories pulls every inventory source, one after the other. A
+// failing source does not stop the others. Nothing is kept between runs: an
+// inventory is a snapshot.
+func (r *Runner) PullInventories(ctx context.Context) []InventoryResult {
+	var out []InventoryResult
+	for _, s := range r.Inventories {
+		res := InventoryResult{Name: s.Name, Type: s.Type}
+		res.Err = s.Inventory.PullInventory(ctx, func(a telemetry.InventoryAgent) error {
+			res.Agents = append(res.Agents, a)
+			return nil
+		})
+		if res.Err != nil {
+			r.logf("source %s: %s", s.Name, Describe(s.Name, res.Err))
+		} else {
+			r.logf("source %s: %d inventory records", s.Name, len(res.Agents))
+		}
+		out = append(out, res)
+		if ctx.Err() != nil {
+			break
+		}
+	}
+	return out
 }
 
 // Buffer is a Sink that keeps the events of complete slices: an event

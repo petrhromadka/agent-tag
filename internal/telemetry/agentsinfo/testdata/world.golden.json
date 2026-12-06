@@ -1,0 +1,879 @@
+{
+  "v": 1,
+  "inputs": [
+    {
+      "format": "defender",
+      "file": "export.csv",
+      "events": 61
+    },
+    {
+      "format": "agentsinfo",
+      "file": "AgentsInfo.csv",
+      "events": 8
+    }
+  ],
+  "counts": {
+    "events": 61,
+    "processes": 32,
+    "devices": 2,
+    "agents": 9,
+    "verified": 1,
+    "mine": 1,
+    "other_owner": 1,
+    "claim_invalid": 6,
+    "untagged": 1
+  },
+  "processes": [
+    {
+      "device": "build-1.example.com",
+      "pid": 1001,
+      "start": "2026-12-01T10:01:00Z",
+      "role": "launcher",
+      "verdict": "verified",
+      "launch": "run",
+      "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001",
+      "kid": "56475aa75463474c0285df5dbf2bcab7",
+      "owner": "Platform team",
+      "agent": "release-bot",
+      "kind": "claude-code",
+      "purpose": "release automation",
+      "mine": true,
+      "claims_my_key": true,
+      "tag_source": "registry",
+      "links": {
+        "entra_agent_id": "00000000-0000-0000-0000-00000000c0de"
+      },
+      "name": "agent-tag.exe",
+      "image": "C:\\Program Files\\agent-tag\\agent-tag.exe",
+      "account": {
+        "id": "S-1-5-21-1000-1000-1000-1001",
+        "name": "EXAMPLE\\builder",
+        "upn": "builder@example.com"
+      },
+      "agent_process": {
+        "pid": 1002,
+        "start": "2026-12-01T10:01:00.25Z",
+        "name": "claude.exe"
+      },
+      "sources": [
+        "defender"
+      ]
+    },
+    {
+      "device": "build-1.example.com",
+      "pid": 1002,
+      "start": "2026-12-01T10:01:00.25Z",
+      "role": "agent",
+      "verdict": "verified",
+      "launch": "run",
+      "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001",
+      "kid": "56475aa75463474c0285df5dbf2bcab7",
+      "owner": "Platform team",
+      "agent": "release-bot",
+      "kind": "claude-code",
+      "purpose": "release automation",
+      "mine": true,
+      "claims_my_key": true,
+      "tag_source": "registry",
+      "links": {
+        "entra_agent_id": "00000000-0000-0000-0000-00000000c0de"
+      },
+      "name": "claude.exe",
+      "image": "C:\\Users\\builder\\.local\\bin\\claude.exe",
+      "sha256": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+      "account": {
+        "id": "S-1-5-21-1000-1000-1000-1001",
+        "name": "EXAMPLE\\builder",
+        "upn": "builder@example.com"
+      },
+      "catalog_agent": "Claude Code",
+      "launcher": {
+        "pid": 1001,
+        "start": "2026-12-01T10:01:00Z",
+        "name": "agent-tag.exe"
+      },
+      "sources": [
+        "defender"
+      ]
+    },
+    {
+      "device": "build-1.example.com",
+      "pid": 1003,
+      "start": "2026-12-01T10:01:01.25Z",
+      "role": "descendant",
+      "verdict": "verified",
+      "launch": "run",
+      "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001",
+      "kid": "56475aa75463474c0285df5dbf2bcab7",
+      "owner": "Platform team",
+      "agent": "release-bot",
+      "kind": "claude-code",
+      "purpose": "release automation",
+      "mine": true,
+      "claims_my_key": true,
+      "tag_source": "registry",
+      "links": {
+        "entra_agent_id": "00000000-0000-0000-0000-00000000c0de"
+      },
+      "name": "node.exe",
+      "image": "C:\\Program Files\\nodejs\\node.exe",
+      "sha256": "4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e",
+      "account": {
+        "id": "S-1-5-21-1000-1000-1000-1001",
+        "name": "EXAMPLE\\builder",
+        "upn": "builder@example.com"
+      },
+      "launcher": {
+        "pid": 1001,
+        "start": "2026-12-01T10:01:00Z",
+        "name": "agent-tag.exe"
+      },
+      "agent_process": {
+        "pid": 1002,
+        "start": "2026-12-01T10:01:00.25Z",
+        "name": "claude.exe"
+      },
+      "sources": [
+        "defender"
+      ]
+    },
+    {
+      "device": "build-1.example.com",
+      "pid": 2001,
+      "start": "2026-12-01T10:02:00Z",
+      "role": "launcher",
+      "verdict": "claim-invalid",
+      "reason": "launcher-not-genuine",
+      "detail": "the launcher C:\\Users\\builder\\AppData\\Local\\Temp\\agent-tag.exe (sha256 ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff) is not a known agent-tag build",
+      "launch": "run",
+      "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001",
+      "kid": "56475aa75463474c0285df5dbf2bcab7",
+      "owner": "Platform team",
+      "agent": "release-bot",
+      "kind": "claude-code",
+      "purpose": "release automation",
+      "mine": false,
+      "claims_my_key": true,
+      "tag_source": "registry",
+      "links": {
+        "entra_agent_id": "00000000-0000-0000-0000-00000000c0de"
+      },
+      "name": "agent-tag.exe",
+      "image": "C:\\Users\\builder\\AppData\\Local\\Temp\\agent-tag.exe",
+      "sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "account": {
+        "id": "S-1-5-21-1000-1000-1000-1001",
+        "name": "EXAMPLE\\builder",
+        "upn": "builder@example.com"
+      },
+      "agent_process": {
+        "pid": 2002,
+        "start": "2026-12-01T10:02:00.25Z",
+        "name": "claude.exe"
+      },
+      "sources": [
+        "defender"
+      ]
+    },
+    {
+      "device": "build-1.example.com",
+      "pid": 2002,
+      "start": "2026-12-01T10:02:00.25Z",
+      "role": "agent",
+      "verdict": "claim-invalid",
+      "reason": "launcher-not-genuine",
+      "detail": "the launcher C:\\Users\\builder\\AppData\\Local\\Temp\\agent-tag.exe (sha256 ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff) is not a known agent-tag build",
+      "launch": "run",
+      "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001",
+      "kid": "56475aa75463474c0285df5dbf2bcab7",
+      "owner": "Platform team",
+      "agent": "release-bot",
+      "kind": "claude-code",
+      "purpose": "release automation",
+      "mine": false,
+      "claims_my_key": true,
+      "tag_source": "registry",
+      "links": {
+        "entra_agent_id": "00000000-0000-0000-0000-00000000c0de"
+      },
+      "name": "claude.exe",
+      "image": "C:\\Users\\builder\\.local\\bin\\claude.exe",
+      "sha256": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+      "account": {
+        "id": "S-1-5-21-1000-1000-1000-1001",
+        "name": "EXAMPLE\\builder",
+        "upn": "builder@example.com"
+      },
+      "catalog_agent": "Claude Code",
+      "launcher": {
+        "pid": 2001,
+        "start": "2026-12-01T10:02:00Z",
+        "name": "agent-tag.exe"
+      },
+      "sources": [
+        "defender"
+      ]
+    },
+    {
+      "device": "build-1.example.com",
+      "pid": 3001,
+      "start": "2026-12-01T10:03:00Z",
+      "role": "launcher",
+      "verdict": "claim-invalid",
+      "reason": "binding-mismatch:exe",
+      "detail": "the launched process runs C:\\Users\\builder\\AppData\\Local\\Temp\\claude.exe (sha256:e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1; signature not recorded); the tag allows sha256:c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+      "launch": "run",
+      "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001",
+      "kid": "56475aa75463474c0285df5dbf2bcab7",
+      "owner": "Platform team",
+      "agent": "release-bot",
+      "kind": "claude-code",
+      "purpose": "release automation",
+      "mine": false,
+      "claims_my_key": true,
+      "tag_source": "registry",
+      "links": {
+        "entra_agent_id": "00000000-0000-0000-0000-00000000c0de"
+      },
+      "name": "agent-tag.exe",
+      "image": "C:\\Program Files\\agent-tag\\agent-tag.exe",
+      "account": {
+        "id": "S-1-5-21-1000-1000-1000-1001",
+        "name": "EXAMPLE\\builder",
+        "upn": "builder@example.com"
+      },
+      "agent_process": {
+        "pid": 3002,
+        "start": "2026-12-01T10:03:00.25Z",
+        "name": "claude.exe"
+      },
+      "sources": [
+        "defender"
+      ]
+    },
+    {
+      "device": "build-1.example.com",
+      "pid": 3002,
+      "start": "2026-12-01T10:03:00.25Z",
+      "role": "agent",
+      "verdict": "claim-invalid",
+      "reason": "binding-mismatch:exe",
+      "detail": "the launched process runs C:\\Users\\builder\\AppData\\Local\\Temp\\claude.exe (sha256:e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1; signature not recorded); the tag allows sha256:c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+      "launch": "run",
+      "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001",
+      "kid": "56475aa75463474c0285df5dbf2bcab7",
+      "owner": "Platform team",
+      "agent": "release-bot",
+      "kind": "claude-code",
+      "purpose": "release automation",
+      "mine": false,
+      "claims_my_key": true,
+      "tag_source": "registry",
+      "links": {
+        "entra_agent_id": "00000000-0000-0000-0000-00000000c0de"
+      },
+      "name": "claude.exe",
+      "image": "C:\\Users\\builder\\AppData\\Local\\Temp\\claude.exe",
+      "sha256": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
+      "account": {
+        "id": "S-1-5-21-1000-1000-1000-1001",
+        "name": "EXAMPLE\\builder",
+        "upn": "builder@example.com"
+      },
+      "catalog_agent": "Claude Code",
+      "launcher": {
+        "pid": 3001,
+        "start": "2026-12-01T10:03:00Z",
+        "name": "agent-tag.exe"
+      },
+      "sources": [
+        "defender"
+      ]
+    },
+    {
+      "device": "build-1.example.com",
+      "pid": 4001,
+      "start": "2026-12-01T10:04:00Z",
+      "role": "launcher",
+      "verdict": "claim-invalid",
+      "reason": "binding-mismatch:user",
+      "detail": "the launched process runs as EXAMPLE\\intruder / S-1-5-21-1000-1000-1000-1002 / intruder@example.com; the tag allows sid:S-1-5-21-1000-1000-1000-1001; uid:1001; user:EXAMPLE\\builder",
+      "launch": "run",
+      "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001",
+      "kid": "56475aa75463474c0285df5dbf2bcab7",
+      "owner": "Platform team",
+      "agent": "release-bot",
+      "kind": "claude-code",
+      "purpose": "release automation",
+      "mine": false,
+      "claims_my_key": true,
+      "tag_source": "registry",
+      "links": {
+        "entra_agent_id": "00000000-0000-0000-0000-00000000c0de"
+      },
+      "name": "agent-tag.exe",
+      "image": "C:\\Program Files\\agent-tag\\agent-tag.exe",
+      "account": {
+        "id": "S-1-5-21-1000-1000-1000-1002",
+        "name": "EXAMPLE\\intruder",
+        "upn": "intruder@example.com"
+      },
+      "agent_process": {
+        "pid": 4002,
+        "start": "2026-12-01T10:04:00.25Z",
+        "name": "claude.exe"
+      },
+      "sources": [
+        "defender"
+      ]
+    },
+    {
+      "device": "build-1.example.com",
+      "pid": 4002,
+      "start": "2026-12-01T10:04:00.25Z",
+      "role": "agent",
+      "verdict": "claim-invalid",
+      "reason": "binding-mismatch:user",
+      "detail": "the launched process runs as EXAMPLE\\intruder / S-1-5-21-1000-1000-1000-1002 / intruder@example.com; the tag allows sid:S-1-5-21-1000-1000-1000-1001; uid:1001; user:EXAMPLE\\builder",
+      "launch": "run",
+      "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001",
+      "kid": "56475aa75463474c0285df5dbf2bcab7",
+      "owner": "Platform team",
+      "agent": "release-bot",
+      "kind": "claude-code",
+      "purpose": "release automation",
+      "mine": false,
+      "claims_my_key": true,
+      "tag_source": "registry",
+      "links": {
+        "entra_agent_id": "00000000-0000-0000-0000-00000000c0de"
+      },
+      "name": "claude.exe",
+      "image": "C:\\Users\\builder\\.local\\bin\\claude.exe",
+      "sha256": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+      "account": {
+        "id": "S-1-5-21-1000-1000-1000-1002",
+        "name": "EXAMPLE\\intruder",
+        "upn": "intruder@example.com"
+      },
+      "catalog_agent": "Claude Code",
+      "launcher": {
+        "pid": 4001,
+        "start": "2026-12-01T10:04:00Z",
+        "name": "agent-tag.exe"
+      },
+      "sources": [
+        "defender"
+      ]
+    },
+    {
+      "device": "build-1.example.com",
+      "pid": 6001,
+      "start": "2026-12-01T10:06:00Z",
+      "role": "launcher",
+      "verdict": "claim-invalid",
+      "reason": "revoked",
+      "detail": "the tag was revoked at 2026-11-20T00:00:00Z, before the launched process started at 2026-12-01T10:06:00.25Z",
+      "launch": "run",
+      "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000002",
+      "kid": "56475aa75463474c0285df5dbf2bcab7",
+      "owner": "Platform team",
+      "agent": "triage-bot",
+      "kind": "claude-code",
+      "purpose": "issue triage",
+      "mine": false,
+      "claims_my_key": true,
+      "tag_source": "registry",
+      "name": "agent-tag.exe",
+      "image": "C:\\Program Files\\agent-tag\\agent-tag.exe",
+      "account": {
+        "id": "S-1-5-21-1000-1000-1000-1001",
+        "name": "EXAMPLE\\builder",
+        "upn": "builder@example.com"
+      },
+      "agent_process": {
+        "pid": 6002,
+        "start": "2026-12-01T10:06:00.25Z",
+        "name": "claude.exe"
+      },
+      "sources": [
+        "defender"
+      ]
+    },
+    {
+      "device": "build-1.example.com",
+      "pid": 6002,
+      "start": "2026-12-01T10:06:00.25Z",
+      "role": "agent",
+      "verdict": "claim-invalid",
+      "reason": "revoked",
+      "detail": "the tag was revoked at 2026-11-20T00:00:00Z, before the launched process started at 2026-12-01T10:06:00.25Z",
+      "launch": "run",
+      "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000002",
+      "kid": "56475aa75463474c0285df5dbf2bcab7",
+      "owner": "Platform team",
+      "agent": "triage-bot",
+      "kind": "claude-code",
+      "purpose": "issue triage",
+      "mine": false,
+      "claims_my_key": true,
+      "tag_source": "registry",
+      "name": "claude.exe",
+      "image": "C:\\Users\\builder\\.local\\bin\\claude.exe",
+      "sha256": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+      "account": {
+        "id": "S-1-5-21-1000-1000-1000-1001",
+        "name": "EXAMPLE\\builder",
+        "upn": "builder@example.com"
+      },
+      "catalog_agent": "Claude Code",
+      "launcher": {
+        "pid": 6001,
+        "start": "2026-12-01T10:06:00Z",
+        "name": "agent-tag.exe"
+      },
+      "sources": [
+        "defender"
+      ]
+    },
+    {
+      "device": "build-1.example.com",
+      "pid": 7001,
+      "start": "2026-12-01T10:07:00Z",
+      "role": "launcher",
+      "verdict": "claim-invalid",
+      "reason": "unknown-tag",
+      "detail": "tag agt2_56475aa75463474c0285df5dbf2bcab7_deadbeefdeadbeef is in no trusted registry or store the reconciler read",
+      "launch": "run",
+      "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_deadbeefdeadbeef",
+      "kid": "56475aa75463474c0285df5dbf2bcab7",
+      "mine": false,
+      "claims_my_key": true,
+      "name": "agent-tag.exe",
+      "image": "C:\\Program Files\\agent-tag\\agent-tag.exe",
+      "account": {
+        "id": "S-1-5-21-1000-1000-1000-1001",
+        "name": "EXAMPLE\\builder",
+        "upn": "builder@example.com"
+      },
+      "agent_process": {
+        "pid": 7002,
+        "start": "2026-12-01T10:07:00.25Z",
+        "name": "claude.exe"
+      },
+      "sources": [
+        "defender"
+      ]
+    },
+    {
+      "device": "build-1.example.com",
+      "pid": 7002,
+      "start": "2026-12-01T10:07:00.25Z",
+      "role": "agent",
+      "verdict": "claim-invalid",
+      "reason": "unknown-tag",
+      "detail": "tag agt2_56475aa75463474c0285df5dbf2bcab7_deadbeefdeadbeef is in no trusted registry or store the reconciler read",
+      "launch": "run",
+      "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_deadbeefdeadbeef",
+      "kid": "56475aa75463474c0285df5dbf2bcab7",
+      "mine": false,
+      "claims_my_key": true,
+      "name": "claude.exe",
+      "image": "C:\\Users\\builder\\.local\\bin\\claude.exe",
+      "sha256": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+      "account": {
+        "id": "S-1-5-21-1000-1000-1000-1001",
+        "name": "EXAMPLE\\builder",
+        "upn": "builder@example.com"
+      },
+      "catalog_agent": "Claude Code",
+      "launcher": {
+        "pid": 7001,
+        "start": "2026-12-01T10:07:00Z",
+        "name": "agent-tag.exe"
+      },
+      "sources": [
+        "defender"
+      ]
+    },
+    {
+      "device": "build-1.example.com",
+      "pid": 8001,
+      "start": "2026-12-01T10:08:00Z",
+      "role": "agent",
+      "verdict": "untagged",
+      "detail": "Claude Code (by shim script) with no agent-tag launcher among its recorded ancestors",
+      "mine": false,
+      "name": "cmd.exe",
+      "image": "C:\\Windows\\System32\\cmd.exe",
+      "account": {
+        "id": "S-1-5-21-1000-1000-1000-1001",
+        "name": "EXAMPLE\\builder",
+        "upn": "builder@example.com"
+      },
+      "catalog_agent": "Claude Code",
+      "sources": [
+        "defender"
+      ]
+    },
+    {
+      "device": "build-1.example.com",
+      "pid": 8002,
+      "start": "2026-12-01T10:08:00.25Z",
+      "role": "descendant",
+      "verdict": "untagged",
+      "detail": "Claude Code (by shim script) with no agent-tag launcher among its recorded ancestors",
+      "mine": false,
+      "name": "node.exe",
+      "image": "C:\\Program Files\\nodejs\\node.exe",
+      "sha256": "4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e",
+      "account": {
+        "id": "S-1-5-21-1000-1000-1000-1001",
+        "name": "EXAMPLE\\builder",
+        "upn": "builder@example.com"
+      },
+      "catalog_agent": "Claude Code",
+      "agent_process": {
+        "pid": 8001,
+        "start": "2026-12-01T10:08:00Z",
+        "name": "cmd.exe"
+      },
+      "sources": [
+        "defender"
+      ]
+    },
+    {
+      "device": "build-1.example.com",
+      "pid": 10001,
+      "start": "2026-12-01T10:10:00Z",
+      "role": "launcher",
+      "verdict": "other-owner",
+      "launch": "run",
+      "tag_id": "agt2_03396219237f75a64f12aeb7f39723ab_0000000000000003",
+      "kid": "03396219237f75a64f12aeb7f39723ab",
+      "owner": "Data team",
+      "agent": "etl-bot",
+      "kind": "codex",
+      "purpose": "nightly ETL fixes",
+      "mine": false,
+      "tag_source": "registry",
+      "name": "agent-tag.exe",
+      "image": "C:\\Program Files\\agent-tag\\agent-tag.exe",
+      "account": {
+        "id": "S-1-5-21-1000-1000-1000-1001",
+        "name": "EXAMPLE\\builder",
+        "upn": "builder@example.com"
+      },
+      "agent_process": {
+        "pid": 10002,
+        "start": "2026-12-01T10:10:00.25Z",
+        "name": "codex.exe"
+      },
+      "sources": [
+        "defender"
+      ]
+    },
+    {
+      "device": "build-1.example.com",
+      "pid": 10002,
+      "start": "2026-12-01T10:10:00.25Z",
+      "role": "agent",
+      "verdict": "other-owner",
+      "launch": "run",
+      "tag_id": "agt2_03396219237f75a64f12aeb7f39723ab_0000000000000003",
+      "kid": "03396219237f75a64f12aeb7f39723ab",
+      "owner": "Data team",
+      "agent": "etl-bot",
+      "kind": "codex",
+      "purpose": "nightly ETL fixes",
+      "mine": false,
+      "tag_source": "registry",
+      "name": "codex.exe",
+      "image": "C:\\Users\\builder\\AppData\\Local\\Programs\\codex\\codex.exe",
+      "sha256": "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0",
+      "account": {
+        "id": "S-1-5-21-1000-1000-1000-1001",
+        "name": "EXAMPLE\\builder",
+        "upn": "builder@example.com"
+      },
+      "catalog_agent": "Codex CLI",
+      "launcher": {
+        "pid": 10001,
+        "start": "2026-12-01T10:10:00Z",
+        "name": "agent-tag.exe"
+      },
+      "sources": [
+        "defender"
+      ]
+    },
+    {
+      "device": "build-2.example.com",
+      "pid": 5001,
+      "start": "2026-12-01T10:05:00Z",
+      "role": "launcher",
+      "verdict": "claim-invalid",
+      "reason": "binding-mismatch:host",
+      "detail": "the launch ran on build-2.example.com; the tag allows build-1.example.com",
+      "launch": "run",
+      "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001",
+      "kid": "56475aa75463474c0285df5dbf2bcab7",
+      "owner": "Platform team",
+      "agent": "release-bot",
+      "kind": "claude-code",
+      "purpose": "release automation",
+      "mine": false,
+      "claims_my_key": true,
+      "tag_source": "registry",
+      "links": {
+        "entra_agent_id": "00000000-0000-0000-0000-00000000c0de"
+      },
+      "name": "agent-tag.exe",
+      "image": "C:\\Program Files\\agent-tag\\agent-tag.exe",
+      "account": {
+        "id": "S-1-5-21-1000-1000-1000-1001",
+        "name": "EXAMPLE\\builder",
+        "upn": "builder@example.com"
+      },
+      "agent_process": {
+        "pid": 5002,
+        "start": "2026-12-01T10:05:00.25Z",
+        "name": "claude.exe"
+      },
+      "sources": [
+        "defender"
+      ]
+    },
+    {
+      "device": "build-2.example.com",
+      "pid": 5002,
+      "start": "2026-12-01T10:05:00.25Z",
+      "role": "agent",
+      "verdict": "claim-invalid",
+      "reason": "binding-mismatch:host",
+      "detail": "the launch ran on build-2.example.com; the tag allows build-1.example.com",
+      "launch": "run",
+      "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001",
+      "kid": "56475aa75463474c0285df5dbf2bcab7",
+      "owner": "Platform team",
+      "agent": "release-bot",
+      "kind": "claude-code",
+      "purpose": "release automation",
+      "mine": false,
+      "claims_my_key": true,
+      "tag_source": "registry",
+      "links": {
+        "entra_agent_id": "00000000-0000-0000-0000-00000000c0de"
+      },
+      "name": "claude.exe",
+      "image": "C:\\Users\\builder\\.local\\bin\\claude.exe",
+      "sha256": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+      "account": {
+        "id": "S-1-5-21-1000-1000-1000-1001",
+        "name": "EXAMPLE\\builder",
+        "upn": "builder@example.com"
+      },
+      "catalog_agent": "Claude Code",
+      "launcher": {
+        "pid": 5001,
+        "start": "2026-12-01T10:05:00Z",
+        "name": "agent-tag.exe"
+      },
+      "sources": [
+        "defender"
+      ]
+    }
+  ],
+  "inventory": {
+    "counts": {
+      "records": 8,
+      "profiles": 6,
+      "removed": 1,
+      "verified": 0,
+      "other_owner": 1,
+      "claim_invalid": 3,
+      "untagged": 0,
+      "no_process": 2,
+      "unmapped": 0,
+      "auto_approve": 1,
+      "findings": 6
+    },
+    "agents": [
+      {
+        "id": "a1000000-0000-0000-0000-000000000002",
+        "name": "Codex CLI",
+        "vendor": "OpenAI",
+        "version": "0.9.0",
+        "device": "build-1",
+        "account": "EXAMPLE\\builder",
+        "process": "codex.exe",
+        "trusted_process": true,
+        "auto_approve": true,
+        "recorded": "2026-12-01T09:05:00Z",
+        "verdict": "other-owner",
+        "processes": 1,
+        "tag_ids": [
+          "agt2_03396219237f75a64f12aeb7f39723ab_0000000000000003"
+        ],
+        "owners": [
+          "Data team"
+        ],
+        "findings": [
+          "auto-approve"
+        ]
+      },
+      {
+        "id": "a1000000-0000-0000-0000-000000000001",
+        "name": "Claude Code",
+        "vendor": "Anthropic",
+        "version": "2.1.0",
+        "device": "build-1.example.com",
+        "account": "EXAMPLE\\builder",
+        "process": "claude.exe",
+        "trusted_process": true,
+        "auto_approve": false,
+        "recorded": "2026-12-01T09:00:00Z",
+        "verdict": "claim-invalid",
+        "processes": 6,
+        "tag_ids": [
+          "agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001"
+        ],
+        "owners": [
+          "Platform team"
+        ],
+        "findings": [
+          "inventoried-untagged"
+        ]
+      },
+      {
+        "id": "a1000000-0000-0000-0000-000000000006",
+        "name": "Cursor",
+        "vendor": "Anysphere",
+        "version": "1.5.0",
+        "device": "build-1.example.com",
+        "account": "EXAMPLE\\builder",
+        "process": "Cursor.exe",
+        "trusted_process": true,
+        "auto_approve": false,
+        "recorded": "2026-12-01T09:09:00Z",
+        "verdict": "no-process",
+        "processes": 0,
+        "findings": [
+          "inventoried-untagged"
+        ]
+      },
+      {
+        "id": "a1000000-0000-0000-0000-000000000005",
+        "name": "Gemini CLI",
+        "vendor": "Google",
+        "version": "0.4.0",
+        "device": "build-1.example.com",
+        "account": "EXAMPLE\\builder",
+        "process": "node.exe",
+        "trusted_process": true,
+        "auto_approve": false,
+        "recorded": "2026-12-01T09:08:00Z",
+        "verdict": "no-process",
+        "processes": 0,
+        "findings": [
+          "inventoried-untagged"
+        ]
+      },
+      {
+        "id": "a1000000-0000-0000-0000-000000000003",
+        "name": "Claude Code",
+        "vendor": "Anthropic",
+        "version": "2.1.0",
+        "device": "build-1.example.com",
+        "account": "EXAMPLE\\intruder",
+        "process": "claude.exe",
+        "trusted_process": true,
+        "auto_approve": false,
+        "recorded": "2026-12-01T09:06:00Z",
+        "verdict": "claim-invalid",
+        "processes": 1,
+        "findings": [
+          "inventoried-untagged"
+        ]
+      },
+      {
+        "id": "a1000000-0000-0000-0000-000000000004",
+        "name": "Claude Code",
+        "vendor": "Anthropic",
+        "version": "2.1.0",
+        "device": "build-2.example.com",
+        "account": "EXAMPLE\\builder",
+        "process": "claude.exe",
+        "trusted_process": true,
+        "auto_approve": false,
+        "recorded": "2026-12-01T09:07:00Z",
+        "verdict": "claim-invalid",
+        "processes": 1,
+        "findings": [
+          "inventoried-untagged"
+        ]
+      }
+    ],
+    "findings": [
+      {
+        "finding": "inventoried-untagged",
+        "reason": "untagged",
+        "device": "build-1.example.com",
+        "account": "EXAMPLE\\builder",
+        "agent": "Claude Code",
+        "agent_id": "a1000000-0000-0000-0000-000000000001",
+        "processes": 6,
+        "detail": "Defender lists the agent, and 1 of its 6 agent processes ran without an agent-tag launcher and 4 claim a tag that does not hold"
+      },
+      {
+        "finding": "inventoried-untagged",
+        "reason": "claim-invalid",
+        "device": "build-1.example.com",
+        "account": "EXAMPLE\\intruder",
+        "agent": "Claude Code",
+        "agent_id": "a1000000-0000-0000-0000-000000000003",
+        "processes": 1,
+        "detail": "Defender lists the agent, and no valid tag stands behind it: each of its 1 agent processes claims a tag that does not hold"
+      },
+      {
+        "finding": "inventoried-untagged",
+        "reason": "no-process",
+        "device": "build-1.example.com",
+        "account": "EXAMPLE\\builder",
+        "agent": "Cursor",
+        "agent_id": "a1000000-0000-0000-0000-000000000006",
+        "detail": "Defender lists the agent, and the telemetry has no process of it for this device and account, so no tag can be shown (an agent that has not run in the window, or telemetry that does not cover the device)"
+      },
+      {
+        "finding": "inventoried-untagged",
+        "reason": "no-process",
+        "device": "build-1.example.com",
+        "account": "EXAMPLE\\builder",
+        "agent": "Gemini CLI",
+        "agent_id": "a1000000-0000-0000-0000-000000000005",
+        "detail": "Defender lists the agent, and the telemetry has no process of it for this device and account, so no tag can be shown (an agent that has not run in the window, or telemetry that does not cover the device)"
+      },
+      {
+        "finding": "inventoried-untagged",
+        "reason": "claim-invalid",
+        "device": "build-2.example.com",
+        "account": "EXAMPLE\\builder",
+        "agent": "Claude Code",
+        "agent_id": "a1000000-0000-0000-0000-000000000004",
+        "processes": 1,
+        "detail": "Defender lists the agent, and no valid tag stands behind it: each of its 1 agent processes claims a tag that does not hold"
+      },
+      {
+        "finding": "auto-approve",
+        "reason": "tag-does-not-allow",
+        "device": "build-1",
+        "account": "EXAMPLE\\builder",
+        "agent": "Codex CLI",
+        "agent_id": "a1000000-0000-0000-0000-000000000002",
+        "tag_id": "agt2_03396219237f75a64f12aeb7f39723ab_0000000000000003",
+        "owner": "Data team",
+        "processes": 1,
+        "detail": "Defender records auto-approve for this agent, and the tag of one of its processes does not allow it (a tag that declares no modes allows interactive runs only)"
+      }
+    ]
+  }
+}

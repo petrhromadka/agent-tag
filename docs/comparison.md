@@ -11,7 +11,13 @@
   contractor machines, agents Defender's list does not know, and EDRs other than Defender or no
   EDR at all. It does not feed or change Defender's inventory; the hunting query
   [`agentsinfo-owners`](../rules/kql/verdicts/) joins reconcile's verified owners onto it by device,
-  account and agent.
+  account and agent. The other direction is first class too: `reconcile --input agentsinfo:<file>`
+  (or the `defender-agentsinfo` connector) reads the inventory and reports agents Defender lists that
+  no valid tag stands behind (`inventoried-untagged`), verified agents Defender's list does not
+  know (`tagged-not-inventoried`) and agents Defender records with auto-approve under a tag that
+  does not allow it. Defender has no id that ties a local agent's profile to its processes, so the
+  join is by device, account and agent name
+  ([details](reconcile.md#defenders-inventory-of-local-agents-agentsinfo)).
 - **Microsoft Entra Agent ID** (generally available since 2026-06-02) gives agents identities in
   your tenant. It is the right tool when agents authenticate to Microsoft resources. It is
   Microsoft specific, needs a tenant, and does not label a process you start from a terminal on

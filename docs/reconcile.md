@@ -190,6 +190,7 @@ yet.**
 | `falcon` | CrowdStrike Falcon `ProcessRollup2` / `SyntheticProcessRollup2` | See below |
 | `osquery` | osquery `process_events` (Linux) and `es_process_events` (macOS) | See below |
 | `elastic` | Elastic Common Schema process events (Elastic Defend and others) | See below |
+| `agentsinfo` | Microsoft Defender XDR advanced hunting, `AgentsInfo` (an inventory, not process starts) | See [Defender's inventory](#defenders-inventory-of-local-agents-agentsinfo) |
 | `launchlog` | agent-tag's `launches.jsonl` (spec section 7.5) | Self-reported; see above. The `agent-start`, `agent-change` and `agent-stop` records of `agent-tag watch` are skipped. |
 | `events` | The normalized event format, one JSON object per line | [Schema](schema/process-event.schema.json). Write your own converter for any other product. `agent-tag scan --events <file>` writes a machine's process table in this format ([scan.md](scan.md#a-snapshot-for-reconcile)). |
 
@@ -415,6 +416,75 @@ Sources (read 2026-12-04):
   [elastic/endpoint-package](https://github.com/elastic/endpoint-package);
 - the Sysmon ingest pipeline of the Winlogbeat module in [elastic/beats](https://github.com/elastic/beats).
 
+### Defender's inventory of local agents (`agentsinfo`)
+
+Defender discovers the AI agents on onboarded Windows and macOS devices and lists each one in the
+`AgentsInfo` table of advanced hunting (`Platform` is `LocalAgents`): the agent, its version, the
+device, the account, whether its process is trusted, whether it runs with auto-approve, and its MCP
+servers. Defender has no id that ties such a profile to the processes of the agent (`ObservabilityId`
+is empty for local agents), so the two lists never meet. `--input agentsinfo:<file>` reads the
+inventory and joins it with the verdicts by **device, account and agent name**.
+
+```sh
+agent-tag reconcile --registry https://example.com/alice/registry \
+    --input defender:processes.csv --input agentsinfo:agents.csv --out verdicts/
+```
+
+To export the inventory, run [`rules/kql/agentsinfo-export.kql`](../rules/kql/agentsinfo-export.kql)
+in advanced hunting and save the result as CSV or JSON. It keeps the newest record of each profile
+that is not `Deleted` or `Uninstalled` and flattens `RawAgentInfo.localAgentMetadata` into plain
+columns. The raw table, saved as it is, works as well: the reader finds the same members in
+`RawAgentInfo` (a JSON object, or the text of one), and takes the name of the agent from `AgentName`
+or `Name`, because Microsoft's pages disagree on the column. The reader emits every record and
+reconcile keeps the newest per `AgentId`. The connector `defender-agentsinfo` pulls the same query
+through Microsoft Graph, so `reconcile --from <source>` joins the inventory without an export step
+([connectors](connectors/microsoft.md#defender-agentsinfo)).
+
+**The join.** A profile and a process are the same agent when the device, the account and the agent
+match:
+
+- the device by its first label, case folded (`AgentsInfo` may record a short host name where
+  `DeviceProcessEvents` has the FQDN);
+- the account by SID when both records have one, else by name without domain and user principal name
+  suffix, case folded; when either side names no account, the device and the agent decide;
+- the agent by the catalog: the `defender_name` of an agent in [`catalog/agents.json`](../catalog/agents.json)
+  is the name Defender gives it (`Claude Code`, `Codex CLI`, ...), and the catalog agent is the one
+  that recognized the process.
+
+A profile gets the worst verdict of the agent processes it matches (`claim-invalid`, `untagged`,
+`other-owner`, `verified`), or `no-process` when none matches, or `unmapped` when the catalog has no
+process for the name Defender gives (an editor, an extension: they have none on purpose).
+
+**Findings.** They are in the `inventory` member of `reconcile.json` and in a section of
+`summary.md`:
+
+| Finding | Reason | Meaning |
+| --- | --- | --- |
+| `inventoried-untagged` | `untagged` | Defender lists the agent, and at least one of its processes ran without an agent-tag launcher. |
+| | `claim-invalid` | Defender lists the agent, and every process that claims a tag claims one that does not hold; no valid tag stands behind it. |
+| | `no-process` | Defender lists the agent, and the telemetry has no process of it for the device and account, so no tag can be shown. An agent that has not run in the window gives this, and so does telemetry that does not cover the device. |
+| `tagged-not-inventoried` | `agent-not-listed` | A verified agent whose product Defender inventories, and Defender has no profile of it for the device and account, though it has other agents of the device. |
+| | `device-not-in-inventory` | The same, and the inventory has no profile of the device at all (not onboarded, no local agent discovery, or an export that does not cover it). |
+| `auto-approve` | `tag-does-not-allow` | Defender records `autoApprove` for the agent, and the valid tag of one of its processes does not allow it. A tag that declares no modes allows interactive runs only. |
+
+A verified agent of a product Defender's inventory does not name (it has no `defender_name`) cannot
+be joined; the summary counts these instead of reporting them. Defender does not list the agents of
+editors that have no process of their own either.
+
+What the inventory does not change: the verdict of a process. Reconcile decides it from the
+telemetry; the inventory adds what Defender knows. The `lookup.csv` and its fixed columns are the
+same with and without an inventory.
+
+Sources (read 2026-12-06):
+
+- [AgentsInfo table](https://learn.microsoft.com/en-us/defender-xdr/advanced-hunting-agentsinfo-table)
+- [Discover local AI agents with Defender (general availability, 2026-10-29)](https://techcommunity.microsoft.com/blog/microsoftthreatprotectionblog/now-generally-available-discover-local-ai-agents-with-microsoft-defender/4568216)
+- [No join key for local agents (Hybrid Brothers, 2026-07-10)](https://hybridbrothers.com/posts/agentinfo-cloudappevents-correlation)
+- The members of `localAgentMetadata` come from practitioners' queries, not from Microsoft's
+  reference: [ZeroToTrust](https://zerototrust.tech/discover-local-ai-agents-microsoft-defender-endpoint/),
+  [securesein](https://securesein.com/blog/defender-local-ai-agent-protection/),
+  [IT trip](https://en.ittrip.xyz/windows-defender/defender-ai-agent-discovery).
+
 ## Gateway logs
 
 An [`agent-tag gateway`](gateway.md) verifies the proof that `agent-tag run --proxy` signs into each
@@ -515,6 +585,8 @@ not show what the agent did around its hooks ([limits](limits.md), limit 20).
 - the inputs and the counts;
 - with `--gateway-log`, the member `llm` (see [Gateway logs](#gateway-logs));
 - with `--action-log`, the member `actions` (see [Action logs](#action-logs));
+- with an `agentsinfo` input, the member `inventory`: the counts, the current profiles with their
+  verdicts and the findings (see [Defender's inventory](#defenders-inventory-of-local-agents-agentsinfo));
 - one entry per process that belongs to a launch or to an untagged agent. Each entry has its
   role (`launcher`, `agent` or `descendant`), the verdict, reason and detail, and the tag (id, key,
   owner, agent, kind, purpose, and `links` such as `entra_agent_id`). It also has the image,
@@ -554,6 +626,7 @@ how to publish it. The connectors pull the telemetry and push the lookup for you
 - launchers without a recorded agent process;
 - with `--gateway-log`, the LLM usage through the gateway and its findings;
 - with `--action-log`, the tool calls per launch and their findings;
+- with an `agentsinfo` input, Defender's inventory: its findings and the profiles;
 - notes and input problems.
 
 All three are deterministic: the same inputs give the same bytes on every operating system.
@@ -606,6 +679,13 @@ trust problem (or, with connectors, a source or target that failed), and 2 a usa
   documentation as of 2026-12-04. Check the first run against your own data.
 - **Only processes are judged.** Agents that run inside an editor, in a browser or in the cloud
   never appear in endpoint process telemetry.
+- **The inventory join is by names.** Defender gives local agents no id that matches a process, so
+  `agentsinfo` joins by device, account and the catalog's name of the agent. Two devices that differ
+  only after the first dot, or two accounts that differ only in the domain, are not told apart.
+  `inventoried-untagged` with the reason `no-process` can mean an agent that did not run in the window,
+  and `tagged-not-inventoried` can mean a profile older than the hunting window that Defender did not
+  write again (whether it rewrites an unchanged profile is not documented). Defender lists Windows and
+  macOS agents, not Linux.
 
 ## A report to hand on
 

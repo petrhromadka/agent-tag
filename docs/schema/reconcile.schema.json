@@ -218,6 +218,77 @@
           }
         }
       }
+    },
+    "inventory": {
+      "type": "object",
+      "description": "Present when an inventory was given (--input agentsinfo:<file>, or a defender-agentsinfo source): Defender's inventory of local AI agents joined with the verdicts by device, account and agent.",
+      "required": ["counts", "agents"],
+      "properties": {
+        "counts": {
+          "type": "object",
+          "required": ["records", "profiles", "verified", "other_owner", "claim_invalid", "untagged", "no_process", "unmapped", "auto_approve", "findings"],
+          "properties": {
+            "records": {"type": "integer", "description": "Records the inventory had."},
+            "profiles": {"type": "integer", "description": "Current agents: the newest record of each AgentId, without removed ones."},
+            "removed": {"type": "integer", "description": "Agents whose newest record says Deleted or Uninstalled."},
+            "verified": {"type": "integer"},
+            "other_owner": {"type": "integer"},
+            "claim_invalid": {"type": "integer"},
+            "untagged": {"type": "integer"},
+            "no_process": {"type": "integer", "description": "Profiles with no agent process of the device, account and agent in the telemetry."},
+            "unmapped": {"type": "integer", "description": "Profiles of an agent the catalog has no process for under the name the inventory gives."},
+            "auto_approve": {"type": "integer", "description": "Profiles whose agent runs with auto-approve."},
+            "not_listable": {"type": "integer", "description": "Verified agent processes of products the inventory does not name."},
+            "findings": {"type": "integer"}
+          }
+        },
+        "agents": {
+          "type": "array",
+          "description": "Current profiles, ordered by device, account, name and id.",
+          "items": {
+            "type": "object",
+            "required": ["name", "device", "verdict", "processes"],
+            "properties": {
+              "id": {"type": "string", "description": "The inventory's id of the profile (AgentId)."},
+              "name": {"type": "string", "description": "The agent as the inventory names it."},
+              "vendor": {"type": "string"},
+              "version": {"type": "string"},
+              "device": {"type": "string"},
+              "account": {"type": "string"},
+              "process": {"type": "string", "description": "The process name the inventory relates to the agent."},
+              "trusted_process": {"type": "boolean", "description": "Absent when the inventory does not say."},
+              "auto_approve": {"type": "boolean", "description": "Absent when the inventory does not say."},
+              "mcp_servers": {"type": "array", "items": {"type": "string"}, "description": "Names of the MCP servers configured for the agent, remote and local."},
+              "recorded": {"type": "string", "description": "When the profile was recorded."},
+              "verdict": {"enum": ["claim-invalid", "untagged", "other-owner", "verified", "no-process", "unmapped"], "description": "The worst verdict of the agent processes that match, or no-process or unmapped."},
+              "processes": {"type": "integer", "description": "Agent processes that match."},
+              "tag_ids": {"type": "array", "items": {"type": "string"}},
+              "owners": {"type": "array", "items": {"type": "string"}},
+              "findings": {"type": "array", "items": {"type": "string"}}
+            }
+          }
+        },
+        "findings": {
+          "type": "array",
+          "description": "Ordered by kind (inventoried-untagged, auto-approve, tagged-not-inventoried), device and agent.",
+          "items": {
+            "type": "object",
+            "required": ["finding", "device", "agent", "detail"],
+            "properties": {
+              "finding": {"enum": ["inventoried-untagged", "tagged-not-inventoried", "auto-approve"]},
+              "reason": {"enum": ["untagged", "claim-invalid", "no-process", "agent-not-listed", "device-not-in-inventory", "tag-does-not-allow"]},
+              "device": {"type": "string"},
+              "account": {"type": "string"},
+              "agent": {"type": "string", "description": "The agent as the inventory names it, or the catalog's name for a verified agent the inventory lacks."},
+              "agent_id": {"type": "string", "description": "The inventory's id of the profile (not for tagged-not-inventoried)."},
+              "tag_id": {"type": "string"},
+              "owner": {"type": "string"},
+              "processes": {"type": "integer"},
+              "detail": {"type": "string"}
+            }
+          }
+        }
+      }
     }
   },
   "$defs": {
