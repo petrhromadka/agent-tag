@@ -1,6 +1,9 @@
 package integrate
 
-import "strings"
+import (
+	"strconv"
+	"strings"
+)
 
 // codexShell is the shell Codex runs hook commands through: $SHELL -lc on
 // Unix, %COMSPEC% /C on Windows.
@@ -31,6 +34,10 @@ func codexPlan(o Options) (*Plan, error) {
 			b.WriteString("\n[[hooks." + ev + "]]\n\n[[hooks." + ev + ".hooks]]\n")
 			b.WriteString("type = \"command\"\ncommand = " + tomlString(cmd) + "\ntimeout = 30\n")
 		}
+		for _, ev := range o.auditEvents() {
+			b.WriteString("\n[[hooks." + ev + "]]\n\n[[hooks." + ev + ".hooks]]\n")
+			b.WriteString("type = \"command\"\ncommand = " + tomlString(o.toolCommand(o.codexShell(), Codex, ev)) + "\ntimeout = " + strconv.Itoa(toolHookTimeout) + "\n")
+		}
 		p.Enforced = true
 		p.Enforcement = "allow_managed_hooks_only (only honoured in requirements.toml) skips user, project, session and plugin hooks, managed hooks are trusted by policy without review, and [features] hooks = true pins hooks on. " +
 			"The Codex CLI, the IDE extension and the desktop app share these configuration layers; enforcement in the IDE extension and the desktop app is not verified. " + unverified
@@ -41,9 +48,13 @@ func codexPlan(o Options) (*Plan, error) {
 			Note:    "Merge it into an existing requirements.toml. On macOS an MDM profile can deliver it base64 encoded in the com.openai.codex preference domain, key requirements_toml_base64.",
 		}}
 	} else {
+		ev := events(o.FailClosed, hook{Type: "command", Command: cmd, Timeout: hookTimeout})
+		o.addToolHooks(ev, func(e string) hook {
+			return hook{Type: "command", Command: o.toolCommand(o.codexShell(), Codex, e), Timeout: toolHookTimeout}
+		})
 		content, err := marshal(struct {
 			Hooks hookEvents `json:"hooks"`
-		}{events(o.FailClosed, hook{Type: "command", Command: cmd, Timeout: hookTimeout})})
+		}{ev})
 		if err != nil {
 			return nil, err
 		}
@@ -69,6 +80,7 @@ func codexPlan(o Options) (*Plan, error) {
 	p.Notes = append(p.Notes,
 		"Codex has no configuration key for OpenTelemetry resource attributes, and whether it honours OTEL_RESOURCE_ATTRIBUTES from its environment is unverified, so no attributes are set.",
 	)
+	p.Notes = append(p.Notes, o.auditNotes()...)
 	return p, nil
 }
 

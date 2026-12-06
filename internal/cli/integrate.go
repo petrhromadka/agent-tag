@@ -17,7 +17,7 @@ import (
 func (a *App) integrate(args []string) int {
 	fs, home := a.flags("integrate")
 	fs.Usage = func() {
-		fmt.Fprint(a.Stderr, "Usage: agent-tag integrate <agent> --tag <id> [--managed] [--fail-closed] [--os linux|darwin|windows] [--bin <path>] [--header] [--out <dir>]\n\n"+
+		fmt.Fprint(a.Stderr, "Usage: agent-tag integrate <agent> --tag <id> [--managed] [--fail-closed] [--audit [--record-args]] [--os linux|darwin|windows] [--bin <path>] [--header] [--out <dir>]\n\n"+
 			"Agents: "+strings.Join(integrate.Agents(), ", ")+"\n\n"+
 			"Prints the hook configuration that runs 'agent-tag attach' in the agent's session, and what\n"+
 			"the agent can enforce. The output follows vendor documentation and is not tested live.\n\nFlags:\n")
@@ -26,6 +26,8 @@ func (a *App) integrate(args []string) int {
 	ref := fs.String("tag", "", "tag id to attach (required); its key id and agent name are read from the signed tag when it is known")
 	managed := fs.Bool("managed", false, "generate machine-wide, administrator-owned configuration instead of per-user configuration")
 	failClosed := fs.Bool("fail-closed", false, "make attach fail with status 2 (and where the agent supports it, add a hook that can block)")
+	audit := fs.Bool("audit", false, "also add the agent's tool-call hooks, which run 'agent-tag hook' to record every tool call in the action log (agents without tool hooks are refused)")
+	recordArgs := fs.Bool("record-args", false, "with --audit: record the tool arguments in clear (default: a SHA-256 digest and a short summary only)")
 	osName := fs.String("os", runtime.GOOS, "target operating system: linux, darwin or windows")
 	bin := fs.String("bin", "", "absolute path of agent-tag on the target machines (default: this executable)")
 	header := fs.Bool("header", false, "Claude Code only: also send the signed tag in a "+HeaderName+" header (ANTHROPIC_CUSTOM_HEADERS)")
@@ -43,7 +45,7 @@ func (a *App) integrate(args []string) int {
 		a.errorf("--tag must be a tag id (agt2_...), not %q", *ref)
 		return exitUsage
 	}
-	o := integrate.Options{Agent: pos[0], TagID: *ref, OS: *osName, Managed: *managed, FailClosed: *failClosed}
+	o := integrate.Options{Agent: pos[0], TagID: *ref, OS: *osName, Managed: *managed, FailClosed: *failClosed, Audit: *audit, RecordArgs: *recordArgs}
 	var err error
 	if o.Bin, err = integrateBin(*bin, *osName); err != nil {
 		a.errorf("%v", err)
@@ -61,6 +63,9 @@ func (a *App) integrate(args []string) int {
 	if err != nil {
 		a.errorf("%v", err)
 		return exitUsage
+	}
+	if *recordArgs {
+		a.errorf("note: --record-args puts the arguments of every tool call, which can hold secrets, in clear into the action log")
 	}
 	if *header {
 		a.errorf("note: --header puts the full signed tag into the settings file: a replayable credential that every local user who can read the file can use. " +

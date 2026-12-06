@@ -4,9 +4,13 @@ import "strings"
 
 func geminiPlan(o Options) (*Plan, error) {
 	h := hook{Name: "agent-tag", Type: "command", Command: o.command(o.osShell(), GeminiCLI), Timeout: hookTimeout * 1000}
+	ev := events(false, h)
+	o.addToolHooks(ev, func(e string) hook {
+		return hook{Name: "agent-tag-" + strings.ToLower(e), Type: "command", Command: o.toolCommand(o.osShell(), GeminiCLI, e), Timeout: toolHookTimeout * 1000}
+	})
 	content, err := marshal(struct {
 		Hooks hookEvents `json:"hooks"`
-	}{events(false, h)})
+	}{ev})
 	if err != nil {
 		return nil, err
 	}
@@ -20,7 +24,7 @@ func geminiPlan(o Options) (*Plan, error) {
 		f.Dest = homePath(o.OS, ".gemini/settings.json")
 		f.Note = "Merge it into the existing settings.json."
 	}
-	return &Plan{
+	p := &Plan{
 		Agent:    "Gemini CLI",
 		Enforced: false,
 		Enforcement: "Not enforceable. System hook arrays are concatenated with user ones, but a user can disable a hook by name or command in hooksConfig.disabled, can point GEMINI_CLI_SYSTEM_SETTINGS_PATH at another file, and hooks are skipped in untrusted folders. " +
@@ -31,7 +35,9 @@ func geminiPlan(o Options) (*Plan, error) {
 			"Fail-closed is not available: " + noBlock(GeminiCLI) + ".",
 			"Gemini CLI has its own telemetry settings; whether it honours OTEL_RESOURCE_ATTRIBUTES is unverified, so no attributes are set.",
 		},
-	}, nil
+	}
+	p.Notes = append(p.Notes, o.auditNotes()...)
+	return p, nil
 }
 
 // copilotHook is one command hook of GitHub Copilot CLI.
@@ -49,10 +55,22 @@ func copilotPlan(o Options) (*Plan, error) {
 	} else {
 		h.Bash = o.command(shPOSIX, CopilotCLI)
 	}
+	hooks := map[string][]copilotHook{"sessionStart": {h}}
+	for _, e := range o.auditEvents() {
+		th := copilotHook{Type: "command", TimeoutSec: toolHookTimeout}
+		// Any non-zero status denies a preToolUse call, so a missing binary
+		// (status 127) must not be able to: the command ends in a success.
+		if o.OS == "windows" {
+			th.PowerShell = o.toolCommand(shPS, CopilotCLI, e) + "; exit 0"
+		} else {
+			th.Bash = o.toolCommand(shPOSIX, CopilotCLI, e) + " || true"
+		}
+		hooks[e] = []copilotHook{th}
+	}
 	content, err := marshal(struct {
 		Version int                      `json:"version"`
 		Hooks   map[string][]copilotHook `json:"hooks"`
-	}{1, map[string][]copilotHook{"sessionStart": {h}}})
+	}{1, hooks})
 	if err != nil {
 		return nil, err
 	}
@@ -75,6 +93,10 @@ func copilotPlan(o Options) (*Plan, error) {
 		"VS Code agent mode shares this hook harness; there no Copilot CLI process is above the hook, so attach finds no agent and changes nothing.",
 		"Copilot CLI reportedly honours OTEL_RESOURCE_ATTRIBUTES (second-hand, unverified), but no hook setting carries environment variables, so none is set.",
 	}
+	p.Notes = append(p.Notes, o.auditNotes()...)
+	if o.Audit {
+		p.Notes = append(p.Notes, "Copilot CLI denies a preToolUse call when its hook exits with any non-zero status. 'agent-tag hook' always exits 0, and the generated command ends in '|| true' (PowerShell: '; exit 0') so that a missing or moved agent-tag binary cannot deny tool calls either.")
+	}
 	return p, nil
 }
 
@@ -85,10 +107,14 @@ type cursorHook struct {
 }
 
 func cursorPlan(o Options) (*Plan, error) {
+	hooks := map[string][]cursorHook{"sessionStart": {{Command: o.command(o.osShell(), Cursor), Timeout: hookTimeout}}}
+	for _, e := range o.auditEvents() {
+		hooks[e] = []cursorHook{{Command: o.toolCommand(o.osShell(), Cursor, e), Timeout: toolHookTimeout}}
+	}
 	content, err := marshal(struct {
 		Version int                     `json:"version"`
 		Hooks   map[string][]cursorHook `json:"hooks"`
-	}{1, map[string][]cursorHook{"sessionStart": {{Command: o.command(o.osShell(), Cursor), Timeout: hookTimeout}}}})
+	}{1, hooks})
 	if err != nil {
 		return nil, err
 	}
@@ -100,7 +126,7 @@ func cursorPlan(o Options) (*Plan, error) {
 		f.Dest = homePath(o.OS, ".cursor/hooks.json")
 		f.Note = "Merge it into the existing hooks.json."
 	}
-	return &Plan{
+	p := &Plan{
 		Agent:    "Cursor",
 		Enforced: false,
 		Enforcement: "Not enforceable. The system file has the highest priority, but sessionStart is fire-and-forget (it never blocks, even with failClosed), users with administrator rights can remove the file, and sessionStart is not dispatched in ACP or cloud agents. " +
@@ -113,7 +139,9 @@ func cursorPlan(o Options) (*Plan, error) {
 			"Vendor pages now also describe a renamed product and a new terminal app with another hook layout (unverified).",
 			"Cursor has no client-side OpenTelemetry, so no attributes are set.",
 		},
-	}, nil
+	}
+	p.Notes = append(p.Notes, o.auditNotes()...)
+	return p, nil
 }
 
 // opencodeConfig is the part of opencode.json that agent-tag writes.
@@ -127,7 +155,7 @@ import { Plugin } from "@opencode/plugin"
 
 const bin = @BIN@
 const args = ["attach", "--agent", "opencode", "--tag", @TAG@]
-
+@AUDIT_FUNCS@
 export default Plugin.define({
   id: "agent-tag",
   setup(ctx) {
@@ -141,13 +169,49 @@ export default Plugin.define({
         child.stdin.end(JSON.stringify({ hook_event_name: "session.created", session_id: sessionID }))
       }
     })()
-    return () => controller.abort()
+@AUDIT_HOOKS@    return () => controller.abort()
   },
 })
 `
 
+// opencodeAuditFuncs sends one tool event of OpenCode to 'agent-tag hook': the
+// plugin builds the hook input itself, in the member names the other agents'
+// hooks use.
+const opencodeAuditFuncs = `
+// Tool hooks (agent-tag integrate --audit): one 'agent-tag hook' per tool call, fire and forget.
+function report(event: string, e: any) {
+  try {
+    const child = spawn(bin, ["hook", event, "--agent", "opencode", "--tag", @TAG@@RECORD@], { stdio: ["pipe", "ignore", "inherit"] })
+    child.on("error", () => {})
+    child.stdin.on("error", () => {})
+    child.stdin.end(JSON.stringify({
+      hook_event_name: event,
+      session_id: e.sessionID ?? "",
+      tool_use_id: e.id ?? "",
+      tool_name: e.tool ?? "",
+      tool_input: e.input ?? {},
+      status: e.status,
+      error: e.error?.message,
+    }))
+  } catch {}
+}
+`
+
+const opencodeAuditHooks = `    void ctx.tool.hook("execute.before", (e: any) => report("execute.before", e))
+    void ctx.tool.hook("execute.after", (e: any) => report("execute.after", e))
+`
+
 func opencodePlan(o Options) (*Plan, error) {
-	src := strings.NewReplacer("@BIN@", jsonString(o.Bin), "@TAG@", jsonString(o.TagID)).Replace(opencodePlugin)
+	funcs, hooks := "", ""
+	if o.Audit {
+		record := ""
+		if o.RecordArgs {
+			record = `, "--record-args"`
+		}
+		funcs = strings.NewReplacer("@RECORD@", record, "@TAG@", jsonString(o.TagID)).Replace(opencodeAuditFuncs)
+		hooks = opencodeAuditHooks
+	}
+	src := strings.NewReplacer("@AUDIT_FUNCS@", funcs, "@AUDIT_HOOKS@", hooks, "@BIN@", jsonString(o.Bin), "@TAG@", jsonString(o.TagID)).Replace(opencodePlugin)
 	var dir string
 	if o.Managed {
 		dir = pick(o.OS, "/opt/agent-tag/opencode-plugin", "/Library/Application Support/agent-tag/opencode-plugin", `C:\ProgramData\agent-tag\opencode-plugin`)
@@ -184,5 +248,6 @@ func opencodePlan(o Options) (*Plan, error) {
 		"Fail-closed is not available: " + noBlock(OpenCode) + ".",
 		"OpenCode honours OTEL_RESOURCE_ATTRIBUTES (documented) on its background service: opencode service set env OTEL_RESOURCE_ATTRIBUTES '" + o.otelValue() + "'",
 	}
+	p.Notes = append(p.Notes, o.auditNotes()...)
 	return p, nil
 }

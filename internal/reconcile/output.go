@@ -133,6 +133,9 @@ func (rep *Report) WriteMarkdown(w io.Writer) error {
 	if rep.LLM != nil {
 		rep.LLM.writeMarkdown(&b)
 	}
+	if rep.Actions != nil {
+		rep.Actions.writeMarkdown(&b)
+	}
 	var notes []string
 	for _, r := range rep.agents {
 		for _, n := range r.Notes {

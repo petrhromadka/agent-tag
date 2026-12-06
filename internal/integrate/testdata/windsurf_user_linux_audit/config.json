@@ -1,0 +1,37 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "'/usr/local/bin/agent-tag' hook PostToolUse --agent windsurf --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "'/usr/local/bin/agent-tag' hook PreToolUse --agent windsurf --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "'/usr/local/bin/agent-tag' attach --agent windsurf --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -46,6 +46,7 @@ on a link or anchor that does not resolve ([Development](development.md#document
 | --- | --- |
 | [Reconcile](reconcile.md) | Verify the launches in exported EDR telemetry, offline: the verdicts, the input formats and the outputs. |
 | [Connectors](connectors.md) | Pull telemetry from EDR and SIEM APIs, push verdicts back, on a schedule. Per product: [Microsoft](connectors/microsoft.md), [Elastic](connectors/elastic.md), [CrowdStrike Falcon](connectors/falcon.md), [Wazuh](connectors/wazuh.md). |
+| [Action audit](audit.md) | `agent-tag hook`: the tool calls an agent made, from its own hooks, in an action log joined to the tag and launch; `integrate --audit` for 17 agents; the record format and `reconcile --action-log`. |
 | [Scan and watch](scan.md) | The same verdicts on one machine without an EDR, plus the osquery pack and the Wazuh rules. |
 | [Top](top.md) | `agent-tag top`: the same scan as a live terminal view, with the launch log, the gateway and color themes. |
 | [Dashboard](dashboard.md) | `agent-tag dashboard`: a read-only local web page of the same verdicts, the tags and revocations, the launch log, a reconcile report and a gateway log, with its guard and screenshots. |
@@ -71,7 +72,7 @@ on a link or anchor that does not resolve ([Development](development.md#document
 | [Machine policy](reference/policy.md) | `policy.json` and the administrator-owned directory per operating system. |
 | [Standards interop](standards.md) | Link a tag to SPIFFE and Microsoft Entra Agent ID, export and verify an Agent Passport, OpenTelemetry attributes, the Web Bot Auth style key directory `publish` writes, A2A Agent Card signatures and the Signature Agent Card. |
 | [Specification](spec.md) | The open, versioned format of tags, revocation lists, registries, launch records and launch proofs. |
-| [JSON schemas](schema/) | [`reconcile.schema.json`](schema/reconcile.schema.json) for the reconcile report and [`process-event.schema.json`](schema/process-event.schema.json) for normalized process events. |
+| [JSON schemas](schema/) | [`reconcile.schema.json`](schema/reconcile.schema.json) for the reconcile report, [`process-event.schema.json`](schema/process-event.schema.json) for normalized process events and [`action-record.schema.json`](schema/action-record.schema.json) for a line of the action log. |
 | [Deployment recipes](../deploy/connectors.example.json) | An example connector configuration, a scheduled GitHub Actions workflow, an [Azure Function](../deploy/azure-function/README.md) and a systemd timer for `reconcile --from`. |
 
 ## Project

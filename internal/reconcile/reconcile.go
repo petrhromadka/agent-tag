@@ -104,9 +104,12 @@ type Report struct {
 	Problems  []string `json:"problems,omitempty"`
 	// LLM is the correlation of gateway logs with the launches; present when
 	// gateway logs were given.
-	LLM       *LLM   `json:"llm,omitempty"`
-	agents    []*Row // agent rows, for the summary
-	launchers []*Row // launcher rows without a recorded agent
+	LLM *LLM `json:"llm,omitempty"`
+	// Actions is the correlation of action logs ('agent-tag hook') with the
+	// launches; present when action logs were given.
+	Actions   *Actions `json:"actions,omitempty"`
+	agents    []*Row   // agent rows, for the summary
+	launchers []*Row   // launcher rows without a recorded agent
 }
 
 // Counts summarizes the agents found. Descendants and launchers are not
@@ -211,6 +214,7 @@ type Reconciler struct {
 	tags     map[string]*resolved
 	attaches []*node // attach processes, in assignment order
 	gw       gatewayState
+	act      actionState
 }
 
 // New returns a Reconciler for cfg.
@@ -322,6 +326,9 @@ func (r *Reconciler) Finish() *Report {
 	}
 	if r.gw.given {
 		rep.LLM = r.llm(nodes)
+	}
+	if r.act.given {
+		rep.Actions = r.actions(nodes)
 	}
 	return rep
 }

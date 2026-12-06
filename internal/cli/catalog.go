@@ -29,6 +29,17 @@ type catalogAgent struct {
 	*catalog.Agent
 	Class  string         `json:"class"`
 	Attach *catalogAttach `json:"attach"`
+	// ToolHooks says whether the agent's own tool hooks can run 'agent-tag
+	// hook' (integrate --audit), and why not when they cannot.
+	ToolHooks *catalogTools `json:"tool_hooks"`
+}
+
+// catalogTools is the tool hook support of one agent in JSON.
+type catalogTools struct {
+	Supported bool     `json:"supported"`
+	Events    []string `json:"events,omitempty"`
+	Source    string   `json:"source,omitempty"`
+	Note      string   `json:"note,omitempty"`
 }
 
 // catalogAttach is the attach support of one agent in JSON.
@@ -54,6 +65,7 @@ func describe(ag *catalog.Agent) catalogAgent {
 		Mechanism: s.Mechanism, Integrate: s.Integrate, Event: s.Event, Enforcement: s.Enforcement, Machine: s.Machine,
 		FailClosed: s.FailClosed, Wrapper: s.Wrapper, Note: s.Note, Bypass: s.Bypass,
 	}
+	out.ToolHooks = &catalogTools{Supported: s.Tools.Supported(), Events: s.Tools.Events(), Source: s.Tools.Source, Note: s.Tools.Note}
 	return out
 }
 
@@ -272,6 +284,11 @@ func (a *App) catalogShow(cat *catalog.Catalog, kind string, asJSON bool) int {
 			fc = "fail-closed: yes (--fail-closed)"
 		}
 		row("", scope+"; "+fc)
+	}
+	if t := d.ToolHooks; t.Supported {
+		row("tool hooks", fmt.Sprintf("%s (agent-tag integrate %s --audit)", strings.Join(t.Events, ", "), at.Integrate), "limit: "+t.Note, "docs: "+t.Source)
+	} else {
+		row("tool hooks", "none: "+t.Note)
 	}
 	if at.Wrapper != "" {
 		row("wrapper", at.Wrapper)

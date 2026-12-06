@@ -126,6 +126,33 @@ func actions(r *Report) []Action {
 		}
 	}
 
+	if t := r.ToolCalls; t != nil {
+		for _, f := range t.Findings {
+			switch f.Finding {
+			case reconcile.FindingActionUnknownLaunch:
+				add(2, 1, fmt.Sprintf("Tool calls recorded under launch %s that no launcher record explains", shortID(f.LaunchID)),
+					sentence(f.Detail)+" The action log is self-reported: check the host and who can write to it.", "")
+			case reconcile.FindingActionTagMismatch:
+				add(2, 1, fmt.Sprintf("Tool calls of launch %s name another tag than the launch used", shortID(f.LaunchID)),
+					sentence(f.Detail)+" Records written by another process, or a tag copied into a hook.", "")
+			default:
+				add(3, 1, fmt.Sprintf("Tool calls of launch %s were recorded on another host", shortID(f.LaunchID)),
+					sentence(f.Detail)+" A copied action log, or a launch id used on another machine.", "")
+			}
+		}
+		calls, launches := 0, 0
+		for _, l := range t.Launches {
+			if l.Verdict == reconcile.ClaimInvalid && l.Calls > 0 {
+				calls += l.Calls
+				launches++
+			}
+		}
+		if calls > 0 {
+			add(3, launches, fmt.Sprintf("%d tool call%s by %s whose tag claim does not hold", calls, plural(calls, "", "s"), agentCount(launches)),
+				"The tool calls table below lists them with their verdict. Review what they did before you decide whether to stop the agents.", "")
+		}
+	}
+
 	if n := len(r.Problems); n > 0 {
 		add(6, n, fmt.Sprintf("%d input problem%s", n, plural(n, "", "s")),
 			"Some telemetry could not be read or placed, so the verdicts above may be incomplete. See Input problems at the end of the report.", "")

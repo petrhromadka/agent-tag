@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/petrhromadka/agent-tag/blob/main/docs/schema/action-record.schema.json",
+  "title": "agent-tag action record, version 1",
+  "description": "One line of the action log (actions.jsonl): one tool call of an agent, as the agent's own PreToolUse or PostToolUse hook (or the vendor's equivalent) reported it to 'agent-tag hook'. Written next to the launch log; read by 'agent-tag reconcile --action-log'. Arguments appear only as a digest and a short summary, and in clear only when the hook was run with --record-args. Members without a value are omitted. See docs/audit.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["v", "time", "phase", "tool", "decision"],
+  "properties": {
+    "v": {"const": 1, "description": "The record format version."},
+    "time": {"type": "string", "format": "date-time", "description": "When the hook ran, RFC 3339 UTC with sub-second precision."},
+    "phase": {"enum": ["pre", "post"], "description": "pre: the hook that runs before the tool. post: the hook that runs after it (also the failure events of agents that have them)."},
+    "event": {"type": "string", "maxLength": 128, "description": "The event as the agent calls it and the hook command was given it (PreToolUse, preToolUse, BeforeTool, pre_tool, tool.call, execute.before), or pre or post."},
+    "kind": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$", "description": "The agent's catalog kind or integrate name, from the hook's --agent. It selects how the hook input is read."},
+    "host": {"type": "string", "description": "The host name of the machine, as the hook saw it."},
+    "tag_id": {"type": "string", "pattern": "^agt2?_[0-9a-f]+_[0-9a-f]+$", "description": "The tag the agent runs under: from the agent's environment ('run', 'wrap'), the attach marker of its session, or the hook's --tag. A claim until 'reconcile' checks it against the launch."},
+    "launch_id": {"type": "string", "pattern": "^[0-9a-f]{32}$", "description": "The launch the agent belongs to, the key that joins this record to the launch log, the gateway log and EDR telemetry. A claim until 'reconcile' checks it."},
+    "session_id": {"type": "string", "maxLength": 256, "description": "The agent's own session id (or conversation or task id) from the hook input."},
+    "call_id": {"type": "string", "maxLength": 256, "description": "The agent's own id of the tool call, when the hook input has one: it pairs the pre and the post record."},
+    "tool": {"type": "string", "minLength": 1, "maxLength": 128, "description": "The tool's name as the agent reports it (Bash, write_file, mcp__memory__create_entities). 'unknown' when the hook input could not be read."},
+    "tool_class": {"enum": ["shell", "file", "mcp", "web", "other"], "description": "What kind of thing the tool does, from its name and arguments."},
+    "mcp_server": {"type": "string", "maxLength": 128, "description": "tool_class mcp: the MCP server, when the agent names it."},
+    "mcp_tool": {"type": "string", "maxLength": 128, "description": "tool_class mcp: the tool of the server."},
+    "args_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$", "description": "SHA-256 of the canonical arguments (see docs/audit.md): equal arguments have an equal digest, whatever the order of their members. A fingerprint, not a secret: the digest of arguments that are easy to guess is easy to reverse."},
+    "args_bytes": {"type": "integer", "minimum": 0, "description": "Length of the canonical arguments in bytes."},
+    "summary": {"type": "string", "maxLength": 256, "description": "shell: the program the command starts (its first word, without variable assignments and directory). file: the file path. web: the host of the URL. mcp: server/tool."},
+    "args": {"type": "string", "maxLength": 4096, "description": "Only with --record-args: the canonical arguments in clear, cut at 4096 bytes."},
+    "decision": {"enum": ["allow", "deny", "ask"], "description": "What the hook decided. The hook of version 1 only observes and always writes allow; deny and ask are for a policy that blocks or holds a call."},
+    "status": {"enum": ["ok", "error", "unknown"], "description": "post records: how the call ended, as far as the agent's hook input says. unknown: the agent runs its after-tool hook for failed calls and gives no sign (Codex)."},
+    "exit_code": {"type": "integer", "description": "post records: the exit status of a shell command, when the hook input carries one (as a number or in the first line of an error text)."},
+    "truncated": {
+      "type": "array",
+      "items": {"enum": ["input", "args", "summary", "tool", "digest-raw"]},
+      "description": "What was cut or could not be read: input (the hook input was larger than 8 MiB or not JSON), args, summary, tool (cut at their limits), digest-raw (the arguments could not be canonicalized, so the digest covers their raw bytes)."
+    }
+  }
+}

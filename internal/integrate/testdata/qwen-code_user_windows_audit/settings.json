@@ -1,0 +1,56 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "name": "agent-tag-posttooluse",
+            "command": "& 'C:\\Program Files\\agent-tag\\agent-tag.exe' hook PostToolUse --agent qwen-code --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+            "shell": "powershell",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "name": "agent-tag-posttoolusefailure",
+            "command": "& 'C:\\Program Files\\agent-tag\\agent-tag.exe' hook PostToolUseFailure --agent qwen-code --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+            "shell": "powershell",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "name": "agent-tag-pretooluse",
+            "command": "& 'C:\\Program Files\\agent-tag\\agent-tag.exe' hook PreToolUse --agent qwen-code --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+            "shell": "powershell",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "name": "agent-tag",
+            "command": "& 'C:\\Program Files\\agent-tag\\agent-tag.exe' attach --agent qwen-code --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+            "shell": "powershell",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

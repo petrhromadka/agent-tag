@@ -35,6 +35,7 @@ signatures itself. Give it files, any mix of:
 | --- | --- | --- |
 | A reconcile report | `agent-tag scan --json`, `agent-tag reconcile --format json`, or `reconcile.json` in a `reconcile --out` directory | The agents and their verdicts. |
 | The same, with model API usage | `reconcile --gateway-log <log> ...` ([Gateway](gateway.md#the-reconciler-join)) | Requests and rejections per launch, so per owner and per host, and the gateway findings (`unknown-launch`, `host-mismatch`, `no-gateway-traffic`). |
+| The same, with tool calls | `reconcile --action-log <log> ...` ([Action audit](audit.md#reconcile-and-report)) | The tool calls of each launch (calls, failures, tools called, MCP servers), and the findings (`unknown-launch`, `tag-mismatch`, `host-mismatch`). |
 | A gateway log | `agent-tag gateway --log <file>` | Requests by gateway verdict and per owner, without agents. A log alone gives a traffic-only report. |
 
 ```sh
@@ -70,9 +71,16 @@ The HTML page and the Markdown report have the same sections, in this order:
    table.
 6. **Model API traffic**, when there is gateway data: requests, forwards, rejections, requests
    without a launch id, bytes, gateway verdicts per owner and the findings.
-7. **Verified agents**, **Inputs** and **Input problems.**
+7. **Tool calls**, when the reconcile report has an `actions` member: the calls, launches and
+   failures, the tools called most often, the MCP servers called, a table of launches with the most
+   calls first (with the verdict of each) and the findings. The arguments are never shown.
+8. **Verified agents**, **Inputs** and **Input problems.**
 
 A long table is cut at 200 rows; the counts above it always include everything.
+
+![The Tool calls section on a desktop: totals, the tools called most often and one row per launch with its verdict](img/report-tool-calls-1280-light.png)
+
+![The Tool calls section on a 390 pixel phone in dark mode: one card per launch](img/report-tool-calls-390-dark.png)
 
 ## The HTML file
 

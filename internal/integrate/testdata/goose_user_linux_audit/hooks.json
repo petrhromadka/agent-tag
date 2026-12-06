@@ -1,0 +1,48 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "'/usr/local/bin/agent-tag' hook PostToolUse --agent goose --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "'/usr/local/bin/agent-tag' hook PostToolUseFailure --agent goose --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "'/usr/local/bin/agent-tag' hook PreToolUse --agent goose --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "'/usr/local/bin/agent-tag' attach --agent goose --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

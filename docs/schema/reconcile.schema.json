@@ -154,6 +154,70 @@
           }
         }
       }
+    },
+    "actions": {
+      "type": "object",
+      "description": "Present when action logs were given (--action-log): the tool calls that the agents' own hooks ('agent-tag hook') recorded, joined with the launches by launch id. Self-reported by the endpoint, like the launch log. See docs/audit.md.",
+      "required": ["launches", "unattributed"],
+      "properties": {
+        "launches": {
+          "type": "array",
+          "description": "Launches the action logs name and the reconciler knows, ordered by device, launch start and launch id.",
+          "items": {
+            "type": "object",
+            "required": ["launch_id", "device", "calls", "pre", "post", "tools", "first", "last"],
+            "properties": {
+              "launch_id": {"type": "string"},
+              "device": {"type": "string", "description": "The device of the launcher, as the telemetry or launch log recorded it."},
+              "launcher": {"$ref": "#/$defs/procref"},
+              "agent_process": {"$ref": "#/$defs/procref"},
+              "verdict": {"enum": ["verified", "other-owner", "claim-invalid", "untagged"], "description": "The verdict of the agent process (of the launcher when no agent process was recorded)."},
+              "reason": {"type": "string", "description": "The reason of a claim-invalid verdict, as in processes."},
+              "tag_id": {"type": "string"},
+              "owner": {"type": "string"},
+              "agent": {"type": "string"},
+              "calls": {"type": "integer", "description": "Tool calls: the larger of pre and post, because an agent can have only one of the two hooks."},
+              "pre": {"type": "integer", "description": "Records of the before-tool hook."},
+              "post": {"type": "integer", "description": "Records of the after-tool hook."},
+              "failed": {"type": "integer", "description": "Post records whose status is error."},
+              "denied": {"type": "integer", "description": "Records whose decision is deny (none in version 1 of the hook, which never blocks)."},
+              "tools": {
+                "type": "array",
+                "description": "Tools called, most often first, at most 32; counted over the pre records, or the post records when there are none.",
+                "items": {
+                  "type": "object",
+                  "required": ["tool", "count"],
+                  "properties": {"tool": {"type": "string"}, "count": {"type": "integer"}}
+                }
+              },
+              "classes": {"type": "object", "additionalProperties": {"type": "integer"}, "description": "Calls per tool class (shell, file, mcp, web, other), over the pre records."},
+              "mcp_servers": {"type": "array", "items": {"type": "string"}, "description": "MCP servers the launch called, sorted, at most 16."},
+              "first": {"type": "string"},
+              "last": {"type": "string"},
+              "session_ids": {"type": "array", "items": {"type": "string"}, "description": "Session ids of the records, sorted, at most 16."},
+              "findings": {"type": "array", "items": {"enum": ["tag-mismatch", "host-mismatch"]}}
+            }
+          }
+        },
+        "unattributed": {"type": "integer", "description": "Records that carry no launch id: tool calls of an agent whose launch the hook could not find."},
+        "findings": {
+          "type": "array",
+          "description": "Ordered by kind (unknown-launch, tag-mismatch, host-mismatch), device and launch id.",
+          "items": {
+            "type": "object",
+            "required": ["finding", "launch_id", "detail"],
+            "properties": {
+              "finding": {"enum": ["unknown-launch", "tag-mismatch", "host-mismatch"]},
+              "launch_id": {"type": "string"},
+              "device": {"type": "string"},
+              "hosts": {"type": "array", "items": {"type": "string"}},
+              "tag_id": {"type": "string"},
+              "calls": {"type": "integer"},
+              "detail": {"type": "string"}
+            }
+          }
+        }
+      }
     }
   },
   "$defs": {

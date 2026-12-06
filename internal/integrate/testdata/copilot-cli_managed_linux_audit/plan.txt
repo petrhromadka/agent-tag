@@ -1,0 +1,48 @@
+== /etc/github-copilot/policy.d/agent-tag.json
+{
+  "version": 1,
+  "hooks": {
+    "postToolUse": [
+      {
+        "type": "command",
+        "bash": "'/usr/local/bin/agent-tag' hook postToolUse --agent copilot-cli --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef || true",
+        "timeoutSec": 10
+      }
+    ],
+    "postToolUseFailure": [
+      {
+        "type": "command",
+        "bash": "'/usr/local/bin/agent-tag' hook postToolUseFailure --agent copilot-cli --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef || true",
+        "timeoutSec": 10
+      }
+    ],
+    "preToolUse": [
+      {
+        "type": "command",
+        "bash": "'/usr/local/bin/agent-tag' hook preToolUse --agent copilot-cli --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef || true",
+        "timeoutSec": 10
+      }
+    ],
+    "sessionStart": [
+      {
+        "type": "command",
+        "bash": "'/usr/local/bin/agent-tag' attach --agent copilot-cli --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+        "timeoutSec": 30
+      }
+    ]
+  }
+}
+install: Install it as a policy hook file. On Linux and macOS it must be owned by root and not writable by group or others.
+
+== GitHub Copilot CLI: what this enforces
+enforced: yes, per the vendor's documentation (not live-tested)
+Per the vendor's hooks configuration documentation, policy hooks load before all others, cannot be disabled by disableAllHooks and cannot be modified by end users; on POSIX the file must be root-owned and not group- or world-writable. What is not enforced: timeouts are fail-open and sessionStart cannot block, so the attach itself is not a gate. This follows the vendor's documentation as read on 2026-12-04; it has not been tested against a live installation.
+
+notes:
+- Fail-closed is not available: its sessionStart hook cannot block and its hook timeouts are fail-open.
+- VS Code agent mode shares this hook harness; there no Copilot CLI process is above the hook, so attach finds no agent and changes nothing.
+- Copilot CLI reportedly honours OTEL_RESOURCE_ATTRIBUTES (second-hand, unverified), but no hook setting carries environment variables, so none is set.
+- Tool hooks (--audit): '/usr/local/bin/agent-tag hook' runs on preToolUse, postToolUse, postToolUseFailure and appends one record per tool call to the action log, actions.jsonl next to the launch log (docs/audit.md). It observes only: it never blocks a call, writes nothing to stdout and always exits 0. Vendor documentation: https://docs.github.com/en/copilot/reference/hooks-configuration. The tool-hook events and their input follow the vendors' documentation as read on 2026-12-06; they have not been tested against a live installation.
+- The action log holds a SHA-256 digest of each tool call's arguments and a short summary (the command's first word, the file path, the web host, the MCP server and tool), not the arguments. Add --record-args to record them in clear.
+- Limit: A hook that times out fails open, and the hook input names no tool call id, so a pre and a post record cannot be paired.
+- Copilot CLI denies a preToolUse call when its hook exits with any non-zero status. 'agent-tag hook' always exits 0, and the generated command ends in '|| true' (PowerShell: '; exit 0') so that a missing or moved agent-tag binary cannot deny tool calls either.

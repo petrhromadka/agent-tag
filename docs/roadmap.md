@@ -63,6 +63,7 @@ Linux, macOS and Windows.
 | v36 | Examples, demo lab and README visuals (done) | A README that told and never showed; no scenario a reader could run in a minute; no way to see the gateway work without a deployment; recordings and screenshots that would drift from the program |
 | v51 | A2A Agent Card and Signature Agent Card: `card sign` and `card verify`, `export sig-agent-card`, `publish --sig-agent-card` (done) | An agent that A2A and MCP clients meet through a card nobody signed with a key they can trust; a Web Bot Auth card that had to be written by hand |
 | v40 | Revocation that reaches running agents: `watch --enforce`, `agent-tag enforce`, alerts, enforcement state in `top` and the dashboard (done) | A revoked or expired tag that changes nothing for an agent that already runs |
+| v38 | Action audit: `agent-tag hook` records the tool calls of an agent's own hooks in an action log joined to the tag and launch (done) | A tag that says whose agent it is and nothing about what it did: no record of the commands, files and MCP servers of a launch, the data that CrowdStrike Agent Graph and SentinelOne sell |
 
 ### v2: Honest baseline
 
@@ -1086,6 +1087,57 @@ Details and how to run each check: [Code quality and supply-chain checks](qualit
   there); the PowerShell toast and `osascript` notifications were not shown on a screen; an agent of
   another account was not stopped by a real root watch (the denial is a unit test with a fake
   process table, and Linux's own EPERM); no Wazuh or osquery rule was added for `enforced` records.
+
+### v38: Action audit
+
+- **`agent-tag hook <event>`** is run by an agent's own PreToolUse and PostToolUse hooks (or the
+  vendor's equivalents). It reads the hook input on standard input and appends one record per hook run
+  to `actions.jsonl` next to the launch log: time, phase (`pre` or `post`), tag id, launch id, session id,
+  the agent's tool call id, agent kind, tool name and class, the MCP server and tool, a SHA-256
+  digest of the canonical arguments, a short redacted summary (the command's first word, the file
+  path, the web host, `server/tool`), the decision (always `allow`: it only observes) and, after the
+  call, the status and exit status. **Arguments appear in clear only with `--record-args`.** It is
+  fail-open and silent: it always exits 0, writes nothing to standard output, and takes about
+  10 ms (CI holds it to the attach budget with a typical and a 1 MB input). Which launch a call
+  belongs to comes from the agent's environment (`run`, `wrap`), else from the attach marker of its
+  session or of an agent above the hook. Everything that enters a record is bounded and cleaned
+  (control, bidirectional and format characters, invalid UTF-8, 8 MiB of input at most).
+- **`integrate --audit [--record-args]`** adds the tool hooks to the configuration `attach` already
+  writes, for the 17 catalog agents whose documented hook API has them (Claude Code, Codex, Gemini
+  CLI, Copilot CLI, Cursor, OpenCode, Goose, Crush, Kiro, Qwen Code, Cline, Amp, Droid, Kimi Code,
+  Mistral Vibe, Antigravity, Windsurf/Devin), each with its vendor documentation in
+  `internal/integrate/support.go` (events, source, what the hook does not see). Aider, Continue and
+  Roo Code have none and are recorded as unsupported there, and `--audit` refuses them. The three
+  agents' ways differ: JSON hook files, TOML files, a hook file per event (Cline) and in-process
+  plugins that spawn the command (OpenCode, Amp).
+- **`reconcile --action-log <file>`** joins the log to the launches by launch id: per launch the
+  calls (pre, post, failed), the tools called, the tool classes, the MCP servers, the first and last
+  call and the verdict of the launch, and findings for records of an unknown launch, of another tag
+  and of another host. **`report`** carries it as a *Tool calls* section in HTML, Markdown and JSON
+  and in the *What to do* list.
+- [Action audit](audit.md) defines the record and the digest (with test vectors), the hook, the agents and
+  the limits; `docs/schema/action-record.schema.json` is the schema, and `reconcile.schema.json` has the
+  `actions` member. Tests compare both with the code.
+- Tests: contract tests feed the documented before-tool and after-tool input of each of the 17 agents,
+  quoted from the vendor documentation, to the real command (one record each, arguments only with
+  `--record-args`, silent, exit 0); hostile input (control characters, bidirectional text, invalid
+  UTF-8, 1 MB arguments, a 9 MB input, deep nesting); an end-to-end test of a stub agent under `run`
+  whose records join the launch in `reconcile`, an attached agent joined by session, and the
+  overhead budget; golden files of every agent's `--audit` configuration.
+- Deviations and decisions: the hook takes the vendor's event names (`hook PreToolUse`), not only
+  `pre` and `post`, so that a record says which event it came from. `--audit` is opt-in: the
+  default configuration is unchanged (an action log is a privacy decision). The decision is always
+  `allow`; blocking and approvals are a later step that uses the same command. The digest uses a
+  canonical JSON form close to RFC 8785 but keeps numbers as written, because the agents'
+  numbers are not always RFC 8785 numbers. Copilot CLI's generated command ends in `|| true`, because
+  that agent denies a call on any non-zero hook status.
+- Not done and not validated: **none of the 17 integrations has run against a live agent**; the
+  inputs are the vendors' documented ones (Kimi Code's from its source, Cursor's from the pages its
+  documentation moved to, which describe the editor's Agents Window), and Cursor's terminal app,
+  OpenCode 2.x's plugin API and Amp's plugin handlers are the least certain. The log is not
+  tamper-evident; a hook that is off records nothing; arguments are not recorded by default, so a
+  digest and a first word cannot say what a command did. Not changed: the dashboard and the
+  terminal UI do not show action records yet.
 
 ## Not planned
 

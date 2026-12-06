@@ -1,0 +1,35 @@
+{
+  "PostToolUse": [
+    {
+      "hooks": [
+        {
+          "type": "command",
+          "command": "'/usr/local/bin/agent-tag' hook PostToolUse --agent droid --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+          "timeout": 10
+        }
+      ]
+    }
+  ],
+  "PreToolUse": [
+    {
+      "hooks": [
+        {
+          "type": "command",
+          "command": "'/usr/local/bin/agent-tag' hook PreToolUse --agent droid --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+          "timeout": 10
+        }
+      ]
+    }
+  ],
+  "SessionStart": [
+    {
+      "hooks": [
+        {
+          "type": "command",
+          "command": "'/usr/local/bin/agent-tag' attach --agent droid --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+          "timeout": 30
+        }
+      ]
+    }
+  ]
+}

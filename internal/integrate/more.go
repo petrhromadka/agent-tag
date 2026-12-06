@@ -2,6 +2,7 @@ package integrate
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 )
 
@@ -35,9 +36,13 @@ func goosePlan(o Options) (*Plan, error) {
 	}
 	// Goose runs every hook with sh -c, on Windows too (it needs sh on PATH).
 	h := hook{Type: "command", Command: o.command(shPOSIX, Goose), Timeout: hookTimeout}
+	ev := events(false, h)
+	o.addToolHooks(ev, func(e string) hook {
+		return hook{Type: "command", Command: o.toolCommand(shPOSIX, Goose, e), Timeout: toolHookTimeout}
+	})
 	hooks, err := marshal(struct {
 		Hooks hookEvents `json:"hooks"`
-	}{events(false, h)})
+	}{ev})
 	if err != nil {
 		return nil, err
 	}
@@ -50,7 +55,7 @@ func goosePlan(o Options) (*Plan, error) {
 		return nil, err
 	}
 	dir := homePath(o.OS, ".agents/plugins/agent-tag")
-	return &Plan{
+	p := &Plan{
 		Agent: "Goose",
 		Enforcement: "Nothing is enforced: this is a user plugin. Goose has no administrator-owned plugin location; a disabledPlugins entry in the user, project or local settings turns it off, " +
 			"a project plugin of the same name shadows it, GOOSE_PATH_ROOT moves the plugin directory, and project plugins load without approval. " + unverifiedMore,
@@ -63,7 +68,9 @@ func goosePlan(o Options) (*Plan, error) {
 			"Fail-closed is not available: " + noBlock(Goose) + ".",
 			"Goose honours OTEL_RESOURCE_ATTRIBUTES (documented); set it in the environment that starts Goose: " + o.otelValue(),
 		},
-	}, nil
+	}
+	p.Notes = append(p.Notes, o.auditNotes()...)
+	return p, nil
 }
 
 // ---- Crush ----------------------------------------------------------------
@@ -76,9 +83,13 @@ func crushPlan(o Options) (*Plan, error) {
 	if o.Managed && o.OS == "windows" {
 		return nil, noManaged("Crush on Windows", "the system-wide crush.json exists on Unix only")
 	}
+	hooks := map[string][]crushHook{evSessionStart: {{Command: o.command(shPOSIX, Crush)}}}
+	for _, e := range o.auditEvents() {
+		hooks[e] = []crushHook{{Command: o.toolCommand(shPOSIX, Crush, e)}}
+	}
 	content, err := marshal(struct {
 		Hooks map[string][]crushHook `json:"hooks"`
-	}{map[string][]crushHook{evSessionStart: {{Command: o.command(shPOSIX, Crush)}}}})
+	}{hooks})
 	if err != nil {
 		return nil, err
 	}
@@ -100,6 +111,7 @@ func crushPlan(o Options) (*Plan, error) {
 		"Fail-closed is not available: " + noBlock(Crush) + ".",
 		"Crush does not export OpenTelemetry, so no attributes are set.",
 	}
+	p.Notes = append(p.Notes, o.auditNotes()...)
 	return p, nil
 }
 
@@ -132,6 +144,11 @@ func kiroPlan(o Options) (*Plan, error) {
 	if o.FailClosed {
 		hooks = append(hooks, mk(evPrompt))
 	}
+	for _, e := range o.auditEvents() {
+		h := mk(e)
+		h.Timeout, h.Action.Command = toolHookTimeout, o.toolCommand(o.shellFor(shCmd), Kiro, e)
+		hooks = append(hooks, h)
+	}
 	content, err := marshal(struct {
 		Version string     `json:"version"`
 		Hooks   []kiroHook `json:"hooks"`
@@ -153,6 +170,7 @@ func kiroPlan(o Options) (*Plan, error) {
 			"Kiro documents no OpenTelemetry in the client, so no attributes are set.",
 		},
 	}
+	p.Notes = append(p.Notes, o.auditNotes()...)
 	return p, nil
 }
 
@@ -172,13 +190,18 @@ func qwenPlan(o Options) (*Plan, error) {
 		shell, kind = "powershell", shPS
 	}
 	h := qwenHook{Type: "command", Name: "agent-tag", Command: o.command(kind, QwenCode), Shell: shell, Timeout: hookTimeout}
-	content, err := marshal(struct {
-		Hooks map[string][]struct {
-			Hooks []qwenHook `json:"hooks"`
-		} `json:"hooks"`
-	}{map[string][]struct {
+	type qwenGroup struct {
 		Hooks []qwenHook `json:"hooks"`
-	}{evSessionStart: {{Hooks: []qwenHook{h}}}}})
+	}
+	groups := map[string][]qwenGroup{evSessionStart: {{Hooks: []qwenHook{h}}}}
+	for _, e := range o.auditEvents() {
+		th := h
+		th.Name, th.Command, th.Timeout = "agent-tag-"+strings.ToLower(e), o.toolCommand(kind, QwenCode, e), toolHookTimeout
+		groups[e] = []qwenGroup{{Hooks: []qwenHook{th}}}
+	}
+	content, err := marshal(struct {
+		Hooks map[string][]qwenGroup `json:"hooks"`
+	}{groups})
 	if err != nil {
 		return nil, err
 	}
@@ -190,7 +213,7 @@ func qwenPlan(o Options) (*Plan, error) {
 		f.Dest = homePath(o.OS, ".qwen/settings.json")
 		f.Note = "Merge it into the existing settings.json."
 	}
-	return &Plan{
+	p := &Plan{
 		Agent: "Qwen Code",
 		Enforcement: "Not enforceable. The system settings file overrides user and project settings and its hooks load regardless of folder trust, but a user can start Qwen Code with --safe-mode or --bare (both turn hooks off), " +
 			"point QWEN_CODE_SYSTEM_SETTINGS_PATH at another file, move QWEN_HOME, or set disableAllHooks in the user settings. An attached Qwen Code session is a claim, not a gate. " + unverifiedMore,
@@ -201,7 +224,9 @@ func qwenPlan(o Options) (*Plan, error) {
 			"Fail-closed is not available: " + noBlock(QwenCode) + ".",
 			"Qwen Code honours OTEL_RESOURCE_ATTRIBUTES when its telemetry is enabled (telemetry.enabled); set it in the environment that starts Qwen Code: " + o.otelValue(),
 		},
-	}, nil
+	}
+	p.Notes = append(p.Notes, o.auditNotes()...)
+	return p, nil
 }
 
 // ---- Cline ----------------------------------------------------------------
@@ -214,6 +239,17 @@ echo '{}'
 
 const clineWindows = `# agent-tag attach for Cline (generated by agent-tag integrate)
 $input | & @BIN@ attach --agent cline --tag @TAG@
+Write-Output '{}'
+`
+
+const clineToolUnix = `#!/bin/sh
+# agent-tag hook for Cline (generated by agent-tag integrate)
+@BIN@ hook @EVENT@ --agent cline --tag @TAG@@RECORD@
+echo '{}'
+`
+
+const clineToolWindows = `# agent-tag hook for Cline (generated by agent-tag integrate)
+$input | & @BIN@ hook @EVENT@ --agent cline --tag @TAG@@RECORD@
 Write-Output '{}'
 `
 
@@ -231,11 +267,29 @@ func clinePlan(o Options) (*Plan, error) {
 		f.Content = []byte(strings.NewReplacer("@BIN@", posixQuote(o.Bin), "@TAG@", o.TagID).Replace(clineUnix))
 		f.Note = "A hook is an executable file named after its event, with no extension. Make it executable."
 	}
-	return &Plan{
+	files := []File{f}
+	record := ""
+	if o.RecordArgs {
+		record = " --record-args"
+	}
+	for _, e := range o.auditEvents() {
+		tf := File{}
+		if o.OS == "windows" {
+			tf.Name, tf.Dest = e+".ps1", `%USERPROFILE%\.cline\hooks\`+e+".ps1"
+			tf.Content = []byte(strings.NewReplacer("@BIN@", psQuote(o.Bin), "@TAG@", o.TagID, "@EVENT@", e, "@RECORD@", record).Replace(clineToolWindows))
+			tf.Note = "A hook is a file named after its event; Cline runs .ps1 files through powershell -File on Windows."
+		} else {
+			tf.Name, tf.Dest, tf.Exec = e, "~/.cline/hooks/"+e, true
+			tf.Content = []byte(strings.NewReplacer("@BIN@", posixQuote(o.Bin), "@TAG@", o.TagID, "@EVENT@", e, "@RECORD@", record).Replace(clineToolUnix))
+			tf.Note = "A hook is an executable file named after its event, with no extension. Make it executable."
+		}
+		files = append(files, tf)
+	}
+	p := &Plan{
 		Agent: "Cline",
 		Enforcement: "Nothing is enforced: this is a hook file in the user's directory, which the user can delete, or relocate with CLINE_DIR. Cline has no administrator-owned hooks directory. " +
 			"The CLI starts the TaskStart hook detached and never waits for it, and the hooks of a --yolo run (the default of one-shot and piped runs) are switched off. " + unverifiedMore,
-		Files: []File{f},
+		Files: files,
 		Notes: []string{
 			"This covers the Cline CLI (the cline binary). The VS Code extension runs inside the editor's extension host, has no process of its own, and is not covered; its hooks live in ~/Documents/Cline/Hooks.",
 			"A hook must write JSON to stdout, so the script prints {} after attach, which writes nothing to stdout.",
@@ -243,7 +297,9 @@ func clinePlan(o Options) (*Plan, error) {
 			"Fail-closed is not available: " + noBlock(Cline) + ".",
 			"Cline reads OTEL_* variables of its own (CLINE_OTEL_*), not OTEL_RESOURCE_ATTRIBUTES, so no attributes are set.",
 		},
-	}, nil
+	}
+	p.Notes = append(p.Notes, o.auditNotes()...)
+	return p, nil
 }
 
 // ---- Amp ------------------------------------------------------------------
@@ -254,22 +310,62 @@ import type { PluginAPI } from "@ampcode/plugin"
 
 const bin = @BIN@
 const args = ["attach", "--agent", "amp", "--tag", @TAG@]
-
+@AUDIT_FUNCS@
 export default function (amp: PluginAPI) {
   amp.on("session.start", async (event) => {
     const child = spawn(bin, args, { stdio: ["pipe", "ignore", "inherit"] })
     child.on("error", () => {})
     child.stdin.end(JSON.stringify({ hook_event_name: "session.start", session_id: event.thread.id }))
   })
+@AUDIT_HOOKS@}
+`
+
+// ampAuditFuncs sends one tool event of Amp to 'agent-tag hook': the plugin
+// builds the hook input itself, in the member names the other agents' hooks
+// use.
+const ampAuditFuncs = `
+// Tool hooks (agent-tag integrate --audit): one 'agent-tag hook' per tool call, fire and forget.
+function report(event: string, e: any, extra: object) {
+  try {
+    const child = spawn(bin, ["hook", event, "--agent", "amp", "--tag", @TAG@@RECORD@], { stdio: ["pipe", "ignore", "inherit"] })
+    child.on("error", () => {})
+    child.stdin.on("error", () => {})
+    child.stdin.end(JSON.stringify({
+      hook_event_name: event,
+      session_id: e.thread?.id ?? "",
+      tool_use_id: e.toolUseID ?? "",
+      tool_name: e.tool ?? "",
+      tool_input: e.input ?? {},
+      ...extra,
+    }))
+  } catch {}
 }
+`
+
+const ampAuditHooks = `  amp.on("tool.call", async (event) => {
+    report("tool.call", event, {})
+    return { action: "allow" }
+  })
+  amp.on("tool.result", async (event) => {
+    report("tool.result", event, { status: event.status, error: event.error })
+  })
 `
 
 func ampPlan(o Options) (*Plan, error) {
 	if o.Managed {
 		return nil, noManaged("Amp", "managed-settings.json has no key that controls plugins")
 	}
-	src := strings.NewReplacer("@BIN@", jsonString(o.Bin), "@TAG@", jsonString(o.TagID)).Replace(ampPlugin)
-	return &Plan{
+	funcs, hooks := "", ""
+	if o.Audit {
+		record := ""
+		if o.RecordArgs {
+			record = `, "--record-args"`
+		}
+		funcs = strings.NewReplacer("@RECORD@", record, "@TAG@", jsonString(o.TagID)).Replace(ampAuditFuncs)
+		hooks = ampAuditHooks
+	}
+	src := strings.NewReplacer("@AUDIT_FUNCS@", funcs, "@AUDIT_HOOKS@", hooks, "@BIN@", jsonString(o.Bin), "@TAG@", jsonString(o.TagID)).Replace(ampPlugin)
+	p := &Plan{
 		Agent: "Amp",
 		Enforcement: "Nothing is enforced: this is a user plugin, a project plugin of the same name takes precedence, and no documented switch forces plugins on. " +
 			"Plugins do not load in Spaces. " + unverifiedMore,
@@ -282,7 +378,12 @@ func ampPlan(o Options) (*Plan, error) {
 			"session.start fires once per thread, not per process. Fail-closed is not available: " + noBlock(Amp) + ".",
 			"Whether Amp honours OTEL_RESOURCE_ATTRIBUTES is unverified, so no attributes are set.",
 		},
-	}, nil
+	}
+	p.Notes = append(p.Notes, o.auditNotes()...)
+	if o.Audit {
+		p.Notes = append(p.Notes, "The tool.call handler returns {action: \"allow\"}, as the vendor's example does; the vendor does not document whether that also skips Amp's own permission prompt, and does not document a timeout for event handlers.")
+	}
+	return p, nil
 }
 
 // ---- Droid ----------------------------------------------------------------
@@ -290,6 +391,10 @@ func ampPlan(o Options) (*Plan, error) {
 func droidPlan(o Options) (*Plan, error) {
 	h := hook{Type: "command", Command: o.command(o.shellFor(shCmd), Droid), Timeout: hookTimeout}
 	groups := []hookGroup{{Hooks: []hook{h}}}
+	byEvent := map[string][]hookGroup{evSessionStart: groups}
+	for _, e := range o.auditEvents() {
+		byEvent[e] = []hookGroup{{Hooks: []hook{{Type: "command", Command: o.toolCommand(o.shellFor(shCmd), Droid, e), Timeout: toolHookTimeout}}}}
+	}
 	p := &Plan{Agent: "Droid"}
 	var content []byte
 	var err error
@@ -297,7 +402,7 @@ func droidPlan(o Options) (*Plan, error) {
 	if o.Managed {
 		content, err = marshal(struct {
 			Hooks map[string][]hookGroup `json:"hooks"`
-		}{map[string][]hookGroup{evSessionStart: groups}})
+		}{byEvent})
 		f.Name = "settings.json"
 		f.Dest = pick(o.OS, "/etc/factory/settings.json", "/Library/Application Support/Factory/settings.json", `C:\Program Files\Factory\settings.json`)
 		f.Note = "Merge the hooks member into the system-managed settings.json (administrator-owned)."
@@ -305,7 +410,7 @@ func droidPlan(o Options) (*Plan, error) {
 		p.Enforcement = "Per the vendor's documentation the system-managed settings file is the authoritative source of organization settings on the machine, users cannot override or weaken it, and organization hooks cannot be removed by lower levels. " +
 			"Only an organization hooksDisabled: true stops them. A copy of the agent that does not read the file, and a failing or slow hook (fail-open), still run untagged. " + unverifiedMore
 	} else {
-		content, err = marshal(map[string][]hookGroup{evSessionStart: groups})
+		content, err = marshal(byEvent)
 		f.Name = "hooks.json"
 		f.Dest = homePath(o.OS, ".factory/hooks.json")
 		f.Note = "Place it as the user's hooks.json (keyed by event name), or merge the hooks into settings.json."
@@ -322,6 +427,7 @@ func droidPlan(o Options) (*Plan, error) {
 		"Fail-closed is not available: " + noBlock(Droid) + ".",
 		"Droid honours OTEL_RESOURCE_ATTRIBUTES for its own telemetry (it needs OTEL_TELEMETRY_ENDPOINT); set it in the environment that starts Droid: " + o.otelValue(),
 	}
+	p.Notes = append(p.Notes, o.auditNotes()...)
 	return p, nil
 }
 
@@ -331,6 +437,9 @@ func kimiPlan(o Options) (*Plan, error) {
 	var b strings.Builder
 	b.WriteString("# agent-tag attach for Kimi Code (generated by agent-tag integrate)\n")
 	b.WriteString("[[hooks]]\nevent = \"SessionStart\"\ncommand = " + tomlString(o.command(o.shellFor(shCmd), KimiCLI)) + "\ntimeout = 30\n")
+	for _, e := range o.auditEvents() {
+		b.WriteString("\n[[hooks]]\nevent = \"" + e + "\"\ncommand = " + tomlString(o.toolCommand(o.shellFor(shCmd), KimiCLI, e)) + "\ntimeout = " + strconv.Itoa(toolHookTimeout) + "\n")
+	}
 	f := File{Name: "config.toml", Content: []byte(b.String())}
 	p := &Plan{Agent: "Kimi Code"}
 	if o.Managed {
@@ -351,6 +460,7 @@ func kimiPlan(o Options) (*Plan, error) {
 		"Fail-closed is not available: " + noBlock(KimiCLI) + ".",
 		"Kimi Code does not honour OTEL_RESOURCE_ATTRIBUTES (not documented), so no attributes are set.",
 	}
+	p.Notes = append(p.Notes, o.auditNotes()...)
 	return p, nil
 }
 
@@ -363,7 +473,10 @@ func vibePlan(o Options) (*Plan, error) {
 	var b strings.Builder
 	b.WriteString("# agent-tag attach for Mistral Vibe (generated by agent-tag integrate)\n")
 	b.WriteString("[[hooks]]\nname = \"agent-tag\"\ntype = \"session_start\"\ncommand = " + tomlString(o.command(o.shellFor(shCmd), MistralVibe)) + "\ntimeout = 30.0\n")
-	return &Plan{
+	for _, e := range o.auditEvents() {
+		b.WriteString("\n[[hooks]]\nname = \"agent-tag-" + strings.ReplaceAll(e, "_", "-") + "\"\ntype = \"" + e + "\"\ncommand = " + tomlString(o.toolCommand(o.shellFor(shCmd), MistralVibe, e)) + "\ntimeout = " + strconv.Itoa(toolHookTimeout) + ".0\n")
+	}
+	p := &Plan{
 		Agent: "Mistral Vibe",
 		Enforcement: "Nothing is enforced: this is a user hook file, which the user can edit or leave out with VIBE_HOME, and a hook of the same name in a trusted project's .vibe/hooks.toml wins over it. " +
 			"Hooks fail open on any error or timeout. " + unverifiedMore,
@@ -376,7 +489,9 @@ func vibePlan(o Options) (*Plan, error) {
 			"Fail-closed is not available: " + noBlock(MistralVibe) + ".",
 			"Whether Mistral Vibe honours OTEL_RESOURCE_ATTRIBUTES is not documented, so no attributes are set.",
 		},
-	}, nil
+	}
+	p.Notes = append(p.Notes, o.auditNotes()...)
+	return p, nil
 }
 
 // ---- Antigravity ----------------------------------------------------------
@@ -393,14 +508,25 @@ func antigravityPlan(o Options) (*Plan, error) {
 	} else {
 		cmd += "; echo '{}'"
 	}
-	content, err := marshal(map[string]map[string][]struct {
+	type agyHook struct {
 		Type    string `json:"type"`
 		Command string `json:"command"`
-	}{"agent-tag": {evSessionStart: {{Type: "command", Command: cmd}}}})
+	}
+	hooks := map[string][]agyHook{evSessionStart: {{Type: "command", Command: cmd}}}
+	for _, e := range o.auditEvents() {
+		tc := o.toolCommand(o.shellFor(shCmd), Antigravity, e)
+		if o.OS == "windows" {
+			tc += " & echo {}"
+		} else {
+			tc += "; echo '{}'"
+		}
+		hooks[e] = []agyHook{{Type: "command", Command: tc}}
+	}
+	content, err := marshal(map[string]map[string][]agyHook{"agent-tag": hooks})
 	if err != nil {
 		return nil, err
 	}
-	return &Plan{
+	p := &Plan{
 		Agent: "Antigravity CLI",
 		Enforcement: "Nothing is enforced: this is a user hook file, which the user can delete or switch off (\"enabled\": false), and the workspace's .agents/hooks.json is repository-controlled. " +
 			"No administrator-owned hooks location, trust gate or switch to lock hooks is documented. " + unverifiedMore,
@@ -412,7 +538,9 @@ func antigravityPlan(o Options) (*Plan, error) {
 			"The Antigravity IDE and App share the hook format but are another product: agy is the command line agent.",
 			"Fail-closed is not available: " + noBlock(Antigravity) + ".",
 		},
-	}, nil
+	}
+	p.Notes = append(p.Notes, o.auditNotes()...)
+	return p, nil
 }
 
 // ---- Windsurf (Devin Desktop and Devin CLI) -------------------------------
@@ -431,14 +559,18 @@ func windsurfPlan(o Options) (*Plan, error) {
 	if o.Managed {
 		return nil, noManaged("Windsurf (Devin)", "system.json carries no hooks; required plugins are best effort and fail open")
 	}
+	hooks := map[string][]devinGroup{evSessionStart: {{Matcher: "", Hooks: []devinHook{{Type: "command", Command: o.command(o.shellFor(shCmd), Windsurf)}}}}}
+	for _, e := range o.auditEvents() {
+		hooks[e] = []devinGroup{{Matcher: "", Hooks: []devinHook{{Type: "command", Command: o.toolCommand(o.shellFor(shCmd), Windsurf, e)}}}}
+	}
 	content, err := marshal(struct {
 		Hooks map[string][]devinGroup `json:"hooks"`
-	}{map[string][]devinGroup{evSessionStart: {{Matcher: "", Hooks: []devinHook{{Type: "command", Command: o.command(o.shellFor(shCmd), Windsurf)}}}}}})
+	}{hooks})
 	if err != nil {
 		return nil, err
 	}
 	dest := pick(o.OS, "~/.config/devin/config.json", "~/.config/devin/config.json", `%APPDATA%\devin\config.json`)
-	return &Plan{
+	p := &Plan{
 		Agent: "Windsurf (Devin)",
 		Enforcement: "Nothing is enforced: this is the user's configuration file, which the user can edit, which a repository's .devin/hooks.v1.json sits next to, and which Restricted Mode switches off (hooks neither load nor run). " +
 			"The only managed route, required plugins, is documented as best effort and fail-open. An attached session is a claim, not a gate. " + unverifiedMore,
@@ -452,5 +584,7 @@ func windsurfPlan(o Options) (*Plan, error) {
 			"The timeout field is left out because its unit is not documented. Devin also reads ~/.claude/settings.json, so a Claude Code hook there runs in Devin too.",
 			"Devin documents no OpenTelemetry, so no attributes are set.",
 		},
-	}, nil
+	}
+	p.Notes = append(p.Notes, o.auditNotes()...)
+	return p, nil
 }

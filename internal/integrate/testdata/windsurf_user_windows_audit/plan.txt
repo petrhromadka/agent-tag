@@ -1,0 +1,54 @@
+== %APPDATA%\devin\config.json
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"C:\\Program Files\\agent-tag\\agent-tag.exe\" hook PostToolUse --agent windsurf --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"C:\\Program Files\\agent-tag\\agent-tag.exe\" hook PreToolUse --agent windsurf --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"C:\\Program Files\\agent-tag\\agent-tag.exe\" attach --agent windsurf --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef"
+          }
+        ]
+      }
+    ]
+  }
+}
+install: Merge the hooks member into the existing config.json.
+
+== Windsurf (Devin): what this enforces
+enforced: no
+Nothing is enforced: this is the user's configuration file, which the user can edit, which a repository's .devin/hooks.v1.json sits next to, and which Restricted Mode switches off (hooks neither load nor run). The only managed route, required plugins, is documented as best effort and fail-open. An attached session is a claim, not a gate. This follows the vendor's documentation as read on 2026-12-05; it has not been tested against a live installation.
+
+notes:
+- Windsurf was renamed Devin Desktop on 2026-06-02. Its agent, Devin Local, shares its harness (the devin binary) with the Devin CLI; the hook runs under that process, which attach finds as the agent. The legacy Cascade agent runs no Devin hooks.
+- The catalog matches the harness by the image name devin. The editor's other names (windsurf, Windsurf.exe) stay on the catalog's editor list; on Windows the Desktop app itself is Devin.exe, which the catalog also reads as devin.exe.
+- Exit status 2 on SessionStart refuses the session locally, so --fail-closed (exit status 2 when no tag attaches) is a gate for sessions that run this hook.
+- The shell that runs hook commands is not documented (the examples use sh -c); the command is quoted for sh on Linux and macOS and for cmd.exe on Windows (unverified).
+- The timeout field is left out because its unit is not documented. Devin also reads ~/.claude/settings.json, so a Claude Code hook there runs in Devin too.
+- Devin documents no OpenTelemetry, so no attributes are set.
+- Tool hooks (--audit): 'C:\Program Files\agent-tag\agent-tag.exe hook' runs on PreToolUse, PostToolUse and appends one record per tool call to the action log, actions.jsonl next to the launch log (docs/audit.md). It observes only: it never blocks a call, writes nothing to stdout and always exits 0. Vendor documentation: https://docs.devin.ai/cli/extensibility/hooks/overview. The tool-hook events and their input follow the vendors' documentation as read on 2026-12-06; they have not been tested against a live installation.
+- The action log holds a SHA-256 digest of each tool call's arguments and a short summary (the command's first word, the file path, the web host, the MCP server and tool), not the arguments. Add --record-args to record them in clear.
+- Limit: The legacy Cascade agent runs no Devin hooks; the documented hook input has no working directory and no tool call id.

@@ -1,0 +1,40 @@
+{
+  "hooks": {
+    "AfterTool": [
+      {
+        "hooks": [
+          {
+            "name": "agent-tag-aftertool",
+            "type": "command",
+            "command": "& 'C:\\Program Files\\agent-tag\\agent-tag.exe' hook AfterTool --agent gemini-cli --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+            "timeout": 10000
+          }
+        ]
+      }
+    ],
+    "BeforeTool": [
+      {
+        "hooks": [
+          {
+            "name": "agent-tag-beforetool",
+            "type": "command",
+            "command": "& 'C:\\Program Files\\agent-tag\\agent-tag.exe' hook BeforeTool --agent gemini-cli --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+            "timeout": 10000
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "name": "agent-tag",
+            "type": "command",
+            "command": "& 'C:\\Program Files\\agent-tag\\agent-tag.exe' attach --agent gemini-cli --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+            "timeout": 30000
+          }
+        ]
+      }
+    ]
+  }
+}

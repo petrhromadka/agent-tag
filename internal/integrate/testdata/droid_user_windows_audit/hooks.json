@@ -1,0 +1,35 @@
+{
+  "PostToolUse": [
+    {
+      "hooks": [
+        {
+          "type": "command",
+          "command": "\"C:\\Program Files\\agent-tag\\agent-tag.exe\" hook PostToolUse --agent droid --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+          "timeout": 10
+        }
+      ]
+    }
+  ],
+  "PreToolUse": [
+    {
+      "hooks": [
+        {
+          "type": "command",
+          "command": "\"C:\\Program Files\\agent-tag\\agent-tag.exe\" hook PreToolUse --agent droid --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+          "timeout": 10
+        }
+      ]
+    }
+  ],
+  "SessionStart": [
+    {
+      "hooks": [
+        {
+          "type": "command",
+          "command": "\"C:\\Program Files\\agent-tag\\agent-tag.exe\" attach --agent droid --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+          "timeout": 30
+        }
+      ]
+    }
+  ]
+}

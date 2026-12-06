@@ -154,6 +154,24 @@ type OwnerTraffic struct {
 	Rejected int    `json:"rejected"`
 }
 
+// ToolCalls is the section for the tool calls that the agents' own hooks
+// recorded ('agent-tag hook'), joined with the launches by the reconciler
+// (reconcile --action-log).
+type ToolCalls struct {
+	Launches []reconcile.ActionLaunch
+	// Calls and Failed add up the launches.
+	Calls  int
+	Failed int
+	// Unattributed counts the records that named no launch.
+	Unattributed int
+	// Tools are the tools called most often over all launches, at most ten.
+	Tools   []reconcile.ToolCount
+	Classes map[string]int
+	// MCPServers are the MCP servers any launch called.
+	MCPServers []string
+	Findings   []reconcile.ActionFinding
+}
+
 // Action is one line of the "what to do" list.
 type Action struct {
 	// Severity orders the list: 1 is most urgent.
@@ -180,6 +198,7 @@ type Report struct {
 	// TimelineNarrow is the same launches in fewer, wider bars, for phones.
 	TimelineNarrow Timeline
 	Traffic        *Traffic
+	ToolCalls      *ToolCalls
 	Actions        []Action
 	Problems       []string
 	Notes          []string

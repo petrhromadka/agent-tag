@@ -1,0 +1,24 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "command": "'/usr/local/bin/agent-tag' hook PostToolUse --agent crush --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef"
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "command": "'/usr/local/bin/agent-tag' hook PostToolUseFailure --agent crush --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef"
+      }
+    ],
+    "PreToolUse": [
+      {
+        "command": "'/usr/local/bin/agent-tag' hook PreToolUse --agent crush --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef"
+      }
+    ],
+    "SessionStart": [
+      {
+        "command": "'/usr/local/bin/agent-tag' attach --agent crush --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef"
+      }
+    ]
+  }
+}

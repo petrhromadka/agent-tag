@@ -121,6 +121,11 @@ func Build(opt Options, reports []*reconcile.Report, reportNames []string, logs 
 	var findings []reconcile.GatewayFinding
 	var untaggedGW []reconcile.GatewayUntagged
 	launcherOnly := 0
+	var acts []reconcile.ActionLaunch
+	var actFindings []reconcile.ActionFinding
+	seenAct, seenActFinding := map[string]bool{}, map[string]bool{}
+	actUnattributed := 0
+	actGiven := false
 	for i, rep := range reports {
 		src := Source{Name: reportNames[i], Kind: "reconcile"}
 		for _, in := range rep.Inputs {
@@ -161,7 +166,27 @@ func Build(opt Options, reports []*reconcile.Report, reportNames []string, logs 
 				}
 			}
 		}
+		if rep.Actions != nil {
+			actGiven = true
+			actUnattributed += rep.Actions.Unattributed
+			for _, l := range rep.Actions.Launches {
+				if !seenAct[l.LaunchID] {
+					seenAct[l.LaunchID] = true
+					acts = append(acts, l)
+				}
+			}
+			for _, f := range rep.Actions.Findings {
+				key := f.Finding + "\x00" + f.LaunchID + "\x00" + f.Detail
+				if !seenActFinding[key] {
+					seenActFinding[key] = true
+					actFindings = append(actFindings, f)
+				}
+			}
+		}
 		r.Sources = append(r.Sources, src)
+	}
+	if actGiven {
+		r.ToolCalls = buildToolCalls(acts, actFindings, actUnattributed)
 	}
 	r.LaunchersWithoutAgent = launcherOnly
 	r.GatewayOnly = len(reports) == 0 && len(logs) > 0
@@ -243,6 +268,49 @@ func entities(r *Report, key, other func(*Agent) string) []Entity {
 		return a.Name < b.Name
 	})
 	return out
+}
+
+// buildToolCalls adds up the action section of the reconciler: the launches
+// with the most calls first, the tools called most often overall, the MCP
+// servers and the findings.
+func buildToolCalls(launches []reconcile.ActionLaunch, findings []reconcile.ActionFinding, unattributed int) *ToolCalls {
+	t := &ToolCalls{Launches: launches, Findings: findings, Unattributed: unattributed, Classes: map[string]int{}}
+	sort.SliceStable(t.Launches, func(i, j int) bool {
+		a, b := t.Launches[i], t.Launches[j]
+		if a.Calls != b.Calls {
+			return a.Calls > b.Calls
+		}
+		return a.LaunchID < b.LaunchID
+	})
+	tools := map[string]int{}
+	servers := map[string]bool{}
+	for _, l := range t.Launches {
+		t.Calls += l.Calls
+		t.Failed += l.Failed
+		for _, tc := range l.Tools {
+			tools[tc.Tool] += tc.Count
+		}
+		for c, n := range l.Classes {
+			t.Classes[c] += n
+		}
+		for _, s := range l.MCPServers {
+			servers[s] = true
+		}
+	}
+	for tool, n := range tools {
+		t.Tools = append(t.Tools, reconcile.ToolCount{Tool: tool, Count: n})
+	}
+	sort.Slice(t.Tools, func(i, j int) bool {
+		if t.Tools[i].Count != t.Tools[j].Count {
+			return t.Tools[i].Count > t.Tools[j].Count
+		}
+		return t.Tools[i].Tool < t.Tools[j].Tool
+	})
+	if len(t.Tools) > 10 {
+		t.Tools = t.Tools[:10]
+	}
+	t.MCPServers = sortedKeys(servers)
+	return t
 }
 
 // buildTraffic builds the gateway section from the reconciler's LLM blocks

@@ -479,6 +479,34 @@ summary a section:
 The lookup CSV is unchanged. A complete example is the golden test `TestGoldenGateway`
 (`internal/reconcile/testdata/gateway.*`).
 
+## Action logs
+
+`agent-tag hook`, run from an agent's own tool hooks, records every tool call in `actions.jsonl`
+next to the launch log with the launch id of the agent ([Action audit](audit.md)). `--action-log
+<file>` (repeatable, `-` reads standard input) joins the records with the launches by launch id, the
+way `--gateway-log` does with the requests, and adds the member `actions` to the report and a
+section *Agent actions (tool calls)* to the Markdown output:
+
+```sh
+agent-tag reconcile --input defender:procs.csv --input launchlog:launches.jsonl --action-log actions.jsonl
+```
+
+Per launch the report has the verdict of its agent process (so what a verified launch did can be
+told from what an invalid claim did), the tag, owner and agent, the calls (`calls` is the larger of
+the `pre` and the `post` records, because an agent can have only one of the two hooks), the calls
+that `failed`, the tools called most often first, the calls per tool class, the MCP servers, the first
+and last call and the session ids. `unattributed` counts the records that name no launch. Findings:
+
+| Finding | Meaning |
+| --- | --- |
+| `unknown-launch` | Records name a launch id that no launch log record or telemetry knows: records written by a process the endpoint never recorded launching, or a log from another machine. |
+| `tag-mismatch` | The records of a launch name another tag than the launch used. |
+| `host-mismatch` | The records were written on another host than the one the telemetry recorded the launch on. |
+
+The action log is **self-reported by the endpoint**, like the launch log: the join shows what the
+agent's hooks said it did, and the verdict says whether the launch it belongs to holds. It does
+not show what the agent did around its hooks ([limits](limits.md), limit 20).
+
 ## Outputs
 
 **`reconcile.json`** (`--format json`) is the full report, described by its
@@ -486,6 +514,7 @@ The lookup CSV is unchanged. A complete example is the golden test `TestGoldenGa
 
 - the inputs and the counts;
 - with `--gateway-log`, the member `llm` (see [Gateway logs](#gateway-logs));
+- with `--action-log`, the member `actions` (see [Action logs](#action-logs));
 - one entry per process that belongs to a launch or to an untagged agent. Each entry has its
   role (`launcher`, `agent` or `descendant`), the verdict, reason and detail, and the tag (id, key,
   owner, agent, kind, purpose, and `links` such as `entra_agent_id`). It also has the image,
@@ -524,6 +553,7 @@ how to publish it. The connectors pull the telemetry and push the lookup for you
 - the verified agents;
 - launchers without a recorded agent process;
 - with `--gateway-log`, the LLM usage through the gateway and its findings;
+- with `--action-log`, the tool calls per launch and their findings;
 - notes and input problems.
 
 All three are deterministic: the same inputs give the same bytes on every operating system.
@@ -555,6 +585,7 @@ agent-tag reconcile --from <source> [--from ...] [--push <target>]... [--connect
 | `--device` | The device of events that name none (osqueryi output). |
 | `--pub`, `--revocations`, `--home` | As for `verify`. |
 | `--gateway-log` | A gateway log (JSON lines, `-` for stdin) to join with the launches; see [Gateway logs](#gateway-logs). Repeatable. |
+| `--action-log` | An action log (`actions.jsonl` of `agent-tag hook`, `-` for stdin) to join with the launches; see [Action logs](#action-logs). Repeatable. |
 | `--out` | Write `reconcile.json`, `lookup.csv` and `summary.md` into a directory. |
 | `--format` | What to print on stdout without `--out`. |
 

@@ -60,6 +60,11 @@ type Options struct {
 	Managed    bool   // machine-wide, administrator-owned configuration
 	FailClosed bool
 	Header     string // "X-Agent-Tag: <token>" only when the user opted in with --header (Claude Code only); "" otherwise
+	// Audit adds the agent's tool-call hooks, which run 'agent-tag hook' to
+	// record every tool call in the action log; RecordArgs makes them record
+	// the arguments in clear (Audit only).
+	Audit      bool
+	RecordArgs bool
 }
 
 // File is one generated file.
@@ -161,7 +166,7 @@ func (o Options) validate() error {
 	if o.FailClosed && !canFailClosed(o.Agent) {
 		return fmt.Errorf("fail-closed is not available for %s: %s", o.Agent, noBlock(o.Agent))
 	}
-	return nil
+	return o.validateAudit()
 }
 
 // canFailClosed reports whether --fail-closed does anything for the agent:

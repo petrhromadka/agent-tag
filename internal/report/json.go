@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"io"
 	"time"
+
+	"github.com/petrhromadka/agent-tag/internal/reconcile"
 )
 
 // SchemaVersion is the "v" member of the JSON form of the report. It changes
@@ -80,6 +82,32 @@ type jsonFinding struct {
 	Detail   string `json:"detail"`
 }
 
+type jsonToolLaunch struct {
+	LaunchID   string                `json:"launch_id"`
+	Device     string                `json:"device"`
+	Agent      string                `json:"agent,omitempty"`
+	Owner      string                `json:"owner,omitempty"`
+	Verdict    string                `json:"verdict,omitempty"`
+	TagID      string                `json:"tag_id,omitempty"`
+	Calls      int                   `json:"calls"`
+	Failed     int                   `json:"failed"`
+	Tools      []reconcile.ToolCount `json:"tools"`
+	MCPServers []string              `json:"mcp_servers"`
+	First      string                `json:"first"`
+	Last       string                `json:"last"`
+}
+
+type jsonToolCalls struct {
+	Calls        int                   `json:"calls"`
+	Failed       int                   `json:"failed"`
+	Unattributed int                   `json:"unattributed"`
+	Tools        []reconcile.ToolCount `json:"tools"`
+	Classes      map[string]int        `json:"classes"`
+	MCPServers   []string              `json:"mcp_servers"`
+	Launches     []jsonToolLaunch      `json:"launches"`
+	Findings     []jsonFinding         `json:"findings"`
+}
+
 // WriteJSON writes the report as JSON: the same numbers, agents and actions
 // as the HTML and Markdown, for scripts and dashboards. Agents are listed
 // worst first, owners and hosts in the order of the tables.
@@ -98,10 +126,11 @@ func (r *Report) WriteJSON(w io.Writer) error {
 			BucketSeconds int          `json:"bucket_seconds"`
 			Buckets       []jsonBucket `json:"buckets"`
 		} `json:"timeline"`
-		Traffic  *jsonTraffic `json:"traffic,omitempty"`
-		Actions  []jsonAction `json:"actions"`
-		Problems []string     `json:"problems"`
-		Sources  []Source     `json:"sources"`
+		Traffic   *jsonTraffic   `json:"traffic,omitempty"`
+		ToolCalls *jsonToolCalls `json:"tool_calls,omitempty"`
+		Actions   []jsonAction   `json:"actions"`
+		Problems  []string       `json:"problems"`
+		Sources   []Source       `json:"sources"`
 	}{V: SchemaVersion, Title: r.Title, Generated: r.Generated.Format(time.RFC3339), Totals: tallyJSON(r.Totals), Mine: r.Mine, Hosts: r.Devices}
 	doc.Agents = []jsonAgent{}
 	for _, a := range r.Agents {
@@ -145,6 +174,34 @@ func (r *Report) WriteJSON(w io.Writer) error {
 			jt.Findings = append(jt.Findings, jsonFinding{Finding: f.Finding, LaunchID: f.LaunchID, Detail: oneLine(f.Detail)})
 		}
 		doc.Traffic = jt
+	}
+	if t := r.ToolCalls; t != nil {
+		jt := &jsonToolCalls{Calls: t.Calls, Failed: t.Failed, Unattributed: t.Unattributed, Tools: t.Tools, Classes: t.Classes,
+			MCPServers: t.MCPServers, Launches: []jsonToolLaunch{}, Findings: []jsonFinding{}}
+		if jt.Tools == nil {
+			jt.Tools = []reconcile.ToolCount{}
+		}
+		if jt.Classes == nil {
+			jt.Classes = map[string]int{}
+		}
+		if jt.MCPServers == nil {
+			jt.MCPServers = []string{}
+		}
+		for _, l := range t.Launches {
+			tools, servers := l.Tools, l.MCPServers
+			if tools == nil {
+				tools = []reconcile.ToolCount{}
+			}
+			if servers == nil {
+				servers = []string{}
+			}
+			jt.Launches = append(jt.Launches, jsonToolLaunch{LaunchID: l.LaunchID, Device: l.Device, Agent: strip(l.Agent), Owner: strip(l.Owner), Verdict: l.Verdict,
+				TagID: l.TagID, Calls: l.Calls, Failed: l.Failed, Tools: tools, MCPServers: servers, First: l.First, Last: l.Last})
+		}
+		for _, f := range t.Findings {
+			jt.Findings = append(jt.Findings, jsonFinding{Finding: f.Finding, LaunchID: f.LaunchID, Detail: oneLine(f.Detail)})
+		}
+		doc.ToolCalls = jt
 	}
 	doc.Actions = []jsonAction{}
 	for _, a := range r.Actions {

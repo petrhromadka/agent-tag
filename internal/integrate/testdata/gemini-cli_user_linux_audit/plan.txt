@@ -1,0 +1,54 @@
+== ~/.gemini/settings.json
+{
+  "hooks": {
+    "AfterTool": [
+      {
+        "hooks": [
+          {
+            "name": "agent-tag-aftertool",
+            "type": "command",
+            "command": "'/usr/local/bin/agent-tag' hook AfterTool --agent gemini-cli --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+            "timeout": 10000
+          }
+        ]
+      }
+    ],
+    "BeforeTool": [
+      {
+        "hooks": [
+          {
+            "name": "agent-tag-beforetool",
+            "type": "command",
+            "command": "'/usr/local/bin/agent-tag' hook BeforeTool --agent gemini-cli --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+            "timeout": 10000
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "name": "agent-tag",
+            "type": "command",
+            "command": "'/usr/local/bin/agent-tag' attach --agent gemini-cli --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+            "timeout": 30000
+          }
+        ]
+      }
+    ]
+  }
+}
+install: Merge it into the existing settings.json.
+
+== Gemini CLI: what this enforces
+enforced: no
+Not enforceable. System hook arrays are concatenated with user ones, but a user can disable a hook by name or command in hooksConfig.disabled, can point GEMINI_CLI_SYSTEM_SETTINGS_PATH at another file, and hooks are skipped in untrusted folders. SessionStart is advisory and never blocks, so an attached Gemini session is a claim, not a gate. This follows the vendor's documentation as read on 2026-12-04; it has not been tested against a live installation.
+
+notes:
+- Gemini CLI runs hook commands through bash on Linux and macOS and PowerShell on Windows; the timeout is in milliseconds.
+- Fail-closed is not available: its SessionStart hook is advisory and never blocks.
+- Gemini CLI has its own telemetry settings; whether it honours OTEL_RESOURCE_ATTRIBUTES is unverified, so no attributes are set.
+- Tool hooks (--audit): '/usr/local/bin/agent-tag hook' runs on BeforeTool, AfterTool and appends one record per tool call to the action log, actions.jsonl next to the launch log (docs/audit.md). It observes only: it never blocks a call, writes nothing to stdout and always exits 0. Vendor documentation: https://geminicli.com/docs/hooks/reference/. The tool-hook events and their input follow the vendors' documentation as read on 2026-12-06; they have not been tested against a live installation.
+- The action log holds a SHA-256 digest of each tool call's arguments and a short summary (the command's first word, the file path, the web host, the MCP server and tool), not the arguments. Add --record-args to record them in clear.
+- Limit: A user can disable the hook by name, and hooks do not run in untrusted folders; a failed tool shows only as an error inside the result.
