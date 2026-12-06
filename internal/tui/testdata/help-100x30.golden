@@ -11,7 +11,7 @@
             │ s  S          sort the agents by the next column; reverse it             │
             │ f             filter by verdict (agents) or by kind (log)                │
             │ /             search; Esc clears the search and the filter               │
-            │ g             Log tab: switch to the gateway view (--gateway-log)        │
+            │ g  u          Log tab: gateway view (--gateway-log); u: quota use and …  │
             │ Screen                                                                   │
 ─ detail ───│ p  r          pause the refresh; refresh now                             │────── 1/7 ─
   verdict   │ +  -          refresh faster or slower                                   │

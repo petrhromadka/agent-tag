@@ -77,6 +77,51 @@ func TestGoldenGatewayView(t *testing.T) {
 	golden(t, "gateway-100x24", screen(m))
 }
 
+func TestGoldenGatewayUse(t *testing.T) {
+	m := loaded(t, 100, 24, Options{})
+	m.Key(R('2'))
+	m.Key(R('g'))
+	m.Key(R('u'))
+	golden(t, "gateway-use-100x24", screen(m))
+}
+
+func TestGatewayUseDetailAndColumns(t *testing.T) {
+	m := loaded(t, 100, 30, Options{})
+	m.Key(R('2'))
+	m.Key(R('g'))
+	m.Key(R('u'))
+	if rows := m.gwRows(); len(rows) != 6 || rows[0].quota == nil || rows[3].denial == nil {
+		t.Fatalf("the use view lists quotas, then refusals: %+v", rows)
+	}
+	s := screen(m)
+	for _, want := range []string{"QUOTA", "TOKENS TODAY", "daily-tokens", "1.01M/1M", "4/60", "quota-exceeded", "5 would be refused"} {
+		if !strings.Contains(s, want) {
+			t.Errorf("no %q in\n%s", want, s)
+		}
+	}
+	if !strings.Contains(s, "3 responses had no usage that could be read") {
+		t.Errorf("the detail pane of the first quota names the unread responses:\n%s", s)
+	}
+	for range 3 {
+		m.Key(Key{Code: KeyDown})
+	}
+	if s := screen(m); !strings.Contains(s, "more would be refused in require mode") {
+		t.Errorf("the detail of a refusal reason:\n%s", s)
+	}
+	m.Key(R('u'))
+	if m.gwUse || len(m.gwRows()) != 3 {
+		t.Error("u again goes back to the launches")
+	}
+	// A narrow screen drops columns instead of breaking the rows.
+	m = loaded(t, 64, 20, Options{ASCII: true})
+	m.Key(R('2'))
+	m.Key(R('g'))
+	m.Key(R('u'))
+	if s := screen(m); !strings.Contains(s, "daily-tokens") || strings.ContainsAny(s, "█░✗") {
+		t.Errorf("64 columns, ASCII:\n%s", s)
+	}
+}
+
 func TestGoldenHelp(t *testing.T) {
 	m := loaded(t, 100, 30, Options{})
 	m.Key(R('?'))

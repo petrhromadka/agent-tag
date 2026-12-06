@@ -203,6 +203,9 @@ func itoaPos(n int) string {
 }
 
 func (p *painter) gatewayDetail(r gwRow) []dline {
+	if r.quota != nil || r.denial != nil {
+		return p.useDetail(r)
+	}
 	n := p.th.Normal
 	if f := r.finding; f != nil {
 		out := []dline{
@@ -423,6 +426,9 @@ func (p *painter) helpBar() {
 		items = []hint{{arrows, "select"}, {enter, "detail"}, {"f", "filter"}, {"/", "search"}, {"Tab", "agents"}, {"p", "pause"}, {"r", "refresh"}, {"t", "theme"}}
 		if m.opt.Gateway {
 			items = append(items[:4:4], append([]hint{{"g", "gateway"}}, items[4:]...)...)
+			if m.gwView {
+				items = append(items[:5:5], append([]hint{{"u", "use"}}, items[5:]...)...)
+			}
 		}
 	}
 	tail := []hint{{"?", "help"}, {"q", "quit"}}
@@ -501,7 +507,7 @@ func (p *painter) helpBox() {
 		k("s  S", "sort the agents by the next column; reverse it"),
 		k("f", "filter by verdict (agents) or by kind (log)"),
 		k("/", "search; Esc clears the search and the filter"),
-		k("g", "Log tab: switch to the gateway view (--gateway-log)"),
+		k("g  u", "Log tab: gateway view (--gateway-log); u: quota use and refusals"),
 		head("Screen"),
 		k("p  r", "pause the refresh; refresh now"),
 		k("+  -", "refresh faster or slower"),

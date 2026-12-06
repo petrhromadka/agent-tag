@@ -160,28 +160,28 @@ func TestApplyPolicyModes(t *testing.T) {
 
 	b := base{policy: store, require: true}
 	rec := &LogRecord{}
-	if !b.applyPolicy(rec, ok, "/anthropic/x") || rec.Policy != PolicyDeny || rec.PolicyReason == "" || rec.PolicyRule != "" {
+	if b.applyPolicy(rec, ok, "/anthropic/x") == nil || rec.Policy != PolicyDeny || rec.PolicyReason == "" || rec.PolicyRule != "" {
 		t.Errorf("require: %+v", rec)
 	}
 	rec = &LogRecord{}
-	if b.applyPolicy(rec, Result{Verdict: VerdictUntagged}, "/anthropic/x") || rec.Policy != "" {
+	if b.applyPolicy(rec, Result{Verdict: VerdictUntagged}, "/anthropic/x") != nil || rec.Policy != "" {
 		t.Errorf("an untagged request was evaluated: %+v", rec)
 	}
 	b.require = false
 	rec = &LogRecord{}
-	if b.applyPolicy(rec, ok, "/anthropic/x") || rec.Policy != PolicyDeny {
+	if b.applyPolicy(rec, ok, "/anthropic/x") != nil || rec.Policy != PolicyDeny {
 		t.Errorf("observe: refused or not logged: %+v", rec)
 	}
 	b.policy = nil
 	rec = &LogRecord{}
-	if b.applyPolicy(rec, ok, "/anthropic/x") || rec.Policy != "" {
+	if b.applyPolicy(rec, ok, "/anthropic/x") != nil || rec.Policy != "" {
 		t.Errorf("no policy: %+v", rec)
 	}
 }
 
 func TestPolicyDeniedBody(t *testing.T) {
 	rec := httptest.NewRecorder()
-	writePolicyDenied(rec, &LogRecord{PolicyReason: "partners use the Anthropic route only"})
+	writeDeny(rec, *policyDeny(PolicyDecision{Action: PolicyDeny, Reason: "partners use the Anthropic route only"}))
 	if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), `"code":"agent_tag_policy_denied"`) ||
 		!strings.Contains(rec.Body.String(), "partners use the Anthropic route only") {
 		t.Errorf("%d %s", rec.Code, rec.Body)

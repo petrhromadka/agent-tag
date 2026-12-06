@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/petrhromadka/agent-tag/gateway"
 	"github.com/petrhromadka/agent-tag/internal/enforce"
 	"github.com/petrhromadka/agent-tag/internal/launchlog"
 	"github.com/petrhromadka/agent-tag/internal/reconcile"
@@ -55,6 +56,7 @@ func (s *topSource) Fetch(now time.Time) (tui.Data, error) {
 	d := topData(res, s.t.device, s.t.log.Path)
 	if s.t.gateways != nil {
 		s.gw = topGateway(res, s.gateways)
+		addGatewayUse(s.gw, s.gateways)
 	}
 	if s.t.gateways != nil {
 		s.gwNotes = s.gwNotes[:0]
@@ -261,6 +263,36 @@ func topGateway(res *scanResult, files []string) *tui.Gateway {
 		gw.Untagged += u.Requests
 	}
 	return gw
+}
+
+// addGatewayUse adds the quota use and the refusals by rule that the gateway
+// logs hold. A log that cannot be read is left out here; the correlation of
+// the same logs has already put it in the notes.
+func addGatewayUse(gw *tui.Gateway, files []string) {
+	agg := gateway.NewAggregator()
+	for _, f := range files {
+		fh, err := os.Open(f)
+		if err != nil {
+			continue
+		}
+		_, _ = gateway.SummarizeLog(fh, agg)
+		fh.Close()
+	}
+	sum := agg.Summary()
+	gw.TokensIn, gw.TokensOut, gw.Unknown = sum.TokensIn, sum.TokensOut, sum.Unknown
+	for _, d := range sum.Denials {
+		last, _ := telemetry.ParseTime(d.Last)
+		gw.Denials = append(gw.Denials, tui.GWDenial{Reason: d.Reason, Rule: d.Rule, Refused: d.Refused, Observed: d.Observed, Status: d.Status, Last: last})
+	}
+	for _, q := range sum.Quotas {
+		last, _ := telemetry.ParseTime(q.Last)
+		g := tui.GWQuota{Rule: q.Rule, TagID: q.TagID, Owner: q.Owner, Agent: q.Agent, Requests: q.Requests, Refused: q.Refused, Observed: q.Observed,
+			RPM: q.RPM, TokensUsed: q.TokensUsed, TokensLimit: q.TokensLimit, TokensIn: q.TokensIn, TokensOut: q.TokensOut, Unknown: q.Unknown, Last: last}
+		if q.RequestsLeft != nil && q.RPM > 0 {
+			g.HasRate, g.RequestsLeft = true, *q.RequestsLeft
+		}
+		gw.Quotas = append(gw.Quotas, g)
+	}
 }
 
 // useASCII decides whether to draw with plain ASCII: on a console that

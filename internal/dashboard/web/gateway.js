@@ -47,12 +47,29 @@
     'verifier-unavailable': 'The gateway has no usable trust data, so it cannot decide.',
   };
 
+  // Why the gateway answered itself instead of forwarding (the Agent-Tag-Deny-Reason field).
+  const DENY = {
+    'untagged': 'No proof was presented, and the gateway requires one.',
+    'policy-denied': 'A deny rule matched, or no allow rule did.',
+    'quota-exceeded': 'A request or token quota was used up (HTTP 429; Retry-After says when to try again).',
+    'no-route': 'The path is not one of the routes of the gateway.',
+    'body-too-large': 'The request body is larger than --max-body.',
+    'body-unreadable': 'The request body could not be read in full.',
+    'bad-path': 'The path has a . or .. segment, or cannot be forwarded.',
+    'upstream-error': 'The gateway could not reach the model provider (HTTP 502).',
+  };
+  const denyMean = (k) => DENY[k] || REASONS[k] || '';
+  const denyKey = (r) => (r.deny_reason || '') + '|' + (r.deny_rule || '');
+
   const FIELDS = [
-    ['Decision', [['decision', 'Decision'], ['status', 'Status'], ['mode', 'Mode'], ['verdict', 'Verdict'], ['reason', 'Reason'], ['detail', 'Detail'], ['mine', 'Mine']]],
+    ['Decision', [['decision', 'Decision'], ['status', 'Status'], ['mode', 'Mode'], ['verdict', 'Verdict'], ['reason', 'Reason'], ['detail', 'Detail'], ['mine', 'Mine'],
+      ['policy', 'Policy'], ['policy_rule', 'Policy rule'], ['policy_reason', 'Policy reason'], ['deny_reason', 'Refusal'], ['deny_rule', 'Refusing rule']]],
     ['Request', [['time', 'Time'], ['method', 'Method'], ['path', 'Path'], ['route', 'Route'], ['upstream', 'Upstream'], ['remote', 'From'], ['gateway', 'Gateway'],
       ['request_bytes', 'Sent'], ['response_bytes', 'Received'], ['duration_ms', 'Duration']]],
     ['Agent and launch', [['agent', 'Agent'], ['kind', 'Kind'], ['owner', 'Owner'], ['purpose', 'Purpose'], ['tag_id', 'Tag'], ['kid', 'Key id'], ['launch_id', 'Launch id'], ['launch', 'Launch'],
       ['host', 'Host'], ['device', 'Device key'], ['delegation', 'Delegation'], ['launch_key', 'Launch key'], ['session_id', 'Session']]],
+    ['Quota and tokens', [['quota', 'Quota'], ['quota_rule', 'Quota rule'], ['quota_limit', 'Limit hit'], ['retry_after', 'Retry after'], ['quota_use', 'Use of each quota'],
+      ['tokens_in', 'Tokens in'], ['tokens_out', 'Tokens out'], ['usage', 'Usage'], ['upstream_identity', 'Identity sent upstream']]],
   ];
   const MONO = new Set(['path', 'route', 'upstream', 'remote', 'tag_id', 'kid', 'launch_id', 'device', 'delegation', 'launch_key', 'session_id', 'time']);
 
@@ -66,6 +83,28 @@
     'untagged': 'No proof was presented.',
     'none': 'No verdict: the request failed before a proof was checked.',
   };
+
+  const nf = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 });
+  const whole = new Intl.NumberFormat();
+  const tok = (n) => (n < 10000 ? whole.format(n) : nf.format(n));
+
+  // useText says in words what one quota entry of a log record holds.
+  function useText(u) {
+    const parts = [];
+    if (u.rpm) parts.push((u.requests_left === undefined || u.requests_left === null ? '?' : u.requests_left) + ' of ' + u.rpm + ' requests left');
+    if (u.tokens_limit) parts.push(whole.format(u.tokens_used || 0) + ' of ' + whole.format(u.tokens_limit) + ' tokens used');
+    return u.rule + ': ' + parts.join(', ');
+  }
+
+  // meter draws how full a limit is. The numbers are always written beside the bar, so the bar
+  // is never the only carrier of the state.
+  function meter(frac, label, sub) {
+    const f = Math.max(0, Math.min(1, frac));
+    const fill = h('span', { class: 'fill' });
+    fill.style.width = (f > 0 ? Math.max(3, f * 100) : 0) + '%';
+    return h('div', { class: 'gw-meter', 'data-level': f >= 1 ? 'full' : f >= 0.8 ? 'high' : 'ok' },
+      h('span', { class: 'num', text: label }), h('span', { class: 'track', 'aria-hidden': 'true' }, fill), sub ? h('span', { class: 'cell-sub', text: sub }) : null);
+  }
 
   function pct(n, total) {
     if (!total) return '0%';
@@ -83,7 +122,7 @@
   function mountGateway() {
     const st = app.filters.gateway;
     if (!GROUPS.some((g) => g.key === st.decision)) st.decision = '';
-    for (const k of ['verdict', 'reason', 'agent', 'launch']) if (typeof st[k] !== 'string') st[k] = '';
+    for (const k of ['verdict', 'reason', 'agent', 'launch', 'deny']) if (typeof st[k] !== 'string') st[k] = '';
     const head = pageHead('Gateway log', '');
     const slot = h('div', { class: 'gw' });
     root.append(head.el, slot);
@@ -101,6 +140,8 @@
     let limit = PAGE;
     let showAllLaunches = false;
     let showAllReasons = false;
+    let showAllDenials = false;
+    let showAllQuotas = false;
     const open = new Set();
     const recKey = (r) => [r.time, r.remote, r.launch_id, r.path, r.request_bytes, r.status].join('|');
 
@@ -113,6 +154,7 @@
       if (skip !== 'reason' && st.reason && r.reason !== st.reason) return false;
       if (skip !== 'agent' && st.agent && (st.agent === NONE ? r.agent : r.agent !== st.agent)) return false;
       if (skip !== 'launch' && st.launch && (st.launch === NONE ? r.launch_id : r.launch_id !== st.launch)) return false;
+      if (skip !== 'deny' && st.deny && denyKey(r) !== st.deny) return false;
       const q = st.q.trim().toLowerCase();
       if (skip !== 'q' && q && !r._text.includes(q)) return false;
       return true;
@@ -147,6 +189,13 @@
         tile('claim-invalid', 'x', no, 'Refused', pct(no, g.requests) + ' of requests'),
         tile('untagged', 'bang', err, 'Errors', 'no route, too large, upstream'),
         tile('', null, bytes(g.request_bytes), 'Sent', bytes(g.response_bytes) + ' received'));
+      const sm = g.summary || {};
+      const tokens = (sm.tokens_in || 0) + (sm.tokens_out || 0);
+      shell.tiles.dataset.n = '5';
+      if (tokens || sm.unknown) {
+        shell.tiles.append(tile('', null, tok(tokens), 'Tokens', tok(sm.tokens_in || 0) + ' in · ' + tok(sm.tokens_out || 0) + ' out' + (sm.unknown ? ' · ' + sm.unknown + ' unread' : '')));
+        shell.tiles.dataset.n = '6';
+      }
       if (no) shell.tiles.querySelector('[data-cat="claim-invalid"]').classList.add('gw-alarm');
     }
 
@@ -180,6 +229,69 @@
           h('div', { class: 'card-body' }, rs.length ? [barList(shownR, rtotal, 'reason', REASONS),
             rs.length > RMAX ? h('button', { type: 'button', class: 'gw-btn', 'data-fk': 'reasons-more', onclick: () => { showAllReasons = !showAllReasons; renderBreakdown(); refocus('reasons-more'); }, text: showAllReasons ? 'Show fewer reasons' : 'Show all ' + rs.length + ' reasons' }) : null]
             : h('p', { class: 'muted', text: 'No proof failed. Requests without a proof have the verdict untagged, not a reason.' }))));
+    }
+
+    // ---------- refusals by rule ----------
+
+    function renderDenials() {
+      const list = (data.summary && data.summary.denials) || [];
+      if (!list.length) { shell.denials.replaceChildren(); return; }
+      const LIM = 6;
+      const shown = showAllDenials ? list : list.slice(0, LIM);
+      const total = list.reduce((n, d) => n + d.refused, 0);
+      const observed = list.reduce((n, d) => n + d.observed, 0);
+      const max = Math.max(1, ...list.map((d) => d.refused + d.observed));
+      const items = shown.map((d) => {
+        const key = d.reason + '|' + (d.rule || '');
+        const on = st.deny === key;
+        const fill = h('span', { class: 'fill', 'data-cat': d.refused ? 'claim-invalid' : 'untagged' });
+        fill.style.width = Math.max(2, ((d.refused + d.observed) / max) * 100) + '%';
+        const name = h('span', { class: 'gw-denyname' }, h('span', { text: d.reason }), d.rule ? h('span', { class: 'gw-rule mono', text: d.rule }) : null);
+        const label = d.refused
+          ? h('button', { type: 'button', class: 'gw-barbtn', 'aria-pressed': String(on), 'data-fk': 'deny-' + key, title: 'Show only these refusals',
+            onclick: () => { const turnOn = st.deny !== key; setFilter('deny', key); if (turnOn) shell.requests.scrollIntoView({ block: 'start' }); } }, icon('x', 13), name)
+          : h('span', { class: 'gw-barbtn gw-barstatic' }, icon('bang', 13), name);
+        const v = h('span', { class: 'v num' }, d.refused ? d.refused + ' refused' : '', d.refused && d.observed ? h('br') : null,
+          d.observed ? h('span', { class: 'pct', text: d.observed + ' would be refused' }) : null);
+        const mean = denyMean(d.reason) + (d.observed && !d.refused ? ' Observe mode lets these through and only logs them.' : '');
+        return h('li', {}, label, h('span', { class: 'track' }, fill), v, mean ? h('div', { class: 'cell-sub gw-mean', text: mean }) : null);
+      });
+      shell.denials.replaceChildren(h('section', { class: 'card', 'aria-labelledby': 'gw-hd' },
+        h('div', { class: 'card-head' }, h('h2', { id: 'gw-hd', text: 'Refusals by rule' }),
+          h('span', { class: 'small muted', text: plural(total, 'request') + ' refused' + (observed ? ', ' + observed + ' more would be in require mode' : '') })),
+        h('div', { class: 'card-body' }, h('ul', { class: 'gw-bars gw-denials' }, items),
+          list.length > LIM ? h('button', { type: 'button', class: 'gw-btn', 'data-fk': 'denials-more', onclick: () => { showAllDenials = !showAllDenials; renderDenials(); refocus('denials-more'); },
+            text: showAllDenials ? 'Show fewer' : 'Show all ' + list.length }) : null)));
+    }
+
+    // ---------- quotas ----------
+
+    function renderQuotas() {
+      const list = (data.summary && data.summary.quotas) || [];
+      if (!list.length) { shell.quotas.replaceChildren(); return; }
+      const LIM = 8;
+      const shown = showAllQuotas ? list : list.slice(0, LIM);
+      const none = (what) => h('span', { class: 'muted', text: what });
+      shell.quotas.replaceChildren(h('section', { class: 'card', 'aria-labelledby': 'gw-hq' },
+        h('div', { class: 'card-head' }, h('h2', { id: 'gw-hq', text: 'Quota use' }),
+          h('span', { class: 'small muted', text: 'The newest request of each tag and quota rule in the log' + (data.summary.dropped ? ' (' + data.summary.dropped + ' more left out)' : '') })),
+        h('div', { class: 'table-wrap' }, h('table', {}, h('caption', { class: 'sr-only', text: 'Use of each quota rule by tag' }),
+          h('thead', {}, h('tr', {}, ['Quota', 'Agent', 'Requests', 'Tokens today', 'Refused', 'Last request'].map((x) => h('th', { scope: 'col', text: x })))),
+          h('tbody', {}, shown.map((q) => {
+            const hasLeft = q.rpm && q.requests_left !== undefined && q.requests_left !== null;
+            const over = q.refused + q.observed > 0;
+            return h('tr', { class: over ? 'gw-refused' : null },
+              td('Quota', [h('div', { class: 'cell-main mono', text: q.rule }), h('div', { class: 'cell-sub', text: plural(q.requests, 'request') + ' in the log' })], 'cell-first'),
+              td('Agent', q.tag_id ? [h('div', { class: 'cell-main', text: [q.agent, q.owner].filter(Boolean).join(' · ') || shortId(q.tag_id) }), h('div', { class: 'cell-sub mono', title: q.tag_id, text: shortId(q.tag_id) })] : h('span', { class: 'muted', text: 'no tag' })),
+              td('Requests', hasLeft ? meter(1 - q.requests_left / q.rpm, Math.max(0, q.rpm - q.requests_left) + ' of ' + q.rpm + ' used', q.requests_left + ' left, ' + q.rpm + ' a minute') : q.rpm ? h('span', { class: 'num', text: q.rpm + ' a minute' }) : none('no rate limit')),
+              td('Tokens today', q.tokens_limit ? meter(q.tokens_used / q.tokens_limit, tok(q.tokens_used) + ' of ' + tok(q.tokens_limit),
+                tok(q.tokens_in) + ' in · ' + tok(q.tokens_out) + ' out' + (q.unknown ? ' · ' + q.unknown + ' unread' : '')) : none('no budget')),
+              td('Refused', over ? [q.refused ? h('div', { class: 'gw-refused-n' }, icon('x', 11), q.refused + ' refused') : null,
+                q.observed ? h('div', { class: 'cell-sub', text: q.observed + ' would be refused' }) : null] : h('span', { class: 'muted', text: 'none' })),
+              td('Last request', [timeEl(q.last), h('div', { class: 'cell-sub', text: ago(q.last) })]));
+          })))),
+        list.length > LIM ? h('div', { class: 'card-body gw-more' }, h('button', { type: 'button', class: 'gw-btn', 'data-fk': 'quotas-more',
+          onclick: () => { showAllQuotas = !showAllQuotas; renderQuotas(); refocus('quotas-more'); }, text: showAllQuotas ? 'Show fewer' : 'Show all ' + list.length })) : null));
     }
 
     // ---------- requests over time ----------
@@ -302,7 +414,7 @@
 
     // renderBars keeps the pressed state of the breakdown bars in step with the filters.
     function renderBars() {
-      for (const b of slot.querySelectorAll('.gw-barbtn')) {
+      for (const b of slot.querySelectorAll('.gw-barbtn[data-fk]')) {
         const [kind, ...rest] = b.dataset.fk.split('-');
         b.setAttribute('aria-pressed', String(st[kind] === rest.join('-')));
       }
@@ -316,6 +428,7 @@
       if (st.reason) add('reason', 'reason ' + st.reason);
       if (st.agent) add('agent', 'agent ' + (st.agent === NONE ? 'none' : st.agent));
       if (st.launch) add('launch', 'launch ' + (st.launch === NONE ? 'none' : shortId(st.launch)));
+      if (st.deny) add('deny', 'refused ' + st.deny.replace('|', st.deny.endsWith('|') ? '' : ' · '));
       return out;
     }
 
@@ -338,6 +451,10 @@
           else if (k === 'duration_ms') v = v + ' ms';
           else if (k === 'mine') v = v ? 'yes, a tag of the gateway keys' : 'no';
           else if (k === 'reason' && REASONS[v]) v = v + ' - ' + REASONS[v];
+          else if (k === 'deny_reason' && denyMean(v)) v = v + ' - ' + denyMean(v);
+          else if (k === 'retry_after') v = v + ' s';
+          else if (k === 'quota_use') v = (v || []).map(useText).join('; ');
+          else if (k === 'tokens_in' || k === 'tokens_out') v = Number(v).toLocaleString();
           else if (k === 'status' && v === 0) continue;
           kv.push(h('dt', { text: label }), h('dd', { class: MONO.has(k) ? 'mono' : null }, String(v), k === 'tag_id' || k === 'launch_id' ? copyButton(r[k], label.toLowerCase()) : null));
         }
@@ -354,9 +471,9 @@
       shell.count.textContent = rows.length === total ? plural(total, 'request') + ' loaded' : 'Showing ' + rows.length + ' of ' + total + ' loaded requests';
       const pills = activePills();
       shell.pills.replaceChildren(...(pills.length ? [...pills, h('button', { type: 'button', class: 'gw-btn', 'data-fk': 'pills-clear', text: 'Clear filters',
-        onclick: () => { st.verdict = st.reason = st.agent = st.launch = st.decision = ''; st.q = ''; shell.search.value = ''; limit = PAGE; syncControls(); draw(); } })] : []));
+        onclick: () => { st.verdict = st.reason = st.agent = st.launch = st.deny = st.decision = ''; st.q = ''; shell.search.value = ''; limit = PAGE; syncControls(); draw(); } })] : []));
       shell.pills.hidden = !pills.length;
-      shell.folds.setActive([st.decision, st.verdict, st.reason, st.agent, st.launch].filter(Boolean).length);
+      shell.folds.setActive([st.decision, st.verdict, st.reason, st.agent, st.launch, st.deny].filter(Boolean).length);
       renderStrip(rows);
       renderBars();
 
@@ -416,6 +533,8 @@
         selVerdict, selReason, selAgent,
         tiles: h('div', { class: 'tiles gw-tiles' }),
         breakdown: h('div', { class: 'grid gw-breakdown' }),
+        denials: h('div', {}),
+        quotas: h('div', {}),
         strip: h('div', { class: 'card-body gw-strip' }),
         launches: h('div', {}),
         pills: h('div', { class: 'gw-pills', hidden: true }),
@@ -424,7 +543,7 @@
       };
       shell.requests = h('section', { class: 'gw-requests', 'aria-labelledby': 'gw-h-req' }, h('h2', { class: 'gw-h2', id: 'gw-h-req', tabindex: '-1', text: 'Requests' }), bar, shell.pills, shell.note, h('div', { class: 'card' }, shell.table));
       slot.replaceChildren(shell.tiles, h('section', { class: 'card', 'aria-labelledby': 'gw-ht' },
-        h('div', { class: 'card-head' }, h('h2', { id: 'gw-ht', text: 'Requests over time' })), shell.strip), shell.breakdown, shell.launches, shell.requests);
+        h('div', { class: 'card-head' }, h('h2', { id: 'gw-ht', text: 'Requests over time' })), shell.strip), shell.breakdown, shell.denials, shell.quotas, shell.launches, shell.requests);
     }
 
     return (g) => {
@@ -438,13 +557,16 @@
         return;
       }
       data = g;
-      for (const r of data.records) r._text = [r.decision, r.status, r.verdict, r.reason, r.detail, r.tag_id, r.kid, r.owner, r.agent, r.kind, r.purpose, r.launch_id, r.launch, r.host, r.device, r.session_id, r.path, r.route, r.upstream, r.method, r.remote, r.gateway].join(' ').toLowerCase();
+      for (const r of data.records) r._text = [r.decision, r.status, r.verdict, r.reason, r.detail, r.tag_id, r.kid, r.owner, r.agent, r.kind, r.purpose, r.launch_id, r.launch, r.host, r.device, r.session_id, r.path, r.route, r.upstream, r.method, r.remote, r.gateway,
+        r.deny_reason, r.deny_rule, r.quota, r.quota_rule, r.policy_rule, r.policy_reason].join(' ').toLowerCase();
       const t = new Date(g.modified);
       head.sub.textContent = g.file + ' · written ' + (isNaN(t) ? 'at an unknown time' : clock(g.modified) + ' (' + ago(g.modified) + ')') + ' · ' + plural(g.requests, 'request')
         + (g.skipped ? ' · ' + plural(g.skipped, 'line') + ' skipped as not records' : '');
       if (!shell) build();
       renderSummary();
       renderBreakdown();
+      renderDenials();
+      renderQuotas();
       renderLaunches();
       syncControls();
       draw();

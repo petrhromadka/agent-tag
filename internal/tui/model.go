@@ -105,6 +105,7 @@ type Model struct {
 
 	tab     int
 	gwView  bool
+	gwUse   bool // the gateway view shows quota use and refusals, not launches
 	lists   [numLists]listState
 	sortBy  sortKey
 	sortRev bool
@@ -258,10 +259,13 @@ func (m *Model) logRows() []*Event {
 	return out
 }
 
-// gwRow is a row of the gateway view: a launch, or a finding.
+// gwRow is a row of the gateway view: a launch, or a finding; in the use
+// view a quota of a tag, or a reason for refusals.
 type gwRow struct {
 	launch  *GWLaunch
 	finding *GWFinding
+	quota   *GWQuota
+	denial  *GWDenial
 	key     string
 }
 
@@ -272,6 +276,9 @@ func (m *Model) gwRows() []gwRow {
 		return nil
 	}
 	ls := &m.lists[listGateway]
+	if m.gwUse {
+		return m.gwUseRows(ls.query)
+	}
 	var out []gwRow
 	for i := range m.gw.Findings {
 		f := &m.gw.Findings[i]
@@ -290,6 +297,28 @@ func (m *Model) gwRows() []gwRow {
 	}
 	sort.SliceStable(ls2, func(i, j int) bool { return ls2[i].launch.Last.After(ls2[j].launch.Last) })
 	return append(out, ls2...)
+}
+
+// gwUseRows returns the rows of the use view: the quotas, those that were
+// used up first (the log is already in that order), then the refusals by
+// reason and rule.
+func (m *Model) gwUseRows(query string) []gwRow {
+	var out []gwRow
+	for i := range m.gw.Quotas {
+		q := &m.gw.Quotas[i]
+		if !containsAll(strings.ToLower(q.Rule+"\x00"+q.TagID+"\x00"+q.Owner+"\x00"+q.Agent), query) {
+			continue
+		}
+		out = append(out, gwRow{quota: q, key: "Q" + q.Rule + "\x00" + q.TagID})
+	}
+	for i := range m.gw.Denials {
+		d := &m.gw.Denials[i]
+		if !containsAll(strings.ToLower(d.Reason+"\x00"+d.Rule), query) {
+			continue
+		}
+		out = append(out, gwRow{denial: d, key: "D" + d.Reason + "\x00" + d.Rule})
+	}
+	return out
 }
 
 // keys returns the keys of the rows of list i, in screen order.
@@ -482,6 +511,16 @@ func (m *Model) runeKey(r rune) Action {
 		if m.opt.Gateway && m.tab == tabLog {
 			m.gwView, m.zoom, m.dscroll = !m.gwView, false, 0
 			m.reselect(m.list())
+		}
+	case 'u':
+		if m.opt.Gateway && m.tab == tabLog && m.gwView {
+			m.gwUse, m.zoom, m.dscroll = !m.gwUse, false, 0
+			m.reselect(listGateway)
+			if m.gwUse {
+				m.notice = "quota use and refusals by rule"
+			} else {
+				m.notice = "launches"
+			}
 		}
 	case 'd':
 		m.zoom, m.dscroll = !m.zoom, 0

@@ -43,12 +43,17 @@ const OwnerOverflow = "_other"
 //	agent_tag_gateway_request_duration_seconds{route}   (histogram)
 //	agent_tag_gateway_verification_failures_total{reason}
 //	agent_tag_gateway_policy_denials_total{rule,reason,enforced}
+//	agent_tag_gateway_denials_total{reason}
+//	agent_tag_gateway_quota_denials_total{rule,limit,enforced}
+//	agent_tag_gateway_tokens_total{owner,direction}
+//	agent_tag_gateway_usage_unknown_total{route}
+//	agent_tag_gateway_upstream_identity_total{via}
 //	agent_tag_gateway_request_bytes_total, agent_tag_gateway_response_bytes_total
 //	agent_tag_gateway_requests_in_flight
 //	agent_tag_gateway_reloads_total{trigger,result}
 //	agent_tag_gateway_log_write_errors_total, agent_tag_gateway_log_rotations_total
 //	agent_tag_gateway_trust_loaded, agent_tag_gateway_trust_last_success_timestamp_seconds
-//	agent_tag_gateway_policy_rules, agent_tag_gateway_policy_last_success_timestamp_seconds
+//	agent_tag_gateway_policy_rules, agent_tag_gateway_quota_rules, agent_tag_gateway_policy_last_success_timestamp_seconds
 //	agent_tag_gateway_start_time_seconds, agent_tag_gateway_info{version,mode}
 //
 // The owner label is set only for requests with a valid proof (the owner of
@@ -69,12 +74,18 @@ type Metrics struct {
 	trustOK    atomic.Int64
 	trustTime  atomic.Int64 // unix seconds of the last successful trust load
 	policyN    atomic.Int64
+	quotaN     atomic.Int64
 	policyTime atomic.Int64 // unix seconds of the last successful policy load; 0 when none
 
 	mu       sync.Mutex
 	requests map[[4]string]int64 // verdict, owner, route, decision
 	failures map[string]int64
 	denials  map[[3]string]int64 // rule, reason, enforced
+	refused  map[string]int64    // by deny reason
+	qdenials map[[3]string]int64 // quota rule, limit, enforced
+	tokens   map[[2]string]int64 // owner, direction
+	unknown  map[string]int64    // responses whose usage was unreadable, by route
+	identity map[string]int64    // by way
 	reloads  map[[2]string]int64 // trigger, result
 	owners   map[string]struct{}
 	hist     map[string]*histogram // by route
@@ -98,6 +109,11 @@ func NewMetrics(version, mode string) *Metrics {
 		requests: map[[4]string]int64{},
 		failures: map[string]int64{},
 		denials:  map[[3]string]int64{},
+		refused:  map[string]int64{},
+		qdenials: map[[3]string]int64{},
+		tokens:   map[[2]string]int64{},
+		unknown:  map[string]int64{},
+		identity: map[string]int64{},
 		reloads:  map[[2]string]int64{},
 		owners:   map[string]struct{}{},
 		hist:     map[string]*histogram{},
@@ -141,6 +157,26 @@ func (m *Metrics) Log(rec LogRecord) {
 			reason = PolicyReasonDenyRule
 		}
 		m.denials[[3]string{rec.PolicyRule, reason, enforced}]++
+	}
+	if rec.DenyReason != "" {
+		m.refused[rec.DenyReason]++
+	}
+	if rec.Quota == QuotaExceeded {
+		enforced := "true"
+		if rec.Decision != DecisionRejected && rec.Decision != DecisionDenied {
+			enforced = "false"
+		}
+		m.qdenials[[3]string{rec.QuotaRule, rec.QuotaLimit, enforced}]++
+	}
+	switch rec.Usage {
+	case UsageRead:
+		m.tokens[[2]string{owner, "input"}] += rec.TokensIn
+		m.tokens[[2]string{owner, "output"}] += rec.TokensOut
+	case UsageUnknown:
+		m.unknown[rec.Route]++
+	}
+	if rec.UpstreamIdentity != "" {
+		m.identity[rec.UpstreamIdentity]++
 	}
 	h := m.hist[rec.Route]
 	if h == nil {
@@ -204,6 +240,9 @@ func (m *Metrics) PolicyLoaded(n int, now time.Time) {
 	m.policyTime.Store(now.Unix())
 }
 
+// QuotaRulesLoaded records the number of quota rules of the loaded policy.
+func (m *Metrics) QuotaRulesLoaded(n int) { m.quotaN.Store(int64(n)) }
+
 // WriteTo writes every series in the Prometheus text format, in a stable
 // order. It implements io.WriterTo.
 func (m *Metrics) WriteTo(w io.Writer) (int64, error) {
@@ -244,6 +283,26 @@ func (m *Metrics) write(w *countWriter) {
 	denials := make(map[[3]string]int64, len(m.denials))
 	for k, v := range m.denials {
 		denials[k] = v
+	}
+	refused := make(map[string]int64, len(m.refused))
+	for k, v := range m.refused {
+		refused[k] = v
+	}
+	qdenials := make(map[[3]string]int64, len(m.qdenials))
+	for k, v := range m.qdenials {
+		qdenials[k] = v
+	}
+	tokens := make(map[[2]string]int64, len(m.tokens))
+	for k, v := range m.tokens {
+		tokens[k] = v
+	}
+	unknown := make(map[string]int64, len(m.unknown))
+	for k, v := range m.unknown {
+		unknown[k] = v
+	}
+	identity := make(map[string]int64, len(m.identity))
+	for k, v := range m.identity {
+		identity[k] = v
 	}
 	reloads := make(map[[2]string]int64, len(m.reloads))
 	for k, v := range m.reloads {
@@ -315,6 +374,41 @@ func (m *Metrics) write(w *countWriter) {
 		w.printf("agent_tag_gateway_policy_denials_total{rule=%s,reason=%s,enforced=%s} %d\n", quote(k[0]), quote(k[1]), quote(k[2]), denials[k])
 	}
 
+	header("agent_tag_gateway_denials_total", "counter", "Requests the gateway refused or could not serve, by the reason of the Agent-Tag-Deny-Reason field.")
+	for _, r := range sortedKeys(refused) {
+		w.printf("agent_tag_gateway_denials_total{reason=%s} %d\n", quote(r), refused[r])
+	}
+
+	header("agent_tag_gateway_quota_denials_total", "counter", "Requests that used up a quota, by rule and limit (requests or tokens); enforced is false in observe mode.")
+	qk := make([][3]string, 0, len(qdenials))
+	for k := range qdenials {
+		qk = append(qk, k)
+	}
+	sort.Slice(qk, func(i, j int) bool { return less(qk[i][:], qk[j][:]) })
+	for _, k := range qk {
+		w.printf("agent_tag_gateway_quota_denials_total{rule=%s,limit=%s,enforced=%s} %d\n", quote(k[0]), quote(k[1]), quote(k[2]), qdenials[k])
+	}
+
+	header("agent_tag_gateway_tokens_total", "counter", "Model tokens read from the usage objects of responses to requests a token quota applies to, by owner and direction.")
+	tk := make([][2]string, 0, len(tokens))
+	for k := range tokens {
+		tk = append(tk, k)
+	}
+	sort.Slice(tk, func(i, j int) bool { return less(tk[i][:], tk[j][:]) })
+	for _, k := range tk {
+		w.printf("agent_tag_gateway_tokens_total{owner=%s,direction=%s} %d\n", quote(k[0]), quote(k[1]), tokens[k])
+	}
+
+	header("agent_tag_gateway_usage_unknown_total", "counter", "Successful responses to metered requests whose usage could not be read (a stream without a usage event, a compressed or oversized body), by route.")
+	for _, r := range sortedKeys(unknown) {
+		w.printf("agent_tag_gateway_usage_unknown_total{route=%s} %d\n", quote(r), unknown[r])
+	}
+
+	header("agent_tag_gateway_upstream_identity_total", "counter", "Requests that carried the verified identity upstream, by way (header, body or header,body).")
+	for _, r := range sortedKeys(identity) {
+		w.printf("agent_tag_gateway_upstream_identity_total{via=%s} %d\n", quote(r), identity[r])
+	}
+
 	header("agent_tag_gateway_request_bytes_total", "counter", "Request body bytes read.")
 	w.printf("agent_tag_gateway_request_bytes_total %d\n", m.reqBytes.Load())
 	header("agent_tag_gateway_response_bytes_total", "counter", "Response body bytes written to clients.")
@@ -338,6 +432,8 @@ func (m *Metrics) write(w *countWriter) {
 	w.printf("agent_tag_gateway_trust_last_success_timestamp_seconds %d\n", m.trustTime.Load())
 	header("agent_tag_gateway_policy_rules", "gauge", "Rules (allow and deny) of the loaded policy; 0 without one.")
 	w.printf("agent_tag_gateway_policy_rules %d\n", m.policyN.Load())
+	header("agent_tag_gateway_quota_rules", "gauge", "Quota rules of the loaded policy; 0 without any.")
+	w.printf("agent_tag_gateway_quota_rules %d\n", m.quotaN.Load())
 	header("agent_tag_gateway_policy_last_success_timestamp_seconds", "gauge", "Time of the last successful policy load; 0 without a policy.")
 	w.printf("agent_tag_gateway_policy_last_success_timestamp_seconds %d\n", m.policyTime.Load())
 
@@ -345,6 +441,15 @@ func (m *Metrics) write(w *countWriter) {
 	w.printf("agent_tag_gateway_log_write_errors_total %d\n", m.logErrors.Load())
 	header("agent_tag_gateway_log_rotations_total", "counter", "Rotations of the log file by size.")
 	w.printf("agent_tag_gateway_log_rotations_total %d\n", m.rotations.Load())
+}
+
+func sortedKeys(m map[string]int64) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
 }
 
 func less(a, b []string) bool {

@@ -111,7 +111,11 @@ func (p *painter) draw() {
 	case listLog:
 		p.logList(top, listH)
 	default:
-		p.gatewayList(top, listH)
+		if m.gwUse {
+			p.gatewayUseList(top, listH)
+		} else {
+			p.gatewayList(top, listH)
+		}
 	}
 	if detail > 0 {
 		p.detail(top+listH, detail)
@@ -222,7 +226,22 @@ func (p *painter) summary() {
 			p.put(1, 1, "reading the gateway log...", p.th.Dim)
 			return
 		}
-		leftEnd = p.put(1, 1, plural(len(gw.Launches), "launch", "launches")+", "+plural(len(gw.Findings), "finding", "findings")+", "+plural(gw.Untagged, "request", "requests")+" without a launch id", p.th.Normal)
+		if m.gwUse {
+			text := plural(len(gw.Quotas), "quota use", "quota uses") + ", " + plural(len(gw.Denials), "refusal reason", "refusal reasons")
+			if gw.TokensIn+gw.TokensOut > 0 {
+				text += ", " + compact(gw.TokensIn) + " tokens in, " + compact(gw.TokensOut) + " out"
+				if gw.Unknown > 0 {
+					text += " (" + strconv.Itoa(gw.Unknown) + " unread)"
+				}
+			}
+			leftEnd = p.put(1, 1, text, p.th.Normal)
+			info = append(info, "u launches")
+		} else {
+			leftEnd = p.put(1, 1, plural(len(gw.Launches), "launch", "launches")+", "+plural(len(gw.Findings), "finding", "findings")+", "+plural(gw.Untagged, "request", "requests")+" without a launch id", p.th.Normal)
+			if len(gw.Quotas)+len(gw.Denials) > 0 {
+				info = append(info, "u quota use")
+			}
+		}
 		if q := m.lists[listGateway].query; q != "" {
 			info = append(info, "search: "+strconv.Quote(Sanitize(q)))
 		}

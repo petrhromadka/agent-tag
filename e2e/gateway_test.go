@@ -673,12 +673,17 @@ func newDelegation(t *testing.T, key ed25519.PrivateKey, device ed25519.PublicKe
 // per-launch key, a current signature, the tag token of f.
 func (f *gwFixture) request(c craft, target string) *http.Request {
 	f.t.Helper()
+	return f.requestBody(c, target, []byte(postBody))
+}
+
+// requestBody is request with a body of its own.
+func (f *gwFixture) requestBody(c craft, target string, body []byte) *http.Request {
+	f.t.Helper()
 	launchPub, launchPriv, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
 		f.t.Fatal(err)
 	}
 	c.cert.Tag, c.cert.Launch, c.cert.LaunchID = f.id, "run", randomHex(f.t, 16)
-	body := []byte(postBody)
 	h := http.Header{}
 	h.Set("Content-Type", "application/json")
 	h.Set("Content-Digest", httpsig.ContentDigest(body))

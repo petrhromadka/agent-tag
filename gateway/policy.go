@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/http"
 	"os"
 	"strings"
 	"sync/atomic"
@@ -44,6 +43,10 @@ type PolicyRule struct {
 	// Reason is shown to the client and logged as policy_reason when a deny
 	// rule matches. Defaults to "denied by policy".
 	Reason string `json:"reason,omitempty"`
+	// Message is the operator's note to the client of a request this deny
+	// rule refuses: who to ask, where the access form is. It is added to the
+	// error message and replaces the standard advice ("fix") of the body.
+	Message string `json:"message,omitempty"`
 
 	// Owners match the owner name of the tag. "*" in an entry matches any
 	// run of characters. Two trusted owners can use the same display
@@ -73,6 +76,13 @@ type PolicyFile struct {
 	// none of them is denied. Without any allow rule everything that no
 	// deny rule matches is allowed.
 	Allow []PolicyRule `json:"allow,omitempty"`
+	// NoAllowMessage is the operator's note (like a deny rule's message) for
+	// a request that no allow rule matches.
+	NoAllowMessage string `json:"no_allow_message,omitempty"`
+	// Quotas limit the requests and tokens of the requests they match; see
+	// QuotaRule. They apply to requests with a valid proof that the deny and
+	// allow rules let through.
+	Quotas []QuotaRule `json:"quotas,omitempty"`
 }
 
 // Policy decides, for a request with a valid proof, whether the owner, the
@@ -82,6 +92,9 @@ type PolicyFile struct {
 // store it in a PolicyStore.
 type Policy struct {
 	deny, allow []PolicyRule
+	quotas      []QuotaRule
+	noAllowMsg  string
+	tokenQuotas bool // a quota has a daily token budget
 }
 
 // PolicyDecision is the outcome of Policy.Eval.
@@ -94,6 +107,9 @@ type PolicyDecision struct {
 	Rule string
 	// Reason explains a denial; empty for an allow.
 	Reason string
+	// Message is the operator's message of the deny rule (or of the policy,
+	// for no allow rule matching); empty when there is none.
+	Message string
 }
 
 // Denied reports whether the decision is a denial.
@@ -129,30 +145,20 @@ func ParsePolicy(data []byte) (*Policy, error) {
 			if kind == "allow" && r.Reason != "" {
 				return fmt.Errorf("policy: allow rule %q has a reason (only deny rules have one)", r.ID)
 			}
+			if kind == "allow" && r.Message != "" {
+				return fmt.Errorf("policy: allow rule %q has a message (only deny rules and quotas have one; no_allow_message covers a request no allow rule matches)", r.ID)
+			}
 			if len(r.Owners)+len(r.OwnerKeys)+len(r.Agents)+len(r.Kinds)+len(r.Purposes)+len(r.Routes) == 0 {
 				return fmt.Errorf("policy: %s rule %q sets no owners, owner_keys, agents, kinds, purposes or routes", kind, r.ID)
 			}
-			for j, k := range r.OwnerKeys {
-				k = strings.ToLower(k)
-				if !isHexString(k, 12) && !isHexString(k, 32) {
-					return fmt.Errorf("policy: rule %q: owner key %q is not a fingerprint (32 hex) or short key id (12 hex)", r.ID, k)
-				}
-				r.OwnerKeys[j] = k
-			}
-			for _, rt := range r.Routes {
-				if !strings.HasPrefix(rt, "/") {
-					return fmt.Errorf("policy: rule %q: route %q must start with \"/\"", r.ID, rt)
-				}
-			}
-			for _, list := range [][]string{r.Owners, r.OwnerKeys, r.Agents, r.Kinds, r.Purposes, r.Routes} {
-				for _, v := range list {
-					if v == "" {
-						return fmt.Errorf("policy: rule %q has an empty entry", r.ID)
-					}
-				}
+			if err := checkMatchers(r); err != nil {
+				return err
 			}
 			if kind == "deny" && r.Reason == "" {
 				r.Reason = "denied by policy"
+			}
+			if len(r.Message) > maxMessage {
+				return fmt.Errorf("policy: rule %q: message is longer than %d bytes", r.ID, maxMessage)
 			}
 		}
 		return nil
@@ -163,7 +169,61 @@ func ParsePolicy(data []byte) (*Policy, error) {
 	if err := check("allow", f.Allow); err != nil {
 		return nil, err
 	}
-	return &Policy{deny: f.Deny, allow: f.Allow}, nil
+	if len(f.NoAllowMessage) > maxMessage {
+		return nil, fmt.Errorf("policy: no_allow_message is longer than %d bytes", maxMessage)
+	}
+	tokens := false
+	for i := range f.Quotas {
+		q := &f.Quotas[i]
+		if q.ID == "" {
+			return nil, fmt.Errorf("policy: quota %d has no id", i+1)
+		}
+		if seen[q.ID] {
+			return nil, fmt.Errorf("policy: rule id %q is used twice", q.ID)
+		}
+		seen[q.ID] = true
+		q.match = PolicyRule{ID: q.ID, Owners: q.Owners, OwnerKeys: q.OwnerKeys, Agents: q.Agents, Kinds: q.Kinds, Purposes: q.Purposes, Routes: q.Routes}
+		if err := checkMatchers(&q.match); err != nil {
+			return nil, err
+		}
+		q.OwnerKeys = q.match.OwnerKeys
+		if err := q.check(); err != nil {
+			return nil, err
+		}
+		if len(q.Message) > maxMessage {
+			return nil, fmt.Errorf("policy: quota %q: message is longer than %d bytes", q.ID, maxMessage)
+		}
+		tokens = tokens || q.TokensPerDay > 0
+	}
+	return &Policy{deny: f.Deny, allow: f.Allow, quotas: f.Quotas, noAllowMsg: f.NoAllowMessage, tokenQuotas: tokens}, nil
+}
+
+// maxMessage bounds an operator message: it goes into every refusal.
+const maxMessage = 1024
+
+// checkMatchers normalizes and checks the matchers of a rule: owner keys are
+// lower case hex, routes start with a slash, no entry is empty.
+func checkMatchers(r *PolicyRule) error {
+	for j, k := range r.OwnerKeys {
+		k = strings.ToLower(k)
+		if !isHexString(k, 12) && !isHexString(k, 32) {
+			return fmt.Errorf("policy: rule %q: owner key %q is not a fingerprint (32 hex) or short key id (12 hex)", r.ID, k)
+		}
+		r.OwnerKeys[j] = k
+	}
+	for _, rt := range r.Routes {
+		if !strings.HasPrefix(rt, "/") {
+			return fmt.Errorf("policy: rule %q: route %q must start with \"/\"", r.ID, rt)
+		}
+	}
+	for _, list := range [][]string{r.Owners, r.OwnerKeys, r.Agents, r.Kinds, r.Purposes, r.Routes} {
+		for _, v := range list {
+			if v == "" {
+				return fmt.Errorf("policy: rule %q has an empty entry", r.ID)
+			}
+		}
+	}
+	return nil
 }
 
 // LoadPolicy reads and parses a policy file.
@@ -186,6 +246,21 @@ func LoadPolicy(path string) (*Policy, error) {
 // Rules returns the number of rules, deny and allow.
 func (p *Policy) Rules() (deny, allow int) { return len(p.deny), len(p.allow) }
 
+// Quotas returns the number of quota rules.
+func (p *Policy) Quotas() int { return len(p.quotas) }
+
+// QuotaRules returns the quota rules that match a request whose proof is
+// valid, in file order.
+func (p *Policy) QuotaRules(res Result, path string) []*QuotaRule {
+	var out []*QuotaRule
+	for i := range p.quotas {
+		if p.quotas[i].matches(res, path) {
+			out = append(out, &p.quotas[i])
+		}
+	}
+	return out
+}
+
 // Eval decides about a request whose proof is valid (res.OK()); path is the
 // request path as the client sent it, decoded. Deny rules come first, in
 // file order; then, if the policy has allow rules, the first one that
@@ -193,7 +268,7 @@ func (p *Policy) Rules() (deny, allow int) { return len(p.deny), len(p.allow) }
 func (p *Policy) Eval(res Result, path string) PolicyDecision {
 	for i := range p.deny {
 		if p.deny[i].matches(res, path) {
-			return PolicyDecision{Action: PolicyDeny, Rule: p.deny[i].ID, Reason: p.deny[i].Reason}
+			return PolicyDecision{Action: PolicyDeny, Rule: p.deny[i].ID, Reason: p.deny[i].Reason, Message: p.deny[i].Message}
 		}
 	}
 	if len(p.allow) == 0 {
@@ -204,7 +279,7 @@ func (p *Policy) Eval(res Result, path string) PolicyDecision {
 			return PolicyDecision{Action: PolicyAllow, Rule: p.allow[i].ID}
 		}
 	}
-	return PolicyDecision{Action: PolicyDeny, Reason: "no allow rule matches this owner, agent, purpose and route"}
+	return PolicyDecision{Action: PolicyDeny, Reason: "no allow rule matches this owner, agent, purpose and route", Message: p.noAllowMsg}
 }
 
 func (r *PolicyRule) matches(res Result, path string) bool {
@@ -303,26 +378,4 @@ func (s *PolicyStore) Load() *Policy {
 		return nil
 	}
 	return s.cur.Load()
-}
-
-// applyPolicy evaluates the policy for a request with a valid proof, records
-// the outcome in rec and reports whether the request is to be refused: a
-// denial refuses only in require mode; in observe mode it is logged and
-// counted as not enforced.
-func (b *base) applyPolicy(rec *LogRecord, res Result, path string) (refuse bool) {
-	pol := b.policy.Load()
-	if pol == nil || !res.OK() {
-		return false
-	}
-	d := pol.Eval(res, path)
-	rec.Policy, rec.PolicyRule = d.Action, d.Rule
-	if d.Denied() {
-		rec.PolicyReason = d.Reason
-	}
-	return d.Denied() && b.require
-}
-
-// writePolicyDenied answers a request that the policy refuses.
-func writePolicyDenied(w http.ResponseWriter, rec *LogRecord) {
-	writeError(w, http.StatusForbidden, "permission_error", "policy-denied", "the gateway policy does not allow this request: "+rec.PolicyReason)
 }

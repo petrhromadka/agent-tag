@@ -202,3 +202,11 @@ published yet: build from source. What is planned next, and why, is in the [road
     queries, not from Microsoft's table reference, and the reader, the connector and the export
     query have been tested only on synthetic exports and replayed Graph responses, never on a live
     tenant.
+22. **Gateway quotas are best effort.** Buckets and token counts are in memory, per gateway
+    process, and the day is the UTC day: a restart empties them and several gateways do not share
+    them. The token budget is soft (the request that crosses it completes), and counts only what the
+    `usage` object of a response says; a stream without a usage event, a compressed or oversized
+    body and an error add nothing and are counted `unknown`. With `--authz` only the request rate is
+    enforced. Tokens are not money. The OpenAI and Anthropic body fields and the LiteLLM hook follow
+    the vendors' documentation, not a live account; the identity headers can be trusted by the
+    upstream only if nothing but the gateway can send them.

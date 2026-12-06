@@ -1563,6 +1563,10 @@ know.
 | `route`, `upstream` | the route prefix and the upstream base URL |
 | `remote` | the client address |
 | `policy`, `policy_rule`, `policy_reason` | with a gateway policy (14.10), for a request with a valid proof: `allow` or `deny`; the id of the rule that decided (empty when no deny rule matched and the policy has no allow rules, or when no allow rule matched); the reason of a denial. A `deny` of an `observe` gateway is logged and not enforced |
+| `quota`, `quota_rule`, `quota_limit`, `quota_use`, `retry_after` | with gateway quotas (14.11), for a request with a valid proof that a quota rule matches: `ok` or `exceeded`; the rule that is used up and which limit (`requests` or `tokens`); a list with, for each rule that applied, `rule`, `requests_left`, `rpm`, `tokens_used` and `tokens_limit`; the seconds a refused client was told to wait. An `exceeded` of an `observe` gateway is logged and not enforced |
+| `tokens_in`, `tokens_out`, `usage` | for a request a token quota applies to: the tokens read from the usage object of the response, and `usage` `read` or `unknown` |
+| `deny_reason`, `deny_rule` | the reason (14.11) of a request the gateway answered itself with an error, and the policy or quota rule that decided |
+| `upstream_identity` | `header`, `body` or `header,body`: how the verified identity was passed upstream (14.11) |
 | `tag_id`, `kid`, `owner`, `agent`, `kind`, `purpose` | from the tag, when it parsed (also for `claim-invalid`) |
 | `launch_id`, `launch`, `host`, `device`, `delegation`, `launch_key` | from the launch certificate, when it parsed; `device` is the fingerprint of the key that signed it (the owner key in personal mode) |
 | `session_id` | the first present field of `--session-header` (by default `x-claude-code-session-id`, `session-id`, `session_id`) |
@@ -1724,6 +1728,50 @@ valid proof in `require` mode, whether the owner, agent, kind and purpose of the
 path: deny rules first, then, if there are allow rules, one must match. A refusal is `403` with the
 error code `agent_tag_policy_denied`. The file format and matching rules are in
 [gateway.md](gateway.md#policy).
+
+### 14.11 Quotas, structured refusals and upstream identity
+
+These are optional features of the reference gateway; a gateway is conformant without them.
+
+**Quotas.** The policy file (14.10) may have a member `quotas`: a list of rules with an `id` and the
+matchers of a policy rule, plus `tags` (tag ids). A rule sets `per` (`tag`, `owner`, `purpose` or
+`all`: whose usage a bucket counts) and at least one of `requests_per_minute` (with an optional
+`burst`, default the rate) and `tokens_per_day`. A request with a valid proof counts against every
+rule that matches it. The request limit is a token bucket: capacity `burst`, refill
+`requests_per_minute` per minute, one taken per admitted request. The token limit is the sum of the
+tokens of the responses to the requests of the subject on a UTC day, where a response's tokens are
+`prompt_tokens + completion_tokens`, `input_tokens` (with Anthropic's cache creation and read
+tokens) `+ output_tokens`, or Gemini's `promptTokenCount + toolUsePromptTokenCount` and
+`candidatesTokenCount + thoughtsTokenCount` (the larger of that and `totalTokenCount` minus the
+input), taken from the `usage` object of a non-streamed response, or from the latest usage
+event of a stream. A request is refused when a bucket is empty or the day's tokens have reached
+the limit; the request whose response crosses the limit is not interrupted. A `require` gateway
+answers a refused request with `429`, the reason `quota-exceeded` and a `Retry-After` of whole
+seconds; an `observe` gateway forwards it and logs `quota` `exceeded`. A refused request is not
+counted in any bucket.
+
+**Structured refusals.** Every answer a gateway gives itself carries the field
+`Agent-Tag-Deny-Reason` and a JSON body
+
+```
+{"type":"error","error":{"type":T,"code":"agent_tag_R","message":M},"verdict":V,"reason":R,"rule":RULE,"fix":F}
+```
+
+where `R` is the reason (a verification reason of 14.6, or `untagged`, `policy-denied`,
+`quota-exceeded`, `no-route`, `body-too-large`, `body-unreadable`, `bad-path`, `upstream-error`),
+`error.code` is `agent_tag_` followed by `R` with `-` and `:` replaced by `_`, `V` is the
+verification verdict or `none`, `RULE` is the id of the policy or quota rule that decided (omitted
+when none did) and `F` is advice, or the operator's `message` of the rule. `error` is the object
+that Anthropic- and OpenAI-shaped clients print.
+
+**Upstream identity.** A gateway started with an upstream identity option adds, to the request it
+forwards for a request with a valid proof, and only then, the fields `Agent-Tag-Verified-Owner`
+(the owner, with `%XX` for bytes other than printable ASCII and `%`), `Agent-Tag-Verified-Tag` (the
+tag id) and `Agent-Tag-Launch` (the launch id), and/or sets the end-user member of the JSON body to
+the tag id: `user` and `safety_identifier` of OpenAI chat completions, completions and responses
+requests, `metadata.user_id` of Anthropic messages requests. A gateway MUST remove every `Agent-Tag-*`
+field of the client first. The signature covers the request as the client sent it; the rewritten
+request is a different message and carries no proof.
 
 ## 15. Standards interop
 

@@ -22,6 +22,22 @@ for (the URL of the LiteLLM proxy as agents reach it), for example:
     agent-tag gateway --authz --listen 127.0.0.1:8444 \
         --public-url https://litellm.example.com --mode require
 
+Spend by tag. Start the endpoint with --upstream-identity header and the
+200 answer carries Agent-Tag-Verified-Owner, Agent-Tag-Verified-Tag and
+Agent-Tag-Launch. The hook returns them to LiteLLM as
+
+    end_user_id = the tag id          -> LiteLLM_SpendLogs.end_user and the daily
+                                         end-user spend (GET /spend/report with
+                                         group_by=customer, /customer/info)
+    metadata.tags = agent-tag:<tag id>, agent-tag-owner:<owner>
+                                       -> request tags (GET /spend/tags)
+
+so spend, tokens and budgets group by the verified tag and owner, not by a
+header the client could set. LiteLLM reads end_user_id from what a custom
+auth hook returns and never from the request body, so a client cannot
+overwrite it with a "user" field. Without --upstream-identity the hook
+behaves as before.
+
 Notes:
 
 * This hook replaces LiteLLM's own API key check (custom auth), apart from
@@ -39,6 +55,7 @@ import asyncio
 import json
 import os
 import urllib.error
+import urllib.parse
 import urllib.request
 
 from fastapi import Request
@@ -61,14 +78,35 @@ _opener = urllib.request.build_opener(_NoRedirect)
 
 
 def _check(method: str, target: str, headers: dict, body: bytes):
-    """Ask the endpoint. Returns (status, response body); raises OSError when
-    the endpoint cannot be reached."""
+    """Ask the endpoint. Returns (status, response body, response headers);
+    raises OSError when the endpoint cannot be reached."""
     req = urllib.request.Request(AUTHZ_URL + target, data=body or None, headers=headers, method=method)
     try:
         with _opener.open(req, timeout=TIMEOUT) as resp:
-            return resp.status, b""
+            return resp.status, b"", resp.headers
     except urllib.error.HTTPError as err:
-        return err.code, err.read()
+        return err.code, err.read(), err.headers
+
+
+def _identity(answer) -> dict:
+    """The verified identity of a 200 answer: the fields of UserAPIKeyAuth
+    that make LiteLLM group spend by tag. Empty when the endpoint runs
+    without --upstream-identity header (or the request had no valid proof,
+    which an observe-mode endpoint also answers 200 to)."""
+    tag_id = answer.get("Agent-Tag-Verified-Tag")
+    if not tag_id:
+        return {}
+    owner = urllib.parse.unquote(answer.get("Agent-Tag-Verified-Owner") or "")
+    tags = ["agent-tag:" + tag_id]
+    if owner:
+        tags.append("agent-tag-owner:" + owner)
+    return {
+        "end_user_id": tag_id,
+        "metadata": {
+            "tags": tags,
+            "agent_tag": {"tag": tag_id, "owner": owner, "launch": answer.get("Agent-Tag-Launch") or ""},
+        },
+    }
 
 
 def _message(raw: bytes, status: int) -> str:
@@ -88,7 +126,7 @@ async def user_api_key_auth(request: Request, api_key: str) -> UserAPIKeyAuth:
     body = await request.body()
 
     try:
-        status, raw = await asyncio.to_thread(_check, request.method, target, headers, body)
+        status, raw, answer = await asyncio.to_thread(_check, request.method, target, headers, body)
     except (OSError, urllib.error.URLError) as err:
         raise ProxyException(
             message=f"agent-tag authz endpoint unavailable: {err}",
@@ -97,10 +135,10 @@ async def user_api_key_auth(request: Request, api_key: str) -> UserAPIKeyAuth:
             code=503,
         )
     if status == 200:
-        return UserAPIKeyAuth(api_key=api_key)
+        return UserAPIKeyAuth(api_key=api_key, **_identity(answer))
     raise ProxyException(
         message=_message(raw, status),
         type="authentication_error",
         param="api_key",
-        code=status if status in (401, 403, 503) else 401,
+        code=status if status in (401, 403, 429, 503) else 401,
     )

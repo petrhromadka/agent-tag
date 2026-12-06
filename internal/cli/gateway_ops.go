@@ -64,7 +64,8 @@ func (r *gatewayReloader) Reload(trigger string) error {
 			r.policy.Store(p)
 			d, al := p.Rules()
 			r.m.PolicyLoaded(d+al, now)
-			parts = append(parts, fmt.Sprintf("policy ok (%d deny, %d allow rules)", d, al))
+			r.m.QuotaRulesLoaded(p.Quotas())
+			parts = append(parts, fmt.Sprintf("policy ok (%d deny, %d allow rules%s)", d, al, quotaNote(p.Quotas(), ", ")))
 		}
 	}
 	if full && r.reopen != nil {

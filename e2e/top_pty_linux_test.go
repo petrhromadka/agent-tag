@@ -178,7 +178,9 @@ func TestTopRestoresTheTerminalOnSIGTERM(t *testing.T) {
 	case <-time.After(10 * time.Second):
 		t.Fatal("top did not end on SIGTERM")
 	}
-	if out := p.output(); !strings.Contains(out, "\x1b[?25h\x1b[?1049l") {
-		t.Errorf("the terminal is not restored after SIGTERM: output ends with %q", out[max(0, len(out)-60):])
-	}
+	// top has ended, but the goroutine that copies the terminal's output may not have read its last
+	// bytes yet: wait for them instead of reading once.
+	p.waitFor(t, "the terminal to be restored after SIGTERM", func(out string) bool {
+		return strings.Contains(out, "\x1b[?25h\x1b[?1049l")
+	})
 }

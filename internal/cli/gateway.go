@@ -55,7 +55,8 @@ func (a *App) gateway(args []string) int {
 	authz := fs.Bool("authz", false, "serve the authorization endpoint instead of proxying: 200 allow, 401/403/503 deny")
 	authzPrefix := fs.String("authz-prefix", "", "path prefix the front proxy adds to the original path (Envoy path_prefix); removed before verifying (needs --authz)")
 	trustForwarded := fs.Bool("trust-forwarded", false, "take the scheme of the signed URL from X-Forwarded-Proto when --public-url is not set (needs --authz)")
-	policyFile := fs.String("policy", "", "JSON policy file: which owners, agents and purposes may use which routes in require mode (reloaded on SIGHUP)")
+	policyFile := fs.String("policy", "", "JSON policy file: which owners, agents and purposes may use which routes, and their quotas, in require mode (reloaded on SIGHUP)")
+	upstreamIdentity := fs.String("upstream-identity", "off", "tell the upstream who the verified agent is: header (Agent-Tag-Verified-Owner, -Tag and Agent-Tag-Launch fields), body (the end-user field of the request body: user and safety_identifier, metadata.user_id), header,body or off")
 	opsListen := fs.String("ops-listen", "", "serve /healthz, /readyz, /metrics (and POST /reload on a loopback address) on this address instead of the gateway listener")
 	reloadFile := fs.String("reload-file", "", "reload (and delete this file) whenever it appears; for platforms without SIGHUP, such as Windows")
 	logMax := fs.String("log-max-size", "0", "rotate --log when it would pass this size, in bytes or with a KiB/MiB/GiB suffix; 0 never rotates")
@@ -80,6 +81,15 @@ func (a *App) gateway(args []string) int {
 	}
 	if *authz && len(routes) > 0 {
 		a.errorf("gateway: --route does not apply with --authz (the front proxy forwards the traffic)")
+		return exitUsage
+	}
+	identity, err := gateway.ParseUpstreamIdentity(*upstreamIdentity)
+	if err != nil {
+		a.errorf("gateway: %v", err)
+		return exitUsage
+	}
+	if *authz && identity.Body {
+		a.errorf("gateway: --upstream-identity body does not apply with --authz (the front proxy forwards the body); use header")
 		return exitUsage
 	}
 	if (*tlsCert == "") != (*tlsKey == "") {
@@ -155,6 +165,7 @@ func (a *App) gateway(args []string) int {
 		policies.Store(p)
 		d, al := p.Rules()
 		metrics.PolicyLoaded(d+al, time.Now())
+		metrics.QuotaRulesLoaded(p.Quotas())
 	}
 	verifier := gateway.NewVerifier(trust.Load, gateway.VerifierOptions{
 		MaxAge:    *maxAge,
@@ -170,7 +181,7 @@ func (a *App) gateway(args []string) int {
 		fmt.Fprintf(a.Stdout, "gateway configuration ok (%s): %d trusted owner keys", label, len(t.Keys))
 		if p := policies.Load(); p != nil {
 			d, al := p.Rules()
-			fmt.Fprintf(a.Stdout, ", policy with %d deny and %d allow rules", d, al)
+			fmt.Fprintf(a.Stdout, ", policy with %d deny and %d allow rules%s", d, al, quotaNote(p.Quotas(), " and "))
 		}
 		fmt.Fprintln(a.Stdout)
 		return exitOK
@@ -192,10 +203,10 @@ func (a *App) gateway(args []string) int {
 	var handler http.Handler
 	if *authz {
 		handler, err = gateway.NewAuthz(gateway.AuthzConfig{Verifier: verifier, Mode: *mode, Prefix: *authzPrefix,
-			TrustForwarded: *trustForwarded, MaxBody: bodyLimit, Policy: policies, Log: logger, SessionHeaders: sessions})
+			TrustForwarded: *trustForwarded, MaxBody: bodyLimit, Policy: policies, UpstreamIdentity: identity, Log: logger, SessionHeaders: sessions})
 	} else {
 		handler, err = gateway.NewProxy(gateway.ProxyConfig{Verifier: verifier, Routes: parsed, Mode: *mode,
-			MaxBody: bodyLimit, Policy: policies, Log: logger, SessionHeaders: sessions})
+			MaxBody: bodyLimit, Policy: policies, UpstreamIdentity: identity, Log: logger, SessionHeaders: sessions})
 	}
 	if err != nil {
 		a.errorf("gateway: %v", err)
@@ -249,9 +260,12 @@ func (a *App) gateway(args []string) int {
 		go reloader.watchFile(ctx, *reloadFile)
 	}
 	fmt.Fprintf(a.Stderr, "agent-tag gateway: listening on %s://%s (%s)\n", scheme, ln.Addr(), label)
+	if identity.On() {
+		fmt.Fprintf(a.Stderr, "agent-tag gateway: passing the verified identity upstream (%s)\n", identity)
+	}
 	if p := policies.Load(); p != nil {
 		d, al := p.Rules()
-		fmt.Fprintf(a.Stderr, "agent-tag gateway: policy %s (%d deny, %d allow rules)\n", *policyFile, d, al)
+		fmt.Fprintf(a.Stderr, "agent-tag gateway: policy %s (%d deny, %d allow rules%s)\n", *policyFile, d, al, quotaNote(p.Quotas(), ", "))
 	}
 	if opsNote != "" {
 		fmt.Fprintf(a.Stderr, "agent-tag gateway: %s\n", opsNote)
@@ -290,6 +304,15 @@ func (a *App) gateway(args []string) int {
 		_ = srv.Close() // long streams still open after the grace period
 	}
 	return exitOK
+}
+
+// quotaNote returns sep and the number of quota rules, or nothing when the
+// policy has none (so a policy without quotas reads as it always did).
+func quotaNote(n int, sep string) string {
+	if n == 0 {
+		return ""
+	}
+	return sep + plural(n, "quota")
 }
 
 // openGatewayLog opens the log destination: a file appended to with mode

@@ -1,0 +1,10 @@
+data: {"id":"chatcmpl-9Qx3","object":"chat.completion.chunk","created":1796500001,"model":"gpt-5.2","choices":[{"index":0,"delta":{"role":"assistant","content":""},"finish_reason":null}],"usage":null}
+
+data: {"id":"chatcmpl-9Qx3","object":"chat.completion.chunk","created":1796500001,"model":"gpt-5.2","choices":[{"index":0,"delta":{"content":"Hello"},"finish_reason":null}],"usage":null}
+
+data: {"id":"chatcmpl-9Qx3","object":"chat.completion.chunk","created":1796500001,"model":"gpt-5.2","choices":[{"index":0,"delta":{},"finish_reason":"stop"}],"usage":null}
+
+data: {"id":"chatcmpl-9Qx3","object":"chat.completion.chunk","created":1796500001,"model":"gpt-5.2","choices":[],"usage":{"prompt_tokens":21,"completion_tokens":5,"total_tokens":26}}
+
+data: [DONE]
+

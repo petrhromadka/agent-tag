@@ -329,7 +329,7 @@ said it used a gateway and sent nothing (`no-gateway-traffic`). Findings come fi
 
 ```text
  agent-tag top  on build-1                                                    1 Agents   2 Gateway
- 2 launches, 1 finding, 12 requests without a launch id                                g launch log
+ 2 launches, 1 finding, 12 requests without a launch id                  u quota use · g launch log
   VERDICT     AGENT        OWNER             REQ     FWD     REJ  LAST         LAUNCH
 ▶ ! finding   unknown-launch  deadbeef  the gateway saw 4 requests of a launch no launch log or te…
   ● mine      release-bot  Platform team     148     146       2  11:59:20     0f3a9c5e
@@ -351,7 +351,47 @@ said it used a gateway and sent nothing (`no-gateway-traffic`). Findings come fi
 
 
                                                             n: 1 note · scanned 12:00:00 · every 3s
- ↑↓ select  Enter detail  f filter  / search  g gateway  Tab agents  p pause        ? help  q quit
+ ↑↓ select  Enter detail  f filter  / search  g gateway  u use  Tab agents          ? help  q quit
+```
+
+#### Quota use and refusals
+
+`u` in the gateway view switches between the launches and the use view: how much of each quota
+of the gateway policy (`quotas` in the `--policy` file, [the gateway](gateway.md#quotas)) a tag
+has used, and why the gateway refused requests. A quota row has a gauge and the numbers for the
+requests left in the bucket and for the tokens of the UTC day, the requests the quota refused
+(`REFUSED`) and those an observe-mode gateway let through that it would have refused (`WOULD`).
+Below the quotas come the refusals by reason and rule (`untagged`, `policy-denied`,
+`quota-exceeded`, `digest-mismatch`, and so on). Both come from the same gateway log as the
+launches, so they show the log's newest record of each quota and tag, not the live state of the
+gateway. Tokens are only counted for requests a token quota applies to, from the `usage` object
+of the response.
+
+```text
+ agent-tag top  on build-1                                                    1 Agents   2 Gateway
+ 3 quota uses, 3 refusal reasons, 842k tokens in, 170k out (3 unread)     u launches · g launch log
+  QUOTA         AGENT        REQUESTS          TOKENS TODAY           REFUSED  WOULD  LAST
+▶ daily-tokens  release-bot  –                 ████████ 1.01M/1M            2      –  11:59:20
+  per-tag-rpm   release-bot  ███████░ 4/60     –                            –      5  11:59:20
+  per-tag-rpm   audit-bot    █░░░░░░░ 51/60    –                            –      –  11:57:00
+  ✗ refused   quota-exceeded  daily-tokens                                                2 refused
+  ✗ refused   untagged                                                                   12 refused
+  ! observed  quota-exceeded  per-tag-rpm                                        5 would be refused
+
+
+
+─ detail ───────────────────────────────────────────────────────────────────────────────────── 1/6 ─
+  quota     daily-tokens
+  agent     release-bot · Platform team
+  tag       agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815
+  tokens    1,012,400 of 1,000,000 used today (UTC); the log shows 842,100 in and 170,300 out
+  unread    3 responses had no usage that could be read and are not counted
+  requests  148 counted, 2 refused, 0 would be refused in require mode
+  newest    2026-12-05 11:59:20
+
+
+ quota use and refusals by rule                             n: 1 note · scanned 12:00:00 · every 3s
+ ↑↓ select  Enter detail  f filter  / search  g gateway  u use  Tab agents          ? help  q quit
 ```
 
 ## Keys
@@ -367,6 +407,7 @@ Press `?` in the interface for this list.
 | `f` | Filter by verdict (all, mine, other, invalid, untagged); on the Log tab by kind (all, launch, watch, refused). |
 | `/` | Search: rows narrow as you type, every word must match (agent, owner, purpose, tag id, pid, reason, verdict, account, image). `Enter` keeps the search, `Esc` clears it. Plain `Esc` also clears the filter. |
 | `g` | On the Log tab with `--gateway-log`: switch between the launch log and the gateway view. |
+| `u` | In the gateway view: switch between the launches and the quota use and refusals by rule. |
 | `p` `r` | Pause the automatic refresh, or resume it; refresh now. |
 | `+` `-` | Refresh faster or slower (1s, 2s, 3s, 5s, 10s, 30s, 1m). |
 | `t` | Next color theme. |
@@ -389,7 +430,7 @@ Press `?` in the interface for this list.
             │ s  S          sort the agents by the next column; reverse it             │
             │ f             filter by verdict (agents) or by kind (log)                │
             │ /             search; Esc clears the search and the filter               │
-            │ g             Log tab: switch to the gateway view (--gateway-log)        │
+            │ g  u          Log tab: gateway view (--gateway-log); u: quota use and …  │
             │ Screen                                                                   │
 ─ detail ───│ p  r          pause the refresh; refresh now                             │────── 1/7 ─
   verdict   │ +  -          refresh faster or slower                                   │
