@@ -266,3 +266,63 @@ not show. These add to the limits above; they do not replace them.
 - **Read-only, loopback.** The pages change nothing, answer only on the loopback interface (or
   behind the TLS and token you put in front of it), and show process and account names of every host
   to whoever holds the token.
+## Agent configuration
+
+What [`agent-tag inventory`](inventory.md) and the allow-list do not do, and what it could not
+confirm. It reads files; it is not a runtime control.
+
+1. **It reports configuration, not behaviour.** A server in the inventory is configured, not proven
+   to have started or been used, and an allow-list does not stop an agent from loading what it
+   does not list: it makes the difference visible to `scan`, `report` and whoever reads them.
+   Nothing here blocks, and an agent that reads a file at a place the catalog does not list is not
+   seen.
+2. **Only the agents with `config` entries in the catalog are read**: Claude Code, Codex, Cursor
+   (the CLI agent), Gemini CLI, VS Code with GitHub Copilot and the Copilot CLI. The other agents of the
+   catalog have none yet. Within these:
+   - Servers, hooks and skills that **plugins, extensions or marketplaces** bring (Claude Code and
+     Codex plugins, Gemini extensions, VS Code extensions) are not read; neither are the servers a
+     vendor's account adds (Claude Code's claude.ai connectors) nor settings delivered by a
+     registry, a property list, MDM or the vendor's cloud (managed Claude Code settings on Windows
+     and macOS, Codex's cloud-managed requirements). A configuration that exists only there is
+     missing from the inventory.
+   - The environment overrides that move an agent's home (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`,
+     `COPILOT_HOME`, Gemini's `GEMINI_CLI_SYSTEM_SETTINGS_PATH`) are not honoured, nor VS Code
+     profiles other than the default or `Code - Insiders`, nor other editors' forks.
+   - Only the named project directory is read, not its parents or subdirectories: a nested
+     `CLAUDE.md`, `AGENTS.md` or `.claude/skills` that the agent loads on demand, or a parent
+     directory's `.mcp.json`, is not listed.
+   - A file the agent ignores is still listed: a project `.gemini/settings.json` in an untrusted
+     folder, a project `.codex/` file of an untrusted project, an MCP server the user has not
+     approved. The inventory does not evaluate trust prompts or `enabled` switches other than
+     `disabled` and `enabled = false` on a server.
+3. **The hash of an MCP server covers what the files say.** The command is looked up in the `PATH`
+   of the process that runs the inventory (`--path`), not in the agent's: a GUI-launched agent, or
+   another account under `--all-users`, may resolve it elsewhere. A runner such as `npx`, `uvx`,
+   `docker` or `bun` is hashed as the runner, and the package or image it fetches is pinned only by
+   the arguments (so `@scope/server@1.4.2` is drift when it changes, `latest` is not). An
+   interpreter's script file is hashed (`node server.js`), but not what that script imports. A
+   remote server's hash does not cover its query values (they are redacted) or its headers, and says
+   nothing about what the server returns: a remote server that changes its tools is not drift here
+   (the "rug pull" of ATLAS T0108 needs a gateway or a scanner that talks to it).
+4. **Secrets are redacted by name and by prefix**, which is a heuristic: a credential in an
+   argument that is named like nothing and looks like nothing is shown. Environment values and
+   header values are never read.
+5. **The allow-list is as good as the key.** A name entry approves every artifact of that name,
+   whatever it contains. The list says "approved by the owner at some time", with no expiry and no
+   per-machine scope: it applies on every machine that trusts the key. A trusted owner's key
+   that is stolen can approve anything; revoke by publishing a list without the entry, and machines
+   that have not pulled keep the old one until they do (the registry's `next_update` and expiry
+   bound that, as for revocations).
+6. **Findings about project hooks assume the project directory is the one the agent starts in.**
+   `--project` defaults to the current directory; an agent started in a subdirectory, or in
+   another directory, loads other files.
+7. **Hook order is the vendor's documented order, not a measurement.** Claude Code, Codex and
+   Gemini CLI document parallel execution, so a planted project hook is never *guaranteed* to
+   run after the attach hook; Cursor documents no order (`unknown`). None of this was measured on
+   a live agent.
+8. **Formats come from the documentation of 2026-12-06 and were not tested against live
+   products.** Open points: the per-OS path of VS Code's user `mcp.json` is inferred from the
+   documented User directory; VS Code marks its own `servers` format deprecated in favour of the
+   Copilot harness files, which the catalog lists too; Cursor is being renamed Grok Build and its
+   paths may move; Codex's Windows system `config.toml` path is from its source, not its
+   documentation; no managed skills or rules path is documented for Gemini CLI or Cursor.

@@ -34,6 +34,8 @@ func (a *App) fleetReport(args []string) int {
 	compare := fs.String("compare", "", "an earlier report (a scan or reconcile JSON file, or a fleet directory of snapshots): the report then says what changed since: new untagged agents, new foreign tags, tags that started failing, hosts that went silent")
 	asJSON := a.jsonFlag(fs)
 	tf := addTrackerFlags(fs, home)
+	withInv := fs.Bool("inventory", false, "when scanning this machine, also read the agents' MCP servers, skills, hooks and rules files and report what no trusted allow-list approves")
+	invf := addInventoryFlags(fs, false, false)
 	pos, code, ok := a.parse(fs, args)
 	if !ok {
 		return code
@@ -64,11 +66,20 @@ func (a *App) fleetReport(args []string) int {
 		return exitUsage
 	}
 
+	if len(pos) > 0 && (*withInv || invFlagsSet(fs)) {
+		a.failf("give no files, or run 'agent-tag scan --inventory --json' first", "--inventory and its flags only apply when the report scans this machine")
+		return exitUsage
+	}
+	if !*withInv && invFlagsSet(fs) {
+		a.failf("add --inventory", "--project, --all-users, --agent, --path and --allow-list only apply with --inventory")
+		return exitUsage
+	}
 	var reports []*reconcile.Report
 	var reportNames []string
 	var logs [][]gateway.LogRecord
 	var logNames []string
 	var problems []string
+	var inventories []report.InventoryInput
 	var newAt time.Time
 	if pos, err = expandDirs(pos); err != nil {
 		a.errorf("%v", err)
@@ -86,6 +97,14 @@ func (a *App) fleetReport(args []string) int {
 		}
 		for _, n := range res.notes {
 			a.errorf("note: %s", n)
+		}
+		if *withInv {
+			invf.cat = t.cat
+			run, ok := a.runInventory(t.store, invf, res.snap.Time)
+			if !ok {
+				return exitInvalid
+			}
+			res.rep.Configuration = run.summary
 		}
 		reports, reportNames = append(reports, res.rep), append(reportNames, "this machine ("+t.device+")")
 		newAt = time.Now()
@@ -120,16 +139,24 @@ func (a *App) fleetReport(args []string) int {
 				return exitInvalid
 			}
 			reports, reportNames = append(reports, rep), append(reportNames, name)
+		case "inventory":
+			sum, err := report.ReadInventory(name, data)
+			if err != nil {
+				a.errorf("%v", err)
+				return exitInvalid
+			}
+			inventories = append(inventories, report.InventoryInput{Name: name, Summary: *sum})
 		case "gateway-log":
 			recs, probs := report.ReadGatewayLog(name, data)
 			problems = append(problems, probs...)
 			logs, logNames = append(logs, recs), append(logNames, name)
 		default:
-			a.failf("give 'agent-tag scan --json' or 'agent-tag reconcile --format json' output, or a gateway log", "%s is not a reconcile report (reconcile.json, 'scan --json') or a gateway log (JSON lines)", name)
+			a.failf("give 'agent-tag scan --json' or 'agent-tag reconcile --format json' output, an 'agent-tag inventory --json' file, or a gateway log", "%s is not a reconcile report (reconcile.json, 'scan --json'), an inventory or a gateway log (JSON lines)", name)
 			return exitInvalid
 		}
 	}
 	opt.Problems = problems
+	opt.Inventories = inventories
 	if *compare != "" {
 		old, names, oldAt, err := readEarlier(*compare)
 		if err != nil {

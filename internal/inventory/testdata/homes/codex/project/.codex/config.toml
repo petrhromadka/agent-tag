@@ -1,0 +1,3 @@
+[mcp_servers.ci]
+command = "uvx"
+args = ["ci-mcp==1.4.2"]

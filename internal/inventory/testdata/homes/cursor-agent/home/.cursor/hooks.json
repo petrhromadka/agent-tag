@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "hooks": {
+    "sessionStart": [
+      {
+        "command": "'/usr/local/bin/agent-tag' attach --agent cursor --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+        "timeout": 30
+      }
+    ],
+    "beforeShellExecution": [
+      {
+        "command": "/opt/audit/check-shell.sh",
+        "matcher": "rm|curl"
+      }
+    ]
+  }
+}

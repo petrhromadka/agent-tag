@@ -1,0 +1,45 @@
+.TH AGENT\-TAG\-INVENTORY\-BASELINE 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-inventory\-baseline \- save the current inventory as the baseline that 'inventory diff' compares with
+.SH SYNOPSIS
+.B agent\-tag
+inventory baseline [flags]
+.SH DESCRIPTION
+.PP
+Save the current inventory as the baseline that 'inventory diff' compares with.
+.SH OPTIONS
+.TP
+\fB\-\-agent\fR \fIvalue\fR
+only this agent, by catalog kind (repeatable; see 'agent\-tag catalog')
+.TP
+\fB\-\-all\-users\fR
+read the files of every account on this machine, not only yours (needs administrator rights to see other accounts' files)
+.TP
+\fB\-\-allow\-list\fR \fIvalue\fR
+also apply this allow\-list file (repeatable); its signing key must be one you trust
+.TP
+\fB\-\-catalog\fR \fIstring\fR
+agent catalog file (default: the built\-in catalog, catalog/agents.json)
+.TP
+\fB\-\-file\fR \fIstring\fR
+write the baseline to this file (default: inventory/baseline.json in the state directory)
+.TP
+\fB\-\-home\fR \fIstring\fR
+state directory (default $AGENT_TAG_HOME or the user config dir)
+.TP
+\fB\-\-json\fR
+print the result as JSON on stdout (no colour, stable keys); errors then go to stderr as JSON too
+.TP
+\fB\-\-path\fR \fIstring\fR
+PATH a server's command is looked up in (default: this process's PATH)
+.TP
+\fB\-\-project\fR \fIstring\fR
+project directory whose own MCP, hook, skill and rules files are read ("none" reads no project); default: the current directory, unless it is your home directory
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag inventory baseline
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

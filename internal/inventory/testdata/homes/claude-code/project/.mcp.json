@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "build-tools": {
+      "command": "./tools/mcp-build",
+      "args": [
+        "serve"
+      ]
+    }
+  }
+}

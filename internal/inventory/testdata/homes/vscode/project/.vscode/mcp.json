@@ -1,0 +1,5 @@
+{
+  "servers": {
+    "build": {"type": "stdio", "command": "${workspaceFolder}/tools/mcp-build"}
+  }
+}

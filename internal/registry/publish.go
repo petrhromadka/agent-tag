@@ -19,10 +19,13 @@ import (
 // Material is what an owner publishes: public material only. The private key
 // signs the index and is never written.
 type Material struct {
-	Key            ed25519.PrivateKey
-	Tags           []*tag.Tag // tags signed by Key
-	Revocations    string     // the key's serialized revocation list, or ""
-	StatusList     string     // the key's serialized status list (RFC-to-be 10100), or ""
+	Key         ed25519.PrivateKey
+	Tags        []*tag.Tag // tags signed by Key
+	Revocations string     // the key's serialized revocation list, or ""
+	StatusList  string     // the key's serialized status list (RFC-to-be 10100), or ""
+	// AllowList is the key's serialized allow-list of MCP servers, skills,
+	// hooks and rules files, or "" (spec section 16).
+	AllowList      string
 	LauncherHashes []string
 	Validity       tag.Validity
 	// Devices are the device keys of the owner's valid delegations. They go
@@ -43,6 +46,7 @@ func keyPath(short string) string        { return "keys/" + short + ".pub" }
 func revocationPath(short string) string { return "revocations/" + short + ".rl" }
 func statusPath(short string) string     { return "statuslists/" + short + ".sl" }
 func tagPath(id string) string           { return "tags/" + id + ".tag" }
+func allowListPath(short string) string  { return "allowlists/" + short + ".al" }
 
 const jwksPath = "jwks.json"
 
@@ -66,6 +70,12 @@ func Publish(dir string, m Material) (*tag.Index, string, error) {
 	}
 	if m.StatusList != "" {
 		files[statusPath(short)] = []byte(strings.TrimSpace(m.StatusList) + "\n")
+	}
+	if m.AllowList != "" {
+		if _, err := tag.ParseAllowList(m.AllowList, trustOf(pub)); err != nil {
+			return nil, "", fmt.Errorf("the allow-list is not signed by key %s: %w", short, err)
+		}
+		files[allowListPath(short)] = []byte(strings.TrimSpace(m.AllowList) + "\n")
 	}
 	for _, t := range m.Tags {
 		if (t.KID != fp && t.KID != short) || !t.VerifySignature(pub) {
@@ -146,6 +156,8 @@ type Existing struct {
 	RevSeq      int64
 	StatusList  string // the carried status list, "" when none
 	StatusSeq   int64
+	AllowList   string // the carried allow-list, "" when none
+	AllowSeq    int64
 	Skipped     []string // tag files that did not verify and are left out
 }
 
@@ -201,6 +213,16 @@ func ReadExisting(dir string, pub ed25519.PublicKey) (*Existing, error) {
 				return nil, fmt.Errorf("the registry in %s lists a status list that cannot be used (%w); restore it or move the registry away", dir, err)
 			}
 			ex.StatusList, ex.StatusSeq = strings.TrimSpace(string(data)), l.Seq()
+		case f.Path == allowListPath(short):
+			data, err := read(f)
+			var l *tag.AllowList
+			if err == nil {
+				l, err = tag.ParseAllowList(string(data), trustOf(pub))
+			}
+			if err != nil {
+				return nil, fmt.Errorf("the registry in %s lists an allow-list that cannot be used: %w; restore it or move the registry away", dir, err)
+			}
+			ex.AllowList, ex.AllowSeq = strings.TrimSpace(string(data)), l.Seq
 		case known(f.Path, short) && strings.HasPrefix(f.Path, "tags/"):
 			data, err := read(f)
 			var t *tag.Tag

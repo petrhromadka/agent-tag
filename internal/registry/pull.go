@@ -44,6 +44,7 @@ type Result struct {
 	Tags      int
 	RevSeq    int64 // seq of the carried revocation list, 0 when none
 	StatusSeq int64 // seq of the carried status list, 0 when none
+	AllowSeq  int64 // seq of the carried allow-list, 0 when none
 	Err       error
 }
 
@@ -263,7 +264,7 @@ func (p *Puller) pullIndex(f *fetched, trust tag.TrustSet) *Result {
 		return res
 	}
 	res.KID, res.Seq, res.Expires, res.Index, res.Unchanged = x.KID, x.Seq, time.Unix(x.ExpiresAt, 0).UTC(), x, cur != nil
-	res.Tags, res.RevSeq, res.StatusSeq = len(r.Tags()), r.revSeq, r.stSeq
+	res.Tags, res.RevSeq, res.StatusSeq, res.AllowSeq = len(r.Tags()), r.revSeq, r.stSeq, r.alSeq
 	return res
 }
 
@@ -344,6 +345,10 @@ func (p *Puller) checkContent(path string, data []byte, pub ed25519.PublicKey, s
 			if lowest := p.StatusSeen(short); l.Seq() < lowest {
 				return fmt.Errorf("%w: %s has seq %d, but status list seq %d of this key was already seen here", ErrRollback, path, l.Seq(), lowest)
 			}
+		}
+	case path == allowListPath(short):
+		if _, err := tag.ParseAllowList(text, trustOf(pub)); err != nil {
+			return fmt.Errorf("%s: %w", path, err)
 		}
 	default: // tags/<id>.tag
 		id := strings.TrimSuffix(strings.TrimPrefix(path, "tags/"), ".tag")

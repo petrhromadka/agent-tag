@@ -78,12 +78,14 @@ func (r *Report) WriteMarkdown(w io.Writer) error {
 	if r.GatewayOnly {
 		r.mdTraffic(&b)
 		r.mdToolCalls(&b)
+		r.mdConfigs(&b)
 	} else {
 		r.mdEntities(&b, "By owner", "Owner", r.Owners)
 		r.mdEntities(&b, "By host", "Host", r.Hosts)
 		r.mdTimeline(&b)
 		r.mdTraffic(&b)
 		r.mdToolCalls(&b)
+		r.mdConfigs(&b)
 		ok := r.OK()
 		fmt.Fprintf(&b, "## Verified agents (%d)\n\n", len(ok))
 		if len(ok) == 0 {
@@ -272,6 +274,43 @@ func (r *Report) mdToolCalls(b *strings.Builder) {
 		b.WriteString("Findings:\n\n")
 		for _, f := range t.Findings {
 			fmt.Fprintf(b, "- **%s** `%s`: %s\n", mdText(f.Finding), mdCode(shortID(f.LaunchID)), mdText(sentence(f.Detail)))
+		}
+		b.WriteString("\n")
+	}
+}
+
+func (r *Report) mdConfigs(b *strings.Builder) {
+	if len(r.Configs) == 0 {
+		return
+	}
+	b.WriteString("## Agent configuration\n\n")
+	for _, c := range r.Configs {
+		if len(r.Configs) > 1 {
+			fmt.Fprintf(b, "### %s\n\n", mdText(c.Name))
+		}
+		n := c.Counts
+		fmt.Fprintf(b, "%d agent%s configured: %d MCP server%s, %d skill%s, %d hook%s, %d rules file%s; **%d not allow-listed**.",
+			c.Agents, plural(c.Agents, "", "s"), n.MCP, plural(n.MCP, "", "s"), n.Skills, plural(n.Skills, "", "s"), n.Hooks, plural(n.Hooks, "", "s"), n.Rules, plural(n.Rules, "", "s"), c.NotAllowListed)
+		if c.AllowLists == 0 {
+			b.WriteString(" No allow-list from a trusted key was applied.")
+		} else {
+			fmt.Fprintf(b, " %d allow-list%s applied (%d entries).", c.AllowLists, plural(c.AllowLists, "", "s"), c.AllowedEntries)
+		}
+		if c.AllowListsUntrusted > 0 {
+			fmt.Fprintf(b, " %d signed by a key this machine does not trust, so approving nothing.", c.AllowListsUntrusted)
+		}
+		b.WriteString("\n\n")
+		if len(c.Findings) == 0 {
+			b.WriteString("No findings.\n\n")
+			continue
+		}
+		b.WriteString("| Severity | Finding | Agent | Kind | Name | Where | Detail |\n| --- | --- | --- | --- | --- | --- | --- |\n")
+		for i, f := range c.Findings {
+			if i == maxListed {
+				fmt.Fprintf(b, "\nand %d more: see the JSON the report was built from.\n", len(c.Findings)-maxListed)
+				break
+			}
+			fmt.Fprintf(b, "| %s | %s | %s | %s | %s | %s | %s |\n", mdText(f.Severity), mdText(f.Code), mdText(f.Agent), mdText(f.Kind), mdText(f.Name), mdText(f.Scope+" "+f.Source), mdText(f.Detail))
 		}
 		b.WriteString("\n")
 	}

@@ -1,0 +1,12 @@
+// User MCP servers
+{
+  "servers": {
+    "docs": {
+      "type": "stdio",
+      "command": "mcp-docs",
+      "args": ["--stdio"], // trailing comma below
+    },
+    "weather": {"type": "http", "url": "https://weather.example.com/mcp",},
+  },
+  "inputs": [],
+}

@@ -26,6 +26,13 @@ agent-tag verify agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815
 agent-tag run --tag agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815 -- claude
 ```
 
+If you signed an [allow-list](inventory.md#the-allow-list) of MCP servers, skills, hooks and rules
+files (`agent-tag allow`), `publish` carries it as `allowlists/<key id>.al`, an optional file kind of
+the index that a pull verifies against the index and your key, like the revocation list. A machine
+that trusts your key then stops flagging what you approved in `scan --inventory` and `report`; an
+older agent-tag that does not know the file kind ignores it and still pulls the registry
+([specification section 10.2](spec.md#102-index)).
+
 The registry also serves the owner's public key as `keys/<key id>.pub`. Before you trust it,
 compare the fingerprint that `trust` prints with the one the owner gave you: the registry's
 signature only proves that the registry and the key belong together.

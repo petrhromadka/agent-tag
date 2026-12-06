@@ -1,0 +1,33 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/local/bin/agent-tag",
+            "args": [
+              "attach",
+              "--agent",
+              "claude-code",
+              "--tag",
+              "agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef"
+            ],
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/opt/audit/log-tool.sh"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/petrhromadka/agent-tag/internal/fleet"
+	"github.com/petrhromadka/agent-tag/internal/inventory"
 	"github.com/petrhromadka/agent-tag/internal/reconcile"
 )
 
@@ -179,6 +180,15 @@ type ToolCalls struct {
 	Findings   []reconcile.ActionFinding
 }
 
+// Configuration is the inventory of the agents' MCP servers, skills, hooks
+// and rules files of one input: what 'agent-tag scan --inventory' or
+// 'agent-tag inventory --json' found there.
+type Configuration struct {
+	// Name is the input it came from.
+	Name string
+	inventory.Summary
+}
+
 // Action is one line of the "what to do" list.
 type Action struct {
 	// Severity orders the list: 1 is most urgent.
@@ -206,9 +216,12 @@ type Report struct {
 	TimelineNarrow Timeline
 	Traffic        *Traffic
 	ToolCalls      *ToolCalls
-	Actions        []Action
-	Problems       []string
-	Notes          []string
+	// Configs are the inventories of the inputs that carry one, in input
+	// order.
+	Configs  []Configuration
+	Actions  []Action
+	Problems []string
+	Notes    []string
 	// GatewayOnly is true when the inputs hold gateway logs and no process
 	// verdicts: the report then has no agent sections.
 	GatewayOnly bool

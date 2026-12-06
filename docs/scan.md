@@ -408,6 +408,18 @@ What CI checks:
 
 None of this ran on a live osquery fleet or Wazuh deployment.
 
+## Configuration: `--inventory`
+
+`agent-tag scan --inventory` also reads what the agents here are configured with (MCP servers, skills,
+hooks, rules files, with the hash of each artifact) and flags every artifact that no allow-list of a
+trusted owner approves, and a hook a project directory defines. The text output gains a
+`Configuration` section and `--json` a `configuration` member next to the verdicts
+([schema](schema/reconcile.schema.json)). `--project <dir>` names the project to read (scan reads none
+by default), `--agent <kind>` limits it, `--allow-list <file>` adds a signed allow-list, and
+`--all-users` reads every account. It is opt-in: it reads files in every user's home and hashes each
+MCP server's executable, which `scan` itself does not. What it reads and what it cannot: [Inventory](inventory.md)
+and [Limits](limits.md#agent-configuration).
+
 ## A report to hand on
 
 `agent-tag report` turns a scan into a page you can open, print or send: `agent-tag report --out fleet/`

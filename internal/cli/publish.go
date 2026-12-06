@@ -128,6 +128,13 @@ func (a *App) publish(args []string) int {
 		return exitInvalid
 	}
 
+	var allowSeq int64
+	var allowed int
+	if m.AllowList != "" {
+		if l, err := tag.ParseAllowList(m.AllowList, tag.TrustSet{short: pub}); err == nil {
+			allowSeq, allowed = l.Seq, len(l.Allowed)
+		}
+	}
 	valid := 0
 	for _, t := range m.Tags {
 		if now.Unix() >= t.ExpiresAt || revoked.IsRevoked(t.ID) {
@@ -154,6 +161,7 @@ func (a *App) publish(args []string) int {
 		if len(revoked) > 0 {
 			res.RevocationSeq, res.Revoked = revoked[0].Seq, len(revoked[0].Revoked)
 		}
+		res.AllowListSeq, res.AllowedCount = allowSeq, allowed
 		return a.printJSON(res)
 	}
 	st := a.outStyle()
@@ -169,6 +177,9 @@ func (a *App) publish(args []string) int {
 	}
 	if statusSeq > 0 {
 		fields = append(fields, field{"status list", fmt.Sprintf("seq %d, %s", statusSeq, statusURI)})
+	}
+	if allowSeq > 0 {
+		fields = append(fields, field{"allow-list", fmt.Sprintf("seq %d, %s", allowSeq, entryCount(allowed))})
 	}
 	if len(hashes) > 0 {
 		fields = append(fields, field{"launchers", strconv.Itoa(len(hashes))})
@@ -224,6 +235,8 @@ type publishJSON struct {
 	StatusListSeq int64  `json:"status_list_seq,omitempty"`
 	StatusListURI string `json:"status_list_uri,omitempty"`
 	Launchers     int    `json:"launchers"`
+	AllowListSeq  int64  `json:"allow_list_seq,omitempty"`
+	AllowedCount  int    `json:"allowed,omitempty"`
 	Directory     string `json:"directory"`
 	DeviceKeys    int    `json:"device_keys"`
 	DirectoryFor  string `json:"directory_proof_for,omitempty"`
@@ -300,6 +313,16 @@ func (a *App) material(s *store.Store, priv ed25519.PrivateKey, ex *registry.Exi
 		statusSeq = status.Seq()
 		m.StatusList = status.Token
 	}
+	// The allow-list is optional: a store without one publishes none.
+	al, err := s.LoadAllowList(short, tag.TrustSet{short: pub})
+	if err != nil {
+		return nil, err
+	}
+	if al.Seq > 0 {
+		if m.AllowList, err = s.AllowListToken(short); err != nil {
+			return nil, err
+		}
+	}
 	if ex == nil {
 		return m, nil
 	}
@@ -330,6 +353,13 @@ func (a *App) material(s *store.Store, priv ed25519.PrivateKey, ex *registry.Exi
 		}
 		m.Revocations = ex.Revocations
 		a.errorf("note: the registry in %s has revocation list seq %d, newer than this store's; it is now this store's list too", dir, ex.RevSeq)
+	}
+	if ex.AllowSeq > al.Seq {
+		if err := s.SaveAllowList(short, ex.AllowList, ex.AllowSeq); err != nil {
+			return nil, err
+		}
+		m.AllowList = ex.AllowList
+		a.errorf("note: the registry in %s has allow-list seq %d, newer than this store's; it is now this store's list too", dir, ex.AllowSeq)
 	}
 	return m, nil
 }

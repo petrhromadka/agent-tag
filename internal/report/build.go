@@ -1,12 +1,15 @@
 package report
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"sort"
 	"time"
 
 	"github.com/petrhromadka/agent-tag/gateway"
 	"github.com/petrhromadka/agent-tag/internal/fleet"
+	"github.com/petrhromadka/agent-tag/internal/inventory"
 	"github.com/petrhromadka/agent-tag/internal/reconcile"
 	"github.com/petrhromadka/agent-tag/internal/scan"
 )
@@ -27,6 +30,31 @@ type Options struct {
 	// Compare, when set, adds the section of what changed since an earlier
 	// report.
 	Compare *Comparison
+	// Inventories are the inventories read from 'agent-tag inventory --json'
+	// files; the inventories inside reconcile reports are found by Build.
+	Inventories []InventoryInput
+}
+
+// InventoryInput is one 'agent-tag inventory --json' file.
+type InventoryInput struct {
+	Name    string
+	Summary inventory.Summary
+}
+
+// ReadInventory decodes an 'agent-tag inventory --json' document and returns
+// its summary.
+func ReadInventory(name string, data []byte) (*inventory.Summary, error) {
+	var doc struct {
+		V       int                `json:"v"`
+		Summary *inventory.Summary `json:"summary"`
+	}
+	if err := json.Unmarshal(data, &doc); err != nil || doc.Summary == nil {
+		return nil, fmt.Errorf("%s: not an inventory (agent-tag inventory --json)", name)
+	}
+	if doc.V != inventory.SchemaVersion {
+		return nil, fmt.Errorf("%s: not an inventory of this version (v is %d, want %d)", name, doc.V, inventory.SchemaVersion)
+	}
+	return doc.Summary, nil
 }
 
 // Comparison is the earlier report a report is compared with: its reconcile
@@ -53,8 +81,21 @@ func ReadGatewayLog(name string, data []byte) ([]gateway.LogRecord, []string) {
 
 // Sniff tells which kind of file data is: "reconcile" for a JSON document
 // with a "processes" member, "gateway-log" for JSON lines with a "decision"
-// member, "" for anything else.
-func Sniff(data []byte) string { return fleet.Sniff(data) }
+// member, "inventory" for the output of 'agent-tag inventory --json', "" for
+// anything else.
+func Sniff(data []byte) string {
+	if kind := fleet.Sniff(data); kind != "" {
+		return kind
+	}
+	var doc struct {
+		Artifacts json.RawMessage `json:"artifacts"`
+		Summary   json.RawMessage `json:"summary"`
+	}
+	if json.Unmarshal(bytes.TrimSpace(data), &doc) == nil && doc.Artifacts != nil && doc.Summary != nil {
+		return "inventory"
+	}
+	return ""
+}
 
 // Build merges the reconcile reports and gateway logs into a Report. reports
 // and logs are matched with names by index.
@@ -140,6 +181,13 @@ func Build(opt Options, reports []*reconcile.Report, reportNames []string, logs 
 			}
 		}
 		r.Sources = append(r.Sources, src)
+		if rep.Configuration != nil {
+			r.Configs = append(r.Configs, Configuration{Name: src.Name, Summary: *rep.Configuration})
+		}
+	}
+	for _, in := range opt.Inventories {
+		r.Sources = append(r.Sources, Source{Name: in.Name, Kind: "inventory"})
+		r.Configs = append(r.Configs, Configuration{Name: in.Name, Summary: in.Summary})
 	}
 	if actGiven {
 		r.ToolCalls = buildToolCalls(acts, actFindings, actUnattributed)

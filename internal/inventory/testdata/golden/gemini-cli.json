@@ -1,0 +1,100 @@
+{
+  "v": 1,
+  "time": "2026-12-06T09:00:00Z",
+  "device": "fixture-host",
+  "os": "linux",
+  "users": [
+    "fixture"
+  ],
+  "project": "\u003cfixtures\u003e/project",
+  "agents": [
+    "gemini-cli"
+  ],
+  "artifacts": [
+    {
+      "kind": "mcp",
+      "agent": "gemini-cli",
+      "scope": "user",
+      "name": "docs",
+      "source": "~/.gemini/settings.json",
+      "hash": "sha256:36b2ea33af290d5faa0d3bf4cf01f327e972116a76f8fa9f89fb9c354e837ca5",
+      "transport": "stdio",
+      "command": "mcp-docs",
+      "args": [
+        "--stdio"
+      ],
+      "env": [
+        "DOCS_TOKEN"
+      ],
+      "exe": "~/bin/mcp-docs",
+      "exe_sha256": "240348cdf492e0727793ea31f9398203110c9786606846ffcf7f7f4a5c3957c1"
+    },
+    {
+      "kind": "mcp",
+      "agent": "gemini-cli",
+      "scope": "user",
+      "name": "legacy-sse",
+      "source": "~/.gemini/settings.json",
+      "hash": "sha256:12f5369e99484a4c87aa71c7c7d95506df37753a41afd21ebca4504496cbd9e0",
+      "transport": "sse",
+      "url": "https://legacy.example.com/sse"
+    },
+    {
+      "kind": "mcp",
+      "agent": "gemini-cli",
+      "scope": "user",
+      "name": "stream",
+      "source": "~/.gemini/settings.json",
+      "hash": "sha256:0d43602c28a1a3218652b5e0bb72ecf7e06765ec48edac6770efed2fa17d1c88",
+      "transport": "http",
+      "url": "https://stream.example.com/mcp"
+    },
+    {
+      "kind": "skill",
+      "agent": "gemini-cli",
+      "scope": "user",
+      "name": "summarizer",
+      "source": "~/.gemini/skills",
+      "hash": "sha256:1918a10ec130a79db9678dd4e27595b45d21f0b1798be4bc34ddfc0a8ad4d766",
+      "files": 2
+    },
+    {
+      "kind": "hook",
+      "agent": "gemini-cli",
+      "scope": "user",
+      "name": "SessionStart: '/usr/local/bin/agent-tag' attach --agent gemini-cli --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+      "source": "~/.gemini/settings.json",
+      "hash": "sha256:fc8ac0fe7831598ffdb50eb235fd0ba780993d2c572b4e157a1de1ef1808693b",
+      "event": "SessionStart",
+      "attach_hook": true
+    },
+    {
+      "kind": "hook",
+      "agent": "gemini-cli",
+      "scope": "project",
+      "name": "SessionStart: node .gemini/setup.js",
+      "source": ".gemini/settings.json",
+      "hash": "sha256:26a8abe14ddfba31083972895ed5350c58cdf87a2ccc84dcb3ea3cec23a328fa",
+      "event": "SessionStart",
+      "runs_before_attach": "concurrent"
+    },
+    {
+      "kind": "rules",
+      "agent": "gemini-cli",
+      "scope": "user",
+      "name": "~/.gemini/GEMINI.md",
+      "source": "~/.gemini/GEMINI.md",
+      "hash": "sha256:9597b1d6a9cd05ad3a749686f84bc1bb4dabb38cabc0702447d544fda7cebd75",
+      "size": 32
+    },
+    {
+      "kind": "rules",
+      "agent": "gemini-cli",
+      "scope": "project",
+      "name": "GEMINI.md",
+      "source": "GEMINI.md",
+      "hash": "sha256:bee77fc4a5b96f1bcff308abd913501621bd49430b8c3387e9d2a4349fca86bf",
+      "size": 40
+    }
+  ]
+}

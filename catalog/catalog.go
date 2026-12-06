@@ -82,6 +82,16 @@ type Agent struct {
 	DefenderName string `json:"defender_name,omitempty"`
 	// Sources say where the facts come from.
 	Sources []string `json:"sources,omitempty"`
+	// Config lists the configuration files and directories the agent reads
+	// MCP servers, skills, hooks and rules from, per operating system and
+	// scope: what 'agent-tag inventory' reads.
+	Config []Config `json:"config,omitempty"`
+	// HookOrder says in which order the agent runs the handlers of one hook
+	// event that several scopes define: HookParallel, HookProjectFirst,
+	// HookUserFirst or HookUnspecified (the default when empty).
+	HookOrder string `json:"hook_order,omitempty"`
+	// HookOrderSource says where HookOrder comes from.
+	HookOrderSource string `json:"hook_order_source,omitempty"`
 }
 
 // Classes of agent products.
@@ -94,6 +104,85 @@ const (
 	ClassEditor = "editor"
 	// ClassExtension is an agent that runs inside an editor's extension host.
 	ClassExtension = "extension"
+)
+
+// Kinds of configuration an agent reads (Config.Kind).
+const (
+	ConfigMCP    = "mcp"
+	ConfigSkills = "skills"
+	ConfigHooks  = "hooks"
+	ConfigRules  = "rules"
+)
+
+// Scopes of a configuration file (Config.Scope).
+const (
+	// ScopeUser is a file in the user's home directory.
+	ScopeUser = "user"
+	// ScopeProject is a file in a project directory (path relative to it).
+	ScopeProject = "project"
+	// ScopeManaged is a machine-wide file an administrator owns.
+	ScopeManaged = "managed"
+)
+
+// Orders in which an agent runs the handlers of one hook event that several
+// scopes define (Agent.HookOrder).
+const (
+	// HookParallel: all matching handlers run at the same time, so none
+	// runs first.
+	HookParallel = "parallel"
+	// HookProjectFirst: the handlers of the project run before the user's
+	// and the machine's.
+	HookProjectFirst = "project-first"
+	// HookUserFirst: the handlers of the machine and the user run before the
+	// project's.
+	HookUserFirst = "user-first"
+	// HookUnspecified: the vendor does not document the order.
+	HookUnspecified = "unspecified"
+)
+
+// Config is a documented place an agent reads configuration the inventory
+// covers.
+type Config struct {
+	// Kind is ConfigMCP, ConfigSkills, ConfigHooks or ConfigRules.
+	Kind string `json:"kind"`
+	// OS is "linux", "macos" or "windows"; empty means the path is the same
+	// on every operating system.
+	OS string `json:"os,omitempty"`
+	// Scope is ScopeUser, ScopeProject or ScopeManaged.
+	Scope string `json:"scope"`
+	// Path is where the file or directory is: "~" is the user's home
+	// directory, "%VAR%" a Windows variable, a project path is relative to
+	// the project directory. A rules path may end in a "*" file name
+	// pattern (".cursor/rules/*.mdc").
+	Path string `json:"path"`
+	// Format is "json", "jsonc" (JSON with comments and trailing commas),
+	// "toml", "markdown" (a rules file, hashed as it is) or "dir" (a
+	// directory of skills).
+	Format string `json:"format"`
+	// Key is the member that holds the entries, as a dotted path
+	// ("mcpServers", "mcp_servers"); "{project}" stands for the absolute
+	// path of the project directory as one path element (Claude Code keeps a
+	// project's own servers under projects.<path> in ~/.claude.json).
+	Key string `json:"key,omitempty"`
+	// Schema says how the entries under Key are laid out: SchemaServers,
+	// SchemaHooksNested, SchemaHooksFlat. A rules or skills path has none.
+	Schema string `json:"schema,omitempty"`
+	// Source says where the fact comes from.
+	Source string `json:"source,omitempty"`
+}
+
+// Entry schemas of Config.Schema.
+const (
+	// SchemaServers is an object of MCP servers by name, each with command,
+	// args, env, url (or httpUrl) and type members.
+	SchemaServers = "servers"
+	// SchemaHooksNested is an object of hook events, each a list of matcher
+	// groups ({"matcher", "hooks": [{"type", "command", "args"}]}), the
+	// layout of Claude Code, Codex and Gemini CLI.
+	SchemaHooksNested = "hooks-nested"
+	// SchemaHooksFlat is an object of hook events, each a list of handlers
+	// ({"command", "matcher"}), the layout of Cursor.
+	SchemaHooksFlat = "hooks-flat"
 )
 
 // Executable is a documented install location of an agent's program.
@@ -224,6 +313,9 @@ func Parse(data []byte) (*Catalog, error) {
 				return nil, fmt.Errorf("agent %s: llm_domains: %w", a.Name, err)
 			}
 		}
+		if err := a.checkConfig(); err != nil {
+			return nil, err
+		}
 	}
 	for _, d := range c.LLMAPIDomains {
 		if err := checkHost(d.Host); err != nil {
@@ -249,6 +341,85 @@ func Parse(data []byte) (*Catalog, error) {
 		}
 	}
 	return &c, nil
+}
+
+func (a *Agent) checkConfig() error {
+	switch a.HookOrder {
+	case "", HookParallel, HookProjectFirst, HookUserFirst, HookUnspecified:
+	default:
+		return fmt.Errorf("agent %s: hook_order must be parallel, project-first, user-first or unspecified, not %q", a.Name, a.HookOrder)
+	}
+	for i, c := range a.Config {
+		bad := func(format string, args ...any) error {
+			return fmt.Errorf("agent %s: config %d (%s %s): %s", a.Name, i+1, c.Kind, c.Path, fmt.Sprintf(format, args...))
+		}
+		switch c.Kind {
+		case ConfigMCP, ConfigSkills, ConfigHooks, ConfigRules:
+		default:
+			return bad("kind must be mcp, skills, hooks or rules")
+		}
+		switch c.OS {
+		case "", "linux", "macos", "windows":
+		default:
+			return bad("os must be linux, macos or windows, or empty")
+		}
+		switch c.Scope {
+		case ScopeUser, ScopeProject, ScopeManaged:
+		default:
+			return bad("scope must be user, project or managed")
+		}
+		if c.Path == "" || c.Source == "" {
+			return bad("a path and a source are required")
+		}
+		switch c.Format {
+		case "json", "jsonc", "toml":
+			if c.Kind != ConfigMCP && c.Kind != ConfigHooks {
+				return bad("format %s holds mcp servers or hooks only", c.Format)
+			}
+			if c.Key == "" {
+				return bad("a key is required")
+			}
+		case "markdown":
+			if c.Kind != ConfigRules {
+				return bad("format markdown is for rules")
+			}
+		case "dir":
+			if c.Kind != ConfigSkills {
+				return bad("format dir is for skills")
+			}
+		default:
+			return bad("format must be json, jsonc, toml, markdown or dir")
+		}
+		switch c.Schema {
+		case SchemaServers:
+			if c.Kind != ConfigMCP {
+				return bad("schema %s is for mcp", c.Schema)
+			}
+		case SchemaHooksNested, SchemaHooksFlat:
+			if c.Kind != ConfigHooks {
+				return bad("schema %s is for hooks", c.Schema)
+			}
+		case "":
+			if c.Kind == ConfigMCP || c.Kind == ConfigHooks {
+				return bad("a schema is required")
+			}
+		default:
+			return bad("unknown schema %q", c.Schema)
+		}
+	}
+	return nil
+}
+
+// ConfigFor returns the agent's configuration locations of a kind for an
+// operating system ("linux", "macos" or "windows"), in catalog order.
+func (a *Agent) ConfigFor(kind, os string) []Config {
+	var out []Config
+	for _, c := range a.Config {
+		if c.Kind == kind && (c.OS == "" || c.OS == os) {
+			out = append(out, c)
+		}
+	}
+	return out
 }
 
 // checkHost checks a model API host: a lower case DNS name with at most one

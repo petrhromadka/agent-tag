@@ -6,6 +6,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/petrhromadka/agent-tag/internal/inventory"
 	"github.com/petrhromadka/agent-tag/internal/reconcile"
 )
 
@@ -152,6 +153,7 @@ func actions(r *Report) []Action {
 				"The tool calls table below lists them with their verdict. Review what they did before you decide whether to stop the agents.", "")
 		}
 	}
+	r.configActions(add)
 
 	if n := len(r.Problems); n > 0 {
 		add(6, n, fmt.Sprintf("%d input problem%s", n, plural(n, "", "s")),
@@ -259,4 +261,55 @@ func sentence(s string) string {
 		s += "."
 	}
 	return s
+}
+
+// configActions adds the actions about the agents' configuration: planted
+// project hooks first, then every artifact no trusted allow-list approves.
+func (r *Report) configActions(add func(sev, count int, title, detail, command string)) {
+	var hooks, before, unlisted, noList int
+	where := map[string]bool{}
+	for _, c := range r.Configs {
+		for _, f := range c.Findings {
+			switch f.Code {
+			case inventory.CodeProjectHook:
+				hooks++
+				where[c.Name] = true
+			case inventory.CodeBeforeAttach:
+				before++
+			case inventory.CodeUnlisted:
+				unlisted++
+				where[c.Name] = true
+			}
+		}
+		if c.AllowLists == 0 {
+			noList++
+		}
+	}
+	if hooks > 0 {
+		add(2, hooks, fmt.Sprintf("%d hook%s defined in a project directory, on no allow-list", hooks, plural(hooks, "", "s")),
+			"A repository can plant a hook that runs commands when an agent starts a session. Read each one under Agent configuration; if you wrote it, allow it, otherwise remove it from the project and find out how it got there."+beforeText(before),
+			"agent-tag allow hook <hash>")
+	}
+	if unlisted > 0 {
+		detail := "MCP servers, skills, hooks and rules files that no allow-list of a trusted owner approves. Check each under Agent configuration, then approve what you want."
+		if noList > 0 {
+			detail += " No trusted allow-list was applied for " + countOf(noList, "input") + ", so everything there counts as not allow-listed."
+		}
+		add(4, unlisted, fmt.Sprintf("%d agent configuration artifact%s not on an allow-list", unlisted, plural(unlisted, "", "s")), detail,
+			"agent-tag allow --current")
+	}
+}
+
+func beforeText(n int) string {
+	if n == 0 {
+		return ""
+	}
+	return fmt.Sprintf(" %d of them may run before agent-tag's attach hook, so they can act before the agent is tagged.", n)
+}
+
+func countOf(n int, noun string) string {
+	if n == 1 {
+		return "1 " + noun
+	}
+	return fmt.Sprintf("%d %ss", n, noun)
 }

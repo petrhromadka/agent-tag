@@ -68,6 +68,8 @@ Commands:
   catalog    list and search the AI agents agent-tag knows, and how each can be attached
   list       show running tagged agents, known tags with --tags, revoked ids with --revoked
   scan       verify the agents running on this machine, from its process table
+  inventory  list the MCP servers, skills, hooks and rules files of the agents here, with hashes and drift
+  allow      sign an allow-list of the MCP servers, skills, hooks and rules files you approve
   watch      scan every interval and log agents that appear, change or stop; --enforce acts on revoked ones
   enforce    check the running agents against the current revocations once, and optionally end the ones that fail
   top        live full-screen view of the agents on this machine and their verdicts
@@ -137,6 +139,10 @@ func (a *App) Run(args []string) int {
 		return a.catalogCmd(rest)
 	case "list":
 		return a.list(rest)
+	case "inventory":
+		return a.inventoryCmd(rest)
+	case "allow":
+		return a.allow(rest)
 	case "scan":
 		return a.scan(rest)
 	case "watch":

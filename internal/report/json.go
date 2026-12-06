@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/petrhromadka/agent-tag/internal/fleet"
+	"github.com/petrhromadka/agent-tag/internal/inventory"
 	"github.com/petrhromadka/agent-tag/internal/reconcile"
 )
 
@@ -77,6 +78,12 @@ type jsonTraffic struct {
 	FromLog   bool           `json:"from_log"`
 }
 
+// jsonConfig is the agent configuration of one input.
+type jsonConfig struct {
+	Name string `json:"name"`
+	inventory.Summary
+}
+
 type jsonFinding struct {
 	Finding  string `json:"finding"`
 	LaunchID string `json:"launch_id"`
@@ -130,6 +137,7 @@ func (r *Report) WriteJSON(w io.Writer) error {
 		Traffic   *jsonTraffic   `json:"traffic,omitempty"`
 		ToolCalls *jsonToolCalls `json:"tool_calls,omitempty"`
 		// Changes is what changed since the earlier report of --compare.
+		Configs  []jsonConfig `json:"configuration"`
 		Changes  *fleet.Diff  `json:"changes,omitempty"`
 		Compared []string     `json:"compared,omitempty"`
 		Actions  []jsonAction `json:"actions"`
@@ -208,6 +216,14 @@ func (r *Report) WriteJSON(w io.Writer) error {
 		doc.ToolCalls = jt
 	}
 	doc.Changes, doc.Compared = r.Diff, r.Compared
+	doc.Configs = []jsonConfig{}
+	for _, c := range r.Configs {
+		sum := c.Summary
+		if sum.Findings == nil {
+			sum.Findings = []inventory.Finding{}
+		}
+		doc.Configs = append(doc.Configs, jsonConfig{Name: strip(c.Name), Summary: sum})
+	}
 	doc.Actions = []jsonAction{}
 	for _, a := range r.Actions {
 		doc.Actions = append(doc.Actions, jsonAction{Severity: a.Severity, Count: a.Count, Title: a.Title, Detail: a.Detail, Command: a.Command})

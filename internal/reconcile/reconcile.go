@@ -12,6 +12,7 @@ import (
 
 	"github.com/petrhromadka/agent-tag/catalog"
 	"github.com/petrhromadka/agent-tag/internal/identity"
+	"github.com/petrhromadka/agent-tag/internal/inventory"
 	"github.com/petrhromadka/agent-tag/internal/proc"
 	"github.com/petrhromadka/agent-tag/internal/statuslist"
 	"github.com/petrhromadka/agent-tag/internal/tag"
@@ -116,6 +117,10 @@ type Report struct {
 	// Inventory is the join of an EDR's inventory of local AI agents with
 	// the verdicts; present when an inventory was given.
 	Inventory *Inventory `json:"inventory,omitempty"`
+	// Configuration is the configuration of the scanned machine's agents (MCP
+	// servers, skills, hooks, rules files), set by 'agent-tag scan --inventory';
+	// reconcile itself reads no configuration.
+	Configuration *inventory.Summary `json:"configuration,omitempty"`
 	// Snapshot says when and where the report was taken; 'agent-tag
 	// snapshot' sets it, other writers leave it out.
 	Snapshot  *SnapshotInfo `json:"snapshot,omitempty"`

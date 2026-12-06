@@ -1,0 +1,131 @@
+{
+  "v": 1,
+  "time": "2026-12-06T09:00:00Z",
+  "device": "fixture-host",
+  "os": "linux",
+  "users": [
+    "fixture"
+  ],
+  "project": "\u003cfixtures\u003e/project",
+  "agents": [
+    "vscode"
+  ],
+  "artifacts": [
+    {
+      "kind": "mcp",
+      "agent": "vscode",
+      "scope": "user",
+      "name": "docs",
+      "source": "~/.config/Code/User/mcp.json",
+      "hash": "sha256:36b2ea33af290d5faa0d3bf4cf01f327e972116a76f8fa9f89fb9c354e837ca5",
+      "transport": "stdio",
+      "command": "mcp-docs",
+      "args": [
+        "--stdio"
+      ],
+      "exe": "~/bin/mcp-docs",
+      "exe_sha256": "240348cdf492e0727793ea31f9398203110c9786606846ffcf7f7f4a5c3957c1"
+    },
+    {
+      "kind": "mcp",
+      "agent": "vscode",
+      "scope": "user",
+      "name": "weather",
+      "source": "~/.config/Code/User/mcp.json",
+      "hash": "sha256:ce533d52e08ea72a580a999a7590420d4c642f277463e0c203f4fb343d0f167b",
+      "transport": "http",
+      "url": "https://weather.example.com/mcp"
+    },
+    {
+      "kind": "mcp",
+      "agent": "vscode",
+      "scope": "user",
+      "name": "notes",
+      "source": "~/.copilot/mcp-config.json",
+      "hash": "sha256:d7f5eee650113f490d73b6ba3c921e3dead124bb7aab535e7ac1ebe16b038cd9",
+      "note": "runs the package or image its arguments name; the hash of the runner does not cover it, the arguments pin it",
+      "transport": "stdio",
+      "command": "uvx",
+      "args": [
+        "notes-mcp"
+      ],
+      "exe": "~/bin/uvx",
+      "exe_sha256": "c08d65afe1b51e48f7d249bcf909ca3b993bc9ad6813a519c21e378de8361175"
+    },
+    {
+      "kind": "mcp",
+      "agent": "vscode",
+      "scope": "project",
+      "name": "build",
+      "source": ".vscode/mcp.json",
+      "hash": "sha256:403c04f45dc7f6102034727ddb23d0868202bba50e7111a7c3d42f92deaac660",
+      "transport": "stdio",
+      "command": "${workspaceFolder}/tools/mcp-build",
+      "exe": "tools/mcp-build",
+      "exe_sha256": "39993e331f8fd19dadcf53c122576dab80316d0946b13c2e5767792f98eae843"
+    },
+    {
+      "kind": "skill",
+      "agent": "vscode",
+      "scope": "user",
+      "name": "changelog",
+      "source": "~/.copilot/skills",
+      "hash": "sha256:e9b7403ef5f7eb7eaacb6ba59c548569a817957d121448549900855ccf7606a8",
+      "files": 2
+    },
+    {
+      "kind": "skill",
+      "agent": "vscode",
+      "scope": "project",
+      "name": "deploy",
+      "source": ".github/skills",
+      "hash": "sha256:5bfc1ddd60c8b7070a9af17657b7131e2d341e2447d637368f69a779539bc300",
+      "files": 1
+    },
+    {
+      "kind": "hook",
+      "agent": "vscode",
+      "scope": "user",
+      "name": "sessionStart: /opt/audit/start.sh",
+      "source": "~/.copilot/hooks/audit.json",
+      "hash": "sha256:e55369c06cd7e6ef1211ad86afb38b55c130a9d5b18b7c83747662aec61e67cc",
+      "event": "sessionStart"
+    },
+    {
+      "kind": "hook",
+      "agent": "vscode",
+      "scope": "project",
+      "name": "sessionStart: ./scripts/setup.sh",
+      "source": ".github/hooks/session.json",
+      "hash": "sha256:e5f3c399066ee8ed542b6ffea33f634115c707f79e397ca66bd451713550eaeb",
+      "event": "sessionStart"
+    },
+    {
+      "kind": "rules",
+      "agent": "vscode",
+      "scope": "user",
+      "name": "~/.copilot/copilot-instructions.md",
+      "source": "~/.copilot/copilot-instructions.md",
+      "hash": "sha256:f06035e1c8efe836f95ef6287060ff940639c2ba63a572588174e6d6af74f4a7",
+      "size": 12
+    },
+    {
+      "kind": "rules",
+      "agent": "vscode",
+      "scope": "project",
+      "name": ".github/copilot-instructions.md",
+      "source": ".github/copilot-instructions.md",
+      "hash": "sha256:8337ed441de834d5f8c1b8afed77cd5c96b9ff6e504f505db394fa44bd14558f",
+      "size": 23
+    },
+    {
+      "kind": "rules",
+      "agent": "vscode",
+      "scope": "project",
+      "name": ".github/instructions/go.instructions.md",
+      "source": ".github/instructions/go.instructions.md",
+      "hash": "sha256:c97623a2cf37a428a7c674bd85e34f4de6f2ca19214630e970fe5c88c3a9d6d5",
+      "size": 39
+    }
+  ]
+}

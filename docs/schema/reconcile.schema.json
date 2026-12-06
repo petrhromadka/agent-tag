@@ -98,6 +98,44 @@
       }
     },
     "problems": {"type": "array", "items": {"type": "string"}, "description": "Input records that were skipped, with the reason."},
+    "configuration": {
+      "type": "object",
+      "description": "The configuration of the agents on the scanned machine ('agent-tag scan --inventory'): counts, the findings (artifacts no trusted allow-list approves, project hooks) and what the allow-lists said. Present only when the scan read the configuration. See docs/inventory.md.",
+      "required": ["agents", "counts", "allow_lists", "allowed_entries", "not_allow_listed", "findings"],
+      "properties": {
+        "project": {"type": "string", "description": "The project directory whose own files were read."},
+        "agents": {"type": "integer", "description": "Agents whose configuration files were found."},
+        "counts": {
+          "type": "object",
+          "required": ["mcp", "skills", "hooks", "rules"],
+          "properties": {"mcp": {"type": "integer"}, "skills": {"type": "integer"}, "hooks": {"type": "integer"}, "rules": {"type": "integer"}}
+        },
+        "allow_lists": {"type": "integer", "description": "Allow-lists of trusted keys that were applied."},
+        "allow_lists_untrusted": {"type": "integer", "description": "Allow-lists signed by a key this machine does not trust; they approve nothing."},
+        "allowed_entries": {"type": "integer"},
+        "not_allow_listed": {"type": "integer", "description": "Artifacts no trusted allow-list approves."},
+        "findings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["code", "severity", "kind", "agent", "scope", "name", "source", "hash", "detail"],
+            "properties": {
+              "code": {"enum": ["not-allow-listed", "project-hook", "project-hook-before-attach"]},
+              "severity": {"enum": ["high", "medium", "low"]},
+              "kind": {"enum": ["mcp", "skill", "hook", "rules"]},
+              "agent": {"type": "string", "description": "Catalog kind of the agent."},
+              "scope": {"enum": ["user", "project", "managed"]},
+              "user": {"type": "string"},
+              "name": {"type": "string"},
+              "source": {"type": "string", "description": "The file or directory the artifact comes from."},
+              "hash": {"type": "string", "description": "sha256:<hex> of the artifact, as 'agent-tag inventory' shows it."},
+              "detail": {"type": "string"}
+            }
+          }
+        },
+        "problems": {"type": "array", "items": {"type": "string"}}
+      }
+    },
     "llm": {
       "type": "object",
       "description": "Present when gateway logs were given (--gateway-log): the requests that went through an agent-tag gateway, joined with the launches by launch id.",

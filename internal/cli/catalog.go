@@ -252,6 +252,20 @@ func (a *App) catalogShow(cat *catalog.Catalog, kind string, asJSON bool) int {
 		}
 		row("install", lines...)
 	}
+	if len(ag.Config) > 0 {
+		var lines []string
+		for _, c := range ag.Config {
+			where := c.OS
+			if where == "" {
+				where = "all"
+			}
+			lines = append(lines, fmt.Sprintf("%-7s %-8s %-7s %s", c.Kind, c.Scope, where, c.Path))
+		}
+		row("config", lines...)
+		if ag.HookOrder != "" {
+			row("hook order", ag.HookOrder+" (handlers of one event from several scopes)")
+		}
+	}
 	if len(ag.Signers) > 0 {
 		var lines []string
 		for _, s := range ag.Signers {
