@@ -46,7 +46,11 @@ agent-tag report laptop.json fleet.json gateway.jsonl --out report/
 ```
 
 The kind of each file is detected from its content. Several reconcile reports are merged: the same
-process (device, process id and start time) counts once, with its worst verdict. `-` reads one
+process (host, process id and start time) counts once, with its worst verdict. A host is told by its
+device id when the reports carry one (`agent-tag snapshot`, and EDR exports with host ids), so a host
+that two reports name differently counts once and shows its other names; a directory among the
+files stands for the newest report of each host in it. For history and a view of many hosts see
+[Fleet view](fleet.md). `-` reads one
 file from stdin, so `agent-tag scan --json | agent-tag report -` works.
 
 ## What is in it
@@ -107,6 +111,7 @@ The page is one file, built to stay that way:
 | `--title <text>` | The title (default `Fleet report`). |
 | `--generated-at <RFC 3339>` | The time shown as the generation time, for reproducible output. |
 | `--fail` | Exit 1 when any agent is untagged, foreign or invalid, for a CI or cron job that should alert. |
+| `--compare <earlier>` | An earlier scan, reconcile or snapshot file, or a directory of snapshots: adds the *What changed* section (new untagged agents, new foreign tags, tags that started failing, hosts that went silent, and what was resolved) to the HTML, Markdown and JSON report. See [Fleet view](fleet.md#the-same-diff-in-a-report). |
 | `--me`, `--launcher`, `--catalog`, `--home` | Only when no file is given and the report scans this machine: the same flags as [`scan`](scan.md). |
 
 When a report goes to stdout (`--md -`), the summary and file names go to stderr, so a pipe carries

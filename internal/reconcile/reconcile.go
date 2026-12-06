@@ -116,8 +116,27 @@ type Report struct {
 	// Inventory is the join of an EDR's inventory of local AI agents with
 	// the verdicts; present when an inventory was given.
 	Inventory *Inventory `json:"inventory,omitempty"`
-	agents    []*Row     // agent rows, for the summary
-	launchers []*Row     // launcher rows without a recorded agent
+	// Snapshot says when and where the report was taken; 'agent-tag
+	// snapshot' sets it, other writers leave it out.
+	Snapshot  *SnapshotInfo `json:"snapshot,omitempty"`
+	agents    []*Row        // agent rows, for the summary
+	launchers []*Row        // launcher rows without a recorded agent
+}
+
+// SnapshotInfo is the provenance of a report written by 'agent-tag snapshot':
+// when the process table was read, on which host, and the host's stable id.
+// A fleet directory is ordered by it.
+type SnapshotInfo struct {
+	// Time is when the process table was read (RFC 3339, UTC).
+	Time string `json:"time"`
+	// Host is the host name as the machine reports it.
+	Host string `json:"host"`
+	// DeviceID is the stable id of the host, "" when none could be read;
+	// DeviceIDSource says where it came from (machine-id, flag, env, ...).
+	DeviceID       string `json:"device_id,omitempty"`
+	DeviceIDSource string `json:"device_id_source,omitempty"`
+	// Version is the agent-tag that wrote the snapshot.
+	Version string `json:"version,omitempty"`
 }
 
 // Counts summarizes the agents found. Descendants and launchers are not
@@ -139,13 +158,18 @@ type Counts struct {
 
 // Row is the verdict for one process.
 type Row struct {
-	Device  string `json:"device"`
-	PID     int    `json:"pid"`
-	Start   string `json:"start"`
-	Role    string `json:"role"`
-	Verdict string `json:"verdict"`
-	Reason  string `json:"reason,omitempty"`
-	Detail  string `json:"detail,omitempty"`
+	Device string `json:"device"`
+	// DeviceID is the telemetry's own stable id of the device (Defender
+	// DeviceId, Falcon aid, Elastic host.id, an agent-tag snapshot's host
+	// id), when the input has one. Unlike Device it survives a rename, so
+	// a fleet view counts a renamed host once.
+	DeviceID string `json:"device_id,omitempty"`
+	PID      int    `json:"pid"`
+	Start    string `json:"start"`
+	Role     string `json:"role"`
+	Verdict  string `json:"verdict"`
+	Reason   string `json:"reason,omitempty"`
+	Detail   string `json:"detail,omitempty"`
 	// Lapse is set on an agent whose claim held when it started and no
 	// longer holds now: "revoked" (the tag was revoked after the launch) or
 	// "expired" (it ran past its expiry). The verdict stays verified, as of
@@ -368,7 +392,7 @@ func (r *Reconciler) row(n *node) Row {
 	g := n.group
 	v := g.verdict
 	row := Row{
-		Device: n.device, PID: n.pid, Start: formatStart(n), Role: n.role,
+		Device: n.device, DeviceID: n.deviceID, PID: n.pid, Start: formatStart(n), Role: n.role,
 		Verdict: v.verdict, Reason: v.reason, Detail: v.detail, Lapse: v.lapse,
 		TagID: v.tagID, Mine: v.mine, ClaimsMyKey: v.claimsMine, TagSource: v.source,
 		Name: n.name(), Sources: n.sources, LaunchID: n.launchID,

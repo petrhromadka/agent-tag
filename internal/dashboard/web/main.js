@@ -93,7 +93,7 @@
     try {
       return await ROUTES[name].load();
     } catch (e) {
-      if ((name === 'report' || name === 'gateway') && e.status === 404) return { unconfigured: true };
+      if (['report', 'gateway', 'fleet', 'hosts', 'changes'].includes(name) && e.status === 404) return { unconfigured: true };
       throw e;
     }
   }

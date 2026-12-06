@@ -28,15 +28,18 @@ type dashboardOptions struct {
 	open        bool
 	report      string
 	gatewayLog  string
+	fleet       string
+	staleAfter  time.Duration
 }
 
 func (a *App) dashboard(args []string) int {
 	fs, home := a.flags("dashboard")
 	fs.Usage = func() {
-		fmt.Fprint(a.Stderr, "Usage: agent-tag dashboard [--listen 127.0.0.1:0] [--report reconcile.json] [--gateway-log gateway.jsonl] [flags]\n\n"+
+		fmt.Fprint(a.Stderr, "Usage: agent-tag dashboard [--listen 127.0.0.1:0] [--report reconcile.json] [--gateway-log gateway.jsonl] [--fleet dir] [flags]\n\n"+
 			"Serves a read-only web dashboard of this machine: the agents running now with their verdicts (as\n"+
 			"'agent-tag scan'), the tags and revocations it knows, the launch log, and from files you name, a\n"+
-			"reconcile report and a gateway log. It prints a URL with a random access token; open it in a\n"+
+			"reconcile report and a gateway log, and with --fleet the reports of many hosts with their history. It\n"+
+			"prints a URL with a random access token; open it in a\n"+
 			"browser. The dashboard listens on the loopback interface only, needs the token for every request,\n"+
 			"loads nothing from the network, and never changes a tag, a key or a process.\n"+
 			"Stop it with Ctrl+C.\n\nFlags:\n")
@@ -49,6 +52,8 @@ func (a *App) dashboard(args []string) int {
 	fs.BoolVar(&o.open, "open", false, "open the URL in the default browser")
 	fs.StringVar(&o.report, "report", "", "show this reconcile report (JSON: 'agent-tag reconcile --format json', 'scan --json') on the Reconcile page; it is read again when it changes")
 	fs.StringVar(&o.gatewayLog, "gateway-log", "", "show this gateway log (JSON lines of 'agent-tag gateway --log') on the Gateway page; it is read again when it changes")
+	fs.StringVar(&o.fleet, "fleet", "", "show this directory of reports that hosts drop (snapshots from 'agent-tag snapshot', scan and reconcile JSON, gateway logs) on the Fleet, Hosts and Changes pages; it is read again when it changes")
+	fs.DurationVar(&o.staleAfter, "stale-after", 48*time.Hour, "with --fleet: a host that has not reported for this long is silent (it is late after half of it)")
 	tf := addTrackerFlags(fs, home)
 	pos, code, ok := a.parse(fs, args)
 	if !ok {
@@ -78,6 +83,16 @@ func (a *App) dashboard(args []string) int {
 			a.errorf("%s: cannot read %s", f.flag, f.path)
 			return exitUsage
 		}
+	}
+	if o.fleet != "" {
+		if fi, err := os.Stat(o.fleet); err != nil || !fi.IsDir() {
+			a.errorf("--fleet: %s is not a directory", o.fleet)
+			return exitUsage
+		}
+	}
+	if o.staleAfter < time.Hour {
+		a.errorf("--stale-after must be at least 1h: hosts report at most every few minutes, and a shorter window calls every host silent")
+		return exitUsage
 	}
 	ln, err := dashboard.Listen(o.listen, o.allowRemote)
 	if err != nil {
@@ -142,6 +157,9 @@ func (a *App) serveDashboard(ctx context.Context, ln net.Listener, t *tracker, o
 	}
 	if o.gatewayLog != "" {
 		fmt.Fprintf(a.Stdout, "  Gateway log  %s\n", o.gatewayLog)
+	}
+	if o.fleet != "" {
+		fmt.Fprintf(a.Stdout, "  Fleet        %s\n", o.fleet)
 	}
 	fmt.Fprintf(a.Stdout, "\nRead-only: it never changes a tag, a key or a process. Press Ctrl+C to stop.\n")
 	if o.open && dashboard.IsLoopback(ln.Addr()) {
@@ -227,6 +245,7 @@ func (a *App) dashboardSource(t *tracker, o dashboardOptions) dashboard.Source {
 		LaunchLog:  t.log.Path,
 		Report:     o.report,
 		GatewayLog: o.gatewayLog,
+		Fleet:      o.fleet, FleetWindow: o.staleAfter,
 	}
 }
 

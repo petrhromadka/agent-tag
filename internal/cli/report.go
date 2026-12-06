@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/petrhromadka/agent-tag/gateway"
+	"github.com/petrhromadka/agent-tag/internal/fleet"
 	"github.com/petrhromadka/agent-tag/internal/reconcile"
 	"github.com/petrhromadka/agent-tag/internal/report"
 )
@@ -30,12 +31,14 @@ func (a *App) fleetReport(args []string) int {
 	title := fs.String("title", "Fleet report", "title of the report")
 	generated := fs.String("generated-at", "", "time shown as the generation time (RFC 3339; default now), for reproducible output")
 	fail := fs.Bool("fail", false, "exit 1 when any agent is untagged, foreign or has an invalid claim")
+	compare := fs.String("compare", "", "an earlier report (a scan or reconcile JSON file, or a fleet directory of snapshots): the report then says what changed since: new untagged agents, new foreign tags, tags that started failing, hosts that went silent")
 	asJSON := a.jsonFlag(fs)
 	tf := addTrackerFlags(fs, home)
 	pos, code, ok := a.parse(fs, args)
 	if !ok {
 		return code
 	}
+	var err error
 	if *asJSON {
 		if *format != "" && *format != "json" {
 			a.failf("drop one of the two", "--json and --format %s contradict each other", *format)
@@ -66,6 +69,11 @@ func (a *App) fleetReport(args []string) int {
 	var logs [][]gateway.LogRecord
 	var logNames []string
 	var problems []string
+	var newAt time.Time
+	if pos, err = expandDirs(pos); err != nil {
+		a.errorf("%v", err)
+		return exitInvalid
+	}
 	if len(pos) == 0 {
 		t, code, ok := a.newTracker(tf)
 		if !ok {
@@ -80,6 +88,7 @@ func (a *App) fleetReport(args []string) int {
 			a.errorf("note: %s", n)
 		}
 		reports, reportNames = append(reports, res.rep), append(reportNames, "this machine ("+t.device+")")
+		newAt = time.Now()
 	}
 	stdinUsed := false
 	for _, name := range pos {
@@ -95,6 +104,9 @@ func (a *App) fleetReport(args []string) int {
 			name = "stdin"
 		} else {
 			data, err = os.ReadFile(name)
+			if fi, serr := os.Stat(name); serr == nil && fi.ModTime().After(newAt) {
+				newAt = fi.ModTime()
+			}
 		}
 		if err != nil {
 			a.errorf("%v", err)
@@ -118,6 +130,17 @@ func (a *App) fleetReport(args []string) int {
 		}
 	}
 	opt.Problems = problems
+	if *compare != "" {
+		old, names, oldAt, err := readEarlier(*compare)
+		if err != nil {
+			a.failf("give 'agent-tag scan --json' or 'agent-tag reconcile --format json' output, or a directory of snapshots", "--compare: %v", err)
+			return exitInvalid
+		}
+		if newAt.IsZero() {
+			newAt = time.Now()
+		}
+		opt.Compare = &report.Comparison{Old: old, OldNames: names, OldAt: oldAt, NewAt: newAt}
+	}
 	rep := report.Build(opt, reports, reportNames, logs, logNames)
 
 	code = a.writeReport(rep, *out, *htmlFile, *mdFile, *format)
@@ -198,4 +221,69 @@ func plurals(n int) string {
 		return ""
 	}
 	return "s"
+}
+
+// expandDirs replaces a directory among the inputs by the files that hold the
+// newest snapshot of each host in it.
+func expandDirs(pos []string) ([]string, error) {
+	var out []string
+	for _, p := range pos {
+		fi, err := os.Stat(p)
+		if err != nil || !fi.IsDir() {
+			out = append(out, p)
+			continue
+		}
+		files, err := latestSnapshots(p)
+		if err != nil {
+			return nil, err
+		}
+		if len(files) == 0 {
+			return nil, fmt.Errorf("%s holds no reconcile report or snapshot", p)
+		}
+		out = append(out, files...)
+	}
+	return out, nil
+}
+
+func latestSnapshots(dir string) ([]string, error) {
+	m, err := fleet.NewIndex(dir).Refresh(time.Now())
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, f := range m.LatestFiles() {
+		out = append(out, filepath.Join(dir, filepath.FromSlash(f)))
+	}
+	return out, nil
+}
+
+// readEarlier reads the earlier report of --compare: a reconcile report file,
+// or a directory, of which the newest snapshot of each host counts. at is the
+// file's modification time (the newest of them).
+func readEarlier(path string) (reps []*reconcile.Report, names []string, at time.Time, err error) {
+	files, err := expandDirs([]string{path})
+	if err != nil {
+		return nil, nil, at, err
+	}
+	for _, f := range files {
+		data, err := os.ReadFile(f)
+		if err != nil {
+			return nil, nil, at, err
+		}
+		if report.Sniff(data) != "reconcile" {
+			return nil, nil, at, fmt.Errorf("%s is not a reconcile report (reconcile.json, 'scan --json') or a snapshot", f)
+		}
+		rep, err := report.ReadReconcile(f, data)
+		if err != nil {
+			return nil, nil, at, err
+		}
+		if fi, err := os.Stat(f); err == nil && fi.ModTime().After(at) {
+			at = fi.ModTime()
+		}
+		reps, names = append(reps, rep), append(names, filepath.Base(f))
+	}
+	if len(names) > 3 {
+		names = []string{fmt.Sprintf("%d reports in %s", len(names), filepath.Base(path))}
+	}
+	return reps, names, at, nil
 }

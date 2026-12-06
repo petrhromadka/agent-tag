@@ -94,6 +94,11 @@ type Source struct {
 	// named on the command line, "" when not given.
 	Report     string
 	GatewayLog string
+	// Fleet is a directory of reports that hosts drop (package fleet), ""
+	// when not given; FleetWindow is how long a host may stay quiet before it
+	// counts as silent (0: the default).
+	Fleet       string
+	FleetWindow time.Duration
 }
 
 // Server is the dashboard's HTTP handler.
@@ -125,6 +130,9 @@ type Server struct {
 
 	assetMu sync.Mutex
 	blobs   map[string]*blob
+
+	fleetOnce sync.Once
+	fleetSt   *fleetState
 }
 
 // cached is a file's payload for the size and modification time it was
@@ -351,6 +359,14 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.serveFile(w, r, s.src.Report, "report", func(p string) (any, error) { return loadReport(p) })
 	case "/api/gateway":
 		s.serveFile(w, r, s.src.GatewayLog, "gateway log", func(p string) (any, error) { return loadGateway(p) })
+	case "/api/fleet":
+		s.serveFleet(w, r)
+	case "/api/fleet/hosts":
+		s.serveFleetHosts(w, r)
+	case "/api/fleet/host":
+		s.serveFleetHost(w, r)
+	case "/api/fleet/changes":
+		s.serveFleetChanges(w, r)
 	default:
 		if strings.HasPrefix(r.URL.Path, "/api/") {
 			deny(w, http.StatusNotFound, "no such endpoint")
@@ -488,13 +504,24 @@ type metaPayload struct {
 	LaunchLog  string `json:"launch_log"`
 	Report     string `json:"report,omitempty"`
 	GatewayLog string `json:"gateway_log,omitempty"`
-	Time       string `json:"time"`
+	Fleet      string `json:"fleet,omitempty"`
+	// FleetWindow is the silent-after window of the fleet pages, in seconds.
+	FleetWindow int64  `json:"fleet_window,omitempty"`
+	Time        string `json:"time"`
+}
+
+func fleetWindowSeconds(s *Server) int64 {
+	if s.src.Fleet == "" {
+		return 0
+	}
+	return int64(s.fleetWindow() / time.Second)
 }
 
 func (s *Server) serveMeta(w http.ResponseWriter, r *http.Request) {
 	s.sendJSON(w, r, metaPayload{
 		Version: s.src.Version, Device: s.src.Device, Home: s.src.Home, LaunchLog: s.src.LaunchLog,
 		Report: s.src.Report, GatewayLog: s.src.GatewayLog, Time: s.now().UTC().Format(time.RFC3339),
+		Fleet: s.src.Fleet, FleetWindow: fleetWindowSeconds(s),
 	})
 }
 
@@ -534,6 +561,9 @@ func (s *Server) serveScan(w http.ResponseWriter, r *http.Request) {
 // first page load finds one (the first scan hashes every agent image, which
 // can take a while). It is safe to call at any time.
 func (s *Server) Warm() {
+	if f := s.fleet(); f != nil {
+		go func() { _, _ = f.current(s.now().UTC()) }()
+	}
 	if s.src.Scan == nil {
 		return
 	}

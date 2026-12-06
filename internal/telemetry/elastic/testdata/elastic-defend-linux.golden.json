@@ -21,6 +21,7 @@
   "processes": [
     {
       "device": "build-1.example.com",
+      "device_id": "2beebb8e-e5f0-46ca-8635-97ba7bb8ccca",
       "pid": 1001,
       "start": "2026-12-01T10:01:00Z",
       "role": "launcher",
@@ -56,6 +57,7 @@
     },
     {
       "device": "build-1.example.com",
+      "device_id": "2beebb8e-e5f0-46ca-8635-97ba7bb8ccca",
       "pid": 1002,
       "start": "2026-12-01T10:01:00.25Z",
       "role": "agent",
@@ -92,6 +94,7 @@
     },
     {
       "device": "build-1.example.com",
+      "device_id": "2beebb8e-e5f0-46ca-8635-97ba7bb8ccca",
       "pid": 1003,
       "start": "2026-12-01T10:01:01.25Z",
       "role": "descendant",
@@ -132,6 +135,7 @@
     },
     {
       "device": "build-1.example.com",
+      "device_id": "2beebb8e-e5f0-46ca-8635-97ba7bb8ccca",
       "pid": 2001,
       "start": "2026-12-01T10:02:00Z",
       "role": "launcher",
@@ -169,6 +173,7 @@
     },
     {
       "device": "build-1.example.com",
+      "device_id": "2beebb8e-e5f0-46ca-8635-97ba7bb8ccca",
       "pid": 2002,
       "start": "2026-12-01T10:02:00.25Z",
       "role": "agent",
@@ -207,6 +212,7 @@
     },
     {
       "device": "build-1.example.com",
+      "device_id": "2beebb8e-e5f0-46ca-8635-97ba7bb8ccca",
       "pid": 3001,
       "start": "2026-12-01T10:03:00Z",
       "role": "launcher",
@@ -244,6 +250,7 @@
     },
     {
       "device": "build-1.example.com",
+      "device_id": "2beebb8e-e5f0-46ca-8635-97ba7bb8ccca",
       "pid": 3002,
       "start": "2026-12-01T10:03:00.25Z",
       "role": "agent",
@@ -282,6 +289,7 @@
     },
     {
       "device": "build-1.example.com",
+      "device_id": "2beebb8e-e5f0-46ca-8635-97ba7bb8ccca",
       "pid": 4001,
       "start": "2026-12-01T10:04:00Z",
       "role": "launcher",
@@ -319,6 +327,7 @@
     },
     {
       "device": "build-1.example.com",
+      "device_id": "2beebb8e-e5f0-46ca-8635-97ba7bb8ccca",
       "pid": 4002,
       "start": "2026-12-01T10:04:00.25Z",
       "role": "agent",
@@ -357,6 +366,7 @@
     },
     {
       "device": "build-1.example.com",
+      "device_id": "2beebb8e-e5f0-46ca-8635-97ba7bb8ccca",
       "pid": 6001,
       "start": "2026-12-01T10:06:00Z",
       "role": "launcher",
@@ -391,6 +401,7 @@
     },
     {
       "device": "build-1.example.com",
+      "device_id": "2beebb8e-e5f0-46ca-8635-97ba7bb8ccca",
       "pid": 6002,
       "start": "2026-12-01T10:06:00.25Z",
       "role": "agent",
@@ -426,6 +437,7 @@
     },
     {
       "device": "build-1.example.com",
+      "device_id": "2beebb8e-e5f0-46ca-8635-97ba7bb8ccca",
       "pid": 7001,
       "start": "2026-12-01T10:07:00Z",
       "role": "launcher",
@@ -455,6 +467,7 @@
     },
     {
       "device": "build-1.example.com",
+      "device_id": "2beebb8e-e5f0-46ca-8635-97ba7bb8ccca",
       "pid": 7002,
       "start": "2026-12-01T10:07:00.25Z",
       "role": "agent",
@@ -485,6 +498,7 @@
     },
     {
       "device": "build-1.example.com",
+      "device_id": "2beebb8e-e5f0-46ca-8635-97ba7bb8ccca",
       "pid": 8002,
       "start": "2026-12-01T10:08:00.25Z",
       "role": "agent",
@@ -505,6 +519,7 @@
     },
     {
       "device": "build-1.example.com",
+      "device_id": "2beebb8e-e5f0-46ca-8635-97ba7bb8ccca",
       "pid": 10001,
       "start": "2026-12-01T10:10:00Z",
       "role": "launcher",
@@ -536,6 +551,7 @@
     },
     {
       "device": "build-1.example.com",
+      "device_id": "2beebb8e-e5f0-46ca-8635-97ba7bb8ccca",
       "pid": 10002,
       "start": "2026-12-01T10:10:00.25Z",
       "role": "agent",
@@ -568,6 +584,7 @@
     },
     {
       "device": "build-2.example.com",
+      "device_id": "7c1d03aa-91f4-4b6e-8a52-0d3e6b2f9c18",
       "pid": 5001,
       "start": "2026-12-01T10:05:00Z",
       "role": "launcher",
@@ -605,6 +622,7 @@
     },
     {
       "device": "build-2.example.com",
+      "device_id": "7c1d03aa-91f4-4b6e-8a52-0d3e6b2f9c18",
       "pid": 5002,
       "start": "2026-12-01T10:05:00.25Z",
       "role": "agent",

@@ -21,6 +21,7 @@
   "processes": [
     {
       "device": "build-1.example.com",
+      "device_id": "7b0c9a2d3f4e5a6b7c8d9e0f1a2b3c4d5e6f7a8b",
       "pid": 6001,
       "start": "2026-12-01T10:06:00Z",
       "role": "launcher",
@@ -55,6 +56,7 @@
     },
     {
       "device": "build-1.example.com",
+      "device_id": "7b0c9a2d3f4e5a6b7c8d9e0f1a2b3c4d5e6f7a8b",
       "pid": 6002,
       "start": "2026-12-01T10:06:00.25Z",
       "role": "agent",
@@ -91,6 +93,7 @@
     },
     {
       "device": "build-1.example.com",
+      "device_id": "7b0c9a2d3f4e5a6b7c8d9e0f1a2b3c4d5e6f7a8b",
       "pid": 7001,
       "start": "2026-12-01T10:07:00Z",
       "role": "launcher",
@@ -120,6 +123,7 @@
     },
     {
       "device": "build-1.example.com",
+      "device_id": "7b0c9a2d3f4e5a6b7c8d9e0f1a2b3c4d5e6f7a8b",
       "pid": 7002,
       "start": "2026-12-01T10:07:00.25Z",
       "role": "agent",
@@ -151,6 +155,7 @@
     },
     {
       "device": "build-2.example.com",
+      "device_id": "9d8c7b6a5f4e3d2c1b0a99887766554433221100",
       "pid": 5001,
       "start": "2026-12-01T10:05:00Z",
       "role": "launcher",
@@ -188,6 +193,7 @@
     },
     {
       "device": "build-2.example.com",
+      "device_id": "9d8c7b6a5f4e3d2c1b0a99887766554433221100",
       "pid": 5002,
       "start": "2026-12-01T10:05:00.25Z",
       "role": "agent",

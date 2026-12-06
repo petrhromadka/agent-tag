@@ -21,6 +21,7 @@
   "processes": [
     {
       "device": "build-1.example.com",
+      "device_id": "7b0c9a2d3f4e5a6b7c8d9e0f1a2b3c4d5e6f7a8b",
       "pid": 1001,
       "start": "2026-12-01T10:01:00Z",
       "role": "launcher",
@@ -57,6 +58,7 @@
     },
     {
       "device": "build-1.example.com",
+      "device_id": "7b0c9a2d3f4e5a6b7c8d9e0f1a2b3c4d5e6f7a8b",
       "pid": 1002,
       "start": "2026-12-01T10:01:00.25Z",
       "role": "agent",
@@ -95,6 +97,7 @@
     },
     {
       "device": "build-1.example.com",
+      "device_id": "7b0c9a2d3f4e5a6b7c8d9e0f1a2b3c4d5e6f7a8b",
       "pid": 1003,
       "start": "2026-12-01T10:01:01.25Z",
       "role": "descendant",
@@ -137,6 +140,7 @@
     },
     {
       "device": "build-1.example.com",
+      "device_id": "7b0c9a2d3f4e5a6b7c8d9e0f1a2b3c4d5e6f7a8b",
       "pid": 2001,
       "start": "2026-12-01T10:02:00Z",
       "role": "launcher",
@@ -175,6 +179,7 @@
     },
     {
       "device": "build-1.example.com",
+      "device_id": "7b0c9a2d3f4e5a6b7c8d9e0f1a2b3c4d5e6f7a8b",
       "pid": 2002,
       "start": "2026-12-01T10:02:00.25Z",
       "role": "agent",
@@ -215,6 +220,7 @@
     },
     {
       "device": "build-1.example.com",
+      "device_id": "7b0c9a2d3f4e5a6b7c8d9e0f1a2b3c4d5e6f7a8b",
       "pid": 3001,
       "start": "2026-12-01T10:03:00Z",
       "role": "launcher",
@@ -253,6 +259,7 @@
     },
     {
       "device": "build-1.example.com",
+      "device_id": "7b0c9a2d3f4e5a6b7c8d9e0f1a2b3c4d5e6f7a8b",
       "pid": 3002,
       "start": "2026-12-01T10:03:00.25Z",
       "role": "agent",
@@ -292,6 +299,7 @@
     },
     {
       "device": "build-1.example.com",
+      "device_id": "7b0c9a2d3f4e5a6b7c8d9e0f1a2b3c4d5e6f7a8b",
       "pid": 4001,
       "start": "2026-12-01T10:04:00Z",
       "role": "launcher",
@@ -330,6 +338,7 @@
     },
     {
       "device": "build-1.example.com",
+      "device_id": "7b0c9a2d3f4e5a6b7c8d9e0f1a2b3c4d5e6f7a8b",
       "pid": 4002,
       "start": "2026-12-01T10:04:00.25Z",
       "role": "agent",
@@ -370,6 +379,7 @@
     },
     {
       "device": "build-1.example.com",
+      "device_id": "7b0c9a2d3f4e5a6b7c8d9e0f1a2b3c4d5e6f7a8b",
       "pid": 6001,
       "start": "2026-12-01T10:06:00Z",
       "role": "launcher",
@@ -405,6 +415,7 @@
     },
     {
       "device": "build-1.example.com",
+      "device_id": "7b0c9a2d3f4e5a6b7c8d9e0f1a2b3c4d5e6f7a8b",
       "pid": 6002,
       "start": "2026-12-01T10:06:00.25Z",
       "role": "agent",
@@ -442,6 +453,7 @@
     },
     {
       "device": "build-1.example.com",
+      "device_id": "7b0c9a2d3f4e5a6b7c8d9e0f1a2b3c4d5e6f7a8b",
       "pid": 7001,
       "start": "2026-12-01T10:07:00Z",
       "role": "launcher",
@@ -472,6 +484,7 @@
     },
     {
       "device": "build-1.example.com",
+      "device_id": "7b0c9a2d3f4e5a6b7c8d9e0f1a2b3c4d5e6f7a8b",
       "pid": 7002,
       "start": "2026-12-01T10:07:00.25Z",
       "role": "agent",
@@ -504,6 +517,7 @@
     },
     {
       "device": "build-1.example.com",
+      "device_id": "7b0c9a2d3f4e5a6b7c8d9e0f1a2b3c4d5e6f7a8b",
       "pid": 8001,
       "start": "2026-12-01T10:08:00Z",
       "role": "agent",
@@ -525,6 +539,7 @@
     },
     {
       "device": "build-1.example.com",
+      "device_id": "7b0c9a2d3f4e5a6b7c8d9e0f1a2b3c4d5e6f7a8b",
       "pid": 8002,
       "start": "2026-12-01T10:08:00.25Z",
       "role": "descendant",
@@ -552,6 +567,7 @@
     },
     {
       "device": "build-1.example.com",
+      "device_id": "7b0c9a2d3f4e5a6b7c8d9e0f1a2b3c4d5e6f7a8b",
       "pid": 10001,
       "start": "2026-12-01T10:10:00Z",
       "role": "launcher",
@@ -584,6 +600,7 @@
     },
     {
       "device": "build-1.example.com",
+      "device_id": "7b0c9a2d3f4e5a6b7c8d9e0f1a2b3c4d5e6f7a8b",
       "pid": 10002,
       "start": "2026-12-01T10:10:00.25Z",
       "role": "agent",
@@ -618,6 +635,7 @@
     },
     {
       "device": "build-2.example.com",
+      "device_id": "9d8c7b6a5f4e3d2c1b0a99887766554433221100",
       "pid": 5001,
       "start": "2026-12-01T10:05:00Z",
       "role": "launcher",
@@ -656,6 +674,7 @@
     },
     {
       "device": "build-2.example.com",
+      "device_id": "9d8c7b6a5f4e3d2c1b0a99887766554433221100",
       "pid": 5002,
       "start": "2026-12-01T10:05:00.25Z",
       "role": "agent",

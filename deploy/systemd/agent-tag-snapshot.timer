@@ -1,0 +1,15 @@
+# agent-tag: run agent-tag-snapshot.service every 30 minutes. A recipe, see docs/fleet.md.
+#
+# Persistent=true runs a missed run at boot, so a machine that was off still reports once it is on.
+
+[Unit]
+Description=Write an agent-tag snapshot every 30 minutes
+Documentation=https://github.com/petrhromadka/agent-tag/blob/main/docs/fleet.md
+
+[Timer]
+OnCalendar=*:0/30
+RandomizedDelaySec=2min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

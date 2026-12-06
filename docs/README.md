@@ -50,6 +50,7 @@ on a link or anchor that does not resolve ([Development](development.md#document
 | [Scan and watch](scan.md) | The same verdicts on one machine without an EDR, plus the osquery pack and the Wazuh rules. |
 | [Wazuh](connectors/wazuh.md) | A 15-minute guide: rules with MITRE ATT&CK ids, shared agent configuration, manager install script, dashboard, an active response that is off by default, and the connectors. |
 | [Top](top.md) | `agent-tag top`: the same scan as a live terminal view, with the launch log, the gateway and color themes. |
+| [Fleet view](fleet.md) | `agent-tag snapshot` and `agent-tag dashboard --fleet <dir>`: hosts drop reports into one directory; one page for the fleet, one per host, verdicts per day and what changed between two moments. |
 | [Dashboard](dashboard.md) | `agent-tag dashboard`: a read-only local web page of the same verdicts, the tags and revocations, the launch log, a reconcile report and a gateway log, with its guard and screenshots. |
 | [Fleet report](report.md) | One self-contained HTML page and a Markdown file from scan, reconcile and gateway output: totals, untagged and foreign agents first, owners, hosts, timeline and what to do. |
 | [Detection content](detection.md) | The rules for Defender, Sigma and Sysmon, Falcon, Elastic, osquery and Wazuh: what each one finds and how to deploy it. The rule files, their cadence and how CI validates them are listed in [rules/README.md](../rules/README.md). |

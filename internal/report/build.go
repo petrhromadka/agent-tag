@@ -1,14 +1,12 @@
 package report
 
 import (
-	"bufio"
-	"bytes"
-	"encoding/json"
 	"fmt"
 	"sort"
 	"time"
 
 	"github.com/petrhromadka/agent-tag/gateway"
+	"github.com/petrhromadka/agent-tag/internal/fleet"
 	"github.com/petrhromadka/agent-tag/internal/reconcile"
 	"github.com/petrhromadka/agent-tag/internal/scan"
 )
@@ -26,79 +24,37 @@ type Options struct {
 	Generated time.Time
 	// Problems are input problems found while reading the files.
 	Problems []string
+	// Compare, when set, adds the section of what changed since an earlier
+	// report.
+	Compare *Comparison
 }
 
-// ReadReconcile decodes a reconcile.json (or 'scan --json') document.
+// Comparison is the earlier report a report is compared with: its reconcile
+// reports and their names. OldAt and NewAt are the times of the two sides for
+// reports that do not say when they were taken (the files' modification
+// times).
+type Comparison struct {
+	Old          []*reconcile.Report
+	OldNames     []string
+	OldAt, NewAt time.Time
+}
+
+// ReadReconcile decodes a reconcile.json (or 'scan --json', or snapshot)
+// document.
 func ReadReconcile(name string, data []byte) (*reconcile.Report, error) {
-	var rep reconcile.Report
-	dec := json.NewDecoder(bytes.NewReader(data))
-	if err := dec.Decode(&rep); err != nil {
-		return nil, fmt.Errorf("%s: not a reconcile report: %w", name, err)
-	}
-	if rep.V != reconcile.SchemaVersion {
-		return nil, fmt.Errorf("%s: not a reconcile report (v is %d, want %d)", name, rep.V, reconcile.SchemaVersion)
-	}
-	return &rep, nil
+	return fleet.ReadReconcile(name, data)
 }
 
 // ReadGatewayLog decodes the JSON lines of a gateway log. Lines that do not
 // parse are returned as problems, so one torn line does not lose the log.
 func ReadGatewayLog(name string, data []byte) ([]gateway.LogRecord, []string) {
-	var recs []gateway.LogRecord
-	var problems []string
-	sc := bufio.NewScanner(bytes.NewReader(data))
-	sc.Buffer(make([]byte, 0, 64*1024), 16<<20)
-	line := 0
-	for sc.Scan() {
-		line++
-		b := bytes.TrimSpace(sc.Bytes())
-		if len(b) == 0 {
-			continue
-		}
-		var rec gateway.LogRecord
-		if err := json.Unmarshal(b, &rec); err != nil || rec.Decision == "" {
-			if len(problems) < 20 {
-				problems = append(problems, fmt.Sprintf("%s line %d: not a gateway log record", name, line))
-			}
-			continue
-		}
-		recs = append(recs, rec)
-	}
-	if err := sc.Err(); err != nil {
-		problems = append(problems, fmt.Sprintf("%s: %v", name, err))
-	}
-	return recs, problems
+	return fleet.ReadGatewayLog(name, data)
 }
 
 // Sniff tells which kind of file data is: "reconcile" for a JSON document
 // with a "processes" member, "gateway-log" for JSON lines with a "decision"
 // member, "" for anything else.
-func Sniff(data []byte) string {
-	b := bytes.TrimSpace(data)
-	if len(b) == 0 || b[0] != '{' {
-		return ""
-	}
-	first := b
-	if i := bytes.IndexByte(b, '\n'); i >= 0 {
-		first = b[:i]
-	}
-	var probe struct {
-		Decision  string          `json:"decision"`
-		Processes json.RawMessage `json:"processes"`
-		Counts    json.RawMessage `json:"counts"`
-	}
-	if json.Unmarshal(first, &probe) == nil && probe.Decision != "" {
-		return "gateway-log"
-	}
-	var doc struct {
-		Processes json.RawMessage `json:"processes"`
-		Counts    json.RawMessage `json:"counts"`
-	}
-	if json.Unmarshal(b, &doc) == nil && (doc.Processes != nil || doc.Counts != nil) {
-		return "reconcile"
-	}
-	return ""
-}
+func Sniff(data []byte) string { return fleet.Sniff(data) }
 
 // Build merges the reconcile reports and gateway logs into a Report. reports
 // and logs are matched with names by index.
@@ -191,8 +147,9 @@ func Build(opt Options, reports []*reconcile.Report, reportNames []string, logs 
 	r.LaunchersWithoutAgent = launcherOnly
 	r.GatewayOnly = len(reports) == 0 && len(logs) > 0
 
+	hostNames, aliases := hostLabels(rows)
 	for _, p := range rows {
-		a := Agent{Row: *p, Group: groupOf(p)}
+		a := Agent{Row: *p, Group: groupOf(p), Host: hostNames[fleet.HostKey(p.Device, p.DeviceID)]}
 		r.Agents = append(r.Agents, a)
 		r.Totals.add(a.Group)
 		if p.Mine {
@@ -207,8 +164,8 @@ func Build(opt Options, reports []*reconcile.Report, reportNames []string, logs 
 		if a.Row.Start != b.Row.Start {
 			return a.Row.Start > b.Row.Start
 		}
-		if a.Row.Device != b.Row.Device {
-			return a.Row.Device < b.Row.Device
+		if a.Host != b.Host {
+			return a.Host < b.Host
 		}
 		return a.Row.PID < b.Row.PID
 	})
@@ -221,13 +178,52 @@ func Build(opt Options, reports []*reconcile.Report, reportNames []string, logs 
 	}
 	r.Traffic = buildTraffic(llm, untaggedGW, findings, gwRecords)
 
-	r.Owners = entities(r, func(a *Agent) string { return OwnerLabel(&a.Row) }, func(a *Agent) string { return a.Row.Device })
-	r.Hosts = entities(r, func(a *Agent) string { return a.Row.Device }, func(a *Agent) string { return OwnerLabel(&a.Row) })
+	r.Owners = entities(r, func(a *Agent) string { return OwnerLabel(&a.Row) }, func(a *Agent) string { return a.Host })
+	r.Hosts = entities(r, func(a *Agent) string { return a.Host }, func(a *Agent) string { return OwnerLabel(&a.Row) })
+	for i := range r.Hosts {
+		r.Hosts[i].Aliases = aliases[r.Hosts[i].Name]
+	}
 	r.attachTraffic()
 	r.Timeline = buildTimeline(r.Agents, maxBuckets)
 	r.TimelineNarrow = buildTimeline(r.Agents, maxBucketsNarrow)
 	r.Actions = actions(r)
+	if opt.Compare != nil {
+		r.compare(opt.Compare, reports, reportNames)
+	}
 	return r
+}
+
+// hostLabels names each host by the name of its newest process (a host
+// renamed between two reports is shown under its new name), and lists the
+// other names it went by.
+func hostLabels(rows map[string]*reconcile.Row) (names map[string]string, aliases map[string][]string) {
+	type seen struct {
+		name  string
+		start string
+		all   map[string]bool
+	}
+	byKey := map[string]*seen{}
+	for _, p := range rows {
+		k := fleet.HostKey(p.Device, p.DeviceID)
+		s := byKey[k]
+		if s == nil {
+			s = &seen{all: map[string]bool{}}
+			byKey[k] = s
+		}
+		s.all[p.Device] = true
+		if p.Start > s.start || (p.Start == s.start && p.Device > s.name) {
+			s.start, s.name = p.Start, p.Device
+		}
+	}
+	names, aliases = map[string]string{}, map[string][]string{}
+	for k, s := range byKey {
+		names[k] = s.name
+		delete(s.all, s.name)
+		if len(s.all) > 0 {
+			aliases[s.name] = sortedKeys(s.all)
+		}
+	}
+	return names, aliases
 }
 
 // entities groups the agents by key. other names the other axis, listed in

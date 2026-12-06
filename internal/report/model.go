@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/petrhromadka/agent-tag/internal/fleet"
 	"github.com/petrhromadka/agent-tag/internal/reconcile"
 )
 
@@ -52,6 +53,9 @@ func groupOf(r *reconcile.Row) Group {
 type Agent struct {
 	Row   reconcile.Row
 	Group Group
+	// Host is the name the agent's host is shown under: the host's newest
+	// name when reports of one host (told by its device id) used several.
+	Host string
 }
 
 // Tally counts agents per group.
@@ -104,6 +108,9 @@ type Entity struct {
 	HasLLM   bool
 	// Hosts (for an owner) or Owners (for a host) name the other side, sorted.
 	Others []string
+	// Aliases are the other names a host went by, when reports under several
+	// names carry the same device id.
+	Aliases []string
 }
 
 // Bucket is one bar of the launch timeline.
@@ -211,6 +218,10 @@ type Report struct {
 	// the telemetry.
 	LaunchersWithoutAgent int
 	Devices               int
+	// Diff is what changed since an earlier report, when the report was built
+	// with a comparison; Compared names the earlier report's inputs.
+	Diff     *fleet.Diff
+	Compared []string
 }
 
 // Attention returns the agents of the groups that need a look, worst first.
@@ -235,11 +246,12 @@ func (r *Report) OK() []Agent {
 	return out
 }
 
-// Hostnames returns the distinct devices of the agents.
+// Hostnames returns the distinct hosts of the agents by the name they are
+// shown under.
 func (r *Report) Hostnames() []string {
 	set := map[string]bool{}
 	for _, a := range r.Agents {
-		set[a.Row.Device] = true
+		set[a.Host] = true
 	}
 	return sortedKeys(set)
 }

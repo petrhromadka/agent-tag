@@ -5,6 +5,7 @@ import (
 	"io"
 	"time"
 
+	"github.com/petrhromadka/agent-tag/internal/fleet"
 	"github.com/petrhromadka/agent-tag/internal/reconcile"
 )
 
@@ -128,9 +129,12 @@ func (r *Report) WriteJSON(w io.Writer) error {
 		} `json:"timeline"`
 		Traffic   *jsonTraffic   `json:"traffic,omitempty"`
 		ToolCalls *jsonToolCalls `json:"tool_calls,omitempty"`
-		Actions   []jsonAction   `json:"actions"`
-		Problems  []string       `json:"problems"`
-		Sources   []Source       `json:"sources"`
+		// Changes is what changed since the earlier report of --compare.
+		Changes  *fleet.Diff  `json:"changes,omitempty"`
+		Compared []string     `json:"compared,omitempty"`
+		Actions  []jsonAction `json:"actions"`
+		Problems []string     `json:"problems"`
+		Sources  []Source     `json:"sources"`
 	}{V: SchemaVersion, Title: r.Title, Generated: r.Generated.Format(time.RFC3339), Totals: tallyJSON(r.Totals), Mine: r.Mine, Hosts: r.Devices}
 	doc.Agents = []jsonAgent{}
 	for _, a := range r.Agents {
@@ -203,6 +207,7 @@ func (r *Report) WriteJSON(w io.Writer) error {
 		}
 		doc.ToolCalls = jt
 	}
+	doc.Changes, doc.Compared = r.Diff, r.Compared
 	doc.Actions = []jsonAction{}
 	for _, a := range r.Actions {
 		doc.Actions = append(doc.Actions, jsonAction{Severity: a.Severity, Count: a.Count, Title: a.Title, Detail: a.Detail, Command: a.Command})
