@@ -160,6 +160,11 @@ func samples() []sample {
 	add("action-denied", e, siemfmt.KindAction)
 
 	e = callRecord()
+	e.Tool, e.ToolClass, e.Summary, e.Decision = "Read", "file", "/home/builder/secrets/token.txt", "denied:scope"
+	e.Scope, e.ScopeBy, e.ScopeMatcher, e.ScopeDetail = "denied", "tag", "paths.deny", "/home/builder/secrets/token.txt"
+	add("action-denied-scope", e, siemfmt.KindAction)
+
+	e = callRecord()
 	e.Tool, e.ToolClass, e.Summary, e.Source = "prompt", "prompt", "", "actionlog"
 	add("action-prompt", e, siemfmt.KindAction)
 

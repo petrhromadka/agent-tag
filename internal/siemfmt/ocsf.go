@@ -338,6 +338,13 @@ func (e *Event) unmappedTag() kv {
 		if e.Approval != "" {
 			t["approval"] = e.approvalKV()
 		}
+		if e.Scope != "" {
+			sc := kv{"state": Clean(e.Scope, MaxID)}
+			sc.set("by", Clean(e.ScopeBy, MaxName))
+			sc.set("matcher", Clean(e.ScopeMatcher, MaxName))
+			sc.set("detail", Clean(e.ScopeDetail, MaxText))
+			t["scope"] = sc
+		}
 	case KindApproval:
 		t["approval"] = e.approvalKV()
 		t.set("tool", Clean(e.Tool, MaxName))
@@ -466,13 +473,10 @@ func enforcementOutcome(e *Event) (action, disposition int, name string) {
 // permission is the ai_status of an event: the permission result the agent's
 // runtime (here: agent-tag's hook or gateway) reported.
 func (e *Event) permission(decision string) kv {
-	switch decision {
-	case "allow", "allowed", "forwarded", "granted", "approved":
+	switch {
+	case decision == "allow", decision == "allowed", decision == "forwarded", decision == "granted", decision == "approved":
 		return kv{"permission_result_id": 1, "permission_result": "Allowed"}
-	case "deny", "denied", "rejected", "required", "pending":
-		if decision == "pending" || decision == "required" {
-			return kv{"permission_result_id": 0, "permission_result": "Unknown"}
-		}
+	case decision == "deny", strings.HasPrefix(decision, "denied"), decision == "rejected":
 		return kv{"permission_result_id": 2, "permission_result": "Denied"}
 	}
 	return kv{"permission_result_id": 0, "permission_result": "Unknown"}

@@ -132,6 +132,10 @@ type Event struct {
 	ExitCode               *int
 	ArgsSHA256             string
 	CallID                 string
+	// The tool scope (v57): whether the call was outside what the tag signs or a
+	// deny rule matched (denied, would-deny, cannot-tell), whose scope, which
+	// matcher and the value that failed.
+	Scope, ScopeBy, ScopeMatcher, ScopeDetail string
 	// The approval state (required, granted, pending, approved), the rule, the
 	// request id, the approval id, the approver's short key id, the surface
 	// (hook or gateway) and how often the request was refused.
@@ -198,7 +202,7 @@ const (
 
 // Severity says how much the event matters, as an OCSF severity_id: a verified
 // agent and an allowed tool call are informational; an agent of another owner
-// is low; a tool call a rule denied, an unsafe permission mode and an untagged
+// is low; a tool call a rule or the tag's scope denied, an unsafe permission mode and an untagged
 // agent are medium; a claim that does not hold and a package manager's install
 // script that started an agent are high; an agent that had to be stopped, and
 // one that could not, are critical.
@@ -238,10 +242,10 @@ func (e *Event) Severity() int {
 		}
 		return SevMedium
 	case KindAction:
-		if e.Decision == "deny" {
+		if e.Denied() {
 			return SevMedium
 		}
-		if e.Status == "error" {
+		if e.Status == "error" || e.Scope == "would-deny" {
 			return SevLow
 		}
 	case KindApproval:
@@ -258,6 +262,11 @@ func (e *Event) Severity() int {
 	}
 	return SevInformational
 }
+
+// Denied reports whether the hook refused the call: a deny that an approval
+// rule made, or a call outside the tag's scope or against a deny rule
+// ("denied:scope", "denied:rule").
+func (e *Event) Denied() bool { return e.Decision == "deny" || strings.HasPrefix(e.Decision, "denied") }
 
 // SeverityName is the caption of an OCSF severity_id.
 func SeverityName(id int) string {

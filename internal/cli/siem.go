@@ -188,6 +188,7 @@ func actionEvent(r audit.Record, t time.Time, id string) siemfmt.Event {
 		Phase: r.Phase, Tool: r.Tool, ToolClass: r.Class, MCPServer: r.MCPServer, MCPTool: r.MCPTool,
 		Summary: r.Summary, Decision: r.Decision, Status: r.Status, ExitCode: r.ExitCode, ArgsSHA256: r.ArgsSHA256, CallID: r.CallID,
 		Approval: r.Approval, ApprovalRule: r.ApprovalRule, ApprovalRequest: r.ApprovalRequest, ApprovalID: r.ApprovalID, ApprovedBy: r.ApprovedBy,
+		Scope: r.Scope, ScopeBy: r.ScopeBy, ScopeMatcher: r.ScopeMatcher, ScopeDetail: r.ScopeDetail,
 	}
 }
 

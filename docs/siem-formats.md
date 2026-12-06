@@ -80,7 +80,7 @@ Two places where the OCSF names are not what you may expect:
 | Process (pid, name, start, image, SHA-256, account) | `evidences[0].process`, `process` of a Process Activity | `spid`, `sproc`, `filePath`, `fileHash`, `suser` (`usrName` in LEEF) |
 | Device | `device.hostname` | `dvchost` |
 | Event id | `metadata.uid`, `finding_info.uid` (a hash of what the event is about: the same event written twice has the same id) | `externalId` |
-| Hook decision | `ai_status.permission_result_id` (Allowed, Denied) | `outcome` |
+| Hook decision | `ai_status.permission_result_id` (Allowed, Denied; any decision that starts with `denied` is Denied) and, for a call the tool scope or a deny rule found something in, `unmapped.agent_tag.scope` (state, whose scope, matcher, value) | `outcome` |
 | Tool | `ai_capability` (`name`, type Tool, source MCP or Function, `service.name` for the MCP server) | `act`, `fname` |
 | Delegation receipts | `delegation.uid` (the last receipt) and `parent_uid` where the source lists the receipts (gateway decisions); `unmapped.agent_tag.delegation` has the chain hash, depth and sub-agent, also on findings | not written |
 
@@ -96,8 +96,8 @@ prefix tells a consumer which.
 | Severity | When |
 | --- | --- |
 | Informational | a verified agent, an allowed tool call, an approved request, a forwarded gateway request |
-| Low | an agent of another trusted owner, an unsafe mode the tag allows, a failed tool call, a gateway error |
-| Medium | an untagged agent, an unsafe mode the tag does not allow, a denied tool call, a pending approval, a rejected gateway request, an enforcement in report mode |
+| Low | an agent of another trusted owner, an unsafe mode the tag allows, a failed tool call, a call the scope would have denied in report mode, a gateway error |
+| Medium | an untagged agent, an unsafe mode the tag does not allow, a tool call that a rule or the tag's scope denied (`deny`, `denied:scope`, `denied:rule`), a pending approval, a rejected gateway request, an enforcement in report mode |
 | High | a claim that does not hold, `lifecycle-ancestor`, a launch the gateway does not know, an agent that was stopped |
 | Critical | an agent that could not be stopped |
 

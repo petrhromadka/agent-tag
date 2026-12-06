@@ -1812,7 +1812,7 @@ owner-binding vocabulary.
   1.10 release commit `2d209039` (SOURCE.md says what was cut), and `internal/siemfmt/ocsfschema` checks
   every event against it: defined attributes, profiles, required attributes, types, enums with their
   captions, no unknown attribute outside `unmapped`. A vendored file that no event uses fails the test.
-- **Tests:** golden NDJSON, CEF and LEEF for 22 events, one or more of every kind; the CEF and LEEF
+- **Tests:** golden NDJSON, CEF and LEEF for 23 events, one or more of every kind; the CEF and LEEF
   escaping vectors and a receiver-style parser; hostile events (control characters, a megabyte of
   summary, forged lines); the schema check and mutations it must reject; the reconcile scenarios
   (events, gateway, s1ngularity) in all three formats with the line count and the schema; an end-to-end
