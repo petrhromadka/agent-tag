@@ -85,7 +85,7 @@ remove_pkg() {
 }
 installed() { if [ "$kind" = deb ]; then dpkg -s agent-tag; else rpm -q agent-tag; fi; }
 not_installed() { ! installed; }
-not_on_path() { ! command -v agent-tag; }
+not_on_path() { hash -r; ! command -v agent-tag; } # the shell remembers where it ran agent-tag from
 files_unchanged() { # the package manager's own verification prints a line for every file that differs
   if [ "$kind" = rpm ]; then [ -z "$(rpm -V agent-tag)" ]; else [ -z "$(dpkg --verify agent-tag)" ]; fi
 }
@@ -97,7 +97,8 @@ echo "== install"
 install_pkg >"$work/install.log" 2>&1 || { cat "$work/install.log"; die "the package manager refused the package"; }
 ok "$([ "$kind" = deb ] && echo apt-get || echo dnf) installed it"
 check "the package manager knows it" installed
-check "agent-tag is on the PATH at /usr/bin/agent-tag" test "$(command -v agent-tag)" = /usr/bin/agent-tag
+# Fedora's PATH lists /usr/sbin before /usr/bin and the two are one directory: compare real paths.
+check "agent-tag is on the PATH, and it is /usr/bin/agent-tag" test "$(readlink -f "$(command -v agent-tag)")" = /usr/bin/agent-tag
 said="$(agent-tag version | head -n 1)"
 case "$said" in
   "agent-tag $version "*|"agent-tag $version") ok "agent-tag version: $said" ;;

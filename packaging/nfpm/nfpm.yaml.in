@@ -62,6 +62,12 @@ contents:
     packager: deb
     file_info:
       mode: 0644
+  # An rpm removes only the directories it owns: this one holds the license and nothing else.
+  - dst: /usr/share/licenses/agent-tag
+    type: dir
+    packager: rpm
+    file_info:
+      mode: 0755
   - src: "@STAGE@/LICENSE"
     dst: /usr/share/licenses/agent-tag/LICENSE
     type: license
