@@ -87,6 +87,7 @@ func (r *Report) WriteMarkdown(w io.Writer) error {
 	} else {
 		r.mdEntities(&b, "By owner", "Owner", r.Owners)
 		r.mdEntities(&b, "By host", "Host", r.Hosts)
+		r.mdCloud(&b)
 		r.mdTimeline(&b)
 		r.mdTraffic(&b)
 		r.mdToolCalls(&b)

@@ -240,6 +240,7 @@ func Build(opt Options, reports []*reconcile.Report, reportNames []string, logs 
 		r.Hosts[i].Aliases = aliases[r.Hosts[i].Name]
 	}
 	r.attachTraffic()
+	r.buildCloud(reports)
 	r.buildFrameworks()
 	r.buildTimelines()
 	r.Timeline = buildTimeline(r.Agents, maxBuckets)
@@ -591,6 +592,7 @@ func (r *Report) buildFrameworks() {
 			count(t.Findings[i].Finding, t.Findings[i].Frameworks)
 		}
 	}
+	r.cloudFrameworks(agents, findings)
 	var all []string
 	seen := map[string]bool{}
 	for _, m := range []map[string]int{agents, findings} {

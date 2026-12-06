@@ -241,6 +241,10 @@ type Report struct {
 	TimelineNarrow Timeline
 	Traffic        *Traffic
 	ToolCalls      *ToolCalls
+	// Cloud is the verdicts of the cloud agents (agents that run on a vendor's
+	// servers) that the audit log of a GitHub organisation and the commits of a
+	// repository show; nil when no input has any.
+	Cloud *reconcile.Cloud
 	// Timelines are the top agents' activity along a time axis, as static SVG in the HTML report.
 	Timelines []AgentTimeline
 	// Configs are the inventories of the inputs that carry one, in input

@@ -27,6 +27,8 @@ import (
 	"github.com/petrhromadka/agent-tag/internal/telemetry/defender"
 	"github.com/petrhromadka/agent-tag/internal/telemetry/elastic"
 	"github.com/petrhromadka/agent-tag/internal/telemetry/falcon"
+	gitlog "github.com/petrhromadka/agent-tag/internal/telemetry/git"
+	"github.com/petrhromadka/agent-tag/internal/telemetry/github"
 	"github.com/petrhromadka/agent-tag/internal/telemetry/launches"
 	"github.com/petrhromadka/agent-tag/internal/telemetry/osquery"
 	"github.com/petrhromadka/agent-tag/internal/telemetry/sysmon"
@@ -51,7 +53,7 @@ var inventoryFormats = map[string]telemetry.InventoryReader{
 
 func formatNames() string {
 	names := make([]string, 0, len(inputFormats)+len(inventoryFormats)+1)
-	names = append(names, reconcile.OTelFormat)
+	names = append(names, reconcile.OTelFormat, reconcile.AuditFormat, reconcile.GitFormat)
 	for n := range inputFormats {
 		names = append(names, n)
 	}
@@ -80,6 +82,9 @@ type input struct {
 	// otel marks an OTLP JSON logs file of an agent's own OpenTelemetry
 	// export, which joins the action records instead of the process tree.
 	otel bool
+	// cloud marks a cloud agent input: the audit log export of a GitHub
+	// organisation (github-audit:<file>) or a repository (git:<path>).
+	cloud bool
 }
 
 // reconcileJob is what one reconciliation needs besides the telemetry: the
@@ -120,7 +125,7 @@ func (a *App) reconcile(args []string) int {
 	}
 	var inputs, registries, me, launchers, signers, hashFiles, from, push, gateways, actionLogs multi
 	var pub, revs repeated
-	fs.Var(&inputs, "input", "telemetry to read, as <format>:<file> ('-' reads stdin) (repeatable); otel:<file> reads an agent's OTLP JSON log file (tool events of Claude Code and Codex) as action records")
+	fs.Var(&inputs, "input", "telemetry to read, as <format>:<file> ('-' reads stdin) (repeatable); otel:<file> reads an agent's OTLP JSON log file (tool events of Claude Code and Codex) as action records; github-audit:<file> reads the audit log export of a GitHub enterprise or organisation and judges the sessions of cloud agents (docs/cloud-agents.md); git:<directory> reads the commits of a repository and judges the agents they name")
 	fs.Var(&gateways, "gateway-log", "join this gateway log (JSON lines of 'agent-tag gateway --log') with the launches, to show the LLM usage of each (repeatable; '-' reads stdin)")
 	fs.Var(&actionLogs, "action-log", "join this action log (JSON lines of 'agent-tag hook', actions.jsonl) with the launches, to show the tool calls of each (repeatable; '-' reads stdin)")
 	fs.Var(&from, "from", "pull telemetry from this source of the connector configuration (repeatable)")
@@ -189,14 +194,19 @@ func (a *App) reconcile(args []string) int {
 		f, file, ok := strings.Cut(in, ":")
 		read, inv := inputFormats[f], inventoryFormats[f]
 		isOTel := f == reconcile.OTelFormat
-		if !ok || file == "" || (read == nil && inv == nil && !isOTel) {
+		isCloud := f == reconcile.AuditFormat || f == reconcile.GitFormat
+		if !ok || file == "" || (read == nil && inv == nil && !isOTel && !isCloud) {
 			a.errorf("--input %q: want <format>:<file> with a format of %s", in, formatNames())
+			return exitUsage
+		}
+		if f == reconcile.GitFormat && file == "-" {
+			a.errorf("--input %q: git reads the commits of a repository, so name its directory", in)
 			return exitUsage
 		}
 		if file == "-" {
 			stdin++
 		}
-		job.ins = append(job.ins, input{format: f, file: file, read: read, inventory: inv, otel: isOTel})
+		job.ins = append(job.ins, input{format: f, file: file, read: read, inventory: inv, otel: isOTel, cloud: isCloud})
 	}
 	for _, g := range gateways {
 		if g == "" {
@@ -413,6 +423,9 @@ func (j *reconcileJob) reconcile(cfg reconcile.Config, more func(r *reconcile.Re
 }
 
 func (j *reconcileJob) readInput(r *reconcile.Reconciler, in input) error {
+	if in.cloud && in.format == reconcile.GitFormat {
+		return j.readGit(r, in)
+	}
 	var rd = j.a.Stdin
 	name := "stdin"
 	if in.file != "-" {
@@ -425,6 +438,11 @@ func (j *reconcileJob) readInput(r *reconcile.Reconciler, in input) error {
 	}
 	var err error
 	switch {
+	case in.cloud:
+		ci := r.AddCloud(in.format, name)
+		var st telemetry.CloudStats
+		st, err = github.Read(rd, ci.Add)
+		ci.Done(st, "")
 	case in.otel:
 		err = r.ReadOTel(rd, name)
 	case in.inventory != nil:
@@ -434,6 +452,24 @@ func (j *reconcileJob) readInput(r *reconcile.Reconciler, in input) error {
 	}
 	if err != nil {
 		return fmt.Errorf("%s %s: %w", in.format, in.file, err)
+	}
+	return nil
+}
+
+// readGit reads the commits of the repository at in.file.
+func (j *reconcileJob) readGit(r *reconcile.Reconciler, in input) error {
+	ci := r.AddCloud(in.format, in.file)
+	st, err := gitlog.Read(in.file, ci.Add)
+	note := ""
+	if st.Truncated {
+		note = fmt.Sprintf("git %s: only the newest %d commits were read", in.file, gitlog.MaxCommits)
+	}
+	ci.Done(st.CloudStats, note)
+	if err != nil {
+		return fmt.Errorf("%s %s: %w", in.format, in.file, err)
+	}
+	if st.Repo == "" {
+		r.Problem("git %s: the repository has no origin remote that names a hosted repository, so its commits are in no repository of a tag's repos claim", in.file)
 	}
 	return nil
 }
@@ -480,6 +516,19 @@ func (j *reconcileJob) write(rep *reconcile.Report, brief bool) error {
 	c := rep.Counts
 	counts := fmt.Sprintf("%d agents: %d verified (%d mine), %d other owner, %d claim invalid, %d untagged",
 		c.Agents, c.Verified, c.Mine, c.OtherOwner, c.ClaimInvalid, c.Untagged)
+	if cl := rep.Cloud; cl != nil {
+		line := fmt.Sprintf("%d cloud agent sessions: %d verified (%d mine), %d other owner, %d claim invalid, %d untagged",
+			cl.Counts.Sessions, cl.Counts.Verified, cl.Counts.Mine, cl.Counts.OtherOwner, cl.Counts.ClaimInvalid, cl.Counts.Untagged)
+		if cl.Counts.Commits > 0 {
+			line += fmt.Sprintf("; %d commits of agents: %d verified, %d other owner, %d claim invalid, %d untagged", cl.Counts.Commits,
+				cl.Counts.CommitsVerified, cl.Counts.CommitsOther, cl.Counts.CommitsInvalid, cl.Counts.CommitsUntagged)
+		}
+		if c.Events == 0 {
+			counts = line
+		} else {
+			counts += "\n" + line
+		}
+	}
 	if j.jsonl != "" {
 		if err := a.writeVerdictRecords(j.jsonl, rep, launchlog.SourceReconcile, "", time.Now()); err != nil {
 			return fmt.Errorf("--jsonl: %w", err)
@@ -653,6 +702,26 @@ func (a *App) reconcileConfig(s *store.Store, pub, revFiles, sources []string, n
 	}
 	sort.Strings(cfg.Me)
 	cfg.Trust, cfg.Revocations, cfg.Statuses = regs.Trust, revs, statuses
+	cfg.Tags = func() []reconcile.TagSource {
+		var out []reconcile.TagSource
+		if tags, err := s.Tags(); err == nil {
+			for _, t := range tags {
+				out = append(out, reconcile.TagSource{Token: t.Token, Source: "store"})
+			}
+		}
+		shorts := make([]string, 0, len(regs.Indexes))
+		for short := range regs.Indexes {
+			shorts = append(shorts, short)
+		}
+		sort.Strings(shorts)
+		for _, short := range shorts {
+			r := regs.Indexes[short]
+			for _, tok := range r.Tags() {
+				out = append(out, reconcile.TagSource{Token: tok, Source: r.Source})
+			}
+		}
+		return out
+	}
 	cfg.Tag = func(id string) (string, string, bool) {
 		if tok, err := s.Resolve(id, nil); err == nil {
 			return tok, "store", true

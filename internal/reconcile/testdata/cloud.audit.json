@@ -1,0 +1,107 @@
+[
+  {
+    "@timestamp": 1796202000000,
+    "_document_id": "doc-s1-1",
+    "action": "pull_request.create",
+    "actor": "Copilot",
+    "actor_id": 198982749,
+    "actor_is_agent": true,
+    "actor_is_bot": true,
+    "agent_session_id": "0a1b2c3d-0000-4000-8000-000000000001",
+    "org": "acme",
+    "repo": "acme/web",
+    "user": "alice",
+    "programmatic_access_type": "GitHub App server-to-server token",
+    "token_scopes": ""
+  },
+  {
+    "@timestamp": 1796202300000,
+    "_document_id": "doc-s1-2",
+    "action": "git.push",
+    "actor": "Copilot",
+    "actor_is_agent": true,
+    "agent_session_id": "0a1b2c3d-0000-4000-8000-000000000001",
+    "org": "acme",
+    "repo": "acme/web",
+    "user": "alice"
+  },
+  {
+    "@timestamp": 1796205600000,
+    "_document_id": "doc-s2-1",
+    "action": "pull_request.create",
+    "actor": "release-bot[bot]",
+    "actor_is_agent": true,
+    "actor_is_bot": true,
+    "agent_session_id": "0a1b2c3d-0000-4000-8000-000000000002",
+    "org": "acme",
+    "repo": "acme/api",
+    "user": "bob",
+    "programmatic_access_type": "OAuth access token",
+    "token_scopes": "repo,workflow"
+  },
+  {
+    "@timestamp": 1796209200000,
+    "_document_id": "doc-s3-1",
+    "action": "pull_request.create",
+    "actor": "Copilot",
+    "actor_is_agent": true,
+    "agent_session_id": "0a1b2c3d-0000-4000-8000-000000000003",
+    "org": "other-org",
+    "repo": "other-org/site",
+    "user": "alice"
+  },
+  {
+    "@timestamp": 1796212800000,
+    "_document_id": "doc-s4-1",
+    "action": "pull_request.create",
+    "actor": "devin-ai-integration[bot]",
+    "actor_is_agent": true,
+    "actor_is_bot": true,
+    "agent_session_id": "0a1b2c3d-0000-4000-8000-000000000004",
+    "org": "acme",
+    "repo": "acme/web",
+    "user": "carol"
+  },
+  {
+    "@timestamp": 1796216400000,
+    "_document_id": "doc-s5-1",
+    "action": "pull_request.create",
+    "actor": "triage-agent[bot]",
+    "actor_is_agent": true,
+    "actor_is_bot": true,
+    "agent_session_id": "0a1b2c3d-0000-4000-8000-000000000005",
+    "org": "acme",
+    "repo": "acme/web",
+    "user": "alice"
+  },
+  {
+    "@timestamp": 1796220000000,
+    "_document_id": "doc-s6-1",
+    "action": "pull_request.create",
+    "actor": "Copilot",
+    "actor_is_agent": true,
+    "agent_session_id": "0a1b2c3d-0000-4000-8000-000000000006",
+    "org": "acme",
+    "repo": "acme/web",
+    "user": "mallory"
+  },
+  {
+    "@timestamp": 1796220300000,
+    "_document_id": "doc-human-1",
+    "action": "pull_request.merge",
+    "actor": "alice",
+    "actor_id": 1111,
+    "actor_is_bot": false,
+    "org": "acme",
+    "repo": "acme/web"
+  },
+  {
+    "@timestamp": 1796223600000,
+    "_document_id": "doc-dependabot-1",
+    "action": "pull_request.create",
+    "actor": "dependabot[bot]",
+    "actor_is_bot": true,
+    "org": "acme",
+    "repo": "acme/web"
+  }
+]

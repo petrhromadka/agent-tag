@@ -18,6 +18,7 @@ import (
 
 	"github.com/petrhromadka/agent-tag/gateway"
 	"github.com/petrhromadka/agent-tag/internal/chain"
+	"github.com/petrhromadka/agent-tag/internal/reconcile"
 	"github.com/petrhromadka/agent-tag/internal/telemetry"
 )
 
@@ -74,6 +75,9 @@ type entry struct {
 	kind string
 	obs  []*Obs
 	gw   *gwFile
+	// cloud is the cloud agents section of a report: sessions of agents that
+	// run on no host.
+	cloud *reconcile.Cloud
 	// problem is why the file is not used, "" when it is.
 	problem string
 	// note is a problem of a file that is used (a report that listed some).
@@ -300,7 +304,7 @@ func readEntry(rel, path string, size int64, mod time.Time, now time.Time) *entr
 			o.ref = &fileRef{path: path, size: size, mod: mod, devID: o.DeviceID, dev: o.Host}
 			o.agents = nil // the agents are read again when a page needs them
 		}
-		e.obs = obs
+		e.obs, e.cloud = obs, rep.Cloud
 		if len(rep.Problems) > 0 {
 			e.note = fmt.Sprintf("%s: %d problem%s listed in the report", rel, len(rep.Problems), plural(len(rep.Problems)))
 		}

@@ -144,6 +144,9 @@ type Overview struct {
 
 	Trend   []TrendDay   `json:"trend"`
 	Gateway *GatewayView `json:"gateway,omitempty"`
+	// Cloud is the cloud agents (docs/cloud-agents.md), absent when no report
+	// has any.
+	Cloud *CloudView `json:"cloud,omitempty"`
 	// Days are the days a report arrived on, newest first: the moments the
 	// 'what changed' page can compare.
 	Days []string `json:"days"`
@@ -162,7 +165,7 @@ func (m *Model) Overview(now time.Time, window time.Duration, trendDays int, dir
 	o := &Overview{
 		Now: now, Window: int64(window / time.Second), Dir: dir,
 		Files: m.Files, Reports: m.Reports, Logs: m.Logs, Skipped: m.Skipped, Problems: m.Problems,
-		First: m.First, Last: m.Last,
+		First: m.First, Last: m.Last, Cloud: cloudView(m.Cloud),
 		Worst: []HostRow{}, Silent: []HostRow{}, Untagged: []Spread{}, Foreign: []Spread{}, Days: []string{},
 	}
 	if o.Problems == nil {

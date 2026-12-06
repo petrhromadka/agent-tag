@@ -36,6 +36,7 @@ signatures itself. Give it files, any mix of:
 | A reconcile report | `agent-tag scan --json`, `agent-tag reconcile --format json`, or `reconcile.json` in a `reconcile --out` directory | The agents and their verdicts. |
 | The same, with model API usage | `reconcile --gateway-log <log> ...` ([Gateway](gateway.md#the-reconciler-join)) | Requests and rejections per launch, so per owner and per host, and the gateway findings (`unknown-launch`, `host-mismatch`, `no-gateway-traffic`). |
 | The same, with tool calls | `reconcile --action-log <log> ...` ([Action audit](audit.md#reconcile-and-report)) or `reconcile --input otel:<file> ...` ([OpenTelemetry](opentelemetry.md)) | The tool calls of each launch (calls, failures, tools called, MCP servers, and whether the hook or the agent's OpenTelemetry export reported them), and the findings (`unknown-launch`, `tag-mismatch`, `host-mismatch`, `unaudited-session`). |
+| The same, with cloud agents | `reconcile --input github-audit:<export> --input git:<repository> ...` ([Cloud agents](cloud-agents.md)) | The **Cloud agents** section: the sessions of agents that run on a vendor's servers with their verdicts, the repositories, the commits, the findings (`cloud-agent-untagged`, `cloud-agent-workflow-write`) and the entries of What to do. A report of cloud agents only has no agent processes. |
 | A gateway log | `agent-tag gateway --log <file>` | Requests by gateway verdict and per owner, without agents. A log alone gives a traffic-only report. |
 | A scan with its configuration | `agent-tag scan --inventory --json` | The **Agent configuration** section, and an action. |
 | An inventory | `agent-tag inventory --json` | The same, without the process verdicts. |
@@ -86,13 +87,18 @@ The HTML page and the Markdown report have the same sections, in this order:
 7. **Tool calls**, when the reconcile report has an `actions` member: the calls, launches and
    failures, the tools called most often, the MCP servers called, a table of launches with the most
    calls first (with the verdict of each) and the findings. The arguments are never shown.
-8. **Verified agents**, **Inputs** and **Input problems.**
+8. **Cloud agents**, when the reconcile report has a `cloud` member (it comes after By host): the sessions, repositories and commits with their verdicts and evidence, and the findings. A session is a row with the agent, the verdict (the reason under it), the repositories, who asked it, the session id and, under the row, what was found and the framework ids. On a phone each session is a card.
+9. **Verified agents**, **Inputs** and **Input problems.**
 
 A long table is cut at 200 rows; the counts above it always include everything.
 
 ![The Threat frameworks section on a desktop: the ids of the report in a group per framework](img/frameworks/report-fw-1280-light.png)
 
 ![The Threat frameworks section on a 390 pixel phone in dark mode](img/frameworks/report-fw-390-dark.png)
+
+![The Cloud agents section on a desktop: six sessions with their verdicts, evidence and framework ids](img/report-cloud-1280-light.png)
+
+![The Cloud agents section on a 390 pixel phone in dark mode: one card per session](img/report-cloud-390-dark.png)
 
 ![The Tool calls section on a desktop: totals, the tools called most often and one row per launch with its verdict](img/report-tool-calls-1280-light.png)
 

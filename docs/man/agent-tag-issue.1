@@ -16,6 +16,9 @@ into the tag store.
 \fB\-\-agent\fR \fIstring\fR
 agent name, e.g. release\-bot (required)
 .TP
+\fB\-\-cloud\-identity\fR \fIvalue\fR
+name a cloud agent this tag vouches for, which runs on no endpoint: github\-app:<slug>, github\-bot:<login>[bot] or github\-actor\-agent:<name> (repeatable; 'agent\-tag reconcile \-\-input github\-audit:<file>' and 'git:<repo>' judge it, docs/cloud\-agents.md)
+.TP
 \fB\-\-config\fR \fIstring\fR
 approved: 'run', 'wrap' and 'attach' refuse to start or tag the agent while its configuration (hooks, MCP servers, skills, rules files) has artifacts on no trusted allow\-list, whatever \-\-config\-gate says (see docs/inventory.md)
 .TP
@@ -66,6 +69,12 @@ who owns the agent: a person, team or organisation (required)
 .TP
 \fB\-\-purpose\fR \fIstring\fR
 what the agent is for
+.TP
+\fB\-\-repo\fR \fIvalue\fR
+with \-\-cloud\-identity: the repositories the cloud agent may work in, owner/name or owner/* (repeatable)
+.TP
+\fB\-\-requester\fR \fIvalue\fR
+with \-\-cloud\-identity: the people who may ask the cloud agent to act, github\-user:<login> (repeatable)
 .TP
 \fB\-\-scope\fR \fIstring\fR
 sign what the agent may do: a JSON file of allow and deny lists over tools, classes, commands, paths, mcp_servers, mcp_tools, hosts and args, or \- for stdin ('agent\-tag hook' enforces it, docs/approvals.md)

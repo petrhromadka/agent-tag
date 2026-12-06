@@ -68,8 +68,8 @@ func TestUnsafeFlagsAreInEveryRule(t *testing.T) {
 func TestEveryAgentHasUnsafeModesOrSettings(t *testing.T) {
 	cat := loadCatalog(t)
 	for _, a := range cat.Agents {
-		if a.ClassOf() == catalog.ClassEditor {
-			continue
+		if a.ClassOf() == catalog.ClassEditor || a.ClassOf() == catalog.ClassCloud {
+			continue // an editor or a cloud agent has no command line of its own on an endpoint
 		}
 		if len(a.UnsafeModes) == 0 && len(a.UnsafeSettings) == 0 {
 			t.Errorf("%s: no unsafe_modes and no unsafe_settings: add the flags and settings of the agent that skip or lower its permission prompts, with the vendor document each comes from (or the editor class when the agent has none)", a.Kind)

@@ -52,6 +52,9 @@ func mdAttachTable(c *catalog.Catalog) []string {
 		return "no"
 	}
 	for _, a := range c.Agents {
+		if a.ClassOf() == catalog.ClassCloud {
+			continue // runs on a vendor's servers: there is no process to attach to
+		}
 		s, ok := integrate.SupportOf(a.Kind)
 		if !ok || !s.Hooked() {
 			out = append(out, "| "+a.Name+" | none | - | - | - | - | - |")

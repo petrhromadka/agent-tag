@@ -57,6 +57,10 @@ type Config struct {
 	Trust tag.TrustSet
 	// Tag resolves a tag id to the signed tag and names where it came from.
 	Tag func(id string) (token, source string, ok bool)
+	// Tags lists every signed tag the reconciler may judge a cloud agent by
+	// (the store's and the registries'): a cloud agent's session names no tag
+	// id, so the tags that name its identity are looked for among them.
+	Tags func() []TagSource
 	// Revocations are the verified revocation lists, the newest per key.
 	Revocations tag.Revocations
 	// Statuses are the verified Token Status Lists (RFC-to-be 10100). A tag
@@ -138,6 +142,10 @@ type Report struct {
 	// by 'agent-tag scan --inventory'; absent when no agent with such a
 	// file is there.
 	Managed *managed.Report `json:"managed,omitempty"`
+	// Cloud is the verdicts of the cloud agents (agents that run on a vendor's
+	// servers), read from a GitHub audit log export and from commits; present
+	// when one of them was given.
+	Cloud *Cloud `json:"cloud,omitempty"`
 	// Snapshot says when and where the report was taken; 'agent-tag
 	// snapshot' sets it, other writers leave it out.
 	Snapshot  *SnapshotInfo `json:"snapshot,omitempty"`
@@ -311,6 +319,7 @@ type Reconciler struct {
 	gw       gatewayState
 	act      actionState
 	inv      invState
+	cloud    cloudState
 }
 
 // New returns a Reconciler for cfg.
@@ -440,6 +449,9 @@ func (r *Reconciler) Finish() *Report {
 	}
 	if r.inv.given {
 		rep.Inventory = r.joinInventory(rep, tags)
+	}
+	if r.cloud.given {
+		rep.Cloud = r.cloudReport()
 	}
 	rep.annotateFrameworks()
 	return rep

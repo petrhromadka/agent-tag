@@ -55,6 +55,9 @@ type Support struct {
 	Wrapper string
 	// Note says in a sentence why there is no hook, for an agent without one.
 	Note string
+	// Cloud marks an agent that runs on a vendor's servers: no process of it
+	// runs on an endpoint, so there is nothing to launch, wrap or hook.
+	Cloud bool
 	// Bypass lists the ways a user gets around the hook, each a sentence.
 	Bypass []string
 	// Tools says how the agent's tool-call hooks run 'agent-tag hook' (the
@@ -69,6 +72,9 @@ func (s Support) Hooked() bool { return s.Mechanism != MechNone && s.Integrate !
 // Summary is a short phrase for tables: "hook, enforced", "hook, bypassable",
 // "none (run, wrap)".
 func (s Support) Summary() string {
+	if s.Cloud {
+		return "none (cloud agent: no process on an endpoint)"
+	}
 	if !s.Hooked() {
 		return "none (run, wrap)"
 	}
@@ -281,6 +287,31 @@ var supports = []Support{
 			"The Copilot CLI is a separate catalog agent with a hook of its own.",
 		},
 		Tools: ToolHooks{Note: "VS Code is an editor with no hook of agent-tag's to generate: the Copilot CLI is the catalog agent that has tool hooks."},
+	},
+	{
+		Kind: "copilot-cloud-agent", Mechanism: MechNone, Enforcement: NotApplicable, Cloud: true,
+		Note:  "GitHub Copilot cloud agent runs on its vendor's servers: no process of it ever runs on an endpoint, so there is nothing to launch, wrap or hook. 'agent-tag reconcile --input github-audit:<file>' and '--input git:<repo>' judge its work from the platform's records (docs/cloud-agents.md).",
+		Tools: ToolHooks{Note: "A cloud agent runs no hook of agent-tag's."},
+	},
+	{
+		Kind: "cursor-cloud-agent", Mechanism: MechNone, Enforcement: NotApplicable, Cloud: true,
+		Note:  "Cursor Cloud Agents runs on its vendor's servers: no process of it ever runs on an endpoint, so there is nothing to launch, wrap or hook. 'agent-tag reconcile --input github-audit:<file>' and '--input git:<repo>' judge its work from the platform's records (docs/cloud-agents.md).",
+		Tools: ToolHooks{Note: "A cloud agent runs no hook of agent-tag's."},
+	},
+	{
+		Kind: "devin", Mechanism: MechNone, Enforcement: NotApplicable, Cloud: true,
+		Note:  "Devin runs on its vendor's servers: no process of it ever runs on an endpoint, so there is nothing to launch, wrap or hook. 'agent-tag reconcile --input github-audit:<file>' and '--input git:<repo>' judge its work from the platform's records (docs/cloud-agents.md).",
+		Tools: ToolHooks{Note: "A cloud agent runs no hook of agent-tag's."},
+	},
+	{
+		Kind: "jules", Mechanism: MechNone, Enforcement: NotApplicable, Cloud: true,
+		Note:  "Jules runs on its vendor's servers: no process of it ever runs on an endpoint, so there is nothing to launch, wrap or hook. 'agent-tag reconcile --input github-audit:<file>' and '--input git:<repo>' judge its work from the platform's records (docs/cloud-agents.md).",
+		Tools: ToolHooks{Note: "A cloud agent runs no hook of agent-tag's."},
+	},
+	{
+		Kind: "codex-cloud", Mechanism: MechNone, Enforcement: NotApplicable, Cloud: true,
+		Note:  "Codex cloud runs on its vendor's servers: no process of it ever runs on an endpoint, so there is nothing to launch, wrap or hook. 'agent-tag reconcile --input github-audit:<file>' and '--input git:<repo>' judge its work from the platform's records (docs/cloud-agents.md).",
+		Tools: ToolHooks{Note: "A cloud agent runs no hook of agent-tag's."},
 	},
 }
 

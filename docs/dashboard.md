@@ -31,7 +31,7 @@ bar, the history or a screenshot. `--open` opens the browser for you.
 | Launch log | Every launch, refusal (one the [configuration gate](inventory.md#the-launch-gate) refused has the reason `config`) and attach the launchers recorded, and what `watch` saw | The launch log (`launches.jsonl`) |
 | Reconcile | A report written by [`agent-tag reconcile`](reconcile.md), with the agents, findings, inputs and gateway usage | `--report <file>` |
 | Gateway | A log written by [`agent-tag gateway --log`](gateway.md): requests by decision and verdict, per launch | `--gateway-log <file>` |
-| Fleet | Totals over many hosts, the hosts to look at first, untagged agents that show up on many hosts, hosts that went quiet, verdicts per day, since yesterday | `--fleet <dir>`, see [Fleet view](fleet.md) |
+| Fleet | Totals over many hosts, the hosts to look at first, untagged agents that show up on many hosts, hosts that went quiet, verdicts per day, since yesterday, and the sessions and repositories of [cloud agents](cloud-agents.md) when a report has them | `--fleet <dir>`, see [Fleet view](fleet.md) |
 | Hosts | One row per host (told by its device id, so a renamed host is one): last report, status, verdict mix, 14 days; a page per host | `--fleet <dir>` |
 | Changes | What changed between two moments: new untagged agents, new foreign tags, tags that started failing, hosts that went silent | `--fleet <dir>` |
 | Approvals | The tool calls and gateway routes a `require_approval` rule holds, with the command that approves each as text, and the approvals in force. Read-only: it approves nothing | The approvals directory, `--approvals <dir>`, see [Human approvals](approvals.md) |

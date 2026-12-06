@@ -64,6 +64,12 @@ type Tag struct {
 	// Modes are the permission modes the tag lets the agent run in (empty:
 	// interactive only).
 	Modes []string `json:"modes,omitempty"`
+	// Identities, Repos and Requesters are the cloud claims of the tag: the
+	// GitHub identities it vouches for, the repositories they may work in and
+	// the people who may ask them (docs/cloud-agents.md).
+	Identities []string `json:"identities,omitempty"`
+	Repos      []string `json:"repos,omitempty"`
+	Requesters []string `json:"requesters,omitempty"`
 	// Scope is the tool scope the owner signed in the tag: what the agent may
 	// do ('agent-tag hook' enforces it, docs/approvals.md).
 	Scope *tag.ToolScope `json:"scope,omitempty"`

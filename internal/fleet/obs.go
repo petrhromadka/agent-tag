@@ -39,11 +39,13 @@ type lite struct {
 	Snapshot  *reconcile.SnapshotInfo `json:"snapshot"`
 	Problems  []string                `json:"problems"`
 	Processes []liteRow               `json:"processes"`
+	// Cloud is the section of cloud agents, which belong to no host.
+	Cloud *reconcile.Cloud `json:"cloud"`
 }
 
 // liteOf reduces a full report to what the fleet view reads.
 func liteOf(rep *reconcile.Report) *lite {
-	l := &lite{V: rep.V, Snapshot: rep.Snapshot, Problems: rep.Problems, Processes: make([]liteRow, len(rep.Processes))}
+	l := &lite{V: rep.V, Snapshot: rep.Snapshot, Problems: rep.Problems, Cloud: rep.Cloud, Processes: make([]liteRow, len(rep.Processes))}
 	for i := range rep.Processes {
 		r := &rep.Processes[i]
 		l.Processes[i] = liteRow{Device: r.Device, DeviceID: r.DeviceID, PID: r.PID, Start: r.Start, Role: r.Role, Verdict: r.Verdict,

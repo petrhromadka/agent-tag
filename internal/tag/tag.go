@@ -104,8 +104,15 @@ type Payload struct {
 	// Identity is the identity binding: IdentityRequired makes a launch
 	// (run, attach) refuse to start unless the launcher verified a token of
 	// the identity system the tag's spiffe_id or entra_agent_id link names.
-	Identity string            `json:"identity,omitempty"`
-	Links    map[string]string `json:"links,omitempty"`
+	Identity string `json:"identity,omitempty"`
+	// Identities, Repos and Requesters are the cloud claims, for an agent that
+	// does not run on an endpoint (cloud.go): the GitHub identities the tag
+	// names, the repositories they may work in and the people who may ask
+	// them to.
+	Identities []string          `json:"identities,omitempty"`
+	Repos      []string          `json:"repos,omitempty"`
+	Requesters []string          `json:"requesters,omitempty"`
+	Links      map[string]string `json:"links,omitempty"`
 	// ToolScope is the "scope" claim: what the agent may do (ToolScope).
 	ToolScope *ToolScope        `json:"scope,omitempty"`
 	Status    *statuslist.Claim `json:"status,omitempty"`
@@ -180,7 +187,7 @@ func (p *Payload) Validate() error {
 		if !IDPattern.MatchString(p.ID) {
 			return fmt.Errorf("%w: invalid version 1 id %q", ErrMalformed, p.ID)
 		}
-		if len(p.Users) > 0 || len(p.Exe) > 0 || len(p.Launch) > 0 || len(p.Modes) > 0 || p.Config != "" || p.Identity != "" || len(p.Links) > 0 || p.ToolScope != nil || p.Status != nil {
+		if len(p.Users) > 0 || len(p.Exe) > 0 || len(p.Launch) > 0 || len(p.Modes) > 0 || p.Config != "" || p.Identity != "" || len(p.Identities) > 0 || len(p.Repos) > 0 || len(p.Requesters) > 0 || len(p.Links) > 0 || p.ToolScope != nil || p.Status != nil {
 			return fmt.Errorf("%w: bindings, links and a status claim need format version 2", ErrMalformed)
 		}
 	case Version:
@@ -237,6 +244,9 @@ func (p *Payload) Validate() error {
 		return fmt.Errorf("%w: config entry %q is not %q", ErrMalformed, p.Config, ConfigApproved)
 	}
 	if err := checkIdentity(p.Identity, p.Links); err != nil {
+		return err
+	}
+	if err := p.checkCloud(); err != nil {
 		return err
 	}
 	if len(p.Links) > maxLinks {
@@ -431,6 +441,7 @@ func decodePayload(raw []byte, v int) (Payload, error) {
 	}
 	if v == Version1 {
 		p.Users, p.Exe, p.Launch, p.Modes, p.Config, p.Identity, p.Links, p.ToolScope, p.Status = nil, nil, nil, nil, "", "", nil, nil, nil
+		p.Identities, p.Repos, p.Requesters = nil, nil, nil
 	}
 	if err := p.Validate(); err != nil {
 		return p, err

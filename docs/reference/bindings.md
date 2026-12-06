@@ -19,11 +19,28 @@ agent-tag issue --owner "Platform team" --agent release-bot --kind claude-code \
 | `--config approved` | the launch gate: `run`, `wrap` and `attach` refuse while the agent's configuration has artifacts on no trusted allow-list (see below) |
 | `--identity required` | a launch only with a verified identity token: `run`, `wrap` and `attach` need `--identity-token` and `--identity-keys`, and exit 125 without a token that verifies (see below). The tag must name a `spiffe_id` or `entra_agent_id` link |
 | `--link name=value` | ids of the same agent elsewhere, for example `entra_agent_id=...` (information only) |
+| `--cloud-identity <kind>:<value>` (repeatable), with `--repo owner/name\|owner/*` and `--requester github-user:<login>` | a cloud agent that runs on no endpoint: the GitHub App, bot or agent actor the tag vouches for, the repositories it may work in and the people who may ask it. Judged by `reconcile --input github-audit:` and `--input git:`, not by `run` (see below) |
 
 `run` checks what the operating system will actually execute: for a `#!` script that is the
 interpreter (the script is recorded next to it), for a `.cmd` file `cmd.exe`. Linux has no
 code signatures, so a `--signer` tag never runs there; use `--exe-file`. Check a binding without
 running anything with `agent-tag verify --exe <program> <tag>`.
+
+## Cloud agents
+
+An agent that runs on a vendor's servers has no host, account or program to bind. Three claims bind the
+identity the platform records instead:
+
+```sh
+agent-tag issue --owner "Platform team" --agent copilot-web --kind copilot-cloud-agent \
+    --cloud-identity github-actor-agent:Copilot --repo 'acme/*' --requester github-user:alice
+```
+
+`--cloud-identity` takes `github-app:<slug>`, `github-bot:<login>[bot]`, `github-actor-agent:<name>` or
+`git-email:<address>`. A wildcard is refused in every entry except the name of a `--repo`
+(`owner/*`), `--repo` and `--requester` need `--cloud-identity`, and the claims need tag format version 2.
+`run` ignores them: it has no process to check. The reconciler compares a session of an audit log, or a commit, with
+them ([cloud-agents.md](../cloud-agents.md)). Verifiers from before v61 do not know the claims and ignore them.
 
 ## Identity token
 

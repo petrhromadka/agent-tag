@@ -10,7 +10,7 @@ data is [`catalog/agents.json`](../catalog/agents.json) (format in
 ```sh
 agent-tag catalog                    # every agent, one line each
 agent-tag catalog --attach           # only the agents `agent-tag integrate` can hook
-agent-tag catalog --class extension  # cli, desktop, editor or extension
+agent-tag catalog --class extension  # cli, desktop, editor, extension or cloud
 agent-tag catalog search python      # every term must match: name, process, package, host or path
 agent-tag catalog show goose         # install paths, hosts, bypasses and sources of one agent
 agent-tag catalog show kiro --json   # the same, for scripts (every command takes --json)
@@ -57,6 +57,11 @@ Some agents have no process of their own, and the catalog says so instead of gue
   appear in the untagged rules. The command line tools of **Cline** (`cline`) and **Continue**
   (`cn`, which runs under `node`) are listed by their binaries and command line markers; the VS
   Code extensions of both run inside the editor and cannot be told apart from it.
+- **Cloud agents** (`class cloud`: Copilot's coding agent, Cursor's Cloud Agents, Devin, Jules, Codex cloud) run on a
+  vendor's servers and have no process, install path, model host or hook, so they are in no rule and no attach table. Their entry has an
+  `identity` member instead: the audit log actors, bot accounts, commit authors and trailers their vendor documents, each with its source,
+  or "no identity documented" with what was read. `agent-tag catalog show copilot-cloud-agent` prints it;
+  [Cloud agents](cloud-agents.md) says how reconcile uses it. Claude Code and the Copilot CLI have an `identity` of trailers only.
 - **Windsurf**: the editor's process names stay on the editors list, which the LLM-egress rules
   leave alone; the catalog entry is the Devin harness (`devin`) that its agent runs as.
 

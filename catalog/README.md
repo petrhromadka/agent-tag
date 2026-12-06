@@ -54,6 +54,11 @@ names and signers change between releases, so confirm them on your own fleet.
 | `mistral-vibe` | Mistral Vibe | cli | `vibe-rs`, `vibe-rs.exe` | - | `api.mistral.ai` | hook, bypassable |
 | `kimi-cli` | Kimi Code CLI | cli | `kimi`, `kimi.exe`, `kimi-legacy`, `kimi-legacy.exe` | `@moonshot-ai/kimi-code`, `.kimi-code/bin/kimi`, `kimi_cli` | `api.kimi.com`, `auth.kimi.com` | hook, enforced |
 | `vscode` | VS Code (GitHub Copilot agent mode) | editor | - | - | - | none (run, wrap) |
+| `copilot-cloud-agent` | GitHub Copilot cloud agent | cloud | - | - | - | none (cloud agent: no process on an endpoint) |
+| `cursor-cloud-agent` | Cursor Cloud Agents | cloud | - | - | - | none (cloud agent: no process on an endpoint) |
+| `devin` | Devin | cloud | - | - | - | none (cloud agent: no process on an endpoint) |
+| `jules` | Jules | cloud | - | - | - | none (cloud agent: no process on an endpoint) |
+| `codex-cloud` | Codex cloud | cloud | - | - | - | none (cloud agent: no process on an endpoint) |
 <!-- GENERATED END md-agents-table -->
 
 Editors are not listed as agents by their process names: the Cursor editor (`Cursor.exe`), the

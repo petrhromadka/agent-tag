@@ -116,6 +116,7 @@ td.g-invalid-c{color:var(--invalid);font-weight:700}td.g-untagged-c{color:var(--
 .g-invalid-h{color:var(--invalid)!important}.g-untagged-h{color:var(--untagged)!important}.g-other-h{color:var(--other)!important}.g-verified-h{color:var(--verified)!important}
 .compact td,.compact th{padding-top:6px;padding-bottom:6px}
 .cfg td{overflow-wrap:anywhere;vertical-align:top}.cfg td:first-child{white-space:nowrap}
+.cloud td{vertical-align:top}.cloud tbody tr:not(.t-detail) td{border-bottom:0;padding-bottom:2px}.cloud .t-detail td{padding:0 0 9px;color:var(--muted);font-size:13px}.cloud .t-detail .fw{margin-left:6px}.cloud .t-agent{font-weight:600}.cloud .reason{display:block;margin-top:2px;color:var(--muted);font-size:12.5px;overflow-wrap:anywhere}.cloud-repos td{vertical-align:top}.cloud-commits td{vertical-align:top;overflow-wrap:anywhere}
 .mine{font-size:11.5px;font-weight:600;color:var(--verified);background:var(--verified-t);border-radius:4px;padding:0 5px;margin-left:4px}
 .more{color:var(--muted);font-size:13px;list-style:none}
 .chart{margin:0}
@@ -197,6 +198,7 @@ time{margin-left:0;flex-basis:100%}
 .tcalls .t-n:before{content:attr(data-label) " ";color:var(--muted);font-size:12.5px;font-weight:400}
 .tcalls .t-tools{flex:0 0 100%;order:3;font-size:13px;overflow-wrap:anywhere}
 .tcalls .t-time{flex:0 0 100%;order:4;color:var(--muted);font-size:12.5px}
+.cloud tr.t-detail{border-bottom:1px solid var(--line);padding:0 0 9px;margin-top:-6px}.cloud tr:not(.t-detail){border-bottom:0;padding-bottom:4px}.cloud tbody tr:last-child{border-bottom:0}.cloud .t-req,.cloud .t-ev,.cloud .t-owner{flex:0 1 auto;order:2;font-size:13px;color:var(--muted)}.cloud .t-req:before{content:"by ";}.cloud .t-detail td{font-size:13px}
 .entity thead{display:none}
 .entity,.entity tbody{display:block}
 .entity tr{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 18px;padding:10px 0;border-bottom:1px solid var(--line)}

@@ -5,6 +5,17 @@
     {
       "kind": "claude-code",
       "name": "Claude Code",
+      "identity": {
+        "documented": true,
+        "trailers": [
+          {"key": "Co-Authored-By", "kind": "co-author", "email": "noreply@anthropic.com"},
+          {"key": "Claude-Session", "kind": "session"}
+        ],
+        "sources": [
+          "https://code.claude.com/docs/en/settings-reference (attribution.commit: the default is a Co-Authored-By trailer with the model's name and noreply@anthropic.com)",
+          "https://code.claude.com/docs/en/settings-reference (attribution.sessionUrl: a Claude-Session trailer on commits of a cloud or Remote Control session)"
+        ]
+      },
       "process_names": ["claude", "claude.exe"],
       "cmdline_markers": ["@anthropic-ai/claude-code"],
       "shims": ["claude.cmd", "claude.ps1"],
@@ -202,6 +213,16 @@
     {
       "kind": "copilot-cli",
       "name": "GitHub Copilot CLI",
+      "identity": {
+        "documented": true,
+        "trailers": [
+          {"key": "Co-authored-by", "kind": "co-author", "email": "*+Copilot@users.noreply.github.com"},
+          {"key": "Copilot-Session", "kind": "session"}
+        ],
+        "sources": [
+          "https://github.com/github/copilot-cli/issues/5032 (a commit of the Copilot CLI and desktop app ends in 'Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>' and 'Copilot-Session: <uuid>')"
+        ]
+      },
       "process_names": ["copilot", "copilot.exe"],
       "cmdline_markers": ["@github/copilot"],
       "shims": ["copilot.cmd", "copilot.ps1"],
@@ -815,6 +836,114 @@
       "sources": [
         "https://code.visualstudio.com/docs/copilot/agents/overview (an editor with an agent built in: it has no process names of its own, on purpose; the entry exists for its configuration files)",
         "https://github.com/microsoft/vscode-docs/tree/main/docs/agents/reference (MCP, hooks, skills and instructions files)"
+      ]
+    },
+    {
+      "kind": "copilot-cloud-agent",
+      "name": "GitHub Copilot cloud agent",
+      "class": "cloud",
+      "process_names": [],
+      "cmdline_markers": [],
+      "shims": [],
+      "llm_domains": [],
+      "identity": {
+        "documented": true,
+        "actors": ["Copilot"],
+        "authors": [{"name": "Copilot", "email": "*+Copilot@users.noreply.github.com"}],
+        "trailers": [
+          {"key": "Agent-Logs-Url", "kind": "session"},
+          {"key": "Co-authored-by", "kind": "co-author", "email": "*+Copilot@users.noreply.github.com"}
+        ],
+        "sources": [
+          "https://docs.github.com/en/copilot/reference/enterprise-administrators/agentic-audit-log-events (audit log events of the agent: actor:Copilot, actor_is_agent, agent_session_id, and user, the person who initiated the event)",
+          "https://github.blog/changelog/2026-03-20-trace-any-copilot-coding-agent-commit-to-its-session-logs/ (commits are authored by Copilot, the person who gave the task is the co-author, and an Agent-Logs-Url trailer links the session logs)",
+          "https://docs.github.com/en/copilot/concepts/security-governance-and-network-settings/risks-and-mitigations (commits are signed and appear as Verified)"
+        ]
+      },
+      "sources": [
+        "https://docs.github.com/en/copilot/how-tos/copilot-on-github/use-copilot-agents/manage-and-track-agents (tracking the sessions of the agent)",
+        "https://docs.github.com/en/copilot/reference/enterprise-administrators/agentic-audit-log-events"
+      ]
+    },
+    {
+      "kind": "cursor-cloud-agent",
+      "name": "Cursor Cloud Agents",
+      "class": "cloud",
+      "process_names": [],
+      "cmdline_markers": [],
+      "shims": [],
+      "llm_domains": [],
+      "identity": {
+        "documented": true,
+        "authors": [{"name": "Cursor Agent", "email": "cursoragent@cursor.com"}],
+        "sources": [
+          "https://cursor.com/docs/cloud-agent/security-network (on GitHub, Cloud Agents author and commit as 'Cursor Agent <cursoragent@cursor.com>', not as the person who started the agent; that person is added as a Co-authored-by trailer when Cursor can look them up)"
+        ]
+      },
+      "sources": [
+        "https://cursor.com/docs/cloud-agent/security-network",
+        "https://cursor.com/docs/release-notes/cloud-agents (week of Oct 26, 2026: commits always carry the starter's Co-authored-by line)"
+      ]
+    },
+    {
+      "kind": "devin",
+      "name": "Devin",
+      "class": "cloud",
+      "process_names": [],
+      "cmdline_markers": [],
+      "shims": [],
+      "llm_domains": [],
+      "identity": {
+        "documented": false,
+        "note": "no identity documented: the Devin documentation read on 2026-12-06 documents an attribution setting (a 'Generated with [Devin]' line and a 'Co-Authored-By: Devin' trailer) for the Devin CLI only, and no actor, bot, address or trailer of the cloud agent",
+        "sources": [
+          "https://docs.devin.ai/cli/reference/configuration/config-file (the attribution setting of the Devin CLI, not of the cloud agent; read through Context7 on 2026-12-06)"
+        ]
+      },
+      "sources": [
+        "https://docs.devin.ai",
+        "https://beri.net (second-hand, 2026-12-06: a Devin branch can change the CI that is supposed to check it, because its GitHub App can write workflows)"
+      ]
+    },
+    {
+      "kind": "jules",
+      "name": "Jules",
+      "class": "cloud",
+      "process_names": [],
+      "cmdline_markers": [],
+      "shims": [],
+      "llm_domains": [],
+      "identity": {
+        "documented": false,
+        "note": "no identity documented: Jules is listed as the commit author, or co-author, or leaves the user the sole author, by a setting of the user, but its documentation gives no account or address",
+        "sources": [
+          "https://jules.google/docs/changelog/2026-02-19 (commit authoring: Jules, co-authored, or user only)",
+          "https://jules.google/docs/code (Jules is listed as the commit author after a branch is published)"
+        ]
+      },
+      "sources": [
+        "https://jules.google/docs/changelog/2026-02-19",
+        "https://jules.google/docs/tasks-repos (the 'Google Labs Jules' GitHub app)"
+      ]
+    },
+    {
+      "kind": "codex-cloud",
+      "name": "Codex cloud",
+      "class": "cloud",
+      "process_names": [],
+      "cmdline_markers": [],
+      "shims": [],
+      "llm_domains": [],
+      "identity": {
+        "documented": false,
+        "note": "no identity documented: the OpenAI developer documentation read on 2026-12-06 names no actor, bot, commit address or trailer of Codex cloud tasks, and a second-hand comparison says the same",
+        "sources": [
+          "https://developers.openai.com (searched through Context7 on 2026-12-06: no match for the commit author or attribution of a cloud task)",
+          "https://beri.net (second-hand, 2026-12-06: Codex cloud and Jules document no commit identity)"
+        ]
+      },
+      "sources": [
+        "https://developers.openai.com/codex"
       ]
     }
   ],

@@ -203,6 +203,8 @@ yet.**
 | `agentsinfo` | Microsoft Defender XDR advanced hunting, `AgentsInfo` (an inventory, not process starts) | See [Defender's inventory](#defenders-inventory-of-local-agents-agentsinfo) |
 | `launchlog` | agent-tag's `launches.jsonl` (spec section 7.5) | Self-reported; see above. The `agent-start`, `agent-change` and `agent-stop` records of `agent-tag watch` are skipped. |
 | `otel` | An agent's own OpenTelemetry export: an OTLP JSON logs file (one export request per line) with the tool events of Claude Code or Codex. **Not process telemetry**: it joins the launches like an action log. | See [Action logs](#action-logs) and [OpenTelemetry](opentelemetry.md). |
+| `github-audit` | The audit log export of a GitHub enterprise or organisation (`gh api --paginate /orgs/<org>/audit-log`, JSON or NDJSON). **Not process telemetry**: it judges the sessions of cloud agents. | See [Cloud agents](#cloud-agents) and [cloud-agents.md](cloud-agents.md). |
+| `git` | A git repository, given as its directory: `--input git:<path>` reads the commits with `git log` and their trailers. **Not process telemetry**: it attributes commits to cloud agents. | See [Cloud agents](#cloud-agents) and [cloud-agents.md](cloud-agents.md). |
 | `events` | The normalized event format, one JSON object per line | [Schema](schema/process-event.schema.json). Write your own converter for any other product. `agent-tag scan --events <file>` writes a machine's process table in this format ([scan.md](scan.md#a-snapshot-for-reconcile)). |
 
 ### Microsoft Defender XDR (`defender`)
@@ -624,6 +626,29 @@ The action log is **self-reported by the endpoint**, like the launch log: the jo
 agent's hooks said it did, and the verdict says whether the launch it belongs to holds. It does
 not show what the agent did around its hooks ([limits](limits.md), limit 20).
 
+## Cloud agents
+
+An agent that runs on a vendor's servers (GitHub Copilot's coding agent, Cursor's Cloud Agents, Devin,
+Jules, Codex cloud) has no process on an endpoint. Two inputs judge its work from the records of the
+platform instead, with the same four verdicts:
+
+```sh
+gh api --paginate /orgs/acme/audit-log > audit.json
+agent-tag reconcile --input github-audit:audit.json --input git:/path/to/clone
+```
+
+The tags that name such an agent carry the claims `identities`, `repos` and `requesters`
+([bindings](reference/bindings.md)). Reconcile groups the audit log's agent events by
+`agent_session_id`, joins the commits that name the session in a trailer, and gives each session a verdict: `verified`,
+`other-owner`, `claim-invalid` (the reason says whether the tag had expired, was revoked or not yet valid
+then, whether the repository or the requester is outside the tag, or whether the agent is only named in a
+trailer under a human author) or `untagged`. A commit that is only attributed by a trailer is never
+`verified`: git does not authenticate it. The findings are `cloud-agent-untagged` and
+`cloud-agent-workflow-write`; the report is the member `cloud` of the JSON, a section of the Markdown, and
+the **Cloud agents** section of the report and the fleet view. A run with only cloud inputs prints no
+process counts. Everything about the evidence, the shapes each vendor documents and what the verdicts are
+worth is in [cloud-agents.md](cloud-agents.md). `--input git:-` is refused: the repository is a directory.
+
 ## Outputs
 
 **`reconcile.json`** (`--format json`) is the full report, described by its
@@ -634,6 +659,8 @@ not show what the agent did around its hooks ([limits](limits.md), limit 20).
 - with `--action-log` or an `otel` input, the member `actions` (see [Action logs](#action-logs));
 - with an `agentsinfo` input, the member `inventory`: the counts, the current profiles with their
   verdicts and the findings (see [Defender's inventory](#defenders-inventory-of-local-agents-agentsinfo));
+- with a `github-audit` or `git` input, the member `cloud`: the counts, the sessions, the commits, the
+  repositories and the findings (see [Cloud agents](#cloud-agents));
 - one entry per process that belongs to a launch or to an untagged agent. Each entry has its
   role (`launcher`, `agent` or `descendant`), the verdict, reason and detail, and the tag (id, key,
   owner, agent, kind, purpose, and `links` such as `entra_agent_id`). It also has the image,
@@ -717,7 +744,7 @@ agent-tag reconcile --from <source> [--from ...] [--push <target>]... [--connect
 
 | Flag | Meaning |
 | --- | --- |
-| `--input` | Telemetry to read, repeatable. `otel:<file>` reads an agent's OTLP JSON log file as action records. |
+| `--input` | Telemetry to read, repeatable. `otel:<file>` reads an agent's OTLP JSON log file as action records; `github-audit:<file>` reads a GitHub audit log export and `git:<directory>` the commits of a repository, and judge the sessions of cloud agents. |
 | `--from`, `--push`, `--connectors`, `--state`, `--lookback`, `--overlap`, `--interval`, `--since`, `--until` | Pull the telemetry from a configured source and push the verdicts to a configured target; see [connectors.md](connectors.md#command-line). |
 | `--registry` | A registry or trust bundle to read for this run. It is verified exactly like `pull` and not cached. |
 | `--me` | Keys whose valid tags are `verified`; tags of other trusted keys are `other-owner`. The default is the owner keys in your store. |
@@ -754,8 +781,10 @@ trust problem (or, with connectors, a source or target that failed), and 2 a usa
   mode set in a settings file and an agent that approves tools by default (Amp, Cline CLI, Goose,
   Qwen Code) give no finding. `lifecycle-ancestor` needs the package manager in the telemetry
   and in the recorded parents; a parent the EDR did not record breaks the chain.
-- **Only processes are judged.** Agents that run inside an editor, in a browser or in the cloud
-  never appear in endpoint process telemetry.
+- **Only processes are judged, and cloud agents by their records.** Agents that run inside an editor or
+  in a browser never appear in endpoint process telemetry. Agents that run in the cloud are judged
+  from a GitHub audit log export and from commits, which say less than a process does (see
+  [cloud-agents.md](cloud-agents.md)).
 - **The inventory join is by names.** Defender gives local agents no id that matches a process, so
   `agentsinfo` joins by device, account and the catalog's name of the agent. Two devices that differ
   only after the first dot, or two accounts that differ only in the domain, are not told apart.

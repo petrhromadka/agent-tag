@@ -77,9 +77,12 @@ func (rep *Report) WriteMarkdown(w io.Writer) error {
 		}
 		b.WriteString("\n")
 	}
-	fmt.Fprintf(&b, "%d events, %d processes on %d devices. **%d agents**: %d verified (%d mine), %d other owner, %d claim invalid, %d untagged.\n\n",
-		c.Events, c.Processes, c.Devices, c.Agents, c.Verified, c.Mine, c.OtherOwner, c.ClaimInvalid, c.Untagged)
-	b.WriteString("Verified means the launcher is a known agent-tag build, the tag's signature verifies with a trusted key, the tag was valid and not revoked when the process started, and the process matches the tag's bindings, all checked against what the telemetry recorded. For an attach (launch `attach:<kind>`) the launcher is the attach process the agent's own hook started below the agent, and validity is checked as of the attach. It cannot tell a process from code that runs as the same account on the same device.\n")
+	processes := c.Events > 0 || rep.Cloud == nil
+	if processes {
+		fmt.Fprintf(&b, "%d events, %d processes on %d devices. **%d agents**: %d verified (%d mine), %d other owner, %d claim invalid, %d untagged.\n\n",
+			c.Events, c.Processes, c.Devices, c.Agents, c.Verified, c.Mine, c.OtherOwner, c.ClaimInvalid, c.Untagged)
+		b.WriteString("Verified means the launcher is a known agent-tag build, the tag's signature verifies with a trusted key, the tag was valid and not revoked when the process started, and the process matches the tag's bindings, all checked against what the telemetry recorded. For an attach (launch `attach:<kind>`) the launcher is the attach process the agent's own hook started below the agent, and validity is checked as of the attach. It cannot tell a process from code that runs as the same account on the same device.\n")
+	}
 
 	section := func(title string, verdicts ...string) {
 		var rows []*Row
@@ -185,6 +188,9 @@ func (rep *Report) WriteMarkdown(w io.Writer) error {
 	}
 	if rep.Inventory != nil {
 		rep.Inventory.writeMarkdown(&b)
+	}
+	if rep.Cloud != nil {
+		rep.Cloud.writeMarkdown(&b)
 	}
 	var notes []string
 	for _, r := range rep.agents {

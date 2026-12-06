@@ -58,10 +58,16 @@ published yet: build from source. What is planned next, and why, is in the [road
    None of the hook integrations has been tested against a live agent yet. For Claude Code and Codex,
    `agent-tag managed generate` writes the administrator-owned file that keeps the hooks, and
    `managed verify` finds the machines where it is missing, weaker or changed ([Managed settings](#managed-settings)).
-4. **Cloud and SaaS agents never appear in endpoint telemetry.** Use identity (for example
-   Microsoft Entra Agent ID, bot accounts), SaaS audit logs or an LLM gateway for those. The
-   agent-tag gateway does not cover them either: it sees only requests from agents that a launcher
-   started with `--proxy` (limit 14).
+4. **Cloud and SaaS agents never appear in endpoint telemetry, so they are judged from the platform's
+   records, which say less.** `reconcile --input github-audit:<export>` and `--input git:<repository>`
+   give the sessions and commits of GitHub's agents the verdicts a process gets, against a tag that
+   names the agent's identity, repositories and requesters ([Cloud agents](#cloud-agents)). That covers
+   the agents GitHub attributes (Copilot's coding agent, GitHub Apps and bot accounts) and the agents that
+   commit under a documented address (Cursor's Cloud Agents). It does not cover an agent that its vendor
+   documents no identity for (Devin, Jules, Codex cloud), an agent working through a person's own token,
+   or any platform other than GitHub; use identity (for example Microsoft Entra Agent ID), those
+   platforms' audit logs or an LLM gateway there. The agent-tag gateway does not cover cloud agents
+   either: it sees only requests from agents that a launcher started with `--proxy` (limit 14).
 5. **Environment variables and HTTPS headers are mostly invisible to EDR** (see [What EDR sees](edr-traces.md)),
    and Defender caps file events and can lose marker deletions. A bare `X-Agent-Tag` header is
    replayable; the v10 gateway does not accept it as proof (limit 14).
@@ -854,105 +860,38 @@ What `agent-tag token verify`, `--identity-token`, `identity: required` and `gat
     Chrome's accessibility tree. The model (windowing, grouping, keyboard moves) is tested under
     node; the row layout is not.
 
-## Threat framework mapping
+## Cloud agents
 
-What the MITRE ATLAS and OWASP ids on verdicts, findings, rules and reports ([threat model](threat-model.md))
-do not say.
+v61 judges the agents that run on a vendor's servers from a GitHub audit log export and from the commits
+of a repository ([cloud-agents.md](cloud-agents.md)). These are its limits.
 
-1. **A mapping is a judgement, not a coverage claim.** Each entry of
-   [`rules/frameworks.json`](../rules/frameworks.json) says in one line why an id applies. Two reviewers
-   may choose differently, and no authority (MITRE, OWASP, a vendor) has reviewed it. The coverage
-   table rates **no item as full**: `revoked` is evidence of *AML.T0012 Valid Accounts*, and agent-tag
-   does not stop valid-account abuse.
-2. **The ids follow the releases named in the data file, and nothing tracks newer ones.** The ATLAS ids
-   are checked against a pinned copy of ATLAS v2026.11 (released 2026-11-27); OWASP publishes one page
-   per list and no machine-readable id list, so the OWASP ids were typed from the 2026 Agentic, 2025
-   LLM and 2025 NHI lists and their names are checked only against this repository's own data. A new
-   release of any list needs a person to remap.
-3. **Where the ids are not.** The osquery pack (JSON without comments) and the Sysmon configuration
-   carry none: the pack is listed in the table of [the threat model](threat-model.md#mapping-of-every-rule).
-   The lookup table `lookup.csv` has the ids only with `reconcile --frameworks`, because its ten
-   columns are a fixed contract of the EDR joins (reading a table with an extra column in Defender's
-   `externaldata` was not tested). The Wazuh file has them as one comment for the whole file, not per
-   rule: its rules already carry ATT&CK ids in `<mitre>`, which Wazuh does not allow for ATLAS.
-4. **Sigma `tags` use namespaces the Sigma tag appendix does not list** (`atlas.`, `owasp.agentic2026.`,
-   `owasp.llm2025.`, `owasp.nhi2025.`), so `scripts/validate-sigma.sh` leaves out the one validator
-   (`namespace_tag`) that rejects them; the format, ATT&CK name and duplicate checks still run. A
-   SIEM that maps Sigma tags only from the standard namespaces ignores them.
-5. **The Elastic `threat` member is not tested in Kibana.** Elastic documents the framework `MITRE
-   ATLAS` for its own AI rules (9.6); this repository's rules were checked to parse as JSON and for
-   their ids, and never imported into a tenant.
-6. **A code without ids says so.** Operational denials (`no-route`, `bad-path`, `body-unreadable`,
-   `upstream-error`, `verifier-unavailable`) are listed as *unmapped* with the reason: an outage is
-   not a technique. A new reason code fails `go test ./internal/framework` until it has ids or an
-   entry there.
-7. **Checked in Chrome only, at 1280 and 390 pixels in light and dark** (the report, the dashboard
-   detail view and the agent card); `top` was checked in the golden screens at 100x30 and 64x20, not
-   in a terminal emulator of each family.
-
-## Flaky-test hunt
-
-What the repeated Windows runs of [flake hunt](quality.md#flake-hunt) do not show.
-
-1. **A pass is evidence, not proof.** 50 green repetitions on one shared GitHub runner put a ceiling
-   on a flake's rate (a test that fails one run in 20 survives 50 runs about 8 % of the time), not
-   zero. The weekly run (20 repetitions of the whole `e2e` package) is a net, not a guarantee.
-2. **Windows only.** The flake hunt runs on `windows-latest`. The macOS and Linux jobs run each
-   test once per push, as before.
-3. **No history.** Nothing counts failures across weeks or opens an issue: the artifact and the job
-   summary of the run are the report, and a person has to look at them.
-4. **Real-time tests remain.** The end-to-end test of an approval that ends sleeps 4.2 s, and the
-   gateway test of an expired approval 2.2 s, because the binaries have no clock to set (and an
-   environment variable that moves the clock of a security hook would be a way to revive an expired
-   approval). The end-to-end test now leaves the retry at least 3 s; a runner that stalls for
-   longer than that between `approve` and the retry would still fail it. The gateway test only checks
-   the refusal after the end and cannot fail early.
-5. **An approval can last up to a second longer than asked.** Its end is rounded up to a whole
-   second (the token has no finer unit), so `--ttl 1s` may hold for 1.9 s. A longer approval than
-   the human wanted is the safe direction to be wrong in only by that second; the other signed
-   lifetimes (`issue --ttl`, `publish --ttl`) still truncate.
-
-## Foreign identity tokens
-
-What `agent-tag token verify`, `--identity-token`, `identity: required` and `gateway --require-identity-token`
-(v58) do not do.
-
-1. **Keys are never fetched.** The verifier reads a JWKS or SPIFFE bundle file you give it and nothing else:
-   no `jwks_uri`, no OpenID discovery, no SPIFFE federation endpoint, no `x5c`. A rotated key means a new
-   file (the gateway reads the file again when it changes). A token verified against a stale file is
-   refused or, if the old key is still in the file, accepted.
-2. **A launch record is the launcher's own word.** `link: verified` in the launch log, in `scan`,
-   `reconcile`, the dashboard and `top` says the launcher found the token valid at launch. `reconcile`
-   does not see the token and cannot check it; code that writes the launch log can write the word.
-   Treat it like the other launch log fields (limit 1).
-3. **The token is checked once, at launch.** A token that expires or whose key is withdrawn later does not
-   end the agent. The gateway checks the token it is sent on every request, but only the one the agent
-   chooses to present.
-4. **`identity: required` is enforced by the launcher.** A launcher from before v58 does not read the
-   binding and starts the agent without a token, and `reconcile` does not mark a launch of a tag
-   with the binding as a violation when the launch log has no `link: verified`. The gateway does not
-   read the binding either: it requires a token for every request when it is started with
-   `--require-identity-token`, and for none otherwise.
-5. **A subject match is the whole link check.** A verified token proves the issuer's key signed a token
-   naming the SPIFFE ID or Entra agent id; it does not prove that the process holding it is the agent
-   (the token is a bearer credential, and a copy is as good as the original within its lifetime).
-   Nothing binds the token to the launch key (no DPoP or `cnf` check).
-6. **Profiles follow documents, not live issuers.** The fixtures follow the SPIFFE JWT-SVID
-   specification, the Microsoft Entra Agent ID documentation, the AWS outbound identity federation
-   documentation, the Identity Assertion JWT Authorization Grant draft and the Transaction Tokens draft.
-   Nothing ran against SPIRE, Entra, AWS STS or an IdP. The two drafts change: transaction tokens
-   renamed `purp` to `scope` between drafts (both are shown when present), and a later draft may
-   change a `typ`.
-7. **EdDSA is not in the `jwt-svid` profile.** The SPIFFE specification lists RS, ES and PS algorithms;
-   an EdDSA SVID is refused as `alg-not-allowed` there, while `id-jag` allows it.
-8. **Not covered:** Google Cloud identity tokens, SAML, X.509 SVIDs, JWE, nested JWTs, JWS JSON
-   serialization, opaque tokens and token introspection.
-9. **The gateway reads `Authorization` as a bearer JWS only when it has three parts.** An API key there
-   is not mistaken for a token, but a request that carries both an API key and no
-   `Agent-Tag-Identity-Token` is refused as `identity-token-missing`. `Authorization` passes upstream
-   as the agent sent it, so the upstream also sees the identity token when it is carried there.
-10. **Checked in Chrome only, at 1280 and 390 pixels in light and dark** (the dashboard agent card);
-    `top` was checked in the golden screens, not in a terminal emulator of each family.
+1. **The export is only as complete as you made it.** A session is what the file shows. Events that
+   `gh api` did not return (a page that failed, a retention window that passed, a filter), or that were cut
+   from the file, are sessions that never happened as far as the report goes. A quiet audit log and an
+   incomplete one look the same.
+2. **A commit's author and trailers are claims.** Git authenticates nothing. A commit authored under an
+   agent's documented address is evidence only as far as that address is hard to forge in the repository
+   (signed commits from the platform, a rule that only the platform may push them). A trailer under a human
+   author is reported as a claim (`trailer-only`) and never `verified`. agent-tag does not verify commit
+   signatures.
+3. **The audit log is GitHub's account, not a proof.** `actor_is_agent`, `agent_session_id` and `user` are
+   the platform's. An agent acting through a person's own token appears as that person; a session the
+   platform did not tag has no session id and is grouped by actor, repository and requester, which can
+   merge two sessions or split one.
+4. **Vendors change what they document.** The actor, address and trailer shapes of the catalog were read
+   from vendor pages and a changelog on 2026-12-06 (`catalog/agents.json` has each source). A vendor that
+   changes a shape makes its sessions `untagged`, never `verified`. Devin, Jules and Codex cloud document
+   no identity and are listed as such.
+5. **GitHub only.** No GitLab, Bitbucket, Azure DevOps or vendor-side logs, and no connector: the export is a
+   file you fetch. The SIEM formats and the CSV carry no cloud session.
+6. **A tag is a policy.** A tag that names `github-actor-agent:Copilot` with `repos: acme/*` says the owner
+   accepts that agent in those repositories; it does not make the agent safe, and a `verified` session is a
+   session that stayed inside the policy. The `cloud-agent-workflow-write` finding reads the token scopes
+   of the events and cannot see permissions the platform does not write there.
+7. **Nothing was run against a live organisation.** The readers follow GitHub's documented event shapes
+   and are tested with synthetic exports and a generated repository, like the telemetry adapters (limit 6).
+8. **The dashboard shows it and does nothing about it.** Enforcement of a cloud agent's access (disabling an
+   App, removing a repository) is the organisation's, not agent-tag's.
 
 ## Managed settings
 

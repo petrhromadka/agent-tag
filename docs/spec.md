@@ -111,6 +111,9 @@ The payload is a JSON object with these members:
 | `config` | string | no | `"approved"`: the launcher MUST refuse a launch while the agent's configuration has artifacts that no trusted allow-list approves (section 6.9). No other value is valid. |
 | `identity` | string | no | `"required"`: a launch needs a verified identity token (section 6.9). |
 | `links` | object | no | Ids of the same agent in other systems (section 6.5). At most 16 members. |
+| `identities` | array of string | no | The cloud agents the tag vouches for (section 6.10). At most 32 entries of the form `<kind>:<value>`. |
+| `repos` | array of string | no | The repositories a cloud agent may work in (section 6.10). At most 32 entries, `owner/name` or `owner/*`. Needs `identities`. |
+| `requesters` | array of string | no | The people who may ask a cloud agent to act (section 6.10). At most 32 entries. Needs `identities`. |
 | `scope` | object | no | What the agent may do: allow and deny lists over its tool calls (section 6.8). |
 | `status` | object | no | Where the owner's Token Status List keeps this tag's revocation bit (section 5.1): `{"status_list":{"idx":<integer, 0 or more>,"uri":<URI>}}`. `uri` is an absolute URI of at most 500 characters without space, control character or fragment. A `status` object without a `status_list` member names a status mechanism this document does not define and is ignored. |
 
@@ -541,6 +544,26 @@ A launcher MUST NOT start the agent unless it was given an identity token that i
 records a `refused` launch (section 7.5). The launcher records the state of the link in the launch
 log (`link`: `claimed`, `verified` or `mismatch`). Verifiers older than this member ignore it, so a tag
 with `identity` is only enforced by a launcher that implements it, and a v1 tag MUST NOT carry it.
+
+### 6.10 Cloud identities
+
+An agent that runs on a vendor's platform has no process to bind. `identities` names the actors the tag
+vouches for, `repos` the repositories they may work in and `requesters` the people who may ask them.
+They are judged by a reconciler from the records of the platform (section 13.6), never by a launcher.
+
+An `identities` entry is `<kind>:<value>`. The kinds are `github-app` (a GitHub App slug,
+`^[a-z0-9](?:[a-z0-9-]{0,98}[a-z0-9])?$`; the actor of its events is `<slug>[bot]`), `github-bot` (a bot
+account login ending in `[bot]`), `github-actor-agent` (the `actor` of an audit log event whose
+`actor_is_agent` is true, for example `Copilot`) and `git-email` (an address commits are authored under).
+A `requesters` entry is `github-user:<login>`. A `repos` entry is `owner/name`, or `owner/*` for every
+repository of a literal owner. Names compare without regard to case. An absent `repos` allows every
+repository, an absent `requesters` every person.
+
+A signer and a verifier MUST refuse an entry with `*` or `?` in `identities` and `requesters`, and in a
+`repos` entry anywhere but as the whole name after the slash; MUST refuse `repos` or `requesters`
+without `identities`; and MUST refuse a duplicate `identities` entry. A verifier MUST accept an entry of
+a kind it does not know and MUST NOT match it, so that a newer tag only becomes stricter; a signer SHOULD
+refuse to sign one. A v1 tag MUST NOT carry these members. Verifiers older than this section ignore them.
 
 ## 7. Making the tag visible to EDR
 
@@ -1516,6 +1539,18 @@ It holds no command lines. The lookup CSV has the header
 `device,pid,start,verdict,reason,tag_id,owner,agent,purpose,mine`, one row per process, for
 joins with EDR process events on device, process id and start time. All outputs are
 deterministic: the same inputs and configuration give the same bytes.
+
+### 13.4.1 Cloud sessions
+
+A reconciler MAY judge the sessions of cloud agents from a GitHub audit log export and from the commits
+of a repository (`docs/cloud-agents.md`). A session is the events of one `agent_session_id`. The tags that
+name the actor (section 6.10) decide it: none is `untagged`; a tag that was not valid at the time of the
+session (expired, not yet valid, revoked) or whose `repos` or `requesters` do not hold makes it
+`claim-invalid` with the reason `expired`, `not-yet-valid`, `revoked`, `binding-mismatch:repo` or
+`binding-mismatch:requester`; otherwise it is `verified` (a key of the reconciler's own) or `other-owner`.
+A commit that names an agent in a trailer under another author is evidence of a claim only: a reconciler
+MUST NOT give it the verdict `verified` (reason `trailer-only`), because git authenticates neither an
+author nor a trailer.
 
 ### 13.5 Local scan
 

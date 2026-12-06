@@ -41,6 +41,7 @@ func (r *Report) WriteHTML(w io.Writer) error {
 		r.htmlFrameworks(&b)
 		r.htmlEntities(&b, "owners", "By owner", "Owner", r.Owners, "Hosts", "who the agents belong to")
 		r.htmlEntities(&b, "hosts", "By host", "Host", r.Hosts, "Owners", "where the agents run")
+		r.htmlCloud(&b)
 		r.htmlTimeline(&b)
 		r.htmlTraffic(&b)
 		r.htmlToolCalls(&b)
@@ -62,10 +63,10 @@ func (r *Report) htmlHeader(b *strings.Builder) {
 	switch {
 	case r.GatewayOnly:
 		status, class = "Gateway log only", "idle"
-	case r.Totals.Total == 0:
+	case r.Totals.Total == 0 && r.Cloud == nil:
 		status, class = "No agents found", "idle"
-	case r.Totals.Attention() > 0:
-		status, class = fmt.Sprintf("%d need%s attention", r.Totals.Attention(), plural(r.Totals.Attention(), "s", "")), "warn"
+	case r.Totals.Attention()+r.cloudAttention() > 0:
+		status, class = fmt.Sprintf("%d need%s attention", r.Totals.Attention()+r.cloudAttention(), plural(r.Totals.Attention()+r.cloudAttention(), "s", "")), "warn"
 	}
 	b.WriteString("<header class=\"top\">\n")
 	b.WriteString("<div class=\"brand\"><svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" aria-hidden=\"true\"><path d=\"M4 4h9l7 7v9H4z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linejoin=\"round\"/><circle cx=\"9\" cy=\"9\" r=\"1.6\" fill=\"currentColor\"/></svg>agent-tag</div>\n")
@@ -87,7 +88,11 @@ func (r *Report) htmlHeader(b *strings.Builder) {
 		b.WriteString("<a href=\"#frameworks\">Frameworks</a>")
 	}
 	if !r.GatewayOnly {
-		b.WriteString("<a href=\"#owners\">Owners</a><a href=\"#hosts\">Hosts</a><a href=\"#timeline\">Timeline</a>")
+		b.WriteString("<a href=\"#owners\">Owners</a><a href=\"#hosts\">Hosts</a>")
+		if r.Cloud != nil {
+			b.WriteString("<a href=\"#cloud\">Cloud agents</a>")
+		}
+		b.WriteString("<a href=\"#timeline\">Timeline</a>")
 	}
 	if r.Traffic != nil {
 		b.WriteString("<a href=\"#traffic\">Model API traffic</a>")
@@ -114,6 +119,8 @@ func (r *Report) htmlSummary(b *strings.Builder) {
 	t := r.Totals
 	b.WriteString("<section class=\"summary\" aria-labelledby=\"h-summary\">\n<h2 id=\"h-summary\" class=\"sr\">Summary</h2>\n")
 	switch {
+	case t.Total == 0 && r.Cloud != nil:
+		b.WriteString("<p class=\"lead\">No agent process was found in the inputs; the cloud agents are below.</p>\n")
 	case t.Total == 0:
 		b.WriteString("<p class=\"lead\">No agents were found in the inputs.</p>\n")
 	case t.Attention() == 0:

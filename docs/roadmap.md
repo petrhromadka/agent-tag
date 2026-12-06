@@ -90,6 +90,7 @@ Linux, macOS and Windows.
 | v42 | Tamper-evident logs and an evidence bundle: `seq` and `prev` on the launch, action and gateway logs, signed checkpoints, `agent-tag audit verify`, `evidence export` and `evidence verify` (done) | Logs that anyone with the account could edit, delete, reorder or cut off without a trace; no way to hand an auditor the logs, the reconcile output and the tags as one file that checks offline |
 | v69 | Flaky Windows tests fixed at the cause: an approval lasts at least its `--ttl` (its end was truncated to the second), the attach test tells a reused process id's records apart by session, a CLI clock for tests, and a weekly and on-demand `-count` flake hunt on Windows that keeps failures (done) | Three tests that failed `main` on the Windows runner: `TestApprovalHook/after_its_time`, `TestApprovalEndsAfterItsTime`, `TestAttachContract/amp`; a shipped rounding bug (`--ttl 1s` could end in milliseconds); no job that looked for the next flake before CI did |
 | v58 | Offline verification of foreign agent identity tokens: `internal/jose` (JWS, JWKS and SPIFFE bundles, no new dependency), `agent-tag token verify`, `--identity-token` on `run`, `wrap` and `attach`, the `identity: required` binding, `link: verified` in `scan`, `reconcile`, the passport, the dashboard and `top`, and `gateway --require-identity-token` (done) | A tag that names a SPIFFE ID or an Entra agent id and nothing that checks the agent really holds it: a link was a claim, and nothing separated a verified identity from a typed one |
+| v61 | Cloud and background coding agents: the tag claims `identities`, `repos` and `requesters`; `reconcile --input github-audit:<export>` (GitHub enterprise and organisation audit logs, JSON or NDJSON) and `--input git:<repository>` (commits and their trailers) give each agent session and commit a verdict (`verified`, `other-owner`, `claim-invalid`, `untagged`); a catalog `identity` member and class `cloud` with the documented actors, authors and trailers and their sources; the findings `cloud-agent-untagged` and `cloud-agent-workflow-write`; a "Cloud agents" section in the report and the fleet view (done) | Agents that run on a vendor's servers (Copilot's coding agent, Cursor's Cloud Agents, Devin, Jules, Codex cloud) that no endpoint control could see and nothing judged: their pull requests were as anonymous as the pull request of anybody with a token |
 
 ### v2: Honest baseline
 
@@ -2133,6 +2134,32 @@ test that finds the next one.
   fetched (no JWKS URI, no SPIFFE federation endpoint, no OIDC discovery), the launch log is the launcher's
   own record and the token is checked once at launch, no live issuer (Entra, SPIRE, AWS) was used, only
   fixtures that follow the documented claims, and Google Cloud and SAML are out.
+
+### v61: Cloud and background coding agents
+
+- **Tag claims** `identities` (`github-app:<slug>`, `github-bot:<login>[bot]`, `github-actor-agent:<name>`, `git-email:<address>`),
+  `repos` (`owner/name`, or `owner/*`) and `requesters` (`github-user:<login>`), set by `issue --cloud-identity`, `--repo` and
+  `--requester`. Shapes are checked, a wildcard is refused everywhere except as the name of a `repos` entry, `repos` and `requesters`
+  need `identities`, and format version 1 cannot carry them (spec section 6.10).
+- **`reconcile --input github-audit:<file>`** reads the audit log export (one array, `gh api --paginate`'s arrays, `--slurp`'s array of
+  arrays, or NDJSON) and groups the agent events by `agent_session_id`. **`--input git:<directory>`** runs `git log` with a fixed format
+  (no library, a hardened configuration) and reads trailers. A session or a commit is `verified`, `other-owner`, `claim-invalid`
+  (`expired`, `not-yet-valid`, `revoked`, `binding-mismatch:repo`, `binding-mismatch:requester`, `trailer-only`) or `untagged`. A
+  trailer under a human author is a claim and never `verified`. The audit log and the commits of one session are joined.
+- **Catalog:** class `cloud` and an `identity` member (actors, bots, authors, trailers, a note, sources). Copilot's coding agent and
+  Cursor's Cloud Agents have documented shapes; Devin, Jules and Codex cloud are listed as "no identity documented", with what was read.
+  Claude Code and the Copilot CLI got their documented trailers.
+- **Findings** `cloud-agent-untagged` and `cloud-agent-workflow-write`, with framework ids; the report and the fleet view have a
+  "Cloud agents" section and card (sessions, repositories, verdicts), the report has entries in What to do; the reconcile JSON has a
+  `cloud` member in its schema.
+- **Tests:** the audit log readers on every export form and on hostile text; the trailer reader on every shape, on a generated git
+  repository and on a hostile message; the reconciler's four verdicts, the lifecycle of the tags, the join of audit and commits, and a
+  golden scenario with the seeded counts; tag and binding validation; the schema against the types; the report, the fleet overview and
+  two end-to-end tests through the binary.
+- Not done: see [Cloud agents in limits](limits.md#cloud-agents) and [cloud-agents.md](cloud-agents.md#not-covered). Nothing was run
+  against a live organisation or a live vendor; only GitHub; no connector for the audit log (the export is a file you fetch); commit
+  signatures are not verified; Devin, Jules and Codex cloud have no documented identity to bind; the SIEM formats, the CSV, `top`
+  and the terminal views carry no cloud sessions; enforcement of a cloud agent's access is the organisation's.
 
 ### v65: Managed settings: generate and verify the vendors' administrator files
 

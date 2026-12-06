@@ -1,6 +1,7 @@
 package catalog
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -35,6 +36,12 @@ func TestEveryAgentIsSourced(t *testing.T) {
 			if len(a.ProcessNames) > 0 {
 				t.Errorf("%s: class %s must not list process names (they would flag every editor session)", a.Kind, a.Class)
 			}
+		case ClassCloud:
+			// A cloud agent has no process on an endpoint: it is recognized by
+			// its identity, which says so even when it has none (TestCloudIdentity).
+			if len(a.ProcessNames) > 0 || len(a.CmdlineMarkers) > 0 {
+				t.Errorf("%s: class cloud must not list process names or markers", a.Kind)
+			}
 		default:
 			if len(a.ProcessNames) == 0 && len(a.CmdlineMarkers) == 0 {
 				t.Errorf("%s: no process name and no command line marker: nothing can recognize it", a.Kind)
@@ -42,7 +49,7 @@ func TestEveryAgentIsSourced(t *testing.T) {
 		}
 		// An editor is not an agent's program: it has no process names and its
 		// entry exists for the configuration files of its agent mode.
-		if len(a.Executables) == 0 && a.ClassOf() != ClassEditor {
+		if len(a.Executables) == 0 && a.ClassOf() != ClassEditor && a.ClassOf() != ClassCloud {
 			t.Errorf("%s: no documented install location (executables)", a.Kind)
 		}
 		for _, x := range a.Executables {
@@ -144,5 +151,86 @@ func TestParseRejects(t *testing.T) {
 	}
 	if _, err := Parse([]byte(strings.Replace(base, "%s", agent(`,"class":"extension","executables":[{"os":"linux","path":"~/x"}]`), 1))); err != nil {
 		t.Errorf("a valid extension entry was rejected: %v", err)
+	}
+}
+
+// Every cloud agent states how it shows up on its platform, or says that its
+// vendor documents none, and every shape it names has a source.
+func TestCloudIdentity(t *testing.T) {
+	c := Default()
+	cloud := c.CloudAgents()
+	if len(cloud) < 5 {
+		t.Fatalf("the catalog lists %d cloud agents, want at least 5", len(cloud))
+	}
+	documented, undocumented := 0, 0
+	for _, a := range cloud {
+		id := a.Identity
+		if id == nil {
+			t.Fatalf("%s: a cloud agent without an identity", a.Kind)
+		}
+		if id.Documented {
+			documented++
+		} else {
+			undocumented++
+			if !strings.HasPrefix(id.Note, NoIdentityDocumented) {
+				t.Errorf("%s: the note of an agent with no identity starts %q, not %q", a.Kind, id.Note[:min(len(id.Note), 30)], NoIdentityDocumented)
+			}
+		}
+	}
+	if documented == 0 || undocumented == 0 {
+		t.Errorf("the catalog has %d documented and %d undocumented cloud agents: both kinds are expected", documented, undocumented)
+	}
+	if id := c.Kind("copilot-cloud-agent").Identity; id == nil || len(id.Actors) != 1 || id.Actors[0] != "Copilot" {
+		t.Errorf("the Copilot cloud agent's actor is Copilot: %+v", id)
+	}
+}
+
+func TestMatchEmail(t *testing.T) {
+	for _, tc := range []struct {
+		pattern, email string
+		want           bool
+	}{
+		{"*+Copilot@users.noreply.github.com", "198982749+Copilot@users.noreply.github.com", true},
+		{"*+Copilot@users.noreply.github.com", "198982749+copilot@USERS.noreply.github.com", true},
+		{"*+Copilot@users.noreply.github.com", "+Copilot@users.noreply.github.com", false},
+		{"*+Copilot@users.noreply.github.com", "alice@example.com", false},
+		{"cursoragent@cursor.com", "CursorAgent@cursor.com", true},
+		{"cursoragent@cursor.com", "x-cursoragent@cursor.com", false},
+	} {
+		if got := MatchEmail(tc.pattern, tc.email); got != tc.want {
+			t.Errorf("MatchEmail(%q, %q) = %v, want %v", tc.pattern, tc.email, got, tc.want)
+		}
+	}
+}
+
+func TestIdentityRejects(t *testing.T) {
+	base := `{"v":2,"agents":[{"kind":"x","name":"X","class":"cloud","process_names":[],"cmdline_markers":[],"shims":[],"signers":[],"llm_domains":[]%s}],"launchers":[],"interpreters":[],"script_hosts":[],"llm_api_domains":[],"browsers":[],"editors":[]}`
+	src := `"sources":["https://example.com/doc"]`
+	for name, extra := range map[string]string{
+		"no identity":           ``,
+		"documented, no shape":  `,"identity":{"documented":true,` + src + `}`,
+		"undocumented, shape":   `,"identity":{"documented":false,"note":"no identity documented","actors":["X"],` + src + `}`,
+		"undocumented, no note": `,"identity":{"documented":false,` + src + `}`,
+		"no source":             `,"identity":{"documented":true,"actors":["X"]}`,
+		"source without url":    `,"identity":{"documented":true,"actors":["X"],"sources":["the docs"]}`,
+		"bot without suffix":    `,"identity":{"documented":true,"bots":["x"],` + src + `}`,
+		"bare star author":      `,"identity":{"documented":true,"authors":[{"email":"*@example.com"}],` + src + `}`,
+		"star in the domain":    `,"identity":{"documented":true,"authors":[{"email":"a@*.example.com"}],` + src + `}`,
+		"two stars":             `,"identity":{"documented":true,"authors":[{"email":"*+*@example.com"}],` + src + `}`,
+		"trailer kind":          `,"identity":{"documented":true,"trailers":[{"key":"X","kind":"other"}],` + src + `}`,
+		"co-author no email":    `,"identity":{"documented":true,"trailers":[{"key":"X","kind":"co-author"}],` + src + `}`,
+		"process names":         `,"process_names":["x"],"identity":{"documented":true,"actors":["X"],` + src + `}`,
+	} {
+		doc := fmt.Sprintf(base, extra)
+		if name == "process names" {
+			doc = strings.Replace(doc, `"process_names":[],`, "", 1)
+		}
+		if _, err := Parse([]byte(doc)); err == nil {
+			t.Errorf("%s: Parse accepted %s", name, doc)
+		}
+	}
+	ok := fmt.Sprintf(base, `,"identity":{"documented":true,"actors":["X"],"authors":[{"email":"*+X@users.noreply.github.com"}],`+src+`}`)
+	if _, err := Parse([]byte(ok)); err != nil {
+		t.Errorf("a valid cloud entry was rejected: %v", err)
 	}
 }

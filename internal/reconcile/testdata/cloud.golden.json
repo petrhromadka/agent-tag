@@ -1,0 +1,390 @@
+{
+  "v": 1,
+  "inputs": [
+    {
+      "format": "github-audit",
+      "file": "testdata/cloud.audit.json",
+      "events": 9
+    }
+  ],
+  "counts": {
+    "events": 0,
+    "processes": 0,
+    "devices": 0,
+    "agents": 0,
+    "verified": 0,
+    "mine": 0,
+    "other_owner": 0,
+    "claim_invalid": 0,
+    "untagged": 0
+  },
+  "processes": null,
+  "cloud": {
+    "counts": {
+      "events": 7,
+      "ignored": 1,
+      "sessions": 6,
+      "verified": 2,
+      "mine": 2,
+      "other_owner": 1,
+      "claim_invalid": 2,
+      "untagged": 1,
+      "commits": 0,
+      "commits_verified": 0,
+      "commits_other_owner": 0,
+      "commits_claim_invalid": 0,
+      "commits_untagged": 0,
+      "repos": 3,
+      "findings": 2
+    },
+    "sessions": [
+      {
+        "session": "0a1b2c3d-0000-4000-8000-000000000006",
+        "sources": [
+          "github-audit"
+        ],
+        "verdict": "claim-invalid",
+        "reason": "binding-mismatch:requester",
+        "detail": "the agent was asked by github-user:mallory; the tag allows github-user:alice; github-user:bob",
+        "evidence": "audit-log",
+        "actor": "Copilot",
+        "identity": [
+          "github-actor-agent:Copilot"
+        ],
+        "catalog_agent": "GitHub Copilot cloud agent",
+        "kind": "copilot-cloud-agent",
+        "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_00000000000000c1",
+        "kid": "56475aa75463474c0285df5dbf2bcab7",
+        "owner": "Platform team",
+        "agent": "copilot-web",
+        "purpose": "fixes for the web team",
+        "mine": false,
+        "tag_source": "registry",
+        "repos": [
+          "acme/web"
+        ],
+        "requesters": [
+          "github-user:mallory"
+        ],
+        "events": 1,
+        "first": "2026-12-02T14:00:00Z",
+        "last": "2026-12-02T14:00:00Z",
+        "frameworks": {
+          "atlas": [
+            "AML.T0012",
+            "AML.T0091"
+          ],
+          "atlas_mitigations": [
+            "AML.M0027"
+          ],
+          "owasp_agentic": [
+            "ASI03"
+          ],
+          "owasp_nhi": [
+            "NHI9:2025",
+            "NHI10:2025"
+          ]
+        }
+      },
+      {
+        "session": "0a1b2c3d-0000-4000-8000-000000000003",
+        "sources": [
+          "github-audit"
+        ],
+        "verdict": "claim-invalid",
+        "reason": "binding-mismatch:repo",
+        "detail": "the session worked in other-org/site; the tag allows acme/*",
+        "evidence": "audit-log",
+        "actor": "Copilot",
+        "identity": [
+          "github-actor-agent:Copilot"
+        ],
+        "catalog_agent": "GitHub Copilot cloud agent",
+        "kind": "copilot-cloud-agent",
+        "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_00000000000000c1",
+        "kid": "56475aa75463474c0285df5dbf2bcab7",
+        "owner": "Platform team",
+        "agent": "copilot-web",
+        "purpose": "fixes for the web team",
+        "mine": false,
+        "tag_source": "registry",
+        "repos": [
+          "other-org/site"
+        ],
+        "requesters": [
+          "github-user:alice"
+        ],
+        "events": 1,
+        "first": "2026-12-02T11:00:00Z",
+        "last": "2026-12-02T11:00:00Z",
+        "frameworks": {
+          "atlas": [
+            "AML.T0012",
+            "AML.T0091"
+          ],
+          "atlas_mitigations": [
+            "AML.M0026",
+            "AML.M0027"
+          ],
+          "owasp_agentic": [
+            "ASI03"
+          ],
+          "owasp_nhi": [
+            "NHI5:2025",
+            "NHI9:2025"
+          ]
+        }
+      },
+      {
+        "session": "0a1b2c3d-0000-4000-8000-000000000004",
+        "sources": [
+          "github-audit"
+        ],
+        "verdict": "untagged",
+        "detail": "no tag you trust names devin-ai-integration[bot]",
+        "evidence": "audit-log",
+        "actor": "devin-ai-integration[bot]",
+        "identity": [
+          "github-bot:devin-ai-integration[bot]",
+          "github-app:devin-ai-integration"
+        ],
+        "mine": false,
+        "repos": [
+          "acme/web"
+        ],
+        "requesters": [
+          "github-user:carol"
+        ],
+        "events": 1,
+        "first": "2026-12-02T12:00:00Z",
+        "last": "2026-12-02T12:00:00Z",
+        "findings": [
+          "cloud-agent-untagged"
+        ],
+        "frameworks": {
+          "atlas": [
+            "AML.T0103"
+          ],
+          "atlas_mitigations": [
+            "AML.M0024",
+            "AML.M0026"
+          ],
+          "owasp_agentic": [
+            "ASI03",
+            "ASI10"
+          ],
+          "owasp_nhi": [
+            "NHI4:2025"
+          ]
+        }
+      },
+      {
+        "session": "0a1b2c3d-0000-4000-8000-000000000005",
+        "sources": [
+          "github-audit"
+        ],
+        "verdict": "other-owner",
+        "evidence": "audit-log",
+        "actor": "triage-agent[bot]",
+        "identity": [
+          "github-bot:triage-agent[bot]",
+          "github-app:triage-agent"
+        ],
+        "tag_id": "agt2_03396219237f75a64f12aeb7f39723ab_00000000000000c3",
+        "kid": "03396219237f75a64f12aeb7f39723ab",
+        "owner": "Data team",
+        "agent": "triage-agent",
+        "purpose": "issue triage",
+        "mine": false,
+        "tag_source": "registry",
+        "repos": [
+          "acme/web"
+        ],
+        "requesters": [
+          "github-user:alice"
+        ],
+        "events": 1,
+        "first": "2026-12-02T13:00:00Z",
+        "last": "2026-12-02T13:00:00Z",
+        "frameworks": {
+          "atlas_mitigations": [
+            "AML.M0026"
+          ],
+          "owasp_agentic": [
+            "ASI03"
+          ]
+        }
+      },
+      {
+        "session": "0a1b2c3d-0000-4000-8000-000000000002",
+        "sources": [
+          "github-audit"
+        ],
+        "verdict": "verified",
+        "evidence": "audit-log",
+        "actor": "release-bot[bot]",
+        "identity": [
+          "github-bot:release-bot[bot]",
+          "github-app:release-bot"
+        ],
+        "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_00000000000000c2",
+        "kid": "56475aa75463474c0285df5dbf2bcab7",
+        "owner": "Platform team",
+        "agent": "release-bot-app",
+        "purpose": "release pull requests",
+        "mine": true,
+        "tag_source": "registry",
+        "repos": [
+          "acme/api"
+        ],
+        "requesters": [
+          "github-user:bob"
+        ],
+        "events": 1,
+        "first": "2026-12-02T10:00:00Z",
+        "last": "2026-12-02T10:00:00Z",
+        "workflow_write": true,
+        "token_scopes": "repo,workflow",
+        "findings": [
+          "cloud-agent-workflow-write"
+        ],
+        "frameworks": {
+          "atlas_mitigations": [
+            "AML.M0028",
+            "AML.M0037"
+          ],
+          "owasp_agentic": [
+            "ASI03"
+          ],
+          "owasp_nhi": [
+            "NHI5:2025"
+          ]
+        }
+      },
+      {
+        "session": "0a1b2c3d-0000-4000-8000-000000000001",
+        "sources": [
+          "github-audit"
+        ],
+        "verdict": "verified",
+        "evidence": "audit-log",
+        "actor": "Copilot",
+        "identity": [
+          "github-actor-agent:Copilot"
+        ],
+        "catalog_agent": "GitHub Copilot cloud agent",
+        "kind": "copilot-cloud-agent",
+        "tag_id": "agt2_56475aa75463474c0285df5dbf2bcab7_00000000000000c1",
+        "kid": "56475aa75463474c0285df5dbf2bcab7",
+        "owner": "Platform team",
+        "agent": "copilot-web",
+        "purpose": "fixes for the web team",
+        "mine": true,
+        "tag_source": "registry",
+        "repos": [
+          "acme/web"
+        ],
+        "requesters": [
+          "github-user:alice"
+        ],
+        "events": 2,
+        "first": "2026-12-02T09:00:00Z",
+        "last": "2026-12-02T09:05:00Z"
+      }
+    ],
+    "repos": [
+      {
+        "repo": "acme/web",
+        "sessions": 4,
+        "commits": 0,
+        "verified": 1,
+        "other_owner": 1,
+        "claim_invalid": 1,
+        "untagged": 1,
+        "agents": [
+          "Copilot",
+          "devin-ai-integration[bot]",
+          "triage-agent[bot]"
+        ]
+      },
+      {
+        "repo": "other-org/site",
+        "sessions": 1,
+        "commits": 0,
+        "verified": 0,
+        "other_owner": 0,
+        "claim_invalid": 1,
+        "untagged": 0,
+        "agents": [
+          "Copilot"
+        ]
+      },
+      {
+        "repo": "acme/api",
+        "sessions": 1,
+        "commits": 0,
+        "verified": 1,
+        "other_owner": 0,
+        "claim_invalid": 0,
+        "untagged": 0,
+        "agents": [
+          "release-bot[bot]"
+        ]
+      }
+    ],
+    "findings": [
+      {
+        "finding": "cloud-agent-untagged",
+        "session": "0a1b2c3d-0000-4000-8000-000000000004",
+        "actor": "devin-ai-integration[bot]",
+        "repo": "acme/web",
+        "verdict": "untagged",
+        "detail": "no tag you trust names devin-ai-integration[bot]",
+        "frameworks": {
+          "atlas": [
+            "AML.T0103"
+          ],
+          "atlas_mitigations": [
+            "AML.M0024",
+            "AML.M0026"
+          ],
+          "owasp_agentic": [
+            "ASI03",
+            "ASI10"
+          ],
+          "owasp_nhi": [
+            "NHI4:2025"
+          ]
+        }
+      },
+      {
+        "finding": "cloud-agent-workflow-write",
+        "session": "0a1b2c3d-0000-4000-8000-000000000002",
+        "actor": "release-bot[bot]",
+        "repo": "acme/api",
+        "verdict": "verified",
+        "detail": "the token scopes of the session's events show workflow write (repo,workflow): the agent can change the CI that is supposed to check its work",
+        "frameworks": {
+          "atlas_mitigations": [
+            "AML.M0028",
+            "AML.M0037"
+          ],
+          "owasp_agentic": [
+            "ASI03"
+          ],
+          "owasp_nhi": [
+            "NHI5:2025"
+          ]
+        }
+      }
+    ],
+    "no_identity": [
+      "Devin",
+      "Jules",
+      "Codex cloud"
+    ],
+    "notes": [
+      "An audit log event's actor and its agent flags are written by the platform, so the verdict of a session rests on the platform and on the export you gave: only as complete and as unaltered as the export is."
+    ]
+  }
+}
