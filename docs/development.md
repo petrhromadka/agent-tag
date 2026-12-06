@@ -218,6 +218,62 @@ go run ./scripts/linkcheck          # run from anywhere in the repository
 
 `scripts/check.sh` runs it, and so does the `docs` job of CI.
 
+### Documentation site
+
+The same Markdown is also built into a static site with a sidebar, search, light and dark colours and
+a page per manual page. It is built and checked in CI and not published (a repository decision for the
+owner, [limits](limits.md#documentation-site-v74)).
+
+```sh
+scripts/build-docs.sh              # about 30 seconds; open dist/docsite/site/index.html
+scripts/build-docs.sh /tmp/site    # somewhere else
+```
+
+It needs Go, and `uv` or `python3` with `venv` (3.11 or newer). The first run installs the generator,
+[Zensical](https://zensical.org) 0.1.5, from `scripts/requirements/docs.txt` into `dist/docsite/venv`
+by version and hash (Dependabot's `pip` entry for `scripts/requirements` proposes new versions). The
+`docs` workflow runs the script and uploads the folder as the `documentation-site` artifact; unpack it
+and open `index.html` from disk, no server and no network.
+
+| Light, 1280 px, search from a folder | Dark, 1280 px | Phone, 390 px |
+| --- | --- | --- |
+| ![The documentation site with the search open: results for "revocation" with the section of each page](img/site/docsite-search-1280-light.png) | ![The Reconcile page in dark colours with the sidebar and the table of contents](img/site/docsite-reconcile-1280-dark.png) | ![The Reconcile page on a phone in light colours](img/site/docsite-reconcile-390-light.png) |
+
+Nothing under `docs/` is changed for the site, so the pages read on GitHub as they always did. The
+script runs three steps (`go run ./scripts/docsite stage` and `check`, standard library only):
+
+1. **Stage.** The pages are the Markdown files of `docs/` and the ones that `docs/` links to (the
+   README of `rules/`, `examples/`, `catalog/` and `deploy/azure-function/`, `CONTRIBUTING.md`,
+   `SECURITY.md`, `CHANGELOG.md` and so on), copied to `dist/docsite/docs` with their relative links
+   rewritten: a page to its place in the site, an image or a file of `docs/` to its copy, and
+   anything else in the repository (source files, directories, the README, the test data) to GitHub
+   on `main`. The navigation is [`docs/README.md`](README.md): its sections are the sections of the
+   sidebar and the first link of each table row is a page (the other pages a row links to, such as
+   the connector pages, are nested under it). A page that no row links to is listed under "Also in the
+   repository" and the script says so. The 85 manual pages of `docs/man` are converted from roff to
+   Markdown, with their references to each other as links, and listed on one index page. The copies
+   are adjusted where the generator's Markdown (Python-Markdown) and GitHub's (CommonMark) disagree
+   (`scripts/docsite/mdfix.go`: nested lists indented to four spaces, a blank line before a list, a
+   `\|` in a code span of a table).
+2. **Build.** `zensical build --strict` with the generated `zensical.toml`: the offline plugin, no web
+   fonts, no widget that asks GitHub for its stars, no analytics, GitHub's heading anchors
+   (`pymdownx.slugs`), and the extensions that render the same on GitHub (tables, fenced code, autolinks,
+   `~~strike~~`; the generator's other defaults would turn `-->` into an arrow and `$HOME` into math).
+3. **Check.** `go run ./scripts/docsite check` reads every HTML page and fails on a link or image that
+   does not resolve, a `#fragment` that is not an id of its page, an address that starts with `/`, a
+   script, stylesheet or image loaded from the network, a source page without its HTML page, a page that
+   is not in the search index, an index entry that points nowhere, and a missing search worker or
+   `file://` shim. Links to web pages are not followed, so CI does not depend on other sites.
+
+Add a page the usual way: write it in `docs/`, link it from the index (`docs/README.md`), and run
+`go run ./scripts/linkcheck`. To update the generator, change the version in
+`scripts/requirements/docs.in`, run the `uv pip compile` command in that file and rebuild. The one file
+of the site that is not generated is `scripts/docsite/iframe-worker-shim.js`, the 1.4 KB shim
+(iframe-worker 1.0.4, MIT, `iframe-worker.LICENSE`; the npm tarball's SHA-256 is in the comment of
+`scripts/docsite/stage.go`) that lets the search of a site opened from a folder run its worker; the
+generator would fetch it from unpkg.com on every page view. To update it, `npm pack iframe-worker`,
+take `shim/index.js` unchanged and record the new tarball hash.
+
 ### Executable docs
 
 The commands that the README ("Try it in 60 seconds" and "Quick start"), `docs/getting-started.md`

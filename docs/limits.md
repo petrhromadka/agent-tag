@@ -1348,3 +1348,39 @@ What the [EDR lab](demo-lab.md#edr-detection-lab-elastic) (`deploy/demo/compose.
    is built, and pulls Elasticsearch 9.5.7 by tag and digest; with no network the lab does not start. It was
    run with Compose v2 on Linux in CI and not on macOS or Windows (Docker Desktop), and the Elastic image
    needs 2 GB of memory the Docker Desktop VM may not give.
+
+
+## Documentation site (v74)
+
+What the site built from these pages ([Development](development.md#documentation-site)) does not do.
+
+1. **Not published.** CI builds it and uploads a folder (the `documentation-site` artifact of the `docs` workflow,
+   kept 14 days); there is no address, no GitHub Pages and no repository homepage. That is the owner's decision.
+2. **GitHub is the reference, the site is a reading copy.** The pages are written for GitHub's Markdown and the
+   generator reads Python-Markdown. The stage adjusts what differs today (nested lists, a list after a paragraph, a
+   `\|` in a code span of a table); a page that uses a GitHub feature the generator does not have (alerts such as
+   `> [!NOTE]`, task lists, footnotes, `<details>` with Markdown inside) would render differently, and only the
+   link, anchor and search checks would notice a broken one, not a changed look. The README is not in the site:
+   its HTML and badges load from the network.
+3. **A young generator.** Zensical is 0.1.5 and marked Beta on PyPI; it has no hooks and its configuration may
+   change before 1.0. The version is pinned by hash, so a change comes as a pull request and not by surprise.
+   Replacing it touches `scripts/docsite/config.go` and `scripts/requirements/`, not the pages.
+4. **Search is the generator's.** It is a client-side index of the headings and text of every page (2 MB), without
+   typo tolerance or tuning. From a folder it needs a 1.4 KB shim, vendored in `scripts/docsite/` because the
+   generator would fetch it from unpkg.com; its version and hash are in `stage.go` and only a reader of that file
+   would notice it going stale. It was tried in headless Chrome only, not Firefox or Safari.
+5. **Some links leave the site.** A link to a source file, a directory, the README, test data or an asciinema
+   recording goes to GitHub on `main` (not to the commit that was built), so it needs the network and may show a
+   newer file than the page was written for. A page outside `docs/` is in the site only when a page of `docs/` links
+   to it, and its own links to other such pages go to GitHub. Images are copied only when a page shows them.
+6. **The check reads HTML with regular expressions and runs no JavaScript.** It proves that a link, anchor, image,
+   script and search entry resolve and that nothing is loaded from the network; it does not prove that the search
+   returns the right page, that the layout is right, or that a web link is alive. The layout was looked at by hand
+   at 1280 and 390 pixels in light and dark.
+7. **Manual pages are a conversion.** The converter knows the dozen roff macros `agent-tag man` writes and fails on
+   any other, so a new macro stops the build. The result is not what `man` shows: no pager, no `SEE ALSO`
+   cross-references beyond links to the pages of this program, and flags in a definition list.
+8. **No versions.** The site is the checked-out commit. A reader of a site built from `main` sees commands that
+   `v0.35.0` does not have, the same as on GitHub; there is no version switcher.
+9. **The look is the generator's own.** No logo, favicon, custom colours or CSS; the navigation shows the sections of
+   `docs/README.md` and nothing else, so a page missing from that index shows up under "Also in the repository".

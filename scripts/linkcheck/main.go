@@ -89,7 +89,7 @@ func markdownFiles(root string) ([]string, error) {
 		}
 		if d.IsDir() {
 			switch d.Name() {
-			case ".git", ".trash", "node_modules":
+			case ".git", ".trash", "node_modules", "dist": // dist: build output, among it the staged copy of the docs site
 				return filepath.SkipDir
 			}
 			return nil

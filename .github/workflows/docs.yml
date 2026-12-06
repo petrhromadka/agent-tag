@@ -1,0 +1,42 @@
+name: docs
+
+# The documentation site, built and checked but not published (docs/development.md#documentation-site).
+# scripts/build-docs.sh turns docs/ into a static site, fails on a broken link or anchor, a missing
+# search index or anything that would need the network, and the folder is uploaded as an artifact
+# that opens from disk with working search. Publishing it (Pages, a domain) is the owner's call.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  site:
+    name: documentation site (build, link check, artifact)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      # setup-uv v10.4.2 (2026-12-03); the generator (Zensical) is installed from
+      # scripts/requirements/docs.txt, pinned by version and hash.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: build the site, then check its links, anchors, search index and offline use
+        run: scripts/build-docs.sh "$RUNNER_TEMP/docsite"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: documentation-site
+          path: ${{ runner.temp }}/docsite/site
+          retention-days: 14
+          if-no-files-found: error
