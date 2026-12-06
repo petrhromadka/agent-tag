@@ -215,6 +215,7 @@ findings. A code the table lists as *none* has no id on purpose and says why.
 | `unsafe-mode` | finding | An agent started with a flag that skips or lowers its permission prompts (the s1ngularity pattern). | AML.T0011.001 AML.T0053 | AML.M0029 AML.M0037 | ASI02 ASI05 | LLM06:2025 | NHI5:2025 |
 | `bad-path` | none | Operational: the request path is malformed. | | | | | |
 | `body-unreadable` | none | Operational: the request body could not be read (a dropped connection). | | | | | |
+| `halted` | none | Operator control: a person ordered every agent (or one owner's agents) stopped with 'agent-tag halt'. It is the response to a threat, not a finding about the agent, so it maps to none. | | | | | |
 | `no-route` | none | Operational: the gateway has no upstream for the path. It says nothing about an adversary. | | | | | |
 | `upstream-error` | none | Operational: the upstream model API failed or was unreachable. | | | | | |
 | `verified` | none | A valid claim is the control working, not a threat signal. | | | | | |

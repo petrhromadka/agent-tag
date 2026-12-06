@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/petrhromadka/agent-tag/catalog"
+	"github.com/petrhromadka/agent-tag/internal/halt"
 	"github.com/petrhromadka/agent-tag/internal/identity"
 	"github.com/petrhromadka/agent-tag/internal/launchlog"
 	"github.com/petrhromadka/agent-tag/internal/marker"
@@ -601,6 +602,9 @@ func (a *App) watch(args []string) int {
 	t, code, ok := a.newTracker(tf)
 	if !ok {
 		return code
+	}
+	if enf != nil {
+		enf.halted = func() halt.State { return haltState(t.store) }
 	}
 	unlock, err := tryLock(t.log.Path + ".watch-lock")
 	if err != nil {

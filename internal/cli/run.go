@@ -165,6 +165,12 @@ func (a *App) launch(mode string, args []string) int {
 			return exitLauncher
 		}
 	}
+	if e := haltState(s).For(t.ID); e != nil {
+		err := fmt.Errorf("halted (%s): %s", e.ID(), haltWhy(e))
+		a.logRefused(mode, *ref, t, host, user, launcherStart, err)
+		a.failf("a person clears the halt with 'agent-tag halt --clear' ('agent-tag halt --status' shows it)", "refusing to %s: %v", mode, err)
+		return exitLauncher
+	}
 	if note := v.registryNote(t, time.Now()); note != "" {
 		a.errorf("note: %s", note)
 	}

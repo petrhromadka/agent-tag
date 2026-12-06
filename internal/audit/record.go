@@ -62,12 +62,16 @@ const (
 	// the decision is Allow and Record.Scope says ScopeWouldDeny.
 	DeniedScope = "denied:scope"
 	DeniedRule  = "denied:rule"
+	// DeniedHalt is a call the hook refused because an emergency halt order
+	// is in force (docs/halt.md), whatever the policy and the scope say;
+	// Record.Halt names the order.
+	DeniedHalt = "denied:halt"
 )
 
-// IsDenied reports whether a decision refused the call: Deny, DeniedScope
-// or DeniedRule.
+// IsDenied reports whether a decision refused the call: Deny, DeniedScope,
+// DeniedRule or DeniedHalt.
 func IsDenied(decision string) bool {
-	return decision == Deny || decision == DeniedScope || decision == DeniedRule
+	return decision == Deny || decision == DeniedScope || decision == DeniedRule || decision == DeniedHalt
 }
 
 // Scope states of a record (Record.Scope): what the tool scope of the tag, or
@@ -199,6 +203,9 @@ type Record struct {
 	ApprovalRequest string `json:"approval_request,omitempty"`
 	ApprovalID      string `json:"approval_id,omitempty"`
 	ApprovedBy      string `json:"approved_by,omitempty"`
+	// Halt is the id of the emergency halt order ("hlt_...") that refused the
+	// call (decision denied:halt).
+	Halt string `json:"halt,omitempty"`
 	// Scope is ScopeDenied, ScopeWouldDeny or ScopeCannotTell when the tool
 	// scope of the tag or a deny rule found something in the call; ScopeBy
 	// says whose ("tag", "receipt agr_...", "rule <id>"), ScopeMatcher which

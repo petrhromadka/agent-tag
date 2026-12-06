@@ -34,6 +34,9 @@ type ProxyConfig struct {
 	// Approvals, when set, is where the approvals of the policy's
 	// require_approval rules are looked up (see Approvals).
 	Approvals *Approvals
+	// Halt, when set, is asked for every request whether an emergency halt
+	// order covers it; a request it covers is refused with 503 (HaltFunc).
+	Halt HaltFunc
 	// Log receives one record per request (none when nil).
 	Log Logger
 	// Hostname is the gateway's name in log records (default os.Hostname).
@@ -81,7 +84,7 @@ func NewProxy(cfg ProxyConfig) (*Proxy, error) {
 			return nil, errors.New("gateway: route prefixes must start and end with \"/\": " + r.Prefix)
 		}
 	}
-	b.policy, b.identity, b.approvals = cfg.Policy, cfg.UpstreamIdentity, cfg.Approvals
+	b.policy, b.identity, b.approvals, b.halt = cfg.Policy, cfg.UpstreamIdentity, cfg.Approvals, cfg.Halt
 	p := &Proxy{base: b, routes: sortRoutes(routes), transport: cfg.Transport}
 	if p.transport == nil {
 		p.transport = NewTransport()
@@ -133,6 +136,11 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	res := p.verifier.Verify(r, body, start)
 	rec.setResult(res)
+	if d := p.applyHalt(rec, res); d != nil {
+		rec.Decision = DecisionRejected
+		refuse(sw, rec, *d)
+		return
+	}
 
 	route, rest, ok := MatchRoute(p.routes, r.URL.EscapedPath())
 	switch {

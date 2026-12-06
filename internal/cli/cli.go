@@ -80,6 +80,7 @@ Commands:
   audit      check the hash chain and signed checkpoints of the logs; import OpenTelemetry tool events
   evidence   write and check a signed evidence bundle of the logs, the reconcile output and the tags
   approve    sign a short-lived human approval for a tool call or gateway route that a rule holds
+  halt       emergency stop: refuse every tool call, launch and gateway request until cleared
   integrate  print the hook and wrapper configuration for an agent
   catalog    list and search the AI agents agent-tag knows, and how each can be attached
   list       show running tagged agents, known tags with --tags, revoked ids with --revoked
@@ -157,6 +158,8 @@ func (a *App) Run(args []string) int {
 		return a.evidenceCmd(rest)
 	case "approve":
 		return a.approve(rest)
+	case "halt":
+		return a.halt(rest)
 	case "integrate":
 		return a.integrate(rest)
 	case "catalog":

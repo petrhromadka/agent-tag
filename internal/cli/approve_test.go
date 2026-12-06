@@ -7,12 +7,14 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/petrhromadka/agent-tag/internal/approval"
 	"github.com/petrhromadka/agent-tag/internal/audit"
+	"github.com/petrhromadka/agent-tag/internal/marker"
 	"github.com/petrhromadka/agent-tag/internal/tag"
 )
 
@@ -470,4 +472,95 @@ func TestBundleApproversCount(t *testing.T) {
 	if r := sb.run("bundle", "--home", orgHome, "--approver", ok.PublicKey, "--out", bundle); r.code == 0 {
 		t.Error("an owner public key was put into a bundle as an approver")
 	}
+}
+
+// postCall runs the agent's after-tool hook for a call that finished with the exit code (nil: the
+// tool response says nothing about one).
+func (e *approvalEnv) postCall(command string, exit *int) {
+	e.sb.t.Helper()
+	resp := `"done"`
+	if exit != nil {
+		resp = `{"exit_code":` + strconv.Itoa(*exit) + `}`
+	}
+	input := `{"session_id":"s1","cwd":"/work","tool_name":"Bash","tool_input":{"command":` + strconv.Quote(command) + `},"tool_response":` + resp + `}`
+	var out, errb bytes.Buffer
+	app := &App{Stdin: strings.NewReader(input), Stdout: &out, Stderr: &errb, Version: "test", now: e.sb.now}
+	if code := app.Run([]string{"hook", "post", "--agent", "claude-code", "--tag", testTagID}); code != 0 || errb.Len() != 0 {
+		e.sb.t.Fatalf("post hook: exit %d\n%s", code, errb.String())
+	}
+}
+
+// 'approve --list' joins an approval to what the agent did with it: the post record of the same call
+// says whether it ran and how it ended, and a run from before the approval does not count.
+func TestApproveListSaysWhetherTheApprovedCallRan(t *testing.T) {
+	e := newApprovalEnv(t, gitPushPolicy)
+	call := func(branch string) string {
+		return `{"session_id":"s1","cwd":"/work","tool_name":"Bash","tool_input":{"command":"git push origin ` + branch + `"}}`
+	}
+	ranID, skippedID, failedID, openID := e.refused(call("main")), e.refused(call("dev")), e.refused(call("feature")), e.refused(call("open"))
+	// A run of the call from before it was approved is not a run of the approval.
+	old := audit.Record{Time: marker.Precise(time.Now().Add(-time.Hour)), Phase: audit.Post, Tool: "Bash", Decision: audit.Allow, TagID: testTagID,
+		ArgsSHA256: argsDigestOf(t, call("dev")), Status: audit.StatusOK}
+	if err := audit.Append(e.logs, old); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{ranID, skippedID, failedID} {
+		e.sb.mustRun("approve", id, "--yes")
+	}
+	zero, one := 0, 1
+	e.postCall("git push origin main", &zero)
+	e.postCall("git push origin feature", &one)
+
+	var l struct {
+		Requests []struct {
+			Request, State string
+			Ran            *struct {
+				Outcome, Text string
+				Runs          int
+				ExitCode      *int `json:"exit_code"`
+			}
+		}
+	}
+	list := e.sb.mustRun("approve", "--list", "--json").stdout
+	if err := json.Unmarshal([]byte(list), &l); err != nil || len(l.Requests) != 4 {
+		t.Fatalf("list: %v\n%s", err, list)
+	}
+	want := map[string]string{
+		ranID:     "approved, ran (exit 0)",
+		skippedID: "approved, not run",
+		failedID:  "approved, ran, failed (exit 1)",
+		openID:    "",
+	}
+	for _, r := range l.Requests {
+		got := ""
+		if r.Ran != nil {
+			got = r.Ran.Text
+		}
+		if got != want[r.Request] {
+			t.Errorf("request %s (%s): outcome %q, want %q", r.Request, r.State, got, want[r.Request])
+		}
+	}
+
+	text := e.sb.mustRun("approve", "--list").stdout
+	for _, w := range []string{"approved, ran (exit 0)", "approved, not run", "approved, ran, failed (exit 1)"} {
+		if !strings.Contains(text, w) {
+			t.Errorf("the list does not say %q:\n%s", w, text)
+		}
+	}
+	if strings.Contains(text, "approved, ran (exit 0), 2 runs") {
+		t.Errorf("a run from before the approval was counted:\n%s", text)
+	}
+
+	// Without an action log nothing is claimed: not run is a statement about a log that was read.
+	r := e.sb.mustRun("approve", "--list", "--json", "--action-log", filepath.Join(e.sb.root, "elsewhere.jsonl"))
+	if !strings.Contains(r.stdout, `"outcome": "unknown"`) || strings.Contains(r.stdout, "not-run") {
+		t.Errorf("with no action log:\n%s", r.stdout)
+	}
+}
+
+// argsDigestOf returns the digest of the arguments of a hook input, as the hook records it.
+func argsDigestOf(t *testing.T, input string) string {
+	t.Helper()
+	call := audit.Parse(audit.Options{Kind: "claude-code", Phase: audit.Pre}, []byte(input), true)
+	return call.Record(audit.Options{Kind: "claude-code", Phase: audit.Pre}).ArgsSHA256
 }

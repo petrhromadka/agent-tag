@@ -60,7 +60,7 @@ func TestSchemaMatchesRecord(t *testing.T) {
 	}
 	for name, want := range map[string][]string{
 		"phase":      {Pre, Post},
-		"decision":   {Allow, Deny, DeniedScope, DeniedRule, Ask},
+		"decision":   {Allow, Deny, DeniedScope, DeniedRule, DeniedHalt, Ask},
 		"scope":      {ScopeDenied, ScopeWouldDeny, ScopeCannotTell},
 		"approval":   {ApprovalRequired, ApprovalGranted},
 		"status":     {StatusOK, StatusError, StatusUnknown},

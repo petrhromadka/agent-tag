@@ -2009,3 +2009,27 @@ test that finds the next one.
   its scroll box). The Gateway request table already keeps its header at 1,280. The Fleet "Let through"
   colour, the vocabulary of reason codes and the density toggle are v78, v79 and v81. See
   [Dashboard layout in limits](limits.md#dashboard-layout).
+
+### Quick wins QW7 and QW8: emergency halt, and "approved but did it run?"
+
+- **`agent-tag halt`** (QW7, extends v40 and v49): signs a halt order with an owner key and stores it in the user store or, with
+  `--machine`, in the machine policy directory; `--owner` halts one owner's agents, `--reason` is signed into it, `--status`
+  shows it and `--clear` removes it. While it is in force the hook refuses every tool call (exit 2, `decision: denied:halt`,
+  `halt: hlt_...`) before any policy, scope or approval, `run` and `wrap` refuse to start an agent (exit 125, a `refused`
+  record), the gateway answers 503 with the reason `halted` in `observe` and `require` mode (`deny_reason`, `halt` in its
+  log) and `watch --enforce=stop` ends the tagged agents that run, with the enforced reason `halted`. A halt file that
+  is there and cannot be used halts every agent. `doctor` warns while a halt is in force. See [Emergency halt](halt.md).
+- **`approve --list` joins the action log** (QW8, v49): each approval shows `approved, ran (exit 0)`, `approved, not run` or
+  `approved, ran, failed (exit 1)`, from the post record of the same tag, tool and arguments digest after the approval was
+  signed, with the number of runs for an approval that was used again. `--json` has `ran.outcome` (`ran`, `failed`,
+  `not-run`, `unknown`). `--action-log` names another log. See [Did the approved call run?](approvals.md#did-the-approved-call-run).
+- Evidence: the research report's QW7 (codex#59060, Pipelock and agent-governance-toolkit kill switches) and QW8
+  (agent-governance-toolkit#4617, where "consumed" cannot tell "not run" from "ran").
+- Tests: an end-to-end test of the binary (a hook call is refused, `run` exits 125, the gateway answers 503 `halted`, and after
+  `halt --clear` all three pass again; an owner's halt; a file that is not an order), one in which `watch --enforce=stop` ends a
+  tagged agent and its child and leaves an untagged one, and an approve test that seeds three requests (ran, not run, failed)
+  with a run from before the approval that does not count.
+- Not done: see [Emergency halt and approved calls in limits](limits.md#emergency-halt-and-approved-calls). No halt in `top`
+  or the dashboard, no per-tag or per-agent halt (revoke a tag for that), no expiry or scheduled clear, no signed clearing
+  record, `attach` is not refused, nothing was run against a live agent product, and an approval's outcome is read from the
+  action log only (no gateway log join, no crash recovery).

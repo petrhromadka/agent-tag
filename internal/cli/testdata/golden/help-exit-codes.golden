@@ -19,15 +19,16 @@ Exit codes
      The command line is wrong: an unknown command or flag, a missing or
      surplus argument, flags that exclude each other. Nothing was done.
      attach under fail-closed also exits 2, and so does hook for a call that
-     a require_approval rule holds (docs/approvals.md): agents that can block
-     the hooked event treat it as a block.
+     a require_approval rule holds (docs/approvals.md) or that an emergency
+     halt refuses (docs/halt.md): agents that can block the hooked event
+     treat it as a block.
 
 125  launch refused
      run and wrap: agent-tag refused or failed to start the agent (tag
      invalid, revoked, expired, binding not satisfied, configuration gate set
      to refuse and a hook, MCP server, skill or rules file on no trusted
-     allow-list, marker or signing proxy failed). Distinct from the agent's
-     own status; the refusal is in the launch log.
+     allow-list, an emergency halt in force, marker or signing proxy failed).
+     Distinct from the agent's own status; the refusal is in the launch log.
 
 126  cannot execute
      run and wrap: the agent command was found but could not be executed (not

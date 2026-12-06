@@ -626,7 +626,8 @@
     "body-unreadable": "Operational: the request body could not be read (a dropped connection).",
     "bad-path": "Operational: the request path is malformed.",
     "upstream-error": "Operational: the upstream model API failed or was unreachable.",
-    "verifier-unavailable": "Operational: the gateway could not load its trust material and refuses everything. That is an outage, not an attack."
+    "verifier-unavailable": "Operational: the gateway could not load its trust material and refuses everything. That is an outage, not an attack.",
+    "halted": "Operator control: a person ordered every agent (or one owner's agents) stopped with 'agent-tag halt'. It is the response to a threat, not a finding about the agent, so it maps to none."
   },
   "rules": {
     "sigma/agent-tag-inventory.yml": {

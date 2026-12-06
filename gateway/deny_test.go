@@ -60,7 +60,7 @@ func TestEveryReasonHasAFix(t *testing.T) {
 		ReasonMalformed, ReasonDigestMismatch, ReasonStale, ReasonUnknownTag, ReasonBadSignature, ReasonExpired, ReasonNotYetValid, ReasonRevoked,
 		ReasonBindingHost, ReasonBindingLaunch, ReasonRevocationsStale, ReasonLaunchCertInvalid, ReasonLaunchCertExpired, ReasonDelegationInvalid,
 		ReasonDelegationExpired, ReasonDelegationRevoked, ReasonUndelegatedDevice, ReasonSignatureInvalid, ReasonReplay, ReasonNonceCacheFull, ReasonVerifierUnavailable,
-		DenyReceiptRoute, DenyToolScope, ReasonReceiptScopeWidened, ReasonReceiptMissing, ReasonReceiptMalformed, ReasonReceiptUntrustedKey, ReasonReceiptBadSignature, ReasonReceiptExpired,
+		DenyReceiptRoute, DenyToolScope, DenyHalted, ReasonReceiptScopeWidened, ReasonReceiptMissing, ReasonReceiptMalformed, ReasonReceiptUntrustedKey, ReasonReceiptBadSignature, ReasonReceiptExpired,
 		ReasonReceiptNotYetValid, ReasonReceiptRevoked, ReasonReceiptHost, ReasonReceiptStatusUnusable, ReasonReceiptWidened, ReasonReceiptOutlives,
 		ReasonReceiptPrincipal, ReasonReceiptDepth, ReasonReceiptParentMismatch, ReasonReceiptChainMismatch}
 	for _, r := range reasons {
