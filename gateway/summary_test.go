@@ -40,7 +40,7 @@ func TestSummaryAddsUpDenialsAndQuotas(t *testing.T) {
 	a.Add(r)
 
 	// Refusals that no rule decides.
-	for i := 0; i < 3; i++ {
+	for i := range 3 {
 		a.Add(LogRecord{V: LogVersion, Time: at(5 + i), Decision: DecisionRejected, Status: 401, DenyReason: DenyUntagged})
 	}
 	a.Add(LogRecord{V: LogVersion, Time: at(9), Decision: DecisionError, Status: 404, DenyReason: DenyNoRoute})
@@ -111,10 +111,10 @@ func TestSummarizeLog(t *testing.T) {
 
 func TestSummaryBounds(t *testing.T) {
 	a := NewAggregator()
-	for i := 0; i < maxSummaryDenials+20; i++ {
+	for i := range maxSummaryDenials + 20 {
 		a.Add(LogRecord{Time: t0, Decision: DecisionRejected, DenyReason: DenyPolicy, DenyRule: "r" + itoa(i)})
 	}
-	for i := 0; i < maxSummaryQuotas+20; i++ {
+	for i := range maxSummaryQuotas + 20 {
 		a.Add(LogRecord{Time: t0, Decision: DecisionForwarded, TagID: "t" + itoa(i), QuotaUse: []QuotaUse{{Rule: "q"}}})
 	}
 	s := a.Summary()

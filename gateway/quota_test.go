@@ -31,7 +31,7 @@ func TestQuotaBucketBurstAndRefill(t *testing.T) {
 	p := mustPolicy(t, `{"version":1,"quotas":[{"id":"rpm","requests_per_minute":6,"burst":3}]}`)
 	l := NewLimiter()
 	res := ok("agt2_a")
-	for i := 0; i < 3; i++ {
+	for i := range 3 {
 		if c := admit(l, p, res, t0, true); c.Exceeded {
 			t.Fatalf("request %d of the burst was refused", i+1)
 		}
@@ -55,7 +55,7 @@ func TestQuotaBucketBurstAndRefill(t *testing.T) {
 	}
 	// A long pause refills to the burst and no further.
 	later := t0.Add(time.Hour)
-	for i := 0; i < 3; i++ {
+	for i := range 3 {
 		if c := admit(l, p, res, later, true); c.Exceeded {
 			t.Fatalf("after the pause, request %d was refused", i+1)
 		}
@@ -81,7 +81,7 @@ func TestQuotaRefusedRequestCostsNothing(t *testing.T) {
 	l := NewLimiter()
 	res := ok("agt2_a")
 	admit(l, p, res, t0, true)
-	for i := 0; i < 5; i++ {
+	for range 5 {
 		if c := admit(l, p, res, t0, true); !c.Exceeded || c.Rule != "tight" {
 			t.Fatalf("%+v", c)
 		}
@@ -203,12 +203,12 @@ func TestQuotaSurvivesRulesChanging(t *testing.T) {
 	l := NewLimiter()
 	res := ok("agt2_a")
 	p := mustPolicy(t, `{"version":1,"quotas":[{"id":"rpm","requests_per_minute":60,"burst":10}]}`)
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		admit(l, p, res, t0, true)
 	}
 	// A reload with a smaller burst takes effect on the bucket that exists.
 	p2 := mustPolicy(t, `{"version":1,"quotas":[{"id":"rpm","requests_per_minute":60,"burst":2}]}`)
-	for i := 0; i < 2; i++ {
+	for i := range 2 {
 		if c := admit(l, p2, res, t0.Add(time.Hour), true); c.Exceeded {
 			t.Fatalf("request %d", i+1)
 		}
@@ -221,7 +221,7 @@ func TestQuotaSurvivesRulesChanging(t *testing.T) {
 func TestQuotaBucketLimit(t *testing.T) {
 	l := NewLimiter()
 	q := &QuotaRule{ID: "q", RequestsPerMinute: 1, Per: QuotaPerTag}
-	for i := 0; i < maxQuotaBuckets+10; i++ {
+	for i := range maxQuotaBuckets + 10 {
 		l.Admit([]*QuotaRule{q}, Result{TagID: "t" + itoa(i)}, t0, true)
 	}
 	if n := l.Len(); n > maxQuotaBuckets+1 {

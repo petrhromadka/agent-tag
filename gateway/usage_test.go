@@ -99,7 +99,7 @@ func TestUsageUnknownCases(t *testing.T) {
 	if _, ok, out := tapped(t, "application/json", []byte(`{"usage":{"input_tokens":1,"output_tokens":1}}`), 8, 429); ok || len(out) == 0 {
 		t.Error("an error response is not read")
 	}
-	gz := &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {"application/json"}, "Content-Encoding": {"gzip"}}, Body: io.NopCloser(strings.NewReader("\x1f\x8b"))}
+	gz := &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {"application/json"}, "Content-Encoding": {"gzip"}}, Body: io.NopCloser(strings.NewReader("\x1f\x8b"))}
 	tap := newUsageTap(gz, nil)
 	_, _ = io.ReadAll(gz.Body)
 	if _, ok := tap.Result(); ok {
@@ -145,7 +145,7 @@ func TestUsageIsChargedBeforeTheClientHasIt(t *testing.T) {
 		{"json without one", "anthropic_message_usage.json", "application/json", false, "", []int64{230}},
 	} {
 		body := fixture(t, c.file)
-		resp := &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {c.ct}}, Body: io.NopCloser(bytes.NewReader(body)), ContentLength: -1}
+		resp := &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {c.ct}}, Body: io.NopCloser(bytes.NewReader(body)), ContentLength: -1}
 		if c.length {
 			resp.ContentLength = int64(len(body))
 		}

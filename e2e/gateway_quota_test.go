@@ -296,7 +296,7 @@ func TestGatewayQuotas(t *testing.T) {
 		up := newUsageUpstream(t)
 		pol := writePolicy(t, `{"version":1,"quotas":[{"id":"one","requests_per_minute":1,"burst":1}]}`)
 		gw := startGateway(t, f.e, up.srv.URL, "observe", "--policy", pol)
-		for i := 0; i < 3; i++ {
+		for i := range 3 {
 			if status, _, body := post(t, f.valid(gw.url+"/anthropic/v1/messages", []byte(postBody))); status != 200 {
 				t.Fatalf("request %d: %d %s", i+1, status, body)
 			}
@@ -316,7 +316,7 @@ func TestGatewayQuotas(t *testing.T) {
 		up := newUsageUpstream(t)
 		pol := writePolicy(t, `{"version":1,"quotas":[{"id":"others","owners":["Somebody else"],"requests_per_minute":1,"burst":1}]}`)
 		gw := startGateway(t, f.e, up.srv.URL, "require", "--policy", pol)
-		for i := 0; i < 3; i++ {
+		for i := range 3 {
 			if status, _, body := post(t, f.valid(gw.url+"/anthropic/v1/messages", []byte(postBody))); status != 200 {
 				t.Fatalf("request %d: %d %s", i+1, status, body)
 			}
@@ -338,7 +338,7 @@ func TestGatewayDenyBodies(t *testing.T) {
 	target := gw.url + "/anthropic/v1/messages"
 
 	t.Run("untagged", func(t *testing.T) {
-		req, _ := http.NewRequest("POST", target, strings.NewReader(postBody))
+		req, _ := http.NewRequest(http.MethodPost, target, strings.NewReader(postBody))
 		req.Header.Set("Content-Type", "application/json")
 		status, hdr, body := post(t, req)
 		d := wantDeny(t, "untagged", status, hdr, body, 401, "untagged", "untagged", "")
@@ -448,7 +448,7 @@ func TestGatewayUpstreamIdentity(t *testing.T) {
 			t.Fatalf("observe mode forwards a failed proof: %d %s", status, b)
 		}
 		// 4. No proof at all, with identity fields of its own.
-		un, _ := http.NewRequest("POST", target, strings.NewReader(changed))
+		un, _ := http.NewRequest(http.MethodPost, target, strings.NewReader(changed))
 		un.Header.Set("Content-Type", "application/json")
 		un.Header.Set("Agent-Tag-Verified-Owner", "forged")
 		un.Header.Set("Agent-Tag-Launch", "forged")
@@ -577,7 +577,7 @@ func startAuthz(t *testing.T, e *env, mode string, extra ...string) *gwProc {
 	go func() { done <- c.Wait() }()
 	t.Cleanup(func() {
 		_ = c.Process.Kill()
-		<-done
+		t.Logf("gateway ended: %v", <-done)
 	})
 	select {
 	case url := <-out.found:
@@ -619,7 +619,7 @@ func TestGatewayAuthzQuotasAndIdentity(t *testing.T) {
 		t.Error("a refusal carries no identity")
 	}
 	// An untagged check is refused with the structured body and no identity.
-	req, _ := http.NewRequest("POST", target, strings.NewReader(postBody))
+	req, _ := http.NewRequest(http.MethodPost, target, strings.NewReader(postBody))
 	status, hdr, body = post(t, req)
 	wantDeny(t, "untagged check", status, hdr, body, 401, "untagged", "untagged", "")
 	if hdr.Get("Agent-Tag-Verified-Tag") != "" {

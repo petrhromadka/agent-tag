@@ -247,7 +247,7 @@ func (l *Limiter) Admit(rules []*QuotaRule, res Result, now time.Time, enforce b
 			break
 		}
 	}
-	counted := !(c.Exceeded && enforce)
+	counted := !c.Exceeded || !enforce
 	for i, it := range items {
 		if counted {
 			if it.q.RequestsPerMinute > 0 {

@@ -102,7 +102,7 @@ func TestGatewayUseDetailAndColumns(t *testing.T) {
 	if !strings.Contains(s, "3 responses had no usage that could be read") {
 		t.Errorf("the detail pane of the first quota names the unread responses:\n%s", s)
 	}
-	for i := 0; i < 3; i++ {
+	for range 3 {
 		m.Key(Key{Code: KeyDown})
 	}
 	if s := screen(m); !strings.Contains(s, "more would be refused in require mode") {

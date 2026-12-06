@@ -48,7 +48,7 @@ func TestIdentityHeaders(t *testing.T) {
 }
 
 func idReq(path, ct string) *http.Request {
-	r := httptest.NewRequest("POST", path, nil)
+	r := httptest.NewRequest(http.MethodPost, path, nil)
 	if ct != "" {
 		r.Header.Set("Content-Type", ct)
 	}

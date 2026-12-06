@@ -44,7 +44,8 @@ func (p *painter) gaugeStyle(frac float64) Style {
 // compact writes a count in few characters, three significant digits: 950,
 // 12.4k, 1.01M.
 func compact(n int64) string {
-	unit, div := "", 1.0
+	var unit string
+	var div float64
 	switch {
 	case n >= 1_000_000:
 		unit, div = "M", 1e6

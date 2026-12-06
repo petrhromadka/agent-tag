@@ -256,13 +256,22 @@ func (s *QuotaStat) Fill() float64 {
 // returns the number of lines that are not records.
 func SummarizeLog(r io.Reader, a *Aggregator) (skipped int, err error) {
 	err = telemetry.EachLine(r, func(_ int, line []byte) error {
-		var rec LogRecord
-		if json.Unmarshal(line, &rec) != nil || rec.V != LogVersion || rec.Time.IsZero() || rec.Decision == "" {
+		if rec, ok := parseRecord(line); ok {
+			a.Add(rec)
+		} else {
 			skipped++
-			return nil
 		}
-		a.Add(rec)
 		return nil
 	})
 	return skipped, err
+}
+
+// parseRecord decodes one line of a gateway log; a line that is not a record
+// of this version is not ok.
+func parseRecord(line []byte) (LogRecord, bool) {
+	var rec LogRecord
+	if err := json.Unmarshal(line, &rec); err != nil {
+		return LogRecord{}, false
+	}
+	return rec, rec.V == LogVersion && !rec.Time.IsZero() && rec.Decision != ""
 }
