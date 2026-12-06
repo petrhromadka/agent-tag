@@ -126,7 +126,7 @@ func (a *App) commandPage(d cmdDoc) string {
 			usage := f.Usage
 			switch f.Default {
 			case "":
-			case runtime.GOOS:
+			case runtime.GOOS, managedOSName(): // managed spells macOS "macos"
 				usage += " (default: the system agent-tag runs on)" // the pages must not depend on where they are generated
 			default:
 				usage += " (default " + f.Default + ")"
