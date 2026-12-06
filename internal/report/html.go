@@ -43,6 +43,7 @@ func (r *Report) WriteHTML(w io.Writer) error {
 		r.htmlEntities(&b, "hosts", "By host", "Host", r.Hosts, "Owners", "where the agents run")
 		r.htmlCloud(&b)
 		r.htmlEgress(&b)
+		r.htmlFiles(&b)
 		r.htmlTimeline(&b)
 		r.htmlTraffic(&b)
 		r.htmlToolCalls(&b)
@@ -64,10 +65,10 @@ func (r *Report) htmlHeader(b *strings.Builder) {
 	switch {
 	case r.GatewayOnly:
 		status, class = "Gateway log only", "idle"
-	case r.Totals.Total == 0 && r.Cloud == nil && r.Egress == nil:
+	case r.Totals.Total == 0 && r.Cloud == nil && r.Egress == nil && r.Files == nil:
 		status, class = "No agents found", "idle"
-	case r.Totals.Attention()+r.cloudAttention()+r.egressAttention() > 0:
-		status, class = fmt.Sprintf("%d need%s attention", r.Totals.Attention()+r.cloudAttention()+r.egressAttention(), plural(r.Totals.Attention()+r.cloudAttention()+r.egressAttention(), "s", "")), "warn"
+	case r.Totals.Attention()+r.cloudAttention()+r.egressAttention()+r.filesAttention() > 0:
+		status, class = fmt.Sprintf("%d need%s attention", r.Totals.Attention()+r.cloudAttention()+r.egressAttention()+r.filesAttention(), plural(r.Totals.Attention()+r.cloudAttention()+r.egressAttention()+r.filesAttention(), "s", "")), "warn"
 	}
 	b.WriteString("<header class=\"top\">\n")
 	b.WriteString("<div class=\"brand\"><svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" aria-hidden=\"true\"><path d=\"M4 4h9l7 7v9H4z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linejoin=\"round\"/><circle cx=\"9\" cy=\"9\" r=\"1.6\" fill=\"currentColor\"/></svg>agent-tag</div>\n")
@@ -95,6 +96,9 @@ func (r *Report) htmlHeader(b *strings.Builder) {
 		}
 		if r.Egress != nil {
 			b.WriteString("<a href=\"#egress\">AI egress</a>")
+		}
+		if r.Files != nil {
+			b.WriteString("<a href=\"#files\">Secret access</a>")
 		}
 		b.WriteString("<a href=\"#timeline\">Timeline</a>")
 	}

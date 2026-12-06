@@ -181,6 +181,8 @@ func (r *Report) WriteJSON(w io.Writer) error {
 		// Egress is the join of network telemetry with the verdicts and the AI
 		// endpoint catalog (docs/reconcile.md).
 		Egress *reconcile.Egress `json:"egress,omitempty"`
+		// Files is the join of file telemetry with the verdicts and the sensitive path list.
+		Files *reconcile.Files `json:"files,omitempty"`
 		// Changes is what changed since the earlier report of --compare.
 		Configs  []jsonConfig `json:"configuration"`
 		BOMs     []jsonBOM    `json:"bom"`
@@ -239,6 +241,7 @@ func (r *Report) WriteJSON(w io.Writer) error {
 	doc.Timelines = r.jsonTimelines()
 	doc.Cloud = r.Cloud
 	doc.Egress = r.Egress
+	doc.Files = r.Files
 	if t := r.ToolCalls; t != nil {
 		jt := &jsonToolCalls{Calls: t.Calls, Failed: t.Failed, Unattributed: t.Unattributed, Tools: t.Tools, Classes: t.Classes,
 			MCPServers: t.MCPServers, Launches: []jsonToolLaunch{}, Findings: []jsonFinding{}}
