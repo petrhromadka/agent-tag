@@ -228,20 +228,20 @@ func Decode(line []byte) (Record, time.Time, error) {
 // shippers read: invalid UTF-8, control characters (a newline would forge a
 // log line, an escape sequence would drive a terminal) and format characters
 // (bidirectional overrides, zero-width characters) are dropped, and the result
-// is cut at max bytes on a character boundary. It reports whether it cut.
-func Clean(s string, max int) (string, bool) {
+// is cut at limit bytes on a character boundary. It reports whether it cut.
+func Clean(s string, limit int) (string, bool) {
 	var b strings.Builder
 	cut := false
-	for i, w := 0, 0; i < len(s); i += w {
+	for i := 0; i < len(s); {
 		r, size := utf8.DecodeRuneInString(s[i:])
-		w = size
+		i += size
 		if r == utf8.RuneError {
 			continue // invalid UTF-8, which a JSON decoder has already turned into U+FFFD
 		}
-		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) || r == ' ' || r == ' ' {
+		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) || r == '\u2028' || r == '\u2029' {
 			continue
 		}
-		if b.Len()+size > max {
+		if b.Len()+size > limit {
 			cut = true
 			break
 		}

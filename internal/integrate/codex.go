@@ -1,7 +1,7 @@
 package integrate
 
 import (
-	"fmt"
+	"strconv"
 	"strings"
 )
 
@@ -36,7 +36,7 @@ func codexPlan(o Options) (*Plan, error) {
 		}
 		for _, ev := range o.auditEvents() {
 			b.WriteString("\n[[hooks." + ev + "]]\n\n[[hooks." + ev + ".hooks]]\n")
-			b.WriteString("type = \"command\"\ncommand = " + tomlString(o.toolCommand(o.codexShell(), Codex, ev)) + "\ntimeout = " + fmt.Sprint(toolHookTimeout) + "\n")
+			b.WriteString("type = \"command\"\ncommand = " + tomlString(o.toolCommand(o.codexShell(), Codex, ev)) + "\ntimeout = " + strconv.Itoa(toolHookTimeout) + "\n")
 		}
 		p.Enforced = true
 		p.Enforcement = "allow_managed_hooks_only (only honoured in requirements.toml) skips user, project, session and plugin hooks, managed hooks are trusted by policy without review, and [features] hooks = true pins hooks on. " +

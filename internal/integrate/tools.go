@@ -1,6 +1,7 @@
 package integrate
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 )
@@ -90,7 +91,7 @@ func (o Options) addToolHooks(ev hookEvents, mk func(event string) hook) {
 // validateAudit checks the audit options.
 func (o Options) validateAudit() error {
 	if o.RecordArgs && !o.Audit {
-		return fmt.Errorf("--record-args needs --audit")
+		return errors.New("--record-args needs --audit")
 	}
 	if !o.Audit {
 		return nil

@@ -417,7 +417,7 @@ func (j *reconcileJob) readGateway(r *reconcile.Reconciler, file string) error {
 }
 
 func (j *reconcileJob) readActionLog(r *reconcile.Reconciler, file string) error {
-	var rd io.Reader = j.a.Stdin
+	rd := j.a.Stdin
 	name := "stdin"
 	if file != "-" {
 		f, err := os.Open(file)
@@ -428,7 +428,7 @@ func (j *reconcileJob) readActionLog(r *reconcile.Reconciler, file string) error
 		rd, name = f, filepath.Base(file)
 	}
 	if err := r.ReadActionLog(rd, name); err != nil {
-		return fmt.Errorf("%s %s: %v", reconcile.ActionFormat, file, err)
+		return fmt.Errorf("%s %s: %w", reconcile.ActionFormat, file, err)
 	}
 	return nil
 }

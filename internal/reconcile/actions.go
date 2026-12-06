@@ -323,7 +323,7 @@ func launchNodes(nodes []*node) map[string]*node {
 			continue
 		}
 		isLauncher := n.group != nil && n.group.launcher == n
-		if cur := byID[n.launchID]; cur == nil || (isLauncher && !(cur.group != nil && cur.group.launcher == cur)) {
+		if cur := byID[n.launchID]; cur == nil || (isLauncher && (cur.group == nil || cur.group.launcher != cur)) {
 			byID[n.launchID] = n
 		}
 	}

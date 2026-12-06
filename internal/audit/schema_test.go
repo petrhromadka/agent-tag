@@ -28,7 +28,7 @@ func TestSchemaMatchesRecord(t *testing.T) {
 	}
 	var members []string
 	typ := reflect.TypeOf(Record{})
-	for i := 0; i < typ.NumField(); i++ {
+	for i := range typ.NumField() {
 		members = append(members, strings.Split(typ.Field(i).Tag.Get("json"), ",")[0])
 	}
 	var documented []string

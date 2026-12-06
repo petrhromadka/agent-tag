@@ -223,9 +223,9 @@ func TestHookHostileInput(t *testing.T) {
 					t.Errorf("not cleaned: tool %q session %q summary %q", r.Tool, r.SessionID, r.Summary)
 				}
 			}},
-		{"bidirectional and zero width", `{"tool_name":"Read","tool_input":{"file_path":"/tmp/a‮cod.exe​⁦x"}}`,
+		{"bidirectional and zero width", `{"tool_name":"Read","tool_input":{"file_path":"/tmp/a\u202ecod.exe\u200b\u2066x"}}`,
 			func(t *testing.T, r audit.Record, line string) {
-				if strings.ContainsAny(r.Summary, "‮​⁦") || r.Summary != "/tmp/acod.exex" {
+				if strings.ContainsAny(r.Summary, "\u202e\u200b\u2066") || r.Summary != "/tmp/acod.exex" {
 					t.Errorf("summary %q", r.Summary)
 				}
 			}},

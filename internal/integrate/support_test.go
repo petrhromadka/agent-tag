@@ -228,7 +228,7 @@ func TestAuditPlans(t *testing.T) {
 						t.Errorf("%s %s: tool hooks in a plan that did not ask for --audit", s.Integrate, osName)
 					}
 				}
-				if sup := supportOptions(s.Integrate, osName, true); s.Machine && !(s.Integrate == Crush && osName == "windows") {
+				if sup := supportOptions(s.Integrate, osName, true); s.Machine && (s.Integrate != Crush || osName != "windows") {
 					sup.Audit = true
 					if _, err := Generate(sup); err != nil {
 						t.Errorf("%s %s managed: %v", s.Integrate, osName, err)

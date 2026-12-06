@@ -41,7 +41,7 @@ func TestActionsSchemaMatchesTypes(t *testing.T) {
 	members := func(v any) []string {
 		var out []string
 		typ := reflect.TypeOf(v)
-		for i := 0; i < typ.NumField(); i++ {
+		for i := range typ.NumField() {
 			out = append(out, strings.Split(typ.Field(i).Tag.Get("json"), ",")[0])
 		}
 		sort.Strings(out)
