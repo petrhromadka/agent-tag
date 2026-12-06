@@ -33,6 +33,42 @@
       timeEl(r.time))));
   }
 
+  // sq quotes text for a POSIX shell: inside single quotes, and a single quote as '\''.
+  function sq(text) { return "'" + String(text).replace(/'/g, "'\\''") + "'"; }
+
+  // The verdicts 'agent-tag respond' acts on (--verdicts); a tag that is not a valid claim of an owner you know has
+  // nothing to revoke: the reasons below say the tag is not in any store, does not verify, or is revoked already.
+  const RESPOND_VERDICTS = ['untagged', 'claim-invalid', 'other-owner'];
+  const NOTHING_TO_REVOKE = ['unknown-tag', 'bad-signature', 'revoked'];
+
+  // respondCard: the next step after the verdict, as commands to copy (the page only reads: nothing here runs).
+  // 'respond' takes the alert as one JSON line on standard input, the way Wazuh's active response gives it, and acts
+  // only when this machine has that very process (same id, start time and executable hash) and the catalog knows the
+  // program (docs/connectors/wazuh.md#active-response). A pid alone would hit whoever reused it.
+  function respondCard(a, cat, device) {
+    if (cat === 'mine' || cat === 'verified') return null;
+    const items = [];
+    const canRespond = RESPOND_VERDICTS.includes(a.verdict) && a.pid > 1 && a.start && a.sha256;
+    if (canRespond) {
+      const msg = JSON.stringify({ command: 'add', parameters: { alert: { rule: { id: 'dashboard' }, data: {
+        event: 'agent-verdict', host: device, verdict: a.verdict, agent_pid: String(a.pid), agent_start: a.start, exe_path: a.image || '', exe_sha256: a.sha256, tag_id: a.tag_id || '',
+      } } } });
+      const base = 'printf \'%s\\n\' ' + sq(msg) + ' | agent-tag respond --wazuh --verdicts ' + a.verdict;
+      items.push({ title: 'Record that it was found', text: 'Prints one line that says the agent was found and touches nothing.', cmd: base + ' --action flag --log -' });
+      items.push({ title: 'Stop it', text: 'Sends SIGTERM, and SIGKILL after 5 seconds (Windows: ends the process). It acts only if this machine runs this very process, so a reused pid is safe. Read the risks first: docs/connectors/wazuh.md.', cmd: base + ' --action kill --log -', danger: true });
+    }
+    if (a.tag_id && !NOTHING_TO_REVOKE.includes(a.reason)) {
+      items.push({ title: 'Revoke its tag', text: 'Stops this tag everywhere the revocation list is read, for the owner who issued it. A running agent keeps running until a watch with --enforce=stop (or you) ends it.', cmd: 'agent-tag revoke ' + a.tag_id + ' --reason "..."' });
+    }
+    if (!items.length) {
+      items.push({ title: 'Look again, with more rights', text: 'The scan could not read the executable of this agent, which a response needs to be sure it acts on this process and no other. Run the scan as root or administrator.', cmd: 'sudo agent-tag scan --json' });
+    }
+    return card('Respond', 'shield', h('div', { class: 'ag-respond' },
+      h('p', { class: 'muted', text: 'This page only shows. Run a command in a shell on ' + device + ', as an account that can see the process.' }),
+      items.map((i) => h('div', { class: 'ag-resp-item', 'data-danger': i.danger ? '' : null },
+        h('h3', { text: i.title }), h('p', { class: 'muted small', text: i.text }), AT.cmdBlock(i.cmd, 'the ' + i.title.toLowerCase() + ' command')))));
+  }
+
   function mount() {
     const key = route().params.get('k') || '';
     const crumb = h('a', { class: 'crumb', href: '#/agents' }, icon('back', 14), 'Agents');
@@ -99,7 +135,7 @@
       for (const col of [tag, proc, tree]) { const h3 = col.querySelector('h3'); if (h3) h3.remove(); }
       const timeline = launchRows(a, d.launches);
       const kids = a.children || [];
-      body.replaceChildren(why,
+      body.replaceChildren(why, respondCard(a, cat, a.device || d.scan.device),
         h('div', { class: 'ag-grid' },
           card('Tag and owner', 'tag', tag, a.tag_id ? h('a', { href: '#/tags?id=' + encodeURIComponent(a.tag_id), text: 'Open in Tags' }) : null),
           card('Process', 'terminal', proc),

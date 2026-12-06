@@ -144,6 +144,11 @@ td.cell-act2 .gw-tl { min-height: 32px; }
 .tl-sum { flex: 1 1 0; min-width: 24px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: var(--fs-sm); }
 .tl-end { display: flex; justify-content: flex-end; padding-left: var(--sp-2); }
 .tl-end .badge { font-size: var(--fs-xs); line-height: 18px; }
+.bd-short { display: none; }
+@media (max-width: 720px) {
+  .tl-end .bd-long { display: none; }
+  .tl-end .bd-short { display: inline; }
+}
 
 .tl-detail { position: sticky; top: var(--sp-4); max-height: calc(100vh - 2 * var(--sp-4)); overflow: auto; padding: var(--sp-4); min-width: 0; }
 .tl-d-title { font-size: var(--fs-sm); text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin-bottom: var(--sp-2); }
@@ -154,6 +159,12 @@ td.cell-act2 .gw-tl { min-height: 32px; }
 .tl-hash { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .tl-hash .val { font-family: var(--mono); font-size: var(--fs-xs); overflow-wrap: anywhere; min-width: 0; }
 .tl-d-actions { margin-top: var(--sp-4); }
+/* The request behind a call that a require_approval rule held (v80): the state first, then the facts, the call, the command. */
+.tl-approval { margin-top: var(--sp-4); padding: var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); min-width: 0; }
+.tl-approval > h4:first-child { margin-top: 0; }
+.tl-approval-state { margin: 0 0 var(--sp-3); font-size: var(--fs-sm); display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-2); }
+.tl-approval .tl-pre { background: var(--surface); }
+.tl-approval p:last-child { margin-bottom: 0; }
 .tl-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .tl-bars li { display: grid; grid-template-columns: minmax(0, 9em) minmax(0, 1fr) 3em; gap: 10px; align-items: center; font-size: var(--fs-sm); }
 .tl-bar-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

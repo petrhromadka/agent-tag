@@ -98,18 +98,21 @@ type TimelineEvent struct {
 	Sensitive []string `json:"sensitive,omitempty"`
 	// AuthZEN is what the AuthZEN policy decision point answered (allow, deny,
 	// would-deny or error) and AuthZENReason its reason (docs/authzen.md).
-	AuthZEN       string   `json:"authzen,omitempty"`
-	AuthZENReason string   `json:"authzen_reason,omitempty"`
-	Status        string   `json:"status,omitempty"`
-	ExitCode      *int     `json:"exit_code,omitempty"`
-	MCPServer     string   `json:"mcp_server,omitempty"`
-	MCPTool       string   `json:"mcp_tool,omitempty"`
-	CallID        string   `json:"call_id,omitempty"`
-	DurationMS    int64    `json:"ms,omitempty"`
-	ArgsSHA256    string   `json:"args_sha256,omitempty"`
-	ArgsBytes     int      `json:"args_bytes,omitempty"`
-	Args          string   `json:"args,omitempty"`
-	Cut           []string `json:"truncated,omitempty"`
+	AuthZEN       string `json:"authzen,omitempty"`
+	AuthZENReason string `json:"authzen_reason,omitempty"`
+	// Approval is set on a call that a require_approval rule matched: what
+	// the rule did and what has become of the request since.
+	Approval   *TimelineApproval `json:"approval,omitempty"`
+	Status     string            `json:"status,omitempty"`
+	ExitCode   *int              `json:"exit_code,omitempty"`
+	MCPServer  string            `json:"mcp_server,omitempty"`
+	MCPTool    string            `json:"mcp_tool,omitempty"`
+	CallID     string            `json:"call_id,omitempty"`
+	DurationMS int64             `json:"ms,omitempty"`
+	ArgsSHA256 string            `json:"args_sha256,omitempty"`
+	ArgsBytes  int               `json:"args_bytes,omitempty"`
+	Args       string            `json:"args,omitempty"`
+	Cut        []string          `json:"truncated,omitempty"`
 
 	// Verdicts and launches.
 	Verdict string `json:"verdict,omitempty"`
@@ -162,6 +165,44 @@ const (
 	stateRecorded    = "recorded"
 	stateNotRecorded = "not-recorded"
 )
+
+// States of a call that a require_approval rule matched. They are the states
+// of the Approvals page, plus approvalWouldHold (report mode: the call ran) and
+// approvalUnlisted (the request is not in the approvals directory any more).
+const (
+	approvalWaiting   = "waiting"
+	approvalApproved  = "approved"
+	approvalExpired   = "expired"
+	approvalUsed      = "used"
+	approvalWouldHold = "would-hold"
+	approvalUnlisted  = "unlisted"
+)
+
+// TimelineApproval joins a tool call of the action log to its request in the
+// approvals directory (docs/approvals.md). The rule and the request id come
+// from the action record; the state, the call as a person would read it, the
+// rule's message and the command that approves come from the request, and are
+// read again on every request, since a person can approve at any time.
+type TimelineApproval struct {
+	// Gate is what the record says: required (a rule held the call, or in
+	// report mode would have) or granted (an approval let it through).
+	Gate string `json:"gate"`
+	// State is waiting, approved, expired, used, would-hold or unlisted.
+	State   string `json:"state"`
+	Request string `json:"request,omitempty"`
+	Rule    string `json:"rule,omitempty"`
+	Message string `json:"message,omitempty"`
+	// Call is the tool and what it was asked to do, with secret-looking
+	// values replaced: the text 'agent-tag approve' prints.
+	Call string `json:"call,omitempty"`
+	// Until is when the approval ends (RFC 3339), Once says it is good for one
+	// use, ApprovedBy is the short id of the approver key.
+	Until      string `json:"until,omitempty"`
+	Once       bool   `json:"once,omitempty"`
+	ApprovedBy string `json:"approved_by,omitempty"`
+	// Command is what a person runs to approve the request.
+	Command string `json:"command,omitempty"`
+}
 
 // TimelineSource says whether a kind of event has data for this launch and,
 // when it has none, why and what turns it on.
@@ -248,6 +289,9 @@ type timelineBase struct {
 	events  []TimelineEvent
 	cut     map[string]int
 	found   bool
+	// approvals says that a tool call matched a require_approval rule, so the
+	// answer depends on the approvals directory.
+	approvals bool
 }
 
 type timelineCache struct {
@@ -314,7 +358,11 @@ func (s *Server) serveTimeline(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, errors.New("no record of this launch in the launch log, the action log or the gateway log, and no agent runs under it"))
 		return
 	}
-	sig := base.sig + "|" + strconv.FormatInt(base.built.UnixNano(), 10) + "|" + liveSig(live)
+	var aps *ApprovalsPayload
+	if base.approvals {
+		aps = s.approvalsPayload(r.Context())
+	}
+	sig := base.sig + "|" + strconv.FormatInt(base.built.UnixNano(), 10) + "|" + liveSig(live) + "|" + approvalsSig(aps)
 	s.tl.mu.Lock()
 	if f := s.tl.final[launch]; f != nil && f.sig == sig {
 		b := f.blob
@@ -323,7 +371,7 @@ func (s *Server) serveTimeline(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.tl.mu.Unlock()
-	p := s.assembleTimeline(launch, base, live)
+	p := s.assembleTimeline(launch, base, live, aps)
 	body, err := json.Marshal(p)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, err)
@@ -406,6 +454,12 @@ func (s *Server) buildTimeline(launch, sig string) (*timelineBase, error) {
 	s.fillCardFromTags(&b.card)
 	tools, toolsOK, toolErr := readTools(s.src.ActionLog, launch, b.cut)
 	b.events = append(b.events, tools...)
+	for i := range tools {
+		if tools[i].Approval != nil {
+			b.approvals = true
+			break
+		}
+	}
 	mins, gwOK, gwErr := readGatewayMinutes(s.src.GatewayLog, launch, b.cut)
 	b.events = append(b.events, mins...)
 	cfg, cfgSrc := s.configEvents(b.card.Kind)
@@ -810,6 +864,7 @@ func toolEvent(r *audit.Record, at time.Time, n int) TimelineEvent {
 	ev.Event = r.Phase
 	setScope(&ev, r)
 	setAuthZEN(&ev, r)
+	setApproval(&ev, r)
 	setFinding(&ev, r)
 	toolTone(&ev)
 	return ev
@@ -830,6 +885,7 @@ func finishTool(ev *TimelineEvent, r *audit.Record, at time.Time) {
 	}
 	setScope(ev, r)
 	setAuthZEN(ev, r)
+	setApproval(ev, r)
 	setFinding(ev, r)
 	if ev.Summary == "" {
 		ev.Summary = clean(r.Summary, maxTimelineText)
@@ -877,11 +933,45 @@ func setAuthZEN(ev *TimelineEvent, r *audit.Record) {
 	ev.AuthZENReason = clean(r.AuthZENReason, audit.MaxSummary)
 }
 
+// setApproval notes that a require_approval rule matched the call, with what
+// the record says; the state is first what the record implies, and is read
+// from the approvals directory when the timeline is assembled
+// (resolveApprovals).
+func setApproval(ev *TimelineEvent, r *audit.Record) {
+	if r.Approval == "" || ev.Approval != nil {
+		return
+	}
+	a := &TimelineApproval{
+		Gate: r.Approval, Request: clean(r.ApprovalRequest, 64), Rule: clean(r.ApprovalRule, 128), ApprovedBy: clean(r.ApprovedBy, 64),
+	}
+	switch {
+	case r.Approval == audit.ApprovalGranted:
+		a.State = approvalApproved
+	case r.Decision == audit.Deny:
+		a.State = approvalWaiting
+	default:
+		a.State = approvalWouldHold
+	}
+	ev.Approval = a
+}
+
+// holds reports whether the call is stuck at a person: the request waits, or
+// it is no longer listed, or a rule would have held it.
+func (a *TimelineApproval) holds() bool {
+	return a.State == approvalWaiting || a.State == approvalUnlisted || a.State == approvalWouldHold
+}
+
 func toolTone(ev *TimelineEvent) {
 	switch {
+	case ev.Approval != nil && ev.Decision == audit.Deny:
+		// A call held for an approval is not a denial: a deny rule says "denied".
+		ev.Tone = ""
+		if ev.Approval.holds() {
+			ev.Tone = "warn"
+		}
 	case audit.IsDenied(ev.Decision):
 		ev.Tone = "bad"
-	case ev.Decision == audit.Ask, ev.Scope == audit.ScopeWouldDeny, ev.AuthZEN == audit.AuthZENWouldDeny:
+	case ev.Decision == audit.Ask, ev.Scope == audit.ScopeWouldDeny, ev.AuthZEN == audit.AuthZENWouldDeny, ev.Approval != nil && ev.Approval.State == approvalWouldHold:
 		ev.Tone = "warn"
 	case ev.Status == audit.StatusError, ev.Finding != "":
 		ev.Tone = "warn"
@@ -1208,13 +1298,14 @@ func (s *Server) timelineSources(card *TimelineCard, c timelineCounts, cfg cfgSo
 
 // assembleTimeline adds what the running agent knows (its processes) to the
 // built part and fills in what no event gives.
-func (s *Server) assembleTimeline(launch string, b *timelineBase, live []Agent) *TimelinePayload {
+func (s *Server) assembleTimeline(launch string, b *timelineBase, live []Agent, aps *ApprovalsPayload) *TimelinePayload {
 	p := &TimelinePayload{
 		LaunchID: launch, Device: s.src.Device, Time: s.now().UTC().Format(time.RFC3339),
 		Card: b.card, Counts: map[string]int{}, Truncated: b.cut,
 	}
 	p.Sources = append([]TimelineSource(nil), b.sources...)
 	events := append([]TimelineEvent(nil), b.events...)
+	resolveApprovals(events, aps)
 	if len(live) > 0 {
 		a := live[0]
 		p.Card.State = "running"
@@ -1290,6 +1381,73 @@ func (s *Server) assembleTimeline(launch string, b *timelineBase, live []Agent) 
 		p.Card.Frameworks = framework.Default().Verdict(p.Card.Verdict, p.Card.Reason).IDs()
 	}
 	return p
+}
+
+// approvalsSig says what of the approvals directory the answer depends on.
+func approvalsSig(p *ApprovalsPayload) string {
+	if p == nil {
+		return ""
+	}
+	var sb strings.Builder
+	for _, r := range p.Requests {
+		fmt.Fprintf(&sb, "%s/%s/%s/%s;", r.Request, r.State, r.Expires, r.Previous)
+	}
+	return sb.String()
+}
+
+// resolveApprovals sets the state of every call that a require_approval rule
+// matched from the request in the approvals directory: waiting, approved (with
+// the end of the approval), expired or used. A call whose request is gone from
+// the directory (requests nobody answered leave it after a day) keeps what its
+// record says. events is a copy of the cached events; the approvals it points
+// to are copied before they change.
+func resolveApprovals(events []TimelineEvent, p *ApprovalsPayload) {
+	byID := map[string]*Approval{}
+	if p != nil {
+		for i := range p.Requests {
+			byID[p.Requests[i].Request] = &p.Requests[i]
+		}
+	}
+	for i := range events {
+		ev := &events[i]
+		if ev.Approval == nil {
+			continue
+		}
+		a := *ev.Approval
+		ev.Approval = &a
+		r := byID[a.Request]
+		switch {
+		case r != nil:
+			a.Rule = firstNonEmpty(a.Rule, clean(r.Rule, 128))
+			a.Message = clean(r.Message, audit.MaxSummary)
+			a.Call = clean(requestCall(r), maxTimelineArgs)
+			a.Command = clean(r.Command, 128)
+			switch {
+			case r.State == "approved":
+				a.State, a.Until, a.Once, a.ApprovedBy = approvalApproved, r.Expires, r.Once, firstNonEmpty(r.ApprovedBy, a.ApprovedBy)
+			case r.Previous == "expired":
+				a.State = approvalExpired
+			case r.Previous == "used":
+				a.State = approvalUsed
+			case a.Gate == audit.ApprovalGranted:
+				// Granted once, and the approval is no longer there, for another reason.
+				a.State = approvalExpired
+			case ev.Decision == audit.Deny:
+				a.State = approvalWaiting
+			}
+		case ev.Decision == audit.Deny && a.Gate == audit.ApprovalRequired:
+			a.State = approvalUnlisted
+		}
+		toolTone(ev)
+	}
+}
+
+// requestCall is the call of a request as 'agent-tag approve' prints it.
+func requestCall(r *Approval) string {
+	if r.Detail != "" {
+		return r.Tool + ": " + r.Detail
+	}
+	return r.Tool
 }
 
 // fillLiveCard fills what the launch log did not say from the live agent.

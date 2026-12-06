@@ -27,6 +27,9 @@ deb:
   compression: gzip
 rpm:
   compression: gzip
+  # nfpm writes os.Hostname() into the rpm when this is omitted, so two builds on two machines (the release candidate and
+  # the build that checks it, on two CI runners) differ in the bytes. A fixed name keeps the package reproducible.
+  buildhost: agent-tag-release
 
 contents:
   - src: "@BIN@"

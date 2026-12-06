@@ -17,6 +17,17 @@
 .ap-until svg { flex: none; }
 .ap-until.ending { color: var(--untagged-ink); }
 .ap-text > .cmd { margin-top: 4px; }
+/* The approval states of internal/ui/tokens.go (v78): one hue each on the Approvals page and the timeline. */
+.badge[data-state="waiting"] { background: var(--state-waiting-bg); color: var(--state-waiting-ink); }
+.badge[data-state="approved"] { background: var(--state-approved-bg); color: var(--state-approved-ink); }
+.badge[data-state="expired"] { background: var(--state-expired-bg); color: var(--state-expired-ink); }
+.badge[data-state="used"] { background: var(--state-used-bg); color: var(--state-used-ink); }
+.ap-whose { font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.ap-link { white-space: normal; }
+/* the row a link from the timeline asked for (#/approvals?r=...) */
+.ap-row[data-target] { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.ap-row:focus { outline: none; }
+.ap-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 
 .ap-how { padding: var(--sp-4) var(--sp-5) var(--sp-5); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-3); max-width: 70ch; margin: 0 auto; text-align: left; }
 .ap-how p { margin: 0; overflow-wrap: anywhere; }
@@ -24,7 +35,7 @@
 /* the overview card */
 .ov-appr .ov-body { padding: 0; }
 .ov-appr .ap-row { padding: 10px var(--sp-4); }
-.ov-appr .ap-badges { width: 96px; }
+.ov-appr .ap-badges { width: 112px; }
 .ov-appr .ov-more { border-top: 1px solid var(--border); }
 .ov-appr .ov-teach { padding: var(--sp-4); }
 

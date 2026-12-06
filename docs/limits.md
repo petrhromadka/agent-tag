@@ -832,6 +832,35 @@ does not show:
 5. **The "more below" shadow** is a CSS technique (`background-attachment: local`); a browser without it
    shows the list without the shadow, still as tall as its rows up to the limit and scrollable.
 
+## Approvals and response (v80)
+
+What the joined approvals and the Respond card of the dashboard do not do ([Dashboard](dashboard.md#approvals-on-the-timeline-and-the-respond-card)).
+
+1. **The state is the directory's, now.** A call that waited an hour ago and was approved since says "Approved until ...", not
+   what it said when it was refused. A request nobody answered leaves the directory after a day (`approval.RequestTTL`), and
+   the call then says "Held" with that reason; an approval that ended, or one for one use that was used, says "Expired" or
+   "Used" only while its request is listed. The action log keeps "granted" and the approver key for good.
+2. **The join key is the request id in the record.** A log without `approval_request` (records of a version before v49, or
+   another hook) has no join, and its calls look as they did. A request the dashboard cannot read (an approvals directory
+   that is not the one the hook wrote to: `--approvals` or `$AGENT_TAG_APPROVALS` must name the same one) leaves every
+   call "waiting" by the record, which is the safe reading.
+3. **The owner and agent names are the store's.** A request whose tag is not in this machine's store (another machine's
+   tag, a forged id) shows no names, only the tag id the request claims.
+4. **The Respond card only shows commands.** They are for a shell on the machine; the `printf` form is for POSIX shells
+   (Windows needs the same JSON line on standard input some other way). "Stop it" ends a process: `respond` checks the
+   pid, start time and executable hash against the process table and the agent catalog, but the card cannot know that
+   the agent is not in the middle of work a person wants. The commands are for `untagged`, `claim-invalid` and
+   `other-owner` verdicts only; no card for yours and verified agents. The commands were run for real only in
+   the `flag` form, against a process that had already ended (`skipped: no process`); `kill` and a live `flag` were
+   not run against a live agent in this version's checks, and nothing was run against a Wazuh manager.
+5. **"Revoke its tag"** is offered whenever the agent names a tag and the reason of its verdict is not `unknown-tag`,
+   `bad-signature` or `revoked`, including the tag of another trusted owner; only the owner's key can sign the
+   revocation, and the command fails otherwise.
+6. **The link from a row is in the details.** A row of the timeline is a tree item that selects, so the link to
+   Approvals is in the details beside it (one more click), not on the row.
+7. **Framework links** go to the list page of the OWASP sources and the page of the ATLAS id; ATLAS ids of a release newer
+   than the pinned one may have no page, and the OWASP pages may move. Nothing is fetched by the dashboard.
+
 ## Emergency halt and approved calls
 
 1. **A halt in your own store is only as strong as your account.** An agent that runs as you can delete
@@ -1452,6 +1481,9 @@ What the archives and the `.deb` and `.rpm` packages of a release ([Install](ins
    from a terminal do not set that flag. The Windows `.zip` has no installer and no Authenticode signature.
 9. **Removing a package keeps the user's data.** Keys, tags, registries and logs are in the user's own state directory and are not the
    package's: `apt purge` and `dnf remove` leave them, as they should.
+10. **The `.rpm` names a build host that is not the build machine.** nfpm writes the machine's host name into the package unless it
+    is told one, which made two builds on two CI runners differ (found in v80's pull request, which the reproducible-build job
+    refused). `packaging/nfpm/nfpm.yaml.in` now says `agent-tag-release`, so `rpm -qi` shows that and not where it was built.
 
 ## One verdict language (v78)
 

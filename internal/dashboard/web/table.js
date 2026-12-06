@@ -160,6 +160,35 @@
     const f = a.frameworks || {};
     return FRAMEWORKS.flatMap(([k]) => f[k] || []);
   }
+
+  // frameworkURL: the page that explains an id. ATLAS has one page per technique, mitigation and tactic
+  // (atlas.mitre.org/techniques/AML.T0073, /mitigations/AML.M0026, /tactics/AML.TA0007, all checked on 2026-12-06).
+  // The OWASP lists have one page for the whole list (the sources of rules/frameworks.json). An id this pattern does
+  // not know has no link. The dashboard itself never loads these: the link is a plain anchor that a person follows.
+  const OWASP = {
+    ASI: 'https://genai.owasp.org/2025/12/09/owasp-top-10-for-agentic-applications-the-benchmark-for-agentic-security-in-the-age-of-autonomous-ai/',
+    LLM: 'https://genai.owasp.org/llm-top-10/',
+    NHI: 'https://owasp.org/www-project-non-human-identities-top-10/2025/top-10-2025/',
+  };
+  function frameworkURL(id) {
+    if (/^AML\.TA\d{4}$/.test(id)) return 'https://atlas.mitre.org/tactics/' + id;
+    if (/^AML\.T\d{4}(\.\d{3})?$/.test(id)) return 'https://atlas.mitre.org/techniques/' + id;
+    if (/^AML\.M\d{4}$/.test(id)) return 'https://atlas.mitre.org/mitigations/' + id;
+    if (/^ASI\d{2}$/.test(id)) return OWASP.ASI;
+    if (/^LLM\d{2}:\d{4}$/.test(id)) return OWASP.LLM;
+    if (/^NHI\d{1,2}:\d{4}$/.test(id)) return OWASP.NHI;
+    return null;
+  }
+  // frameworkLink: the id as a link that opens in another tab without sending the dashboard's address (or its
+  // token) along, or as plain code when there is no page for it.
+  function frameworkLink(id, names) {
+    const url = frameworkURL(id);
+    const name = (names || {})[id];
+    const code = h('code', { text: id });
+    if (!url) return h('span', { class: 'fw-id', title: name || null }, code, name ? ' ' + name : '');
+    return h('span', { class: 'fw-id' },
+      h('a', { class: 'fw-link', href: url, target: '_blank', rel: 'noopener noreferrer', title: (name ? name + ' - ' : '') + 'open ' + id + ' in a new tab' }, code, name ? ' ' + name : ''));
+  }
   function frameworksBlock(a) {
     const f = a.frameworks;
     if (!f || !frameworkIDs(a).length) return null;
@@ -168,7 +197,7 @@
       h('p', { class: 'fw-title', text: 'Threat frameworks' }),
       h('dl', { class: 'fw-list' }, FRAMEWORKS.filter(([k]) => (f[k] || []).length).map(([k, label]) => h('div', { class: 'fw-row' },
         h('dt', { text: label }),
-        h('dd', {}, f[k].map((id) => h('span', { class: 'fw-id', title: names[id] || null }, h('code', { text: id }), names[id] ? ' ' + names[id] : '')))))));
+        h('dd', {}, f[k].map((id) => frameworkLink(id, names)))))));
   }
 
   // enforceBlock says what enforcement did about an agent whose tag no longer holds.
@@ -791,6 +820,8 @@
 
   AT.agentTable = agentTable;
   AT.agentDetail = { whyBlock, tagColumn, processColumn, treeColumn, summaryText, copySummary, accountName };
+  AT.frameworkLink = frameworkLink;
+  AT.frameworkURL = frameworkURL;
   AT.agentKey = agentKey;
   AT.explainVerdict = explain;
 })();
