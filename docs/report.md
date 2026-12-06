@@ -88,6 +88,18 @@ A long table is cut at 200 rows; the counts above it always include everything.
 
 ![The Tool calls section on a 390 pixel phone in dark mode: one card per launch](img/report-tool-calls-390-dark.png)
 
+## Agent timelines
+
+When the report has tool calls or gateway requests joined to launches (`reconcile --action-log`,
+`--gateway-log`), the HTML report draws the **timeline of its top six agents** as static SVG (no
+script, light and dark, printable): the agents that need a look first, then the newest. One lane for
+the launch, one for the span of its tool calls and one for its gateway requests, on a shared time
+axis, with the counts written into the bars and refusals and failures marked at the end of the bar.
+A lane the input has nothing for says `not recorded` and names the flag. Every drawing is followed
+by the same facts as a sentence, the Markdown report has them as a list and the JSON report as a
+`timelines` member. The report only has the totals the reconciler joined, so a bar is a span with a
+count; [the dashboard](dashboard.md#agent-timeline) shows each event of a launch.
+
 ## The HTML file
 
 The page is one file, built to stay that way:

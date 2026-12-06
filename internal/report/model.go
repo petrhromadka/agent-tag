@@ -226,6 +226,8 @@ type Report struct {
 	TimelineNarrow Timeline
 	Traffic        *Traffic
 	ToolCalls      *ToolCalls
+	// Timelines are the top agents' activity along a time axis, as static SVG in the HTML report.
+	Timelines []AgentTimeline
 	// Configs are the inventories of the inputs that carry one, in input
 	// order.
 	Configs []Configuration

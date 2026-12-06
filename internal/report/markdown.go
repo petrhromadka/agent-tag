@@ -85,6 +85,7 @@ func (r *Report) WriteMarkdown(w io.Writer) error {
 		r.mdTimeline(&b)
 		r.mdTraffic(&b)
 		r.mdToolCalls(&b)
+		r.mdTimelines(&b)
 		r.mdConfigs(&b)
 		r.mdBOMs(&b)
 		ok := r.OK()

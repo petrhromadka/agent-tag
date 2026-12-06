@@ -235,6 +235,7 @@ func Build(opt Options, reports []*reconcile.Report, reportNames []string, logs 
 		r.Hosts[i].Aliases = aliases[r.Hosts[i].Name]
 	}
 	r.attachTraffic()
+	r.buildTimelines()
 	r.Timeline = buildTimeline(r.Agents, maxBuckets)
 	r.TimelineNarrow = buildTimeline(r.Agents, maxBucketsNarrow)
 	r.Actions = actions(r)

@@ -88,6 +88,7 @@
       const copy = AT.agentDetail.copySummary(AT.agentDetail.summaryText(a, cat));
       copy.className = 'btn';
       actions.replaceChildren(copy,
+        a.launch_id ? h('a', { class: 'btn btn-primary', href: '#/agent/' + encodeURIComponent(a.launch_id) }, icon('pulse', 14), 'Activity timeline') : null,
         h('a', { class: 'btn', href: '#/agents?q=' + encodeURIComponent(String(a.pid)) }, 'Show in the list'));
 
       const why = AT.agentDetail.whyBlock(a, cat);

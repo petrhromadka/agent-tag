@@ -76,6 +76,7 @@ Linux, macOS and Windows.
 | v37 | UI redesign: dashboard shell, overview with an agent map, agent page, command palette; `top` posture bar and fleet gauge (done) | A dashboard that read as a set of pages, not a security product: no single view of fleet health, no page per agent, no search across pages; a `top` header that counted but did not judge |
 | v53 | OpenTelemetry in and out: `reconcile --input otel:`, `audit import otel:`, the `unaudited-session` finding, `reconcile --format otlp` and `report --otlp`, and the Activity tab of `top` (done) | An audit trail that only existed where an agent's hooks ran, while Claude Code and Codex already export every tool decision and result as OpenTelemetry; verdicts that only agent-tag's own files could carry into an OTLP backend; a `top` that showed who the agents are and not what they did |
 
+| v50 | Agent activity timeline: `#/agent/<launch id>` in the dashboard joins the launch, `watch` verdicts, tool calls, configuration and drift, gateway minutes, processes and enforcement, with filters, an activity chart and the command for every source that is not recorded; the report draws its top agents' timelines as static SVG (done) | A tag that says whose agent it is, a log that says what it did, and no view that joined them: the launch, the tool calls and the gateway requests of one session were three files, and a source that was not recorded looked like nothing happened |
 | v39 | MCP, skill, hook and rules-file inventory with artifact hashes, a signed allow-list published through the registry, and drift: `agent-tag inventory`, `allow`, `scan --inventory` (done) | Agent inventory that stopped at the process: no view of the MCP servers, skills, hooks and rules files an agent loads, no hash of the artifact itself, no way to say which are approved, and no finding for a hook a repository plants |
 | v42 | Tamper-evident logs and an evidence bundle: `seq` and `prev` on the launch, action and gateway logs, signed checkpoints, `agent-tag audit verify`, `evidence export` and `evidence verify` (done) | Logs that anyone with the account could edit, delete, reorder or cut off without a trace; no way to hand an auditor the logs, the reconcile output and the tags as one file that checks offline |
 
@@ -1404,6 +1405,33 @@ that showed.
   tables, the risks of the active response and the limits.
 - Found by the real API: the `wazuh-cdb` target works unchanged against a 4.14.11 manager, including
   the reload.
+
+### v50: Agent activity timeline
+
+- `#/agent/<launch id>` in [the dashboard](dashboard.md#agent-timeline): one launch as a vertical
+  timeline that joins the launch (and its refusal), the verdicts of `watch`, the tool calls of
+  `agent-tag hook` (runs of four or more are one collapsible group; each row has the tool, what it
+  was aimed at and the decision), the MCP servers and skills the agent was configured with and what
+  drifted since the baseline, the gateway requests per minute with refusals, the processes it
+  started and the enforcement records. `/api/timeline?launch=<id>` serves it.
+- A header with the agent card (owner, purpose, tag, mode, account, host, command), an activity
+  chart with a band for the rows in view, kind chips with counts, *Needs a look*, a search box, all
+  in the address; details beside the list.
+- A source with nothing for the launch says "not recorded" and shows the command that records it,
+  with the launch's own tag id and agent kind; it is never empty space.
+- The list is windowed (about 25 rows in the page for 10,000 events) and is a tree for the
+  keyboard and for screen readers. Hostile text in a log is shown as text.
+- The HTML report draws the timeline of its top six agents as static SVG, and the Markdown and JSON
+  reports carry the same facts.
+- Checked: a test with the logs of one session (a launch, 50 tool calls, 3 gateway minutes, one
+  drift, another launch's records mixed in) that lists every event in order and once; hostile
+  summaries, missing sources, 10,000 calls, cuts, caching, bad launch ids; the windowing, grouping and
+  keyboard model under node; the contrast of every token the page uses; the real binary against
+  the logs in a temporary home; Chrome at 1280 and 390 pixels in light and dark.
+- Not done: see [Activity timeline in limits](limits.md#agent-activity-timeline). The
+  timeline does not verify the hash chains of v42 or the receipts of v43 (the card shows what the start
+  record says), framework ids (v45) are not populated, an untagged agent has no timeline, and Firefox,
+  Safari and a screen reader were not tried.
 
 ### v47: Fleet view with history
 

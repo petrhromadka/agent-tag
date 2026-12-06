@@ -26,6 +26,7 @@ bar, the history or a screenshot. `--open` opens the browser for you.
 | Overview | Fleet health at a glance: the posture, a map of every running agent, five counts, what needs attention, launches over 24 hours, the last reconcile report, the gateway and the tags | The pages below |
 | Agents | Every agent running now with its verdict, the reason, the tag, the account, and the processes it started. Search, filter by verdict, sort, details | A live scan, as [`agent-tag scan`](scan.md) |
 | Agent | One running agent: the verdict and why, the tag and owner, the process and image, the process tree and its launch log records | The same scan and the launch log |
+| Agent timeline | One launch as a vertical timeline: the launch and its refusal, `watch`'s verdicts, every tool call (grouped, collapsible), the MCP servers and skills it was configured with and what drifted, gateway requests per minute with refusals, the processes it started, enforcement. Filters, an activity chart, and for every source that has nothing, the command that records it | The launch log, the [action log](audit.md), the gateway log, the [inventory](inventory.md) baseline and the live scan |
 | Tags | The tags in your store and in pulled registries with their status on this machine, and the revoked tag ids | As `list --tags` and `list --revoked` |
 | Launch log | Every launch, refusal and attach the launchers recorded, and what `watch` saw | The launch log (`launches.jsonl`) |
 | Reconcile | A report written by [`agent-tag reconcile`](reconcile.md), with the agents, findings, inputs and gateway usage | `--report <file>` |
@@ -52,6 +53,9 @@ What each page adds beyond the table:
   explained, the tag and owner, the process with its image and hash, the processes it started and
   the launch log records of its launch, with copy buttons. Open it from the agent map, the attention
   list, the search palette, a row's details or `o` on a row; Backspace goes back to the list.
+- **Agent timeline** (`#/agent/<launch id>`) is the whole story of one launch, see
+  [Agent timeline](#agent-timeline) below. Open it from an agent's page ("Activity timeline"), from
+  a launch in the Launch log, or from a launch of the Gateway page.
 - **Agents** searches name, pid, tag, owner, reason and account; filters by verdict; sorts; groups by
   verdict, owner or agent product; explains each reason code in plain words in the detail view; shows
   the processes an agent started as a tree; marks agents that appeared, changed verdict or are gone since
@@ -98,6 +102,73 @@ valid tag of your own key; `Verified` a valid tag of another key you trust; `Oth
 of a trusted owner that is not you; `Claim invalid` a claim that does not hold (the reason says
 which check failed); `Untagged` a known agent that runs with no tag. Like scan, run it as root or
 administrator to see other accounts' agents.
+
+## Agent timeline
+
+`#/agent/<launch id>` joins what the logs on this machine say about one launch, ordered by time.
+The launch id is the key every log shares (the launch log, the [action log](audit.md) of
+`agent-tag hook`, the gateway log), so the page needs no input beyond the files the dashboard
+already reads.
+
+![An agent's activity timeline: the card, an activity chart, the sources, and the events](img/timeline/timeline-desktop-light.png)
+
+**What is on it**
+
+| Kind | Where it comes from | What a row says |
+| --- | --- | --- |
+| Launch | The launch log: `start`, `stop`, `refused`, `attach` | That it started and with what command, that it stopped and the exit code, or that it was refused and why |
+| Verdicts | `agent-start`, `agent-change` and `agent-stop` records of [`watch`](scan.md) | The verdict when watch first saw it and each time it changed (a revocation turns *Mine* into *Claim invalid* on the timeline), with the reason |
+| Tool calls | The action log. A `pre` and a `post` record of one call are one row | The tool, what it was aimed at (the program, the file, the host, `server/tool`), the decision, whether it failed, how long it took. Runs of four or more calls are one collapsible group, which says how many were refused or failed |
+| Configuration | The baseline of [`inventory baseline`](inventory.md), compared with the files on this machine now | What the agent was configured with (MCP servers, skills, hooks, rules files, with their hashes), and each artifact that is new, changed or removed since |
+| Gateway | The gateway log (`--gateway-log`) | One row per minute: requests, forwarded, refused, errors, what would be refused in observe mode, and the reasons |
+| Processes | The live scan, while the agent runs | The agent process and each process it started, with pid and depth |
+| Enforcement | `enforced` records of [`watch --enforce`](scan.md#enforce-revocation-that-reaches-running-agents) | What the enforcer did about a tag that no longer holds, and the outcome |
+
+The header is the **agent card**: owner, purpose, agent and product, tag (a link to the Tags page),
+launch mode, account, host, command, gateway and exit code, from the launch log and the tag, and the
+sub-agent and the delegation receipts of a launch that ran under [receipts](receipts.md). Above the
+list, an **activity chart** puts tool calls and gateway requests per slot on one time axis, with
+refusals and failures hatched and red, and the launch, the verdicts, enforcement and configuration
+as marks; the band behind it shows which rows are in view, and a press on the chart jumps to that
+time. It repeats what the list says; the list is the way in for the keyboard and screen readers.
+
+**Sources that are not recorded.** A source with nothing for this launch is not left as empty
+space. A strip under the chart lists all seven with a word for each ("140", "not recorded"), and a
+box for every one that is missing says why and gives the command that records it, ready to copy:
+`agent-tag integrate <agent> --tag <tag id> --managed --audit` for tool calls,
+`agent-tag dashboard --gateway-log gateway.jsonl` for the gateway, `agent-tag inventory baseline`
+for the configuration, `agent-tag watch` for verdicts and `agent-tag watch --enforce=report` for
+enforcement. The tag id and the agent kind in the command are the launch's own.
+
+![A launch with only the launch log: every other source says what is missing and how to record it](img/timeline/missing-desktop-light.png)
+
+**Filters.** The kind chips (with their counts) show only the kinds you press, *Needs a look* keeps
+what was refused, failed, changed, new or enforced, and the search box takes words that every
+matching event must contain (a tool, a target, a reason, an MCP server, a pid). Filters are in the
+address (`#/agent/<id>?kinds=tool,gateway&q=npm&attn=1`), so a view can be linked. The
+page links back to the Agents page and to the launch in the Launch log, and to the running agent's
+own page when it runs.
+
+**Keyboard.** The list is a tree: Tab moves to it, then Up and Down, Home and End, PageUp and
+PageDown move between rows, Right opens a group and Left closes it (or goes to its group), Enter
+opens or closes a group, and the details beside the list follow the row. `/` searches, Backspace
+goes back to the Agents page. Screen readers get `tree`, `treeitem` with levels, positions and
+`aria-expanded`, and every refusal and failure has a word as well as a colour.
+
+**Ten thousand events.** The list is windowed: the rows in view and a few around them are in the
+page, every row has the same height, so a launch with 10,000 calls costs what one with 30 does
+(about 25 rows in the page, the model builds its rows in milliseconds). The server reads each log
+once per change (by size and modification time) and filters by launch id before it parses, keeps at
+most the newest 20,000 tool calls and 20,000 gateway minutes of a launch (the page says what was
+cut) and answers a second request from its cache or with a 304.
+
+**Hostile text.** The tool, the target, the command and the reasons come from logs that an agent's
+own hooks write, so they are treated as text everywhere: the server drops control and
+bidirectional characters and cuts each field, and the page only ever puts text into the page
+(`textContent`), never markup.
+
+The same timeline is in the [fleet report](report.md#agent-timelines) for its top agents, as
+static SVG.
 
 ## Enforcement state
 
@@ -184,6 +255,7 @@ page: the shape can change between versions.
 | `/api/report` | The `--report` file, with the agents grouped; 404 when none was given |
 | `/api/gateway` | The `--gateway-log` file added up, with the newest 1000 requests; 404 when none was given |
 | `/api/approvals` | The requests that wait for a person first, then the approved ones, with the `approve` command of each; an empty list without any |
+| `/api/timeline?launch=ID` | The activity timeline of one launch: the agent card, the sources with what each recorded, and the events in time order. ID is a launch id (32 lowercase hex digits); 404 when no log names it and no agent runs under it |
 | `/api/fleet?days=N` | The fleet overview: totals, worst hosts, spreading agents, silent hosts, N days of trend (default 30, at most 365); 404 without `--fleet` |
 | `/api/fleet/hosts` | One row per host |
 | `/api/fleet/host?key=K` | One host: its agents and its reports; K is the `key` of a row; 404 for an unknown key |
@@ -213,5 +285,7 @@ embedded files are served compressed with ETags, so a refresh of unchanged data 
 | Hosts | [view](img/dashboard/hosts-desktop-light.png) | [view](img/dashboard/hosts-desktop-dark.png) | [view](img/dashboard/hosts-phone-light.png) | [view](img/dashboard/hosts-phone-dark.png) |
 | One host | [view](img/dashboard/host-desktop-light.png) | [view](img/dashboard/host-desktop-dark.png) | [view](img/dashboard/host-phone-light.png) | [view](img/dashboard/host-phone-dark.png) |
 | Changes | [view](img/dashboard/changes-desktop-light.png) | [view](img/dashboard/changes-desktop-dark.png) | [view](img/dashboard/changes-phone-light.png) | [view](img/dashboard/changes-phone-dark.png) |
+| Agent timeline | [view](img/timeline/timeline-desktop-light.png) | [view](img/timeline/timeline-desktop-dark.png) | [view](img/timeline/timeline-phone-light.png) | [view](img/timeline/timeline-phone-dark.png) |
+| Agent timeline, sources not recorded | [view](img/timeline/missing-desktop-light.png) | [view](img/timeline/missing-desktop-dark.png) | [view](img/timeline/missing-phone-light.png) | [view](img/timeline/missing-phone-dark.png) |
 | Agent page | [view](img/dashboard/agent-desktop-light.png) | [view](img/dashboard/agent-desktop-dark.png) | | |
 | Search palette | | [view](img/dashboard/palette-desktop-dark.png) | | |

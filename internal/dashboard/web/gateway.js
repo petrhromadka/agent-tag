@@ -367,8 +367,9 @@
                 l.rejected ? h('div', { class: 'gw-refused-n' }, icon('x', 11), l.rejected + ' refused') : null]),
               td('Sent / received', h('span', { class: 'num nowrap', text: bytes(l.request_bytes) + ' / ' + bytes(l.response_bytes) })),
               td('Last request', [timeEl(l.last), h('div', { class: 'cell-sub', text: ago(l.last) })]),
-              td('', h('button', { type: 'button', class: 'gw-btn', 'aria-pressed': String(st.launch === key), 'data-fk': 'launch-' + key,
-                'aria-label': 'Show requests of ' + (l.launch_id ? shortId(l.launch_id) : 'untagged traffic'), text: 'Show requests', onclick: () => { setFilter('launch', key); shell.requests.scrollIntoView({ block: 'start' }); } }), 'cell-act2'));
+              td('', [h('button', { type: 'button', class: 'gw-btn', 'aria-pressed': String(st.launch === key), 'data-fk': 'launch-' + key,
+                'aria-label': 'Show requests of ' + (l.launch_id ? shortId(l.launch_id) : 'untagged traffic'), text: 'Show requests', onclick: () => { setFilter('launch', key); shell.requests.scrollIntoView({ block: 'start' }); } }),
+                l.launch_id ? h('a', { class: 'gw-btn gw-tl', href: '#/agent/' + encodeURIComponent(l.launch_id), 'aria-label': 'Activity timeline of ' + shortId(l.launch_id), text: 'Timeline' }) : null], 'cell-act2'));
           }))),
         ),
         list.length > LIM ? h('div', { class: 'card-body gw-more' }, h('button', { type: 'button', class: 'gw-btn', 'data-fk': 'launches-more',
