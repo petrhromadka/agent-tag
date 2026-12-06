@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -110,7 +111,7 @@ func TestReconcileInventory(t *testing.T) {
 	account := user.Name
 	profile := func(i int, name, process string) map[string]any {
 		return map[string]any{
-			"Timestamp": "2026-12-01T09:0" + fmt.Sprint(i) + ":00Z", "AgentId": fmt.Sprintf("a1000000-0000-0000-0000-00000000000%d", i),
+			"Timestamp": "2026-12-01T09:0" + strconv.Itoa(i) + ":00Z", "AgentId": fmt.Sprintf("a1000000-0000-0000-0000-00000000000%d", i),
 			"AgentName": name, "Platform": "LocalAgents", "Version": "1.0.0", "LifecycleStatus": "Active", "Vendor": "Example",
 			"DeviceName": host, "AccountName": account, "RelatedProcess": process, "TrustedProcess": "true", "AutoApprove": "false",
 		}

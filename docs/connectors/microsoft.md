@@ -180,7 +180,7 @@ Use one app registration per connector so a leaked secret opens only that door.
 6. Provoke a known case: start an agent without `agent-tag run`, reconcile again and confirm the process is listed `untagged`/`unverified` and that the rule raises an alert after its next run.
 7. Record the result: the date, the tenant (its name only), the connector and Graph/ARM versions, the number of rows pulled, the number of slices and splits, any 429, the watchlist or blob item count, the alert id of step 6, and any deviation from this page, in the project's live-test log; then change the status of this section from "not live-tested" to "live-tested on <date>" only for the connectors that passed.
 
-## Sources read (2026-12-04)
+## Sources read (2026-12-04; the inventory source 2026-12-06)
 
 - https://learn.microsoft.com/en-us/graph/api/security-security-runhuntingquery (request body, permissions ThreatHunting.Read.All)
 - https://learn.microsoft.com/en-us/graph/api/resources/security-api-overview (100,000 rows, 45 calls per minute, 3 minutes, 50 MB, 429 on the CPU allocation)
@@ -188,3 +188,5 @@ Use one app registration per connector so a leaked secret opens only that door.
 - https://learn.microsoft.com/en-us/rest/api/securityinsights/watchlists/create-or-update?view=rest-securityinsights-2025-09-01 and .../delete (202, uploadStatus InProgress cannot be deleted)
 - https://learn.microsoft.com/en-us/azure/sentinel/watchlists-create (3.8 MB local upload, 500 MB through Azure Storage)
 - https://learn.microsoft.com/en-us/rest/api/storageservices/put-blob (x-ms-blob-type required, x-ms-version, 201 Created)
+- https://learn.microsoft.com/en-us/defender-xdr/advanced-hunting-agentsinfo-table (the `AgentsInfo` columns, `LifecycleStatus` values) and https://techcommunity.microsoft.com/blog/microsoftthreatprotectionblog/now-generally-available-discover-local-ai-agents-with-microsoft-defender/4568216 (local agent discovery, general availability 2026-10-29)
+- https://zerototrust.tech/discover-local-ai-agents-microsoft-defender-endpoint/, https://securesein.com/blog/defender-local-ai-agent-protection/ and https://en.ittrip.xyz/windows-defender/defender-ai-agent-discovery (practitioners' queries: the members of `RawAgentInfo.localAgentMetadata`, `autoApprove` and `trustedProcess` as strings, one record per change of a profile)

@@ -48,7 +48,7 @@ func part(t *testing.T, q string) (shards, shard int) {
 // prefix-0 to prefix-(n-1).
 func profileRows(prefix string, n int) []map[string]any {
 	var rows []map[string]any
-	for i := 0; i < n; i++ {
+	for i := range n {
 		rows = append(rows, map[string]any{
 			"Timestamp": "2026-12-01T09:00:00Z", "AgentId": fmt.Sprintf("%s-%d", prefix, i), "AgentName": "Claude Code",
 			"Platform": "LocalAgents", "Version": "2.1.0", "LifecycleStatus": "Active", "Vendor": "Anthropic",

@@ -38,6 +38,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -147,7 +148,7 @@ func parseLookback(s string) (time.Duration, error) {
 	if n, ok := strings.CutSuffix(s, "d"); ok {
 		days, err := strconv.Atoi(n)
 		if err != nil || days <= 0 {
-			return 0, fmt.Errorf("not a number of days")
+			return 0, errors.New("not a number of days")
 		}
 		return time.Duration(days) * 24 * time.Hour, nil
 	}
@@ -239,7 +240,7 @@ func (s *inventorySource) page(ctx context.Context, shards, shard int, agents *[
 		Results []json.RawMessage `json:"results"`
 	}
 	if err := json.Unmarshal(resp.Body, &shape); err != nil {
-		return false, fmt.Errorf("advanced hunting response for the inventory (%s): not the {\"schema\": [...], \"results\": [...]} JSON of runHuntingQuery: %v", part, err)
+		return false, fmt.Errorf("advanced hunting response for the inventory (%s): not the {\"schema\": [...], \"results\": [...]} JSON of runHuntingQuery: %w", part, err)
 	}
 	collect := func(a telemetry.InventoryAgent) error { *agents = append(*agents, a); return nil }
 	if err := agentsinfo.Read(bytes.NewReader(resp.Body), collect); err != nil {
