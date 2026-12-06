@@ -2,6 +2,7 @@ package cli
 
 import (
 	"crypto/ed25519"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -112,7 +113,7 @@ func (a *App) issue(args []string) int {
 	out := fs.String("out", "", "also write the tag to this file")
 	asJSON := a.jsonFlag(fs)
 	var hosts, launch, modes repeated
-	var users, exes, exeFiles, signers, links multi
+	var users, exes, exeFiles, signers, links, identities, repos, requesters multi
 	fs.Var(&hosts, "host", "allow only this host name (repeatable, \"*.example.com\" allowed)")
 	fs.Var(&users, "user", "allow only this account: uid:<n>, sid:<S-1-...>, user:<name> or upn:<name@domain> (repeatable)")
 	thisUser := fs.Bool("this-user", false, "allow only the account running this command (its uid, or its SID on Windows)")
@@ -123,6 +124,9 @@ func (a *App) issue(args []string) int {
 	fs.Var(&modes, "mode", "allow the agent to run in this permission mode and the ones below it: interactive (default), auto-approve or bypass (repeatable). 'run' refuses a command line that asks for a looser mode ('agent-tag catalog show <kind>' lists the flags)")
 	configClaim := fs.String("config", "", "approved: 'run', 'wrap' and 'attach' refuse to start or tag the agent while its configuration (hooks, MCP servers, skills, rules files) has artifacts on no trusted allow-list, whatever --config-gate says (see docs/inventory.md)")
 	fs.Var(&links, "link", "record an id of this agent in another system as name=value, e.g. oidc_sub=<id> (repeatable)")
+	fs.Var(&identities, "cloud-identity", "name a cloud agent this tag vouches for, which runs on no endpoint: github-app:<slug>, github-bot:<login>[bot] or github-actor-agent:<name> (repeatable; 'agent-tag reconcile --input github-audit:<file>' and 'git:<repo>' judge it, docs/cloud-agents.md)")
+	fs.Var(&repos, "repo", "with --cloud-identity: the repositories the cloud agent may work in, owner/name or owner/* (repeatable)")
+	fs.Var(&requesters, "requester", "with --cloud-identity: the people who may ask the cloud agent to act, github-user:<login> (repeatable)")
 	scopeFile := fs.String("scope", "", "sign what the agent may do: a JSON file of allow and deny lists over tools, classes, commands, paths, mcp_servers, mcp_tools, hosts and args, or - for stdin ('agent-tag hook' enforces it, docs/approvals.md)")
 	statusURI := fs.String("status-uri", "", "the URI of the key's status list (RFC-to-be 10100) the tag points at, for a list you publish at a URL; chosen once per key, default urn:agent-tag:status-list:<key id>")
 	noStatus := fs.Bool("no-status", false, "leave out the status claim: the tag can then only be revoked through the revocation list")
@@ -164,6 +168,10 @@ func (a *App) issue(args []string) int {
 	}
 	linkMap, err := parseLinks(links)
 	if err != nil {
+		a.errorf("%v", err)
+		return exitUsage
+	}
+	if err := (&tag.Payload{Identities: identities, Requesters: requesters}).CheckIssuable(); err != nil {
 		a.errorf("%v", err)
 		return exitUsage
 	}
@@ -219,11 +227,16 @@ func (a *App) issue(args []string) int {
 	token, err := tag.Sign(priv, tag.Payload{
 		V: tag.Version, ID: id, KID: kid, Owner: *owner, Agent: *agent, Kind: *kind,
 		Purpose: *purpose, IssuedAt: now.Unix(), ExpiresAt: now.Add(d).Unix(), Hosts: hosts,
-		Users: users, Exe: exes, Launch: launch, Modes: modes, Config: *configClaim, Identity: *identityBinding, Links: linkMap, ToolScope: toolScope, Status: status,
+		Users: users, Exe: exes, Launch: launch, Modes: modes, Config: *configClaim, Identity: *identityBinding,
+		Identities: identities, Repos: repos, Requesters: requesters, Links: linkMap, ToolScope: toolScope, Status: status,
 	})
 	if err != nil {
 		release()
-		a.errorf("%v", err)
+		if msg := err.Error(); errors.Is(err, tag.ErrMalformed) && (strings.Contains(msg, "identities") || strings.Contains(msg, "repos") || strings.Contains(msg, "requesters")) {
+			a.failf("--cloud-identity takes github-app:<slug>, github-bot:<login>[bot], github-actor-agent:<name> or git-email:<address>, --repo owner/name or owner/*, --requester github-user:<login>, and a wildcard only as the name of a repo (docs/cloud-agents.md)", "%v", err)
+		} else {
+			a.errorf("%v", err)
+		}
 		return exitUsage
 	}
 	t, err := tag.Parse(token)
@@ -312,6 +325,11 @@ type tagInfo struct {
 	Launch  []string `json:"launch,omitempty"`
 	Modes   []string `json:"modes,omitempty"`
 	Config  string   `json:"config,omitempty"`
+	// Identities, Repos and Requesters are the cloud claims: the GitHub
+	// identities the tag vouches for, where they may work and who may ask them.
+	Identities []string `json:"identities,omitempty"`
+	Repos      []string `json:"repos,omitempty"`
+	Requesters []string `json:"requesters,omitempty"`
 	// IdentityBinding is "required" for a tag with the identity binding: the
 	// launcher refuses to start the agent without a verified identity token.
 	IdentityBinding string            `json:"identity_binding,omitempty"`
@@ -346,6 +364,7 @@ func infoOf(t *tag.Tag) *tagInfo {
 		V: t.V, ID: t.ID, KID: t.KID, Owner: t.Owner, Agent: t.Agent, Kind: t.Kind, Purpose: t.Purpose,
 		Issued: t.Issued().Format(time.RFC3339), Expires: t.Expires().Format(time.RFC3339), Hosts: t.Hosts,
 		Users: t.Users, Exe: t.Exe, Launch: t.Launch, Modes: t.Modes, Config: t.Config, IdentityBinding: t.Identity, Links: t.Links, Scope: nonEmptyScope(t.ToolScope), Status: t.StatusRef(), Identity: identity.FromLinks(t.Links),
+		Identities: t.Identities, Repos: t.Repos, Requesters: t.Requesters,
 	}
 	ti.setLinkStates(nil)
 	return ti
@@ -511,7 +530,8 @@ func (a *App) printTagLinks(state string, t *tag.Tag, extra []field, states map[
 	lists := []struct {
 		name    string
 		entries []string
-	}{{"hosts", t.Hosts}, {"users", t.Users}, {"exe", t.Exe}, {"launch", t.Launch}, {"modes", t.Modes}}
+	}{{"hosts", t.Hosts}, {"users", t.Users}, {"exe", t.Exe}, {"launch", t.Launch}, {"modes", t.Modes},
+		{"cloud identities", t.Identities}, {"repos", t.Repos}, {"requesters", t.Requesters}}
 	for _, l := range lists {
 		if len(l.entries) > 0 {
 			fields = append(fields, field{l.name, strings.Join(l.entries, "; ")})

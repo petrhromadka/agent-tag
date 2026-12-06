@@ -11,8 +11,10 @@ import (
 	"bytes"
 	"crypto/ed25519"
 	"flag"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -116,6 +118,13 @@ var (
 	T7       = "agt2_" + tag.Fingerprint(pubOf(Mine)) + "_0000000000000007"
 	T8       = "agt2_" + tag.Fingerprint(pubOf(Mine)) + "_0000000000000008"
 	Unknown  = "agt2_" + tag.Fingerprint(pubOf(Mine)) + "_deadbeefdeadbeef"
+	// C1, C2 and C3 are the tags of cloud agents (docs/cloud-agents.md): C1
+	// vouches for the Copilot cloud agent in the repositories of acme for
+	// alice and bob, C2 for the release-bot App in acme/api for bob, C3 is of
+	// the other owner and vouches for triage-agent[bot] in acme.
+	C1 = "agt2_" + tag.Fingerprint(pubOf(Mine)) + "_00000000000000c1"
+	C2 = "agt2_" + tag.Fingerprint(pubOf(Mine)) + "_00000000000000c2"
+	C3 = "agt2_" + tag.Fingerprint(pubOf(Other)) + "_00000000000000c3"
 )
 
 // T4Expires is when T4 expires; T5Revoked is when T5 is revoked.
@@ -219,6 +228,21 @@ func Tags() map[string]string {
 			V: tag.Version, ID: T8, KID: fpMine, Owner: "Platform team", Agent: "refactor-bot", Kind: "claude-code",
 			Purpose: "refactoring", IssuedAt: Issued.Unix(), ExpiresAt: Expires.Unix(), Modes: []string{"auto-approve"},
 		}),
+		C1: mustSign(Mine, tag.Payload{
+			V: tag.Version, ID: C1, KID: fpMine, Owner: "Platform team", Agent: "copilot-web", Kind: "copilot-cloud-agent",
+			Purpose: "fixes for the web team", IssuedAt: Issued.Unix(), ExpiresAt: Expires.Unix(),
+			Identities: []string{"github-actor-agent:Copilot"}, Repos: []string{"acme/*"}, Requesters: []string{"github-user:alice", "github-user:bob"},
+		}),
+		C2: mustSign(Mine, tag.Payload{
+			V: tag.Version, ID: C2, KID: fpMine, Owner: "Platform team", Agent: "release-bot-app", Kind: "custom",
+			Purpose: "release pull requests", IssuedAt: Issued.Unix(), ExpiresAt: Expires.Unix(),
+			Identities: []string{"github-app:release-bot"}, Repos: []string{"acme/api"}, Requesters: []string{"github-user:bob"},
+		}),
+		C3: mustSign(Other, tag.Payload{
+			V: tag.Version, ID: C3, KID: fpOther, Owner: "Data team", Agent: "triage-agent", Kind: "custom",
+			Purpose: "issue triage", IssuedAt: Issued.Unix(), ExpiresAt: Expires.Unix(),
+			Identities: []string{"github-bot:triage-agent[bot]"}, Repos: []string{"acme/*"},
+		}),
 	}
 }
 
@@ -279,6 +303,13 @@ func Config() reconcile.Config {
 		Tag: func(id string) (string, string, bool) {
 			tok, ok := tags[id]
 			return tok, "registry", ok
+		},
+		Tags: func() []reconcile.TagSource {
+			var out []reconcile.TagSource
+			for _, id := range slices.Sorted(maps.Keys(tags)) {
+				out = append(out, reconcile.TagSource{Token: tags[id], Source: "registry"})
+			}
+			return out
 		},
 		Revocations: tag.Revocations{rl},
 		Launchers: reconcile.Launchers{

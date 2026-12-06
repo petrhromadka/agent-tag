@@ -72,7 +72,7 @@ type Agent struct {
 	// LLMDomains are the model API domains the agent calls by default.
 	LLMDomains []string `json:"llm_domains"`
 	// Class says what kind of product the agent is: ClassCLI (the default
-	// when empty), ClassDesktop, ClassEditor or ClassExtension. Only a
+	// when empty), ClassDesktop, ClassEditor, ClassExtension or ClassCloud. Only a
 	// product with process names of its own is matched in process telemetry;
 	// an editor or an extension that runs inside the editor has none, on
 	// purpose, because the name of an editor would flag every session.
@@ -106,6 +106,11 @@ type Agent struct {
 	// documents (what 'agent-tag managed' generates and verifies), per
 	// operating system.
 	Managed []ManagedFile `json:"managed,omitempty"`
+	// Identity is how the agent shows up on the platform it works on (the
+	// audit log actor, the bot, the commit author and the trailers), as its
+	// vendor documents it. A cloud agent has one, and an agent with a local
+	// program may document one too (docs/cloud-agents.md).
+	Identity *Identity `json:"identity,omitempty"`
 }
 
 // Classes of agent products.
@@ -302,9 +307,15 @@ func Parse(data []byte) (*Catalog, error) {
 			c.shims = append(c.shims, marker{text: normalize(s), agent: a})
 		}
 		switch a.Class {
-		case "", ClassCLI, ClassDesktop, ClassEditor, ClassExtension:
+		case "", ClassCLI, ClassDesktop, ClassEditor, ClassExtension, ClassCloud:
 		default:
-			return nil, fmt.Errorf("agent %s: class must be cli, desktop, editor or extension, not %q", a.Name, a.Class)
+			return nil, fmt.Errorf("agent %s: class must be cli, desktop, editor, extension or cloud, not %q", a.Name, a.Class)
+		}
+		if a.ClassOf() == ClassCloud && (len(a.ProcessNames) > 0 || len(a.CmdlineMarkers) > 0 || len(a.Shims) > 0) {
+			return nil, fmt.Errorf("agent %s: a cloud agent has no process on an endpoint, so it has no process names, markers or shims", a.Name)
+		}
+		if err := a.checkIdentity(); err != nil {
+			return nil, err
 		}
 		for _, x := range a.Executables {
 			if x.OS != "linux" && x.OS != "macos" && x.OS != "windows" {
@@ -606,6 +617,10 @@ func (a *Agent) searchText() []string {
 	text = append(text, a.LLMDomains...)
 	for _, x := range a.Executables {
 		text = append(text, x.Path)
+	}
+	if id := a.Identity; id != nil {
+		text = append(text, id.Actors...)
+		text = append(text, id.Bots...)
 	}
 	return text
 }

@@ -388,6 +388,210 @@
         }
       }
     },
+    "cloud": {
+      "type": "object",
+      "description": "Present when an audit log export or a repository was given (--input github-audit:<file>, --input git:<directory>): the verdicts of the cloud agents, which run on a vendor's servers and leave no process on an endpoint. A session's verdict rests on the platform's audit log; a commit's on a git author or trailer, which git does not authenticate. See docs/cloud-agents.md.",
+      "required": ["counts", "sessions", "repos"],
+      "properties": {
+        "counts": {
+          "type": "object",
+          "required": ["events", "sessions", "verified", "mine", "other_owner", "claim_invalid", "untagged", "commits", "commits_verified", "commits_other_owner", "commits_claim_invalid", "commits_untagged", "repos", "findings"],
+          "properties": {
+            "events": {"type": "integer", "description": "Audit log events about agents that were read."},
+            "ignored": {
+              "type": "integer",
+              "description": "Bot events that no tag and no catalog entry names an agent for; omitted when none."
+            },
+            "sessions": {"type": "integer"},
+            "verified": {"type": "integer"},
+            "mine": {"type": "integer", "description": "Verified sessions under a tag of your own key."},
+            "other_owner": {"type": "integer"},
+            "claim_invalid": {"type": "integer"},
+            "untagged": {"type": "integer"},
+            "commits": {"type": "integer", "description": "Commits an agent is on, however judged."},
+            "commits_verified": {"type": "integer"},
+            "commits_other_owner": {"type": "integer"},
+            "commits_claim_invalid": {"type": "integer"},
+            "commits_untagged": {"type": "integer"},
+            "attributed": {
+              "type": "integer",
+              "description": "Commits that only name a local agent in a trailer, which no tag could bind: attributed, not judged; omitted when none."
+            },
+            "repos": {"type": "integer"},
+            "findings": {"type": "integer"}
+          }
+        },
+        "sessions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["sources", "verdict", "evidence", "actor", "mine", "events"],
+            "properties": {
+              "session": {
+                "type": "string",
+                "description": "The agent_session_id; absent for the events of an agent that carry none, which are grouped by actor, repository and requester."
+              },
+              "sources": {
+                "type": "array",
+                "items": {
+                  "enum": ["github-audit", "git"]
+                },
+                "description": "The inputs the session shows in."
+              },
+              "verdict": {
+                "enum": ["verified", "other-owner", "claim-invalid", "untagged"]
+              },
+              "reason": {
+                "type": "string",
+                "description": "The reason of a claim-invalid verdict: expired, not-yet-valid, revoked, binding-mismatch:repo, binding-mismatch:requester or trailer-only."
+              },
+              "detail": {"type": "string"},
+              "evidence": {
+                "enum": ["audit-log", "commit-author", "commit-trailer"],
+                "description": "What says the agent did the work: the platform-written audit log, the author of a commit (git does not authenticate it) or a trailer a person typed (a claim)."
+              },
+              "actor": {"type": "string", "description": "The actor as the records name it."},
+              "identity": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "The identities claim entries the actor can be named by."
+              },
+              "catalog_agent": {"type": "string"},
+              "kind": {"type": "string"},
+              "tag_id": {"type": "string"},
+              "kid": {"type": "string"},
+              "owner": {"type": "string"},
+              "agent": {"type": "string"},
+              "purpose": {"type": "string"},
+              "mine": {"type": "boolean"},
+              "tag_source": {"type": "string"},
+              "repos": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "The repositories of the session, owner/name."
+              },
+              "requesters": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "The people who asked the agent, github-user:<login>."
+              },
+              "events": {"type": "integer"},
+              "commits": {"type": "integer"},
+              "first": {"type": "string"},
+              "last": {"type": "string"},
+              "workflow_write": {
+                "type": "boolean",
+                "description": "The token scopes of the session show the permission to write workflow files."
+              },
+              "token_scopes": {"type": "string"},
+              "findings": {
+                "type": "array",
+                "items": {"type": "string"}
+              },
+              "notes": {
+                "type": "array",
+                "items": {"type": "string"}
+              },
+              "frameworks": {"$ref": "#/$defs/frameworks"}
+            }
+          },
+          "description": "Agent sessions, worst verdict first."
+        },
+        "commits": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["commit", "actor", "author", "evidence"],
+            "properties": {
+              "commit": {"type": "string"},
+              "actor": {"type": "string", "description": "The agent as the commit shows it."},
+              "time": {"type": "string"},
+              "repo": {"type": "string"},
+              "subject": {"type": "string"},
+              "author": {"type": "string"},
+              "committer": {"type": "string"},
+              "session": {"type": "string"},
+              "verdict": {
+                "enum": ["verified", "other-owner", "claim-invalid", "untagged"],
+                "description": "Absent for a commit that only names a local agent in a trailer: attributed, not judged."
+              },
+              "reason": {"type": "string"},
+              "detail": {"type": "string"},
+              "evidence": {
+                "enum": ["audit-log", "commit-author", "commit-trailer"]
+              },
+              "identity": {
+                "type": "array",
+                "items": {"type": "string"}
+              },
+              "catalog_agent": {"type": "string"},
+              "kind": {"type": "string"},
+              "requester": {"type": "string"},
+              "tag_id": {"type": "string"},
+              "owner": {"type": "string"},
+              "mine": {"type": "boolean"},
+              "findings": {
+                "type": "array",
+                "items": {"type": "string"}
+              },
+              "frameworks": {"$ref": "#/$defs/frameworks"}
+            }
+          },
+          "description": "Commits an agent is on, worst verdict first, newest first; capped (commits_more counts the rest, the counts are exact)."
+        },
+        "commits_more": {"type": "integer", "description": "Commits left out of commits."},
+        "repos": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["repo", "sessions", "commits", "verified", "other_owner", "claim_invalid", "untagged", "agents"],
+            "properties": {
+              "repo": {"type": "string"},
+              "sessions": {"type": "integer"},
+              "commits": {"type": "integer"},
+              "verified": {"type": "integer"},
+              "other_owner": {"type": "integer"},
+              "claim_invalid": {"type": "integer"},
+              "untagged": {"type": "integer"},
+              "agents": {
+                "type": "array",
+                "items": {"type": "string"}
+              }
+            }
+          },
+          "description": "What the agents did per repository."
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["finding", "actor", "detail"],
+            "properties": {
+              "finding": {
+                "enum": ["cloud-agent-untagged", "cloud-agent-workflow-write"]
+              },
+              "session": {"type": "string"},
+              "commit": {"type": "string"},
+              "actor": {"type": "string"},
+              "repo": {"type": "string"},
+              "verdict": {"type": "string"},
+              "detail": {"type": "string"},
+              "frameworks": {"$ref": "#/$defs/frameworks"}
+            }
+          }
+        },
+        "no_identity": {
+          "type": "array",
+          "items": {"type": "string"},
+          "description": "Catalog cloud agents whose vendors document no identity: nothing in an audit log or a commit tells their work from their user's own."
+        },
+        "notes": {
+          "type": "array",
+          "items": {"type": "string"},
+          "description": "What the verdicts rest on."
+        }
+      }
+    },
     "inventory": {
       "type": "object",
       "description": "Present when an inventory was given (--input agentsinfo:<file>, or a defender-agentsinfo source): Defender's inventory of local AI agents joined with the verdicts by device, account and agent.",

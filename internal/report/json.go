@@ -176,6 +176,8 @@ func (r *Report) WriteJSON(w io.Writer) error {
 		Traffic   *jsonTraffic   `json:"traffic,omitempty"`
 		ToolCalls *jsonToolCalls `json:"tool_calls,omitempty"`
 		Timelines []jsonTimeline `json:"timelines,omitempty"`
+		// Cloud is the verdicts of the cloud agents (docs/cloud-agents.md).
+		Cloud *reconcile.Cloud `json:"cloud,omitempty"`
 		// Changes is what changed since the earlier report of --compare.
 		Configs  []jsonConfig `json:"configuration"`
 		BOMs     []jsonBOM    `json:"bom"`
@@ -232,6 +234,7 @@ func (r *Report) WriteJSON(w io.Writer) error {
 		doc.Traffic = jt
 	}
 	doc.Timelines = r.jsonTimelines()
+	doc.Cloud = r.Cloud
 	if t := r.ToolCalls; t != nil {
 		jt := &jsonToolCalls{Calls: t.Calls, Failed: t.Failed, Unattributed: t.Unattributed, Tools: t.Tools, Classes: t.Classes,
 			MCPServers: t.MCPServers, Launches: []jsonToolLaunch{}, Findings: []jsonFinding{}}

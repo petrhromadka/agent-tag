@@ -157,6 +157,7 @@ func actions(r *Report) []Action {
 				"The tool calls table below lists them with their verdict. Review what they did before you decide whether to stop the agents.", "")
 		}
 	}
+	r.cloudActions(add)
 	r.configActions(add)
 	r.bomActions(add)
 
@@ -174,6 +175,10 @@ func actions(r *Report) []Action {
 			add(7, 0, "Nothing stands out in the gateway log",
 				"No finding and no invalid proof. A gateway log alone cannot say which processes ran: add a scan or a reconcile report to see the agents behind the requests.",
 				"agent-tag scan --json > scan.json")
+		} else if r.Totals.Total == 0 && r.Cloud != nil {
+			add(7, 0, "Nothing needs action",
+				fmt.Sprintf("All %d cloud agent session%s run%s under a valid tag. Keep it that way: read the audit log again after each change of the agents' access.", r.Cloud.Counts.Sessions, plural(r.Cloud.Counts.Sessions, "", "s"), plural(r.Cloud.Counts.Sessions, "s", "")),
+				"gh api --paginate /orgs/<org>/audit-log > audit.json")
 		} else if r.Totals.Total == 0 {
 			add(7, 0, "No agents were found in these inputs",
 				"Nothing to verify. Check that the input covers the machines and the time you meant, then run the report again.",

@@ -434,6 +434,31 @@
         h('div', { class: 'fl-chartfoot' }, legend([['gateway', 'Let through'], ['refused', 'Refused (hatched)']])));
     }
 
+    // The cloud agents belong to no host: their sessions come from the audit log of a GitHub organisation and
+    // from commits, so they get a card of their own with the verdicts of the sessions.
+    function cloudCard(over) {
+      const c = over.cloud;
+      if (!c) return null;
+      const tally = { total: c.sessions, invalid: c.claim_invalid, untagged: c.untagged, other: c.other_owner, verified: c.verified - c.mine, mine: c.mine };
+      const sessionRows = c.rows.map((r) => h('li', {}, h('div', { class: 'fl-row fl-cloud-row' },
+        h('span', { class: 'fl-row-t' }, r.agent || 'unknown agent'),
+        h('span', { class: 'fl-row-n fl-cloud-v' }, badge(r.verdict === 'verified' && r.mine ? 'mine' : r.verdict, r.verdict)),
+        h('span', { class: 'fl-row-s', text: [r.repos || 'no repository named', r.requester ? 'asked by ' + r.requester : '', r.reason, r.owner ? 'tag of ' + r.owner : ''].filter(Boolean).join(' · ') }))));
+      const repoRows = c.repo_rows.map((r) => h('li', {}, h('div', { class: 'fl-row' },
+        h('span', { class: 'fl-row-t', text: r.repo }),
+        h('span', { class: 'fl-row-n' }, num(r.sessions), h('small', { text: r.sessions === 1 ? 'session' : 'sessions' })),
+        h('span', { class: 'fl-row-s', text: r.attention ? r.attention + ' need a look' : 'nothing needs a look' }))));
+      const more = c.more ? h('p', { class: 'fl-hint', text: 'and ' + plural(c.more, 'more session') + ': the report lists them all.' }) : null;
+      const none = c.no_identity.length ? h('p', { class: 'fl-hint', text: 'No identity documented by their vendors, so no tag can bind them: ' + c.no_identity.join(', ') + '.' }) : null;
+      return card('h-cloud', 'Cloud agents', plural(c.sessions, 'session') + ' in ' + plural(c.repos, 'repository', 'repositories') + (c.commits ? ' and ' + plural(c.commits, 'commit') : '')
+        + ', from the audit log and the commits that the reports were built from. They run on no host.', null,
+        h('div', { class: 'fl-cloud-mix' }, mix(tally, true), counts(tally)),
+        h('div', { class: 'fl-grid fl-cloud-grid' },
+          h('div', {}, sessionRows.length ? h('ul', { class: 'fl-rows' }, sessionRows) : h('p', { class: 'fl-empty', text: 'No session.' }), more),
+          h('div', {}, repoRows.length ? h('ul', { class: 'fl-rows' }, repoRows) : h('p', { class: 'fl-empty', text: 'No repository.' }))),
+        none);
+    }
+
     function worstCard(over) {
       const rows = over.worst.map((r) => h('li', {}, h('a', { class: 'fl-row', href: hostHref(r.key) },
         h('span', { class: 'fl-row-t', text: r.name }), mix(r), h('span', { class: 'fl-row-s' }, counts(r)))));
@@ -446,7 +471,7 @@
       const rows = list.map((s) => h('li', {}, h('div', { class: 'fl-row' },
         h('span', { class: 'fl-row-t', text: s.name }),
         h('span', { class: 'fl-row-n' }, num(s.hosts), h('small', { text: s.hosts === 1 ? 'host' : 'hosts' })),
-        h('span', { class: 'fl-row-s', text: (s.sample.length ? 'e.g. ' + s.sample.join(', ') : '') + (s.agents > s.hosts ? ' · ' + plural(s.agents, unit) : '') }))));
+        h('span', { class: 'fl-row-s', text: (s.sample.length ? 'e.g. ' + s.sample.join(', ') : '') + (s.agents > s.hosts ? ' · ' + (unit === 'process' ? plural(s.agents, 'process', 'processes') : plural(s.agents, unit)) : '') }))));
       return card(id, title, sub, null, rows.length ? h('ul', { class: 'fl-rows' }, rows) : h('p', { class: 'fl-empty', text: none }));
     }
 
@@ -490,6 +515,10 @@
     function render() {
       const over = data.over;
       head.sub.textContent = over.dir + ' · ' + num(over.reports) + (over.reports === 1 ? ' report' : ' reports') + ' from ' + plural(over.hosts.total, 'host');
+      if (!over.hosts.total && over.cloud) {
+        slot.replaceChildren(cloudCard(over), problemsCard(over) || '');
+        return;
+      }
       if (!over.hosts.total) {
         // The posture card and the empty state said the same twice: the empty state alone is the page.
         slot.replaceChildren(noReports(over), problemsCard(over) || '');
@@ -501,7 +530,7 @@
         h('div', { class: 'fl-grid' },
           spreadCard('h-untagged', 'Untagged on many hosts', 'Known agents that run without a tag, by how many hosts have them.', over.untagged, 'No reporting host runs an untagged agent.', 'process'),
           spreadCard('h-foreign', 'Tags of other owners', 'Valid tags of owners you trust that are not you.', over.foreign, 'No agent of another owner.', 'agent')),
-        gatewayCard(over), problemsCard(over),
+        cloudCard(over), gatewayCard(over), problemsCard(over),
       ];
       slot.replaceChildren(...parts.filter(Boolean));
     }

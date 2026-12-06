@@ -73,7 +73,9 @@ of its newest report that day or the days before it. "Needing a look" (claim inv
 other owner) is the default chart because the verified agents are most of the fleet and hide a
 change in the rest; "All agents" shows everything. The arrow keys and the pointer read each day, and
 a table below the chart has the numbers. With gateway logs in the directory a second strip shows
-requests per day with the refused ones hatched.
+requests per day with the refused ones hatched. When a report in the directory has a `cloud` member (`reconcile --input github-audit:...`, [Cloud agents](cloud-agents.md)), a **Cloud agents** card lists the sessions that need a look first and the repositories, joined across the reports: cloud agents belong to no host, so they are counted apart from the hosts, and a directory with only cloud reports shows this card alone.
+
+![The Cloud agents card of the Fleet page](img/fleet-cloud-1280-light.png)
 
 ![Hosts](img/dashboard/hosts-desktop-light.png)
 

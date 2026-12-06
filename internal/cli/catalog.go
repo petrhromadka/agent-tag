@@ -53,6 +53,8 @@ type catalogAttach struct {
 	Wrapper     string   `json:"wrapper,omitempty"`
 	Note        string   `json:"note,omitempty"`
 	Bypass      []string `json:"bypass,omitempty"`
+	// Cloud marks an agent that runs on a vendor's servers: nothing to attach to.
+	Cloud bool `json:"cloud,omitempty"`
 }
 
 func describe(ag *catalog.Agent) catalogAgent {
@@ -63,7 +65,7 @@ func describe(ag *catalog.Agent) catalogAgent {
 	}
 	out.Attach = &catalogAttach{
 		Mechanism: s.Mechanism, Integrate: s.Integrate, Event: s.Event, Enforcement: s.Enforcement, Machine: s.Machine,
-		FailClosed: s.FailClosed, Wrapper: s.Wrapper, Note: s.Note, Bypass: s.Bypass,
+		FailClosed: s.FailClosed, Wrapper: s.Wrapper, Note: s.Note, Bypass: s.Bypass, Cloud: s.Cloud,
 	}
 	out.ToolHooks = &catalogTools{Supported: s.Tools.Supported(), Events: s.Tools.Events(), Source: s.Tools.Source, Note: s.Tools.Note}
 	return out
@@ -78,7 +80,7 @@ func (a *App) catalogCmd(args []string) int {
 	}
 	asJSON := fs.Bool("json", false, "print JSON instead of a table")
 	file := fs.String("catalog", "", "agent catalog file (default: the built-in catalog, catalog/agents.json)")
-	class := fs.String("class", "", "list only agents of this class: cli, desktop, editor or extension")
+	class := fs.String("class", "", "list only agents of this class: cli, desktop, editor, extension or cloud")
 	attachOnly := fs.Bool("attach", false, "list only agents that 'agent-tag integrate' can generate a hook or plugin for")
 	pos, code, ok := parse(fs, args)
 	if !ok {
@@ -119,9 +121,9 @@ func (a *App) catalogCmd(args []string) int {
 		}
 	}
 	switch *class {
-	case "", catalog.ClassCLI, catalog.ClassDesktop, catalog.ClassEditor, catalog.ClassExtension:
+	case "", catalog.ClassCLI, catalog.ClassDesktop, catalog.ClassEditor, catalog.ClassExtension, catalog.ClassCloud:
 	default:
-		a.errorf("--class must be cli, desktop, editor or extension, not %q", *class)
+		a.errorf("--class must be cli, desktop, editor, extension or cloud, not %q", *class)
 		return exitUsage
 	}
 	var rows []catalogAgent
@@ -182,6 +184,9 @@ func printCatalogTable(w io.Writer, rows []catalogAgent) {
 }
 
 func attachSummary(at *catalogAttach) string {
+	if at.Cloud {
+		return "none (cloud agent)"
+	}
 	if at.Integrate == "" {
 		return "none (run, wrap)"
 	}
@@ -280,8 +285,34 @@ func (a *App) catalogShow(cat *catalog.Catalog, kind string, asJSON bool) int {
 	if ag.DefenderName != "" {
 		row("defender", ag.DefenderName+" in AgentsInfo")
 	}
+	if id := ag.Identity; id != nil {
+		if !id.Documented {
+			row("identity", id.Note)
+		} else {
+			var lines []string
+			for _, x := range id.Actors {
+				lines = append(lines, "audit log actor (actor_is_agent): "+x)
+			}
+			for _, x := range id.Bots {
+				lines = append(lines, "bot: "+x)
+			}
+			for _, x := range id.Authors {
+				lines = append(lines, "commit author: "+strings.TrimSpace(x.Name+" <"+x.Email+">"))
+			}
+			for _, x := range id.Trailers {
+				line := x.Key + " trailer (" + x.Kind + ")"
+				if x.Email != "" {
+					line += " naming <" + x.Email + ">"
+				}
+				lines = append(lines, line)
+			}
+			row("identity", lines...)
+		}
+	}
 	at := d.Attach
-	if at.Integrate == "" {
+	if at.Integrate == "" && ag.ClassOf() == catalog.ClassCloud {
+		row("attach", "none: it runs on a vendor's servers, so there is nothing to launch, wrap or hook; 'agent-tag reconcile --input github-audit:<file>' and 'git:<repo>' judge its work (docs/cloud-agents.md)")
+	} else if at.Integrate == "" {
 		vals := []string{"none: tag it with 'agent-tag run' or 'agent-tag wrap'"}
 		if at.Note != "" {
 			vals = append(vals, at.Note)
@@ -364,6 +395,8 @@ func classNote(class string) string {
 		return " (runs inside an editor's extension host: it has no process of its own)"
 	case catalog.ClassDesktop:
 		return " (desktop app)"
+	case catalog.ClassCloud:
+		return " (runs on the vendor's servers: no process on an endpoint, only the platform's records)"
 	}
 	return ""
 }

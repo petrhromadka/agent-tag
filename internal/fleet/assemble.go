@@ -5,6 +5,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/petrhromadka/agent-tag/internal/reconcile"
 )
 
 // Model is a fleet directory as of one refresh: the hosts with their
@@ -27,6 +29,10 @@ type Model struct {
 	First, Last time.Time
 	// Gateway is the gateway traffic of the logs per day, oldest first.
 	Gateway []GatewayDay
+	// Cloud is the cloud agents (sessions on a vendor's servers, which belong
+	// to no host) that the reports' cloud sections show, joined: nil when no
+	// report has any.
+	Cloud *reconcile.Cloud
 
 	ix    *Index
 	byKey map[string]*Host
@@ -76,6 +82,7 @@ func (ix *Index) assemble(ignored, overflow int) *Model {
 	sort.Strings(rels)
 	var obs []*Obs
 	var gw []*gwFile
+	var clouds []*reconcile.Cloud
 	var problems, notes []string
 	for _, rel := range rels {
 		e := ix.files[rel]
@@ -87,6 +94,9 @@ func (ix *Index) assemble(ignored, overflow int) *Model {
 		case e.kind == KindReconcile:
 			m.Reports++
 			obs = append(obs, e.obs...)
+			if e.cloud != nil {
+				clouds = append(clouds, e.cloud)
+			}
 			if e.note != "" {
 				notes = append(notes, e.note)
 			}
@@ -105,6 +115,7 @@ func (ix *Index) assemble(ignored, overflow int) *Model {
 	}
 	m.Problems = problems
 	m.Hosts = resolve(obs)
+	m.Cloud = reconcile.MergeCloud(clouds...)
 	m.finish(gw)
 	return m
 }

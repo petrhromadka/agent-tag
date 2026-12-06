@@ -221,6 +221,27 @@
       "owasp_agentic": ["ASI03"],
       "owasp_nhi": ["NHI9:2025", "NHI10:2025"]
     },
+    "binding-mismatch:repo": {
+      "why": "A real tag of a cloud agent used in a repository it is not bound to: an agent identity working outside the places its owner allowed.",
+      "atlas": ["AML.T0091", "AML.T0012"],
+      "atlas_mitigations": ["AML.M0026", "AML.M0027"],
+      "owasp_agentic": ["ASI03"],
+      "owasp_nhi": ["NHI9:2025", "NHI5:2025"]
+    },
+    "binding-mismatch:requester": {
+      "why": "A real tag of a cloud agent that a person the tag does not allow asked to act: the agent's authority used on behalf of someone else.",
+      "atlas": ["AML.T0091", "AML.T0012"],
+      "atlas_mitigations": ["AML.M0027"],
+      "owasp_agentic": ["ASI03"],
+      "owasp_nhi": ["NHI9:2025", "NHI10:2025"]
+    },
+    "trailer-only": {
+      "why": "A commit names a tagged cloud agent in a trailer under a person's authorship: anyone can write a trailer, so this is a claim to the agent's identity that nothing verifies.",
+      "atlas": ["AML.T0073", "AML.T0074"],
+      "atlas_mitigations": ["AML.M0026"],
+      "owasp_agentic": ["ASI03"],
+      "owasp_nhi": ["NHI4:2025"]
+    },
     "binding-mismatch:exe": {
       "why": "A real tag used to launch a program it is not bound to: another binary behind a trusted identity.",
       "atlas": ["AML.T0074", "AML.T0010.001"],
@@ -640,6 +661,19 @@
       "atlas_mitigations": ["AML.M0014", "AML.M0038"],
       "owasp_agentic": ["ASI04"],
       "owasp_llm": ["LLM03:2025"]
+    },
+    "cloud-agent-untagged": {
+      "why": "An agent that runs on a vendor's servers worked in a repository and no tag you trust names its identity: nobody vouches for it.",
+      "atlas": ["AML.T0103"],
+      "atlas_mitigations": ["AML.M0024", "AML.M0026"],
+      "owasp_agentic": ["ASI10", "ASI03"],
+      "owasp_nhi": ["NHI4:2025"]
+    },
+    "cloud-agent-workflow-write": {
+      "why": "A cloud agent's token can write workflow files, so it can change the CI that is supposed to check its own work (the Devin and Copilot cloud agent pattern).",
+      "atlas_mitigations": ["AML.M0037", "AML.M0028"],
+      "owasp_agentic": ["ASI03"],
+      "owasp_nhi": ["NHI5:2025"]
     }
   },
   "unmapped": {
