@@ -75,7 +75,7 @@ func Parse(data []byte) (*Document, error) {
 	dec := json.NewDecoder(bytes.NewReader(data))
 	tok, err := dec.Token()
 	if err != nil {
-		return nil, fmt.Errorf("the card is not JSON: %v", err)
+		return nil, fmt.Errorf("the card is not JSON: %w", err)
 	}
 	if delim, ok := tok.(json.Delim); !ok || delim != '{' {
 		return nil, errors.New("the card is not a JSON object")
@@ -83,17 +83,17 @@ func Parse(data []byte) (*Document, error) {
 	for dec.More() {
 		keyTok, err := dec.Token()
 		if err != nil {
-			return nil, fmt.Errorf("the card is not JSON: %v", err)
+			return nil, fmt.Errorf("the card is not JSON: %w", err)
 		}
 		var raw json.RawMessage
 		if err := dec.Decode(&raw); err != nil {
-			return nil, fmt.Errorf("the card is not JSON: %v", err)
+			return nil, fmt.Errorf("the card is not JSON: %w", err)
 		}
 		end := int(dec.InputOffset())
 		d.members = append(d.members, member{key: keyTok.(string), start: end - len(raw), end: end})
 	}
 	if _, err := dec.Token(); err != nil {
-		return nil, fmt.Errorf("the card is not JSON: %v", err)
+		return nil, fmt.Errorf("the card is not JSON: %w", err)
 	}
 	d.closeAt = int(dec.InputOffset()) - 1
 	if _, err := dec.Token(); err != io.EOF {
@@ -113,7 +113,7 @@ func Parse(data []byte) (*Document, error) {
 			}
 		case "signatures":
 			if err := json.Unmarshal(raw, &d.Signatures); err != nil {
-				return nil, fmt.Errorf("signatures is not an array of {protected, signature}: %v", err)
+				return nil, fmt.Errorf("signatures is not an array of {protected, signature}: %w", err)
 			}
 		}
 	}
@@ -143,7 +143,7 @@ func checkNoDuplicates(data []byte) error {
 			return nil
 		}
 		if err != nil {
-			return fmt.Errorf("the card is not JSON: %v", err)
+			return fmt.Errorf("the card is not JSON: %w", err)
 		}
 		var top *frame
 		if n := len(stack); n > 0 {
@@ -199,7 +199,7 @@ func (d *Document) Payload() ([]byte, error) {
 	}
 	out, err := passport.Canonicalize(buf.Bytes())
 	if err != nil {
-		return nil, fmt.Errorf("canonicalize the card: %v", err)
+		return nil, fmt.Errorf("canonicalize the card: %w", err)
 	}
 	return out, nil
 }

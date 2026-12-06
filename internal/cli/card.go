@@ -382,7 +382,7 @@ func (a *App) cardTagChecks(s *store.Store, v *verifier, doc *card.Document, ref
 		}
 	}
 	res.Tag = infoOf(t)
-	out := []passport.Check{{Name: "tag", State: passport.OK, Detail: fmt.Sprintf("%s is valid and not revoked, signed by the key that signed the card", t.ID)}}
+	out := []passport.Check{{Name: "tag", State: passport.OK, Detail: t.ID + " is valid and not revoked, signed by the key that signed the card"}}
 	if p := identityProblems(doc, t); len(p) > 0 {
 		for _, m := range p {
 			out = append(out, passport.Check{Name: "identity", State: passport.Fail, Detail: m})
@@ -509,7 +509,7 @@ func (a *App) exportSigAgentCard(args []string) int {
 		return exitUsage
 	}
 	if *outFile != "" {
-		if err := os.WriteFile(*outFile, body, 0o644); err != nil {
+		if err := safefile.Write(*outFile, body, 0o644); err != nil {
 			a.errorf("%v", err)
 			return exitInvalid
 		}

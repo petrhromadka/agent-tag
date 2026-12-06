@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"sort"
 	"strings"
+	"unicode/utf8"
 )
 
 // A Signature Agent Card (draft-meunier-webbotauth-registry-04) is JSON that a signature agent
@@ -152,6 +153,18 @@ func (w WebBotAuth) object() json.RawMessage {
 // Validate checks the card against the members and rules of the two drafts.
 func (s SigAgent) Validate() error {
 	var p []string
+	// All strings are UTF-8 (draft section 3); encoding/json would replace a byte that is not with
+	// U+FFFD and write a card that says something else than it was given.
+	all := append([]string{s.ClientID, s.ClientName, s.ClientURI, s.LogoURI, s.JWKSURI}, s.Contacts...)
+	all = append(all, s.RedirectURIs...)
+	all = append(all, s.WebBotAuth.ExpectedUserAgent, s.WebBotAuth.RFC9309Token, s.WebBotAuth.Trigger, s.WebBotAuth.Purpose,
+		s.WebBotAuth.TargetedContent, s.WebBotAuth.RateControl, s.WebBotAuth.RateExpectation, s.WebBotAuth.IPsURI)
+	all = append(all, s.WebBotAuth.KnownURLs...)
+	for _, v := range all {
+		if !utf8.ValidString(v) {
+			return fmt.Errorf("%q is not valid UTF-8", v)
+		}
+	}
 	if err := CheckClientID(s.ClientID); err != nil {
 		p = append(p, "client_id: "+err.Error())
 	}

@@ -146,6 +146,7 @@ func TestSigAgentRefuses(t *testing.T) {
 		"bad trigger":          func(s *SigAgent) { s.WebBotAuth.Trigger = "spider" },
 		"contact without uri":  func(s *SigAgent) { s.Contacts = []string{"bots@example.com"} },
 		"redirect with anchor": func(s *SigAgent) { s.RedirectURIs = []string{"https://agents.example.com/cb#x"} },
+		"invalid utf-8":        func(s *SigAgent) { s.ClientName = "bot \xb5" },
 	} {
 		c := good
 		edit(&c)
