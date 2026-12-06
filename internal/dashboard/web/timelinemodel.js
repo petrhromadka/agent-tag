@@ -38,7 +38,7 @@
 
   function words(ev) {
     return [ev.title, ev.summary, ev.detail, ev.tool, ev.mcp_server, ev.mcp_tool, ev.verdict, ev.reason, ev.decision, ev.status, ev.outcome, ev.action,
-      ev.class, ev.call_id, ev.tag_id, ev.finding, ...(ev.sensitive || []), ev.pid ? String(ev.pid) : '', ...(ev.items || []).map((i) => i.name + ' ' + i.kind)]
+      ev.class, ev.call_id, ev.tag_id, ev.finding, ...(ev.sensitive || []), ...(ev.approval ? [ev.approval.state, ev.approval.request, ev.approval.rule, 'approval'] : []), ev.pid ? String(ev.pid) : '', ...(ev.items || []).map((i) => i.name + ' ' + i.kind)]
       .filter(Boolean).join(' ').toLowerCase();
   }
 
@@ -61,19 +61,28 @@
     return out;
   }
 
+  // isHeld: a call that a rule holds until a person approves it (or would hold, in report mode), as it stands now.
+  function isHeld(ev) {
+    const s = ev.approval && ev.approval.state;
+    return s === 'waiting' || s === 'unlisted' || s === 'would-hold';
+  }
+
   // summarize describes a run of tool calls: the tools by count, and the calls that were refused or failed.
   function summarize(events) {
     const by = new Map();
-    let denied = 0, failed = 0, flagged = 0;
+    let denied = 0, held = 0, failed = 0, flagged = 0;
     for (const ev of events) {
       const name = ev.mcp_server ? 'mcp ' + ev.mcp_server : ev.tool || 'tool';
       by.set(name, (by.get(name) || 0) + 1);
-      if (ev.decision === 'deny' || (ev.decision || '').startsWith('denied:')) denied++;
+      // A call that a require_approval rule holds is waiting for a person, not denied: only a deny rule, the
+      // tool scope, a halt or the policy decision point deny.
+      if (ev.approval) { if (isHeld(ev)) held++; else if (ev.status === 'error') failed++; }
+      else if (ev.decision === 'deny' || (ev.decision || '').startsWith('denied:')) denied++;
       else if (ev.status === 'error') failed++;
       if (ev.finding) flagged++;
     }
     const tools = [...by.entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
-    return { tools, denied, failed, flagged, count: events.length };
+    return { tools, denied, held, failed, flagged, count: events.length };
   }
 
   // buildRows lays the events out as rows: events, and groups of tool calls with their calls under them when the
@@ -98,7 +107,7 @@
       const id = 'grp-' + run[0].id;
       const sum = summarize(run);
       const choice = open && open.get(id);
-      const isOpen = choice != null ? choice : defaultOpen || sum.denied > 0 || sum.failed > 0 || sum.flagged > 0;
+      const isOpen = choice != null ? choice : defaultOpen || sum.denied > 0 || sum.held > 0 || sum.failed > 0 || sum.flagged > 0;
       push({ type: 'group', id, level: 1, open: isOpen, events: run, first: run[0], last: run[run.length - 1], sum });
       if (isOpen) run.forEach((e, k) => rows.push({ type: 'event', ev: e, level: 2, group: id, pos: k + 1, size: run.length }));
     }
@@ -187,7 +196,7 @@
       const b = out[slot(t)];
       if (ev.kind === 'tool') {
         b.tools++;
-        if (ev.decision === 'deny' || ev.status === 'error') b.bad++;
+        if ((ev.decision === 'deny' && !ev.approval) || ev.status === 'error') b.bad++;
       } else if (ev.kind === 'gateway') {
         b.requests += ev.requests || 0;
         b.rejected += ev.rejected || 0;

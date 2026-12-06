@@ -129,6 +129,20 @@ func layoutDemo(t *testing.T, bin string) (addr, token, launch string) {
 	}
 	e.extra = e.extra[:1] // the approvals directory only: the dashboard reads it
 
+	// One of the three is approved (the seeded policy and one approval of docs/approvals.md): the pages
+	// then show a request that waits and one that is approved side by side.
+	var rep hookReport
+	if err := json.Unmarshal(readFile(t, filepath.Join(dir, "hooks.json")), &rep); err != nil {
+		t.Fatal(err)
+	}
+	if first := 2 * 40; len(rep.Results) > first {
+		if rid := requestID.FindString(rep.Results[first].Stderr); rid != "" {
+			e.mustDo("approve", rid, "--ttl", "2h", "--yes")
+		} else {
+			t.Fatalf("the first held call printed no request id:\n%s", rep.Results[first].Stderr)
+		}
+	}
+
 	data := t.TempDir()
 	report, gwlog := filepath.Join(data, "report.json"), filepath.Join(data, "gateway.jsonl")
 	copyFile(t, filepath.Join("..", "internal", "reconcile", "testdata", "events.golden.json"), report)

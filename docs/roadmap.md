@@ -88,6 +88,7 @@ Linux, macOS and Windows.
 | v45 | Threat framework mapping on every verdict, finding, rule and report: `rules/frameworks.json`, MITRE ATLAS v2026.11 and OWASP Agentic, LLM and NHI ids in `reconcile`, `report`, the dashboard, `top` and the generated rules, a coverage table in [the threat model](threat-model.md) (done) | Verdicts, findings and rules that auditors and SOC tickets could not tie to a framework: no ATLAS technique, no OWASP risk on a revoked tag, a permission bypass or an untagged agent, rules with no tags a SIEM could group by, and no honest statement of what agent-tag does not cover |
 | v76 | Dashboard layout containment: no page wider than its window at 1280, 390 and 320 pixels, one command block that wraps, heading badges that wrap, a timeline list that shows its last row or says there is more, and a Chrome check of every page (done) | A first-run Overview 1,682 pixels wide in a 1,280 window, approval commands that stretched a phone to 534 pixels, a Changes heading that did the same, a Hosts table that stuck out of its card, long paths that widened every page that showed one, and no test that would have noticed |
 | v50 | Agent activity timeline: `#/agent/<launch id>` in the dashboard joins the launch, `watch` verdicts, tool calls, configuration and drift, gateway minutes, processes and enforcement, with filters, an activity chart and the command for every source that is not recorded; the report draws its top agents' timelines as static SVG (done) | A tag that says whose agent it is, a log that says what it did, and no view that joined them: the launch, the tool calls and the gateway requests of one session were three files, and a source that was not recorded looked like nothing happened |
+| v80 | Approvals and response, joined: a tool call held by a `require_approval` rule shows "Waiting for a person", "Approved until ...", "Expired" or "Used" on the activity timeline with the request id, rule, message and the whole redacted call, never "Denied" (only deny rules deny); the Approvals page names the tag's owner and agent and links to the launch's timeline, and the timeline links back to the row; the agent page gets a "Respond" card with copyable `respond` and `revoke` commands; framework ids link out (done) | Finding 5 and 26 of the UI review: the same request was "Denied" on one page and "Waiting" on the other, and an invalid claim had no next step |
 | v77 | Honest data states: no zero time (an empty fleet has no newest report), restarted untagged agents counted as "restarted" and not as new plus resolved, "clock ahead (7 h)" for gateway times in the future, "as of HH:MM:SS" and dimmed data when the dashboard stops answering, "Nothing to look at yet" on an account with no agents, and the count and reason of the gateway lines `top` skipped (done) | A dashboard that showed Go's zero time as "739955d ago", the same restarted agents as new and resolved at once, requests "in 7h" with no warning, "scanned just now" after the server was gone, a green check for an account that had checked nothing, and an empty gateway view for a log whose 1,000 lines were skipped |
 | v39 | MCP, skill, hook and rules-file inventory with artifact hashes, a signed allow-list published through the registry, and drift: `agent-tag inventory`, `allow`, `scan --inventory` (done) | Agent inventory that stopped at the process: no view of the MCP servers, skills, hooks and rules files an agent loads, no hash of the artifact itself, no way to say which are approved, and no finding for a hook a repository plants |
 | v42 | Tamper-evident logs and an evidence bundle: `seq` and `prev` on the launch, action and gateway logs, signed checkpoints, `agent-tag audit verify`, `evidence export` and `evidence verify` (done) | Logs that anyone with the account could edit, delete, reorder or cut off without a trace; no way to hand an auditor the logs, the reconcile output and the tags as one file that checks offline |
@@ -2071,6 +2072,42 @@ found places where the pages said something the data did not.
   of this version. The pages were checked in Chrome at 1280 and 390 pixels in light and dark; the
   Overview of an account with no tags and the Changes page still widen the page past their viewport
   (findings 1 and 11, v76).
+
+### v80: Approvals and response, joined
+
+The UI review of 2026-12-06 (findings 5 and 26) found that a call held by a `require_approval` rule showed as
+**Denied** on the activity timeline and as **Waiting** or **Approved** on the Approvals page, that neither page
+linked to the other, that the timeline dropped the arguments of the call, and that the page of an agent whose claim
+does not hold explained the verdict and offered no next step.
+
+- **One state for a held call.** `/api/timeline` joins each tool call that a rule matched (the `approval`,
+  `approval_rule` and `approval_request` members of the action record) to its request in the approvals directory,
+  read again on every request: `waiting`, `approved` (with the end of the approval, one use or not, and the approver
+  key), `expired`, `used`, `would-hold` (report mode: the call ran) or `unlisted` (the request has left the directory).
+  Each carries the request id, the rule and its message, the call as `agent-tag approve` prints it (the log keeps
+  only "git"; the request has `git push origin main`) and the approve command. The row says "Waiting for a person",
+  "Approved until ...", "Expired" or "Used"; the details have the whole request and an "Open in Approvals" link to
+  `#/approvals?r=<request id>`, which scrolls to the row, focuses it and marks it. "Denied" stays for deny rules,
+  the tool scope, a halt and the AuthZEN policy decision point: a held call is no longer counted as refused in a
+  group's badge, in the chart or in the "Needs a look" filter's tone.
+- **Approvals rows say whose they are.** `/api/approvals` adds `owner` and `agent` (from the tag in the store) and
+  a row shows "release-bot of Petr Hromádka" and a link to the timeline of its launch.
+- **A Respond card on the agent page** of an agent that is not yours or verified: copyable commands (text; the page
+  still never runs anything). "Record that it was found" and "Stop it" are `agent-tag respond --wazuh` fed the one
+  JSON line that Wazuh would send, built from the scan (same pid, start time and executable hash, so a reused pid
+  is not hit; `--action flag` first), and "Revoke its tag" is `agent-tag revoke <tag id> --reason "..."` when the tag
+  exists and is not revoked already. Without the executable hash (another account's process, not run as root) the
+  card says so and offers `sudo agent-tag scan --json`.
+- **Framework ids link out:** ATLAS techniques, mitigations and tactics to `atlas.mitre.org/<kind>/<id>` (all
+  three page kinds opened in Chrome on 2026-12-06), OWASP ids to the list page of the source named in
+  `rules/frameworks.json` (the lists have no page per item that is stable). A plain anchor in a new tab with
+  `noopener noreferrer`; the dashboard never loads anything from those sites, and its `Referrer-Policy` is `no-referrer`.
+- **Tests:** `TestDashboardTimelineApprovals` (three held calls and one plain call under the seeded enforce policy,
+  one approved with the real `agent-tag approve`: 1 approved and 2 waiting, none "denied", the call and rule of each,
+  owner, agent and launch on the Approvals API); the layout demo now also approves one of its three requests, so
+  the layout test sees both states.
+- Not done: see [limits](limits.md#approvals-and-response-v80). The row link is in the details, not on the row; the
+  card shows commands and runs none; nothing was checked against a real Wazuh; no screenshots of Firefox or Safari.
 
 ### v76: Layout containment and reflow
 

@@ -203,6 +203,31 @@ bidirectional characters and cuts each field, and the page only ever puts text i
 The same timeline is in the [fleet report](report.md#agent-timelines) for its top agents, as
 static SVG.
 
+### Approvals on the timeline, and the Respond card
+
+A tool call that a `require_approval` rule held is not "Denied" here: the action record's word for it is `deny`, but
+the row says what became of the request in the approvals directory ([Human approvals](approvals.md)), read again on every
+request:
+
+| Row | Meaning |
+| --- | --- |
+| Waiting for a person | The hook refuses the call, again on every retry, until a person runs `agent-tag approve` |
+| Approved until 14:02 | A valid approval is in force; the details say whether it is for one use and which approver key signed |
+| Expired, Used | It was approved, and the approval ended or its one use is spent |
+| Would wait for a person | The policy is in report mode: the call ran, and in enforce mode it would be held |
+| Held | A rule held it and its request has left the directory (a request nobody answers leaves it after a day) |
+
+"Denied by rule", "Outside scope", "Denied by PDP" remain for a deny rule, the tool scope and the AuthZEN policy decision
+point. The details of a gated call have the request id, the rule and its message, the whole call as `agent-tag approve`
+prints it (secret-looking values replaced) and, while it waits, the approve command as text, and a link to
+`#/approvals?r=<request id>`, which opens the Approvals page with that row focused. Each row there shows the agent
+name and owner of the tag, and links back to the timeline of its launch.
+
+The page of an agent that is not yours and not verified has a **Respond** card with commands to copy: record that it
+was found and stop it (`agent-tag respond --wazuh`, fed the same JSON line Wazuh's active response sends, built from the
+scan so that it acts only on this very process, [Wazuh active response](connectors/wazuh.md#active-response)), and revoke
+its tag. The dashboard runs none of them. The threat framework ids on the page link to MITRE ATLAS and to the OWASP lists.
+
 ## Enforcement state
 
 An agent whose tag no longer holds while it runs (revoked or expired after the launch, or a binding that

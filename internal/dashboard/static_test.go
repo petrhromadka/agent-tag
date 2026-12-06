@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"path"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -117,6 +118,16 @@ func TestPageSourceHasNoInlineCodeOrStyle(t *testing.T) {
 	}
 }
 
+// frameworkLinkTargets are the addresses table.js may name: where an id of the threat frameworks is explained (MITRE
+// ATLAS has one page per technique, mitigation and tactic; the OWASP lists are the sources of rules/frameworks.json).
+// They are anchors, never requests: the page loads nothing from them and the CSP would not let it.
+var frameworkLinkTargets = []string{
+	"https://atlas.mitre.org/tactics/", "https://atlas.mitre.org/techniques/", "https://atlas.mitre.org/mitigations/",
+	"https://genai.owasp.org/2025/12/09/owasp-top-10-for-agentic-applications-the-benchmark-for-agentic-security-in-the-age-of-autonomous-ai/",
+	"https://genai.owasp.org/llm-top-10/",
+	"https://owasp.org/www-project-non-human-identities-top-10/2025/top-10-2025/",
+}
+
 func TestScriptsBuildPagesOnlyFromText(t *testing.T) {
 	forbidden := []struct{ what, pattern string }{
 		{"innerHTML", `\binnerHTML\b`},
@@ -163,6 +174,11 @@ func TestScriptsBuildPagesOnlyFromText(t *testing.T) {
 		for _, l := range strings.Split(body, "\n") {
 			for _, u := range regexp.MustCompile(`(?:https?|wss?|ftp):\/\/[^\s'"`+"`"+`\\]*|['"`+"`"+`]\/\/[a-z]`).FindAllString(l, -1) {
 				if u == "http://www.w3.org/2000/svg" || strings.Contains(l, "agent-tag ") {
+					continue
+				}
+				// The framework ids of the agent page are anchors a person follows (frameworkURL in table.js):
+				// the pages that explain an id, and nothing else. They are not loaded by the page.
+				if name == "table.js" && slices.Contains(frameworkLinkTargets, u) {
 					continue
 				}
 				t.Errorf("%s names the address %q: nothing may be loaded from another origin", name, u)

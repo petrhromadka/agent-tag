@@ -74,7 +74,11 @@
     }
     const ev = row.ev;
     switch (ev.kind) {
-      case 'tool': return [toolWords(ev), ev.summary && ev.summary !== toolWords(ev) ? ev.summary : ''];
+      case 'tool': {
+        // The log keeps only the program of a command ("git"); the request of a gated call has the whole call.
+        const call = ev.approval && ev.approval.call ? ev.approval.call.replace(new RegExp('^' + (ev.tool || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ': '), '') : '';
+        return [toolWords(ev), call || (ev.summary && ev.summary !== toolWords(ev) ? ev.summary : '')];
+      }
       case 'gateway': return [ev.title, gatewaySummary(ev)];
       case 'process': return [ev.title, ev.summary + (ev.pid ? ' (pid ' + ev.pid + ')' : '')];
       default: return [ev.title, ev.summary || ''];
@@ -83,14 +87,36 @@
 
   // rowTone: the tone of a row, a group takes the worst of its calls.
   function rowTone(row) {
-    if (row.type === 'group') return row.sum.denied ? 'bad' : row.sum.failed || row.sum.flagged ? 'warn' : '';
+    if (row.type === 'group') return row.sum.denied ? 'bad' : row.sum.held || row.sum.failed || row.sum.flagged ? 'warn' : '';
     return row.ev.tone || '';
+  }
+
+  // The states of a call that a require_approval rule matched (the states of the Approvals page): what a row says,
+  // and the sentence of the details. "Denied" is not among them: only a deny rule denies.
+  const APPROVAL_STATE = {
+    waiting: { tone: 'warn', label: 'Waiting for a person', short: 'Waiting', text: 'The hook refused this call, and refuses it again on every retry until a person approves it.' },
+    approved: { tone: 'good', label: 'Approved', short: 'Approved', text: 'A person approved this call. The agent’s retry passes while the approval lasts.' },
+    expired: { tone: 'neutral', label: 'Expired', short: 'Expired', text: 'This call was approved, and the approval has ended. The next retry is refused again until a person approves it again.' },
+    used: { tone: 'neutral', label: 'Used', short: 'Used', text: 'This call was approved for one use, and the use is spent. The next retry is refused again until a person approves it again.' },
+    'would-hold': { tone: 'warn', label: 'Would wait for a person', short: 'Would wait', text: 'The hook policy is in report mode: the call ran. In enforce mode it would be refused until a person approves it.' },
+    unlisted: { tone: 'warn', label: 'Held', short: 'Held', text: 'A rule held this call. Its request is no longer in the approvals directory (a request nobody answered leaves it after a day).' },
+  };
+
+  // approvalBadge: the word on a row for a gated call, with the end of the approval when there is one.
+  function approvalBadge(a) {
+    const st = APPROVAL_STATE[a.state] || APPROVAL_STATE.unlisted;
+    const until = a.state === 'approved' && a.until ? ' until ' + AT.clock(a.until) : '';
+    // On a phone the row has room for one word: the CSS shows the short form there, and the full one on the details.
+    const b = tone(st.tone, '', st.text);
+    b.append(h('span', { class: 'bd-long', text: st.label + until }), h('span', { class: 'bd-short', text: st.short, 'aria-hidden': 'true' }));
+    return b;
   }
 
   // rowBadge: the one word that says what was decided or went wrong, never colour alone.
   function rowBadge(row) {
     if (row.type === 'group') {
       if (row.sum.denied) return tone('bad', row.sum.denied + ' refused');
+      if (row.sum.held) return tone('warn', row.sum.held + ' waiting', row.sum.held + ' call' + (row.sum.held === 1 ? '' : 's') + ' in the group wait' + (row.sum.held === 1 ? 's' : '') + ' for a person to approve ' + (row.sum.held === 1 ? 'it' : 'them') + '.');
       if (row.sum.failed) return tone('warn', row.sum.failed + ' failed');
       if (row.sum.flagged) return tone('warn', plural(row.sum.flagged, 'secret'), row.sum.flagged + ' call' + (row.sum.flagged === 1 ? '' : 's') + ' in the group name a path of the sensitive path list (secret access).');
       return null;
@@ -98,6 +124,7 @@
     const ev = row.ev;
     switch (ev.kind) {
       case 'tool':
+        if (ev.approval) return approvalBadge(ev.approval);
         if (ev.decision === 'denied:scope') return tone('bad', 'Outside scope', 'The tool scope signed in the tag does not allow this call, and the hook refused it.');
         if (ev.decision === 'denied:rule') return tone('bad', 'Denied by rule', 'A deny rule of the hook policy matched, and the hook refused the call.');
         if (ev.decision === 'denied:authzen') return tone('bad', 'Denied by PDP', ev.authzen_reason || 'The AuthZEN policy decision point denied the call, or could not be asked, and the hook refused it.');
@@ -132,6 +159,31 @@
   const SCOPE_STATE = { denied: 'Refused', 'would-deny': 'Would be refused (report mode, the call ran)', 'cannot-tell': 'Part of the command could not be read' };
 
   function pre(text) { return h('pre', { class: 'tl-pre', text }); }
+
+  // decisionWords: what the hook did with a call that a rule gated. The record's own word for a held call is
+  // "deny", which the page does not repeat: that word is for deny rules.
+  function decisionWords(ev) {
+    const a = ev.approval;
+    if (a.gate === 'granted') return 'Allowed: an approval covered the call';
+    return ev.decision === 'deny' ? 'Held: refused until a person approves it' : 'Allowed (report mode): a rule would have held it';
+  }
+
+  // approvalBlock: the request behind a gated call, joined from the approvals directory: its state, the rule and its
+  // message, the call as the approver reads it, and the command that approves it (text; the page never approves).
+  function approvalBlock(a) {
+    const st = APPROVAL_STATE[a.state] || APPROVAL_STATE.unlisted;
+    const end = a.until ? [AT.timeEl(a.until, AT.clock(a.until)), a.once ? ' (one use)' : ''] : null;
+    return h('section', { class: 'tl-approval', 'data-state': a.state, 'aria-label': 'Approval' },
+      h('h4', { text: 'Approval' }),
+      h('p', { class: 'tl-approval-state' }, approvalBadge(a), ' ', st.text),
+      AT.kvList([
+        ['Request', a.request ? h('a', { class: 'mono', href: '#/approvals?r=' + encodeURIComponent(a.request), text: a.request }) : ''],
+        ['Rule', a.rule], ['Rule message', a.message], ['Approved until', end], ['Approver key', a.approved_by, true],
+      ]),
+      a.call ? [h('h4', { text: 'The call, as the approver reads it' }), pre(a.call)] : null,
+      a.state === 'waiting' && a.command ? [h('h4', { text: 'To approve it, in a shell with an approver key' }), AT.cmdBlock(a.command + ' --ttl 10m', 'the approve command')] : null,
+      a.request ? h('p', {}, h('a', { class: 'btn', href: '#/approvals?r=' + encodeURIComponent(a.request) }, 'Open in Approvals')) : null);
+  }
 
   function hashLine(label, hash) {
     return hash ? [label, h('span', { class: 'tl-hash' }, h('span', { class: 'val', text: hash }), copyButton(hash, 'the hash'))] : null;
@@ -185,10 +237,11 @@
     switch (ev.kind) {
       case 'tool':
         pairs.push(['Tool', ev.tool], ['Kind of tool', ev.class], ['MCP server', ev.mcp_server], ['MCP tool', ev.mcp_tool],
-          ['Target', ev.summary], ['Decision', ev.decision], ['Tool scope', ev.scope ? SCOPE_STATE[ev.scope] || ev.scope : ''], ['Matcher', ev.scope_matcher, true], ['Scope of', ev.scope_by], ['Because', ev.scope_detail], ['Finding', ev.finding === 'secret-access' ? 'Secret access: ' + (ev.sensitive || []).join(', ') : ''], ['Policy decision point', ev.authzen ? AUTHZEN_STATE[ev.authzen] || ev.authzen : ''], ['Its reason', ev.authzen_reason], ['Result', ev.status], ['Exit code', ev.exit_code != null ? String(ev.exit_code) : ''],
+          ['Target', ev.summary], ['Decision', ev.approval ? decisionWords(ev) : ev.decision], ['Tool scope', ev.scope ? SCOPE_STATE[ev.scope] || ev.scope : ''], ['Matcher', ev.scope_matcher, true], ['Scope of', ev.scope_by], ['Because', ev.scope_detail], ['Finding', ev.finding === 'secret-access' ? 'Secret access: ' + (ev.sensitive || []).join(', ') : ''], ['Policy decision point', ev.authzen ? AUTHZEN_STATE[ev.authzen] || ev.authzen : ''], ['Its reason', ev.authzen_reason], ['Result', ev.status], ['Exit code', ev.exit_code != null ? String(ev.exit_code) : ''],
           ['Took', ev.ms ? ev.ms + ' ms' : ''], ['Call id', ev.call_id, true], hashLine('Arguments digest', ev.args_sha256),
           ['Arguments size', ev.args_bytes ? ev.args_bytes + ' bytes' : ''], ['Cut', (ev.truncated || []).join(', ')]);
         extra = [
+          ev.approval ? approvalBlock(ev.approval) : null,
           ev.args ? [h('h4', { text: 'Arguments, as recorded' }), pre(ev.args)]
             : h('p', { class: 'muted small', text: 'The arguments are not in the log: the hook keeps a digest unless it runs with --record-args.' }),
         ];
@@ -588,7 +641,7 @@
         ['Mode', c.launch], ['Account', c.user], ['Host', c.host],
         ['Tool scope', AT.scopeView(c.tool_scope)], ['Command', c.command ? h('span', { class: 'mono clamp', text: c.command }) : ''], ['Gateway', c.gateway],
         ['Exit code', c.exit_code != null ? String(c.exit_code) : ''],
-        ['Sub-agent', c.sub_agent], ['Chain', (c.chain || []).join(' → ')], ['Framework ids', (c.frameworks || []).map((id) => id + ((AT.app.frameworks || {})[id] ? ' ' + AT.app.frameworks[id] : '')).join('; ')],
+        ['Sub-agent', c.sub_agent], ['Chain', (c.chain || []).join(' → ')], ['Framework ids', (c.frameworks || []).length ? h('span', { class: 'fw-ids' }, c.frameworks.map((id) => AT.frameworkLink(id, AT.app.frameworks))) : ''],
       ];
       const dl = h('dl', { class: 'tl-facts' }, pairs.filter((p) => p[1]).map((p) => h('div', { class: 'tl-fact', 'data-wide': ['Purpose', 'Command', 'Gateway', 'Chain', 'Framework ids', 'Tool scope'].includes(p[0]) ? '' : null, 'data-scope': p[0] === 'Tool scope' ? '' : null }, h('dt', { text: p[0] }), h('dd', { class: p[0] === 'Gateway' ? 'mono' : null }, p[1]))));
       cardHost.replaceChildren(h('section', { class: 'card tl-card', 'aria-label': 'Agent card' },
