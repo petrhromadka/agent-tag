@@ -99,6 +99,8 @@ jobs:
               $lines += "| ``$n`` | $($_.Count) | $([int]$bad) |"
             }
           }
+          # The job log carries the same table as the summary, so a run can be quoted from its log.
+          $lines | ForEach-Object { Write-Host $_ }
           $lines | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
