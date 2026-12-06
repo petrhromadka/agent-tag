@@ -1444,6 +1444,9 @@ What the archives and the `.deb` and `.rpm` packages of a release ([Install](ins
    from a terminal do not set that flag. The Windows `.zip` has no installer and no Authenticode signature.
 9. **Removing a package keeps the user's data.** Keys, tags, registries and logs are in the user's own state directory and are not the
    package's: `apt purge` and `dnf remove` leave them, as they should.
+10. **The `.rpm` names a build host that is not the build machine.** nfpm writes the machine's host name into the package unless it
+    is told one, which made two builds on two CI runners differ (found in v80's pull request, which the reproducible-build job
+    refused). `packaging/nfpm/nfpm.yaml.in` now says `agent-tag-release`, so `rpm -qi` shows that and not where it was built.
 
 ## One verdict language (v78)
 
