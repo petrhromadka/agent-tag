@@ -143,10 +143,14 @@ func diffSummary(d *fleet.Diff) string {
 	n(len(d.WentSilent), "host"+plural(len(d.WentSilent), "", "s")+" went silent")
 	n(len(d.AddedHosts), "new host"+plural(len(d.AddedHosts), "", "s"))
 	n(fleet.Processes(d.ResolvedUntagged), "untagged agent"+plural(fleet.Processes(d.ResolvedUntagged), "", "s")+" resolved")
-	if len(parts) == 0 {
-		return "Nothing changed."
+	note := ""
+	if r := fleet.Processes(d.RestartedUntagged); r > 0 {
+		note = fmt.Sprintf(" %d untagged agent%s restarted (same host, product and account), not counted as new or resolved.", r, plural(r, "", "s"))
 	}
-	return strings.Join(parts, ", ") + "."
+	if len(parts) == 0 {
+		return "Nothing changed." + note
+	}
+	return strings.Join(parts, ", ") + "." + note
 }
 
 func diffHeading(r *Report) string {

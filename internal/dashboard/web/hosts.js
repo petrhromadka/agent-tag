@@ -132,7 +132,7 @@
       const from = spark[0], to = spark[spark.length - 1];
       return h('tr', {},
         td('Host', h('span', { class: 'fl-host' }, h('a', { href: F.hostHref(r.key), text: r.name }), sub.length ? h('span', { class: 'cell-sub', text: sub.join(' · ') }) : null), 'cell-first'),
-        td('Last report', [timeEl(r.last_seen), h('div', { class: 'cell-sub', text: ago(r.last_seen) })], 'nowrap'),
+        td('Last report', [timeEl(r.last_seen), AT.subAgo(r.last_seen)], 'nowrap'),
         td('Status', F.staleChip(r.stale)),
         td('Verdicts', h('div', { class: 'fl-verdicts' }, F.mix(r), F.counts(r))),
         td('14 days', h('span', { class: 'fl-spark' }, sparkline(spark, { width: 84, height: 24,

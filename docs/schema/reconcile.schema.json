@@ -27,7 +27,9 @@
         "properties": {
           "format": {"type": "string"},
           "file": {"type": "string", "description": "Base name of the input file, or stdin."},
-          "events": {"type": "integer", "description": "Events read from it."}
+          "events": {"type": "integer", "description": "Events read from it."},
+          "skipped": {"type": "integer", "description": "Lines of a gateway log that were not valid records and were skipped; omitted when none. Exact, unlike the list of problems, which is capped."},
+          "skipped_why": {"type": "string", "description": "The commonest reason for skipping a line, without its value, for example unknown verdict."}
         }
       }
     },

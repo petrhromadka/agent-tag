@@ -288,6 +288,18 @@ func topEvent(r launchlog.Record) tui.Event {
 // topGateway reshapes the gateway correlation of a scan.
 func topGateway(res *scanResult, files []string) *tui.Gateway {
 	gw := &tui.Gateway{Files: files}
+	why := map[string]int{}
+	for _, in := range res.rep.Inputs {
+		if in.Format == reconcile.GatewayFormat && in.Skipped > 0 {
+			gw.Skipped += in.Skipped
+			why[in.SkippedWhy] += in.Skipped
+		}
+	}
+	for w, n := range why {
+		if n > why[gw.SkippedWhy] || (n == why[gw.SkippedWhy] && w < gw.SkippedWhy) {
+			gw.SkippedWhy = w
+		}
+	}
 	llm := res.rep.LLM
 	if llm == nil {
 		return gw

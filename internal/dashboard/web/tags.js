@@ -72,7 +72,7 @@
   function left(iso, now) {
     const t = parse(iso);
     if (!t) return '';
-    const d = ago(iso, now);
+    const d = AT.agoRaw(iso, now);
     if (d === 'just now') return 'expires now';
     return t > now ? d.replace(/^in /, '') + ' left' : 'expired ' + d;
   }

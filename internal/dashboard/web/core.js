@@ -214,41 +214,42 @@
   // ---------- formatting ----------
 
   const dayFmt = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
-  const clockFmt = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  const clockFmt = window.ATTime.clockFmt;
   const fullFmt = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'medium' });
 
-  function parse(iso) {
-    const t = iso ? new Date(iso) : null;
-    return t && !isNaN(t) ? t : null;
+  // The time helpers have no DOM and are tested under node: see timefmt.js.
+  const { net, parse, unset, span, ahead, agoRaw, ago, asOfText } = window.ATTime;
+  net.onChange = (offline) => document.documentElement.toggleAttribute('data-offline', offline);
+  const setOffline = window.ATTime.setOffline;
+
+  // subAgo is the small relative-time line under a time in a table cell; one that is ahead of the clock is
+  // marked (the words say it, the colour only adds to them).
+  function subAgo(iso) {
+    return h('div', { class: 'cell-sub' + (ahead(iso) ? ' ahead' : ''), text: ago(iso) });
   }
 
-  function ago(iso, now = Date.now()) {
-    const t = parse(iso);
-    if (!t) return '';
-    let s = Math.round((now - t) / 1000);
-    const future = s < 0;
-    s = Math.abs(s);
-    const units = [[86400, 'd'], [3600, 'h'], [60, 'm']];
-    let out = s + 's';
-    for (const [n, u] of units) {
-      if (s >= n) { out = Math.floor(s / n) + u; break; }
-    }
-    if (s < 5) return 'just now';
-    return future ? 'in ' + out : out + ' ago';
+  // gatewayAhead tells whether a gateway log has requests dated ahead of this clock: the server counted them
+  // when it read the log, and the page checks that the newest still is ahead now. Null when not.
+  function gatewayAhead(g) {
+    const ms = g && g.ahead ? ahead(g.last) : 0;
+    return ms ? { requests: g.ahead.requests, ms } : null;
   }
 
   // clock shows the time of day, with the date when it is not today.
   function clock(iso) {
     const t = parse(iso);
-    if (!t) return iso || '';
+    if (!t) return unset(iso) ? '' : iso;
     const today = new Date();
     return t.toDateString() === today.toDateString() ? clockFmt.format(t) : dayFmt.format(t) + ', ' + clockFmt.format(t);
   }
 
   function timeEl(iso, text) {
     const t = parse(iso);
-    if (!t) return h('span', { text: iso || '' });
-    return h('time', { datetime: iso, title: fullFmt.format(t) + ' (' + iso + ')', text: text || clock(iso) });
+    if (!t) return h('span', { text: unset(iso) ? '' : iso });
+    const skew = ahead(iso);
+    // A time ahead of this clock carries both clocks in its tooltip.
+    const title = fullFmt.format(t) + ' (' + iso + ')' + (skew ? '. This clock says ' + fullFmt.format(new Date()) + ': the time is ' + span(skew) + ' ahead.' : '');
+    return h('time', { datetime: iso, title, text: text || clock(iso), 'data-ahead': skew ? '1' : null });
   }
 
   function shortId(id) {
@@ -609,6 +610,8 @@
     let lastOk = 0;
     let view = '';
 
+    function asOfAt(ms) { return 'as of ' + clockFmt.format(new Date(ms)); }
+
     function age(s) {
       if (s < 2) return 'just now';
       if (s < 60) return s + 's ago';
@@ -627,7 +630,7 @@
       let word = { live: 'Live', paused: 'Paused', stale: 'Live', connecting: 'Connecting', error: 'Offline' }[next];
       if (err && /signed out/i.test(label.textContent)) word = 'Signed out';
       let note = '';
-      if (next === 'error') note = word === 'Signed out' ? ': open the printed URL again' : ': retrying';
+      if (next === 'error') note = word === 'Signed out' ? ': open the printed URL again' : (lastOk ? ' · ' + asOfAt(lastOk) : ': retrying');
       else if (next !== 'connecting') note = ' · ' + age(Math.round((Date.now() - lastOk) / 1000));
       if (label.textContent !== word) label.textContent = word;
       if (fresh.textContent !== note) fresh.textContent = note;
@@ -714,7 +717,16 @@
     scopeView,
     enforceInfo,
     parse,
+    unset,
+    ahead,
+    span,
+    net,
+    setOffline,
+    asOfText,
+    subAgo,
+    gatewayAhead,
     ago,
+    agoRaw,
     clock,
     timeEl,
     shortId,

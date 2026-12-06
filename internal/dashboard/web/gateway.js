@@ -289,7 +289,7 @@
                 tok(q.tokens_in) + ' in · ' + tok(q.tokens_out) + ' out' + (q.unknown ? ' · ' + q.unknown + ' unread' : '')) : none('no budget')),
               td('Refused', over ? [q.refused ? h('div', { class: 'gw-refused-n' }, icon('x', 11), q.refused + ' refused') : null,
                 q.observed ? h('div', { class: 'cell-sub', text: q.observed + ' would be refused' }) : null] : h('span', { class: 'muted', text: 'none' })),
-              td('Last request', [timeEl(q.last), h('div', { class: 'cell-sub', text: ago(q.last) })]));
+              td('Last request', [timeEl(q.last), AT.subAgo(q.last)]));
           })))),
         list.length > LIM ? h('div', { class: 'card-body gw-more' }, h('button', { type: 'button', class: 'gw-btn', 'data-fk': 'quotas-more',
           onclick: () => { showAllQuotas = !showAllQuotas; renderQuotas(); refocus('quotas-more'); }, text: showAllQuotas ? 'Show fewer' : 'Show all ' + list.length })) : null));
@@ -367,7 +367,7 @@
               td('Requests', [h('span', { class: 'num', text: l.requests }), h('div', { class: 'cell-sub', text: l.forwarded + ' through' + (l.errors ? ', ' + l.errors + ' errors' : '') }),
                 l.rejected ? h('div', { class: 'gw-refused-n' }, icon('x', 11), l.rejected + ' refused') : null]),
               td('Sent / received', h('span', { class: 'num nowrap', text: bytes(l.request_bytes) + ' / ' + bytes(l.response_bytes) })),
-              td('Last request', [timeEl(l.last), h('div', { class: 'cell-sub', text: ago(l.last) })]),
+              td('Last request', [timeEl(l.last), AT.subAgo(l.last)]),
               td('', [h('button', { type: 'button', class: 'gw-btn', 'aria-pressed': String(st.launch === key), 'data-fk': 'launch-' + key,
                 'aria-label': 'Show requests of ' + (l.launch_id ? shortId(l.launch_id) : 'untagged traffic'), text: 'Show requests', onclick: () => { setFilter('launch', key); shell.requests.scrollIntoView({ block: 'start' }); } }),
                 l.launch_id ? h('a', { class: 'gw-btn gw-tl', href: '#/agent/' + encodeURIComponent(l.launch_id), 'aria-label': 'Activity timeline of ' + shortId(l.launch_id), text: 'Timeline' }) : null], 'cell-act2'));
@@ -500,7 +500,7 @@
         btn.addEventListener('click', () => { if (open.has(k)) open.delete(k); else open.add(k); draw(); refocus('row-' + k); });
         body.append(h('tr', { class: [d.group === 'refused' ? 'gw-refused' : '', isOpen ? 'has-detail' : ''].join(' ').trim() || null },
           td('Decision', [decBadge(r), r.status ? h('div', { class: 'cell-sub gw-status', text: 'HTTP ' + r.status }) : null], 'cell-first'),
-          td('Time', [timeEl(r.time), h('div', { class: 'cell-sub', text: ago(r.time) })], 'nowrap'),
+          td('Time', [timeEl(r.time), AT.subAgo(r.time)], 'nowrap'),
           td('Verdict', [verdictBadge(r.verdict), r.reason ? h('div', { class: 'cell-reason', text: r.reason }) : null]),
           td('Agent', r.tag_id || r.agent ? [h('div', { class: 'cell-main', text: [r.agent, r.owner].filter(Boolean).join(' · ') || shortId(r.tag_id) }), h('div', { class: 'cell-sub mono', title: r.tag_id, text: shortId(r.tag_id) })] : h('span', { class: 'muted', text: 'no tag' })),
           td('Request', [h('div', { class: 'mono gw-path', text: (r.method || '') + ' ' + (r.path || '') }), r.upstream ? h('div', { class: 'cell-sub gw-path', text: 'to ' + r.upstream }) : null]),
@@ -518,6 +518,18 @@
       if (fk && !prev.isConnected) refocus(fk);
     }
 
+    // renderClock says when requests of the log are dated ahead of this clock: an event cannot be in the future,
+    // so the log's clock (or this one) is off, and "5m ago" would mislead.
+    function renderClock() {
+      const c = AT.gatewayAhead(data);
+      shell.clock.replaceChildren();
+      shell.clock.hidden = !c;
+      if (!c) return;
+      shell.clock.append(AT.banner('warn', 'Clock ahead (' + AT.span(c.ms) + '). ',
+        plural(c.requests, 'request') + (c.requests === 1 ? ' is' : ' are') + ' dated ahead of this machine’s clock (' + clock(new Date().toISOString()) + '); the newest by '
+        + AT.span(c.ms) + '. The gateway’s clock runs ahead, or the log was edited. Rows with such a time say “clock ahead” instead of how long ago they were.'));
+    }
+
     // ---------- build ----------
 
     function build() {
@@ -533,6 +545,7 @@
       shell = {
         chips, count, bar, folds, search: sb.querySelector('input'),
         selVerdict, selReason, selAgent,
+        clock: h('div', { class: 'gw-clock', hidden: true }),
         tiles: h('div', { class: 'tiles gw-tiles' }),
         breakdown: h('div', { class: 'grid gw-breakdown' }),
         denials: h('div', {}),
@@ -544,7 +557,7 @@
         table: h('div', {}),
       };
       shell.requests = h('section', { class: 'gw-requests', 'aria-labelledby': 'gw-h-req' }, h('h2', { class: 'gw-h2', id: 'gw-h-req', tabindex: '-1', text: 'Requests' }), bar, shell.pills, shell.note, h('div', { class: 'card' }, shell.table));
-      slot.replaceChildren(shell.tiles, h('section', { class: 'card', 'aria-labelledby': 'gw-ht' },
+      slot.replaceChildren(shell.clock, shell.tiles, h('section', { class: 'card', 'aria-labelledby': 'gw-ht' },
         h('div', { class: 'card-head' }, h('h2', { id: 'gw-ht', text: 'Requests over time' })), shell.strip), shell.breakdown, shell.denials, shell.quotas, shell.launches, shell.requests);
     }
 
@@ -565,6 +578,7 @@
       head.sub.textContent = g.file + ' · written ' + (isNaN(t) ? 'at an unknown time' : clock(g.modified) + ' (' + ago(g.modified) + ')') + ' · ' + plural(g.requests, 'request')
         + (g.skipped ? ' · ' + plural(g.skipped, 'line') + ' skipped as not records' : '');
       if (!shell) build();
+      renderClock();
       renderSummary();
       renderBreakdown();
       renderDenials();

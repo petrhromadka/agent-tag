@@ -80,6 +80,7 @@ Linux, macOS and Windows.
 
 | v45 | Threat framework mapping on every verdict, finding, rule and report: `rules/frameworks.json`, MITRE ATLAS v2026.11 and OWASP Agentic, LLM and NHI ids in `reconcile`, `report`, the dashboard, `top` and the generated rules, a coverage table in [the threat model](threat-model.md) (done) | Verdicts, findings and rules that auditors and SOC tickets could not tie to a framework: no ATLAS technique, no OWASP risk on a revoked tag, a permission bypass or an untagged agent, rules with no tags a SIEM could group by, and no honest statement of what agent-tag does not cover |
 | v50 | Agent activity timeline: `#/agent/<launch id>` in the dashboard joins the launch, `watch` verdicts, tool calls, configuration and drift, gateway minutes, processes and enforcement, with filters, an activity chart and the command for every source that is not recorded; the report draws its top agents' timelines as static SVG (done) | A tag that says whose agent it is, a log that says what it did, and no view that joined them: the launch, the tool calls and the gateway requests of one session were three files, and a source that was not recorded looked like nothing happened |
+| v77 | Honest data states: no zero time (an empty fleet has no newest report), restarted untagged agents counted as "restarted" and not as new plus resolved, "clock ahead (7 h)" for gateway times in the future, "as of HH:MM:SS" and dimmed data when the dashboard stops answering, "Nothing to look at yet" on an account with no agents, and the count and reason of the gateway lines `top` skipped (done) | A dashboard that showed Go's zero time as "739955d ago", the same restarted agents as new and resolved at once, requests "in 7h" with no warning, "scanned just now" after the server was gone, a green check for an account that had checked nothing, and an empty gateway view for a log whose 1,000 lines were skipped |
 | v39 | MCP, skill, hook and rules-file inventory with artifact hashes, a signed allow-list published through the registry, and drift: `agent-tag inventory`, `allow`, `scan --inventory` (done) | Agent inventory that stopped at the process: no view of the MCP servers, skills, hooks and rules files an agent loads, no hash of the artifact itself, no way to say which are approved, and no finding for a hook a repository plants |
 | v42 | Tamper-evident logs and an evidence bundle: `seq` and `prev` on the launch, action and gateway logs, signed checkpoints, `agent-tag audit verify`, `evidence export` and `evidence verify` (done) | Logs that anyone with the account could edit, delete, reorder or cut off without a trace; no way to hand an auditor the logs, the reconcile output and the tags as one file that checks offline |
 | v69 | Flaky Windows tests fixed at the cause: an approval lasts at least its `--ttl` (its end was truncated to the second), the attach test tells a reused process id's records apart by session, a CLI clock for tests, and a weekly and on-demand `-count` flake hunt on Windows that keeps failures (done) | Three tests that failed `main` on the Windows runner: `TestApprovalHook/after_its_time`, `TestApprovalEndsAfterItsTime`, `TestAttachContract/amp`; a shipped rounding bug (`--ttl 1s` could end in milliseconds); no job that looked for the next flake before CI did |
@@ -1849,3 +1850,35 @@ owner-binding vocabulary.
 - Not done: see [Tool scope in limits](limits.md#tool-scope). No script-file or shell glob reading, `apply_patch` paths unread,
   the hook is fail-open without a verifiable tag, a call to a tool that opens files by itself is judged by its text only, no
   Cedar, CEL or AuthZEN, and nothing here has run against a live agent.
+
+### v77: Honest data states
+
+The UI review of 2026-12-06 (findings 3, 4, 8, 9 and 18 and the empty-state copy of its section 7)
+found places where the pages said something the data did not.
+
+- **Zero time:** `first` and `last` of `/api/fleet` are left out when there is no report; the page
+  treats an epoch or zero time as missing in every helper (`parse`, `clock`, `ago`, `timeEl`) and
+  shows one empty state, with when it looked, instead of a banner and an empty state.
+- **Restarts:** `fleet.Compare` pairs an untagged process that is gone with an untagged one that was
+  not there, for the same host, product and account, and reports the pair as `restarted_untagged`
+  (the Changes page, the Fleet card, the report summary). They are in neither "new" nor "resolved".
+  `internal/fleet/diff_test.go` pins it.
+- **Clock ahead:** a time more than 5 minutes ahead of the clock reads "clock ahead (7 h)" with both
+  clocks in its tooltip. `/api/gateway` has `ahead` (the requests the server read as ahead), the
+  Gateway page a banner and the Overview card a line.
+- **Offline:** when the server stops answering, the page redraws once with every relative time "as of"
+  the last answer, dims the data, and says so in the notice and the connection pill; it redraws when the
+  server is back. A tag's time to expiry keeps counting forward (`agoRaw`).
+- **`top`:** the reconcile input of a gateway log has `skipped` and `skipped_why`
+  (`docs/schema/reconcile.schema.json`); the gateway view says `1000 lines skipped: unknown verdict.`
+  instead of "no records".
+- **Copy:** "Nothing to look at yet" with a neutral mark instead of the green check on the Overview of
+  an account with no agents, neutral KPI lines, and the scan time in the Agents empty state.
+- Not done: see [Honest data states in limits](limits.md#honest-data-states). Paired restarts can hide
+  a real new untagged agent of the same product and account, a clock that runs behind is not flagged,
+  "as of" is the browser's last answer and not the data's time, the redraw loses state that is not in
+  the address, only the gateway view of `top` says what it skipped, and the other findings of the
+  review (layout containment v76, one verdict language v78, vocabulary v79 and the rest) are not part
+  of this version. The pages were checked in Chrome at 1280 and 390 pixels in light and dark; the
+  Overview of an account with no tags and the Changes page still widen the page past their viewport
+  (findings 1 and 11, v76).

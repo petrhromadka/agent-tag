@@ -388,7 +388,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "/api/report":
 		s.serveFile(w, r, s.src.Report, "report", func(p string) (any, error) { return loadReport(p) })
 	case "/api/gateway":
-		s.serveFile(w, r, s.src.GatewayLog, "gateway log", func(p string) (any, error) { return loadGateway(p) })
+		s.serveFile(w, r, s.src.GatewayLog, "gateway log", func(p string) (any, error) { return loadGatewayAt(p, s.now()) })
 	case "/api/timeline":
 		s.serveTimeline(w, r)
 	case "/api/fleet":

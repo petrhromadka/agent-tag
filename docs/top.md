@@ -415,7 +415,10 @@ sent through the gateway (requests, forwarded, rejected, the last request) next 
 the launch, and the findings that do not add up: a launch id nobody launched
 (`unknown-launch`), a gateway host that differs from the device (`host-mismatch`), a launch that
 said it used a gateway and sent nothing (`no-gateway-traffic`). Findings come first. See
-[the gateway](gateway.md#the-reconciler-join).
+[the gateway](gateway.md#the-reconciler-join). Lines that are not valid records are skipped and
+counted: when every line of the log was skipped the view says `1000 lines skipped: unknown verdict.`
+(the number and the commonest reason) and points to `n`, which lists them, instead of calling the
+log empty.
 
 ```text
  agent-tag top  on build-1                         1 Agents   2 Gateway   3 Activity   4 Pending 3

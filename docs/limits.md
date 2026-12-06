@@ -348,9 +348,12 @@ not show. These add to the limits above; they do not replace them.
   when exactly one fully qualified name starts with it. The device id of `snapshot` is the operating
   system's machine id, hashed: it is stable across reboots and renames, and changes when the
   machine is reinstalled.
-- **Changes compare processes by id and start time.** An agent that restarts is a new process, so a
-  long-running untagged agent that restarts every day is a "new untagged agent" every day. A change
-  between two moments that fall between two reports of a host is the change between those reports.
+- **Changes compare processes by id and start time, except for a restart of an untagged agent.** A
+  tagged agent that restarts is a new process, and a new process whose tag fails is news. An untagged
+  process that is gone and one that was not there are paired as a restart when they run the same
+  product for the same account on the host, which also hides a real change (see
+  [Honest data states](#honest-data-states)). A change between two moments that fall between two
+  reports of a host is the change between those reports.
 - **Size.** The dashboard reads every file once and keeps a summary of each in memory (a few hundred
   bytes per report and host); the agents of a report are read again from its file when a page needs
   them. 14,000 reports (500 hosts, 30 days) answer in about a second after a first read of a second
@@ -610,3 +613,13 @@ What a signed tool scope and the deny rules ([Scope and deny rules](approvals.md
    `args` entry). There is no Cedar, CEL or OPA, no condition over two members and no rate or quota.
 7. **Checked in Chrome only, at 1280 and 390 pixels in light and dark** (the agent card and the timeline); `top`
    was checked in the golden screens at 100x30 and 64x20 and in ASCII.
+
+## Honest data states
+
+What the dashboard, `top` and the report say about missing, future, old and repeated data, and where they stop (v77).
+
+1. **A restart is told by product and account, not by process.** Between two moments an untagged process that is gone and one that was not there are paired as "restarted" when they run the same product for the same account on the same host. Two unrelated untagged instances of one product (a person closes `cursor` and someone else starts another) look the same, so a real new untagged agent is hidden when an old one of the same product and account stopped in between. The count of restarts is shown, with up to eight names, and `restarted_untagged` holds them, so the pairing can be checked. An agent that was tagged since is never paired: it is "resolved".
+2. **"Clock ahead" is judged against the clock of the machine that shows the page.** A time more than 5 minutes ahead of it is marked, and so are the requests of a gateway log that the server read as ahead when the file last changed. A clock that runs behind (a gateway whose time lags) is not flagged: its requests read as old. The tolerance is fixed (`dashboard.ClockTolerance` and `SKEW_MS` in `core.js`). Nothing is said for the fleet reports: a report more than 36 hours ahead is refused, one less ahead is shown as its time says.
+3. **"As of" means "the server stopped answering".** It is set when a request fails without an answer (the server is gone, the network is cut), to the time of the last answer the browser got, not to the time inside the data. A server that answers with an error, a file that cannot be read, or a rejected token show their own message, not "as of". The page is drawn again once when the state changes, so a filter that is not in the address (an open row, a scroll position inside a table) is lost. The data is dimmed with a CSS opacity (a printout is not dimmed).
+4. **Only the gateway log of `top` says how many lines were skipped.** The count is exact (the list of problems is capped at 1000), the reason is the commonest one with its value taken out (`unknown verdict`), and the message replaces the empty-log text only when no launch row could be built. A log with some valid lines and some skipped ones lists the skipped lines in the notes (`n`) and says nothing on the table itself. The same fields (`skipped`, `skipped_why` on the gateway input) are in the reconcile JSON, and are not shown by the report or the dashboard.
+5. **"Nothing to look at yet" covers the Overview and the Agents page.** An account with no tags, no agents and no logs shows it there. The other pages keep their own empty states, and `top`, the report and the Markdown summary were not changed.

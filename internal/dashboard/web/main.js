@@ -100,6 +100,19 @@
 
   let seq = 0;
   let failures = 0;
+  let lastGood = 0; // when the server last answered a page
+
+  // redraw mounts the page again from data it already has, keeping the scroll position. A page writes its
+  // relative times once, so a change of what they say (offline, back online) needs a fresh draw.
+  function redraw(def, data, sig) {
+    const y = window.scrollY;
+    root.replaceChildren();
+    AT.pageKeys = [];
+    app.update = def.mount();
+    app.sig = sig;
+    app.update(data);
+    window.scrollTo(0, y);
+  }
 
   async function show(first) {
     const { name, arg } = route();
@@ -139,8 +152,13 @@
       const now = Date.now();
       const sig = JSON.stringify(data);
       last.set(slot, { data, sig, at: now });
+      lastGood = now;
       navCounts(name, data);
-      if (sig !== app.sig) {
+      if (AT.net.offline) {
+        // The server is back: the page was drawn "as of" the last good answer. Draw it again from this one.
+        AT.setOffline(false);
+        redraw(def, data, sig);
+      } else if (sig !== app.sig) {
         app.sig = sig;
         app.update(data);
       }
@@ -152,7 +170,16 @@
       failures++;
       root.removeAttribute('aria-busy');
       setLive('error', e.status === 401 ? 'Signed out' : 'Offline');
-      setNotice(errorBox(e));
+      // Nobody answers (status 0): what the page shows is the last good answer. Say so on every time it
+      // shows, and dim it, instead of letting "scanned just now" stand.
+      if (e.status === 0 && lastGood && !AT.net.offline) {
+        AT.setOffline(true, lastGood);
+        const prev = last.get(slot);
+        if (prev) redraw(def, prev.data, prev.sig);
+      }
+      const box = errorBox(e);
+      if (AT.net.offline) box.append(' What the page shows is ' + AT.asOfText() + ' and may be out of date. The page keeps trying.');
+      setNotice(box);
       if (e.status === 401) failures = 99; // polling cannot fix a missing token
     }
   }

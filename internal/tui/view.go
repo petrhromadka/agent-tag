@@ -906,6 +906,16 @@ func (p *painter) gatewayList(y0, listH int) {
 		return
 	}
 	if len(rows) == 0 {
+		if m.gw.Skipped > 0 {
+			// Lines that were left out are not an empty log: say how many and why, and where the notes are.
+			why := ""
+			if m.gw.SkippedWhy != "" {
+				why = ": " + m.gw.SkippedWhy
+			}
+			p.empty(y0+2, n-1, plural(m.gw.Skipped, "line", "lines")+" skipped"+why+".",
+				"Lines that are not valid records are skipped. Press n to read why.")
+			return
+		}
 		p.empty(y0+2, n-1, "The gateway log has no records for launches.",
 			"Point agents at 'agent-tag gateway' (run --proxy) and its log fills this view.")
 		return
