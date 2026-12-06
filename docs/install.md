@@ -114,7 +114,6 @@ For the same source tree, version, commit, `SOURCE_DATE_EPOCH` and Go toolchain,
 ```sh
 scripts/build-release.sh                       # all six targets into dist/
 scripts/build-release.sh --targets host        # only this machine's
-scripts/build-release.sh --jobs 1              # one target after the other (default: all at once)
 scripts/build-release.sh --version v1.2.3 --commit 18bdfd2b4b7e --epoch 1796433492 --out /tmp/rebuild
 ```
 
