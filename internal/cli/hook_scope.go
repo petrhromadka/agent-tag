@@ -19,15 +19,21 @@ type scopeSource struct {
 	Scope *tag.ToolScope
 }
 
-// toolScopes returns the tool scopes the hook holds the calls of a tag to: the
-// scope of the tag and the scope of the delegation receipt the launch runs
-// under, each only when it restricts something and its signature verifies
-// against the trusted owner keys. The tag comes from AGENT_TAG_TOKEN (when
-// the launch exported it) or the user's store, the receipt from the store
-// (AGENT_TAG_RECEIPT names it). A tag the hook cannot find or verify has no
-// scope here: the hook is fail-open, and says so on stderr when it found a
-// scope it could not trust.
-func (a *App) toolScopes(tagID string) []scopeSource {
+// hookTag is the tag a hook call belongs to, with the delegation receipt the
+// launch runs under. The tag comes from AGENT_TAG_TOKEN (when the launch
+// exported it) or the user's store, the receipt from the store
+// (AGENT_TAG_RECEIPT names it). Nothing in it is trusted until verify says so.
+type hookTag struct {
+	tag  *tag.Tag
+	rcpt *tag.Receipt
+
+	trust    tag.TrustSet
+	checked  bool
+	checkErr error
+}
+
+// loadHookTag reads the tag of a call; nil when the hook cannot find it.
+func loadHookTag(tagID string) *hookTag {
 	if !tag.IsID(tagID) {
 		return nil
 	}
@@ -48,25 +54,51 @@ func (a *App) toolScopes(tagID string) []scopeSource {
 	if err != nil || t.ID != tagID {
 		return nil
 	}
-	var rcpt *tag.Receipt
+	h := &hookTag{tag: t}
 	if id := os.Getenv("AGENT_TAG_RECEIPT"); tag.IsReceiptID(id) {
 		if tok, err := s.ResolveReceipt(id, nil); err == nil {
 			if r, err := tag.ParseReceipt(tok); err == nil && r.Root == t.ID {
-				rcpt = r
+				h.rcpt = r
 			}
 		}
 	}
+	return h
+}
+
+// verify checks the signature of the tag against the trusted owner keys, once.
+func (h *hookTag) verify() error {
+	if !h.checked {
+		h.checked = true
+		s, err := store.Open("")
+		if err == nil {
+			h.trust, err = ownerTrust(s)
+		}
+		if err != nil {
+			h.checkErr = fmt.Errorf("the trusted keys could not be loaded: %w", err)
+		} else {
+			h.checkErr = h.tag.CheckSignature(h.trust)
+		}
+	}
+	return h.checkErr
+}
+
+// toolScopes returns the tool scopes the hook holds the calls of a tag to: the
+// scope of the tag and the scope of the delegation receipt the launch runs
+// under, each only when it restricts something and its signature verifies
+// against the trusted owner keys. A tag the hook cannot find or verify has no
+// scope here: the hook is fail-open, and says so on stderr when it found a
+// scope it could not trust.
+func (a *App) toolScopes(h *hookTag) []scopeSource {
+	if h == nil {
+		return nil
+	}
+	t, rcpt := h.tag, h.rcpt
 	tagScope := !t.ToolScope.Empty()
 	rcptScope := rcpt != nil && !rcpt.ToolScope.Empty()
 	if !tagScope && !rcptScope {
 		return nil
 	}
-	trust, err := ownerTrust(s)
-	if err != nil {
-		a.errorf("note: hook: the tool scope of tag %s was not applied: the trusted keys could not be loaded: %v", t.ID, err)
-		return nil
-	}
-	if err := t.CheckSignature(trust); err != nil {
+	if err := h.verify(); err != nil {
 		a.errorf("note: hook: the tool scope of tag %s was not applied: %v", t.ID, err)
 		return nil
 	}
@@ -75,7 +107,7 @@ func (a *App) toolScopes(tagID string) []scopeSource {
 		out = append(out, scopeSource{By: "tag", Scope: t.ToolScope})
 	}
 	if rcptScope {
-		if pub, ok := trust.Lookup(rcpt.KID); ok && rcpt.VerifySignature(pub) && rcpt.KID == t.KID {
+		if pub, ok := h.trust.Lookup(rcpt.KID); ok && rcpt.VerifySignature(pub) && rcpt.KID == t.KID {
 			out = append(out, scopeSource{By: "receipt " + rcpt.ID, Scope: rcpt.ToolScope})
 		} else {
 			a.errorf("note: hook: the tool scope of receipt %s was not applied: its signature does not verify", rcpt.ID)

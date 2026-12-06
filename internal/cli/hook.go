@@ -109,7 +109,7 @@ func (a *App) doHook(o audit.Options, ref string) (refusal string, err error) {
 	}
 	if o.Phase == audit.Pre {
 		if refusal = a.haltCall(&rec); refusal == "" {
-			refusal = a.gateCall(call, &rec, approval.DirFor(dir))
+			refusal = a.gateCall(call, &rec, approval.DirFor(dir), filepath.Dir(dir))
 		}
 	}
 	return refusal, audit.Append(audit.Path(dir), rec)
@@ -158,17 +158,21 @@ func hookPolicy() (*approval.HookPolicy, error) {
 // refuse the call with, or "" to let it run. A policy that cannot be read
 // lets the call run (the hook is fail-open) and says so on stderr; a call
 // that a rule holds whose approvals cannot be checked is refused.
-func (a *App) gateCall(call audit.Call, rec *audit.Record, dir string) string {
+func (a *App) gateCall(call audit.Call, rec *audit.Record, dir, stateDir string) string {
 	pol, err := hookPolicy()
 	if err != nil {
 		a.errorf("note: hook: the hook policy was not applied: %v", err)
 	}
-	scopes := a.toolScopes(rec.TagID)
+	h := loadHookTag(rec.TagID)
+	scopes := a.toolScopes(h)
 	if pol == nil && len(scopes) == 0 {
 		return ""
 	}
 	facts := pol.Facts(call, approval.WorkspaceOf(call))
 	if text := a.checkScope(pol, scopes, call, rec, facts); text != "" {
+		return text
+	}
+	if text := a.authzenCall(pol, h, len(scopes) > 0, call, rec, stateDir); text != "" {
 		return text
 	}
 	if pol == nil || len(pol.Rules) == 0 {
