@@ -140,6 +140,15 @@ func TestConnectorSecretsRedacted(t *testing.T) {
 		}
 	}
 
+	// What a source pulled is progress, not an error: no "fix:" line may follow it.
+	lines := strings.Split(stderr2, "\n")
+	for i, l := range lines {
+		if strings.HasPrefix(l, "agent-tag: source logs: ") && strings.Contains(l, " events from ") &&
+			i+1 < len(lines) && strings.HasPrefix(strings.TrimSpace(lines[i+1]), "fix:") {
+			t.Errorf("run 2: the progress line %q is followed by a fix line %q", l, lines[i+1])
+		}
+	}
+
 	secrets := map[string]string{
 		"client secret":           redactClientSecret,
 		"access token":            redactAccessToken,

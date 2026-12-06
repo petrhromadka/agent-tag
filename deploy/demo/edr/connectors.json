@@ -1,0 +1,21 @@
+{
+  "v": 1,
+  "sources": {
+    "es": {
+      "type": "elastic",
+      "url": "@ES_URL@",
+      "api_key": "file:@STATE@/es-source-key",
+      "index": "logs-endpoint.events.process-*",
+      "slice": "6h"
+    }
+  },
+  "targets": {
+    "es-lookup": {
+      "type": "elastic-lookup",
+      "url": "@ES_URL@",
+      "username": "agent-tag-lookup",
+      "password": "file:@STATE@/es-lookup-password",
+      "index": "agent-tag-verdicts"
+    }
+  }
+}

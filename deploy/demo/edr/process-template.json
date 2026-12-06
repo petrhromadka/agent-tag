@@ -1,0 +1,38 @@
+{
+  "index_patterns": ["logs-endpoint.events.process-*"],
+  "priority": 500,
+  "_meta": {
+    "description": "agent-tag EDR lab: the ECS fields of Elastic Defend's process data stream that the reconciler reads. A plain index template (no data stream), so that the lab can write an index whose name matches the data stream pattern logs-endpoint.events.process-*."
+  },
+  "template": {
+    "settings": {"number_of_shards": 1, "number_of_replicas": 0},
+    "mappings": {
+      "properties": {
+        "@timestamp": {"type": "date"},
+        "host": {"properties": {"name": {"type": "keyword"}, "hostname": {"type": "keyword"}}},
+        "event": {"properties": {
+          "category": {"type": "keyword"}, "type": {"type": "keyword"}, "action": {"type": "keyword"}}},
+        "labels": {"properties": {"lab_role": {"type": "keyword"}}},
+        "process": {"properties": {
+          "pid": {"type": "long"},
+          "entity_id": {"type": "keyword"},
+          "start": {"type": "date"},
+          "executable": {"type": "keyword"},
+          "name": {"type": "keyword"},
+          "command_line": {"type": "wildcard"},
+          "hash": {"properties": {"sha1": {"type": "keyword"}, "sha256": {"type": "keyword"}}},
+          "user": {"properties": {"id": {"type": "keyword"}, "name": {"type": "keyword"}}},
+          "parent": {"properties": {
+            "pid": {"type": "long"},
+            "entity_id": {"type": "keyword"},
+            "start": {"type": "date"},
+            "executable": {"type": "keyword"},
+            "name": {"type": "keyword"},
+            "command_line": {"type": "wildcard"},
+            "hash": {"properties": {"sha1": {"type": "keyword"}, "sha256": {"type": "keyword"}}}
+          }}
+        }}
+      }
+    }
+  }
+}

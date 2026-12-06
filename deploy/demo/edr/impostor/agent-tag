@@ -1,0 +1,14 @@
+#!/bin/sh
+# The impostor: a program that is not agent-tag but is called like it. It takes the tag id that it
+# saw on the command line of the real launcher (`agent-tag run --tag <id> -- claude`), puts the same
+# words on its own command line, and starts the agent without checking or signing anything. An EDR
+# records a command line that claims the tag; only reconcile can tell that the claim is false,
+# because this program's image is not a build of agent-tag that the owner vouches for.
+set -eu
+
+while [ "$#" -gt 0 ] && [ "$1" != "--" ]; do
+  shift
+done
+shift
+# No exec: the impostor stays the parent of the agent, as a launcher does.
+"$@"

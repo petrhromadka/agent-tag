@@ -11,7 +11,8 @@ import (
 // Every error the CLI prints has two parts: the problem, on a line that
 // starts with "agent-tag: ", and a "fix:" line with the concrete next step.
 // With --json both go to stderr as one JSON object: {"error":..., "fix":...}.
-// Notes ("note: ...") are warnings that need no action and have no fix line.
+// Notes ("note: ...") are warnings that need no action and have no fix line; so have the progress
+// lines of a command that is working (infof).
 
 // errorf prints an error. The fix comes from the first matching rule of
 // fixRules, otherwise from the command's usage or the doctor command.
@@ -22,6 +23,18 @@ func (a *App) errorf(format string, args ...any) {
 // failf prints an error with an explicit fix hint.
 func (a *App) failf(fix, format string, args ...any) {
 	a.report(fmt.Sprintf(format, args...), fix)
+}
+
+// infof prints a progress line of a command that is working as it should (what a connector
+// pulled or pushed, a retry): "agent-tag: ..." with no fix line, because nothing failed. With
+// --json it is a note.
+func (a *App) infof(format string, args ...any) {
+	msg := fmt.Sprintf(format, args...)
+	if a.jsonMode() {
+		a.report("note: "+msg, "")
+		return
+	}
+	fmt.Fprintf(a.Stderr, "agent-tag: %s\n", msg)
 }
 
 func (a *App) report(msg, fix string) {

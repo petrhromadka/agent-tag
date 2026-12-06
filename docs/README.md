@@ -28,7 +28,7 @@ on a link or anchor that does not resolve ([Development](development.md#document
 | [Onboarding: init, completion, man pages](onboarding.md) | `agent-tag init` for a first run in one command, also for scripts and CI; shell completion for bash, zsh, fish and PowerShell; help text and man pages. |
 | [What EDR sees](edr-traces.md) | The traces a launch leaves (command line, parent, marker file, launch log, environment) and which EDR records which. |
 | [Examples](../examples/README.md) | Seven scenarios that run from a checkout in a minute each: tag a Claude Code or Codex session, verify and scan, reconcile sample EDR telemetry, the gateway with a fake model API, a revocation that ends a running agent, a human approval of a held tool call, drift of an agent's configuration. |
-| [Demo lab](demo-lab.md) | The gateway, a fake model API and a sample agent in containers, started with one `docker compose` command; what it shows and how CI checks it. |
+| [Demo lab](demo-lab.md) | The gateway, a fake model API and a sample agent in containers, started with one `docker compose` command; and the EDR lab: Elasticsearch, a sample endpoint and `reconcile` with a tagged agent, an impostor and an untagged agent. What each shows and how CI checks it. |
 | [Limits and test status](limits.md) | What a tag proves and what it does not, plus what has and has not been tested. |
 | [`agent-tag doctor`](doctor.md) | Check keys and their permissions, trust, registry and revocation freshness, attach hooks, the launch log and the clock, with a fix for every problem. |
 

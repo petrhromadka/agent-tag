@@ -102,6 +102,7 @@ Linux, macOS and Windows.
 | v71 | Fuzz the parsers of untrusted input: 67 native fuzz targets in 26 packages (every reconcile telemetry reader, the launch, action, gateway and chain log readers, receipts, the DSSE and in-toto BOM verifier, status lists, approval records, the agent-config parsers of `inventory`, and `reconcile` itself); `scripts/fuzz.sh` takes `--shard K/N` and `--check-docs`, the `fuzz` workflow runs eight slices so the weekly 5-minute run covers every target inside the job limit (done) | SECURITY.md puts a crafted telemetry export, launch log, gateway log or catalog file that crashes the process in scope and only 11 targets, none of them a reader of those files, existed |
 | v72 | Five-minute quickstart and three new examples: `docs/quickstart.md` (install, `init`, `run`, `top --once`, `scan`, `report`, `revoke`, with the output of every command, run by v67's test) and `examples/05-revoke-a-running-agent.sh` (`watch --enforce` in report mode, then `--enforce=stop` ends a revoked agent and its child, an untagged agent is left alone), `06-human-approval.sh` (a `git push` held by a `require_approval` rule, `approve`, one use, `audit verify`, a signed evidence bundle that fails when a byte changes) and `07-config-drift.sh` (`inventory baseline` and `diff`, a signed BOM that stops verifying, `scan --inventory`, `report`), run with the other four by `TestExamples` in under 90 s each; the examples now run with `HOME` and the working directory in their scratch directory (done) | the README still sent a new reader to four scenarios that show nothing of v38, v39, v40, v42, v49 or v52, and had no page that walks the first five minutes |
 | v68 | CI speed and hygiene: `ci.yml` has a concurrency group (a new push cancels the run of a pull request, never one of `main`), `timeout-minutes` on every job of every workflow, a `merge_group` trigger (also in `lint.yml`), a `changes` job (`scripts/ci-changes.sh`) that lets a documentation-only change skip the matrix, the containers, the Windows jobs and the release build while every check keeps its name (matrix jobs run and skip their steps), and a `docs-tests` job that still runs the tests that read Markdown; the six `build` jobs are replaced by one `release-candidate` job whose artifact `reproducible` (`check-reproducible.sh --use-a`), `install.ps1` (`test-install.ps1 -ReleaseDir`) and the gateway image consume instead of building their own; a Linux `race` job (`go test -race` over the unit packages); the two-minute wait of the installer test for Windows is gone (done) | A push to a pull request left 24 jobs of the replaced run running, a hung test would have burned six hours, a typo in the README ran the Windows, macOS and container jobs, three jobs compiled the release again, and no test ran under the race detector although the gateway, sidecar and dashboard are concurrent |
+| v73 | EDR detection lab (Elastic) in Docker Compose: `docker compose -f deploy/demo/compose.edr.yaml up --build --abort-on-container-exit` starts Elasticsearch 9.5.7 and a `lab` container that creates an owner key and a tag, provisions least-privilege identities, runs a tagged agent, an impostor that copies the tag id behind a launcher that is not agent-tag and an untagged agent while a sensor ships their ECS process events, runs `reconcile --from es --push es-lookup`, and prints one `verified`, one `claim-invalid` and one `untagged` with the hits of the shipped `agent-tag-llm-egress-verdicts` rule; CI job `edr-lab` runs it with `scripts/validate-edr-lab.sh`. Found on the way: `reconcile --from --push` printed a `fix: run 'agent-tag doctor'` line after every progress line (done) | The reconcile story (an EDR records a claim, only the owner can check it) had to be read, not seen; the Elastic connector was tested against fixtures and a bare container, never with a live tagged agent, an impostor and a rule that uses the verdicts |
 
 ### v2: Honest baseline
 
@@ -1979,6 +1980,34 @@ owner-binding vocabulary.
   not run on macOS or Linux; the gateway test of an approval that ran out (`TestGatewayRequireApproval`)
   still sleeps 2.2 s for real; and a flake that needs a busier runner than the shared one may not
   show in 50 runs. See [limits](limits.md#flaky-test-hunt).
+
+### v73: EDR detection lab (Elastic) in Docker Compose
+
+- **`deploy/demo/compose.edr.yaml`**: two services. `elasticsearch` is the 9.5.7 image pinned by tag and digest as in
+  `scripts/validate-elastic.sh`, security on, nothing published. `lab` is the `edr` stage of `deploy/demo/Dockerfile`
+  (Alpine with `agent-tag`, `curl`, `jq`, two copies of `sample-agent` named `claude` and `codex`, the lab scripts and
+  `rules/elastic/llm-egress.ndjson`); it shares Elasticsearch's network namespace, so the connector's rule that plain
+  http goes to a loopback address only holds. Everything the lab does is one container because
+  `--abort-on-container-exit` stops the lab when the first container exits, which the one-shot services of the
+  gateway lab would trigger.
+- **Five steps** (`deploy/demo/edr/*.sh`): the owner's key and tag; Elasticsearch's index templates and three
+  least-privilege identities (a sensor user, a read-only API key for the source, a lookup-index user for the
+  target); three real processes and a sensor that writes their ECS events from `/proc` (image path and SHA-256, parent,
+  command line, account, start) and ships them with `_bulk`; `reconcile --from es --push es-lookup`; and a report
+  with `LOOKUP JOIN` that prints a verdict per agent, runs the ES|QL text of the shipped rule over the DNS events
+  of the endpoint, and fails the lab unless the answer is one `verified`, one `claim-invalid`
+  (`launcher-not-genuine`) and one `untagged`, and the rule hits the second and the third.
+- **CI**: the `edr-lab` job shellchecks the scripts and runs `scripts/validate-edr-lab.sh`: the documented command,
+  its exit code and output, no published port, teardown.
+- **Found on the way and fixed**: `reconcile --from ... --push ...` printed a `fix: run 'agent-tag doctor' ...` line
+  after every progress line (what a source pulled, what a target pushed), because those lines went through the
+  error printer. They are now `infof` lines with no fix line (`internal/cli/errors.go`); `TestConnectorSecretsRedacted`
+  pins it.
+- Not done: see [the lab in limits](limits.md#edr-detection-lab-v73). The sensor is a script and not Elastic Defend,
+  the DNS events are made up, there is no Kibana so no alert, the indices are plain indices and not data streams,
+  one forgery (a launcher that is not a known build) and one host, no macOS or Windows run of the lab, and the
+  image installs two Alpine packages from the network when it is built. No Compose profile for an Elastic Stack with
+  Kibana, no Splunk or Wazuh variant, and the lab was not run under Docker Desktop.
 
 ### v57: Tool scope bound to the tag, and deny rules
 

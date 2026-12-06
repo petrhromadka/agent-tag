@@ -577,3 +577,21 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: start the lab, check what it shows, remove it
         run: scripts/validate-demo.sh
+
+  # v73: the EDR detection lab (deploy/demo/compose.edr.yaml, docs/demo-lab.md) starts with one
+  # command: Elasticsearch, a sample endpoint that runs a tagged agent, an impostor with a copied
+  # tag id and an untagged agent, `reconcile --from es --push es-lookup`, and the verdicts and rule
+  # hits read back with ES|QL. The script runs the documented command, checks that it exits 0 and
+  # prints one verified, one claim-invalid and one untagged agent, and removes everything.
+  edr-lab:
+    name: EDR lab (docker compose, Elasticsearch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: shellcheck the lab scripts
+        run: shellcheck -x -P SCRIPTDIR scripts/validate-edr-lab.sh deploy/demo/edr/*.sh deploy/demo/edr/impostor/agent-tag
+      - name: start the lab, check what it shows, remove it
+        run: scripts/validate-edr-lab.sh

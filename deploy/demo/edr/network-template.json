@@ -1,0 +1,21 @@
+{
+  "index_patterns": ["logs-endpoint.events.network-*"],
+  "priority": 500,
+  "_meta": {
+    "description": "agent-tag EDR lab: the ECS fields of Elastic Defend's DNS events that the LLM egress rules in rules/elastic read. A plain index template (no data stream), as for the process events."
+  },
+  "template": {
+    "settings": {"number_of_shards": 1, "number_of_replicas": 0},
+    "mappings": {
+      "properties": {
+        "@timestamp": {"type": "date"},
+        "host": {"properties": {"name": {"type": "keyword"}}},
+        "event": {"properties": {"category": {"type": "keyword"}, "action": {"type": "keyword"}}},
+        "dns": {"properties": {"question": {"properties": {"name": {"type": "keyword"}}}}},
+        "process": {"properties": {
+          "pid": {"type": "long"}, "name": {"type": "keyword"}, "executable": {"type": "keyword"}}},
+        "user": {"properties": {"name": {"type": "keyword"}}}
+      }
+    }
+  }
+}
