@@ -81,6 +81,7 @@ Linux, macOS and Windows.
 | v50 | Agent activity timeline: `#/agent/<launch id>` in the dashboard joins the launch, `watch` verdicts, tool calls, configuration and drift, gateway minutes, processes and enforcement, with filters, an activity chart and the command for every source that is not recorded; the report draws its top agents' timelines as static SVG (done) | A tag that says whose agent it is, a log that says what it did, and no view that joined them: the launch, the tool calls and the gateway requests of one session were three files, and a source that was not recorded looked like nothing happened |
 | v39 | MCP, skill, hook and rules-file inventory with artifact hashes, a signed allow-list published through the registry, and drift: `agent-tag inventory`, `allow`, `scan --inventory` (done) | Agent inventory that stopped at the process: no view of the MCP servers, skills, hooks and rules files an agent loads, no hash of the artifact itself, no way to say which are approved, and no finding for a hook a repository plants |
 | v42 | Tamper-evident logs and an evidence bundle: `seq` and `prev` on the launch, action and gateway logs, signed checkpoints, `agent-tag audit verify`, `evidence export` and `evidence verify` (done) | Logs that anyone with the account could edit, delete, reorder or cut off without a trace; no way to hand an auditor the logs, the reconcile output and the tags as one file that checks offline |
+| v69 | Flaky Windows tests fixed at the cause: an approval lasts at least its `--ttl` (its end was truncated to the second), the attach test tells a reused process id's records apart by session, a CLI clock for tests, and a weekly and on-demand `-count` flake hunt on Windows that keeps failures (done) | Three tests that failed `main` on the Windows runner: `TestApprovalHook/after_its_time`, `TestApprovalEndsAfterItsTime`, `TestAttachContract/amp`; a shipped rounding bug (`--ttl 1s` could end in milliseconds); no job that looked for the next flake before CI did |
 
 ### v2: Honest baseline
 
@@ -1778,3 +1779,43 @@ owner-binding vocabulary.
   the osquery pack and the Sysmon configuration carry no ids, and the Elastic `threat` member was never
   imported into a Kibana.
 
+
+### v69: Fix the flaky Windows tests
+
+- **The cause of two of the three was a shipped bug, not a slow runner.** `approve` signed
+  `exp` as `now.Add(ttl).Unix()`, which truncates, so `--ttl 1s` held for anywhere from a few
+  milliseconds to a second depending on where in the second it was signed. The chance
+  that a retry lost the race was the delay between `approve` and the retry as a share of a second:
+  a few percent on a fast machine, far more on a slow Windows runner
+  (`TestApprovalHook/after_its_time`, `TestApprovalEndsAfterItsTime`). The end is now rounded up
+  (`approvalWindow`, `internal/cli/approve.go`): an approval holds for at least its `--ttl` and less
+  than a second more, except at the 24 h a token may claim at the longest, where it can end up to a
+  second early.
+- **A clock for tests.** `App` takes its time for `approve` and the hook's approval gate from one
+  field, so `TestApprovalEndsAfterItsTime` signs at a fixed point late in a second and runs the hook
+  at chosen offsets: it no longer sleeps, and it failed 400 ms into a 1 s approval before the fix.
+  `TestApprovalWindowIsAtLeastTheTTL` pins the rounding. The end-to-end test, which drives the
+  binary and needs real time, uses a 3 s approval and waits 4.2 s.
+- **`TestAttachContract/amp`** failed because Windows gave the amp agent the process id of the codex
+  agent from an earlier case, and the launch log (and `list`) keep the records of every case. The
+  record lookup by session (3ddd28b) came after the failing run; the `list` row was still found by
+  process id alone and took whichever matching row came last. Both lookups are now `ofSession` and
+  `rowOf`, pinned by `TestAttachLookupsSurviveAReusedProcessID`.
+- **`TestSysmonChainsaw`** needed a second attempt on the `v0.35.0` tag commit for the Sysmon DNS
+  event that arrived after the probe had exited; fde0aca keeps the probe alive until Sysmon has logged
+  it. None of the three red `ci` runs of `main` in the last 30 failed that job, and the runs since are
+  green; no further change was needed.
+- **One more found on the way:** `TestFleetStaysResponsiveAt500HostsAnd30Days` failed at 508 ms
+  against its 500 ms limit for a cached answer on a machine at load 58. It now takes the fastest of
+  three requests, which still fails a page that is slow every time.
+- **`flake-hunt.yml`** (weekly, by hand, and in a pull request that edits it or one of the three
+  tests): `go test -json -count=N` on a Windows runner, a job summary of the failed tests and an
+  artifact with their output. [Flake hunt](quality.md#flake-hunt) says how to use it.
+- Evidence: the pull request's own `flake-hunt` run is 50 repetitions of the five tests on Windows.
+- Not done: the same truncation is in the other places that sign a lifetime with `.Unix()`
+  (`issue --ttl`, `publish --ttl`, passports, receipts, device records); they were left as they are
+  because nothing reads them at second precision for a decision a person is waiting on, and a
+  change would move every signed lifetime. The flake hunt reads no history, opens no issue and does
+  not run on macOS or Linux; the gateway test of an approval that ran out (`TestGatewayRequireApproval`)
+  still sleeps 2.2 s for real; and a flake that needs a busier runner than the shared one may not
+  show in 50 runs. See [limits](limits.md#flaky-test-hunt).

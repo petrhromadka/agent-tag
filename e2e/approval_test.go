@@ -115,11 +115,15 @@ func TestApprovalHook(t *testing.T) {
 	})
 
 	t.Run("after its time", func(t *testing.T) {
-		e.mustDo("approve", id, "--ttl", "1s", "--yes")
+		// Real time, as the binary has no clock to set: the approval lasts at least its ttl and
+		// less than a second more (its end is rounded up to a whole second), so a 3s approval
+		// leaves the retry 3s however slow the machine is, and 4.2s is past its end however it
+		// was rounded. A 1s ttl left a slow Windows runner no margin at all.
+		e.mustDo("approve", id, "--ttl", "3s", "--yes")
 		if code, stderr := hookRun(t, e, push); code != 0 {
 			t.Fatalf("within the ttl: exit %d\n%s", code, stderr)
 		}
-		time.Sleep(2200 * time.Millisecond)
+		time.Sleep(4200 * time.Millisecond)
 		if code, stderr := hookRun(t, e, push); code != 2 || !strings.Contains(stderr, "expired") {
 			t.Errorf("after the ttl: exit %d\n%s", code, stderr)
 		}

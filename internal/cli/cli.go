@@ -47,6 +47,18 @@ type App struct {
 	Build string
 
 	record func(*flag.FlagSet) // set by cmdFlags to catch a command's flag set
+
+	// now is the clock of approve and of the hook's approval gate (time.Now when nil), so that
+	// a test decides when an approval is signed and when it is checked instead of sleeping.
+	now func() time.Time
+}
+
+// clock returns the time for the approval commands and the hook.
+func (a *App) clock() time.Time {
+	if a.now != nil {
+		return a.now()
+	}
+	return time.Now()
 }
 
 const usage = `agent-tag - sign, verify and launch AI agents under an owner tag that EDR can see

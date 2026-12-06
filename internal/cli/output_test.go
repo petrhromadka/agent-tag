@@ -80,6 +80,7 @@ func (sb *sandbox) run(args ...string) result {
 	var out, errb bytes.Buffer
 	app := &App{Stdin: strings.NewReader(""), Stdout: &out, Stderr: &errb, Version: "v0-test"}
 	app.doctorNow = sb.now
+	app.now = sb.now
 	app.doctorHome = sb.user()
 	app.doctorLookPath = func(name string) (string, error) {
 		if p, ok := sb.bin[name]; ok {

@@ -191,6 +191,52 @@ func (e *env) attachRecords(agentPID int) []launchRecord {
 	return out
 }
 
+// ofSession keeps the records of one agent session. The records of an agent process id are not
+// enough to tell a case's records from an earlier one's: Windows hands a process id out again within
+// seconds, and the launch log keeps the records of every earlier case.
+func ofSession(recs []launchRecord, session string) []launchRecord {
+	var out []launchRecord
+	for _, r := range recs {
+		if r.SessionID == session {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+// rowOf is the row of list for an agent process and session, or nil. list keeps the row of an
+// earlier agent that had the same process id (as "stale"), in no order a test can rely on, so the
+// process id alone picks whichever came last.
+func rowOf(rows []listedAgent, pid int, session string) *listedAgent {
+	for i := range rows {
+		if rows[i].AgentPID == pid && rows[i].Session == session {
+			return &rows[i]
+		}
+	}
+	return nil
+}
+
+// TestAttachLookupsSurviveAReusedProcessID pins ofSession and rowOf: the amp case failed once on
+// Windows because its process id was the one the codex case had used before it.
+func TestAttachLookupsSurviveAReusedProcessID(t *testing.T) {
+	const codex, amp = "019a5b1c-7c1e", "T-7c1d2e3f"
+	recs := []launchRecord{{AgentPID: 4844, SessionID: codex}, {AgentPID: 4844, SessionID: amp}}
+	if got := ofSession(recs, amp); len(got) != 1 || got[0].SessionID != amp {
+		t.Errorf("records of the amp session: %+v", got)
+	}
+	for _, rows := range [][]listedAgent{
+		{{AgentPID: 4844, Session: codex, State: "stale"}, {AgentPID: 4844, Session: amp, State: "attached"}},
+		{{AgentPID: 4844, Session: amp, State: "attached"}, {AgentPID: 4844, Session: codex, State: "stale"}},
+	} {
+		if r := rowOf(rows, 4844, amp); r == nil || r.State != "attached" {
+			t.Errorf("row of the amp session in %+v: %+v", rows, r)
+		}
+		if r := rowOf(rows, 4844, "no-such-session"); r != nil {
+			t.Errorf("a row for a session nobody ran: %+v", r)
+		}
+	}
+}
+
 func sessionOf(t *testing.T, input string) string {
 	t.Helper()
 	var in map[string]any
@@ -269,13 +315,9 @@ func TestAttachContract(t *testing.T) {
 				t.Errorf("attach took %v at best, over its %v budget", fastest, attachBudget)
 			}
 			// A process id can be reused by the next case's agent (Windows does it within
-			// seconds), so records of an earlier case with the same id are not this one's.
-			var recs []launchRecord
-			for _, r := range e.attachRecords(a.report.PID) {
-				if r.SessionID == session {
-					recs = append(recs, r)
-				}
-			}
+			// seconds), so records and list rows of an earlier case with the same id are not
+			// this one's: the session tells them apart.
+			recs := ofSession(e.attachRecords(a.report.PID), session)
 			if len(recs) != 1 {
 				t.Fatalf("%d attach records for the session, want 1: %+v", len(recs), recs)
 			}
@@ -284,18 +326,13 @@ func TestAttachContract(t *testing.T) {
 				r.LauncherPID == 0 || r.LauncherPID == a.report.PID || !launchIDRe.MatchString(r.LaunchID) {
 				t.Errorf("attach record: %+v", r)
 			}
-			var row *listedAgent
-			for _, l := range e.listAll() {
-				if l.AgentPID == a.report.PID {
-					row = &l
-				}
-			}
+			row := rowOf(e.listAll(), a.report.PID, session)
 			if row == nil || row.TagID != id || row.State != "attached" || row.Launch != "attach:"+c.agent || row.Session != session {
 				t.Errorf("list shows the attached agent as %+v", row)
 			}
 			a.Stop()
 			for _, l := range e.listAll() {
-				if l.AgentPID == a.report.PID && l.State != "stale" {
+				if l.AgentPID == a.report.PID && l.Session == session && l.State != "stale" {
 					t.Errorf("after the agent exited, list shows %+v", l)
 				}
 			}

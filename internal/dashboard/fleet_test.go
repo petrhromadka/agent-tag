@@ -3,6 +3,7 @@ package dashboard
 import (
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -275,9 +276,17 @@ func TestFleetStaysResponsiveAt500HostsAnd30Days(t *testing.T) {
 	for _, p := range []string{"/api/fleet?days=30", "/api/fleet/hosts", "/api/fleet/changes?from=2026-11-29&to=latest", "/api/fleet/changes?from=2026-12-04&to=2026-12-05"} {
 		// The first request of each builds it; the second must be fast.
 		get(t, s, p, bearer)
-		begin := time.Now()
-		w := get(t, s, p, both(bearer, gzipped))
-		took := time.Since(begin)
+		// The fastest of three: one slow answer is a busy machine (the answer is the same bytes from
+		// memory every time), a page that is slow every time is the regression this guards against.
+		var w *httptest.ResponseRecorder
+		took := time.Hour
+		for range 3 {
+			begin := time.Now()
+			r := get(t, s, p, both(bearer, gzipped))
+			if d := time.Since(begin); d < took {
+				w, took = r, d
+			}
+		}
 		if w.Code != 200 {
 			t.Errorf("GET %s = %d", p, w.Code)
 		}
