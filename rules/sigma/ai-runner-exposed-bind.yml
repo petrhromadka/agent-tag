@@ -1,0 +1,115 @@
+title: Local AI Model Runner Started With a Wildcard Bind Address
+id: f2fc19bb-b179-4f08-8aa7-22dd917a1d2a
+status: experimental
+description: |
+    A local model runner (Ollama, LM Studio, llama.cpp's llama-server, vLLM; the runners of
+    catalog/agents.json) was started so that it listens on every network interface instead of on
+    loopback. Two shapes are matched: a command line that sets the runner's bind variable to a
+    wildcard address (`OLLAMA_HOST=0.0.0.0`, `LLAMA_ARG_HOST=0.0.0.0`: `env OLLAMA_HOST=0.0.0.0
+    ollama serve`, `docker run -e OLLAMA_HOST=0.0.0.0`, a systemd `Environment=` line written by a
+    command), and a runner's own command line with its bind flag set to a wildcard address
+    (`llama-server --host 0.0.0.0`, `vllm serve --host 0.0.0.0`, `lms server start --bind
+    0.0.0.0`). This is how a runner that binds loopback by default ends up reachable from other
+    machines. The names, variables and flags are generated from the catalog (go run ./cmd/rulegen),
+    each from the vendor's documentation.
+    Sysmon event 3 records connections, not binds, so a rule on process creation is the nearest
+    thing Sysmon offers; it sees only a bind that the command line says. A runner that gets
+    `OLLAMA_HOST` from a service unit file, from `launchctl setenv` or from the Windows registry
+    (the documented ways, https://github.com/ollama/ollama/blob/main/docs/faq.mdx) shows no
+    wildcard on any command line: rules/kql/ai-runner-listening.kql (Defender
+    ListeningConnectionCreated) and the osquery query agent_tag_runner_listeners read the listening
+    socket itself, and `agent-tag scan` reads it from the operating system. The same applies to a
+    runner that is configured in its settings (Jan, GPT4All). A bare `::` bind address is not
+    matched: it would match `::1`. Not tested against a live EDR or SIEM. This rule is checked
+    against the agent catalog and converted by sigma-cli in CI; it does not run against recorded
+    events.
+references:
+    - https://github.com/petrhromadka/agent-tag
+    - https://github.com/ollama/ollama/blob/main/docs/faq.mdx
+    - https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md
+    - https://github.com/lmstudio-ai/docs/blob/main/1_developer/0_core/0_server/serve-on-network.mdx
+author: agent-tag contributors
+date: 2026-12-06
+tags:
+    # GENERATED BEGIN frameworks: threat framework ids (go run ./cmd/rulegen; edit rules/frameworks.json)
+    - atlas.aml.t0132
+    - atlas.aml.m0024
+    - owasp.agentic2026.asi10
+    - owasp.nhi2025.nhi5
+    # GENERATED END frameworks
+logsource:
+    category: process_creation
+detection:
+    # the runner's bind variable set to a wildcard address, wherever the command line says it
+    selection_env:
+        CommandLine|contains:
+            # GENERATED BEGIN sigma-runner-env: bind variable and wildcard address of each runner (go run ./cmd/rulegen; edit catalog/agents.json)
+            - 'OLLAMA_HOST=0.0.0.0'
+            - 'OLLAMA_HOST="0.0.0.0'
+            - 'OLLAMA_HOST=[::]'
+            - 'OLLAMA_HOST="[::]'
+            - 'LLAMA_ARG_HOST=0.0.0.0'
+            - 'LLAMA_ARG_HOST="0.0.0.0'
+            - 'LLAMA_ARG_HOST=[::]'
+            - 'LLAMA_ARG_HOST="[::]'
+            # GENERATED END sigma-runner-env
+    # a runner by its image name
+    selection_image:
+        Image|endswith:
+            # GENERATED BEGIN sigma-runner-images: image names of the runners (go run ./cmd/rulegen; edit catalog/agents.json)
+            - '/ollama'
+            - '\ollama.exe'
+            - '/lms'
+            - '\lms.exe'
+            - '/llmster'
+            - '\llmster.exe'
+            - '/LM Studio'
+            - '\LM Studio.exe'
+            - '/lm-studio'
+            - '/llama-server'
+            - '\llama-server.exe'
+            - '/vllm'
+            - '/Jan'
+            - '\Jan.exe'
+            - '/gpt4all'
+            - '\gpt4all.exe'
+            # GENERATED END sigma-runner-images
+    # a runner under an interpreter, by a marker on the command line (vLLM)
+    selection_marker:
+        Image|endswith:
+            # GENERATED BEGIN sigma-runner-interpreters: interpreter image names (go run ./cmd/rulegen; edit catalog/agents.json)
+            - '/node'
+            - '\node.exe'
+            - '/bun'
+            - '\bun.exe'
+            - '/python'
+            - '\python.exe'
+            - '/python3'
+            - '\python3.exe'
+            - '/deno'
+            - '\deno.exe'
+            # GENERATED END sigma-runner-interpreters
+        CommandLine|contains:
+            # GENERATED BEGIN sigma-runner-markers: command line markers of the runners under an interpreter (go run ./cmd/rulegen; edit catalog/agents.json)
+            - 'bin/vllm serve'
+            - 'vllm.entrypoints.openai.api_server'
+            - 'vllm.entrypoints.cli.main serve'
+            # GENERATED END sigma-runner-markers
+    # the runner's bind flag given a wildcard address
+    selection_flag:
+        CommandLine|contains:
+            # GENERATED BEGIN sigma-runner-flags: bind flag and wildcard address of each runner (go run ./cmd/rulegen; edit catalog/agents.json)
+            - '--bind 0.0.0.0'
+            - '--bind=0.0.0.0'
+            - '--bind [::]'
+            - '--bind=[::]'
+            - '--host 0.0.0.0'
+            - '--host=0.0.0.0'
+            - '--host [::]'
+            - '--host=[::]'
+            # GENERATED END sigma-runner-flags
+    condition: selection_env or ((selection_image or selection_marker) and selection_flag)
+falsepositives:
+    - A runner that is meant to serve other machines (a shared inference server, a container that publishes its port), which is what the owner's tag with listen "any" records. Keep the list of such hosts in a filter.
+    - A person who tries a runner on the network once.
+level: medium

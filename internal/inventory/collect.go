@@ -124,6 +124,7 @@ func Collect(opt Options) *Inventory {
 		c.agent = a
 		c.readAgent()
 	}
+	c.readModels()
 	for kind := range c.found {
 		inv.Agents = append(inv.Agents, kind)
 	}

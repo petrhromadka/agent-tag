@@ -61,6 +61,8 @@ var Files = []string{
 	"rules/crowdstrike/llm-egress.txt",
 	"rules/elastic/llm-egress.ndjson",
 	"rules/osquery/agent-tag.conf",
+	"rules/sigma/ai-runner-exposed-bind.yml",
+	"rules/kql/ai-runner-listening.kql",
 	"catalog/README.md",
 	"docs/attach.md",
 }
@@ -91,6 +93,15 @@ var blocks = map[string]func(*catalog.Catalog) []string{
 	"sigma-unsafe-unix":    func(c *catalog.Catalog) []string { return sigmaUnsafe(c, false) },
 	"kql-unsafe-bypass":    func(c *catalog.Catalog) []string { return kqlUnsafe(c, catalog.ModeBypass, "IsBypass") },
 	"kql-unsafe-auto":      func(c *catalog.Catalog) []string { return kqlUnsafe(c, catalog.ModeAutoApprove, "IsAuto") },
+
+	"sigma-runner-env":          func(c *catalog.Catalog) []string { return sigmaList(runnerEnvForms(c)) },
+	"sigma-runner-flags":        func(c *catalog.Catalog) []string { return sigmaList(runnerFlagForms(c)) },
+	"sigma-runner-images":       func(c *catalog.Catalog) []string { return sigmaList(runnerImages(c)) },
+	"sigma-runner-interpreters": func(c *catalog.Catalog) []string { return sigmaList(runnerInterpreterImages(c)) },
+	"sigma-runner-markers":      func(c *catalog.Catalog) []string { return sigmaList(runnerMarkers(c)) },
+	"kql-runner-names":          func(c *catalog.Catalog) []string { return kqlList("RunnerNames", runnerNames(c)) },
+	"kql-runner-markers":        func(c *catalog.Catalog) []string { return kqlList("RunnerMarkers", runnerMarkers(c)) },
+	"kql-runner-ports":          func(c *catalog.Catalog) []string { return kqlInts("RunnerPorts", runnerPorts(c)) },
 
 	"sysmon-images":    sysmonImages,
 	"sysmon-markers":   sysmonMarkers,
@@ -159,7 +170,9 @@ func Sync(root string, cat *catalog.Catalog, write bool) ([]string, error) {
 			switch rel {
 			case "rules/osquery/agent-tag.conf":
 				if out, err = rewriteOsquery(out, cat); err == nil {
-					out, err = rewriteOsqueryUnsafe(out, cat)
+					if out, err = rewriteOsqueryUnsafe(out, cat); err == nil {
+						out, err = rewriteOsqueryRunners(out, cat)
+					}
 				}
 			case "rules/elastic/llm-egress.ndjson":
 				out, err = rewriteElastic(out, cat)
@@ -286,9 +299,16 @@ func BlockIDs() []string {
 
 // names returns the agents' process names in catalog order. An entry
 // without process names (an editor extension) adds none.
+// names lists the process names of the agents the untagged-agent rules look
+// for. A local model runner (class runner) is left out: its own rules look
+// for how it listens (runner.go), and a rule for every runner start would
+// bury the agents.
 func names(c *catalog.Catalog) []string {
 	var out []string
 	for _, a := range c.Agents {
+		if a.IsRunner() {
+			continue
+		}
 		out = append(out, a.ProcessNames...)
 	}
 	return out
@@ -317,6 +337,9 @@ func unixImages(c *catalog.Catalog) []string {
 func markers(c *catalog.Catalog) []string {
 	var out []string
 	for _, a := range c.Agents {
+		if a.IsRunner() {
+			continue
+		}
 		out = append(out, a.CmdlineMarkers...)
 	}
 	return out
@@ -325,6 +348,9 @@ func markers(c *catalog.Catalog) []string {
 func shimsOf(c *catalog.Catalog) []string {
 	var out []string
 	for _, a := range c.Agents {
+		if a.IsRunner() {
+			continue
+		}
 		out = append(out, a.Shims...)
 	}
 	return out

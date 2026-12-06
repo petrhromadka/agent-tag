@@ -55,6 +55,16 @@ func ModeMessage(t *tag.Tag, mode, why string) string {
 	return fmt.Sprintf("the agent is started in %s; the tag allows %s", asks, allows)
 }
 
+// ListenMessage says that a process listens on addresses its tag does not
+// allow: "the process listens on 0.0.0.0:11434; the tag allows loopback only".
+func ListenMessage(t *tag.Tag, exposed []string) string {
+	allows := "loopback addresses only"
+	if t.Listen == tag.ListenAny {
+		allows = "any address"
+	}
+	return fmt.Sprintf("the process listens on %s; the tag allows %s (listen: %s)", strings.Join(exposed, ", "), allows, t.Listen)
+}
+
 // LaunchMatches reports whether a tag's launch entry allows a launch mode.
 func LaunchMatches(entry, mode string) bool { return launchMatches(entry, mode) }
 
@@ -124,6 +134,10 @@ type Facts struct {
 	// checked. Why says which flags it comes from, for the message.
 	Mode string
 	Why  string
+	// Exposed lists the non-loopback sockets the agent process listens on
+	// ("0.0.0.0:11434"), as a scan read them. Only a reconciler can say: the
+	// launcher checks before the agent has bound anything.
+	Exposed []string
 	// Link is what the launcher found out about the tag's identity link
 	// (identity.StateVerified, StateMismatch, StateClaimed, or LinkNone when
 	// it had no usable token); empty is not checked. LinkWhy says why it is
@@ -167,6 +181,9 @@ func Check(t *tag.Tag, f Facts) error {
 	}
 	if f.Mode != "" && !catalog.ModeAllowed(t.Modes, f.Mode) {
 		return fmt.Errorf("%w: %s", ErrNotSatisfied, ModeMessage(t, f.Mode, f.Why))
+	}
+	if t.Listen == tag.ListenLoopback && len(f.Exposed) > 0 {
+		return fmt.Errorf("%w: %s", ErrNotSatisfied, ListenMessage(t, f.Exposed))
 	}
 	if t.Identity == tag.IdentityRequired && f.Link != "" && f.Link != identity.StateVerified {
 		return fmt.Errorf("%w: the tag requires a verified identity token (identity: required) and %s; pass --identity-token and --identity-keys", ErrNotSatisfied, linkWhy(f))

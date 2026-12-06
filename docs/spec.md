@@ -114,6 +114,7 @@ The payload is a JSON object with these members:
 | `identities` | array of string | no | The cloud agents the tag vouches for (section 6.10). At most 32 entries of the form `<kind>:<value>`. |
 | `repos` | array of string | no | The repositories a cloud agent may work in (section 6.10). At most 32 entries, `owner/name` or `owner/*`. Needs `identities`. |
 | `requesters` | array of string | no | The people who may ask a cloud agent to act (section 6.10). At most 32 entries. Needs `identities`. |
+| `listen` | string | no | `"loopback"` or `"any"`: where the agent may listen (section 6.11). Format version 2 only. |
 | `scope` | object | no | What the agent may do: allow and deny lists over its tool calls (section 6.8). |
 | `status` | object | no | Where the owner's Token Status List keeps this tag's revocation bit (section 5.1): `{"status_list":{"idx":<integer, 0 or more>,"uri":<URI>}}`. `uri` is an absolute URI of at most 500 characters without space, control character or fragment. A `status` object without a `status_list` member names a status mechanism this document does not define and is ignored. |
 
@@ -564,6 +565,17 @@ A signer and a verifier MUST refuse an entry with `*` or `?` in `identities` and
 without `identities`; and MUST refuse a duplicate `identities` entry. A verifier MUST accept an entry of
 a kind it does not know and MUST NOT match it, so that a newer tag only becomes stricter; a signer SHOULD
 refuse to sign one. A v1 tag MUST NOT carry these members. Verifiers older than this section ignore them.
+
+### 6.11 Listen
+
+`listen` says where a long-lived agent, such as a local model runner or an agent daemon, may accept
+connections. `loopback` allows only loopback addresses (`127.0.0.0/8`, `::1`); `any` allows every
+address. A verifier that knows the listening sockets of the process that runs under the tag (a
+reconciler with telemetry that records them, `agent-tag scan` and `watch`) MUST NOT give that process
+a verdict of `verified` or `other-owner` when `listen` is `loopback` and it listens on another
+address; the reason is `binding-mismatch:listen`. An address that cannot be parsed counts as not
+loopback. A tag without `listen` makes no claim. A launcher cannot check it: the socket does not exist
+when the agent starts. A v1 tag MUST NOT carry the member; verifiers older than this section ignore it.
 
 ## 7. Making the tag visible to EDR
 

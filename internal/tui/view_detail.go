@@ -97,6 +97,32 @@ func (p *painter) agentDetail(a *Agent) []dline {
 	if v := p.join(a.Launch, labeled("by", a.Launcher), labeled("key", a.KID), labeled("tag from", a.TagSource)); v != "" && (a.Launch != "" || a.Launcher != "") {
 		out = append(out, dline{label: "launch", value: v, st: n})
 	}
+	if len(a.Listens) > 0 {
+		var parts []string
+		warn := false
+		for _, l := range a.Listens {
+			s := Sanitize(l.Addr) + ":" + strconv.Itoa(l.Port)
+			if strings.Contains(l.Addr, ":") {
+				s = "[" + Sanitize(l.Addr) + "]:" + strconv.Itoa(l.Port)
+			}
+			if l.Exposed {
+				s += " (exposed)"
+				warn = true
+			}
+			parts = append(parts, s)
+		}
+		st := p.th.Normal
+		if warn {
+			st = p.th.Warn
+		}
+		out = append(out, dline{label: "listens", value: strings.Join(parts, ", "), st: st})
+	}
+	if a.Detached != "" {
+		out = append(out, dline{label: "detached", value: Sanitize(a.Detached), st: p.th.Warn})
+	}
+	for _, f := range a.Findings {
+		out = append(out, dline{label: "finding", value: Sanitize(f), st: p.th.Warn})
+	}
 	if a.Image != "" {
 		out = append(out, dline{label: "image", value: Sanitize(a.Image), st: n})
 	}

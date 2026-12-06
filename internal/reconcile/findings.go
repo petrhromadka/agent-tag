@@ -32,6 +32,21 @@ const (
 	// gate; with refuse there is no agent). Self-reported by the launcher:
 	// the verdict does not depend on it.
 	FindingConfigUnapproved = "config-unapproved-at-launch"
+	// FindingExposedListener: an agent, a local model runner or a daemon
+	// listens on a non-loopback address, so other machines can reach it (a
+	// scan read the socket from the operating system). With a valid tag whose
+	// listen binding is "any" the owner allowed it (Allowed is set); a listen
+	// binding of "loopback" makes the claim invalid (binding-mismatch:listen).
+	FindingExposedListener = "exposed-listener"
+	// FindingRunnerUntagged: a local model runner (Ollama, LM Studio,
+	// llama-server, vLLM, Jan, GPT4All) runs with no agent-tag launch behind
+	// it.
+	FindingRunnerUntagged = "runner-untagged"
+	// FindingDetachedAgent: a documented daemon of a catalogued agent (codex
+	// app-server, the Cline hub, vibe-app-server) runs below the service
+	// manager, and no launch's marker joins it to a launch: it outlived
+	// whatever started it, or nothing of agent-tag did.
+	FindingDetachedAgent = "detached-agent"
 )
 
 // lifecycleDepth bounds how far above an agent the search for a package
@@ -51,7 +66,9 @@ type RowFinding struct {
 	// Config, for a config-unapproved-at-launch finding, is what the
 	// launcher's gate reported.
 	Config *telemetry.ConfigGate `json:"config,omitempty"`
-	Detail string                `json:"detail"`
+	// Listens, for an exposed-listener finding, are the non-loopback sockets.
+	Listens []RowListen `json:"listens,omitempty"`
+	Detail  string      `json:"detail"`
 	// Frameworks are the threat framework ids of the finding (rules/frameworks.json).
 	Frameworks *framework.Refs `json:"frameworks,omitempty"`
 }
@@ -124,6 +141,7 @@ func (r *Reconciler) findings(n *node) []RowFinding {
 			out = append(out, RowFinding{Finding: FindingLifecycleAncestor, Detail: why})
 		}
 	}
+	out = append(out, r.serverFindings(n)...)
 	return out
 }
 

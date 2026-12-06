@@ -68,6 +68,9 @@ func TestUnsafeFlagsAreInEveryRule(t *testing.T) {
 func TestEveryAgentHasUnsafeModesOrSettings(t *testing.T) {
 	cat := loadCatalog(t)
 	for _, a := range cat.Agents {
+		if a.IsRunner() {
+			continue // a local model runner has its own rules (runner.go in rulegen) and no permission prompts
+		}
 		if a.ClassOf() == catalog.ClassEditor || a.ClassOf() == catalog.ClassCloud {
 			continue // an editor or a cloud agent has no command line of its own on an endpoint
 		}

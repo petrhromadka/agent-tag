@@ -59,6 +59,12 @@ names and signers change between releases, so confirm them on your own fleet.
 | `devin` | Devin | cloud | - | - | - | none (cloud agent: no process on an endpoint) |
 | `jules` | Jules | cloud | - | - | - | none (cloud agent: no process on an endpoint) |
 | `codex-cloud` | Codex cloud | cloud | - | - | - | none (cloud agent: no process on an endpoint) |
+| `ollama` | Ollama | runner | `ollama`, `ollama.exe` | - | - | none (run, wrap) |
+| `lm-studio` | LM Studio | runner | `lms`, `lms.exe`, `llmster`, `llmster.exe`, `LM Studio`, `LM Studio.exe`, `lm-studio` | - | - | none (run, wrap) |
+| `llama-server` | llama.cpp server (llama-server) | runner | `llama-server`, `llama-server.exe` | - | - | none (run, wrap) |
+| `vllm` | vLLM | runner | `vllm` | `bin/vllm serve`, `vllm.entrypoints.openai.api_server`, `vllm.entrypoints.cli.main serve` | - | none (run, wrap) |
+| `jan` | Jan | runner | `Jan`, `Jan.exe` | - | - | none (run, wrap) |
+| `gpt4all` | GPT4All | runner | `gpt4all`, `gpt4all.exe` | - | - | none (run, wrap) |
 <!-- GENERATED END md-agents-table -->
 
 Editors are not listed as agents by their process names: the Cursor editor (`Cursor.exe`), the

@@ -1,0 +1,71 @@
+// agent-tag: local AI model runner listening on a non-loopback address
+// Microsoft Defender XDR advanced hunting (also usable as a scheduled custom detection rule). It
+// reads one table and joins nothing.
+//
+// STATUS: written against the documented advanced hunting schema, NOT tested against a live
+// tenant; validated in the Kusto emulator (CI, scripts/validate-kql.sh) against synthetic fixtures.
+// Run it as a hunting query first and check the results.
+//
+// What it does: finds the sockets that Defender records with ActionType ListeningConnectionCreated
+// (a process started to listen) on an address that is not loopback, for a process that is a local
+// model runner of catalog/agents.json (Ollama, LM Studio, llama-server, vLLM, Jan, GPT4All) by its
+// image name or by a marker on its command line under an interpreter (vLLM under python), or that
+// listens on the default port of one of them (so that a renamed binary is found too). Match says
+// which: "name", "marker" or "port". A runner binds 127.0.0.1 by default; a listener on 0.0.0.0, on
+// :: or on a LAN address means another machine can reach the model, and everything its API allows.
+//
+// What it cannot do: it says nothing about who started the runner or whether its owner allowed the
+// bind (the owner's tag with a listen binding of any, which `agent-tag scan` reads); it matches a
+// default port of any process, so an unrelated service on 8000 or 8080 is reported with Match
+// "port" (filter those you expect). Defender caps and samples network events. A listener opened
+// before the sensor started is not recorded until it listens again.
+//
+// Custom detection rules need Timestamp, DeviceId and ReportId in the output.
+//
+// GENERATED BEGIN frameworks: threat framework ids (go run ./cmd/rulegen; edit rules/frameworks.json)
+// MITRE ATLAS v2026.11 techniques: AML.T0132 Misconfigured or Publicly Exposed AI Services
+// MITRE ATLAS v2026.11 mitigations: AML.M0024 AI Telemetry Logging and Monitoring
+// OWASP Agentic Top 10 2026: ASI10 Rogue Agents
+// OWASP NHI Top 10 2025: NHI5:2025 Overprivileged NHI
+// Why: A local model runner listening on a non-loopback address.
+// Mapping: rules/frameworks.json; what is and is not covered: docs/threat-model.md
+// GENERATED END frameworks
+let lookback = 1d;
+// GENERATED BEGIN kql-interpreters: interpreters that run an agent package (go run ./cmd/rulegen; edit catalog/agents.json)
+let Interpreters = dynamic([
+    "node", "node.exe", "bun", "bun.exe", "python", "python.exe", "python3", "python3.exe", "deno",
+    "deno.exe"
+]);
+// GENERATED END kql-interpreters
+// GENERATED BEGIN kql-runner-names: image names of the local model runners (go run ./cmd/rulegen; edit catalog/agents.json)
+let RunnerNames = dynamic([
+    "ollama", "ollama.exe", "lms", "lms.exe", "llmster", "llmster.exe", "LM Studio", "LM Studio.exe",
+    "lm-studio", "llama-server", "llama-server.exe", "vllm", "Jan", "Jan.exe", "gpt4all",
+    "gpt4all.exe"
+]);
+// GENERATED END kql-runner-names
+// GENERATED BEGIN kql-runner-markers: command line markers of the runners under an interpreter (go run ./cmd/rulegen; edit catalog/agents.json)
+let RunnerMarkers = dynamic([
+    "bin/vllm serve", "vllm.entrypoints.openai.api_server", "vllm.entrypoints.cli.main serve"
+]);
+// GENERATED END kql-runner-markers
+// GENERATED BEGIN kql-runner-ports: default ports of the runners (go run ./cmd/rulegen; edit catalog/agents.json)
+let RunnerPorts = dynamic([1234, 1337, 4891, 8000, 8080, 9931, 11434]);
+// GENERATED END kql-runner-ports
+DeviceNetworkEvents
+| where Timestamp > ago(lookback)
+| where ActionType == "ListeningConnectionCreated"
+// loopback only: 127.0.0.0/8 and ::1 (ipv4_is_in_range is null for an IPv6 address, hence coalesce)
+| extend IsLoopback = coalesce(ipv4_is_in_range(LocalIP, "127.0.0.0/8"), false) or LocalIP in ("::1", "::ffff:127.0.0.1")
+| where not(IsLoopback)
+// package markers have slashes, a Windows command line has backslashes: match a normalized copy
+| extend CmdNorm = replace_string(InitiatingProcessCommandLine, "\\", "/")
+| extend Match = case(
+    InitiatingProcessFileName in~ (RunnerNames), "name",
+    InitiatingProcessFileName in~ (Interpreters) and CmdNorm has_any (RunnerMarkers), "marker",
+    LocalPort in (RunnerPorts), "port",
+    "")
+| where Match != ""
+| project Timestamp, DeviceId, DeviceName, ReportId, InitiatingProcessFileName, InitiatingProcessId,
+    InitiatingProcessCommandLine, InitiatingProcessAccountName, LocalIP, LocalPort, Match
+| order by Timestamp asc, DeviceName asc, ReportId asc

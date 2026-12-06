@@ -78,7 +78,7 @@ type Agent struct {
 	// LLMDomains are the model API domains the agent calls by default.
 	LLMDomains []string `json:"llm_domains"`
 	// Class says what kind of product the agent is: ClassCLI (the default
-	// when empty), ClassDesktop, ClassEditor, ClassExtension or ClassCloud. Only a
+	// when empty), ClassDesktop, ClassEditor, ClassExtension, ClassCloud or ClassRunner. Only a
 	// product with process names of its own is matched in process telemetry;
 	// an editor or an extension that runs inside the editor has none, on
 	// purpose, because the name of an editor would flag every session.
@@ -117,6 +117,13 @@ type Agent struct {
 	// vendor documents it. A cloud agent has one, and an agent with a local
 	// program may document one too (docs/cloud-agents.md).
 	Identity *Identity `json:"identity,omitempty"`
+	// Runner says how a local model runner (ClassRunner) listens and where
+	// it keeps its models.
+	Runner *Runner `json:"runner,omitempty"`
+	// Daemons are the long-lived background modes the agent documents (a
+	// server it starts and leaves running): what 'scan' joins to a launch
+	// by the launch marker, and reports when no launch is behind it.
+	Daemons []Daemon `json:"daemons,omitempty"`
 }
 
 // Classes of agent products.
@@ -314,9 +321,9 @@ func Parse(data []byte) (*Catalog, error) {
 			c.shims = append(c.shims, marker{text: normalize(s), agent: a})
 		}
 		switch a.Class {
-		case "", ClassCLI, ClassDesktop, ClassEditor, ClassExtension, ClassCloud:
+		case "", ClassCLI, ClassDesktop, ClassEditor, ClassExtension, ClassCloud, ClassRunner:
 		default:
-			return nil, fmt.Errorf("agent %s: class must be cli, desktop, editor, extension or cloud, not %q", a.Name, a.Class)
+			return nil, fmt.Errorf("agent %s: class must be cli, desktop, editor, extension, cloud or runner, not %q", a.Name, a.Class)
 		}
 		if a.ClassOf() == ClassCloud && (len(a.ProcessNames) > 0 || len(a.CmdlineMarkers) > 0 || len(a.Shims) > 0) {
 			return nil, fmt.Errorf("agent %s: a cloud agent has no process on an endpoint, so it has no process names, markers or shims", a.Name)
@@ -352,6 +359,9 @@ func Parse(data []byte) (*Catalog, error) {
 			return nil, err
 		}
 		if err := a.checkManaged(); err != nil {
+			return nil, err
+		}
+		if err := a.checkRunner(); err != nil {
 			return nil, err
 		}
 	}
@@ -522,6 +532,8 @@ const (
 	ViaOriginalName = "original file name"
 	ViaCommandLine  = "interpreter command line"
 	ViaShim         = "shim script"
+	// ViaDaemon: the process is a documented daemon of an agent (MatchDaemon).
+	ViaDaemon = "documented daemon"
 )
 
 // Match reports which catalog agent a process is, if any: by its image name

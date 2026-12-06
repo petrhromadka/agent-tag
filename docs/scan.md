@@ -80,6 +80,14 @@ Run scan as root (administrator on Windows) to verify every account's agents. As
 still lists their processes, but cannot read their images (Linux, macOS) or, on Windows, often
 not even their start times; such agents cannot be verified, and scan says so.
 
+## Servers: listening sockets and detached daemons
+
+`scan` also reads the TCP sockets each agent process listens on and, for a process that left the
+tree of its launcher, the launch id in its environment. A row has `listens` and, for a joined daemon,
+`detached`; the findings `exposed-listener`, `runner-untagged` and `detached-agent` say what needs a
+look. [Runners, listeners and daemons](runners.md) has the rules and the limits of each, and the
+platform readers (Linux `/proc`, Windows `GetExtendedTcpTable`, macOS `lsof`).
+
 ## What scan cannot verify
 
 - **Attached agents.** `agent-tag attach` runs for a moment from the agent's hook and exits, so

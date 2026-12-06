@@ -64,6 +64,9 @@ type Tag struct {
 	// Modes are the permission modes the tag lets the agent run in (empty:
 	// interactive only).
 	Modes []string `json:"modes,omitempty"`
+	// Listen is the listen binding of the tag: "loopback" or "any" (empty:
+	// not bound).
+	Listen string `json:"listen,omitempty"`
 	// Identities, Repos and Requesters are the cloud claims of the tag: the
 	// GitHub identities it vouches for, the repositories they may work in and
 	// the people who may ask them (docs/cloud-agents.md).

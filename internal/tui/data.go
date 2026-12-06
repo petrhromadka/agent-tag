@@ -104,7 +104,15 @@ type Agent struct {
 	TagSource   string
 	ClaimsMyKey bool
 
-	Account  string
+	Account string
+	// Listens are the TCP sockets the agent process listens on (a local model
+	// runner, an agent daemon); the LISTENS column shows them when any agent
+	// has one. Findings are the findings about how it serves (exposed-listener,
+	// runner-untagged, detached-agent), Detached says which launch a daemon
+	// that left its process tree was attributed to.
+	Listens  []Listen
+	Findings []string
+	Detached string
 	Image    string
 	SHA256   string
 	Signer   string
@@ -126,6 +134,14 @@ type Agent struct {
 	// Enforce is the newest enforced record of the agent: what the
 	// enforcer did about it. Nil when watch has recorded nothing.
 	Enforce *Enforced
+}
+
+// Listen is a listening socket of an agent process.
+type Listen struct {
+	Addr string
+	Port int
+	// Exposed is set when the address is not loopback.
+	Exposed bool
 }
 
 // Identity is one identity link of an agent's tag. State is "claimed" (the

@@ -62,6 +62,12 @@ Some agents have no process of their own, and the catalog says so instead of gue
   `identity` member instead: the audit log actors, bot accounts, commit authors and trailers their vendor documents, each with its source,
   or "no identity documented" with what was read. `agent-tag catalog show copilot-cloud-agent` prints it;
   [Cloud agents](cloud-agents.md) says how reconcile uses it. Claude Code and the Copilot CLI have an `identity` of trailers only.
+- **Local model runners** (`class runner`: Ollama, LM Studio and `lms`, llama-server, vLLM, Jan, GPT4All) are servers, not agents: they are in no untagged-agent rule and have no
+  integration. Their entry has a `runner` member (default ports, bind variables and flags, model directories per operating system,
+  each with its source), which `scan` uses for the findings `exposed-listener` and `runner-untagged`, `inventory` for the model
+  directories, and the generated Sigma, KQL and osquery rules for the exposed-bind detections. An agent entry can have `daemons`
+  (`codex app-server`, the Cline hub, `vibe-app-server`): the documented long-lived shape, with its arguments or marker and its
+  port. [Runners](runners.md) says how they are judged.
 - **Windsurf**: the editor's process names stay on the editors list, which the LLM-egress rules
   leave alone; the catalog entry is the Devin harness (`devin`) that its agent runs as.
 

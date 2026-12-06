@@ -30,6 +30,18 @@ type Info struct {
 	User User
 }
 
+// serviceManagers are the image names of the processes that adopt an orphan:
+// init, the systemd of the system or of a user session, launchd, upstart and
+// the Windows service control manager.
+var serviceManagers = map[string]bool{
+	"init": true, "systemd": true, "launchd": true, "upstart": true, "services.exe": true, "wininit.exe": true,
+}
+
+// IsServiceManager reports whether an image name is a process that adopts the
+// orphans of the machine: a process whose parent is one has left the tree of
+// whatever started it.
+func IsServiceManager(name string) bool { return serviceManagers[strings.ToLower(name)] }
+
 // userCache resolves account names once per account id.
 type userCache map[string]User
 

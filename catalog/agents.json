@@ -107,6 +107,9 @@
       ],
       "llm_domains": ["api.openai.com", "chatgpt.com"],
       "defender_name": "Codex CLI",
+      "daemons": [
+        {"name": "app-server", "args": ["app-server"], "source": "https://github.com/openai/codex/blob/main/codex-rs/app-server-daemon/README.md (codex app-server daemon start|stop|restart|update: a managed background server that outlives the terminal; started automatically with the daemon_auto_start feature, off with --no-daemon; read 2026-12-06)"}
+      ],
       "hook_order": "parallel",
       "hook_order_source": "https://developers.openai.com/codex/hooks (\"Multiple matching command hooks for the same event are launched concurrently\")",
       "config": [
@@ -527,6 +530,9 @@
         {"os": "windows", "path": "%APPDATA%\\npm\\node_modules\\cline\\node_modules\\@cline\\cli-windows-<arch>\\bin\\cline.exe; shims %APPDATA%\\npm\\cline.cmd", "via": "npm i -g cline (.cmd shim per DISTRIBUTION.md)", "source": "https://github.com/cline/cline/blob/main/apps/cli/DISTRIBUTION.md"}
       ],
       "llm_domains": ["api.cline.bot"],
+      "daemons": [
+        {"name": "hub", "cmdline_markers": ["--cline-hub-daemon"], "ports": [25463], "port_env": "CLINE_HUB_PORT", "source": "https://github.com/cline/cline/blob/main/docs/sdk/architecture/hub-spoke.mdx (the hub daemon listens on 127.0.0.1:25463 by default, CLINE_HUB_PORT changes it, logs to ~/.cline/data/logs/hub-daemon.log; cline hub start|stop|status; read 2026-12-06)"}
+      ],
       "unsafe_modes": [
         {"mode": "auto-approve", "flag": "--yolo", "short": "-y", "note": "skips the tool approval prompts", "source": "https://github.com/cline/cline/blob/main/apps/cli/README.md"},
         {"mode": "auto-approve", "flag": "--auto-approve", "value": "true", "note": "auto-approves every tool", "source": "https://github.com/cline/cline/blob/main/docs/cli/cli-reference.mdx"},
@@ -742,6 +748,9 @@
         {"os": "windows", "path": "uv tool bin dir vibe.exe; native child vibe-rs.exe in site-packages\\vibe\\_bin", "via": "uv tool install --python 3.14 mistral-vibe", "source": "https://github.com/mistralai/mistral-vibe/blob/main/README.md (exact uv dir not quoted by Mistral)"}
       ],
       "llm_domains": ["api.mistral.ai"],
+      "daemons": [
+        {"name": "app-server", "cmdline_markers": ["vibe-app-server"], "source": "https://github.com/mistralai/mistral-vibe/blob/main/AGENTS.md (the terminal UI is a thin client over vibe-app-server, which hosts the sessions; read 2026-12-06)"}
+      ],
       "unsafe_modes": [
         {"mode": "bypass", "flag": "--auto-approve", "note": "approves every tool call", "source": "https://github.com/mistralai/mistral-vibe/blob/main/vibe/plugins/cli/vibe-cli/skills/cli/SKILL.md"},
         {"mode": "bypass", "flag": "--yolo", "note": "alias of --auto-approve", "source": "https://github.com/mistralai/mistral-vibe/blob/main/vibe/plugins/cli/vibe-cli/skills/cli/SKILL.md"},
@@ -944,6 +953,184 @@
       },
       "sources": [
         "https://developers.openai.com/codex"
+      ]
+    },
+    {
+      "kind": "ollama",
+      "name": "Ollama",
+      "class": "runner",
+      "process_names": ["ollama", "ollama.exe"],
+      "cmdline_markers": [],
+      "shims": [],
+      "signers": [],
+      "executables": [
+        {"os": "linux", "path": "/usr/local/bin/ollama (install script; systemd service runs 'ollama serve' as the ollama user)", "via": "install script", "source": "https://github.com/ollama/ollama/blob/main/scripts/install.sh"},
+        {"os": "macos", "path": "/Applications/Ollama.app/Contents/Resources/ollama, symlinked to /usr/local/bin/ollama", "via": "install script / app", "source": "https://github.com/ollama/ollama/blob/main/scripts/install.sh"},
+        {"os": "windows", "path": "%LOCALAPPDATA%\\Programs\\Ollama\\ollama.exe", "via": "OllamaSetup.exe", "source": "https://github.com/ollama/ollama/blob/main/docs/windows.mdx"}
+      ],
+      "llm_domains": [],
+      "runner": {
+        "ports": [11434],
+        "default_bind": "127.0.0.1",
+        "bind_env": ["OLLAMA_HOST"],
+        "env": [
+          {"name": "OLLAMA_HOST", "purpose": "address and port the server binds (default 127.0.0.1:11434)", "source": "https://github.com/ollama/ollama/blob/main/envconfig/config.go"},
+          {"name": "OLLAMA_MODELS", "purpose": "path to the models directory", "source": "https://github.com/ollama/ollama/blob/main/envconfig/config.go"},
+          {"name": "OLLAMA_ORIGINS", "purpose": "comma separated list of allowed origins", "source": "https://github.com/ollama/ollama/blob/main/envconfig/config.go"},
+          {"name": "OLLAMA_NO_CLOUD", "purpose": "disable cloud features (remote inference and web search)", "source": "https://github.com/ollama/ollama/blob/main/envconfig/config.go"}
+        ],
+        "model_dirs": [
+          {"os": "macos", "path": "~/.ollama/models", "env": "OLLAMA_MODELS", "source": "https://github.com/ollama/ollama/blob/main/docs/faq.mdx"},
+          {"os": "linux", "path": "/usr/share/ollama/.ollama/models", "env": "OLLAMA_MODELS", "source": "https://github.com/ollama/ollama/blob/main/docs/faq.mdx"},
+          {"os": "linux", "path": "~/.ollama/models", "env": "OLLAMA_MODELS", "source": "https://github.com/ollama/ollama/blob/main/envconfig/config.go (Models(): $HOME/.ollama/models when OLLAMA_MODELS is unset, a run without the service)"},
+          {"os": "windows", "path": "%USERPROFILE%\\.ollama\\models", "env": "OLLAMA_MODELS", "source": "https://github.com/ollama/ollama/blob/main/docs/faq.mdx"}
+        ]
+      },
+      "sources": [
+        "https://github.com/ollama/ollama/blob/main/docs/faq.mdx (Ollama binds 127.0.0.1 port 11434 by default; OLLAMA_HOST changes the bind address; model directories; systemd Environment=OLLAMA_HOST=0.0.0.0:11434; read 2026-12-06)",
+        "https://github.com/ollama/ollama/blob/main/envconfig/config.go (Host() default 127.0.0.1:11434, Models(), the AsMap() list of variables; read 2026-12-06)"
+      ]
+    },
+    {
+      "kind": "lm-studio",
+      "name": "LM Studio",
+      "class": "runner",
+      "process_names": ["lms", "lms.exe", "llmster", "llmster.exe", "LM Studio", "LM Studio.exe", "lm-studio"],
+      "cmdline_markers": [],
+      "shims": [],
+      "signers": [],
+      "executables": [
+        {"os": "linux", "path": "~/.lmstudio/bin/lms (lms ships with LM Studio; llmster, the headless daemon, installs through https://lmstudio.ai/install.sh)", "via": "app / install script", "source": "https://github.com/lmstudio-ai/docs/blob/main/3_cli/index.mdx"},
+        {"os": "macos", "path": "/Applications/LM Studio.app (lms in ~/.lmstudio/bin)", "via": "app", "source": "https://github.com/lmstudio-ai/docs/blob/main/3_cli/index.mdx"},
+        {"os": "windows", "path": "LM Studio.exe (the app); lms.exe (the CLI that ships with it)", "via": "installer", "source": "https://github.com/lmstudio-ai/docs/blob/main/3_cli/index.mdx"}
+      ],
+      "llm_domains": [],
+      "runner": {
+        "ports": [1234],
+        "default_bind": "127.0.0.1",
+        "bind_flags": ["--bind"],
+        "model_dirs": [
+          {"path": "~/.lmstudio/models", "source": "https://github.com/lmstudio-ai/docs/blob/main/0_app/5_advanced/import-model.md"}
+        ]
+      },
+      "sources": [
+        "https://github.com/lmstudio-ai/docs/blob/main/1_developer/0_core/0_server/serve-on-network.mdx (lms server start --bind 0.0.0.0 serves the API on the local network; any bind other than 127.0.0.1 exposes it; read 2026-12-06)",
+        "https://github.com/lmstudio-ai/docs/blob/main/1_developer/3_openai-compat/index.mdx (the API at http://localhost:1234/v1; read 2026-12-06)",
+        "https://github.com/lmstudio-ai/docs/blob/main/1_developer/0_core/headless.md (lms daemon up starts llmster; read 2026-12-06)"
+      ]
+    },
+    {
+      "kind": "llama-server",
+      "name": "llama.cpp server (llama-server)",
+      "class": "runner",
+      "process_names": ["llama-server", "llama-server.exe"],
+      "cmdline_markers": [],
+      "shims": [],
+      "signers": [],
+      "executables": [
+        {"os": "linux", "path": "<build dir>/bin/llama-server (cmake build) or the llama-server of a release archive", "via": "build / release archive", "source": "https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md"},
+        {"os": "macos", "path": "<brew bin>/llama-server (formula llama.cpp)", "via": "brew", "source": "https://github.com/Homebrew/homebrew-core/blob/master/Formula/l/llama.cpp.rb"},
+        {"os": "windows", "path": "llama-server.exe of a release archive", "via": "release archive", "source": "https://github.com/ggml-org/llama.cpp/releases"}
+      ],
+      "llm_domains": [],
+      "runner": {
+        "ports": [8080, 9931],
+        "default_bind": "127.0.0.1",
+        "bind_env": ["LLAMA_ARG_HOST"],
+        "bind_flags": ["--host"],
+        "env": [
+          {"name": "LLAMA_ARG_HOST", "purpose": "IP addresses to listen on (default 127.0.0.1)", "source": "https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md"},
+          {"name": "LLAMA_ARG_PORT", "purpose": "port to listen on", "source": "https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md"},
+          {"name": "LLAMA_ARG_MODEL", "purpose": "path of the model file", "source": "https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md"},
+          {"name": "LLAMA_CACHE", "purpose": "download cache of models fetched with -hf", "source": "https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md"}
+        ],
+        "model_dirs": []
+      },
+      "sources": [
+        "https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md (--host default 127.0.0.1, env LLAMA_ARG_HOST; --port, env LLAMA_ARG_PORT: the README read on 2026-12-06 says default 9931, earlier releases and its own examples use 8080, so both are listed; read 2026-12-06)"
+      ]
+    },
+    {
+      "kind": "vllm",
+      "name": "vLLM",
+      "class": "runner",
+      "process_names": ["vllm"],
+      "cmdline_markers": ["bin/vllm serve", "vllm.entrypoints.openai.api_server", "vllm.entrypoints.cli.main serve"],
+      "shims": [],
+      "signers": [],
+      "executables": [
+        {"os": "linux", "path": "<python env>/bin/vllm (the vllm console script; a python process that runs it)", "via": "pip / uv", "source": "https://github.com/vllm-project/vllm/blob/main/docs/getting_started/quickstart.md"},
+        {"os": "macos", "path": "<python env>/bin/vllm (the vllm console script; a python process that runs it)", "via": "pip / uv", "source": "https://github.com/vllm-project/vllm/blob/main/docs/getting_started/quickstart.md"}
+      ],
+      "llm_domains": [],
+      "runner": {
+        "ports": [8000],
+        "default_bind": "127.0.0.1",
+        "bind_flags": ["--host"],
+        "env": [
+          {"name": "HF_HOME", "purpose": "Hugging Face cache location, where vLLM downloads models (default ~/.cache/huggingface)", "source": "https://github.com/vllm-project/vllm/blob/main/docs/models/supported_models.md"}
+        ],
+        "model_dirs": [
+          {"path": "~/.cache/huggingface", "env": "HF_HOME", "source": "https://github.com/vllm-project/vllm/blob/main/docs/models/supported_models.md"}
+        ]
+      },
+      "sources": [
+        "https://github.com/vllm-project/vllm/blob/main/docs/getting_started/quickstart.md (by default the server starts at http://localhost:8000; --host and --port set the address; read 2026-12-06)",
+        "https://github.com/vllm-project/vllm/blob/main/docs/deployment/frameworks/open-webui.md (vllm serve <model> --host 0.0.0.0 --port 8000; read 2026-12-06)"
+      ]
+    },
+    {
+      "kind": "jan",
+      "name": "Jan",
+      "class": "runner",
+      "process_names": ["Jan", "Jan.exe"],
+      "cmdline_markers": [],
+      "shims": [],
+      "signers": [],
+      "executables": [
+        {"os": "linux", "path": "/usr/bin/Jan or an AppImage (package of the Jan app)", "via": "deb / AppImage", "source": "https://github.com/janhq/jan/blob/dev/docs/src/pages/docs/desktop/install/linux.mdx"},
+        {"os": "macos", "path": "/Applications/Jan.app", "via": "dmg", "source": "https://github.com/janhq/jan/blob/dev/docs/src/pages/docs/desktop/data-folder.mdx"},
+        {"os": "windows", "path": "Jan.exe (per-user install)", "via": "installer", "source": "https://github.com/janhq/jan/blob/dev/docs/src/pages/docs/desktop/data-folder.mdx"}
+      ],
+      "llm_domains": [],
+      "runner": {
+        "ports": [1337],
+        "default_bind": "127.0.0.1",
+        "model_dirs": [
+          {"os": "linux", "path": "~/.local/share/Jan/data", "env": "XDG_DATA_HOME", "source": "https://github.com/janhq/jan/blob/dev/docs/src/pages/docs/desktop/install/linux.mdx"},
+          {"os": "macos", "path": "~/Library/Application Support/Jan/data", "source": "https://github.com/janhq/jan/blob/dev/docs/src/pages/docs/desktop/data-folder.mdx"},
+          {"os": "windows", "path": "%APPDATA%\\Jan\\data", "source": "https://github.com/janhq/jan/blob/dev/docs/src/pages/docs/desktop/data-folder.mdx"}
+        ]
+      },
+      "sources": [
+        "https://github.com/janhq/jan/blob/dev/docs/src/pages/docs/desktop/api-server.mdx (Local API Server: host 127.0.0.1 by default, 0.0.0.0 makes it reachable from the local network; port 1337 by default; read 2026-12-06)",
+        "https://github.com/janhq/jan/blob/dev/docs/src/pages/docs/desktop/data-folder.mdx (the data folder holds downloaded models; read 2026-12-06)"
+      ]
+    },
+    {
+      "kind": "gpt4all",
+      "name": "GPT4All",
+      "class": "runner",
+      "process_names": ["gpt4all", "gpt4all.exe"],
+      "cmdline_markers": [],
+      "shims": [],
+      "signers": [],
+      "executables": [
+        {"os": "linux", "path": "<install dir>/bin/gpt4all (the chat target of gpt4all-chat is installed to bin)", "via": "installer", "source": "https://github.com/nomic-ai/gpt4all/blob/main/gpt4all-chat/CMakeLists.txt"},
+        {"os": "macos", "path": "<install dir>/bin/gpt4all.app (macOS bundle)", "via": "installer", "source": "https://github.com/nomic-ai/gpt4all/blob/main/gpt4all-chat/CMakeLists.txt"},
+        {"os": "windows", "path": "<install dir>\\bin\\gpt4all.exe", "via": "installer", "source": "https://github.com/nomic-ai/gpt4all/blob/main/gpt4all-chat/CMakeLists.txt"}
+      ],
+      "llm_domains": [],
+      "runner": {
+        "ports": [4891],
+        "default_bind": "127.0.0.1",
+        "model_dirs": [
+          {"path": "~/.cache/gpt4all", "source": "https://docs.gpt4all.io/gpt4all_python/ref.html (the Python SDK's model path; the desktop app's folder is set in its settings and may differ)"}
+        ]
+      },
+      "sources": [
+        "https://docs.gpt4all.io/gpt4all_api_server/home.html (Local API Server enabled in the settings; listens on port 4891 by default; read 2026-12-06)",
+        "https://github.com/nomic-ai/gpt4all/blob/main/gpt4all-chat/CMakeLists.txt (the chat executable is installed to bin; the process name gpt4all is derived from the bundle name and has not been observed; read 2026-12-06)"
       ]
     }
   ],

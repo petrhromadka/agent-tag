@@ -24,6 +24,10 @@ type LaunchLog struct {
 	file   os.FileInfo // the file read so far
 	offset int64       // bytes of it read, up to the last complete line
 	claims []launchlog.Record
+	// starts are the start records by launch id, kept after their processes
+	// have exited: a daemon that outlives its launcher is joined to its
+	// launch through them (Observer).
+	starts map[string]launchlog.Record
 	// Problems are the lines that could not be read since the last call of
 	// Update.
 	Problems []string
@@ -80,8 +84,38 @@ func (l *LaunchLog) Update() ([]launchlog.Record, error) {
 		if r.Event == launchlog.Start || r.Event == launchlog.Attach || r.Event == launchlog.ConfigFindings {
 			l.claims = append(l.claims, r)
 		}
+		if r.Event == launchlog.Start && r.LaunchID != "" {
+			l.keepStart(r)
+		}
 	}
 	return recs, nil
+}
+
+// maxStarts bounds the start records kept for the detached-daemon join: the
+// oldest launches go first.
+const maxStarts = 20000
+
+func (l *LaunchLog) keepStart(r launchlog.Record) {
+	if l.starts == nil {
+		l.starts = map[string]launchlog.Record{}
+	}
+	l.starts[r.LaunchID] = r
+	if len(l.starts) <= maxStarts {
+		return
+	}
+	var oldest string
+	for id, x := range l.starts {
+		if oldest == "" || x.Time < l.starts[oldest].Time {
+			oldest = id
+		}
+	}
+	delete(l.starts, oldest)
+}
+
+// Start returns the start record of a launch id.
+func (l *LaunchLog) Start(id string) (launchlog.Record, bool) {
+	r, ok := l.starts[id]
+	return r, ok
 }
 
 // read reads the complete lines of path from offset on, and returns their

@@ -56,6 +56,8 @@ type Summary struct {
 	NotAllowListed int       `json:"not_allow_listed"`
 	Findings       []Finding `json:"findings"`
 	Problems       []string  `json:"problems,omitempty"`
+	// Models are the model directories of the local model runners found.
+	Models []ModelStore `json:"models,omitempty"`
 }
 
 // Evaluate checks an inventory against the allow-lists of the trusted owners
@@ -135,7 +137,7 @@ func shorten(s string) string {
 // Summarize builds the Summary of an inventory and its findings.
 func Summarize(inv *Inventory, findings []Finding, lists tag.AllowLists, untrusted int) *Summary {
 	s := &Summary{Project: inv.Project, Agents: len(inv.Agents), Counts: inv.Counts(), AllowLists: len(lists), AllowListsUntrusted: untrusted,
-		Findings: findings, Problems: inv.Problems}
+		Findings: findings, Problems: inv.Problems, Models: inv.Models}
 	if s.Findings == nil {
 		s.Findings = []Finding{}
 	}

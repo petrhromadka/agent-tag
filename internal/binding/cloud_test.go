@@ -2,6 +2,7 @@ package binding_test
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/petrhromadka/agent-tag/internal/binding"
@@ -67,6 +68,30 @@ func TestCheckCloud(t *testing.T) {
 	} {
 		if kind, why := binding.CheckCloud(c.t, c.facts); kind != c.kind || (kind != "" && why == "") {
 			t.Errorf("%s: kind %q (%s), want %q", c.name, kind, why, c.kind)
+		}
+	}
+}
+
+// A tag that allows loopback only is not satisfied by a process that listens elsewhere; any, and a tag
+// without the binding, are.
+func TestListenCheck(t *testing.T) {
+	exposed := []string{"0.0.0.0:11434"}
+	for _, c := range []struct {
+		listen  string
+		exposed []string
+		ok      bool
+	}{
+		{tag.ListenLoopback, exposed, false},
+		{tag.ListenLoopback, nil, true},
+		{tag.ListenAny, exposed, true},
+		{"", exposed, true},
+	} {
+		err := binding.Check(&tag.Tag{Payload: tag.Payload{Listen: c.listen}}, binding.Facts{Exposed: c.exposed})
+		if (err == nil) != c.ok {
+			t.Errorf("listen %q with %v: %v", c.listen, c.exposed, err)
+		}
+		if err != nil && !strings.Contains(err.Error(), "0.0.0.0:11434") {
+			t.Errorf("the message omits the address: %v", err)
 		}
 	}
 }

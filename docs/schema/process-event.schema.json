@@ -63,6 +63,38 @@
     "link_problem": {"type": "string", "description": "Self-reported: why a token was not accepted."},
     "receipts": {"type": "array", "items": {"type": "string"}, "description": "Self-reported: the ids of the receipts, root to leaf. The reconciler checks each against the revocation lists."},
     "script_path": {"type": "string", "description": "Self-reported: the script of a script launch."},
-    "script_sha256": {"type": "string", "pattern": "^[0-9a-fA-F]{64}$", "description": "Self-reported: the SHA-256 of that script."}
+    "script_sha256": {"type": "string", "pattern": "^[0-9a-fA-F]{64}$", "description": "Self-reported: the SHA-256 of that script."},
+    "listens": {
+      "type": "array",
+      "maxItems": 64,
+      "description": "The TCP sockets the process listens on, as a scan of the machine read them from the operating system (docs/runners.md). An EDR export has none. 0.0.0.0 and :: accept connections on every interface.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["addr", "port"],
+        "properties": {
+          "addr": {"type": "string", "description": "The bound address as an IP literal."},
+          "port": {"type": "integer", "minimum": 1, "maximum": 65535}
+        }
+      }
+    },
+    "detached": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["launch_id", "marker"],
+      "description": "Set by a scan on a process that left its launch's process tree (a daemon reparented to the service manager) and carries that launch's id in AGENT_TAG_LAUNCH_ID: what the launch log says about the launch. It attributes the process and proves nothing: anyone can put the marker in an environment.",
+      "properties": {
+        "launch_id": {"type": "string"},
+        "marker": {"enum": ["environment"], "description": "Where the launch id was read."},
+        "tag_id": {"type": "string"},
+        "owner": {"type": "string"},
+        "agent": {"type": "string"},
+        "launch": {"type": "string"},
+        "started": {"type": "string", "format": "date-time"},
+        "launcher_pid": {"type": "integer"},
+        "launcher_start": {"type": "string"},
+        "child_pid": {"type": "integer"}
+      }
+    }
   }
 }

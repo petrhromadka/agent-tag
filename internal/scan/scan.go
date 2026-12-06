@@ -85,8 +85,12 @@ func (s *Snapshot) Live(pid int, start time.Time) bool {
 // claim started, the processes above an attach claim (among which is its
 // agent), the agents the catalog recognizes, and the processes in named
 // (which the launch log names).
-func (s *Snapshot) Events(files *Files, cat *catalog.Catalog, named map[int]bool) []telemetry.ProcessEvent {
-	want := s.relevant(cat, named)
+func (s *Snapshot) Events(files *Files, cat *catalog.Catalog, named map[int]bool, ob *Observation) []telemetry.ProcessEvent {
+	var detached map[int]*telemetry.Detached
+	if ob != nil {
+		detached = ob.Detached
+	}
+	want := s.relevant(cat, named, detached)
 	files.begin()
 	s.Unhashed = nil
 	out := make([]telemetry.ProcessEvent, 0, len(s.Procs))
@@ -97,6 +101,12 @@ func (s *Snapshot) Events(files *Files, cat *catalog.Catalog, named map[int]bool
 		}
 		if p.User.ID != "" {
 			e.Account = &telemetry.Account{ID: p.User.ID, Name: p.User.Name}
+		}
+		if ob != nil {
+			for _, l := range ob.Listens[p.PID] {
+				e.Listens = append(e.Listens, telemetry.Listen{Addr: l.Addr, Port: l.Port})
+			}
+			e.Detached = ob.Detached[p.PID]
 		}
 		if report, ok := want[i]; ok {
 			var f *fileFacts
@@ -118,8 +128,9 @@ func (s *Snapshot) Events(files *Files, cat *catalog.Catalog, named map[int]bool
 // relevant returns the indexes of the processes whose image matters to a
 // verdict. The value is false for the processes above an attach, which are
 // candidates for its agent: one of them that cannot be read (a terminal or
-// sshd of another account) is no problem worth reporting.
-func (s *Snapshot) relevant(cat *catalog.Catalog, named map[int]bool) map[int]bool {
+// sshd of another account) is no problem worth reporting. The processes of a
+// documented daemon and those joined to a launch by its marker count too.
+func (s *Snapshot) relevant(cat *catalog.Catalog, named map[int]bool, detached map[int]*telemetry.Detached) map[int]bool {
 	want := map[int]bool{}
 	children := map[int][]int{}
 	for i, p := range s.Procs {
@@ -130,6 +141,9 @@ func (s *Snapshot) relevant(cat *catalog.Catalog, named map[int]bool) map[int]bo
 			want[i] = true
 		}
 		if a, _ := cat.Match(p.Name, "", p.CommandLine); a != nil {
+			want[i] = true
+		}
+		if a, _ := cat.MatchDaemon(p.Name, p.CommandLine); a != nil || detached[p.PID] != nil {
 			want[i] = true
 		}
 		mode, ok := reconcile.ClaimMode(p.CommandLine)

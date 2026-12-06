@@ -146,14 +146,21 @@ var kqlFixtures = []struct {
 	// times of the scenario (1002 verified, 2002 fake launcher, 8002 untagged) and add processes
 	// that the lookup does not know.
 	{"UnsafeProcessEvents", []string{"kql/testdata/fixtures/UnsafeProcessEvents.csv"}},
+	// The runner rule reads its own table of listening sockets, so that its rows change no other
+	// rule's result.
+	{"ListenEvents", []string{"kql/testdata/fixtures/ListenEvents.csv"}},
 }
 
-func init() { kqlSchemas["UnsafeProcessEvents"] = kqlSchemas["DeviceProcessEvents"] }
+func init() {
+	kqlSchemas["UnsafeProcessEvents"] = kqlSchemas["DeviceProcessEvents"]
+	kqlSchemas["ListenEvents"] = kqlSchemas["DeviceNetworkEvents"]
+}
 
 // kqlTestValues replace a placeholder of a rule (a REPLACE value that matches nothing) with the
 // value of the shared scenario, so that the rule can be judged on the fixtures. The rule files are
 // run exactly as shipped otherwise. Every replacement must find its text.
 var kqlTestValues = map[string][][2]string{
+	"ai-runner-listening.kql":               {{"DeviceNetworkEvents", "ListenEvents"}},
 	"unsafe-permission-bypass.kql":          {{"DeviceProcessEvents", "UnsafeProcessEvents"}},
 	"verdicts/unsafe-mode.externaldata.kql": {{"DeviceProcessEvents", "UnsafeProcessEvents"}},
 	"verdicts/unsafe-mode.watchlist.kql":    {{"DeviceProcessEvents", "UnsafeProcessEvents"}},
@@ -1057,6 +1064,9 @@ func TestKQLListEveryAgent(t *testing.T) {
 	for _, f := range agentFiles {
 		text := read(t, filepath.Join("kql", filepath.FromSlash(f)))
 		for _, a := range cat.Agents {
+			if a.IsRunner() {
+				continue // a local model runner has its own rules (runner.go in rulegen) and no permission prompts
+			}
 			for _, n := range a.ProcessNames {
 				has(f, text, `"`+n+`"`, a.Name)
 			}

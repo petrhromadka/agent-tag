@@ -26,6 +26,7 @@ import (
 type agentList struct {
 	Agents []struct {
 		Name           string   `json:"name"`
+		Class          string   `json:"class"`
 		ProcessNames   []string `json:"process_names"`
 		CmdlineMarkers []string `json:"cmdline_markers"`
 	} `json:"agents"`
@@ -74,6 +75,9 @@ func TestRulesListEveryAgent(t *testing.T) {
 		}
 	}
 	for _, a := range list.Agents {
+		if a.Class == "runner" {
+			continue // a local model runner has its own rules (runner.go in rulegen) and no permission prompts
+		}
 		for _, name := range a.ProcessNames {
 			check("kql/untagged-agent.kql", kql, `"`+name+`"`, a.Name)
 			check("kql/reconcile-export.kql", export, `"`+name+`"`, a.Name)

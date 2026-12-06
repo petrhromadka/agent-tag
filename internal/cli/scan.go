@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"net"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -47,6 +48,7 @@ type tracker struct {
 	selfNote string
 	device   string
 	files    *scan.Files
+	obs      *scan.Observer
 	log      *scan.LaunchLog
 	// gateways are gateway log files 'top' joins with the launches
 	// (reconcile --gateway-log), read again on every scan.
@@ -75,7 +77,7 @@ func addTrackerFlags(fs *flag.FlagSet, home *string) *trackerFlags {
 // newTracker checks the flags and opens what a scan needs. It returns
 // ok=false with an exit code after reporting the problem.
 func (a *App) newTracker(f *trackerFlags) (*tracker, int, bool) {
-	t := &tracker{a: a, cat: catalog.Default(), builds: map[string]bool{}, files: &scan.Files{Signatures: runtime.GOOS != "linux"}}
+	t := &tracker{a: a, cat: catalog.Default(), builds: map[string]bool{}, files: &scan.Files{Signatures: runtime.GOOS != "linux"}, obs: &scan.Observer{}}
 	if *f.catalog != "" {
 		var err error
 		if t.cat, err = catalog.Load(*f.catalog); err != nil {
@@ -156,12 +158,14 @@ func (t *tracker) scan(now time.Time) (*scanResult, error) {
 	}
 	t.noteEnforced(recs, snap)
 	logEvents, named := t.log.Live(snap)
-	events := snap.Events(t.files, t.cat, named)
+	ob := t.obs.Observe(snap, t.cat, named, t.log)
+	events := snap.Events(t.files, t.cat, named, ob)
 
 	cfg, notes, err := t.a.reconcileConfig(t.store, nil, nil, nil, now)
 	if err != nil {
 		return nil, err
 	}
+	notes = append(notes, ob.Notes...)
 	cfg.Catalog, cfg.Now = t.cat, now
 	if t.self != "" {
 		cfg.Launchers.SHA256[t.self] = true
@@ -368,6 +372,19 @@ func (a *App) scan(args []string) int {
 	return exitOK
 }
 
+// listenText lists listening sockets as "127.0.0.1:11434, 0.0.0.0:8080 (exposed)".
+func listenText(ls []reconcile.RowListen) string {
+	parts := make([]string, 0, len(ls))
+	for _, l := range ls {
+		p := net.JoinHostPort(oneLine(l.Addr), strconv.Itoa(l.Port))
+		if l.Exposed {
+			p += " (exposed)"
+		}
+		parts = append(parts, p)
+	}
+	return strings.Join(parts, ", ")
+}
+
 // invFlagsSet reports whether a flag that only the inventory reads was given.
 func invFlagsSet(fs *flag.FlagSet) bool {
 	set := false
@@ -425,6 +442,9 @@ func writeScanText(w io.Writer, st style, res *scanResult, device string) {
 		c.Agents, device, res.snap.Time.UTC().Format(time.RFC3339), c.Verified, c.Mine, c.OtherOwner, c.ClaimInvalid, c.Untagged)
 	if c.UnsafeMode > 0 || c.LifecycleAncestor > 0 || c.ConfigUnapproved > 0 {
 		fmt.Fprintf(w, "findings: %d in an unsafe permission mode, %d started below a package manager's install script, %d launched with configuration on no allow-list\n", c.UnsafeMode, c.LifecycleAncestor, c.ConfigUnapproved)
+	}
+	if c.ExposedListener > 0 || c.RunnerUntagged > 0 || c.DetachedAgent > 0 {
+		fmt.Fprintf(w, "servers: %d listen on a non-loopback address, %d local model runners run untagged, %d agent daemons run detached with no launch\n", c.ExposedListener, c.RunnerUntagged, c.DetachedAgent)
 	}
 	ppid := map[int]int{}
 	for _, p := range res.snap.Procs {
@@ -485,6 +505,19 @@ func writeScanAgent(w io.Writer, rep *reconcile.Report, r *reconcile.Row, ppid m
 	}
 	if r.Account != nil {
 		fmt.Fprintf(w, "    account %s\n", oneLine(accountText(r.Account)))
+	}
+	if len(r.Listens) > 0 {
+		fmt.Fprintf(w, "    listens %s\n", listenText(r.Listens))
+	}
+	if d := r.Detached; d != nil {
+		line := "    detached from launch " + oneLine(d.LaunchID)
+		if d.TagID != "" {
+			line += " of tag " + oneLine(d.TagID)
+		}
+		if d.Owner != "" {
+			line += ", " + oneLine(d.Owner)
+		}
+		fmt.Fprintln(w, line+" (attributed by the launch marker in its environment, not verified)")
 	}
 	for _, n := range r.Notes {
 		fmt.Fprintf(w, "    note: %s\n", oneLine(n))
