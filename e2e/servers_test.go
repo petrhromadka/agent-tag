@@ -314,13 +314,21 @@ func TestScanDetachedDaemon(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			daemonOut := filepath.Join(dir, tc.name+"-daemon.json")
 			stop := filepath.Join(dir, tc.name+"-stop")
-			t.Cleanup(func() { _ = os.WriteFile(stop, nil, 0o644) })
-			c := e.cmd("run", "--tag", id, "--", fakeAgent(t, "claude"))
-			c.Env = append(c.Env, helperEnv+"=fork", "E2E_DAEMON_OUT="+daemonOut, "E2E_STOP="+stop, "E2E_DAEMON_EXE="+fakeAgent(t, tc.daemon))
+			// The programs are made first: the cleanups run last to first, and the daemon must
+			// have exited (a Windows image in use cannot be deleted) before their directory goes.
+			agent, daemonExe := fakeAgent(t, "claude"), fakeAgent(t, tc.daemon)
+			var daemon server
+			t.Cleanup(func() {
+				_ = os.WriteFile(stop, nil, 0o644)
+				for deadline := time.Now().Add(20 * time.Second); daemon.PID > 0 && proc.Alive(daemon.PID) && time.Now().Before(deadline); {
+					time.Sleep(20 * time.Millisecond)
+				}
+			})
+			c := e.cmd("run", "--tag", id, "--", agent)
+			c.Env = append(c.Env, helperEnv+"=fork", "E2E_DAEMON_OUT="+daemonOut, "E2E_STOP="+stop, "E2E_DAEMON_EXE="+daemonExe)
 			if out, err := c.CombinedOutput(); err != nil {
 				t.Fatalf("agent-tag run: %v\n%s", err, out)
 			}
-			var daemon server
 			waitFor(t, "the daemon", func() bool {
 				data, err := os.ReadFile(daemonOut)
 				return err == nil && json.Unmarshal(data, &daemon) == nil && daemon.PID > 0
