@@ -27,8 +27,8 @@ import (
 )
 
 var (
-	reShards = regexp.MustCompile(`let shards = (\d+);`)
-	reShard  = regexp.MustCompile(`let shard = (\d+);`)
+	reShards = regexp.MustCompile(`let partCount = (\d+);`)
+	reShard  = regexp.MustCompile(`let partIndex = (\d+);`)
 	reLook   = regexp.MustCompile(`let lookback = (\w+);`)
 )
 
@@ -200,7 +200,7 @@ func TestInventoryConfig(t *testing.T) {
 		extra map[string]any
 		want  string
 	}{
-		{"query file without the part lines", map[string]any{"query_file": "q.kql"}, "let shards"},
+		{"query file without the part lines", map[string]any{"query_file": "q.kql"}, "let partCount"},
 		{"lookback longer than the retention", map[string]any{"lookback": "45d"}, "1h to 30d"},
 		{"lookback that is no duration", map[string]any{"lookback": "forever"}, "1h to 30d"},
 		{"page limit over the API's", map[string]any{"page_limit": 100000}, "page_limit"},

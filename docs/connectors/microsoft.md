@@ -92,10 +92,10 @@ agent-tag reconcile --from defender --from defender-agents --push watchlist
 | --- | --- | --- |
 | `tenant_id`, `client_id`, `client_secret`, `graph_url`, `login_url`, `tls.ca_file` | as `defender` | |
 | `lookback` | `30d` | How far back the newest record of each profile is looked for, from `1h` to `30d` (Defender keeps 30 days of advanced hunting data). |
-| `query_file` | embedded `agentsinfo-export.kql` | Replacement query. It must contain the lines `let lookback = ...;`, `let shards = ...;` and `let shard = ...;` (one each), which the connector rewrites; otherwise the connector refuses to start and says so. It must return the columns the reader takes (`AgentId`, `AgentName` or `Name`, `DeviceName`, `AccountName`, ...; see `internal/telemetry/agentsinfo`). |
+| `query_file` | embedded `agentsinfo-export.kql` | Replacement query. It must contain the lines `let lookback = ...;`, `let partCount = ...;` and `let partIndex = ...;` (one each), which the connector rewrites; otherwise the connector refuses to start and says so. It must return the columns the reader takes (`AgentId`, `AgentName` or `Name`, `DeviceName`, `AccountName`, ...; see `internal/telemetry/agentsinfo`). |
 | `page_limit` | `10000` | Rows per query (1 to 99999). The query ends with `| take <page_limit+1>`. |
 
-The API has no cursor. The query keeps the agents whose `hash(AgentId, shards)` equals `shard`; the
+The API has no cursor. The query keeps the agents whose `hash(AgentId, partCount)` equals `partIndex`; the
 connector reads one part first and splits a part that comes back with more than `page_limit` rows
 into two (up to 1024 parts), so the parts add up to the inventory. Whether Defender writes a new
 record for a profile that has not changed is not documented; a profile that did not change for

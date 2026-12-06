@@ -19,11 +19,11 @@ package defender
 // What the API does and does not do (read 2026-12-06): see the notes of
 // defender.go. The API has no cursor and returns at most 100,000 rows, so a
 // tenant with more profiles than page_limit is read in parts: the query keeps
-// the agents whose hash of AgentId modulo shards equals shard, the connector
-// starts with one part and, whenever a part comes back with more than
-// page_limit rows, reads it again as two parts (twice the shards: shard and
-// shard plus the old shards), down to 1024 parts. Every agent is in exactly
-// one part, so the parts add up to the inventory.
+// the agents whose hash of AgentId modulo partCount equals partIndex, the
+// connector starts with one part and, whenever a part comes back with more
+// than page_limit rows, reads it again as two parts (twice the partCount:
+// partIndex and partIndex plus the old partCount), down to 1024 parts. Every
+// agent is in exactly one part, so the parts add up to the inventory.
 //
 // An inventory is a snapshot: the query reads the newest record of each
 // profile within lookback (at most 30 days, the retention of advanced hunting
@@ -156,14 +156,14 @@ func parseLookback(s string) (time.Duration, error) {
 }
 
 var (
-	reInvShards = regexp.MustCompile(`(?m)^let shards\s*=.*$`)
-	reInvShard  = regexp.MustCompile(`(?m)^let shard\s*=.*$`)
+	reInvShards = regexp.MustCompile(`(?m)^let partCount\s*=.*$`)
+	reInvShard  = regexp.MustCompile(`(?m)^let partIndex\s*=.*$`)
 )
 
-// SetInventoryRange replaces the lines "let lookback = ...;", "let shards =
-// ...;" and "let shard = ...;" of a query like rules/kql/agentsinfo-export.kql
+// SetInventoryRange replaces the lines "let lookback = ...;", "let partCount =
+// ...;" and "let partIndex = ...;" of a query like rules/kql/agentsinfo-export.kql
 // so the query reads the profiles recorded within lookback whose hash of
-// AgentId modulo shards is shard. Each line must occur exactly once.
+// AgentId modulo partCount is partIndex. Each line must occur exactly once.
 func SetInventoryRange(query string, lookback time.Duration, shards, shard int) (string, error) {
 	lines := []struct {
 		name string
@@ -171,12 +171,12 @@ func SetInventoryRange(query string, lookback time.Duration, shards, shard int) 
 		val  string
 	}{
 		{"lookback", reLookback, "let lookback = " + timespan(lookback) + ";"},
-		{"shards", reInvShards, "let shards = " + strconv.Itoa(shards) + ";"},
-		{"shard", reInvShard, "let shard = " + strconv.Itoa(shard) + ";"},
+		{"partCount", reInvShards, "let partCount = " + strconv.Itoa(shards) + ";"},
+		{"partIndex", reInvShard, "let partIndex = " + strconv.Itoa(shard) + ";"},
 	}
 	for _, l := range lines {
 		if n := len(l.re.FindAllStringIndex(query, -1)); n != 1 {
-			return "", fmt.Errorf("the query has %d lines starting \"let %s =\"; it must have exactly one, because the connector sets the range through the lines \"let lookback = ...;\", \"let shards = ...;\" and \"let shard = ...;\" (see rules/kql/agentsinfo-export.kql)", n, l.name)
+			return "", fmt.Errorf("the query has %d lines starting \"let %s =\"; it must have exactly one, because the connector sets the range through the lines \"let lookback = ...;\", \"let partCount = ...;\" and \"let partIndex = ...;\" (see rules/kql/agentsinfo-export.kql)", n, l.name)
 		}
 		query = l.re.ReplaceAllLiteralString(query, l.val)
 	}
@@ -251,6 +251,6 @@ func (s *inventorySource) page(ctx context.Context, shards, shard int, agents *[
 
 // setShard sets the part in a query that SetInventoryRange prepared.
 func setShard(query string, shards, shard int) string {
-	query = reInvShards.ReplaceAllLiteralString(query, "let shards = "+strconv.Itoa(shards)+";")
-	return reInvShard.ReplaceAllLiteralString(query, "let shard = "+strconv.Itoa(shard)+";")
+	query = reInvShards.ReplaceAllLiteralString(query, "let partCount = "+strconv.Itoa(shards)+";")
+	return reInvShard.ReplaceAllLiteralString(query, "let partIndex = "+strconv.Itoa(shard)+";")
 }

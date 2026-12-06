@@ -23,8 +23,8 @@
 // reference lists AgentName, the pages about local agents say Name. The query reads whichever exists.
 //
 // The connector (agent-tag's defender-agentsinfo source) runs this file through Microsoft Graph and
-// rewrites the three lines "let lookback = ...;", "let shards = ...;" and "let shard = ...;" (one each).
-// shards splits the agents into parts by a hash of AgentId, so a tenant with more profiles than one
+// rewrites the three lines "let lookback = ...;", "let partCount = ...;" and "let partIndex = ...;" (one each).
+// partCount splits the agents into parts by a hash of AgentId, so a tenant with more profiles than one
 // response holds is read part by part; run by hand, leave them at 1 and 0.
 //
 // What it cannot do:
@@ -36,12 +36,12 @@
 //
 // REPLACE: lookback, if 30 days does not cover your retention.
 let lookback = 30d;
-let shards = 1;
-let shard = 0;
+let partCount = 1;
+let partIndex = 0;
 AgentsInfo
 | where Timestamp > ago(lookback)
 | where Platform == "LocalAgents"
-| where hash(AgentId, shards) == shard
+| where hash(AgentId, partCount) == partIndex
 | extend AgentLabel = coalesce(tostring(column_ifexists("AgentName", "")), tostring(column_ifexists("Name", "")))
 | summarize arg_max(Timestamp, AgentLabel, Version, LifecycleStatus, McpServers, RawAgentInfo) by AgentId
 | where LifecycleStatus !in~ ("Deleted", "Uninstalled")
