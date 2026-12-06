@@ -224,8 +224,8 @@ deployed against a live tenant.
 | Azure Function, PowerShell timer trigger on the Flex Consumption plan | [`deploy/azure-function/`](../deploy/azure-function/) | App settings as Key Vault references (`env:NAME`) | An Azure Files share mounted into the app, or the temporary directory |
 | systemd timer | [`deploy/systemd/`](../deploy/systemd/) | `LoadCredential=` files (`file:${CREDENTIALS_DIRECTORY}/<name>`) | `StateDirectory=` (`/var/lib/agent-tag`) |
 
-agent-tag publishes no release binaries, so every recipe builds or ships a build you made from source
-at a commit you reviewed. The repository's verdicts carry owner names and purposes: keep a GitHub
+Every recipe builds or ships a build you made from source at a commit you reviewed, or a
+[release](install.md) binary whose [checksum and signature you verified](install.md#what-the-check-proves). The repository's verdicts carry owner names and purposes: keep a GitHub
 repository that runs the workflow private.
 
 For a container or a plain long-running process, `--interval 1h` does the same without a scheduler.

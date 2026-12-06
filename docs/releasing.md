@@ -8,9 +8,9 @@ it does the same without publishing anything: that is the [dry run](#dry-run). T
 version scheme, the exact maintainer steps and how anyone checks a release. For installing a release
 see [Install, verify and rebuild](install.md).
 
-> **Status.** The workflow is merged, but no release has been made with it: there is no tag, no
-> published release and no image yet. The dry run has been run; the keyless signatures, the
-> attestations and the push to ghcr.io can only be exercised by a real release (see
+> **Status.** The first release, [v0.35.0](https://github.com/petrhromadka/agent-tag/releases/tag/v0.35.0),
+> was made with this workflow. The keyless signatures, the attestations and the push to ghcr.io
+> can only be exercised by a real release (see
 > [What the dry run does not cover](#what-the-dry-run-does-not-cover)).
 
 ## Version scheme

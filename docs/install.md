@@ -4,10 +4,11 @@ agent-tag is one static binary. This page covers installing a release binary and
 rebuilding a release to see that the bytes match, the package templates and the gateway image,
 and, for maintainers, how a release is made ([Releasing](releasing.md)).
 
-> **No release is published yet.** Until the first one is, the installers have nothing to
-> download: build from source (`go install github.com/petrhromadka/agent-tag/cmd/agent-tag@latest`,
-> Go 1.26 or newer). [Releasing](releasing.md) has the workflow that makes the first one, and the
-> signatures and attestations it will carry.
+> **The first release is [v0.35.0](https://github.com/petrhromadka/agent-tag/releases/tag/v0.35.0).**
+> The installers below download the latest release. To build from source instead, use
+> `go install github.com/petrhromadka/agent-tag/cmd/agent-tag@latest` (Go 1.26 or newer).
+> [Releasing](releasing.md) has the workflow that makes a release, and the signatures and
+> attestations it carries.
 
 ## Release assets
 
@@ -183,7 +184,7 @@ docker build -f packaging/docker/Dockerfile -t agent-tag-gateway .
 Each release also pushes the image, for `linux/amd64` and `linux/arm64`, to
 `ghcr.io/petrhromadka/agent-tag-gateway` as `X.Y.Z` and `latest`, signed with cosign and with a
 provenance attestation ([how to verify it](releasing.md#verify-a-release)). Pin a version, or better
-its digest; there is no image to pull until the first release is made.
+its digest.
 
 The trust the gateway checks proofs against, a store with the owner keys in `trusted/` (and
 registries or revocation lists, see [gateway.md](gateway.md)), is mounted read-only at
