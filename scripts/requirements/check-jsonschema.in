@@ -1,0 +1,9 @@
+# The one Python tool scripts/validate-integrations.sh runs: it checks the generated Claude Code
+# settings against the published schema. check-jsonschema.txt pins it and everything it needs by
+# version and hash; regenerate it after a change here with
+#
+#   uv pip compile scripts/requirements/check-jsonschema.in --generate-hashes --universal \
+#     --python-version 3.11 --no-header -o scripts/requirements/check-jsonschema.txt
+#
+# Dependabot (the pip entry of .github/dependabot.yml) opens the pull request for a new version.
+check-jsonschema==0.40.0 # PyPI, 2026-12-04

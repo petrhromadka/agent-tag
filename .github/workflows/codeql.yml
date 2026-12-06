@@ -4,6 +4,11 @@ name: codeql
 # Security > Code scanning. This is the "advanced" setup: if the repository settings also turn on
 # CodeQL's default setup, GitHub refuses the upload of one of the two, and the default setup
 # should be switched off.
+#
+# The job fails when, after the analysis is uploaded, the ref it analyzed has an open CodeQL alert of
+# high or critical severity (scripts/codeql-gate.sh), so a pull request that adds one is red. An
+# alert dismissed in the GitHub UI does not count. Making the check a requirement of a merge needs
+# a branch ruleset, which is a repository setting (docs/openssf-best-practices.md).
 
 on:
   push:
@@ -44,3 +49,19 @@ jobs:
       - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           category: /language:go
+          # Wait until GitHub has processed the upload: the gate below reads the alerts it made.
+          wait-for-processing: true
+      # The gate is tested before it is trusted: the job fails when this breaks.
+      - name: test the gate
+        run: |
+          shellcheck scripts/codeql-gate.sh scripts/test-codeql-gate.sh
+          scripts/test-codeql-gate.sh
+      # A pull request from a fork gets a read-only token and no upload, so it has no alerts to read.
+      - name: fail on open high or critical alerts
+        if: github.event.pull_request.head.repo.fork != true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          REF: ${{ github.ref }}
+        run: |
+          gh api --paginate "repos/$REPO/code-scanning/alerts?state=open&tool_name=CodeQL&ref=$REF&per_page=100" | scripts/codeql-gate.sh

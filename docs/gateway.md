@@ -236,7 +236,7 @@ logged. Members that are empty are left out.
 | `upstream_identity` | `header`, `body` or `header,body` when the verified identity was passed on (see [Upstream identity](#upstream-identity)) |
 | `tag_id`, `kid`, `owner`, `agent`, `kind`, `purpose` | from the tag, when it parsed (also for failed proofs) |
 | `launch_id`, `launch`, `host`, `device`, `delegation`, `launch_key` | from the launch certificate; `device` is the fingerprint of the key that signed it (the owner key in personal mode) |
-| `session_id` | the first present of `--session-header` (default `x-claude-code-session-id`, `session-id`, `session_id`) |
+| `session_id` | the first present of `--session-header` (default `x-claude-code-session-id`, `session-id`, `session_id`), at most 256 bytes, with a space, a control character, anything outside printable ASCII and `%` written as `%XX`. The gateway will not start with a session field whose name says it carries a credential (`Authorization`, `Cookie`, a name with `token`, `secret`, `password`, `api-key` or `signature` in it, `agent-tag-*`), because the log never holds one |
 | `request_bytes`, `response_bytes`, `duration_ms` | sizes and duration |
 
 For a SIEM: ship the file with your usual forwarder. The gateway can rotate the file by size itself

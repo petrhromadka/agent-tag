@@ -2,6 +2,7 @@ package gateway
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -76,6 +77,9 @@ func newBase(v *Verifier, mode string, authz bool, maxBody int64, log Logger, ho
 	if len(b.sessions) == 0 {
 		b.sessions = DefaultSessionHeaders
 	}
+	if err := checkSessionHeaders(b.sessions); err != nil {
+		return base{}, err
+	}
 	if b.now == nil {
 		b.now = time.Now
 	}
@@ -89,15 +93,76 @@ func (b *base) record(r *http.Request, start time.Time) *LogRecord {
 		rec.Path = r.URL.Path
 	}
 	for _, h := range b.sessions {
+		// The field is named by the operator (--session-header) and newBase has
+		// refused every name that carries a credential, so what is read here is an
+		// identifier the client chose for its session, which the log is meant to
+		// hold; CodeQL's go/clear-text-logging reports it because it cannot see
+		// the name. encodeSessionID bounds it and escapes what a log line must
+		// not carry.
 		if v := strings.TrimSpace(r.Header.Get(h)); v != "" {
-			if len(v) > maxSessionID {
-				v = v[:maxSessionID]
-			}
-			rec.SessionID = v
+			rec.SessionID = encodeSessionID(v)
 			break
 		}
 	}
 	return rec
+}
+
+// encodeSessionID makes the value of a session field fit a log record: at
+// most maxSessionID bytes, in printable ASCII. A byte outside 0x21 to 0x7e, and
+// the percent sign itself, is written as %XX, so a control character or a line
+// break cannot forge a second record in a line-oriented sink, a cut never splits
+// a UTF-8 sequence, and the encoding can be undone. Session ids are UUIDs and
+// the like, which it leaves as they are.
+func encodeSessionID(v string) string {
+	const upperHex = "0123456789ABCDEF"
+	var sb strings.Builder
+	for i := range len(v) {
+		c := v[i]
+		if c > 0x20 && c < 0x7f && c != '%' {
+			if sb.Len()+1 > maxSessionID {
+				break
+			}
+			sb.WriteByte(c)
+			continue
+		}
+		if sb.Len()+3 > maxSessionID {
+			break
+		}
+		sb.WriteByte('%')
+		sb.WriteByte(upperHex[c>>4])
+		sb.WriteByte(upperHex[c&15])
+	}
+	return sb.String()
+}
+
+// credentialFieldWords are parts of a request field name that say the field
+// carries a credential. The log must never hold one (see LogRecord), so such a
+// field cannot be named as a session field.
+var credentialFieldWords = []string{
+	"authorization", "authenticate", "cookie", "token", "secret", "password", "passwd",
+	"credential", "api-key", "api_key", "apikey", "signature", "agent-tag", "content-digest",
+}
+
+// checkSessionHeaders refuses a session field whose name is not a plain field
+// name or that carries a credential.
+func checkSessionHeaders(names []string) error {
+	for _, n := range names {
+		l := strings.ToLower(strings.TrimSpace(n))
+		if l == "" {
+			return errors.New("gateway: a session field name is empty")
+		}
+		for _, c := range []byte(l) {
+			if c <= 0x20 || c >= 0x7f || c == ':' {
+				return fmt.Errorf("gateway: %q is not a request field name", n)
+			}
+		}
+		for _, w := range credentialFieldWords {
+			if strings.Contains(l, w) {
+				return fmt.Errorf("gateway: %q cannot be a session field: its name says it carries a credential, and the log must not hold one", n)
+			}
+		}
+	}
+	return nil
 }
 
 // readBody reads the request body up to the cap. tooLarge is true when the

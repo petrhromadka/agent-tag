@@ -138,6 +138,27 @@ tree, because a release page is not in the repository. Where there is no changel
 predates it), the dry run uses [`.github/release-notes-stub.md`](../.github/release-notes-stub.md) and
 says so; a release never does.
 
+### Security fixes in the notes
+
+The notes of a release have to name every publicly known vulnerability of agent-tag itself that the
+release fixes and that already has a CVE or a GitHub advisory (a criterion of the
+[OpenSSF Best Practices](openssf-best-practices.md) badge, `release_notes_vulns`). Nothing can check
+that automatically, so it is a step of the person who writes the changelog section:
+
+1. Look at the [published advisories](https://github.com/petrhromadka/agent-tag/security/advisories)
+   and at the findings of code scanning that were fixed since the last release.
+2. Put each fix in the section's **Security** group (the Keep a Changelog group of that name; the
+   notes carry the group along, one heading deeper for a roadmap step), one line per fix: the CVE or
+   advisory id, the severity, the versions affected and what to do. A fix with no advisory is named
+   too when users can be affected.
+3. Where the changelog has no section for the version (a dry run), the notes fall back to
+   [`.github/release-notes-stub.md`](../.github/release-notes-stub.md), which has a "Security fixes"
+   section that says there are none known; replace that line the same way.
+
+A vulnerability of a dependency or of the Go toolchain that the binary was affected by is worth a line
+too ([Code quality](quality.md#vulnerabilities-in-dependencies-and-the-toolchain) says how those are
+found and fixed), though the criterion covers only the project's own code.
+
 ## Dry run
 
 A dry run builds and checks everything a release does and publishes nothing: no tag, no release, no

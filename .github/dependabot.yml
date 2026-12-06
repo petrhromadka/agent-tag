@@ -42,3 +42,13 @@ updates:
       # The Go image moves together with go.mod's toolchain line, which scripts/build-release.sh
       # checks against the compiler it runs: bump both, and docs/install.md, in one pull request.
       - dependency-name: golang
+
+  # check-jsonschema, the one Python tool of scripts/validate-integrations.sh, pinned by version and
+  # hash in scripts/requirements/ (OpenSSF Scorecard Pinned-Dependencies).
+  - package-ecosystem: pip
+    directory: /scripts/requirements
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: "deps"
