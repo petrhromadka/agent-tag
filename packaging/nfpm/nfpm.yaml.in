@@ -1,0 +1,76 @@
+# The .deb and .rpm of a Linux release, for nfpm (https://nfpm.goreleaser.com). It is a template:
+# scripts/package-release.sh fills in the tokens between at signs and runs nfpm with SOURCE_DATE_EPOCH set, so the
+# same inputs give the same bytes. The files are laid out as the Debian and Fedora policies want
+# them, from the one static binary; there are no dependencies and no maintainer scripts, and
+# nothing runs as root at install time but the unpack.
+name: agent-tag
+arch: "@ARCH@"
+platform: linux
+version: "@VERSION@"
+release: "1"
+section: utils
+priority: optional
+maintainer: "petrhromadka <109349500+petrhromadka@users.noreply.github.com>"
+vendor: petrhromadka
+homepage: https://github.com/petrhromadka/agent-tag
+license: Apache-2.0
+description: |-
+  Signed owner tag for AI agents, visible to EDR tools
+  agent-tag marks each AI agent process with a signed owner tag that endpoint
+  detection and response tools can see, and ships detections and a gateway that
+  check the tag. One static binary, no dependencies.
+  Project documentation: https://github.com/petrhromadka/agent-tag/tree/main/docs
+
+# The deb and rpm packagers compress with gzip by default; stated here so a new nfpm cannot change
+# the format of a release without a change of this file.
+deb:
+  compression: gzip
+rpm:
+  compression: gzip
+
+contents:
+  - src: "@BIN@"
+    dst: /usr/bin/agent-tag
+    file_info:
+      mode: 0755
+  - src: "@STAGE@/man/*.1.gz"
+    dst: /usr/share/man/man1/
+    file_info:
+      mode: 0644
+  - src: "@STAGE@/completions/agent-tag.bash"
+    dst: /usr/share/bash-completion/completions/agent-tag
+    file_info:
+      mode: 0644
+  - src: "@STAGE@/completions/agent-tag.fish"
+    dst: /usr/share/fish/vendor_completions.d/agent-tag.fish
+    file_info:
+      mode: 0644
+  # Debian's zsh puts third-party completions in vendor-completions, Fedora's in site-functions.
+  - src: "@STAGE@/completions/_agent-tag"
+    dst: /usr/share/zsh/vendor-completions/_agent-tag
+    packager: deb
+    file_info:
+      mode: 0644
+  - src: "@STAGE@/completions/_agent-tag"
+    dst: /usr/share/zsh/site-functions/_agent-tag
+    packager: rpm
+    file_info:
+      mode: 0644
+  # Debian wants the license text as /usr/share/doc/<name>/copyright, Fedora's as a %license file.
+  - src: "@STAGE@/LICENSE"
+    dst: /usr/share/doc/agent-tag/copyright
+    packager: deb
+    file_info:
+      mode: 0644
+  # An rpm removes only the directories it owns: this one holds the license and nothing else.
+  - dst: /usr/share/licenses/agent-tag
+    type: dir
+    packager: rpm
+    file_info:
+      mode: 0755
+  - src: "@STAGE@/LICENSE"
+    dst: /usr/share/licenses/agent-tag/LICENSE
+    type: license
+    packager: rpm
+    file_info:
+      mode: 0644

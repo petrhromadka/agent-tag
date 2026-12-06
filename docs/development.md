@@ -146,7 +146,9 @@ repository (see [Documentation](#documentation) below).
   target a second time (`scripts/check-reproducible.sh --use-a`) and requires the same bytes,
   `install-sh` runs `scripts/test-install.sh` against a release built from the tree, `install-ps1`
   runs `scripts/test-install.ps1` against the Windows binary of the candidate, and `gateway-image`
-  builds `packaging/docker/Dockerfile` and compares its binary with the candidate's. The
+  builds `packaging/docker/Dockerfile` and compares its binary with the candidate's, and the
+  `linux packages` jobs install the candidate's `.deb` and `.rpm` in Debian, Ubuntu, Fedora and
+  Rocky Linux containers ([Install](install.md#linux-packages-and-archives)). The
   `release-scripts` job lints the workflows with actionlint and
   runs `scripts/test-release.sh` (the version a release reports, the release notes taken from a
   changelog, and `scripts/verify-release.sh` on a release signed with a throwaway key); the release
@@ -166,8 +168,9 @@ the repository (required checks, a merge queue) are not part of the workflow; th
 | `tests that read the Markdown` | the packages whose tests name a `.md` file, and the end-to-end tests of the pages and of the CLI reference | only for a documentation-only change |
 | `test (ubuntu-latest, windows-latest, macos-latest)` | gofmt, vet, build, the unit and end-to-end tests (coverage on Linux), the scripted `init`, the fleet scenario | code changed |
 | `race detector (unit packages, linux)` | `go test -race -count=1` over every package except `e2e` | code changed |
-| `release candidate (six targets, built once)` | `scripts/build-release.sh` for all six targets, the packaging templates; uploads the `release-candidate` artifact (`dist/` and `packaging/`) | code changed |
-| `reproducible release build` | `scripts/check-reproducible.sh --use-a`: build B in a copy of the tree with an empty cache, compare every byte with the candidate, then the control build | after the candidate |
+| `release candidate (six targets, archives, packages, built once)` | `scripts/build-release.sh --packages` for all six targets (binaries, archives, `.deb`, `.rpm`), the packaging templates; uploads the `release-candidate` artifact (`dist/` and `packaging/`) | code changed |
+| `reproducible release build` | `scripts/check-reproducible.sh --use-a`: build B in a copy of the tree with an empty cache, compare every byte (packages included) with the candidate, then the control build | after the candidate |
+| `linux packages (Debian 13, Ubuntu 24.04, Fedora 45, Rocky Linux 9; amd64, and arm64 for Debian and Fedora)` | `scripts/test-packages.sh` in a container of each: install the candidate's `.deb` or `.rpm`, check the files, run it, remove it | after the candidate |
 | `install.ps1 (powershell, pwsh)` | `scripts/test-install.ps1 -ReleaseDir`: the candidate's Windows binary, installed and refused | after the candidate |
 | `gateway image (distroless)` | the image is built from the candidate's `BUILD-INFO` and its binary is compared with the candidate's | after the candidate |
 | `install.sh`, `wazuh`, `KQL`, `Elastic`, `Sigma`, `RFC 9421`, `Sysmon`, `release scripts`, `demo lab` | as before | code changed |
@@ -187,8 +190,9 @@ the repository (required checks, a merge queue) are not part of the workflow; th
 - **Concurrency.** A newer push to a pull request cancels the run in progress; a run of `main` and of
   a merge group is never cancelled. The workflow `lint` cancels superseded runs as it did before.
 - **Timeouts.** Every job has `timeout-minutes`, two to three times the slowest of the last ten runs
-  on `main` (December 2026) and at least five minutes: 15 for `test`, 12 for `reproducible`, 10 for
-  `install-ps1` and `race`, 8 for the container and Windows jobs, 5 for the quick ones. A hung test
+  on `main` (December 2026) and at least five minutes: 15 for `test` and `reproducible` (which builds
+  the packages and nfpm again), 12 for the release candidate and `release scripts`, 10 for
+  `install-ps1`, `linux packages` and `race`, 8 for the container and Windows jobs, 5 for the quick ones. A hung test
   costs that, not the six hours of GitHub's default.
 - **The race detector** covers the unit tests of every package (the gateway, the sidecar, `watch`
   and the dashboard are concurrent). The end-to-end tests drive a separate binary built without

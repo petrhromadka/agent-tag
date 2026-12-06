@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Test of the parts of the release workflow that can run without publishing anything: the version
 # the binary reports for a release tag, the release notes taken from a changelog, and the
-# verification of a release signed with a throwaway key (when cosign is installed; CI installs it).
-# Needs go. docs/releasing.md describes the workflow these belong to.
+# verification of a release (binaries, archives and packages) signed with a throwaway key (when
+# cosign is installed; CI installs it). The packages need nfpm: set NFPM to a ready one, or the
+# script installs it with go. Needs go. docs/releasing.md describes the workflow these belong to.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -166,14 +167,48 @@ if ! command -v cosign >/dev/null 2>&1; then
   echo "  skip  cosign is not installed"
 else
   rel="$work/release"
-  "$root/scripts/build-release.sh" --out "$rel" --version v0.35.0 >/dev/null
+  "$root/scripts/build-release.sh" --out "$rel" --version v0.35.0 --packages >/dev/null
   mkdir "$work/keys"
   # cosign has no flag for an empty password, and writes cosign.key and cosign.pub where it runs.
   ( cd "$work/keys" && COSIGN_PASSWORD="" cosign generate-key-pair >/dev/null 2>&1 )
-  COSIGN_PASSWORD="" cosign sign-blob "$rel/SHA256SUMS" --key "$work/keys/cosign.key" --bundle "$rel/SHA256SUMS.sigstore.json" \
-    --use-signing-config=false --tlog-upload=false --yes >/dev/null 2>&1
+  sign() { # sign DIR: the signature of DIR/SHA256SUMS
+    rm -f "$1/SHA256SUMS.sigstore.json"
+    COSIGN_PASSWORD="" cosign sign-blob "$1/SHA256SUMS" --key "$work/keys/cosign.key" --bundle "$1/SHA256SUMS.sigstore.json" \
+      --use-signing-config=false --tlog-upload=false --yes >/dev/null 2>&1
+  }
+  sign "$rel"
   verify="$root/scripts/verify-release.sh"
   check "a signed release verifies" "$verify" "$rel" --key "$work/keys/cosign.pub" --no-attestations
+  check "it names the archives and packages it checked" bash -c "'$verify' '$rel' --key '$work/keys/cosign.pub' --no-attestations | grep -q '10 archives and packages match SHA256SUMS'"
+  check "SHA256SUMS lists sixteen files: six binaries, six archives, four packages" test "$(wc -l <"$rel/SHA256SUMS" | tr -d ' ')" = 16
+  cp -R "$rel" "$work/bad-deb"
+  printf 'x' >>"$work/bad-deb/agent-tag_0.35.0_arm64.deb"
+  refuses "a changed .deb fails" "agent-tag_0.35.0_arm64.deb does not match its hash" "$verify" "$work/bad-deb" --key "$work/keys/cosign.pub" --no-attestations
+  cp -R "$rel" "$work/no-rpm"
+  rm "$work/no-rpm/agent-tag-0.35.0-1.aarch64.rpm"
+  refuses "a missing .rpm fails" "has no agent-tag-0.35.0-1.aarch64.rpm" "$verify" "$work/no-rpm" --key "$work/keys/cosign.pub" --no-attestations
+  cp -R "$rel" "$work/no-line"
+  grep -v 'agent-tag_0.35.0_windows_arm64.zip' "$rel/SHA256SUMS" >"$work/no-line/SHA256SUMS"
+  refuses "an archive that SHA256SUMS does not list fails" "SHA256SUMS must list agent-tag_0.35.0_windows_arm64.zip exactly once" "$verify" "$work/no-line" --key "$work/keys/cosign.pub" --no-attestations
+  cp -R "$rel" "$work/extra-line"
+  printf '%s  %s\n' "$(printf x | sha256sum | cut -d' ' -f1)" "something-else.bin" >>"$work/extra-line/SHA256SUMS"
+  refuses "a file in SHA256SUMS that is not part of the release fails" "lists files that are not binaries, archives or packages" "$verify" "$work/extra-line" --key "$work/keys/cosign.pub" --no-attestations
+  cp -R "$rel" "$work/swapped"
+  # the archive of linux/arm64 made to hold the amd64 binary, with a SHA256SUMS that agrees with it
+  mkdir "$work/swap-tmp" && tar -xzf "$rel/agent-tag_0.35.0_linux_arm64.tar.gz" -C "$work/swap-tmp"
+  cp "$rel/agent-tag-linux-amd64" "$work/swap-tmp/agent-tag_0.35.0_linux_arm64/agent-tag"
+  tar -czf "$work/swapped/agent-tag_0.35.0_linux_arm64.tar.gz" -C "$work/swap-tmp" agent-tag_0.35.0_linux_arm64
+  { grep -v 'agent-tag_0.35.0_linux_arm64.tar.gz' "$rel/SHA256SUMS"
+    printf '%s  agent-tag_0.35.0_linux_arm64.tar.gz\n' "$(sha256sum "$work/swapped/agent-tag_0.35.0_linux_arm64.tar.gz" | cut -d' ' -f1)"; } | LC_ALL=C sort -k2 >"$work/swapped/SHA256SUMS"
+  sign "$work/swapped"
+  refuses "an archive that holds another binary fails, even with a matching SHA256SUMS" "does not hold agent-tag-linux-arm64" "$verify" "$work/swapped" --key "$work/keys/cosign.pub" --no-attestations
+  # a release made before the archives and packages existed has none, and says so
+  cp -R "$rel" "$work/old"
+  rm "$work"/old/agent-tag_* "$work"/old/agent-tag-*.rpm
+  grep -E '  agent-tag-(linux|darwin|windows)-' "$rel/SHA256SUMS" >"$work/old/SHA256SUMS"
+  grep -v '^packages=\|^package_version=\|^nfpm=' "$rel/BUILD-INFO" >"$work/old/BUILD-INFO"
+  sign "$work/old"
+  check "a release without archives and packages still verifies, and says so" bash -c "'$verify' '$work/old' --key '$work/keys/cosign.pub' --no-attestations | grep -q 'skip  archives and packages'"
   refuses "a release verified with the workflow identity fails for a throwaway signature" "does not verify SHA256SUMS as made by" \
     "$verify" "$rel" --no-attestations
   refuses "a wrong tag fails" "BUILD-INFO says version v0.35.0, not v0.36.0" "$verify" "$rel" --tag v0.36.0 --key "$work/keys/cosign.pub" --no-attestations
