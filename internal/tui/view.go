@@ -130,14 +130,20 @@ func (p *painter) draw() {
 	}
 }
 
-// header draws the title and the tabs.
+// onBar returns st drawn on the header band: the band's background shows through
+// text that has no background of its own.
+func (p *painter) onBar(st Style) Style {
+	if p.th.Bar.BG != Default && st.BG == Default && !st.Reverse {
+		st.BG = p.th.Bar.BG
+	}
+	return st
+}
+
+// header draws the band on top: the title, the device, the posture (one
+// sentence on whether every agent is accounted for) and the tabs.
 func (p *painter) header() {
 	m := p.m
-	p.c.Fill(0, 0, p.w, 1, p.th.Normal)
-	x := p.segs(1, 0, seg{"agent-tag top", p.th.Title})
-	if dev := Sanitize(m.data.Device); dev != "" {
-		p.put(x+2, 0, "on "+dev, p.th.Dim)
-	}
+	p.c.Fill(0, 0, p.w, 1, p.th.Bar)
 	second := "Log"
 	if m.gwView {
 		second = "Gateway"
@@ -150,14 +156,138 @@ func (p *painter) header() {
 	for _, t := range tabs {
 		n += Width(t.label) + 1
 	}
-	x = max(0, p.w-n)
+	tabX := max(0, p.w-n)
+	x := p.segs(1, 0, seg{"agent-tag top", p.onBar(p.th.Title)})
+	if dev := Sanitize(m.data.Device); dev != "" {
+		x = p.put(x+2, 0, Truncate("on "+dev, max(0, tabX-x-4), p.ascii), p.onBar(p.th.Dim))
+	}
+	if long, short, st := p.posture(); long != "" {
+		room := tabX - x - 4 - Width(p.sepBar())
+		text := long
+		if Width(text) > room {
+			text = short
+		}
+		if Width(text) <= room {
+			p.put(x+2, 0, p.sepBar()+text, p.onBar(st))
+		}
+	}
+	x = tabX
 	for _, t := range tabs {
-		st := p.th.TabOff
+		st := p.onBar(p.th.TabOff)
 		if t.on {
 			st = p.th.TabOn
 		}
 		x = p.put(x, 0, t.label, st) + 1
 	}
+}
+
+func (p *painter) sepBar() string {
+	if p.ascii {
+		return "| "
+	}
+	return "│ "
+}
+
+// posture is the header's verdict on the whole machine, worst first, in the
+// style of the verdict it is about: the same sentence the dashboard leads with,
+// and a short form for a narrow terminal.
+func (p *painter) posture() (long, short string, st Style) {
+	m := p.m
+	if !m.loaded || m.err != "" && len(m.data.Agents) == 0 {
+		return "", "", p.th.Dim
+	}
+	n := counts(m.data.Agents)
+	total := len(m.data.Agents)
+	// An agent whose tag lapsed since the launch is no longer accounted for, whatever its class.
+	accounted, lapses := 0, 0
+	for i := range m.data.Agents {
+		a := &m.data.Agents[i]
+		gone := a.Lapse != "" || a.Enforce != nil
+		if gone {
+			lapses++
+		}
+		if !gone && (a.Class == ClassMine || a.Class == ClassOther) {
+			accounted++
+		}
+	}
+	tally := strconv.Itoa(accounted) + "/" + strconv.Itoa(total) + " accounted for"
+	switch {
+	case total == 0:
+		return "no agents running", "no agents", p.th.Dim
+	case lapses > 0:
+		sym := ClassInvalid.Symbol(p.ascii) + " "
+		return sym + plural(lapses, "agent on a lapsed tag", "agents on lapsed tags") + p.sep() + tally, sym + tally, p.th.Badge[ClassInvalid]
+	case n[ClassInvalid] > 0:
+		verb := " do not hold"
+		if n[ClassInvalid] == 1 {
+			verb = " does not hold"
+		}
+		sym := ClassInvalid.Symbol(p.ascii) + " "
+		return sym + plural(n[ClassInvalid], "claim", "claims") + verb + p.sep() + tally, sym + tally, p.th.Badge[ClassInvalid]
+	case n[ClassUntagged] > 0:
+		verb := " have no tag"
+		if n[ClassUntagged] == 1 {
+			verb = " has no tag"
+		}
+		sym := ClassUntagged.Symbol(p.ascii) + " "
+		return sym + plural(n[ClassUntagged], "agent", "agents") + verb + p.sep() + tally, sym + tally, p.th.Badge[ClassUntagged]
+	}
+	sym := ClassMine.Symbol(p.ascii) + " "
+	return sym + "all " + strconv.Itoa(total) + " accounted for", sym + tally, p.th.Badge[ClassMine]
+}
+
+// gauge draws the fleet as a bar of w cells, each class its share in its own
+// color and its own fill, so it reads without color too.
+func (p *painter) gauge(x, y, w int, n [numClasses]int) int {
+	total := 0
+	for _, v := range n {
+		total += v
+	}
+	if total == 0 || w < 4 {
+		return x
+	}
+	// Solid blocks when color tells the classes apart; in mono each class has its own fill.
+	fills := [numClasses]string{"█", "█", "█", "█"}
+	switch {
+	case p.ascii:
+		fills = [numClasses]string{"#", "=", "x", "."}
+	case !p.th.Colors:
+		fills = [numClasses]string{"█", "▓", "▒", "░"}
+	}
+	// Largest remainder: every class with an agent gets at least one cell.
+	cells := [numClasses]int{}
+	used := 0
+	for c := Class(0); c < numClasses; c++ {
+		if n[c] > 0 {
+			cells[c] = max(1, n[c]*w/total)
+			used += cells[c]
+		}
+	}
+	for used > w {
+		big := Class(0)
+		for c := Class(1); c < numClasses; c++ {
+			if cells[c] > cells[big] {
+				big = c
+			}
+		}
+		cells[big]--
+		used--
+	}
+	for used < w {
+		big := Class(0)
+		for c := Class(1); c < numClasses; c++ {
+			if n[c]*w-cells[c]*total > n[big]*w-cells[big]*total {
+				big = c
+			}
+		}
+		cells[big]++
+		used++
+	}
+	// Worst first, as the list is sorted.
+	for _, c := range []Class{ClassInvalid, ClassUntagged, ClassOther, ClassMine} {
+		x = p.put(x, y, strings.Repeat(fills[c], cells[c]), p.th.Class[c])
+	}
+	return x
 }
 
 // summary draws the line under the title: what the lists hold.
@@ -191,7 +321,6 @@ func (p *painter) summary() {
 			}
 			x = p.segs(x, 1, seg{sym + " " + strconv.Itoa(k) + " lapsed", p.th.Warn}) + 3
 		}
-		leftEnd = x
 		ls := &m.lists[listAgents]
 		info = append(info, "sort "+sortNames[m.sortBy]+map[bool]string{true: " (reversed)"}[m.sortRev])
 		if ls.filter >= 0 {
@@ -200,6 +329,11 @@ func (p *painter) summary() {
 		if ls.query != "" {
 			info = append(info, "search: "+strconv.Quote(Sanitize(ls.query)))
 		}
+		// The fleet gauge, only in the room the sort, filter and search leave whole.
+		if w := min(24, p.w-1-x-2-Width(strings.Join(info, p.sep()))-2); w >= 8 && len(m.data.Agents) > 0 {
+			x = p.gauge(x, 1, w, n) + 2
+		}
+		leftEnd = x
 	case listLog:
 		ls := &m.lists[listLog]
 		shown := len(m.logRows())

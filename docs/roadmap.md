@@ -70,6 +70,7 @@ Linux, macOS and Windows.
 | v46 | Defender `AgentsInfo` as a reconcile input: inventoried-untagged, tagged-not-inventoried and auto-approve findings (done) | Defender's inventory of local agents and the agent-tag verdicts were two lists that never met: no id joins an `AgentsInfo` profile to a process, so an agent Defender knows but nobody tagged, a tagged agent Defender does not know, and an agent running with auto-approve under a tag that does not allow it, were all invisible |
 | v44 | Token Status List revocation (RFC-to-be 10100): a signed `statuslist+jwt` per owner key next to the revocation list, a `status` claim on tags and passports, read by verify, run, reconcile and the gateway (done) | Revocation that only agent-tag can read; a passport whose `status` was never written and whose `export verify` check was always skipped |
 | v47 | Fleet view with history: `agent-tag snapshot`, `dashboard --fleet <dir>` (Fleet, Hosts, Changes), stable device ids, `report --compare` (done) | A report with no history; reports of hosts that name themselves differently counted twice; no view of many hosts, of change over time or of hosts that went silent |
+| v37 | UI redesign: dashboard shell, overview with an agent map, agent page, command palette; `top` posture bar and fleet gauge (done) | A dashboard that read as a set of pages, not a security product: no single view of fleet health, no page per agent, no search across pages; a `top` header that counted but did not judge |
 
 ### v2: Honest baseline
 
@@ -1342,24 +1343,51 @@ that showed.
   built, the directory is unsigned, compressed files are not read, and Firefox, Safari and a screen
   reader were not tried.
 
-## Not planned
+### v37: UI redesign
 
-- A privileged attestation daemon with TPM-held keys: the EDR is already the privileged
-  observer.
-- Operating-system code signing of release binaries (Authenticode, Apple Developer ID and
-  notarization): v35 signs the release checksums with Sigstore and attests the build provenance,
-  which `scripts/verify-release.sh` and `gh attestation verify` check but neither Windows nor macOS
-  does. A binary from a release is therefore unsigned to the OS; the reconciler and the rules pin
-  the launcher binaries by hash, and a paid certificate or an Apple account is a decision for the
-  owner.
-- Tagging cloud and SaaS agents through EDR: they never run on your endpoints. Identity
-  systems, audit logs and the gateway cover them.
-
-Where a standard already covers part of the problem, agent-tag maps to it instead of competing:
-Defender's local AI agent inventory for discovery, Entra Agent ID and SPIFFE for workload
-identity, RFC 9421, WIMSE and Web Bot Auth for request signatures, the OpenTelemetry GenAI
-conventions for telemetry, Sigma for detection logic, and the Agent Passport draft for the
-owner-binding vocabulary.
+- **Shell.** A navigation rail on a wide screen: the brand and the machine, a search button
+  (Ctrl+K, Command+K on a Mac), the pages with icons and live counts (agents to look at in amber,
+  or red when a claim fails; the report's findings; the gateway's refusals), the live status and
+  the keyboard help at its foot. Under 960 pixels the same elements are one sticky bar with the
+  pages as scrolling tabs. The rail is a deep ink layer in both themes, so colour in the work area
+  is left for verdicts.
+- **Overview.** One posture sentence and its action, tinted by the worst verdict, over the fleet
+  map: one square per running agent in the colour and glyph of its verdict (a hatched or dotted
+  pattern on bigger fleets, never colour alone), each a link to the agent's page. Under it one
+  strip of five counts that link into the lists: tagged, untagged, foreign (another owner),
+  invalid claims and revoked tags (with how many running agents still use one); what needs
+  attention next to a chart of the launches of the last 24 hours (refusals stacked in red, the
+  busiest hour named); and three status cards: the last reconcile report, the gateway log and the
+  tags. A card whose file was not given teaches the commands that add it.
+- **Agent page** (`#/agent?k=<device|pid|start>`): the verdict and why in plain words, the tag and
+  owner, the process and its image, the process tree and the launch log records of its launch,
+  with copy buttons and links into Tags and the log. Opened from the agent map, the attention list,
+  the palette, the row detail or `o` on a row. A stopped agent says so and links back.
+- **Keyboard.** The command palette finds pages, running agents (by name, pid, tag, owner,
+  product or verdict) and tags, and runs actions. `?` opens one list of shortcuts, global and the
+  page's own; `1` to `9` go to a page, `p` pauses, `/` searches the page (or opens the palette).
+  The palette and the list are `<dialog>` elements: focus stays inside and returns on close.
+- **Look.** Cooler neutrals, rounder cards, one icon set drawn in code (no icon font, no file),
+  tabular numbers. The coloured 4 to 6 pixel edges on tiles, banners and rows gave way to tinted
+  surfaces, glyphs and words. A contrast audit of every rendered text element passes WCAG AA in
+  both themes. Still no dependency, no build step, no CDN and no web storage.
+- **`top`.** The title bar says the posture in one sentence (`✗ 2 claims do not hold · 3/7
+  accounted for`, a short form on a narrow terminal), on a band in the `dark` and `light`
+  themes; the summary line draws the fleet as a bar, each verdict its share in its own colour (its
+  own fill in the `mono` theme, `x . = #` in ASCII); the help shows in two columns on a wide terminal and says how to
+  close it.
+- Review: every page in light and dark at 1280 and 390 pixels in a real browser, and a contrast
+  audit of every rendered text. Every dashboard image was taken again in the sandbox of
+  `scripts/demo-sandbox.sh` (v36), so none shows the machine it was made on: the 24 pages of
+  [docs/img/dashboard](img/dashboard/) with the agent page and the palette, the gateway's refusals
+  and quota use (v48, from its demo log), the enforcement screens of [docs/img/enforce](img/enforce/)
+  (v40, after `agent-tag enforce` reported a revoked tag in the sandbox), the README pair in
+  `docs/assets/`, and the `top` recording. Two `top` screens are in [docs/img/top](img/top/).
+- Merged with v40 and v48: an agent on a lapsed tag has a ring on the agent map and leads the posture
+  in the dashboard and in `top`; the quota table keeps its short cells on one line next to the rail.
+- Not done: a theme switch in the page (the dashboard follows the operating system, and its
+  Content-Security-Policy and read-only design keep it from storing a choice); the reconcile and
+  gateway pages kept their layout and only took the new shell and tokens.
 
 ### v51: A2A Agent Card and Signature Agent Card
 
@@ -1388,3 +1416,22 @@ owner-binding vocabulary.
 - Not done: fetching keys from a `jku` (refused by design), A2A cards signed with other
   algorithms, ECMAScript number formatting for RFC 8785, and serving the card (a registry is a
   directory of files).
+
+## Not planned
+
+- A privileged attestation daemon with TPM-held keys: the EDR is already the privileged
+  observer.
+- Operating-system code signing of release binaries (Authenticode, Apple Developer ID and
+  notarization): v35 signs the release checksums with Sigstore and attests the build provenance,
+  which `scripts/verify-release.sh` and `gh attestation verify` check but neither Windows nor macOS
+  does. A binary from a release is therefore unsigned to the OS; the reconciler and the rules pin
+  the launcher binaries by hash, and a paid certificate or an Apple account is a decision for the
+  owner.
+- Tagging cloud and SaaS agents through EDR: they never run on your endpoints. Identity
+  systems, audit logs and the gateway cover them.
+
+Where a standard already covers part of the problem, agent-tag maps to it instead of competing:
+Defender's local AI agent inventory for discovery, Entra Agent ID and SPIFFE for workload
+identity, RFC 9421, WIMSE and Web Bot Auth for request signatures, the OpenTelemetry GenAI
+conventions for telemetry, Sigma for detection logic, and the Agent Passport draft for the
+owner-binding vocabulary.

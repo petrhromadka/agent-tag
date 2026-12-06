@@ -1,0 +1,47 @@
+/* agent-tag dashboard: the page of one agent. The verdict box and the detail columns come from agents.css. */
+
+.ag-head { row-gap: 2px; }
+.ag-title { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); }
+.ag-title h1 { overflow-wrap: anywhere; }
+.ag-verdict { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.ag-verdict .badge { font-size: var(--fs-md); line-height: 24px; padding: 1px 11px 1px 9px; }
+.ag-head .page-sub { display: flex; flex-wrap: wrap; align-items: center; row-gap: 2px; }
+
+.ag-body { display: grid; gap: var(--gap); }
+.ag-why { padding: var(--sp-4) var(--sp-5); }
+.ag-why .why-head strong { font-size: var(--fs-lg); }
+.ag-why p { max-width: 80ch; }
+.ag-why .why-copy { display: none; }
+
+.ag-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); align-items: start; }
+.ag-grid > .card { margin-top: 0; }
+.ag-card .card-head h2 { display: flex; align-items: center; gap: var(--sp-2); }
+.ag-card-icon { display: inline-flex; color: var(--muted); }
+.ag-card .card-head a { text-decoration: none; font-weight: 500; }
+.ag-card .card-head a:hover { text-decoration: underline; }
+.ag-card .kv { gap: 9px 18px; }
+.ag-card .kv dt { font-size: var(--fs-sm); padding-top: 1px; }
+.ag-card .copy { margin-left: 8px; }
+.ag-card .procs li { padding: 3px 0; }
+
+.ag-timeline { list-style: none; margin: 0; padding: 0; display: grid; }
+.ag-timeline li { position: relative; display: flex; align-items: baseline; gap: 10px; padding: 6px 0 6px 20px; }
+.ag-timeline li::before { content: ""; position: absolute; left: 4px; top: 0; bottom: 0; width: 1px; background: var(--border); }
+.ag-timeline li:first-child::before { top: 14px; }
+.ag-timeline li:last-child::before { bottom: calc(100% - 14px); }
+.ag-tl-dot { position: absolute; left: 0; top: 11px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
+.ag-timeline li[data-event="stop"] .ag-tl-dot { background: var(--surface); border: 2px solid var(--neutral-bar); }
+.ag-timeline li[data-event="refused"] .ag-tl-dot { background: var(--invalid-bar); border-radius: 1px; transform: rotate(45deg); }
+.ag-tl-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ag-timeline time { color: var(--muted); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+
+@media (max-width: 1080px) {
+  .ag-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 720px) {
+  .ag-why { padding: var(--sp-3) var(--sp-4); }
+  .ag-head .page-head-actions { flex-basis: 100%; order: 5; }
+  .ag-card .kv dt { padding-top: 0; }
+  .ag-timeline li { flex-wrap: wrap; }
+}

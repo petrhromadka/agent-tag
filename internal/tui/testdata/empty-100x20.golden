@@ -1,4 +1,4 @@
- agent-tag top  on laptop                                                         1 Agents   2 Log
+ agent-tag top  on laptop  │ no agents running                                    1 Agents   2 Log
  ● 0 mine   ◐ 0 other   ✗ 0 invalid   ○ 0 untagged                                     sort verdict
   VERDICT▾    AGENT  OWNER  PURPOSE           TAG                 PID   UPTIME
 

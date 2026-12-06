@@ -85,6 +85,25 @@
     offline: 'M2 6.2a8.5 8.5 0 0 1 12 0M4.6 8.8a5 5 0 0 1 6.8 0M8 11.6v.1M2.5 2.5l11 11',
     clock: 'M8 2.2a5.8 5.8 0 1 0 0 11.6A5.8 5.8 0 0 0 8 2.2zM8 4.8V8l2.2 1.5',
     filter: 'M2.5 3.5h11l-4.2 5v4.2l-2.6 1.1V8.5z',
+    // navigation and the shell
+    overview: 'M2.5 2.5h4.5v5.5h-4.5zM9 2.5h4.5v3h-4.5zM9 7.5h4.5v6h-4.5zM2.5 10h4.5v3.5h-4.5z',
+    agents: 'M3.5 5.5h9v7.5h-9zM8 5.5V2.8M8 2.5v.1M6 9h.1M10 9h.1M6.3 11.2h3.4M1.8 8.5v2.5M14.2 8.5v2.5',
+    tag: 'M2.5 3.2v4.3l6.3 6.3 5-5-6.3-6.3H3.2zM5.4 5.4v.1',
+    pulse: 'M1.8 8.5h2.6l1.6-4.5 3.2 8.5 1.7-4h3.3',
+    shield: 'M8 1.9l5.2 2v4c0 3.1-2.3 5.3-5.2 6.2-2.9-.9-5.2-3.1-5.2-6.2v-4zM5.7 8.1l1.6 1.6 3-3.3',
+    gateway: 'M2.5 5.2h10.5M10.3 2.5l2.7 2.7-2.7 2.7M13.5 10.8H3M5.7 8.1L3 10.8l2.7 2.7',
+    keyboard: 'M1.8 4.2h12.4v7.6H1.8zM4.4 6.8h.1M6.8 6.8h.1M9.2 6.8h.1M11.6 6.8h.1M5 9.4h6',
+    back: 'M12.5 8h-9M7 4.5L3.5 8 7 11.5',
+    forward: 'M3.5 8h9M9 4.5L12.5 8 9 11.5',
+    file: 'M4 1.9h5l3 3v9.2H4zM9 1.9v3h3',
+    user: 'M8 7.8a2.6 2.6 0 1 0 0-5.2 2.6 2.6 0 0 0 0 5.2zM3 13.6c.6-2.4 2.6-3.8 5-3.8s4.4 1.4 5 3.8',
+    ban: 'M8 2.2a5.8 5.8 0 1 0 0 11.6A5.8 5.8 0 0 0 8 2.2zM3.9 3.9l8.2 8.2',
+    tree: 'M3.5 2.5v9h4M3.5 6.5h4M9.5 5h4.5v3H9.5zM9.5 10h4.5v3H9.5z',
+    terminal: 'M2 3h12v10H2zM4.5 6l2 2-2 2M8 10.2h3.5',
+    // the fleet: a globe; hosts: two stacked servers; changes: a clock that turns back
+    fleet: 'M8 2.2a5.8 5.8 0 1 0 0 11.6A5.8 5.8 0 0 0 8 2.2zM2.4 8h11.2M8 2.2c1.6 1.6 2.4 3.5 2.4 5.8S9.6 12.2 8 13.8M8 2.2C6.4 3.8 5.6 5.7 5.6 8s.8 4.2 2.4 5.8',
+    hosts: 'M2.5 2.5h11v4.5h-11zM2.5 9h11v4.5h-11zM5 4.75h.01M5 11.25h.01M8 4.75h3M8 11.25h3',
+    changes: 'M3 8a5 5 0 1 0 1.5-3.6M2.8 2.2v2.6h2.6M8 5.2V8l2 1.3',
   };
 
   function icon(name, size = 14) {
@@ -281,15 +300,21 @@
     return h('div', { class: 'section-head' }, h('h2', { text: title }), sub ? h('p', { text: sub }) : null, actions || null);
   }
 
+  // noticeIcon is the drawn glyph at the start of a notice: ! for a warning, x for an error, i, or a check.
+  const NOTICE_ICON = { warn: 'bang', bad: 'x', info: 'info', good: 'check' };
+  function noticeIcon(tone) {
+    return h('span', { class: 'notice-icon', 'aria-hidden': 'true' }, icon(NOTICE_ICON[tone] || 'bang', 14));
+  }
+
   // banner: tone is warn (default), bad, info or good. body is text or nodes.
   function banner(tone, title, body) {
     const kind = tone === 'warn' ? '' : ' ' + tone;
-    return h('div', { class: 'notice' + kind, role: tone === 'bad' ? 'alert' : 'note' },
+    return h('div', { class: 'notice' + kind, role: tone === 'bad' ? 'alert' : 'note' }, noticeIcon(tone),
       title ? h('strong', { text: title }) : null, body ? h('p', {}, body) : null);
   }
 
   function errorBox(err) {
-    return h('div', { class: 'notice bad error-box', role: 'alert' }, h('strong', { text: 'Cannot load this page. ' }), err.message);
+    return h('div', { class: 'notice bad error-box', role: 'alert' }, noticeIcon('bad'), h('strong', { text: 'Cannot load this page. ' }), err.message);
   }
 
   function emptyState(title, text, command, opts) {
@@ -321,7 +346,7 @@
 
   function notes(list, bad) {
     if (!list || !list.length) return null;
-    return h('div', { class: 'notice' + (bad ? ' bad' : ''), role: 'note' },
+    return h('div', { class: 'notice' + (bad ? ' bad' : ''), role: 'note' }, noticeIcon(bad ? 'bad' : 'warn'),
       h('strong', { text: plural(list.length, 'note') + ' on this verification' }),
       h('ul', {}, list.slice(0, 8).map((n) => h('li', { text: n })),
         list.length > 8 ? h('li', { text: '… and ' + (list.length - 8) + ' more' }) : null));
@@ -573,7 +598,7 @@
       if (err && /signed out/i.test(label.textContent)) word = 'Signed out';
       let note = '';
       if (next === 'error') note = word === 'Signed out' ? ': open the printed URL again' : ': retrying';
-      else if (next !== 'connecting') note = ', updated ' + age(Math.round((Date.now() - lastOk) / 1000));
+      else if (next !== 'connecting') note = ' · ' + age(Math.round((Date.now() - lastOk) / 1000));
       if (label.textContent !== word) label.textContent = word;
       if (fresh.textContent !== note) fresh.textContent = note;
       if (pill.dataset.view !== next) pill.dataset.view = next;
@@ -592,6 +617,33 @@
     setInterval(() => { if (!document.hidden) render(); }, 1000);
     render();
   })();
+
+  // The shell's icons come from the one icon set above, so the HTML carries names, not path data.
+  (() => {
+    for (const a of document.querySelectorAll('.nav a[data-icon]')) a.prepend(h('span', { class: 'nav-icon', 'aria-hidden': 'true' }, icon(a.dataset.icon, 16)));
+    const put = (sel, name, size) => { const el = document.querySelector(sel); if (el) el.append(icon(name, size)); };
+    put('.find-icon', 'search', 15);
+    put('.keys-icon', 'keyboard', 16);
+    put('.rail-lock-icon', 'lock', 13);
+    // Apple keyboards say Command, the others Control.
+    const mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || '');
+    const kbd = document.getElementById('find-kbd');
+    if (kbd && mac) kbd.textContent = '⌘K';
+  })();
+
+  // navCount sets the small count next to a page in the navigation. tone: warn or bad draws it as an alert.
+  function navCount(route, n, tone, label) {
+    const el = document.getElementById('nav-n-' + route);
+    if (!el) return;
+    const text = n ? String(n) : '';
+    if (el.textContent !== text) el.textContent = text;
+    if ((el.dataset.tone || '') !== (tone || '')) { if (tone) el.dataset.tone = tone; else delete el.dataset.tone; }
+    const a = el.closest('a');
+    if (a) {
+      const name = a.querySelector('.nav-label').textContent;
+      a.setAttribute('aria-label', n && label ? name + ', ' + label : name);
+    }
+  }
 
   (() => {
     const nav = document.getElementById('nav');
@@ -668,5 +720,8 @@
     hint,
     tabs,
     toast,
+    navCount,
+    noticeIcon,
+    pageKeys: [],
   };
 })();

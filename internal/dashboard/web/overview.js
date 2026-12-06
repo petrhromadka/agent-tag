@@ -2,22 +2,29 @@
 // Plain JavaScript, no dependencies, nothing loaded from another origin. All text reaches the
 // page through textContent, never as markup.
 //
-// The page answers one question: is every agent on this machine accounted for? It has a status
-// banner, the five verdict tiles (links into the Agents page), a short "needs attention" list,
-// tag health and the latest launch activity. Refreshes arrive every few seconds, so each region
-// keeps a signature of what it shows and is rebuilt only when that changes; relative times are
-// refreshed in place.
+// The page answers one question: is every agent on this machine accounted for? From the top:
+//  - the posture: one sentence and the next action, and the agent map, one square per running agent,
+//    in the colour and shape of its verdict (a square opens the agent's page);
+//  - five counts: tagged, untagged, foreign (another owner), invalid claims and revoked tags, each a
+//    link to the list behind it;
+//  - what needs attention, worst first, next to the launch activity of the last 24 hours;
+//  - the last reconcile report and the gateway log (or the command that adds them) and the tags.
+// Refreshes arrive every few seconds, so each region keeps a signature of what it shows and is rebuilt
+// only when that changes; relative times are refreshed in place.
 'use strict';
 
 (() => {
   const AT = window.AT;
-  const { h, icon, CATS, CAT, catOf, badge, tone, enforceInfo, parse, ago, timeEl, shortId, plural, basename, api, root, pageHead, notes } = AT;
+  const { h, icon, CATS, CAT, catOf, badge, tone, enforceInfo, parse, ago, timeEl, shortId, plural, basename, api, root, notes, bytes } = AT;
+  const SVG = 'http://www.w3.org/2000/svg';
+  const hourFmt = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
 
   const HOUR = 3600 * 1000;
   const DAY = 24 * HOUR;
   const SOON_DAYS = 14; // a tag that expires within this many days is flagged
-  const ATTN_MAX = 8;
-  const RECENT_MAX = 8;
+  const ATTN_MAX = 7;
+  const RECENT_MAX = 5;
+  const MAP_MAX = 600;  // squares drawn on the agent map; the rest are counted
   const ACCOUNTED = ['mine', 'verified', 'other-owner'];
 
   const REASONS = {
@@ -40,14 +47,23 @@
     return r;
   }
 
+  // The report and the gateway log are optional: a 404 means the dashboard was started without them.
+  function optional(path) {
+    return api(path).catch((e) => (e.status === 404 ? { unconfigured: true } : { failed: e.message }));
+  }
+
   async function loadOverview() {
-    const [scan, launches, tags, revoked] = await Promise.all([
+    const [scan, launches, tags, revoked, report, gateway] = await Promise.all([
       api('/api/scan'),
-      api('/api/launches?limit=40').catch(() => null),
+      api('/api/launches?limit=500').catch(() => null),
       api('/api/tags').catch(() => null),
       api('/api/revoked').catch(() => null),
+      optional('/api/report'),
+      optional('/api/gateway'),
     ]);
-    return { scan, launches, tags, revoked };
+    // The overview needs the gateway's totals, not its newest thousand requests.
+    const gw = gateway && gateway.records ? { ...gateway, records: undefined, launches: (gateway.launches || []).length } : gateway;
+    return { scan, launches, tags, revoked, report: report && report.agents ? { ...report, agents: undefined, launchers: undefined } : report, gateway: gw };
   }
 
   // ---------- the model: plain data computed from the payloads ----------
@@ -97,11 +113,10 @@
     return t;
   }
 
-  function bannerModel(s, th) {
+  function postureModel(s) {
     const bad = s.counts['claim-invalid'];
     const untagged = s.counts.untagged;
-    const segs = CATS.filter((c) => s.counts[c.key]).map((c) => [c.key, s.counts[c.key]]);
-    const out = { segs, total: s.total };
+    const out = { total: s.total };
     if (!s.total) {
       return { ...out, tone: 'idle', icon: 'ring', title: 'No agents are running', sub: 'There is nothing to account for right now. A new agent shows up here within a few seconds.' };
     }
@@ -129,6 +144,30 @@
       sub: s.total === 1 ? 'It carries a valid tag.' : 'Every running agent carries a valid tag.' };
   }
 
+  // kpiModel: the five counts of the strip. Revoked counts the revoked tags, and says how many running
+  // agents still use one (a revocation after the start is a note on the agent, not a failed claim).
+  function kpiModel(s, th, revoked) {
+    const revIds = new Set((revoked || []).map((r) => r.id));
+    const onRevoked = s.agents.filter((a) => a.reason === 'revoked' || (a.tag_id && revIds.has(a.tag_id))).length;
+    const products = new Set(s.agents.filter((a) => catOf(a) === 'untagged').map(agentLabel));
+    const foreign = new Set(s.agents.filter((a) => catOf(a) === 'other-owner').map((a) => a.owner || 'unknown owner'));
+    const poses = s.agents.filter((a) => catOf(a) === 'claim-invalid' && a.claims_my_key && !a.mine).length;
+    const tagged = s.counts.mine + s.counts.verified;
+    const rev = th ? th.revoked + Math.max(0, th.revokedIds - th.revoked) : revIds.size;
+    return [
+      { key: 'tagged', label: 'Tagged', icon: 'check', tone: 'good', n: tagged, href: '#/agents?cat=' + (s.counts.verified && !s.counts.mine ? 'verified' : 'mine'),
+        sub: s.counts.verified ? s.counts.mine + ' mine · ' + s.counts.verified + ' trusted' : tagged ? 'all of your own key' : 'No valid tag running', help: 'Running agents with a valid tag of your own key or a key you trust' },
+      { key: 'untagged', label: 'Untagged', icon: 'bang', tone: 'warn', n: s.counts.untagged, href: '#/agents?cat=untagged',
+        sub: s.counts.untagged ? 'in ' + plural(products.size, 'product') : 'Every agent has a tag', help: 'Known agent products running with no tag' },
+      { key: 'foreign', label: 'Other owner', icon: 'diamond', tone: 'other', n: s.counts['other-owner'], href: '#/agents?cat=other-owner',
+        sub: foreign.size ? [...foreign].slice(0, 2).join(', ') + (foreign.size > 2 ? ', …' : '') : 'No other owner', help: 'Valid tags of another owner you trust' },
+      { key: 'invalid', label: 'Claim invalid', icon: 'x', tone: 'bad', n: s.counts['claim-invalid'], href: '#/agents?cat=claim-invalid',
+        sub: poses ? poses + ' posing as yours' : s.counts['claim-invalid'] ? 'Claims that do not hold' : 'No claim fails', help: 'Agents that claim a tag they have no right to' },
+      { key: 'revoked', label: 'Revoked tags', icon: 'ban', tone: 'bad', n: rev, href: '#/tags?status=revoked',
+        sub: onRevoked ? onRevoked + ' still running' : rev ? 'None in use' : 'Nothing revoked', help: 'Tag ids on the revocation lists this machine checks' },
+    ];
+  }
+
   // attention lists what to look at, worst first. Untagged agents are grouped by product so that
   // twenty shells of one tool are one row.
   function attentionModel(s, th) {
@@ -137,31 +176,31 @@
     for (const a of s.lapsed) {
       const e = enforceInfo(a);
       items.push({ kind: 'tone', tone: e.tone || 'warn', label: 'Enforcement', title: (a.name || 'agent') + ' (pid ' + a.pid + ')',
-        sub: e.label, detail: e.text, href: '#/agents?q=' + a.pid });
+        sub: e.label, detail: e.text, href: '#/agent?k=' + encodeURIComponent(AT.agentKey(a)) });
     }
     const invalid = s.agents.filter((a) => catOf(a) === 'claim-invalid' && !a.enforce).sort((a, b) => a.pid - b.pid);
     for (const a of invalid) {
       items.push({ kind: 'cat', cat: 'claim-invalid', title: (a.name || 'agent') + ' (pid ' + a.pid + ')',
-        sub: reasonText(a.reason), detail: a.detail,
-        href: '#/agents?cat=claim-invalid&q=' + a.pid });
+        sub: reasonText(a.reason) + (a.claims_my_key && !a.mine ? ', posing as your agent' : ''), detail: a.detail,
+        href: '#/agent?k=' + encodeURIComponent(AT.agentKey(a)) });
     }
     const groups = new Map();
     for (const a of s.agents) {
       if (catOf(a) !== 'untagged') continue;
       const key = a.name || '';
-      if (!groups.has(key)) groups.set(key, { name: a.name, label: agentLabel(a), pids: [] });
-      groups.get(key).pids.push(a.pid);
+      if (!groups.has(key)) groups.set(key, { name: a.name, label: agentLabel(a), list: [] });
+      groups.get(key).list.push(a);
     }
-    const ordered = [...groups.values()].sort((a, b) => b.pids.length - a.pids.length || a.label.localeCompare(b.label));
+    const ordered = [...groups.values()].sort((a, b) => b.list.length - a.list.length || a.label.localeCompare(b.label));
     for (const g of ordered) {
-      const one = g.pids.length === 1;
-      items.push({ kind: 'cat', cat: 'untagged', title: g.label + (one ? ' (pid ' + g.pids[0] + ')' : ''),
-        sub: one ? 'Running with no tag' : g.pids.length + ' running with no tag',
-        href: '#/agents?cat=untagged&q=' + encodeURIComponent(one ? g.pids[0] : g.name || g.label) });
+      const one = g.list.length === 1;
+      items.push({ kind: 'cat', cat: 'untagged', title: g.label + (one ? ' (pid ' + g.list[0].pid + ')' : ''),
+        sub: one ? 'Running with no tag' : g.list.length + ' running with no tag',
+        href: one ? '#/agent?k=' + encodeURIComponent(AT.agentKey(g.list[0])) : '#/agents?cat=untagged&q=' + encodeURIComponent(g.name || g.label) });
     }
     for (const t of th ? th.soon : []) {
       items.push({ kind: 'tone', tone: 'warn', label: 'Expires soon', title: t.agent + ' tag expires ' + t.left,
-        sub: [t.owner, shortId(t.id)].filter(Boolean).join(' · '), href: '#/tags' });
+        sub: [t.owner, shortId(t.id)].filter(Boolean).join(' · '), href: '#/tags?id=' + encodeURIComponent(t.id) });
     }
     return { items, untagged: s.counts.untagged };
   }
@@ -174,16 +213,50 @@
     const byLaunch = new Map();
     for (const r of launches.records) if (r.agent && r.launch_id && !byLaunch.has(r.launch_id)) byLaunch.set(r.launch_id, r.agent);
     const byTag = new Map((tags || []).map((t) => [t.id, t.agent]));
-    return launches.records.slice(0, RECENT_MAX).map((r) => {
+    // Identical records in a row (the same agent started three times) are one line with a count.
+    const out = [];
+    for (const r of launches.records) {
+      const e = itemOf(r);
+      const prev = out[out.length - 1];
+      if (prev && prev.event === e.event && prev.title === e.title && prev.sub === e.sub) { prev.n++; continue; }
+      if (out.length === RECENT_MAX) break;
+      out.push(e);
+    }
+    return out;
+
+    function itemOf(r) {
       const who = r.agent || byLaunch.get(r.launch_id) || byTag.get(r.tag_id) || r.catalog_agent || basename(r.exe_path) || basename((r.command || '').split(' ')[0]) || 'an agent';
       const sub = [];
       if (r.event === 'refused') sub.push(reasonText(r.reason) || 'Refused to start');
       else if (r.event === 'stop') sub.push(r.exit_code != null ? 'exit code ' + r.exit_code : 'stopped');
       else if (r.event === 'enforced') sub.push(reasonText(r.reason), r.outcome + (r.action ? ' (' + r.action + ')' : ''));
       else if (r.event.startsWith('agent-')) sub.push(r.verdict ? r.verdict + (r.reason ? ': ' + reasonText(r.reason) : '') : '');
-      else sub.push(r.tag_id ? shortId(r.tag_id) : '', r.launch && r.launch !== 'run' ? r.launch : '');
-      return { event: r.event, time: r.time, title: who, sub: [r.owner, ...sub].filter(Boolean).join(' · ') };
-    });
+      else sub.push(r.owner || '', r.launch && r.launch !== 'run' ? r.launch : '');
+      return { event: r.event, time: r.time, title: who, sub: sub.filter(Boolean).join(' · '), n: 1 };
+    }
+  }
+
+  // trendModel buckets the launch log into the 24 hours before now: launches (start and attach) and
+  // refusals per hour. partial says the records returned do not reach back a whole day.
+  function trendModel(launches, now) {
+    if (!launches) return null;
+    const hours = Array.from({ length: 24 }, () => ({ starts: 0, refused: 0 }));
+    const from = now - DAY;
+    let starts = 0, refused = 0, oldest = now;
+    for (const r of launches.records) {
+      const t = parse(r.time);
+      if (!t) continue;
+      const ms = t.getTime();
+      if (ms < oldest) oldest = ms;
+      if (ms < from || ms > now) continue;
+      const i = Math.min(23, Math.floor((ms - from) / HOUR));
+      if (r.event === 'start' || r.event === 'attach') { hours[i].starts++; starts++; }
+      else if (r.event === 'refused') { hours[i].refused++; refused++; }
+    }
+    let peak = -1, peakN = 0;
+    hours.forEach((b, i) => { if (b.starts + b.refused > peakN) { peakN = b.starts + b.refused; peak = i; } });
+    const partial = launches.records.length < launches.total && oldest > from;
+    return { hours, starts, refused, peak, peakN, partial, from, oldest, records: launches.records.length };
   }
 
   // ---------- small DOM pieces ----------
@@ -202,10 +275,9 @@
     return el;
   }
 
-  function region(el) {
+  function region() {
     let sig = null;
     return {
-      el,
       // set rebuilds the region only when what it shows has changed.
       set(next, build) {
         const s = JSON.stringify(next);
@@ -237,75 +309,99 @@
     ul._rows = next;
   }
 
-  function card(id, title, link) {
-    const head = h('div', { class: 'card-head' }, h('h2', { id, text: title }), link ? h('a', { href: link.href, text: link.text }) : null);
-    const body = h('div', { class: 'ov-body-slot' });
+  function card(id, title, iconName, link) {
+    const h2 = h('h2', { id }, h('span', { class: 'ov-card-icon' }, icon(iconName, 15)), h('span', { class: 'ov-card-title', text: title }));
+    const a = link ? h('a', { class: 'ov-card-link', href: link.href }, link.text, icon('forward', 13)) : null;
+    const head = h('div', { class: 'card-head' }, h2, a);
+    const body = h('div', { class: 'ov-body' });
     const el = h('section', { class: 'card ov-card', 'aria-labelledby': id }, head, body);
-    return { el, head, body };
+    return { el, head, body, h2, link: a };
+  }
+
+  function setTitle(c, text) {
+    const t = c.h2.querySelector('.ov-card-title');
+    if (t.textContent !== text) t.textContent = text;
   }
 
   function command(text, what) {
-    return h('div', { class: 'ov-cmd' }, h('code', { text }), AT.copyButton ? AT.copyButton(text, what) : null);
+    return h('div', { class: 'ov-cmd' }, h('code', { text }), AT.copyButton(text, what));
+  }
+
+  function svg(tag, attrs) {
+    const el = document.createElementNS(SVG, tag);
+    for (const [k, v] of Object.entries(attrs || {})) el.setAttribute(k, v);
+    return el;
   }
 
   // ---------- the page ----------
 
   function mountOverview() {
-    const head = pageHead('Overview');
+    const head = AT.pageHead('Overview');
 
-    // status banner
-    const bannerIcon = h('span', { class: 'ov-b-icon' });
-    const bannerTitle = h('h2', { id: 'ov-status', class: 'ov-b-title' });
-    const bannerSub = h('p', { class: 'ov-b-sub' });
-    const bannerAct = h('div', { class: 'ov-b-act' });
-    const bar = h('div', { class: 'ov-bar', role: 'img' });
-    const checked = h('time', { class: 'rel' });
-    const banner = h('section', { class: 'ov-banner', 'data-tone': 'idle', 'aria-labelledby': 'ov-status' },
-      h('div', { class: 'ov-b-main' }, bannerIcon, h('div', { class: 'ov-b-text' }, bannerTitle, bannerSub), bannerAct),
-      bar,
-      h('p', { class: 'ov-b-foot' }, 'Checked ', checked));
-    bannerTitle.append(h('span', { class: 'skel skel-line ov-skel-title', 'aria-hidden': 'true' }));
-    bannerSub.append(skeleton(55));
-    const bannerR = region(banner);
+    // posture: the sentence, the action, and the agent map
+    const pIcon = h('span', { class: 'ov-p-icon' });
+    const pTitle = h('h2', { id: 'ov-status', class: 'ov-p-title' }, h('span', { class: 'skel skel-line ov-skel-title', 'aria-hidden': 'true' }));
+    const pSub = h('p', { class: 'ov-p-sub' }, skeleton(55));
+    const pAct = h('div', { class: 'ov-p-act' });
+    const mapCells = h('div', { class: 'ov-map-cells', role: 'img' });
+    const mapMore = h('span', { class: 'ov-map-more', hidden: true });
+    const legend = h('ul', { class: 'ov-legend', 'aria-label': 'Agents by verdict' });
+    const mapHead = h('div', { class: 'ov-map-head' }, h('h3', { class: 'ov-map-title', text: 'Agent map' }), h('span', { class: 'ov-map-note muted', text: 'One square per running agent' }));
+    const map = h('div', { class: 'ov-map' }, mapHead, h('div', { class: 'ov-map-grid' }, mapCells, mapMore), legend);
+    const posture = h('section', { class: 'card ov-posture', 'data-tone': 'idle', 'aria-labelledby': 'ov-status' },
+      h('div', { class: 'ov-p-main' }, pIcon, h('div', { class: 'ov-p-text' }, pTitle, pSub), pAct), map);
+    const postureR = region();
+    const mapR = region();
 
-    // verdict tiles
-    const tiles = h('nav', { class: 'ov-tiles', 'aria-label': 'Agents by verdict' }, CATS.map((c) => {
-      const n = h('span', { class: 'ov-tile-n', text: '-' });
-      const a = h('a', { class: 'ov-tile', 'data-cat': c.key, href: '#/agents?cat=' + c.key, title: c.help },
-        h('span', { class: 'ov-tile-l' }, icon(c.icon, 14), c.label), n);
-      a._n = n;
-      return a;
-    }));
+    // the five counts
+    const kpis = h('nav', { class: 'card ov-kpis', 'aria-label': 'Fleet counts' });
+    const kpiR = region();
 
     // what needs attention
-    const attn = card('ov-h-attn', 'Needs attention', { href: '#/agents', text: 'All agents' });
+    const attn = card('ov-h-attn', 'Needs attention', 'bang', { href: '#/agents', text: 'All agents' });
     attn.el.classList.add('ov-attn');
     const attnSkel = skeleton(70, 45, 60);
     const attnList = h('ul', { class: 'ov-list' });
+    const attnClear = h('div', { class: 'ov-clear', hidden: true }, h('span', { class: 'ov-clear-icon' }, icon('check', 18)),
+      h('div', {}, h('strong', { text: 'Nothing needs attention' }), h('p', { class: 'muted', text: 'No claim fails, every agent has a tag and no tag expires within ' + SOON_DAYS + ' days.' })));
     const attnMoreLink = h('a', { href: '#/agents' });
     const attnMore = h('div', { class: 'ov-more', hidden: true }, attnMoreLink);
-    const attnHint = h('p', { class: 'ov-hint', hidden: true }, 'To bring an agent under a tag, start it with ', h('code', { text: 'agent-tag run --tag <tag id> -- <command>' }), '.');
-    attn.body.append(attnSkel, attnList, attnMore, attnHint);
+    const attnHint = h('p', { class: 'ov-hint', hidden: true }, 'Bring an agent under a tag by starting it with ', h('code', { text: 'agent-tag run --tag <tag id> -- <command>' }), '.');
+    attn.body.append(attnSkel, attnList, attnClear, attnMore, attnHint);
 
-    // tags
-    const tagsCard = card('ov-h-tags', 'Tags', { href: '#/tags', text: 'Tags and revocations' });
-    tagsCard.el.classList.add('ov-tags');
-    tagsCard.body.append(skeleton(80, 50));
-    const tagsR = region(tagsCard.body);
-
-    // recent activity
-    const act = card('ov-h-act', 'Recent activity', { href: '#/launches', text: 'Launch log' });
+    // launch activity: the 24 hour trend and the newest records
+    const act = card('ov-h-act', 'Launches, last 24 hours', 'pulse', { href: '#/launches', text: 'Launch log' });
     act.el.classList.add('ov-act');
-    const actSkel = skeleton(65, 40, 55);
+    const trendSum = h('div', { class: 'ov-trend-sum' }, skeleton(50));
+    const chart = h('div', { class: 'ov-chart' });
+    const axis = h('div', { class: 'ov-axis', 'aria-hidden': 'true' }, ['24h ago', '18h', '12h', '6h', 'now'].map((t) => h('span', { text: t })));
+    const trendNote = h('p', { class: 'ov-trend-note muted', hidden: true });
     const actList = h('ul', { class: 'ov-list ov-feed' });
-    const actMsg = h('div', { class: 'ov-empty' });
-    act.body.append(actSkel, actList, actMsg);
+    const actMsg = h('div', { class: 'ov-empty', hidden: true });
+    act.body.append(trendSum, h('div', { class: 'ov-trend' }, chart, axis), trendNote, actList, actMsg);
+    const trendR = region();
+
+    // reconcile, gateway, tags
+    const rep = card('ov-h-rep', 'Last reconcile', 'shield', { href: '#/report', text: 'Report' });
+    rep.el.classList.add('ov-src');
+    rep.body.append(skeleton(70, 40));
+    const repR = region();
+    const gw = card('ov-h-gw', 'Gateway', 'gateway', { href: '#/gateway', text: 'Gateway log' });
+    gw.el.classList.add('ov-src');
+    gw.body.append(skeleton(70, 40));
+    const gwR = region();
+    const tagsCard = card('ov-h-tags', 'Tags', 'tag', { href: '#/tags', text: 'Tags and revocations' });
+    tagsCard.el.classList.add('ov-src');
+    tagsCard.body.append(skeleton(80, 50));
+    const tagsR = region();
 
     const notesSlot = h('div', { class: 'ov-notes' });
-    const notesR = region(notesSlot);
+    const notesR = region();
 
-    const grid = h('div', { class: 'ov-grid' }, attn.el, act.el, tagsCard.el);
-    const page = h('div', { class: 'ov-page', 'aria-busy': 'true' }, banner, tiles, grid, notesSlot);
+    const page = h('div', { class: 'ov-page', 'aria-busy': 'true' }, posture, kpis,
+      h('div', { class: 'ov-band ov-band-main' }, attn.el, act.el),
+      h('div', { class: 'ov-band ov-band-src' }, rep.el, gw.el, tagsCard.el),
+      notesSlot);
     root.append(head.el, page);
 
     // Relative times are refreshed in place, also while updates are paused.
@@ -325,79 +421,106 @@
       const s = summarize(d.scan);
       const th = d.tags ? tagHealth(d.tags, d.revoked, now) : null;
 
-      // banner
-      const bm = bannerModel(s, th);
-      bannerR.set(bm, () => {
-        banner.dataset.tone = bm.tone;
-        bannerIcon.replaceChildren(icon(bm.icon, 24));
-        bannerTitle.textContent = bm.title;
-        bannerSub.textContent = bm.sub;
-        bannerAct.replaceChildren(bm.action ? h('a', { class: 'ov-btn', href: bm.action.href }, bm.action.text, icon('chevron', 14)) : '');
-        bar.replaceChildren(...bm.segs.map(([key, n]) => {
-          const seg = h('span', { class: 'ov-seg', 'data-cat': key });
-          seg.style.flexGrow = n;
-          return seg;
-        }));
-        bar.hidden = !bm.segs.length;
-        bar.setAttribute('aria-label', bm.segs.length ? CATS.filter((c) => s.counts[c.key]).map((c) => s.counts[c.key] + ' ' + c.label.toLowerCase()).join(', ') : 'No agents');
-      });
-      checked.setAttribute('datetime', d.scan.time);
-      checked.title = d.scan.time;
-      checked.textContent = ago(d.scan.time);
+      head.sub.textContent = d.scan.device + ' · ' + plural(s.total, 'agent') + ' running · scanned ' + ago(d.scan.time) + ' in ' + d.scan.took_ms + ' ms';
 
-      // tiles
-      tiles.hidden = !s.total;
-      for (const a of tiles.children) {
-        const n = s.counts[a.dataset.cat];
-        a._n.textContent = n;
-        a.dataset.zero = n ? '0' : '1';
-        a.setAttribute('aria-label', CAT[a.dataset.cat].label + ': ' + plural(n, 'agent') + '. Show in Agents.');
-      }
+      // posture
+      const pm = postureModel(s);
+      postureR.set(pm, () => {
+        posture.dataset.tone = pm.tone;
+        pIcon.replaceChildren(icon(pm.icon, 22));
+        pTitle.textContent = pm.title;
+        pSub.textContent = pm.sub;
+        pAct.replaceChildren(pm.action ? h('a', { class: 'btn btn-primary ov-p-btn', href: pm.action.href }, pm.action.text, icon('forward', 15)) : '');
+      });
+      const cells = s.agents.slice().sort((a, b) => CAT[catOf(a)].rank - CAT[catOf(b)].rank || (a.name || '').localeCompare(b.name || '') || a.pid - b.pid);
+      mapR.set(cells.map((a) => [AT.agentKey(a), catOf(a), a.name, a.enforce ? a.enforce.outcome || '-' : '']), () => {
+        const size = cells.length <= 40 ? 'l' : cells.length <= 160 ? 'm' : 's';
+        mapCells.dataset.size = size;
+        mapCells.replaceChildren(...cells.slice(0, MAP_MAX).map((a) => {
+          const c = catOf(a);
+          // An agent on a tag that lapsed since the launch keeps its verdict colour, with a ring and a warning glyph.
+          const enf = enforceInfo(a);
+          const label = (a.name || 'agent') + ', pid ' + a.pid + ': ' + CAT[c].label + (enf ? ', ' + enf.label : '');
+          return h('a', { class: 'ov-cell', 'data-cat': c, 'data-lapsed': enf ? '1' : null, href: '#/agent?k=' + encodeURIComponent(AT.agentKey(a)), title: label, tabindex: '-1', 'aria-hidden': 'true' },
+            size === 'l' ? icon(enf ? 'bang' : CAT[c].icon, 13) : null);
+        }));
+        mapMore.hidden = cells.length <= MAP_MAX;
+        mapMore.textContent = '+' + (cells.length - MAP_MAX).toLocaleString() + ' more';
+        mapCells.setAttribute('aria-label', s.total ? 'Agent map of ' + plural(s.total, 'agent') + ': ' + CATS.filter((c) => s.counts[c.key]).map((c) => s.counts[c.key] + ' ' + c.label.toLowerCase()).join(', ') : 'No agents running');
+        map.hidden = !s.total;
+        legend.replaceChildren(...CATS.map((c) => h('li', { 'data-zero': s.counts[c.key] ? '0' : '1' },
+          h('a', { href: '#/agents?cat=' + c.key, 'aria-label': c.label + ': ' + plural(s.counts[c.key], 'agent') + '. Show in Agents.' },
+            h('span', { class: 'ov-sw', 'data-cat': c.key, 'aria-hidden': 'true' }), c.label, h('span', { class: 'ov-legend-n', text: s.counts[c.key] })))),
+          s.lapsed.length ? h('li', {}, h('a', { href: '#/agents?q=enforce', 'aria-label': plural(s.lapsed.length, 'agent') + ' on a tag that lapsed since the launch. Show in Agents.' },
+            h('span', { class: 'ov-sw ov-sw-lapsed', 'aria-hidden': 'true' }), 'Tag lapsed', h('span', { class: 'ov-legend-n', text: s.lapsed.length }))) : '');
+      });
+
+      // the counts
+      const km = kpiModel(s, th, d.revoked);
+      kpiR.set(km, () => {
+        kpis.replaceChildren(...km.map((k) => h('a', { class: 'ov-kpi', href: k.href, 'data-tone': k.tone, 'data-zero': k.n ? '0' : '1', title: k.help,
+          'aria-label': k.label + ': ' + k.n + '. ' + k.sub + '.' },
+          h('span', { class: 'ov-kpi-l' }, h('span', { class: 'ov-kpi-icon' }, icon(k.icon, 14)), k.label),
+          h('span', { class: 'ov-kpi-n', text: k.n }),
+          h('span', { class: 'ov-kpi-sub', text: k.sub }))));
+      });
 
       // needs attention
       const am = attentionModel(s, th);
       const hasAttn = am.items.length > 0;
-      attn.el.hidden = !hasAttn;
       attnSkel.hidden = true;
+      attnClear.hidden = hasAttn || !s.total;
       const shown = am.items.slice(0, ATTN_MAX);
       const more = am.items.length - shown.length;
       syncList(attnList, shown, (it) => it.title + '|' + (it.href || ''), (it) => h('li', {}, attnRow(it)));
+      attnList.hidden = !hasAttn;
       attnMore.hidden = more <= 0;
       const moreText = plural(more, 'more row') + ' in Agents';
       if (attnMoreLink.textContent !== moreText) attnMoreLink.textContent = moreText;
       attnHint.hidden = !am.untagged;
+      setTitle(attn, hasAttn ? 'Needs attention (' + am.items.length + ')' : 'Needs attention');
+      if (!s.total && !hasAttn) {
+        attnClear.hidden = false;
+        attnClear.querySelector('strong').textContent = 'No agents are running';
+        attnClear.querySelector('p').textContent = 'Start one under a tag with agent-tag run --tag <tag id> -- <command> and it appears here within seconds.';
+      } else if (!hasAttn) {
+        attnClear.querySelector('strong').textContent = 'Nothing needs attention';
+        attnClear.querySelector('p').textContent = 'No claim fails, every agent has a tag and no tag expires within ' + SOON_DAYS + ' days.';
+      }
 
       // activity
+      const tm = trendModel(d.launches, now);
+      trendR.set(tm && { ...tm, from: Math.floor(tm.from / HOUR) }, () => drawTrend(tm));
       const recent = activityModel(d.launches, d.tags);
-      const setup = d.tags && !d.tags.length && !(d.revoked && d.revoked.length);
-      const hideAct = setup && recent && !recent.length;
-      act.el.hidden = hideAct;
-      actSkel.hidden = true;
       const items = recent && recent.length ? recent : [];
       syncList(actList, items, (r) => r.event + '|' + r.time + '|' + r.title, (r) => h('li', { class: 'ov-ev' },
+        h('span', { class: 'ov-ev-mark', 'data-event': r.event, 'aria-hidden': 'true' }),
         h('span', { class: 'ov-row-text' },
-          h('span', { class: 'ov-ev-head' }, h('span', { class: 'ov-row-title', text: r.title }), tone(EVENT_TONE[r.event] || '', r.event)),
+          h('span', { class: 'ov-ev-head' }, h('span', { class: 'ov-row-title', text: r.title }), tone(EVENT_TONE[r.event] || 'neutral', r.event),
+            r.n > 1 ? h('span', { class: 'ov-ev-n', text: '×' + r.n }) : null),
           r.sub ? h('span', { class: 'ov-row-sub', text: r.sub }) : null),
         h('span', { class: 'ov-ev-time' }, rel(r.time))));
       actList.hidden = !items.length;
       actMsg.hidden = !!items.length;
       if (!items.length) {
         const msg = !recent ? 'The launch log cannot be read.' : 'No launches recorded yet. Every agent-tag run and attach writes a record to ' + ((d.launches && d.launches.path) || 'the launch log') + '.';
-        if (actMsg.textContent !== msg) actMsg.replaceChildren(h('p', { class: recent ? 'muted' : 'muted', text: msg }));
+        if (actMsg.textContent !== msg) actMsg.replaceChildren(h('p', { class: 'muted', text: msg }));
       }
 
-      // tags
+      // reconcile, gateway, tags
+      repR.set(d.report, () => rep.body.replaceChildren(reportBody(d.report)));
+      setTitle(rep, d.report && d.report.unconfigured ? 'Reconcile' : 'Last reconcile');
+      rep.link.hidden = !!(d.report && d.report.unconfigured);
+      gwR.set(d.gateway, () => gw.body.replaceChildren(gatewayBody(d.gateway)));
+      gw.link.hidden = !!(d.gateway && d.gateway.unconfigured);
+      const setup = d.tags && !d.tags.length && !(d.revoked && d.revoked.length);
       tagsR.set({ th, setup }, () => {
-        if (!th) tagsCard.body.replaceChildren(h('p', { class: 'ov-note muted', text: 'The tags cannot be read.' }));
+        if (!th) tagsCard.body.replaceChildren(h('p', { class: 'muted', text: 'The tags cannot be read.' }));
         else if (setup) tagsCard.body.replaceChildren(setupGuide());
         else tagsCard.body.replaceChildren(tagStats(th));
       });
-      tagsCard.head.querySelector('h2').textContent = setup ? 'Set up your first tag' : 'Tags';
-      tagsCard.head.querySelector('a').hidden = !!setup;
-
-      grid.dataset.attn = hasAttn ? '1' : '0';
-      grid.dataset.act = hideAct ? '0' : '1';
-      grid.dataset.setup = setup ? '1' : '0';
+      setTitle(tagsCard, setup ? 'Set up your first tag' : 'Tags');
+      tagsCard.link.hidden = !!setup;
 
       // scan notes (for example "run as root to see other accounts")
       const ns = [...s.notes, ...(hasAttn ? [] : s.problems)];
@@ -406,6 +529,41 @@
       page.removeAttribute('aria-busy');
       tick();
     };
+
+    function drawTrend(tm) {
+      if (!tm) {
+        trendSum.replaceChildren(h('p', { class: 'muted', text: 'The launch log cannot be read.' }));
+        chart.replaceChildren();
+        return;
+      }
+      const stat = (n, label, cls) => h('span', { class: 'ov-ts ' + (cls || '') }, h('strong', { text: n.toLocaleString() }), ' ' + label);
+      const peakAt = tm.peak >= 0 ? new Date(tm.from + tm.peak * HOUR) : null;
+      trendSum.replaceChildren(...[stat(tm.starts, tm.starts === 1 ? 'launch' : 'launches'), stat(tm.refused, 'refused', tm.refused ? 'bad' : ''),
+        peakAt ? h('span', { class: 'ov-ts muted' }, 'busiest from ' + hourFmt.format(peakAt)) : h('span', { class: 'ov-ts muted', text: 'none in the last 24 hours' })]);
+      const W = 480, H = 96, gap = 4, bw = (W - gap * 23) / 24;
+      const max = Math.max(1, ...tm.hours.map((b) => b.starts + b.refused));
+      const g = svg('svg', { viewBox: '0 0 ' + W + ' ' + H, preserveAspectRatio: 'none', class: 'ov-bars', role: 'img',
+        'aria-label': 'Launches per hour over the last 24 hours: ' + plural(tm.starts, 'launch', 'launches') + ', ' + tm.refused + ' refused' + (peakAt ? ', busiest hour from ' + hourFmt.format(peakAt) : '') + '.' });
+      for (let i = 1; i < 4; i++) g.append(svg('line', { x1: 0, x2: W, y1: (H * i) / 4, y2: (H * i) / 4, class: 'ov-grid-line' }));
+      tm.hours.forEach((b, i) => {
+        const x = i * (bw + gap);
+        const total = b.starts + b.refused;
+        const hAll = total ? Math.max(3, (total / max) * (H - 4)) : 0;
+        const hRef = total ? (hAll * b.refused) / total : 0;
+        const from = new Date(tm.from + i * HOUR);
+        const grp = svg('g', {});
+        const tip = svg('title', {});
+        tip.textContent = hourFmt.format(from) + ': ' + plural(b.starts, 'launch', 'launches') + (b.refused ? ', ' + b.refused + ' refused' : '');
+        grp.append(tip, svg('rect', { x, y: 0, width: bw, height: H, class: 'ov-bar-hit' }));
+        if (!total) grp.append(svg('rect', { x, y: H - 2, width: bw, height: 2, rx: 1, class: 'ov-bar-zero' }));
+        if (b.starts) grp.append(svg('rect', { x, y: H - hAll + hRef, width: bw, height: hAll - hRef, rx: 2, class: 'ov-bar' + (i === 23 ? ' now' : '') }));
+        if (b.refused) grp.append(svg('rect', { x, y: H - hAll, width: bw, height: Math.max(2, hRef), rx: 2, class: 'ov-bar-ref' }));
+        g.append(grp);
+      });
+      chart.replaceChildren(g);
+      trendNote.hidden = !tm.partial;
+      if (tm.partial) trendNote.textContent = 'From the newest ' + tm.records.toLocaleString() + ' records, which reach back to ' + AT.clock(new Date(tm.oldest).toISOString()) + '.';
+    }
   }
 
   function attnRow(it) {
@@ -417,25 +575,60 @@
     return it.href ? h('a', { class: 'ov-row', href: it.href }, kids) : h('div', { class: 'ov-row' }, kids);
   }
 
+  function miniStats(cells) {
+    return h('div', { class: 'ov-stats' }, cells.map(([t, label, n]) => h('div', { class: 'ov-stat', 'data-tone': t, 'data-zero': n ? '0' : '1' },
+      h('span', { class: 'ov-stat-n', text: typeof n === 'number' ? n.toLocaleString() : n }), h('span', { class: 'ov-stat-l', text: label }))));
+  }
+
+  function teach(text, commandText, what) {
+    return h('div', { class: 'ov-teach' }, h('p', { class: 'muted', text }), command(commandText, what));
+  }
+
+  function reportBody(r) {
+    if (!r) return h('p', { class: 'muted', text: 'The report cannot be read.' });
+    if (r.unconfigured) {
+      return teach('Join the verdicts with what your EDR saw on every device: write a report with reconcile, then name it when you start the dashboard.',
+        'agent-tag reconcile --input edr:export.json --format json > reconcile.json\nagent-tag dashboard --report reconcile.json', 'the commands');
+    }
+    if (r.failed) return h('p', { class: 'ov-fail' }, icon('x', 14), r.failed);
+    const c = r.counts || {};
+    const findings = (c.claim_invalid || 0) + (c.untagged || 0);
+    return h('div', {},
+      h('p', { class: 'ov-src-line' }, h('span', { class: 'ov-src-file', title: r.file }, icon('file', 13), basename(r.file)), h('span', { class: 'muted' }, 'written ', rel(r.modified))),
+      miniStats([['neutral', 'Agents', c.agents || 0], ['bad', 'Invalid', c.claim_invalid || 0], ['warn', 'Untagged', c.untagged || 0], ['neutral', 'Devices', c.devices || 0]]),
+      h('p', { class: 'ov-src-verdict' }, findings ? tone(c.claim_invalid ? 'bad' : 'warn', plural(findings, 'finding')) : tone('good', 'No findings'),
+        ' ', h('span', { class: 'muted', text: plural(c.events || 0, 'event') + ' from ' + plural((r.inputs || []).length, 'input') })));
+  }
+
+  function gatewayBody(g) {
+    if (!g) return h('p', { class: 'muted', text: 'The gateway log cannot be read.' });
+    if (g.unconfigured) {
+      return teach('Verify every model request at the network: run the gateway with a log, then name the log when you start the dashboard.',
+        'agent-tag gateway --upstream anthropic=https://api.anthropic.com --log gateway.jsonl\nagent-tag dashboard --gateway-log gateway.jsonl', 'the commands');
+    }
+    if (g.failed) return h('p', { class: 'ov-fail' }, icon('x', 14), g.failed);
+    const dec = g.decisions || {};
+    const ok = (dec.forwarded || 0) + (dec.allowed || 0);
+    const ref = (dec.rejected || 0) + (dec.denied || 0);
+    const err = Math.max(0, (g.requests || 0) - ok - ref);
+    return h('div', {},
+      h('p', { class: 'ov-src-line' }, h('span', { class: 'ov-src-file', title: g.file }, icon('file', 13), basename(g.file)),
+        g.last ? h('span', { class: 'muted' }, 'last request ', rel(g.last)) : h('span', { class: 'muted', text: 'no requests yet' })),
+      miniStats([['neutral', 'Requests', g.requests || 0], ['good', 'Let through', ok], ['bad', 'Refused', ref], ['warn', 'Errors', err]]),
+      h('p', { class: 'ov-src-verdict' }, ref ? tone('bad', plural(ref, 'request') + ' refused') : tone('good', 'Nothing refused'), ' ',
+        h('span', { class: 'muted', text: plural(g.launches || 0, 'launch', 'launches') + ' · ' + bytes((g.request_bytes || 0) + (g.response_bytes || 0)) })));
+  }
+
   function tagStats(th) {
-    const cells = [
-      ['good', 'Valid', th.valid],
-      ['warn', 'Expiring soon', th.soon.length],
-      ['neutral', 'Expired', th.expired],
-      ['bad', 'Revoked', th.revoked],
-    ];
-    if (th.other) cells.push(['neutral', 'Other', th.other]);
+    const cells = [['good', 'Valid', th.valid], ['warn', 'Expiring', th.soon.length], ['neutral', 'Expired', th.expired], ['bad', 'Revoked', th.revoked]];
     const lines = [];
     if (th.soon.length) {
       lines.push(h('p', { class: 'ov-warn' }, icon('bang', 14), h('span', {}, h('strong', { text: th.soon[0].agent }), ' expires ' + th.soon[0].left + (th.soon.length > 1 ? ', and ' + (th.soon.length - 1) + ' more soon' : '') + '.')));
     }
-    const who = th.owners.length ? ' (' + th.owners.slice(0, 3).join(', ') + (th.owners.length > 3 ? ', ...' : '') + ')' : '';
-    lines.push(h('p', { class: 'ov-trust' },
-      'Tags come from ' + plural(th.keys, 'signing key') + who + '. ' + (th.revokedIds ? plural(th.revokedIds, 'revoked tag id') + ' on the lists this machine checks.' : 'No revoked tag ids.')));
-    return h('div', {},
-      h('div', { class: 'ov-stats' }, cells.map(([t, label, n]) => h('div', { class: 'ov-stat', 'data-tone': t, 'data-zero': n ? '0' : '1' },
-        h('span', { class: 'ov-stat-n', text: n }), h('span', { class: 'ov-stat-l', text: label })))),
-      lines);
+    const who = th.owners.length ? ' (' + th.owners.slice(0, 3).join(', ') + (th.owners.length > 3 ? ', …' : '') + ')' : '';
+    lines.push(h('p', { class: 'ov-trust muted' },
+      'From ' + plural(th.keys, 'signing key') + who + '. ' + (th.revokedIds ? plural(th.revokedIds, 'revoked tag id') + ' on the lists this machine checks.' : 'No revoked tag ids.')));
+    return h('div', {}, miniStats(cells), lines);
   }
 
   // setupGuide teaches the three commands that take an untagged machine to a tagged one.
@@ -446,7 +639,7 @@
       ['Start the agent under the tag', 'agent-tag run --tag <tag id> -- claude'],
     ];
     return h('div', { class: 'ov-setup' },
-      h('p', { class: 'muted', text: 'No tags exist on this machine yet. Three commands take an agent from untagged to accounted for.' }),
+      h('p', { class: 'muted', text: 'No tags exist on this machine yet. Three commands take an agent from untagged to accounted for (or run agent-tag init).' }),
       h('ol', { class: 'ov-steps' }, steps.map(([what, cmd]) => h('li', {}, h('span', { class: 'ov-step-t', text: what }), command(cmd, what.toLowerCase())))),
       h('p', { class: 'muted small', text: 'It appears under Mine on this page within a few seconds.' }));
   }

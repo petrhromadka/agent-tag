@@ -65,9 +65,8 @@
 }
 .l-row { position: relative; border-bottom: 1px solid var(--border); }
 .l-row:last-child { border-bottom: 0; }
-.l-row[data-kind="refused"] { box-shadow: inset 3px 0 0 var(--invalid-bar); background: color-mix(in srgb, var(--invalid-bg) 22%, transparent); }
-.l-row[data-kind="enforced"] { box-shadow: inset 3px 0 0 var(--invalid-bar); background: color-mix(in srgb, var(--invalid-bg) 14%, transparent); }
-.l-row[data-kind="running"] { box-shadow: inset 3px 0 0 var(--verified-bar); }
+.l-row[data-kind="refused"] { background: color-mix(in srgb, var(--invalid-bg) 30%, transparent); }
+.l-row[data-kind="enforced"] { background: color-mix(in srgb, var(--invalid-bg) 18%, transparent); }
 .l-row[data-kind="watch"] .l-who strong { font-weight: 600; }
 .l-row.is-new { box-shadow: inset 3px 0 0 var(--accent); animation: l-new 2.4s ease-out 1; }
 .l-row.is-new .l-newtag { display: inline-block; }

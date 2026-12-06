@@ -23,8 +23,9 @@ bar, the history or a screenshot. `--open` opens the browser for you.
 
 | Page | What it shows | Source |
 | --- | --- | --- |
-| Overview | Counts by verdict, what needs attention, recent launches, tag health | The pages below |
+| Overview | Fleet health at a glance: the posture, a map of every running agent, five counts, what needs attention, launches over 24 hours, the last reconcile report, the gateway and the tags | The pages below |
 | Agents | Every agent running now with its verdict, the reason, the tag, the account, and the processes it started. Search, filter by verdict, sort, details | A live scan, as [`agent-tag scan`](scan.md) |
+| Agent | One running agent: the verdict and why, the tag and owner, the process and image, the process tree and its launch log records | The same scan and the launch log |
 | Tags | The tags in your store and in pulled registries with their status on this machine, and the revoked tag ids | As `list --tags` and `list --revoked` |
 | Launch log | Every launch, refusal and attach the launchers recorded, and what `watch` saw | The launch log (`launches.jsonl`) |
 | Reconcile | A report written by [`agent-tag reconcile`](reconcile.md), with the agents, findings, inputs and gateway usage | `--report <file>` |
@@ -38,15 +39,24 @@ bar, the history or a screenshot. `--open` opens the browser for you.
 What each page adds beyond the table:
 
 - **Overview** leads with one sentence ("28 agents have no tag", "All 12 agents accounted for") and the
-  action that follows from it, then the verdict counts as links into the Agents page, what needs
-  attention in order of severity, tag health including tags that expire within 14 days, and the
-  latest launches.
+  action that follows from it, over the **agent map**: one square per running agent in the colour
+  and glyph of its verdict (on a big fleet the alerting verdicts keep a hatched or dotted pattern),
+  each a link to the agent's page, with a legend that links into the filtered lists. A strip of five
+  counts follows (tagged, untagged, foreign, invalid claims, revoked tags), then what needs attention
+  in order of severity next to the launches of the last 24 hours as a bar chart with refusals in
+  red, and three cards: the last reconcile report and the gateway log (or, when the dashboard was
+  started without them, the commands that add them) and tag health with the tags that expire within
+  14 days.
+- **Agent** (`#/agent?k=<device>|<pid>|<start>`) is the page of one running agent: the verdict
+  explained, the tag and owner, the process with its image and hash, the processes it started and
+  the launch log records of its launch, with copy buttons. Open it from the agent map, the attention
+  list, the search palette, a row's details or `o` on a row; Backspace goes back to the list.
 - **Agents** searches name, pid, tag, owner, reason and account; filters by verdict; sorts; groups by
   verdict, owner or agent product; explains each reason code in plain words in the detail view; shows
   the processes an agent started as a tree; marks agents that appeared, changed verdict or are gone since
   the last scan; and stays fast with thousands of rows. Filters live in the URL hash
   (`#/agents?cat=untagged&q=claude`), so a view can be bookmarked or linked from another page.
-  Keys: `/` search, `j` `k` or the arrow keys between rows, Enter opens a row, `?` lists them.
+  Keys: `/` search, `j` `k` or the arrow keys between rows, Enter opens a row, `o` opens its page.
 - **Tags** shows each tag's status with an issue-to-expiry bar, joins revocations to their tags with the
   reason, filters by status, owner, key and source, and shows the command to renew or revoke as text
   (the dashboard itself never changes anything).
@@ -63,6 +73,31 @@ What each page adds beyond the table:
   tokens of the UTC day against the budget, the tokens read from the responses and the requests refused.
   The request detail has the quota and token fields. See [Quotas](gateway.md#quotas).
 
+**Search and keys.** Ctrl+K (Command+K on a Mac) or the search button in the navigation opens a
+palette that finds pages, running agents (by name, pid, tag, owner, product or verdict) and tags,
+and pauses or resumes live updates. `?` lists every shortcut, the global ones and those of the
+current page: `1` to `9` go to a page in the order of the navigation, `p` pauses, `/` searches the
+page (or opens the palette on a page without a search box). The navigation shows counts next to
+the pages: agents to look at (amber, or red when a claim fails or a tag lapsed since the launch), the
+tags (amber when one expires within 14 days), the report's findings and the gateway's refusals.
+
+The live pages refresh every 5 seconds while the tab is visible; the live status at the foot of the
+navigation (on top on a phone) says how fresh the data is, or that the dashboard is offline and
+retrying, and pressing it pauses or resumes the updates. The Reconcile and Gateway pages read their file again when it changes, so you can re-run
+`reconcile --out` or let the gateway keep logging and reload.
+
+```sh
+agent-tag reconcile --input defender:export.json --format json > reconcile.json
+agent-tag dashboard --report reconcile.json --gateway-log gateway.jsonl
+```
+
+The verdicts are the ones of [scan](scan.md) and [reconcile](reconcile.md), with the machine's own
+trust: your keys or the machine policy's, pulled registries, your revocation lists. `Mine` is a
+valid tag of your own key; `Verified` a valid tag of another key you trust; `Other owner` a valid tag
+of a trusted owner that is not you; `Claim invalid` a claim that does not hold (the reason says
+which check failed); `Untagged` a known agent that runs with no tag. Like scan, run it as root or
+administrator to see other accounts' agents.
+
 ## Enforcement state
 
 An agent whose tag no longer holds while it runs (revoked or expired after the launch, or a binding that
@@ -70,7 +105,8 @@ does not match) carries an `enforce` member in `/api/scan` and a state badge in 
 detail view and the Overview, whatever its verdict was at the launch: `Not enforced` (no watch has acted
 on it), `Reported`, `Stopped`, `Killed`, `Not permitted` (another account's agent, no privileges) or
 `Still running`, with the reason (`Revoked since the launch`). The Overview then leads with
-"2 agents run on a tag that no longer holds", and does not count them as accounted for. The `enforced`
+"2 agents run on a tag that no longer holds", does not count them as accounted for, and rings their
+squares on the agent map (`Tag lapsed` in the legend). The `enforced`
 records of [`watch --enforce`](scan.md#enforce-revocation-that-reaches-running-agents) are rows of
 the Launch log, with the outcome and what it means; the status chip *Enforced* filters them. The
 dashboard only shows this: it never stops a process.
@@ -87,22 +123,6 @@ dashboard only shows this: it never stops a process.
 ![The Agents page: a revoked agent that watch reported](img/enforce/agents-enforce-light.png)
 ![The Launch log with the enforced records](img/enforce/launches-enforce-light.png)
 ![On a phone, dark](img/enforce/agents-enforce-phone-dark.png)
-
-The live pages refresh every 5 seconds while the tab is visible; the pause button in the header stops
-it, and the pill next to it says how fresh the data is, or that the dashboard is offline and retrying. The Reconcile and Gateway pages read their file again when it changes, so you can re-run
-`reconcile --out` or let the gateway keep logging and reload.
-
-```sh
-agent-tag reconcile --input defender:export.json --format json > reconcile.json
-agent-tag dashboard --report reconcile.json --gateway-log gateway.jsonl
-```
-
-The verdicts are the ones of [scan](scan.md) and [reconcile](reconcile.md), with the machine's own
-trust: your keys or the machine policy's, pulled registries, your revocation lists. `Mine` is a
-valid tag of your own key; `Verified` a valid tag of another key you trust; `Other owner` a valid tag
-of a trusted owner that is not you; `Claim invalid` a claim that does not hold (the reason says
-which check failed); `Untagged` a known agent that runs with no tag. Like scan, run it as root or
-administrator to see other accounts' agents.
 
 ## Flags
 
@@ -169,8 +189,9 @@ page: the shape can change between versions.
 ## Look and accessibility
 
 The dashboard follows the operating system's light or dark setting and works from a 320 pixel wide
-phone to a wide desktop: tables become cards under 720 pixels, and the filters fold behind one
-Filters button. Everything works from the keyboard (a skip link, visible focus rings, no
+phone to a wide desktop: the navigation is a rail on the left on a wide screen and a bar with
+scrolling tabs under 960 pixels, tables become cards under 720 pixels, and the filters fold behind
+one Filters button. Everything works from the keyboard (a skip link, visible focus rings, no
 mouse-only controls); status is always a word and a shape as well as a colour; text and controls meet
 WCAG AA contrast in both themes; reduced-motion, forced-colors and print are handled. The
 embedded files are served compressed with ETags, so a refresh of unchanged data costs a few hundred bytes.
@@ -189,3 +210,5 @@ embedded files are served compressed with ETags, so a refresh of unchanged data 
 | Hosts | [view](img/dashboard/hosts-desktop-light.png) | [view](img/dashboard/hosts-desktop-dark.png) | [view](img/dashboard/hosts-phone-light.png) | [view](img/dashboard/hosts-phone-dark.png) |
 | One host | [view](img/dashboard/host-desktop-light.png) | [view](img/dashboard/host-desktop-dark.png) | [view](img/dashboard/host-phone-light.png) | [view](img/dashboard/host-phone-dark.png) |
 | Changes | [view](img/dashboard/changes-desktop-light.png) | [view](img/dashboard/changes-desktop-dark.png) | [view](img/dashboard/changes-phone-light.png) | [view](img/dashboard/changes-phone-dark.png) |
+| Agent page | [view](img/dashboard/agent-desktop-light.png) | [view](img/dashboard/agent-desktop-dark.png) | | |
+| Search palette | | [view](img/dashboard/palette-desktop-dark.png) | | |
