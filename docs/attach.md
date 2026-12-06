@@ -156,6 +156,12 @@ version 24 and, like the others, are **not live-tested**. For every other agent 
 the hook or start the agent in a mode that skips it: the bypasses are listed per agent below and
 in `agent-tag catalog show`.
 
+### Managed files, generated and verified
+
+For Claude Code and Codex, `agent-tag managed generate` writes the whole administrator-owned file (the hooks of
+`integrate --managed --audit` plus the ban on the bypass mode), and `agent-tag managed verify` reports a machine where
+it is missing, weaker or changed: see [Managed settings](managed.md).
+
 ### Managed configuration in detail (the first agents)
 
 | Agent | What `--managed` generates | Enforced | Fail-closed | OpenTelemetry |

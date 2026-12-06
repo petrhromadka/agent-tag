@@ -1,0 +1,33 @@
+$ exit 0
+--- stdout
+agent-tag doctor  v0-test  $GOOS/$GOARCH
+state directory: $TMP/state
+
+Keys
+  pass  state directory           $TMP/state, writable
+  pass  owner key kkkkkkkkkkkk    valid, mode 0600
+
+Trust
+  pass  machine policy            none (no policy.json in /etc/agent-tag): trust is per user
+  pass  trusted keys              1
+
+Registries and revocations
+  pass  registry cache            no registry pulled (only needed to trust other owners' tags)
+  pass  revocation lists          none yet (nothing is revoked)
+  pass  status list kkkkkkkkkkkk  seq 1, 0 of 131072 entries revoked, signed 26h ago (urn:agent-tag:status-list:kkkkkkkkkkkk)
+
+Attach hooks
+  pass  claude-code               attach hook in ~/.claude/settings.json (agent found at /usr/bin/claude)
+
+Managed settings
+  pass  claude-code               not managed: the attach hook is a user file that a user can remove; no managed settings file at $TMP/sysroot/etc/claude-code/managed-settings.json
+                                  fix: agent-tag managed generate --agent claude-code --out <dir>, and deploy it with your MDM or configuration management (docs/managed.md)
+
+Launch log
+  pass  launch log                $TMP/launches.jsonl, not written yet (the first launch creates it)
+  pass  markers                   0 in $TMP/markers, none stale
+
+Clock
+  pass  system clock              0000-00-00T00:00:00Z; not before anything this machine recorded (no network time check is made)
+
+all good: 12 passed, 0 warnings, 0 failed

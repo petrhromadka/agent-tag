@@ -66,6 +66,11 @@
         {"mode": "auto-approve", "path": ".claude/settings.local.json", "key": "permissions.defaultMode", "value": "acceptEdits", "source": "https://code.claude.com/docs/en/settings-reference"},
         {"mode": "bypass", "env": "CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS", "value": "1", "note": "removes the last prompt, for rm on critical paths, in bypass mode (2.1.311 and later)", "source": "https://code.claude.com/docs/en/env-vars"}
       ],
+      "managed": [
+        {"os": "linux", "role": "settings", "path": "/etc/claude-code/managed-settings.json", "format": "json", "source": "https://code.claude.com/docs/en/managed-settings"},
+        {"os": "macos", "role": "settings", "path": "/Library/Application Support/ClaudeCode/managed-settings.json", "format": "json", "source": "https://code.claude.com/docs/en/managed-settings"},
+        {"os": "windows", "role": "settings", "path": "C:\\Program Files\\ClaudeCode\\managed-settings.json", "format": "json", "note": "Claude Code does not read the legacy C:\\ProgramData\\ClaudeCode\\managed-settings.json", "source": "https://code.claude.com/docs/en/managed-settings"}
+      ],
       "sources": [
         "https://code.claude.com/docs/en/setup (native installer, npm and brew run the native claude binary; the node command line marker matches older npm installs)",
         "https://code.claude.com/docs/en/network-config",
@@ -129,6 +134,13 @@
         {"mode": "auto-approve", "path": "~/.codex/config.toml", "key": "approval_policy", "value": "never", "source": "https://developers.openai.com/codex/config-basic"},
         {"mode": "bypass", "path": "~/.codex/config.toml", "key": "sandbox_mode", "value": "danger-full-access", "source": "https://developers.openai.com/codex/config-basic"},
         {"mode": "auto-approve", "path": "~/.codex/config.toml", "key": "approvals_reviewer", "value": "auto_review", "note": "an AI reviewer approves", "source": "https://developers.openai.com/codex/config-basic"}
+      ],
+      "managed": [
+        {"os": "linux", "role": "settings", "path": "/etc/codex/requirements.toml", "format": "toml", "source": "https://github.com/openai/codex/blob/main/codex-rs/config/src/loader/mod.rs"},
+        {"os": "macos", "role": "settings", "path": "/etc/codex/requirements.toml", "format": "toml", "source": "https://github.com/openai/codex/blob/main/codex-rs/config/src/loader/mod.rs"},
+        {"os": "macos", "role": "mdm-profile", "path": "com.openai.codex", "format": "mobileconfig", "key": "requirements_toml_base64", "note": "a configuration profile whose payload holds the base64 encoded requirements.toml", "source": "https://learn.chatgpt.com/docs/enterprise/managed-configuration"},
+        {"os": "macos", "role": "mdm-deployed", "path": "/Library/Managed Preferences/com.openai.codex.plist", "format": "plist", "key": "requirements_toml_base64", "note": "where macOS keeps the preferences of an installed profile (the standard managed preferences location; the vendor page names the domain and key only)", "source": "https://learn.chatgpt.com/docs/enterprise/managed-configuration"},
+        {"os": "windows", "role": "settings", "path": "%ProgramData%\\OpenAI\\Codex\\requirements.toml", "format": "toml", "source": "https://github.com/openai/codex/blob/main/codex-rs/config/src/loader/mod.rs"}
       ],
       "sources": [
         "https://github.com/openai/codex (npm @openai/codex is a node launcher, codex-cli/bin/codex.js, that starts the native codex binary: two processes)",

@@ -19,6 +19,10 @@ Registries and revocations
 Attach hooks
   pass  claude-code               attach hook in ~/.claude/settings.json (agent found at /usr/bin/claude)
 
+Managed settings
+  pass  claude-code               not managed: the attach hook is a user file that a user can remove; no managed settings file at $TMP/sysroot/etc/claude-code/managed-settings.json
+                                  fix: agent-tag managed generate --agent claude-code --out <dir>, and deploy it with your MDM or configuration management (docs/managed.md)
+
 Launch log
   pass  launch log                $TMP/launches.jsonl, not written yet (the first launch creates it)
   pass  markers                   0 in $TMP/markers, none stale
@@ -26,4 +30,4 @@ Launch log
 Clock
   pass  system clock              0000-00-00T00:00:00Z; not before anything this machine recorded (no network time check is made)
 
-all good: 11 passed, 0 warnings, 0 failed
+all good: 12 passed, 0 warnings, 0 failed

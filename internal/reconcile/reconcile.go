@@ -15,6 +15,7 @@ import (
 	"github.com/petrhromadka/agent-tag/internal/framework"
 	"github.com/petrhromadka/agent-tag/internal/identity"
 	"github.com/petrhromadka/agent-tag/internal/inventory"
+	"github.com/petrhromadka/agent-tag/internal/managed"
 	"github.com/petrhromadka/agent-tag/internal/proc"
 	"github.com/petrhromadka/agent-tag/internal/statuslist"
 	"github.com/petrhromadka/agent-tag/internal/tag"
@@ -132,6 +133,11 @@ type Report struct {
 	// machine against the configuration just read, set by 'agent-tag scan
 	// --inventory'; absent when the machine has no BOM.
 	BOM *bom.Summary `json:"bom,omitempty"`
+	// Managed is the state of the administrator-owned settings files of the
+	// agents found on the scanned machine ('agent-tag managed verify'), set
+	// by 'agent-tag scan --inventory'; absent when no agent with such a
+	// file is there.
+	Managed *managed.Report `json:"managed,omitempty"`
 	// Snapshot says when and where the report was taken; 'agent-tag
 	// snapshot' sets it, other writers leave it out.
 	Snapshot  *SnapshotInfo `json:"snapshot,omitempty"`

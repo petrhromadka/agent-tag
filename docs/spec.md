@@ -2560,7 +2560,7 @@ An entry is `{"kind", "name", "hash", "at", "note"}`:
 
 | Member | Type | Required | Meaning |
 | --- | --- | --- | --- |
-| `kind` | string | yes | `mcp`, `skill`, `hook` or `rules`. |
+| `kind` | string | yes | `mcp`, `skill`, `hook`, `rules` or `managed`. A `managed` entry (added in version 65) has the `name` `<agent>:<os>` (`codex:linux`) and the `hash` of the administrator-owned settings file that `agent-tag managed generate` wrote; it needs both. A verifier older than version 65 refuses a list that holds one, as this section says for an unknown `kind`: upgrade the machines that pull your registry before the first `managed generate`. |
 | `name` | string | one of `name` and `hash` | At most 512 characters. The server name, the skill's directory name, the hook's `<event>: <command line>` or the rules file's path, as the inventory reports it. |
 | `hash` | string | one of `name` and `hash` | `sha256:` and 64 lowercase hex characters: the artifact hash of section 16.3. |
 | `at` | integer | yes | Unix seconds when the entry was added. |

@@ -20,6 +20,10 @@ Attach hooks
   warn  claude-code               found at /usr/bin/claude, but no attach hook: its sessions run untagged
                                   fix: agent-tag integrate claude-code --tag <tag id>, and merge it into ~/.claude/settings.json (add --managed for the whole machine)
 
+Managed settings
+  warn  claude-code               no managed settings file at $TMP/sysroot/etc/claude-code/managed-settings.json: nothing here keeps its hooks
+                                  fix: agent-tag managed generate --agent claude-code --out <dir>, and deploy it with your MDM or configuration management (docs/managed.md)
+
 Launch log
   pass  launch log                $TMP/launches.jsonl, not written yet (the first launch creates it)
   pass  markers                   0 in $TMP/markers, none stale
@@ -27,4 +31,4 @@ Launch log
 Clock
   pass  system clock              0000-00-00T00:00:00Z; not before anything this machine recorded (no network time check is made)
 
-works, with warnings: 10 passed, 1 warnings, 0 failed
+works, with warnings: 10 passed, 2 warnings, 0 failed

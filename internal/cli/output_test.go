@@ -75,6 +75,10 @@ func (sb *sandbox) keygenJSON() string {
 
 func (sb *sandbox) user() string { return filepath.Join(sb.root, "user") }
 
+// sysroot is the directory the managed settings files are read below, so that
+// a test never reads the real /etc/claude-code or /etc/codex.
+func (sb *sandbox) sysroot() string { return filepath.Join(sb.root, "sysroot") }
+
 func (sb *sandbox) run(args ...string) result {
 	sb.t.Helper()
 	var out, errb bytes.Buffer
@@ -82,6 +86,7 @@ func (sb *sandbox) run(args ...string) result {
 	app.doctorNow = sb.now
 	app.now = sb.now
 	app.doctorHome = sb.user()
+	app.managedRoot = sb.sysroot()
 	app.doctorLookPath = func(name string) (string, error) {
 		if p, ok := sb.bin[name]; ok {
 			return p, nil

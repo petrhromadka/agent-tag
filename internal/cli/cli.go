@@ -40,6 +40,10 @@ type App struct {
 	doctorNow      func() time.Time
 	doctorHome     string
 	doctorLookPath func(string) (string, error)
+	// managedRoot is where doctor, scan and watch look for the managed
+	// settings files; tests point it at a temporary directory ("" is the
+	// real file system).
+	managedRoot string
 
 	// Build is provenance for the version command, such as "commit 1a2b3c4, 2026-12-05, go1.27.3
 	// linux/amd64". Empty for development builds. It is not part of Version, which also goes into
@@ -82,6 +86,7 @@ Commands:
   approve    sign a short-lived human approval for a tool call or gateway route that a rule holds
   halt       emergency stop: refuse every tool call, launch and gateway request until cleared
   integrate  print the hook and wrapper configuration for an agent
+  managed    generate and verify the administrator-owned settings files of Claude Code and Codex
   catalog    list and search the AI agents agent-tag knows, and how each can be attached
   list       show running tagged agents, known tags with --tags, revoked ids with --revoked
   scan       verify the agents running on this machine, from its process table
@@ -108,7 +113,7 @@ Commands:
   snapshot   write a timestamped snapshot of this machine into a fleet directory
   report     build the fleet report (HTML, Markdown, JSON) from scan, reconcile and gateway output
   respond    flag or stop the agent a SIEM alert names (the Wazuh active response)
-  doctor     check this machine's setup: keys, trust, registry freshness, hooks, launch log, clock
+  doctor     check this machine's setup: keys, trust, registry freshness, hooks, managed settings, launch log, clock
   completion print the completion script of a shell (bash, zsh, fish, powershell)
   man        write the man pages
   version    print the version
@@ -163,6 +168,8 @@ func (a *App) Run(args []string) int {
 		return a.halt(rest)
 	case "integrate":
 		return a.integrate(rest)
+	case "managed":
+		return a.managedCmd(rest)
 	case "catalog":
 		return a.catalogCmd(rest)
 	case "list":

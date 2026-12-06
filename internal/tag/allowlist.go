@@ -28,10 +28,15 @@ const (
 	AllowSkill = "skill"
 	AllowHook  = "hook"
 	AllowRules = "rules"
+	// AllowManaged is the digest of a machine-wide settings file that
+	// 'agent-tag managed generate' wrote: the name is "<agent>:<os>" and the
+	// hash the SHA-256 of the file. 'managed verify' compares the deployed
+	// file to it. An entry of this kind always needs a hash.
+	AllowManaged = "managed"
 )
 
 // AllowKinds lists the kinds in the order they are shown.
-var AllowKinds = []string{AllowMCP, AllowSkill, AllowHook, AllowRules}
+var AllowKinds = []string{AllowMCP, AllowSkill, AllowHook, AllowRules, AllowManaged}
 
 const (
 	maxAllowed    = 10000
@@ -160,9 +165,12 @@ func (l *AllowList) check() error {
 	seen := map[Allowed]bool{}
 	for i, a := range l.Allowed {
 		switch a.Kind {
-		case AllowMCP, AllowSkill, AllowHook, AllowRules:
+		case AllowMCP, AllowSkill, AllowHook, AllowRules, AllowManaged:
 		default:
-			return fmt.Errorf("%w: entry %d: kind must be mcp, skill, hook or rules, not %q", ErrAllowListBad, i+1, a.Kind)
+			return fmt.Errorf("%w: entry %d: kind must be mcp, skill, hook, rules or managed, not %q", ErrAllowListBad, i+1, a.Kind)
+		}
+		if a.Kind == AllowManaged && (a.Name == "" || a.Hash == "") {
+			return fmt.Errorf("%w: entry %d: a managed entry needs a name (agent:os) and a hash", ErrAllowListBad, i+1)
 		}
 		if a.Name == "" && a.Hash == "" {
 			return fmt.Errorf("%w: entry %d: a name or a hash is required", ErrAllowListBad, i+1)

@@ -1,0 +1,32 @@
+.TH AGENT\-TAG\-MANAGED 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-managed \- generate and verify the administrator\-owned settings files of Claude Code and Codex
+.SH SYNOPSIS
+.B agent\-tag
+managed generate|verify [flags]
+.SH DESCRIPTION
+.PP
+.nf
+agent\-tag managed generate \-\-agent <kind> [flags]
+  agent\-tag managed verify [flags]
+.fi
+.PP
+generate writes the administrator\-owned settings file of an agent product (Claude Code's
+managed\-settings.json, Codex's requirements.toml and its macOS configuration profile) that installs
+the attach and tool hooks, forbids the permission bypass mode and ignores user and project hooks.
+verify reads the deployed files and reports managed\-missing, managed\-weaker and managed\-drift.
+Deployment stays with your MDM or configuration management: agent\-tag writes files only.
+Run 'agent\-tag help managed generate' or 'agent\-tag help managed verify' for the flags.
+.PP
+.nf
+Example:
+  agent\-tag managed verify
+.fi
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag managed verify
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)
