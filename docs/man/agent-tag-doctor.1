@@ -3,14 +3,15 @@
 agent\-tag\-doctor \- check this machine's setup and print a fix for each problem
 .SH SYNOPSIS
 .B agent\-tag
-doctor [\-\-json] [\-\-strict] [\-\-home <dir>]
+doctor [\-\-json] [\-\-strict] [\-\-offline] [\-\-home <dir>]
 .SH DESCRIPTION
 .PP
 Checks this machine's agent\-tag setup and prints a checklist: your keys and their permissions,
 the trust bundle and machine policy, how fresh the pulled registries and revocation lists are,
 whether the attach hooks are installed for the agents found here, whether their managed settings
 files are deployed and as strong as 'agent\-tag managed generate' writes them, whether the launch log can be
-written (and, on a machine with a Wazuh agent, collected by it), and whether the clock is sane. Every warning and failure comes with a fix.
+written (and, on a machine with a Wazuh agent, collected by it), for each event target of 'agent\-tag forward' whether it answers,
+when it last accepted events and how far behind it is, and whether the clock is sane. Every warning and failure comes with a fix.
 Exit status 1 when a check fails (with \-\-strict, also when one warns).
 .SH OPTIONS
 .TP
@@ -19,6 +20,9 @@ state directory (default $AGENT_TAG_HOME or the user config dir)
 .TP
 \fB\-\-json\fR
 print the result as JSON on stdout (no colour, stable keys); errors then go to stderr as JSON too
+.TP
+\fB\-\-offline\fR
+do not contact the event sinks of 'agent\-tag forward' (their cursors are still read)
 .TP
 \fB\-\-strict\fR
 exit with status 1 on warnings too

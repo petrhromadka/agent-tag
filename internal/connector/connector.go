@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"github.com/petrhromadka/agent-tag/internal/reconcile"
+	"github.com/petrhromadka/agent-tag/internal/siemfmt"
 	"github.com/petrhromadka/agent-tag/internal/telemetry"
 )
 
@@ -84,6 +85,38 @@ type Target interface {
 	Push(ctx context.Context, v *Verdicts) error
 }
 
+// EventTarget receives events, not lookup tables: a SIEM's ingestion API, a
+// syslog collector, an OTLP endpoint. 'agent-tag forward' feeds it the records
+// of the launch, action and gateway logs in batches. The types are in the
+// connector configuration's "targets" like the others; 'reconcile --push'
+// refuses them and 'forward --to' refuses the others.
+type EventTarget interface {
+	// Send delivers the events in order and reports how many of the leading
+	// events it is done with. On an error Done says how many were accepted
+	// before it, so the caller moves its cursor that far and sends the rest
+	// again.
+	Send(ctx context.Context, events []siemfmt.Event) (Delivery, error)
+	// Check probes the sink without sending an event: whether it can be
+	// reached and the credentials are accepted. It is what 'doctor' runs.
+	Check(ctx context.Context) error
+}
+
+// ErrUnverifiable is what Check of a target wraps when the transport has no way
+// to tell whether anything receives (UDP syslog): the address resolves, and
+// that is all that can be known.
+var ErrUnverifiable = errors.New("cannot be verified")
+
+// Delivery says what became of a batch of events.
+type Delivery struct {
+	// Done is the number of leading events the target has dealt with: accepted
+	// by the sink, or dropped (see Dropped).
+	Done int
+	// Dropped counts events among Done that the target did not send because
+	// they can never be sent as they are (an event larger than the sink's
+	// limit for one message). The target reports each through its log.
+	Dropped int
+}
+
 // Verdicts is what a run pushes.
 type Verdicts struct {
 	// Report is the reconcile report: Processes are the rows of the lookup.
@@ -125,6 +158,9 @@ type Env struct {
 	Redactor  *Redactor
 	// Logf reports progress and retries; its output is redacted.
 	Logf func(format string, args ...any)
+	// Version is agent-tag's version, which the event formats name as their
+	// producer's.
+	Version string
 	// Now is the clock.
 	Now func() time.Time
 	// Sleep waits between retries; tests replace it.
@@ -189,6 +225,9 @@ type InventoryFactory func(raw json.RawMessage, env *Env) (InventorySource, erro
 // TargetFactory builds a target from its configuration.
 type TargetFactory func(raw json.RawMessage, env *Env) (Target, error)
 
+// EventFactory builds an event target from its configuration.
+type EventFactory func(raw json.RawMessage, env *Env) (EventTarget, error)
+
 // Registry maps connector types to factories.
 type Registry struct {
 	Sources map[string]SourceFactory
@@ -196,6 +235,9 @@ type Registry struct {
 	// "sources" of the configuration file like the others.
 	Inventories map[string]InventoryFactory
 	Targets     map[string]TargetFactory
+	// Events are the targets of 'agent-tag forward', named in "targets" of the
+	// configuration file like the others.
+	Events map[string]EventFactory
 }
 
 // Decode reads a connector's configuration into v, refusing unknown
@@ -363,6 +405,9 @@ func (f *File) Target(name string, reg Registry, env Env) (NamedTarget, error) {
 	if err != nil {
 		return NamedTarget{}, fmt.Errorf("target %q: %w", name, err)
 	}
+	if reg.Events[typ] != nil {
+		return NamedTarget{}, fmt.Errorf("target %q: type %q sends events, not verdicts: use 'agent-tag forward --to %s' (verdict targets: %s)", name, typ, name, keys(reg.Targets))
+	}
 	mk := reg.Targets[typ]
 	if mk == nil {
 		return NamedTarget{}, fmt.Errorf("target %q: unknown type %q (types: %s)", name, typ, keys(reg.Targets))
@@ -373,6 +418,62 @@ func (f *File) Target(name string, reg Registry, env Env) (NamedTarget, error) {
 		return NamedTarget{}, prefixed("target "+name, err)
 	}
 	return NamedTarget{Name: name, Type: typ, Target: t}, nil
+}
+
+// NamedEventTarget is a configured event target.
+type NamedEventTarget struct {
+	Name, Type string
+	// Hash identifies the configuration, so a changed endpoint or format
+	// starts a new cursor.
+	Hash   string
+	Target EventTarget
+}
+
+// EventTarget builds the event target of the given name.
+func (f *File) EventTarget(name string, reg Registry, env Env) (NamedEventTarget, error) {
+	raw, ok := f.Targets[name]
+	if !ok {
+		return NamedEventTarget{}, fmt.Errorf("no target %q in %s (targets: %s)", name, f.path, keys(f.Targets))
+	}
+	typ, err := typeOf(raw)
+	if err != nil {
+		return NamedEventTarget{}, fmt.Errorf("target %q: %w", name, err)
+	}
+	mk := reg.Events[typ]
+	if mk == nil {
+		if reg.Targets[typ] != nil {
+			return NamedEventTarget{}, fmt.Errorf("target %q: type %q pushes verdicts, not events: use 'agent-tag reconcile --push %s' (event targets: %s)", name, typ, name, keys(reg.Events))
+		}
+		return NamedEventTarget{}, fmt.Errorf("target %q: unknown type %q (event types: %s)", name, typ, keys(reg.Events))
+	}
+	env.Name, env.Dir = name, f.Dir()
+	t, err := mk(raw, &env)
+	if err != nil {
+		return NamedEventTarget{}, prefixed("target "+name, err)
+	}
+	return NamedEventTarget{Name: name, Type: typ, Hash: hashOf(raw), Target: t}, nil
+}
+
+// TargetType returns the type of the target of the given name.
+func (f *File) TargetType(name string) (string, error) {
+	raw, ok := f.Targets[name]
+	if !ok {
+		return "", fmt.Errorf("no target %q in %s (targets: %s)", name, f.path, keys(f.Targets))
+	}
+	return typeOf(raw)
+}
+
+// EventTargets lists the names of the targets of the file that send events,
+// sorted.
+func (f *File) EventTargets(reg Registry) []string {
+	var out []string
+	for name, raw := range f.Targets {
+		if typ, err := typeOf(raw); err == nil && reg.Events[typ] != nil {
+			out = append(out, name)
+		}
+	}
+	sort.Strings(out)
+	return out
 }
 
 // Describe returns the text of a connector's error for a line that already

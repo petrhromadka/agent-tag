@@ -48,12 +48,15 @@ works, with warnings: 8 passed, 2 warnings, 0 failed
 | Managed settings | For each agent found here that has an administrator-owned file (Claude Code, Codex): whether it is deployed, still holds the attach and tool hooks, forbids the bypass mode and keeps user hooks out, and is the file you signed ([Managed settings](managed.md)). | The file is weaker than `agent-tag managed generate` writes it. | The agent has no managed file and no attach hook, or the file is not the one you signed. A user hook with no managed file is a pass that says so. |
 | Launch log | The log file can be appended to (or its directory created), and no stale markers are left by dead launchers. | The log or the marker directory cannot be written. | Stale markers exist (`agent-tag list --prune` removes them). |
 | Wazuh | Only on a machine with a Wazuh agent: its `ossec.conf` or shared `agent.conf` has a `localfile` that collects this account's launch log (and the active response script is noted when installed). | Never. | The agent installed here does not collect the launch log: add `deploy/wazuh/agent.conf` to the group's shared configuration ([Wazuh](connectors/wazuh.md)). |
+| Event forwarding | Only on a machine that has an event target in `connectors.json` or a `forward/` cursor: for each target of [`agent-tag forward`](connectors.md#event-targets-agent-tag-forward) when it last accepted events, how many records are behind, the last error, whether the endpoint answers (a health request, a token, a connection; `--offline` skips it, and UDP syslog cannot be checked) and a chain break. | A chain break stopped the forward and nobody accepted it, or a cursor's line is gone from its log. | A target is configured and no forward has run, the last attempt failed, records are waiting with nothing sending them (a minute without a success), or the endpoint does not answer. |
 | Clock | The clock is not before 2025 and not behind anything this machine recorded: a revocation list or registry signed in the future, the launch log's last write. | The clock is unset or behind. | Never. |
 
 The clock check uses only local evidence; it makes no network request, so a clock that is wrong
 but consistent with everything on the machine passes.
 
 ## JSON
+
+`--offline` leaves the event sinks alone (their cursors are still read); everything else is local anyway.
 
 `--json` prints `{version, platform, home, checked_at, ok, summary: {pass, warn, fail}, checks:
 [{section, name, status, detail, fix}]}`. Exit status: 0 when no check fails, 1 when one does

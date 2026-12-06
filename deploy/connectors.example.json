@@ -82,6 +82,32 @@
       "api_url": "https://api.crowdstrike.com",
       "client_id": "fedcba9876543210fedcba9876543210",
       "client_secret": "env:AGENT_TAG_FALCON_LOOKUP_CLIENT_SECRET"
+    },
+    "splunk": {
+      "type": "splunk-hec",
+      "url": "https://splunk.example.com:8088",
+      "token": "env:AGENT_TAG_SPLUNK_HEC_TOKEN",
+      "index": "agent_tag"
+    },
+    "sentinel-events": {
+      "type": "sentinel-logs",
+      "tenant_id": "00000000-0000-0000-0000-000000000000",
+      "client_id": "55555555-5555-5555-5555-555555555555",
+      "client_secret": "env:AGENT_TAG_SENTINEL_LOGS_CLIENT_SECRET",
+      "endpoint": "https://agent-tag-dce-abcd.westeurope-1.ingest.monitor.azure.com",
+      "dcr_id": "dcr-0123456789abcdef0123456789abcdef"
+    },
+    "syslog": {
+      "type": "syslog",
+      "address": "syslog.example.com:6514",
+      "transport": "tls",
+      "format": "cef",
+      "tls": { "ca_file": "root-ca.pem" }
+    },
+    "otel": {
+      "type": "otlp-http",
+      "url": "https://otel-collector.example.com:4318",
+      "headers": { "Authorization": "env:AGENT_TAG_OTLP_AUTHORIZATION" }
     }
   }
 }

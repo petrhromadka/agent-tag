@@ -18,9 +18,12 @@ agent-tag audit export --format ocsf --since 2026-12-01T00:00:00Z --out events.n
 agent-tag reconcile --input sysmon:sysmon.jsonl --format cef > agent-tag.cef
 ```
 
-This is a file and stdout format. Nothing here sends events anywhere; pushing to Splunk HEC, the
-Azure Monitor Logs Ingestion API, syslog or an OTLP endpoint is a separate step that reads these
-encoders (roadmap v55).
+These commands write files and standard output. To send the same events on, `agent-tag forward`
+([Connectors](connectors.md#event-targets-agent-tag-forward)) follows the logs and sends each record
+to Splunk HEC, the Azure Monitor Logs Ingestion API, syslog (with a CEF, LEEF or OCSF payload from
+this page) or an OTLP endpoint, from a cursor that survives a restart. Splunk and Sentinel get the
+flat record of the event (the columns of the Sentinel table `AgentTag_CL`) instead, which carries the
+same ids and fields: [Splunk](connectors/splunk.md), [Microsoft](connectors/microsoft.md#sentinel-logs-events-to-agenttag_cl).
 
 ## The OCSF version pin
 

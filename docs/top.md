@@ -118,7 +118,9 @@ The [help overlay](img/top/top-help.png) on a wide terminal.
 
 - **The status line** shows when the last scan ran and how often, `paused`, a scan error (the
   last good scan stays on screen, marked as stale), and `n: 1 note` when the scan has notes, such
-  as processes it could not read. `n` shows them.
+  as processes it could not read, or "forwarding: 12 behind (splunk)" when an event sink of
+  [`agent-tag forward`](connectors.md#event-targets-agent-tag-forward) has records waiting that
+  nothing is sending, or has stopped at a chain break. `n` shows them.
 - **The help bar** lists the keys that work now. It shortens on a narrow terminal, and `?` and
   `q` always stay.
 

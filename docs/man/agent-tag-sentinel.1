@@ -1,0 +1,27 @@
+.TH AGENT\-TAG\-SENTINEL 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-sentinel \- write the Azure template for the table the Sentinel logs target sends to
+.SH SYNOPSIS
+.B agent\-tag
+sentinel dcr [flags]
+.SH DESCRIPTION
+.PP
+agent\-tag sentinel dcr [\-\-out <file>]
+.PP
+dcr writes the Azure Resource Manager template that creates the custom table AgentTag_CL, a data
+collection endpoint and a data collection rule in a Log Analytics workspace, the setup the
+"sentinel\-logs" target of 'agent\-tag forward' sends to (docs/connectors/microsoft.md).
+Run 'agent\-tag help sentinel dcr' for the flags.
+.PP
+.nf
+Example:
+  agent\-tag sentinel dcr
+.fi
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag sentinel dcr
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

@@ -1,4 +1,4 @@
-# Microsoft connectors (Defender, Defender agent inventory, Sentinel, Defender externaldata)
+# Microsoft connectors (Defender, Defender agent inventory, Sentinel watchlist and logs, Defender externaldata)
 
 Status: connector contract-tested against httptest servers that replay the documented response shapes, not live-tested (no tenant was available). The live-run runbook below is not executed: no live tenant.
 
@@ -9,6 +9,7 @@ Status: connector contract-tested against httptest servers that replay the docum
 | `defender-detections` | target | Deploys the verdict rules as Defender custom detection rules through Graph `/v1.0/security/rules/detectionRules`. Deploys content, ignores the verdict rows. |
 | `sentinel-watchlist` | target | Replaces a Microsoft Sentinel watchlist (default alias `agent-tag-verdicts`, SearchKey `device`) with `lookup.csv`, the data `rules/kql/verdicts/*.watchlist.kql` read. |
 | `https-csv` | target | PUTs `lookup.csv` byte for byte to an HTTPS URL (an Azure Blob SAS URL), the file the `externaldata` rules read. |
+| `sentinel-logs` | event target | Sends the events of `agent-tag forward` to the custom table `AgentTag_CL` through the Azure Monitor Logs Ingestion API. See [below](#sentinel-logs-events-to-agenttag_cl). |
 
 ## Configuration
 
@@ -155,6 +156,82 @@ Defender source (Graph docs read 2026-12-04):
 
 `https-csv`: one PUT of `Verdicts.CSV`, byte for byte (header, CRLF and quoting as `reconcile --format csv` writes them). 429, 502, 503 and 504 are retried with the server's `Retry-After`. Errors carry the URL without its query; a 403 body is redacted. There is no read-back check: a 201 is trusted.
 
+## `sentinel-logs`: events to `AgentTag_CL`
+
+The watchlist holds the verdicts of the last reconcile run. The `sentinel-logs` event target sends
+what happened, as it is written: [`agent-tag forward`](../connectors.md#event-targets-agent-tag-forward)
+posts the verdicts, findings, enforcement records, tool calls, approvals and gateway decisions of
+the launch, action and gateway logs to a custom table, `AgentTag_CL`, of a Log Analytics workspace
+(the Sentinel workspace), through the Azure Monitor Logs Ingestion API. Status: contract-tested
+against an `httptest` server that replays the documented API; not live-tested.
+
+**Set up.**
+
+1. `agent-tag sentinel dcr --out agent-tag-dcr.json` writes an Azure Resource Manager template. It
+   creates the table `AgentTag_CL` in an existing workspace (the columns are those of
+   [the event model](../siem-formats.md), `TimeGenerated` first; the ten columns of the verdict
+   lookup keep their names, so a rule reads `device`, `pid`, `start`, `verdict`, `reason`, `tag_id`,
+   `owner`, `agent`, `purpose` and `mine` from the table as it reads them from the watchlist), a
+   data collection endpoint, and a data collection rule with the stream `Custom-AgentTag_CL` that
+   passes the records through unchanged (`transformKql` is `source`).
+2. Deploy it into the workspace's resource group:
+
+   ```sh
+   az deployment group create --resource-group rg-security --template-file agent-tag-dcr.json \
+     --parameters workspaceName=law-sentinel principalId=<object id of the app's service principal>
+   ```
+
+   With `principalId` it also gives that service principal the role Monitoring Metrics Publisher on
+   the rule, the one role the API needs; without it, assign the role yourself. The outputs are
+   `endpoint` and `dcr_id`.
+3. Register an app (as for the other connectors) and a client secret, and add the target:
+
+   ```json
+   "sentinel-events": {
+     "type": "sentinel-logs",
+     "tenant_id": "00000000-0000-0000-0000-000000000000",
+     "client_id": "55555555-5555-5555-5555-555555555555",
+     "client_secret": "env:AGENT_TAG_SENTINEL_LOGS_CLIENT_SECRET",
+     "endpoint": "https://agent-tag-dce-abcd.westeurope-1.ingest.monitor.azure.com",
+     "dcr_id": "dcr-0123456789abcdef0123456789abcdef"
+   }
+   ```
+
+4. `agent-tag forward --to sentinel-events --once` (cron) or without `--once` (a service).
+
+| Option | Meaning |
+| --- | --- |
+| `endpoint` | The host of the data collection endpoint (or of the rule's own `logsIngestion` endpoint, for a rule created with `"kind": "Direct"`), no path. Plain `http` only to a loopback address. |
+| `dcr_id` | The rule's immutable id, `dcr-` and 32 hex digits. |
+| `stream` | The stream of the rule, default `Custom-AgentTag_CL`. |
+| `tenant_id`, `client_id`, `client_secret` | The app registration; the secret is `env:NAME` or `file:PATH`. The token is fetched with the client credentials grant for the audience `https://monitor.azure.com` (`monitor_url` changes it for another cloud: `https://monitor.azure.us`, `https://monitor.azure.cn`), cached and fetched again once when the API rejects it. |
+| `login_url` | The Entra authority, default `https://login.microsoftonline.com`. |
+| `max_batch_events` | The records of one call, default 1000. A call is also cut at 1,000,000 bytes, the documented 1 MB (compressed or not). |
+
+A call is `POST {endpoint}/dataCollectionRules/{dcr_id}/streams/{stream}?api-version=2023-01-01`
+with a JSON array of records and `Authorization: Bearer <token>`. The API answers 204. 429 (the
+rule takes 2 GB and 12,000 requests per minute) is retried after the wait `Retry-After` names, 5xx
+and network errors after 1 s, 2 s, 4 s and so on, at most 8 tries; 400 (a column the stream does not
+declare, malformed JSON) and 401 and 403 are not retried and stop the forward with Azure's message.
+The API does not deduplicate: every record has `event_id`, the same for the same record, for a rule
+to deduplicate on (`summarize arg_max(TimeGenerated, *) by event_id`).
+
+**Queries.** The verdict rules read the watchlist; the same projection reads the table:
+
+```kusto
+AgentTag_CL
+| where kind == "verdict" and verdict == "claim-invalid" and TimeGenerated > ago(1d)
+| project device, pid, start = todatetime(start), verdict, reason, tag_id, owner, agent, purpose, mine
+```
+
+Tool calls the tag's scope or a deny rule refused, with the ATLAS and OWASP ids:
+
+```kusto
+AgentTag_CL
+| where kind == "action" and decision startswith "denied" and TimeGenerated > ago(1d)
+| project TimeGenerated, device, agent, tag_id, tool, summary, decision, scope, frameworks
+```
+
 ## Least privilege per connector
 
 Use one app registration per connector so a leaked secret opens only that door.
@@ -166,6 +243,7 @@ Use one app registration per connector so a leaked secret opens only that door.
 | `defender-detections` | Microsoft Graph application permission `CustomDetection.ReadWrite.All` | Can create and edit every custom detection of the tenant, so keep it apart from the source. |
 | `sentinel-watchlist` | none in Graph | Azure RBAC: Microsoft Sentinel Contributor on the workspace resource (narrower: a custom role limited to watchlists). |
 | `https-csv` | none | A SAS URL for one blob with create and write only, short lifetime. Rules read through a separate read-only SAS URL. |
+| `sentinel-logs` | none in Graph | Azure RBAC: Monitoring Metrics Publisher on the data collection rule only. It can write records into `AgentTag_CL` and nothing else, so a leaked secret can add events to the table but not read it or change a rule. |
 
 ## Live-run runbook for Defender (not executed: no live tenant)
 
@@ -188,5 +266,6 @@ Use one app registration per connector so a leaked secret opens only that door.
 - https://learn.microsoft.com/en-us/rest/api/securityinsights/watchlists/create-or-update?view=rest-securityinsights-2025-09-01 and .../delete (202, uploadStatus InProgress cannot be deleted)
 - https://learn.microsoft.com/en-us/azure/sentinel/watchlists-create (3.8 MB local upload, 500 MB through Azure Storage)
 - https://learn.microsoft.com/en-us/rest/api/storageservices/put-blob (x-ms-blob-type required, x-ms-version, 201 Created)
+- 2026-12-06, for `sentinel-logs`: https://learn.microsoft.com/en-us/azure/azure-monitor/logs/logs-ingestion-api-overview (the URI, `api-version=2023-01-01`, the token audience, the JSON array body, the DCE and the DCR's own `logsIngestion` endpoint since 2024-03-31, TLS 1.2 from 2026-03-01, column names: 45 characters, `id` `Type` `Title` `TenantId` `UniqueId` reserved), https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/service-limits (1 MB per call, 64 KB per field, 2 GB and 12,000 requests per minute per rule, `Retry-After`), https://learn.microsoft.com/en-us/azure/azure-monitor/logs/set-up-logs-ingestion-api-prerequisites (Monitoring Metrics Publisher, role id 3913510d-42f4-4e42-8a64-420c390055eb), https://learn.microsoft.com/en-us/azure/templates/microsoft.operationalinsights/2022-10-01/workspaces/tables (the table resource). The template validates as JSON and carries the columns above; it was not deployed.
 - https://learn.microsoft.com/en-us/defender-xdr/advanced-hunting-agentsinfo-table (the `AgentsInfo` columns, `LifecycleStatus` values) and https://techcommunity.microsoft.com/blog/microsoftthreatprotectionblog/now-generally-available-discover-local-ai-agents-with-microsoft-defender/4568216 (local agent discovery, general availability 2026-10-29)
 - https://zerototrust.tech/discover-local-ai-agents-microsoft-defender-endpoint/, https://securesein.com/blog/defender-local-ai-agent-protection/ and https://en.ittrip.xyz/windows-defender/defender-ai-agent-discovery (practitioners' queries: the members of `RawAgentInfo.localAgentMetadata`, `autoApprove` and `trustedProcess` as strings, one record per change of a profile)

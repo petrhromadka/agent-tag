@@ -1,0 +1,30 @@
+.TH AGENT\-TAG\-RULES 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-rules \- write the detection content that goes with the event targets: the Splunk add\-on
+.SH SYNOPSIS
+.B agent\-tag
+rules [flags]
+.SH DESCRIPTION
+.PP
+Write the detection content that goes with the event targets: the Splunk add\-on.
+.PP
+With \-\-format splunk writes the directory TA\-agent\-tag, a minimal Splunk add\-on for the sourcetypes
+the splunk\-hec target writes (agent\-tag:verdict, finding, enforcement, action, approval and
+gateway): JSON field extraction, field aliases and calculated fields for the CIM Alerts data model,
+an eventtype that selects the events that are alerts and the tag alert on it. Copy it to
+$SPLUNK_HOME/etc/apps/ and restart.
+.SH OPTIONS
+.TP
+\fB\-\-format\fR \fIstring\fR
+the SIEM to write the content for: splunk
+.TP
+\fB\-\-out\fR \fIstring\fR
+the directory to write into (default: the current directory)
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag rules \-\-format splunk \-\-out ./splunk\-apps
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

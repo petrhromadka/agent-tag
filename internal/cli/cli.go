@@ -109,6 +109,9 @@ Commands:
   bom        write and verify the agent's signed bill of materials (CycloneDX, in-toto, DSSE)
   reconcile  verify the agent launches in EDR process telemetry; --from and --push
              pull it from EDR and SIEM APIs and push the verdicts back
+  forward    send the launch, action and gateway logs to Splunk, Sentinel, syslog or an OTLP endpoint, resuming from a cursor
+  sentinel   write the Azure template for the table the Sentinel logs target sends to
+  rules      write the detection content that goes with the event targets: the Splunk add-on
   dashboard  serve a read-only web dashboard of this machine on 127.0.0.1
   snapshot   write a timestamped snapshot of this machine into a fleet directory
   report     build the fleet report (HTML, Markdown, JSON) from scan, reconcile and gateway output
@@ -212,6 +215,12 @@ func (a *App) Run(args []string) int {
 		return a.bomCmd(rest)
 	case "reconcile":
 		return a.reconcile(rest)
+	case "forward":
+		return a.forward(rest)
+	case "sentinel":
+		return a.sentinelCmd(rest)
+	case "rules":
+		return a.rulesCmd(rest)
 	case "doctor":
 		return a.doctor(rest)
 	case "report":

@@ -1,0 +1,29 @@
+.TH AGENT\-TAG\-SENTINEL\-DCR 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-sentinel\-dcr \- write the ARM template for the table AgentTag_CL, a data collection endpoint and a data collection rule
+.SH SYNOPSIS
+.B agent\-tag
+sentinel dcr [flags]
+.SH DESCRIPTION
+.PP
+Write the ARM template for the table AgentTag_CL, a data collection endpoint and a data collection rule.
+.PP
+Writes an Azure Resource Manager template that creates the custom table AgentTag_CL in an existing
+Log Analytics workspace (with the columns of an agent\-tag event, among them the columns of the
+verdict lookup: device, pid, start, verdict, reason, tag_id, owner, agent, purpose, mine), a data
+collection endpoint and a data collection rule with the stream Custom\-AgentTag_CL, and, when you
+give the app registration's object id as principalId, the role Monitoring Metrics Publisher on the
+rule. Its outputs, endpoint and dcr_id, are what the sentinel\-logs target takes. Deploy it with 'az
+deployment group create' or the portal; docs/connectors/microsoft.md has the steps.
+.SH OPTIONS
+.TP
+\fB\-\-out\fR \fIstring\fR
+write the template to this file instead of standard output
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag sentinel dcr \-\-out agent\-tag\-dcr.json
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

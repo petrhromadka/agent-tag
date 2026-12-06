@@ -247,35 +247,44 @@ func (f Finding) record() outLogRecord {
 // the devices' first appearance sorted by name; within a device verdicts come
 // first, in the order given. version is agent-tag's version.
 func WriteLogs(w io.Writer, version string, verdicts []Verdict, findings []Finding) error {
-	byDevice := map[string]*outScopeLogs{}
-	var devices []string
-	scope := func(device string) *outScopeLogs {
-		s := byDevice[device]
-		if s == nil {
-			s = &outScopeLogs{Scope: outScope{Name: ScopeName, Version: version}, LogRecords: []outLogRecord{}}
-			byDevice[device] = s
-			devices = append(devices, device)
-		}
-		return s
-	}
+	g := newGroups()
 	for _, v := range verdicts {
-		s := scope(v.Device)
-		s.LogRecords = append(s.LogRecords, v.record())
+		g.add(v.Device, v.record())
 	}
 	for _, f := range findings {
-		s := scope(f.Device)
-		s.LogRecords = append(s.LogRecords, f.record())
+		g.add(f.Device, f.record())
 	}
-	sort.Strings(devices)
+	enc := json.NewEncoder(w)
+	enc.SetEscapeHTML(false)
+	return enc.Encode(g.request(version))
+}
+
+// groups collects log records by the device they are about.
+type groups struct {
+	byDevice map[string][]outLogRecord
+	devices  []string
+}
+
+func newGroups() *groups { return &groups{byDevice: map[string][]outLogRecord{}} }
+
+func (g *groups) add(device string, rec outLogRecord) {
+	if _, ok := g.byDevice[device]; !ok {
+		g.devices = append(g.devices, device)
+	}
+	g.byDevice[device] = append(g.byDevice[device], rec)
+}
+
+// request builds the export request: one resource per device, sorted by name.
+func (g *groups) request(version string) outRequest {
+	sort.Strings(g.devices)
 	req := outRequest{ResourceLogs: []outResourceLogs{}}
-	for _, d := range devices {
+	for _, d := range g.devices {
 		var res attrs
 		res = append(res, kvString("service.name", "agent-tag"))
 		res.str("service.version", version)
 		res.str("host.name", d)
-		req.ResourceLogs = append(req.ResourceLogs, outResourceLogs{Resource: outResource{Attributes: res}, ScopeLogs: []outScopeLogs{*byDevice[d]}})
+		scope := outScopeLogs{Scope: outScope{Name: ScopeName, Version: version}, LogRecords: g.byDevice[d]}
+		req.ResourceLogs = append(req.ResourceLogs, outResourceLogs{Resource: outResource{Attributes: res}, ScopeLogs: []outScopeLogs{scope}})
 	}
-	enc := json.NewEncoder(w)
-	enc.SetEscapeHTML(false)
-	return enc.Encode(req)
+	return req
 }

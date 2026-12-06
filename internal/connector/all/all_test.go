@@ -53,6 +53,15 @@ func TestExampleConfiguration(t *testing.T) {
 		types[s.Type] = true
 	}
 	for name := range f.Targets {
+		if typ, _ := f.TargetType(name); reg.Events[typ] != nil {
+			tg, err := f.EventTarget(name, reg, env)
+			if err != nil {
+				t.Error(err)
+				continue
+			}
+			types[tg.Type] = true
+			continue
+		}
 		tg, err := f.Target(name, reg, env)
 		if err != nil {
 			t.Error(err)
@@ -73,6 +82,11 @@ func TestExampleConfiguration(t *testing.T) {
 	for typ := range reg.Targets {
 		if !types[typ] {
 			t.Errorf("the example has no target of type %s", typ)
+		}
+	}
+	for typ := range reg.Events {
+		if !types[typ] {
+			t.Errorf("the example has no event target of type %s", typ)
 		}
 	}
 }

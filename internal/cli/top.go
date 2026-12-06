@@ -51,6 +51,12 @@ type topSource struct {
 	// approvers the keys whose approvals count (nil: none do).
 	approvalDir string
 	approvers   func() (tag.TrustSet, error)
+	// fwdRoot is the state directory whose forward/ cursors the notes of a
+	// lagging sink are made from; fwdAt and fwdNote cache the last look, which
+	// reads the logs after each cursor.
+	fwdRoot string
+	fwdAt   time.Time
+	fwdNote []string
 }
 
 // Fetch scans once. The launch log records it returns are only those
@@ -88,6 +94,7 @@ func (s *topSource) Fetch(now time.Time) (tui.Data, error) {
 		d.ActivityFiles = s.feed.names
 		d.Notes = append(d.Notes, notes...)
 	}
+	d.Notes = append(d.Notes, s.forwardNotes(now)...)
 	d.ApprovalDir = s.approvalDir
 	if s.approvalDir != "" {
 		var trust tag.TrustSet
@@ -104,6 +111,34 @@ func (s *topSource) Fetch(now time.Time) (tui.Data, error) {
 		d.Approvals = topApprovals(entries)
 	}
 	return d, nil
+}
+
+// forwardRefresh is how long the state of the event sinks is not read again.
+const forwardRefresh = 15 * time.Second
+
+// forwardNotes says which sinks of 'agent-tag forward' lag ("forwarding: 12
+// behind (hec)") or stopped at a chain break, for the notes of the screen. A
+// machine that forwards nothing has none.
+func (s *topSource) forwardNotes(now time.Time) []string {
+	if s.fwdRoot == "" {
+		return nil
+	}
+	if !s.fwdAt.IsZero() && now.Sub(s.fwdAt) < forwardRefresh {
+		return s.fwdNote
+	}
+	s.fwdAt, s.fwdNote = now, nil
+	sinks, _, _ := sinkStates(s.fwdRoot)
+	for _, k := range sinks {
+		switch {
+		case k.Break != nil && !k.Break.Accepted:
+			s.fwdNote = append(s.fwdNote, "forwarding: "+k.Name+" stopped at a chain break in the "+k.Break.Log+" log ('agent-tag doctor')")
+		case len(k.Lost) > 0:
+			s.fwdNote = append(s.fwdNote, "forwarding: "+k.Name+" lost its place in the "+strings.Join(k.Lost, ", ")+" log ('agent-tag doctor')")
+		case k.lagging(now):
+			s.fwdNote = append(s.fwdNote, "forwarding: "+k.behindText()+" behind ("+k.Name+")")
+		}
+	}
+	return s.fwdNote
 }
 
 // topApprovals reshapes the requests of the approvals directory for the
@@ -470,6 +505,9 @@ func (a *App) top(args []string) int {
 		}
 	}
 	src.feed = newActivityFeed(actionLogs, otelLogs)
+	if st, err := store.Open(*home); err == nil {
+		src.fwdRoot = st.Root
+	}
 	if dir, err := approvalDir(*approvals); err == nil {
 		src.approvalDir = dir
 		if st, err := store.Open(*home); err == nil {

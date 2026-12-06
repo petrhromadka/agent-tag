@@ -36,6 +36,10 @@ that first run.
 | `elastic-lookup` | target | Replaces the rows of the lookup index `agent-tag-verdicts` that the `LOOKUP JOIN` rule reads | [elastic.md](connectors/elastic.md) |
 | `wazuh-cdb` | target | Uploads the verdicts by launch id as the CDB list `agent-tag-verdicts` (`PUT /lists/files`), which Wazuh rules 100830-100833 look up | [wazuh.md](connectors/wazuh.md) |
 | `falcon-lookup` | target | Replaces the Next-Gen SIEM lookup file `agent-tag-lookup.csv` that the Falcon LLM-egress query can match, or writes the CSV for a manual upload | [falcon.md](connectors/falcon.md) |
+| `splunk-hec` | event target | Sends the events of `agent-tag forward` to a Splunk HTTP Event Collector, sourcetype `agent-tag:<kind>`, with an add-on for the CIM Alerts model | [splunk.md](connectors/splunk.md) |
+| `sentinel-logs` | event target | Sends the events to the custom table `AgentTag_CL` of a Log Analytics workspace through the Azure Monitor Logs Ingestion API; `agent-tag sentinel dcr` writes the ARM template for the table and the rule | [microsoft.md](connectors/microsoft.md#sentinel-logs-events-to-agenttag_cl) |
+| `syslog` | event target | RFC 5424 messages over UDP, TCP (octet counting) or TLS with a CEF, LEEF or OCSF JSON payload | [below](#event-targets-agent-tag-forward) |
+| `otlp-http` | event target | OTLP/HTTP JSON log records to `POST /v1/logs` of a collector or backend | [below](#event-targets-agent-tag-forward) |
 
 ## Quick start
 
@@ -191,6 +195,111 @@ agent-tag reconcile --from <source> [--from ...] [--push <target> ...]
 
 With `--interval` and no `--out`, each run prints one line of counts instead of the summary.
 
+## Event targets: `agent-tag forward`
+
+The targets above receive the verdicts of a reconcile run, a lookup that replaces the one before.
+**Event targets** receive what happened, as it is written: `agent-tag forward` follows the launch
+log, the action log and (with `--gateway-log`) a gateway log, and sends each record as a SIEM event
+([formats](siem-formats.md)) to a Splunk HTTP Event Collector, the Microsoft Sentinel Logs Ingestion
+API, a syslog collector or an OTLP/HTTP endpoint. They are named in `targets` of the same
+configuration file; `reconcile --push` refuses them and `forward --to` refuses the others.
+
+```
+agent-tag forward --to <target> [--once] [--interval 5s] [--batch 200] [--connectors <file>]
+    [--launch-log <file>] [--action-log <file>] [--gateway-log <file>]
+    [--from-now] [--reset] [--accept-break] [--json]
+```
+
+| Flag | Meaning |
+| --- | --- |
+| `--to` | The event target of the configuration to send to. |
+| `--once` | Send what is new and exit (cron, a timer). Without it the logs are followed until SIGINT or SIGTERM. |
+| `--interval`, `--batch` | How often to look for new records when following; the log records read and sent at a time. |
+| `--launch-log`, `--action-log`, `--gateway-log` | The logs. The launch and action logs default to this account's; a gateway has no default location. |
+| `--from-now` | A log that has no cursor yet starts at its end. By default the first run sends the whole log. |
+| `--reset` | Forget the cursors: every record is sent again from the start. |
+| `--accept-break` | Go on past a chain break (see below) once you have looked at it. |
+
+**The cursor.** For each target and each log the forwarder keeps, in `forward/<target>.json` of the
+state directory, the file and byte offset after the last line it dealt with, that line's `seq` in
+the [hash chain](audit.md#tamper-evident-logs) and its hash. The cursor moves, and is written
+atomically, only after the target has accepted the records before it. A restart, a `kill -9` or a
+reboot therefore resumes at the first record the target did not accept; the log rotating (`.1`,
+`.2`) is followed. A batch that ends inside a line that makes several events (a verdict and its
+findings) resumes inside it. One `forward` per target runs at a time (a lock).
+
+**Once, with one exception.** A record is sent once. The exception is a process that dies in the
+moment between the target's acknowledgement and the write of the cursor: the batch (at most
+`--batch` records) is then sent again. Every event carries `event_id`, the same for the same
+record, for a search or a table to deduplicate on. Syslog has no acknowledgement at all, see
+[the limits](limits.md#event-targets-forward).
+
+**The chain is checked on the way.** A record's `seq` must be the one after the record before it
+and its `prev` that record's hash. A record that does not link (edited, deleted, reordered, added
+by something that is not the log's writer), a log that is shorter than the cursor or does not hold
+the line the cursor stands after, and a gap that rotation left are a **chain break**. The forwarder
+sends the records before it, stops with exit status 1, names the log, the record and the reason,
+and does not continue on the next run either: `agent-tag audit verify` shows the break, and
+`--accept-break` goes on from the record after it (the break stays in the state and in
+[`doctor`](doctor.md)). A rotated file that the forwarder had read to the end and that was then
+removed is no break.
+
+**Status of the sink.** `agent-tag doctor` lists each event target: when it last accepted events,
+how many records are behind, whether the endpoint answers (`--offline` skips that) and the break
+above.
+
+### Options of the event targets
+
+Every target takes `"tls": {"ca_file": "<pem>"}` where it speaks TLS (as above: no option skips
+verification), and secrets as `env:NAME` or `file:PATH`.
+
+| Type | Options |
+| --- | --- |
+| `splunk-hec` | `url`, `token`, `index`, `source`, `host`, `max_batch_bytes`, `max_batch_events`: [splunk.md](connectors/splunk.md) |
+| `sentinel-logs` | `tenant_id`, `client_id`, `client_secret`, `endpoint`, `dcr_id`, `stream`, `monitor_url`, `login_url`, `max_batch_events`: [microsoft.md](connectors/microsoft.md#sentinel-logs-events-to-agenttag_cl) |
+| `syslog` | `address` (`host:port`), `transport` (`udp`, `tcp` default, `tls`), `format` (`cef` default, `leef`, `ocsf`), `facility` (a name or 0 to 23, default `local0`), `hostname`, `app_name`, `max_message_bytes`, `server_name`, `client_cert_file`, `client_key_file`: below |
+| `otlp-http` | `url`, `headers` (a header name to a secret reference), `max_batch_events`, `max_batch_bytes`: below |
+
+**Syslog** sends RFC 5424 messages: `<PRI>1 TIMESTAMP HOSTNAME agent-tag - KIND - PAYLOAD`. The
+priority is the facility times 8 plus a severity that follows the event's (a verified verdict and an
+allowed call are informational, a claim that does not hold is an error, a refused call a warning,
+an agent that had to be stopped critical), the hostname is the device the event is about, the
+message id is the kind of event, and the payload is the CEF or LEEF line or the OCSF object, which
+carry the tag id, owner, verdict and the MITRE ATLAS and OWASP ids. TCP and TLS frame by octet
+counting (`LENGTH SP MESSAGE`, RFC 6587 and RFC 5425), so a payload needs no escaping for its line
+breaks; UDP sends one message per datagram. A message over `max_message_bytes` (default 65000, the
+largest datagram; set the limit of your collector, rsyslog and syslog-ng take 8192 by default) is
+dropped and counted, not cut. TLS verifies the server against the system roots and `ca_file`, at
+TLS 1.2 or later, and presents a client certificate when `client_cert_file` and `client_key_file`
+are given.
+
+**OTLP/HTTP** posts the OTLP JSON encoding of the events (the encoder of
+[`report --otlp`](opentelemetry.md), extended to every kind of event) to `{url}/v1/logs`: one
+resource per device (`host.name`, `service.name` `agent-tag`), one log record per event with the
+event name `agent_tag.<kind>`, a severity, the agent as `gen_ai.agent.id` and `gen_ai.agent.name`
+and every other member as `agent_tag.*`. 429, 502, 503 and 504 are retried as the specification
+says, a partial success is logged and not retried, and the headers are secrets: write
+`"headers": {"Authorization": "env:AGENT_TAG_OTLP_AUTHORIZATION"}`.
+
+```json
+"targets": {
+  "splunk": { "type": "splunk-hec", "url": "https://splunk.example.com:8088", "token": "env:AGENT_TAG_SPLUNK_HEC_TOKEN", "index": "agent_tag" },
+  "syslog": { "type": "syslog", "address": "syslog.example.com:6514", "transport": "tls", "format": "cef", "tls": { "ca_file": "root-ca.pem" } },
+  "otel": { "type": "otlp-http", "url": "https://otel-collector.example.com:4318", "headers": { "Authorization": "env:AGENT_TAG_OTLP_AUTHORIZATION" } }
+}
+```
+
+Run it as a service (`agent-tag forward --to splunk`) or from cron
+(`* * * * * agent-tag forward --to splunk --once`).
+
+Sources read for the event targets (2026-12-06): the Splunk
+[event format](https://help.splunk.com/en/splunk-enterprise/get-data-in/collect-http-event-data/format-events-for-http-event-collector)
+and [status codes](https://help.splunk.com/en/splunk-cloud-platform/get-started/get-data-in/10.5.2605/get-data-with-http-event-collector/troubleshoot-http-event-collector),
+the Azure Monitor [Logs Ingestion API](https://learn.microsoft.com/en-us/azure/azure-monitor/logs/logs-ingestion-api-overview)
+and its [service limits](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/service-limits),
+the [OTLP specification](https://opentelemetry.io/docs/specs/otlp/), RFC 5424, RFC 5425, RFC 5426
+and RFC 6587.
+
 ## osquery results logs
 
 The `osquery` source reads the results logs of osqueryd's filesystem logger from files on this
@@ -236,6 +345,7 @@ For a container or a plain long-running process, `--interval 1h` does the same w
 | --- | --- | --- |
 | Contract tests, `internal/connector/*/contract_test.go` (all three operating systems) | Each connector against an `httptest` server that replays the documented response shapes: paging (cursor, or slices split when a page is full), 429 with `Retry-After` (the wait taken equals the header), an expired token replaced once, a failure mid-window that keeps the completed slices, partial push failures reported with counts. Pulled scenario fixtures yield the expected verdicts. | That a live tenant answers as its documentation says (field types, limits, error shapes) |
 | Inventory contract tests, `internal/connector/defender/inventory_test.go` | The `defender-agentsinfo` source replays a paged runHuntingQuery response: a part that comes back full is read again as two parts, every agent arrives once, the queries carry the part and the lookback, a failing part fails the pull without leaking a secret | A tenant with more than 100,000 local agent profiles |
+| Event target contract tests, `internal/connector/{splunk,sentinel,otlp,syslog}` and `internal/forward` | The four event targets against servers that replay the documented shapes (URL, headers, auth, body, batch size, 429 and 5xx with back-off, bad token, partial success) and against local TCP, UDP and TLS (generated certificate) listeners that parse the syslog frames; the cursor of `forward` across a failure, a kill, a rotation, and a deleted, edited, truncated or replaced record; `e2e/forward_test.go` kills the real binary after 100 records and checks that the collector ends with exactly 150 events with distinct `seq` | A live Splunk, Sentinel workspace, syslog collector or OTLP backend |
 | Runner tests, `internal/connector/runner_test.go` | Checkpoints after a partial failure, resuming from checkpoint minus overlap without duplicates, pruning to the lookback, a changed configuration starting over, slice splitting | |
 | Redaction, `e2e/connectors_test.go` | The real binary against servers that echo the client secret, the access token, the basic credentials and the signed upload URL in their errors: none of them reaches stdout, stderr, the output files, the state or the home; a failed source blocks the push; a literal secret in the configuration is refused | |
 | Elasticsearch in CI, job "Elastic connector (Elasticsearch container)" (`scripts/validate-elastic.sh`, `e2e/elastic_test.go`) | The binary pulls the Elastic Defend fixture from a real single-node Elasticsearch through ES\|QL, reconciles, pushes the lookup index with a least-privilege user, and a `LOOKUP JOIN` over the agent processes returns exactly the unverified agents of the scenario (the six failed claims and the untagged agent); a second run replaces the rows | Elastic Cloud, other versions than the pinned 9.5.7, production data |
