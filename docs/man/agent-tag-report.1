@@ -13,11 +13,15 @@ and per host, the timeline of launches and a list of what to do. The files are w
 \-\-json' and 'agent\-tag reconcile \-\-format json' wrote (or reconcile.json from its \-\-out directory)
 and gateway logs; '\-' reads stdin. Without files the report scans this machine. The HTML report is
 one file with its own styles and charts: it opens offline, prints cleanly and loads nothing from the
-network. Without \-\-out, \-\-html and \-\-md, the Markdown report goes to stdout.
+network. With \-\-compare <earlier report> it also says what changed since then. Without \-\-out, \-\-html
+and \-\-md, the Markdown report goes to stdout.
 .SH OPTIONS
 .TP
 \fB\-\-catalog\fR \fIstring\fR
 agent catalog file (default: the built\-in catalog, catalog/agents.json)
+.TP
+\fB\-\-compare\fR \fIstring\fR
+an earlier report (a scan or reconcile JSON file, or a fleet directory of snapshots): the report then says what changed since: new untagged agents, new foreign tags, tags that started failing, hosts that went silent
 .TP
 \fB\-\-fail\fR
 exit 1 when any agent is untagged, foreign or has an invalid claim

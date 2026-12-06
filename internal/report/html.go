@@ -33,6 +33,7 @@ func (r *Report) WriteHTML(w io.Writer) error {
 	} else {
 		r.htmlSummary(&b)
 		r.htmlAttention(&b)
+		r.htmlDiff(&b)
 		r.htmlActions(&b)
 		r.htmlEntities(&b, "owners", "By owner", "Owner", r.Owners, "Hosts", "who the agents belong to")
 		r.htmlEntities(&b, "hosts", "By host", "Host", r.Hosts, "Owners", "where the agents run")
@@ -70,6 +71,9 @@ func (r *Report) htmlHeader(b *strings.Builder) {
 	b.WriteString("<nav aria-label=\"Sections\">")
 	if !r.GatewayOnly {
 		b.WriteString("<a href=\"#attention\">Attention</a>")
+		if r.Diff != nil {
+			b.WriteString("<a href=\"#changes\">What changed</a>")
+		}
 	}
 	b.WriteString("<a href=\"#actions\">What to do</a>")
 	if !r.GatewayOnly {
@@ -376,7 +380,7 @@ func (r *Report) htmlTimeline(b *strings.Builder) {
 	fmt.Fprintf(b, "<h3>Latest launches</h3>\n<div class=\"scroll\"><table class=\"compact stack\">\n<thead><tr><th scope=\"col\">Started</th><th scope=\"col\">Verdict</th><th scope=\"col\">Agent</th><th scope=\"col\">Host</th><th scope=\"col\">Owner</th></tr></thead>\n<tbody>\n")
 	for _, a := range launches[:n] {
 		fmt.Fprintf(b, "<tr><td class=\"nowrap c-time\">%s</td><td class=\"c-verdict\"><span class=\"badge %s\">%s</span></td><td class=\"c-agent\">%s</td><td class=\"c-host\">%s</td><td class=\"c-owner opt\">%s</td></tr>\n",
-			esc(timeText(a.Row.Start)), groupClass(a.Group), esc(a.Group.Name()), esc(AgentLabel(&a.Row)), esc(deviceOr(a.Row.Device)), esc(OwnerLabel(&a.Row)))
+			esc(timeText(a.Row.Start)), groupClass(a.Group), esc(a.Group.Name()), esc(AgentLabel(&a.Row)), esc(deviceOr(a.Host)), esc(OwnerLabel(&a.Row)))
 	}
 	b.WriteString("</tbody></table></div>\n</section>\n")
 }
@@ -502,7 +506,7 @@ func (r *Report) htmlVerified(b *strings.Builder) {
 			mine = " <span class=\"mine\">mine</span>"
 		}
 		fmt.Fprintf(b, "<tr><td class=\"nowrap c-time\">%s</td><td class=\"c-agent\">%s</td><td class=\"c-host\">%s</td><td class=\"c-owner\">%s%s</td><td class=\"opt\">%s</td><td class=\"opt\">%s</td></tr>\n",
-			esc(timeText(a.Row.Start)), esc(AgentLabel(&a.Row)), esc(deviceOr(a.Row.Device)), esc(OwnerLabel(&a.Row)), mine, esc(a.Row.Launch), esc(a.Row.Purpose))
+			esc(timeText(a.Row.Start)), esc(AgentLabel(&a.Row)), esc(deviceOr(a.Host)), esc(OwnerLabel(&a.Row)), mine, esc(a.Row.Launch), esc(a.Row.Purpose))
 	}
 	b.WriteString("</tbody></table></div>\n</details>\n</section>\n")
 }

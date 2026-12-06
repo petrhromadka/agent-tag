@@ -9,6 +9,10 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/petrhromadka/agent-tag/internal/fleet"
+	"github.com/petrhromadka/agent-tag/internal/fleet/synth"
 )
 
 // The tests in this file pin the promises of docs/dashboard.md ("What
@@ -28,7 +32,12 @@ func guardSource(t *testing.T) Source {
 	write(t, report, `{"v":1,"counts":{"agents":0},"processes":[]}`)
 	write(t, gw, `{"v":1,"time":"2026-12-01T10:00:00Z","decision":"forwarded","owner":"`+secret+`"}`+"\n")
 	write(t, log, `{"v":1,"event":"launch","time":"2026-12-01T10:00:00Z","owner":"`+secret+`"}`+"\n")
-	return Source{
+	fleetDir := filepath.Join(dir, "fleet")
+	if _, err := synth.WriteSnapshot(fleetDir, synth.Snap{Host: "guard-" + secret, DeviceID: "ht1:guard", At: time.Now().Add(-time.Hour),
+		Agents: []synth.Spec{{Name: "cursor", Class: fleet.Untagged, PID: 7, Owner: secret}}}); err != nil {
+		t.Fatal(err)
+	}
+	return Source{Fleet: fleetDir,
 		Version: "test", Device: "dev-" + secret, Home: filepath.Join(dir, secret),
 		Scan:      func(context.Context) (*ScanResult, error) { return sampleScan(), nil },
 		Tags:      func() ([]Tag, error) { return []Tag{{ID: "agt2_x", Owner: secret, Status: "valid"}}, nil },
@@ -155,6 +164,11 @@ func TestGuardMatrix(t *testing.T) {
 		{"/", 200}, {"/index.html", 200}, {"/core.js", 200}, {"/app.css", 200}, {"/favicon.svg", 200}, {"/main.js", 200},
 		{"/api/meta", 200}, {"/api/scan", 200}, {"/api/tags", 200}, {"/api/revoked", 200},
 		{"/api/launches", 200}, {"/api/launches?limit=5", 200}, {"/api/report", 200}, {"/api/gateway", 200},
+		{"/fleet.js", 200}, {"/hosts.js", 200}, {"/fleet.css", 200},
+		{"/api/fleet", 200}, {"/api/fleet?days=7", 200}, {"/api/fleet?days=0", 400}, {"/api/fleet/hosts", 200},
+		{"/api/fleet/changes", 200}, {"/api/fleet/changes?from=2020-01-01&to=latest", 200}, {"/api/fleet/changes?from=latest", 400},
+		{"/api/fleet/host?key=id%3Aht1%3Aguard", 200}, {"/api/fleet/host?key=id%3Anobody", 404}, {"/api/fleet/host", 400},
+		{"/api/fleet/", 404}, {"/api/fleet/hosts/", 404}, {"/api/fleet/other", 404},
 		{"/nothing", 404}, {"/api/nothing", 404}, {"/api/", 404}, {"/core.js/", 404}, {"/CORE.JS", 404},
 	}
 	wrong := []struct {

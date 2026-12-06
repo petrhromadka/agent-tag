@@ -7,6 +7,18 @@
   "required": ["v", "inputs", "counts", "processes"],
   "properties": {
     "v": {"const": 1},
+    "snapshot": {
+      "type": "object",
+      "description": "Provenance of a report written by 'agent-tag snapshot'; other writers omit it. A fleet directory is ordered by it.",
+      "required": ["time", "host"],
+      "properties": {
+        "time": {"type": "string", "format": "date-time", "description": "When the process table was read (RFC 3339, UTC)."},
+        "host": {"type": "string", "description": "The host name as the machine reports it."},
+        "device_id": {"type": "string", "description": "Stable id of the host; omitted when none could be read."},
+        "device_id_source": {"type": "string", "description": "Where the id came from: machine, flag or env."},
+        "version": {"type": "string", "description": "The agent-tag that wrote the snapshot."}
+      }
+    },
     "inputs": {
       "type": "array",
       "items": {
@@ -42,6 +54,7 @@
         "type": "object",
         "required": ["device", "pid", "start", "role", "verdict", "mine", "sources"],
         "properties": {
+          "device_id": {"type": "string", "description": "The telemetry's stable id of the device (Defender DeviceId, Falcon aid, Elastic host.id, or the device id of 'agent-tag snapshot'), when the input has one. It survives a rename, so a fleet view counts a renamed host once."},
           "device": {"type": "string", "description": "Device name in lower case; a short name is replaced by the one fully qualified name that starts with it, when the input has exactly one."},
           "pid": {"type": "integer"},
           "start": {"type": "string", "description": "Process creation time, RFC 3339 UTC, as the first input that recorded it wrote it (empty when no input recorded one)."},

@@ -224,7 +224,7 @@ func plural(n int, one, many string) string {
 func hostList(as []*Agent) string {
 	set := map[string]bool{}
 	for _, a := range as {
-		set[a.Row.Device] = true
+		set[a.Host] = true
 	}
 	hosts := sortedKeys(set)
 	if len(hosts) == 0 || (len(hosts) == 1 && hosts[0] == "") {

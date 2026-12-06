@@ -105,6 +105,9 @@ td.g-invalid-c{color:var(--invalid);font-weight:700}td.g-untagged-c{color:var(--
 .mine{font-size:11.5px;font-weight:600;color:var(--verified);background:var(--verified-t);border-radius:4px;padding:0 5px;margin-left:4px}
 .more{color:var(--muted);font-size:13px;list-style:none}
 .chart{margin:0}
+.chg-bad{color:var(--invalid)}.chg-warn{color:var(--untagged)}.chg-info{color:var(--other)}.chg-good{color:var(--verified)}
+.chg-n{font:600 12.5px var(--sans);color:var(--muted);border:1px solid var(--line);border-radius:99px;padding:1px 8px;margin-left:6px;vertical-align:middle}
+.chg th[scope=row]{font-weight:600}
 .timeline{display:block;width:100%;height:auto}
 .timeline.narrow{display:none}
 .timeline .grid{stroke:var(--line);stroke-width:1}

@@ -1,0 +1,52 @@
+.TH AGENT\-TAG\-SNAPSHOT 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-snapshot \- write a timestamped snapshot of this machine's agents into a fleet directory
+.SH SYNOPSIS
+.B agent\-tag
+snapshot [flags]
+.SH DESCRIPTION
+.PP
+Write a timestamped snapshot of this machine's agents into a fleet directory.
+.PP
+Scans this machine (as 'agent\-tag scan') and writes the verdicts as one file, named after the host
+and the time, into \-\-out: a reconcile report with the time, the host name and a stable device id of
+this machine. Run it from cron or a timer, and let the directory reach one place by any transport (a
+file share, rsync, a CI artifact): 'agent\-tag dashboard \-\-fleet <dir>' then shows every host, how it
+changed over time and what changed between two moments. The device id is the operating system's
+machine id, hashed, so a host that is renamed stays one host; \-\-device\-id sets another.
+.SH OPTIONS
+.TP
+\fB\-\-catalog\fR \fIstring\fR
+agent catalog file (default: the built\-in catalog, catalog/agents.json)
+.TP
+\fB\-\-device\-id\fR \fIstring\fR
+stable id of this host, instead of the machine id (also $AGENT_TAG_DEVICE_ID); a host with an id stays one host when it is renamed
+.TP
+\fB\-\-flat\fR
+write the file into \-\-out itself, not into a directory named after the host
+.TP
+\fB\-\-home\fR \fIstring\fR
+state directory (default $AGENT_TAG_HOME or the user config dir)
+.TP
+\fB\-\-host\fR \fIstring\fR
+name of this host in the snapshot (default the host name)
+.TP
+\fB\-\-json\fR
+print the result as JSON on stdout (no colour, stable keys); errors then go to stderr as JSON too
+.TP
+\fB\-\-launcher\fR \fIvalue\fR
+also accept this agent\-tag build as a genuine launcher: a file or sha256:<hex> (repeatable)
+.TP
+\fB\-\-me\fR \fIvalue\fR
+count tags of this key as mine: a fingerprint or short key id (repeatable; default: the owner keys in your store)
+.TP
+\fB\-\-out\fR \fIstring\fR
+fleet directory to write the snapshot into (required); it is created when it does not exist
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag snapshot \-\-out /srv/fleet/
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

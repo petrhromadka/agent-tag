@@ -1,0 +1,46 @@
+# agent-tag: write one snapshot of this machine's agents into a fleet directory.
+# A recipe, see docs/fleet.md. Started every 30 minutes by agent-tag-snapshot.timer.
+#
+# Runs as root so that it sees every account's agents (a scan of other accounts' processes needs
+# it); it changes nothing but the one directory named in ReadWritePaths.
+#
+# Install (as root):
+#   install -m 0755 agent-tag /usr/local/bin/agent-tag
+#   install -d -m 0755 /srv/fleet
+#   cp agent-tag-snapshot.service agent-tag-snapshot.timer /etc/systemd/system/
+#   systemctl daemon-reload && systemctl enable --now agent-tag-snapshot.timer
+#
+# REPLACE /srv/fleet with the directory that reaches the dashboard (a share, an rsync source).
+
+[Unit]
+Description=agent-tag snapshot: write the verdicts of this machine's agents into a fleet directory
+Documentation=https://github.com/petrhromadka/agent-tag/blob/main/docs/fleet.md
+
+[Service]
+Type=oneshot
+Environment=AGENT_TAG_HOME=/var/lib/agent-tag
+StateDirectory=agent-tag
+StateDirectoryMode=0700
+ExecStart=/usr/local/bin/agent-tag snapshot --out /srv/fleet
+TimeoutStartSec=5min
+
+# Hardening: the run reads the process table and the keys, and writes one directory.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/srv/fleet
+ProtectHome=read-only
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+UMask=0022

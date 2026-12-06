@@ -61,6 +61,7 @@ func (r *Report) WriteMarkdown(w io.Writer) error {
 		}
 
 	}
+	r.mdDiff(&b)
 	b.WriteString("## What to do\n\n")
 	for i, a := range r.Actions {
 		fmt.Fprintf(&b, "%d. **%s**", i+1, mdText(a.Title))
@@ -98,7 +99,7 @@ func (r *Report) WriteMarkdown(w io.Writer) error {
 				if a.Row.Mine {
 					owner += " (mine)"
 				}
-				fmt.Fprintf(&b, "| %s | %s | %s | %s | %s | %s |\n", timeText(a.Row.Start), mdText(AgentLabel(&a.Row)), mdText(deviceOr(a.Row.Device)), owner, mdText(a.Row.Launch), mdText(a.Row.Purpose))
+				fmt.Fprintf(&b, "| %s | %s | %s | %s | %s | %s |\n", timeText(a.Row.Start), mdText(AgentLabel(&a.Row)), mdText(deviceOr(a.Host)), owner, mdText(a.Row.Launch), mdText(a.Row.Purpose))
 			}
 			b.WriteString("\n")
 		}

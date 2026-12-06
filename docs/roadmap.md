@@ -69,6 +69,7 @@ Linux, macOS and Windows.
 | v38 | Action audit: `agent-tag hook` records the tool calls of an agent's own hooks in an action log joined to the tag and launch (done) | A tag that says whose agent it is and nothing about what it did: no record of the commands, files and MCP servers of a launch, the data that CrowdStrike Agent Graph and SentinelOne sell |
 | v46 | Defender `AgentsInfo` as a reconcile input: inventoried-untagged, tagged-not-inventoried and auto-approve findings (done) | Defender's inventory of local agents and the agent-tag verdicts were two lists that never met: no id joins an `AgentsInfo` profile to a process, so an agent Defender knows but nobody tagged, a tagged agent Defender does not know, and an agent running with auto-approve under a tag that does not allow it, were all invisible |
 | v44 | Token Status List revocation (RFC-to-be 10100): a signed `statuslist+jwt` per owner key next to the revocation list, a `status` claim on tags and passports, read by verify, run, reconcile and the gateway (done) | Revocation that only agent-tag can read; a passport whose `status` was never written and whose `export verify` check was always skipped |
+| v47 | Fleet view with history: `agent-tag snapshot`, `dashboard --fleet <dir>` (Fleet, Hosts, Changes), stable device ids, `report --compare` (done) | A report with no history; reports of hosts that name themselves differently counted twice; no view of many hosts, of change over time or of hosts that went silent |
 
 ### v2: Honest baseline
 
@@ -869,7 +870,7 @@ Linux, macOS and Windows.
 - Not done: Firefox and Safari were not tried. Merging reports of several hosts is by process
   identity only (device, process id, start time), so two scans of the same host a minute apart
   count a long-running agent once, but reports from hosts that name themselves differently count
-  twice. The report has no history: comparing two reports is a diff of two files.
+  twice. The report has no history: comparing two reports is a diff of two files (v47 adds the fleet view with history, host identity by device id, and `report --compare`).
 
 ### v30: End-to-end hardening
 
@@ -1310,6 +1311,36 @@ that showed.
   tables, the risks of the active response and the limits.
 - Found by the real API: the `wazuh-cdb` target works unchanged against a 4.14.11 manager, including
   the reload.
+
+### v47: Fleet view with history
+
+- `agent-tag snapshot --out <dir>` ([Fleet view](fleet.md)) scans this machine and writes a
+  reconcile report with the time, the host name and a stable device id (the hashed machine id, or
+  `--device-id`) as `<host>/<host>.<UTC time>.json`, atomically, so cron or a timer can feed a
+  directory that any transport carries to one place.
+- `agent-tag dashboard --fleet <dir>` adds three pages to the dashboard: **Fleet** (totals, hosts to
+  look at first, untagged agents that show up on many hosts, other owners, hosts that went quiet,
+  verdicts per day as an inline SVG chart with keyboard and table access, gateway requests per day),
+  **Hosts** (one row per host: last report, status, verdict mix, 14 days, gateway usage; a page per
+  host) and **Changes** (new untagged agents, new foreign tags, tags that started failing, hosts that
+  went silent, new and returning hosts, what was resolved, between two chosen days). It reads files
+  by size and modification time, only the changed ones again, and lists the directory by the
+  modification times of its directories between full walks.
+- Host identity: reconcile rows carry the telemetry's `device_id` (Defender, Falcon, Elastic,
+  `snapshot`), `report` and the fleet view tell a host by it, and a renamed host is one host.
+  This closes the double counting that v29 listed.
+- `agent-tag report --compare <earlier>` writes the same diff into the HTML, Markdown and JSON
+  report; the earlier report may be a file or a directory of snapshots.
+- Checked: an end-to-end test with the real binary (a snapshot, a renamed host counted once, the
+  changes of a seeded fleet listed exactly, `report --compare`), the guard matrix over the new routes,
+  a test of the contrast of every token pair the pages put on each other (the token file has no
+  literal colour, so the pages inherit it), and a performance test at 500 hosts over 30 days
+  (about 14,500 files): the first answer reads every file in about a second, cached answers take
+  milliseconds and 25 KB compressed. Screenshots at 1280 and 390 pixels in light and dark are in
+  [docs/img/dashboard](img/dashboard/).
+- Not done: see [Fleet view in limits](limits.md#fleet-view). No transport (rsync, upload, push) was
+  built, the directory is unsigned, compressed files are not read, and Firefox, Safari and a screen
+  reader were not tried.
 
 ## Not planned
 

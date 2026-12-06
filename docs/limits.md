@@ -224,3 +224,45 @@ published yet: build from source. What is planned next, and why, is in the [road
     revocation can look later than it was. Registries published by an agent-tag older than v44
     carry no status list, and a machine policy with `require_revocations` refuses their tags that
     have a status claim.
+
+## Fleet view
+
+What [the fleet view](fleet.md) (`snapshot`, `dashboard --fleet`, `report --compare`) shows and does
+not show. These add to the limits above; they do not replace them.
+
+- **A report is the host's own account.** A snapshot is a scan the host wrote about itself, and an
+  EDR export is the EDR's account: a host that is compromised, whose clock is wrong or whose files
+  were replaced in transit says what it likes, and the view cannot tell. The directory has no
+  signatures; protect it as you protect the reports (a share with write access limited to the
+  hosts, or a transport that authenticates them). A report dated more than 36 hours ahead of the
+  dashboard's clock is refused, and the time of a report without a snapshot member comes from its
+  file name or its modification time, which a transport can change.
+- **A host that never reports is invisible.** Silence is only noticed for hosts that reported
+  before; a machine on which `snapshot` was never installed, or whose reports never arrive, is not in
+  the fleet. A host reports at an interval you choose, and between two reports the view is old: it
+  shows each host as of its last report, and calls it silent after `--stale-after` (48 hours by
+  default), however often it was meant to report.
+- **Host identity is as good as the id.** Two hosts cloned from one image share a machine id and
+  would count as one: set `--device-id` or `AGENT_TAG_DEVICE_ID` on them. A host whose reports carry
+  no id (a scan, an EDR export without host ids) is told by its name, so a rename makes a new host;
+  a name an id-host had is joined to it only when exactly one id-host had it, and a short name only
+  when exactly one fully qualified name starts with it. The device id of `snapshot` is the operating
+  system's machine id, hashed: it is stable across reboots and renames, and changes when the
+  machine is reinstalled.
+- **Changes compare processes by id and start time.** An agent that restarts is a new process, so a
+  long-running untagged agent that restarts every day is a "new untagged agent" every day. A change
+  between two moments that fall between two reports of a host is the change between those reports.
+- **Size.** The dashboard reads every file once and keeps a summary of each in memory (a few hundred
+  bytes per report and host); the agents of a report are read again from its file when a page needs
+  them. 14,000 reports (500 hosts, 30 days) answer in about a second after a first read of a second
+  or two and about 50 MB of memory; at the limit of 200,000 files the first read takes
+  a minute or more and the rest is not read at all, which the Fleet page says. Compressed files
+  (`.gz`) are not read. Keep fewer snapshots (`find -mtime +N -delete`) rather than more hardware.
+- **Not tested in a live fleet.** The tests run the real binary on one machine and a generated
+  fleet; `snapshot` was run on Linux. The macOS (`ioreg`) and Windows (`MachineGuid`) readers of
+  the machine id build and are exercised by CI only as far as it runs them; no rsync, share or CI
+  artifact transport was run. The pages were reviewed in Chrome at 1280 and 390 pixels in light and
+  dark, not in Firefox or Safari, and not with a screen reader.
+- **Read-only, loopback.** The pages change nothing, answer only on the loopback interface (or
+  behind the TLS and token you put in front of it), and show process and account names of every host
+  to whoever holds the token.

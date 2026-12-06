@@ -3,12 +3,13 @@
 agent\-tag\-dashboard \- serve a read\-only web dashboard of this machine on 127.0.0.1
 .SH SYNOPSIS
 .B agent\-tag
-dashboard [\-\-listen 127.0.0.1:0] [\-\-report reconcile.json] [\-\-gateway\-log gateway.jsonl] [flags]
+dashboard [\-\-listen 127.0.0.1:0] [\-\-report reconcile.json] [\-\-gateway\-log gateway.jsonl] [\-\-fleet dir] [flags]
 .SH DESCRIPTION
 .PP
 Serves a read\-only web dashboard of this machine: the agents running now with their verdicts (as
 \&'agent\-tag scan'), the tags and revocations it knows, the launch log, and from files you name, a
-reconcile report and a gateway log. It prints a URL with a random access token; open it in a
+reconcile report and a gateway log, and with \-\-fleet the reports of many hosts with their history. It
+prints a URL with a random access token; open it in a
 browser. The dashboard listens on the loopback interface only, needs the token for every request,
 loads nothing from the network, and never changes a tag, a key or a process.
 Stop it with Ctrl+C.
@@ -19,6 +20,9 @@ accept a \-\-listen address that is not on the loopback interface; needs \-\-tok
 .TP
 \fB\-\-catalog\fR \fIstring\fR
 agent catalog file (default: the built\-in catalog, catalog/agents.json)
+.TP
+\fB\-\-fleet\fR \fIstring\fR
+show this directory of reports that hosts drop (snapshots from 'agent\-tag snapshot', scan and reconcile JSON, gateway logs) on the Fleet, Hosts and Changes pages; it is read again when it changes
 .TP
 \fB\-\-gateway\-log\fR \fIstring\fR
 show this gateway log (JSON lines of 'agent\-tag gateway \-\-log') on the Gateway page; it is read again when it changes
@@ -40,6 +44,9 @@ open the URL in the default browser
 .TP
 \fB\-\-report\fR \fIstring\fR
 show this reconcile report (JSON: 'agent\-tag reconcile \-\-format json', 'scan \-\-json') on the Reconcile page; it is read again when it changes
+.TP
+\fB\-\-stale\-after\fR \fIduration\fR
+with \-\-fleet: a host that has not reported for this long is silent (it is late after half of it) (default 48h0m0s)
 .TP
 \fB\-\-token\-file\fR \fIstring\fR
 read the access token from this file (at least 22 characters of letters, digits and \- _ . ~; not readable by other accounts) instead of making a random one
