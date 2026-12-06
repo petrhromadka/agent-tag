@@ -57,6 +57,8 @@ Linux, macOS and Windows.
 | v24 | Attach coverage for every agent with a hook, rules generated from the catalog (done) | Attach for 6 agents; detection lists that drifted from the catalog; no honest per-agent statement of what can be bypassed |
 | v29 | Fleet report: `agent-tag report` (done) | Verdicts nobody could open, print or hand to a colleague: JSON and a terminal listing only |
 | v30 | End-to-end hardening: one scenario across the whole CLI on three OSes (done) | A full life cycle (issue, publish, pull, run, scan, reconcile, report) that no single test exercised; flaky tests |
+| v31 | Wazuh content: rules with MITRE ATT&CK ids on a real manager, verdict records, shared agent configuration, active response (done) | Wazuh rules that had only run in `logtest` on samples; no way to ship the logs; no response to an untagged agent |
+| v32 | Wazuh operations: CI against a manager container, dashboard, `doctor` and `init` awareness, a 15-minute guide (done) | A rules job that checked 6 sample lines; no dashboard; a setup guide that stopped at the rules |
 | v33 | Community and project health files (done) | A public repository with no contribution guide, security policy, code of conduct, issue forms, pull request template, owners file or changelog |
 | v48 | Gateway quotas, structured refusals and verified identity upstream (done) | A gateway that could allow or refuse but not limit: no rate or token budget per tag, owner or purpose; refusals with a message and no reason a script could read; no way to give LiteLLM or a vendor the verified tag for spend reports |
 | v35 | Release automation: a tag-triggered workflow with reproducible builds, SBOM, Sigstore signatures, build provenance, the gateway image on ghcr.io, release notes from the changelog, a dry run, and the version scheme (done) | Releases made by hand with nothing to check them against; roadmap steps that map to no version; `agent-tag version` that cannot say which step a binary is |
@@ -1256,6 +1258,58 @@ Research report gap 13: the IETF draft that the Agent Passport draft recommends 
 - Not done: no fetching over HTTP, no CBOR or CWT form, no `aggregation_uri`, no other status
   type written than `VALID` and `INVALID`, no run against a second implementation
   ([the limits](limits.md#limits), number 23).
+
+### v31: Wazuh content
+
+Proved against a real Wazuh 4.14.11 manager (the `wazuh/wazuh-manager` container), then fixed what
+that showed.
+
+- Rules `rules/wazuh/agent-tag_rules.xml` v2, ids 100800-100863: launcher records, the verdicts of
+  `watch` and the new `agent-verdict` records (levels 3 verified, 5 foreign, 7 untagged, 8 expired,
+  10 claim that does not hold, 12 forged, stolen, replayed or revoked), the reconcile verdict list,
+  the gateway log (100840-100850) and the results of the active response (100860-100863). The
+  alerts that matter carry MITRE ATT&CK ids: T1036 (forged claims), T1550.001 (revoked, expired,
+  replayed tags), T1059 (untagged agents). The ids are in the manager's `mitre.db`; no mapping is
+  claimed for foreign owners and routine events.
+- `agent-tag scan --jsonl FILE` and `agent-tag reconcile --jsonl FILE` write one `agent-verdict`
+  record per agent in the launch log format (`-` is standard output), so a Wazuh agent can ship the
+  verdicts of a scan or a reconcile run without the `watch` service.
+- No decoder is shipped, and the reason is a finding: the built-in `json` decoder wins for lines that
+  start with `{"`, a child decoder of it drops the JSON fields, and only a decoder in the ruleset
+  directory would be tried first, which upgrades and the Docker image replace. The rules key on the
+  members of the record instead. Also found: a rule cannot match the static field `status`, XML
+  comments cannot hold two hyphens, and the first version of the gateway rule used `status`.
+- `deploy/wazuh/agent.conf` (shared agent configuration per operating system, passes
+  `verify-agent-conf`), `deploy/wazuh/install-manager.sh` (rules, the two lists, `<ruleset>`, config
+  test, restart; idempotent).
+- Active response, off by default: `agent-tag respond --wazuh` (flag or kill), the script
+  `agent-tag-ar` (and `.cmd`), `deploy/wazuh/active-response.conf` with both blocks commented out.
+  It acts only on the process the alert names: same id, start time and executable hash, same host,
+  a program of the catalog, never itself or its parent. Rules 100860-100863 read its result.
+- Not done: Windows endpoint blocks and the Windows script have not run on a Windows agent; the
+  active response is not tested on a live fleet.
+
+### v32: Wazuh operations
+
+- `scripts/validate-wazuh.sh` starts the manager container and checks, in order: sample events and
+  events a real `agent-tag` recorded (a genuine launch, refused launches with a revoked and an
+  expired tag, `watch`, `scan --jsonl`, a gateway in front of a stub upstream) in `wazuh-logtest`;
+  the same events through the manager's log collector into `alerts.json` (rule, level, MITRE ids,
+  decoder, every member under `data.`); `verify-agent-conf`; the installer twice; `reconcile --push`
+  through the real API of the manager; the active response through the real `execd`. CI job "wazuh
+  manager (rules, agents, API, active response)". Python helpers in `scripts/wazuh/`, standard
+  library only.
+- `deploy/wazuh/dashboard/agent-tag.ndjson`: 14 OpenSearch Dashboards saved objects (counters,
+  alerts over time, verdicts, MITRE techniques, tables per host, reason, owner, gateway and response,
+  a saved search, the dashboard "agent-tag"). Generated by `internal/wazuhdash`; `go test` checks the
+  structure, the references and that every query names a rule group that exists. Not imported into
+  a running dashboard.
+- `agent-tag doctor` checks, on a machine with a Wazuh agent, that its configuration collects the
+  launch log and finds the active response script; `agent-tag init` prints a hint.
+- `docs/connectors/wazuh.md` rewritten as a step-by-step guide with the field, level and MITRE
+  tables, the risks of the active response and the limits.
+- Found by the real API: the `wazuh-cdb` target works unchanged against a 4.14.11 manager, including
+  the reload.
 
 ## Not planned
 

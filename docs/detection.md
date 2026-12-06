@@ -53,9 +53,11 @@ For fleets without one of those EDRs, [`osquery/agent-tag.conf`](../rules/osquer
 is an osquery pack (catalog agents with their parents and claimed tag, launchers, processes with
 `AGENT_TAG_ID` in their environment, marker files), and
 [`wazuh/agent-tag_rules.xml`](../rules/wazuh/agent-tag_rules.xml) holds Wazuh rules for the launch
-log, including `watch` verdicts, a rule for tag ids in a CDB list of revoked tags, and rules for
-launches whose reconcile verdict the `wazuh-cdb` connector pushed as a CDB list by launch id. See
-[Scan and watch](scan.md#osquery-pack) and [connectors/wazuh.md](connectors/wazuh.md).
+log, the `watch` and `scan --jsonl` verdicts and the gateway log, with MITRE ATT&CK ids, a rule for tag
+ids in a CDB list of revoked tags, and rules for launches whose reconcile verdict the `wazuh-cdb`
+connector pushed as a CDB list by launch id. [deploy/wazuh/](../deploy/wazuh/) adds the shared
+agent configuration, a manager install script, a dashboard and an active response that is off by
+default. See [Scan and watch](scan.md#osquery-pack) and [connectors/wazuh.md](connectors/wazuh.md).
 
 The agent list is the agent catalog, [catalog/agents.json](../catalog/agents.json) (20 agents; list it
 with `agent-tag catalog`), which `reconcile` reads too; see [catalog/README.md](../catalog/README.md).

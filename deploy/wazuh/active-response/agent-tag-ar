@@ -1,0 +1,17 @@
+#!/bin/sh
+# agent-tag active response for Wazuh: Linux and macOS.
+#
+# Wazuh runs this script on the agent that raised an alert, as root, and writes the alert to its standard
+# input. All it does is hand the message to 'agent-tag respond', which checks that the process of the
+# alert is the one running on this machine before it flags or stops it. Install it as
+#   install -o root -g wazuh -m 750 agent-tag-ar /var/ossec/active-response/bin/agent-tag-ar
+# (macOS: /Library/Ossec/active-response/bin/, group wazuh) and make agent-tag available as
+# /usr/local/bin/agent-tag, or set AGENT_TAG_BIN in the environment of the Wazuh agent.
+# It does nothing until the <active-response> of deploy/wazuh/active-response.conf is enabled.
+for bin in "${AGENT_TAG_BIN:-}" /usr/local/bin/agent-tag /opt/homebrew/bin/agent-tag /usr/bin/agent-tag; do
+  if [ -n "$bin" ] && [ -x "$bin" ]; then
+    exec "$bin" respond --wazuh
+  fi
+done
+echo "agent-tag-ar: agent-tag is not installed: put it in /usr/local/bin or set AGENT_TAG_BIN" >&2
+exit 1

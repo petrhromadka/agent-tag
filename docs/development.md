@@ -105,7 +105,10 @@ repository (see [Documentation](#documentation) below).
     `rules/kql/testdata/expected` (`-update-kql` rewrites them; review the diff);
   - `scripts/validate-sigma.sh` runs `sigma check` and converts every Sigma rule to Kusto, Splunk
     and ES|QL with pinned pySigma backends;
-  - `scripts/validate-wazuh.sh` runs the Wazuh rules in a `wazuh-manager` container;
+  - `scripts/validate-wazuh.sh` starts a `wazuh-manager` container and checks the rules on sample and
+    recorded events (logtest and the log collector), `verify-agent-conf`, the `wazuh-cdb` push
+    through the real API and the active response; `go test ./internal/wazuhdash` keeps the dashboard
+    file equal to its generator (`WAZUHDASH_UPDATE=1` rewrites it);
   - `scripts/validate-elastic.sh` starts a single-node Elasticsearch container and runs
     `e2e/elastic_test.go` against it;
   - `scripts/validate-httpsig.sh` is the RFC 9421 interop job: it verifies the signed requests

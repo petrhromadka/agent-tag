@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/petrhromadka/agent-tag/catalog"
+	"github.com/petrhromadka/agent-tag/internal/launchlog"
 	"github.com/petrhromadka/agent-tag/internal/reconcile"
 	"github.com/petrhromadka/agent-tag/internal/registry"
 	"github.com/petrhromadka/agent-tag/internal/store"
@@ -85,6 +86,7 @@ type reconcileJob struct {
 	aliases                  map[string]string
 	cat                      *catalog.Catalog
 	device, out, format      string
+	jsonl                    string
 	ins                      []input
 	// gateways are the --gateway-log files, read again on every run.
 	gateways []string
@@ -124,6 +126,7 @@ func (a *App) reconcile(args []string) int {
 	catalogFile := fs.String("catalog", "", "agent catalog file (default: the built-in catalog, catalog/agents.json)")
 	device := fs.String("device", "", "device name for events that name none (osqueryi output)")
 	out := fs.String("out", "", "write "+outJSON+", "+outCSV+" and "+outMD+" into this directory")
+	jsonl := fs.String("jsonl", "", "append one agent-verdict record per agent of every run (JSON lines, the format of the launch log) to this file, for a log shipper such as the Wazuh agent; '-' prints them on stdout instead of the report")
 	format := fs.String("format", "md", "what to print on stdout without --out: md, json or csv (--json is --format json)")
 	conns := fs.String("connectors", "", "connector configuration file (default: connectors.json in the state directory)")
 	stateDir := fs.String("state", "", "where --from keeps checkpoints and pulled events (default: connector-state in the state directory)")
@@ -155,6 +158,10 @@ func (a *App) reconcile(args []string) int {
 		a.errorf("--format must be md, json or csv")
 		return exitUsage
 	}
+	if *jsonl == "-" && (*format == "json" || *out != "") {
+		a.failf("write the records to a file with --jsonl <file>", "--jsonl - prints on stdout, as --json does, and cannot go with --out either")
+		return exitUsage
+	}
 	if *conns != "" && !connectorMode {
 		a.errorf("--connectors needs --from or --push")
 		return exitUsage
@@ -166,7 +173,7 @@ func (a *App) reconcile(args []string) int {
 	}
 	job := &reconcileJob{a: a, pub: pub, revs: revs, registries: registries, signers: signers,
 		launchSHA256: map[string]bool{}, launchSHA1: map[string]bool{}, aliases: map[string]string{},
-		device: *device, out: *out, format: *format}
+		device: *device, out: *out, format: *format, jsonl: *jsonl}
 	stdin := 0
 	for _, in := range inputs {
 		f, file, ok := strings.Cut(in, ":")
@@ -459,6 +466,14 @@ func (j *reconcileJob) write(rep *reconcile.Report, brief bool) error {
 	c := rep.Counts
 	counts := fmt.Sprintf("%d agents: %d verified (%d mine), %d other owner, %d claim invalid, %d untagged",
 		c.Agents, c.Verified, c.Mine, c.OtherOwner, c.ClaimInvalid, c.Untagged)
+	if j.jsonl != "" {
+		if err := a.writeVerdictRecords(j.jsonl, rep, launchlog.SourceReconcile, "", time.Now()); err != nil {
+			return fmt.Errorf("--jsonl: %w", err)
+		}
+		if j.jsonl == "-" {
+			return nil
+		}
+	}
 	if j.out == "" {
 		if brief {
 			fmt.Fprintln(a.Stdout, counts)

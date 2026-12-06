@@ -24,6 +24,9 @@ state directory (default $AGENT_TAG_HOME or the user config dir)
 \fB\-\-json\fR
 print the result as JSON on stdout (no colour, stable keys); errors then go to stderr as JSON too
 .TP
+\fB\-\-jsonl\fR \fIstring\fR
+append one agent\-verdict record per agent (JSON lines, the format of the launch log) to this file, for a log shipper such as the Wazuh agent; '\-' prints them on stdout instead of the report
+.TP
 \fB\-\-launcher\fR \fIvalue\fR
 also accept this agent\-tag build as a genuine launcher: a file or sha256:<hex> (repeatable)
 .TP

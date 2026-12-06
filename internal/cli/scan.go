@@ -264,6 +264,7 @@ func (a *App) scan(args []string) int {
 	}
 	asJSON := a.jsonFlag(fs)
 	eventsOut := fs.String("events", "", "also write the process snapshot as normalized events to this file, for 'reconcile --input events:<file>' (it holds every process's command line)")
+	jsonl := fs.String("jsonl", "", "append one agent-verdict record per agent (JSON lines, the format of the launch log) to this file, for a log shipper such as the Wazuh agent; '-' prints them on stdout instead of the report")
 	tf := addTrackerFlags(fs, home)
 	pos, code, ok := a.parse(fs, args)
 	if !ok {
@@ -271,6 +272,10 @@ func (a *App) scan(args []string) int {
 	}
 	if len(pos) != 0 {
 		fs.Usage()
+		return exitUsage
+	}
+	if *jsonl == "-" && *asJSON {
+		a.failf("drop --json, or write the records to a file with --jsonl <file>", "--json and --jsonl - both print on stdout")
 		return exitUsage
 	}
 	t, code, ok := a.newTracker(tf)
@@ -289,6 +294,15 @@ func (a *App) scan(args []string) int {
 		if err := writeEvents(*eventsOut, res.events); err != nil {
 			a.errorf("%v", err)
 			return exitInvalid
+		}
+	}
+	if *jsonl != "" {
+		if err := a.writeVerdictRecords(*jsonl, res.rep, launchlog.SourceScan, t.device, res.snap.Time); err != nil {
+			a.errorf("--jsonl: %v", err)
+			return exitInvalid
+		}
+		if *jsonl == "-" {
+			return exitOK
 		}
 	}
 	if *asJSON {

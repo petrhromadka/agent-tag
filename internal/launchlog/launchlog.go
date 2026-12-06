@@ -68,6 +68,18 @@ const (
 	OutcomeSkipped    = "skipped"    // not signalled: this agent-tag process runs inside it
 )
 
+// AgentVerdict is the event of a verdict record that 'scan --jsonl' and
+// 'reconcile --jsonl' write: the verdict of one agent in one scan or one
+// reconcile run, not a change (see Source). They go to a file a log shipper
+// reads, not into the launch log.
+const AgentVerdict = "agent-verdict"
+
+// Sources of an agent-verdict record.
+const (
+	SourceScan      = "scan"
+	SourceReconcile = "reconcile"
+)
+
 // Path returns $AGENT_TAG_LAUNCH_LOG, or launches.jsonl next to the marker
 // directory (".../agent-tag/launches.jsonl" for the default directories).
 func Path(markerDir string) string {
@@ -135,6 +147,10 @@ type Record struct {
 	Action  string `json:"action,omitempty"`
 	Outcome string `json:"outcome,omitempty"`
 	Pids    []int  `json:"pids,omitempty"`
+
+	// Source is the command that made an agent-verdict record: "scan" or
+	// "reconcile".
+	Source string `json:"source,omitempty"`
 }
 
 // Append writes r as one line. The file is created with mode 0600 (and its

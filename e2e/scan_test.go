@@ -192,6 +192,32 @@ func TestScan(t *testing.T) {
 		}
 	}
 
+	// --jsonl - prints one agent-verdict record per agent, the launch log format that log shippers read
+	// (the Wazuh rules key on it), with the same verdicts.
+	records := map[int]verdict{}
+	for _, line := range strings.Split(strings.TrimSpace(e.mustDo("scan", "--launcher", old, "--jsonl", "-")), "\n") {
+		var r struct {
+			V        int    `json:"v"`
+			Event    string `json:"event"`
+			Source   string `json:"source"`
+			Verdict  string `json:"verdict"`
+			Reason   string `json:"reason"`
+			AgentPID int    `json:"agent_pid"`
+		}
+		if err := json.Unmarshal([]byte(line), &r); err != nil {
+			t.Fatalf("scan --jsonl - printed %q: %v", line, err)
+		}
+		if r.V != 1 || r.Event != "agent-verdict" || r.Source != "scan" {
+			t.Errorf("scan --jsonl - record %q: want v 1, event agent-verdict, source scan", line)
+		}
+		records[r.AgentPID] = verdict{"agent", r.Verdict, r.Reason}
+	}
+	for pid, w := range want {
+		if records[pid] != w {
+			t.Errorf("scan --jsonl - pid %d: got %+v, want %+v", pid, records[pid], w)
+		}
+	}
+
 	// The text form lists each agent under its verdict.
 	text := e.mustDo("scan", "--launcher", old)
 	for _, w := range []string{"\nMine\n", "\nClaim invalid\n", "\nUntagged\n", "launcher-not-genuine:", "binding-mismatch:exe:", id} {

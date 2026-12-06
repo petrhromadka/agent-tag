@@ -1,33 +1,47 @@
 <!--
-  agent-tag: Wazuh rules for the agent-tag launch log (launches.jsonl).
+  agent-tag: Wazuh rules for the JSON events agent-tag writes: the launch log (launches.jsonl, with
+  the verdicts of 'agent-tag watch'), the verdict records of 'agent-tag scan' and 'agent-tag reconcile' (flag jsonl), and
+  the gateway log (flag log of 'agent-tag gateway'), and the results of the active response. Rule ids
+  100800-100899.
 
-  STATUS: validated in CI with wazuh-logtest in a wazuh/wazuh-manager 4.14.11 container on sample
-  launch log lines (scripts/validate-wazuh.sh); NOT tested on a live Wazuh deployment.
+  Status: validated in CI against a real wazuh-manager 4.14.11 container (the logtest service for every
+  sample event of testdata/logtest.txt, and a localfile that feeds the same events through the
+  log collector to alerts.json); not tested on a live fleet.
 
-  Install on the Wazuh manager: copy this file to /var/ossec/etc/rules/, write the revoked tag ids
-  as a CDB list to /var/ossec/etc/lists/agent-tag-revoked (the 'agent-tag list' command writes it,
-  see docs/scan.md), add <list>etc/lists/agent-tag-revoked</list> to the <ruleset> section of
-  ossec.conf and restart the manager. On each endpoint, collect the launch log with log_format json.
-  Rules 100830-100833 read a second list, etc/lists/agent-tag-verdicts, which 'agent-tag reconcile'
-  with a push target of type "wazuh-cdb" writes through the Wazuh API: create it first (an empty file is
-  enough: 'touch') and add <list>etc/lists/agent-tag-verdicts</list> to <ruleset> too, because a
-  rule that names a list ossec.conf does not load stops the manager from starting.
+  Setup, in docs/connectors/wazuh.md: copy this file to /var/ossec/etc/rules/, create the two CDB lists
+  (an empty file is enough), add them to <ruleset> in ossec.conf and restart the manager. A rule that
+  names a list ossec.conf does not load keeps the manager from starting, which is why the lists are
+  created first (deploy/wazuh/install-manager.sh does all of it).
 
-  Wazuh's built-in JSON decoder decodes every line; no decoder of its own is needed (and none could
-  take precedence over the built-in one for lines that start with {").
+  There is no decoder file. Wazuh decodes the events with its built-in JSON decoder (decoder name
+  "json"); a decoder of ours cannot take its place, because the built-in one is tried first and a child
+  decoder of it drops the fields it decoded. The rules therefore recognize the events by their members
+  (v, event, time for launch log and verdict records; v, decision, request_bytes for gateway records), and the
+  alerts of all of them carry the group agent_tag.
 
   What the records are: 'start', 'stop', 'refused' and 'attach' are written by the agent-tag launcher
   about itself (self-reported: anything that runs as the user can write such a line). 'agent-start',
-  'agent-change' and 'agent-stop' are written by 'agent-tag watch', which verifies the running agents
-  from the process table; their 'verdict' is checked against the signed tags, but on the endpoint, by
-  the endpoint's own agent-tag. Rule ids 100800-100829 and 100830-100839.
+  'agent-change' and 'agent-stop' are written by 'agent-tag watch', and 'agent-verdict' by
+  'agent-tag scan' and 'agent-tag reconcile' with the jsonl flag: they carry a verdict that the endpoint's
+  own agent-tag checked against the signed tags, or that reconcile reached from EDR telemetry.
+
+  Levels. 3 an agent that checks out or an event worth keeping, 5 a foreign agent, 6 to 8 an agent
+  without a tag and tags that failed for a harmless reason (expired), 10 a claim that does not hold,
+  12 a forged, stolen, replayed or revoked tag. 12 and above is what most Wazuh installations page on.
+
+  MITRE ATT&CK. ATT&CK has no technique for "an AI agent nobody owns", so the mapping is the closest
+  technique of what the evidence is: a process that shows a tag it has no right to is T1036
+  (Masquerading), the use of a revoked, expired, replayed or stolen tag is T1550.001 (Application Access
+  Token), and an untagged agent that runs commands is T1059 (Command and Scripting Interpreter). Rules
+  about foreign owners and routine events carry none.
 -->
 <group name="agent_tag,">
 
+  <!-- Launch log and verdict records: v, event, time. -->
   <rule id="100800" level="0">
     <decoded_as>json</decoded_as>
     <field name="v">^1$</field>
-    <field name="event" type="pcre2">^(start|stop|refused|attach|agent-start|agent-change|agent-stop)$</field>
+    <field name="event" type="pcre2">^(start|stop|refused|attach|agent-start|agent-change|agent-stop|agent-verdict)$</field>
     <field name="time" type="pcre2">^\d{4}-\d\d-\d\dT</field>
     <description>agent-tag launch log record</description>
   </rule>
@@ -35,9 +49,12 @@
   <!-- Revoked tag ids. Defined first and at the highest level, so that it wins over the rules below. -->
   <rule id="100820" level="12">
     <if_sid>100800</if_sid>
-    <field name="event" type="pcre2">^(start|refused|attach|agent-start|agent-change)$</field>
+    <field name="event" type="pcre2">^(start|refused|attach|agent-start|agent-change|agent-verdict)$</field>
     <list field="tag_id" lookup="match_key">etc/lists/agent-tag-revoked</list>
     <description>agent-tag: $(event) of the revoked tag $(tag_id) on $(host)</description>
+    <mitre>
+      <id>T1550.001</id>
+    </mitre>
     <group>agent_tag_revoked,</group>
   </rule>
 
@@ -49,14 +66,17 @@
     launch_id, so the rules below say what reconcile concluded about the launch the record
     describes, on the endpoint's own evidence and the EDR's. A launch id the list does not hold
     (not yet reconciled) matches none of them, and the rules above and below apply.
-    Defined before the launcher rules, so they win over 100801-100804 for a listed launch; the
-    revoked-tag rule 100820 wins over them.
+    Wazuh tries the rules of one level of the tree from the highest level down, so these win over
+    100801-100804 for a listed launch, and the revoked-tag rule 100820 (level 12) wins over them.
   -->
   <rule id="100830" level="11">
     <if_sid>100800</if_sid>
     <field name="event" type="pcre2">^(start|attach|agent-start|agent-change)$</field>
     <list field="launch_id" lookup="match_key_value" check_value="^claim-invalid">etc/lists/agent-tag-verdicts</list>
     <description>agent-tag: launch $(launch_id) of tag $(tag_id) on $(host) is claim-invalid in the reconciled verdicts</description>
+    <mitre>
+      <id>T1036</id>
+    </mitre>
     <group>agent_tag_verdict,agent_tag_claim_invalid,</group>
   </rule>
 
@@ -117,40 +137,94 @@
     <if_sid>100804</if_sid>
     <field name="reason" type="pcre2">\b(revoked|expired)\b</field>
     <description>agent-tag: refused $(launch) under the revoked or expired tag $(tag_id) on $(host): $(reason)</description>
-    <group>agent_tag_refused,</group>
+    <mitre>
+      <id>T1550.001</id>
+    </mitre>
+    <group>agent_tag_refused,agent_tag_stale_tag,</group>
   </rule>
 
-  <!-- Verdicts of 'agent-tag watch'. -->
+  <!-- Five refused launches on one host within ten minutes: someone is trying tags until one works. -->
+  <rule id="100806" level="12" frequency="5" timeframe="600">
+    <if_matched_sid>100804</if_matched_sid>
+    <same_field>host</same_field>
+    <description>agent-tag: five refused launches on $(host) within ten minutes, last under tag $(tag_id): $(reason)</description>
+    <mitre>
+      <id>T1550.001</id>
+    </mitre>
+    <group>agent_tag_refused,agent_tag_repeated_refusal,</group>
+  </rule>
+
+  <!--
+    Verdicts of 'agent-tag watch' (agent-start, agent-change) and of 'scan' and 'reconcile' with the
+    flag jsonl (agent-verdict). A verified agent-verdict is not an alert: the record repeats at every run.
+  -->
   <rule id="100810" level="3">
     <if_sid>100800</if_sid>
     <field name="event" type="pcre2">^agent-(start|change)$</field>
-    <field name="verdict" type="pcre2">^verified$</field>
+    <field name="verdict">^verified$</field>
     <description>agent-tag watch: $(catalog_agent) pid $(agent_pid) on $(host) runs under the verified tag $(tag_id) of $(owner)</description>
     <group>agent_tag_verdict,</group>
   </rule>
 
   <rule id="100811" level="5">
     <if_sid>100800</if_sid>
-    <field name="event" type="pcre2">^agent-(start|change)$</field>
-    <field name="verdict" type="pcre2">^other-owner$</field>
-    <description>agent-tag watch: $(catalog_agent) pid $(agent_pid) on $(host) runs under tag $(tag_id) of another owner, $(owner)</description>
-    <group>agent_tag_verdict,</group>
+    <field name="event" type="pcre2">^agent-(start|change|verdict)$</field>
+    <field name="verdict">^other-owner$</field>
+    <description>agent-tag: $(catalog_agent) pid $(agent_pid) on $(host) runs under tag $(tag_id) of another owner, $(owner)</description>
+    <group>agent_tag_verdict,agent_tag_foreign,</group>
   </rule>
 
   <rule id="100812" level="10">
     <if_sid>100800</if_sid>
-    <field name="event" type="pcre2">^agent-(start|change)$</field>
-    <field name="verdict" type="pcre2">^claim-invalid$</field>
-    <description>agent-tag watch: pid $(agent_pid) on $(host) claims tag $(tag_id), and the claim does not hold: $(reason)</description>
-    <group>agent_tag_verdict,</group>
+    <field name="event" type="pcre2">^agent-(start|change|verdict)$</field>
+    <field name="verdict">^claim-invalid$</field>
+    <description>agent-tag: pid $(agent_pid) on $(host) claims tag $(tag_id), and the claim does not hold: $(reason)</description>
+    <mitre>
+      <id>T1036</id>
+    </mitre>
+    <group>agent_tag_verdict,agent_tag_claim_invalid,</group>
   </rule>
 
-  <rule id="100813" level="6">
+  <!-- A claim that does not hold, by what is wrong with it. -->
+  <rule id="100815" level="12">
+    <if_sid>100812</if_sid>
+    <field name="reason" type="pcre2">^(launcher-not-genuine|bad-signature|binding-mismatch:.+)$</field>
+    <description>agent-tag: pid $(agent_pid) on $(host) shows tag $(tag_id) with a forged or stolen claim: $(reason)</description>
+    <mitre>
+      <id>T1036</id>
+    </mitre>
+    <group>agent_tag_verdict,agent_tag_claim_invalid,agent_tag_forged,</group>
+  </rule>
+
+  <rule id="100816" level="12">
+    <if_sid>100812</if_sid>
+    <field name="reason">^revoked$</field>
+    <description>agent-tag: pid $(agent_pid) on $(host) runs under the revoked tag $(tag_id)</description>
+    <mitre>
+      <id>T1550.001</id>
+    </mitre>
+    <group>agent_tag_verdict,agent_tag_claim_invalid,agent_tag_revoked,</group>
+  </rule>
+
+  <rule id="100817" level="8">
+    <if_sid>100812</if_sid>
+    <field name="reason" type="pcre2">^(expired|not-yet-valid)$</field>
+    <description>agent-tag: pid $(agent_pid) on $(host) runs under tag $(tag_id), which is $(reason)</description>
+    <mitre>
+      <id>T1550.001</id>
+    </mitre>
+    <group>agent_tag_verdict,agent_tag_claim_invalid,agent_tag_stale_tag,</group>
+  </rule>
+
+  <rule id="100813" level="7">
     <if_sid>100800</if_sid>
-    <field name="event" type="pcre2">^agent-(start|change)$</field>
-    <field name="verdict" type="pcre2">^untagged$</field>
-    <description>agent-tag watch: $(catalog_agent) pid $(agent_pid) on $(host) runs without a tag</description>
-    <group>agent_tag_verdict,</group>
+    <field name="event" type="pcre2">^agent-(start|change|verdict)$</field>
+    <field name="verdict">^untagged$</field>
+    <description>agent-tag: $(catalog_agent) pid $(agent_pid) on $(host) runs without a tag</description>
+    <mitre>
+      <id>T1059</id>
+    </mitre>
+    <group>agent_tag_verdict,agent_tag_untagged,</group>
   </rule>
 
   <rule id="100814" level="2">
@@ -158,6 +232,116 @@
     <field name="event" type="pcre2">^agent-stop$</field>
     <description>agent-tag watch: pid $(agent_pid) on $(host) is gone ($(verdict))</description>
     <group>agent_tag_verdict,</group>
+  </rule>
+
+  <!-- Gateway log records: v, decision, request_bytes. (Not status: Wazuh reads a field of that name as its own static field, which a rule cannot match with <field>.) -->
+  <rule id="100840" level="0">
+    <decoded_as>json</decoded_as>
+    <field name="v">^1$</field>
+    <field name="decision" type="pcre2">^(forwarded|rejected|allowed|denied|error)$</field>
+    <field name="request_bytes" type="pcre2">^\d+$</field>
+    <description>agent-tag gateway log record</description>
+  </rule>
+
+  <rule id="100842" level="5">
+    <if_sid>100840</if_sid>
+    <field name="verdict">^other-owner$</field>
+    <description>agent-tag gateway: $(decision) $(method) $(route) of $(agent) under tag $(tag_id) of another owner, $(owner)</description>
+    <group>agent_tag_gateway,agent_tag_foreign,</group>
+  </rule>
+
+  <rule id="100843" level="7">
+    <if_sid>100840</if_sid>
+    <field name="verdict">^untagged$</field>
+    <description>agent-tag gateway: $(decision) $(method) $(route) from $(remote) without a launch proof</description>
+    <group>agent_tag_gateway,agent_tag_untagged,</group>
+  </rule>
+
+  <rule id="100845" level="10">
+    <if_sid>100840</if_sid>
+    <field name="verdict">^claim-invalid$</field>
+    <description>agent-tag gateway: $(decision) $(method) $(route) from $(remote), the proof does not hold: $(reason)</description>
+    <mitre>
+      <id>T1036</id>
+    </mitre>
+    <group>agent_tag_gateway,agent_tag_claim_invalid,</group>
+  </rule>
+
+  <rule id="100846" level="12">
+    <if_sid>100845</if_sid>
+    <field name="reason" type="pcre2">^(bad-signature|signature-invalid|digest-mismatch|launch-cert-invalid|delegation-invalid|undelegated-device|binding-mismatch:.+)$</field>
+    <description>agent-tag gateway: $(decision) $(method) $(route) from $(remote) with a forged proof: $(reason)</description>
+    <mitre>
+      <id>T1036</id>
+    </mitre>
+    <group>agent_tag_gateway,agent_tag_claim_invalid,agent_tag_forged,</group>
+  </rule>
+
+  <rule id="100847" level="12">
+    <if_sid>100845</if_sid>
+    <field name="reason" type="pcre2">^(replay|revoked|delegation-revoked)$</field>
+    <description>agent-tag gateway: $(decision) $(method) $(route) from $(remote) with a replayed or revoked proof: $(reason)</description>
+    <mitre>
+      <id>T1550.001</id>
+    </mitre>
+    <group>agent_tag_gateway,agent_tag_claim_invalid,agent_tag_revoked,</group>
+  </rule>
+
+  <rule id="100848" level="7">
+    <if_sid>100845</if_sid>
+    <field name="reason" type="pcre2">^(stale|expired|not-yet-valid|launch-cert-expired|delegation-expired)$</field>
+    <description>agent-tag gateway: $(decision) $(method) $(route) from $(remote) with a proof that is out of date: $(reason) (check the clocks)</description>
+    <group>agent_tag_gateway,agent_tag_claim_invalid,agent_tag_stale_tag,</group>
+  </rule>
+
+  <rule id="100849" level="9">
+    <if_sid>100845</if_sid>
+    <field name="reason" type="pcre2">^(revocations-stale|nonce-cache-full|verifier-unavailable)$</field>
+    <description>agent-tag gateway: cannot verify a proof ($(reason)), $(decision) $(method) $(route)</description>
+    <group>agent_tag_gateway,agent_tag_operations,</group>
+  </rule>
+
+  <rule id="100850" level="6">
+    <if_sid>100840</if_sid>
+    <field name="policy">^deny$</field>
+    <description>agent-tag gateway: policy rule $(policy_rule) denies $(agent) of $(owner) on $(route) ($(decision)): $(policy_reason)</description>
+    <group>agent_tag_gateway,agent_tag_policy,</group>
+  </rule>
+
+  <!--
+    Results of the active response ('agent-tag respond', the script agent-tag-ar), 100860-100869. The script
+    writes one line per run to active-responses.log of the agent, which Wazuh's own decoder ar_log_json
+    reads; rule 650 is the stock rule of those lines. They exist only where the active response is
+    enabled (docs/connectors/wazuh.md).
+  -->
+  <rule id="100860" level="6">
+    <if_sid>650</if_sid>
+    <field name="ar_result">^flagged$</field>
+    <description>agent-tag active response: flagged $(catalog_agent) pid $(agent_pid) on $(host), verdict $(verdict)</description>
+    <group>agent_tag_response,</group>
+  </rule>
+
+  <rule id="100861" level="8">
+    <if_sid>650</if_sid>
+    <field name="ar_result">^killed$</field>
+    <description>agent-tag active response: stopped $(catalog_agent) pid $(agent_pid) on $(host), verdict $(verdict)</description>
+    <group>agent_tag_response,</group>
+  </rule>
+
+  <rule id="100862" level="7">
+    <if_sid>650</if_sid>
+    <field name="ar_result">^failed$</field>
+    <description>agent-tag active response: could not act on pid $(agent_pid) on $(host): $(ar_reason)</description>
+    <group>agent_tag_response,</group>
+  </rule>
+
+  <!-- The process of the alert is not the one on the machine: a reused process id, or a record that is not true. -->
+  <rule id="100863" level="5">
+    <if_sid>650</if_sid>
+    <field name="ar_result">^skipped$</field>
+    <field name="ar_reason" type="pcre2">started at|SHA-256</field>
+    <description>agent-tag active response: did nothing, pid $(agent_pid) on $(host) is not the process the alert names: $(ar_reason)</description>
+    <group>agent_tag_response,</group>
   </rule>
 
 </group>

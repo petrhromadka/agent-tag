@@ -95,7 +95,7 @@ func (a *App) doctor(args []string) int {
 			"Checks this machine's agent-tag setup and prints a checklist: your keys and their permissions,\n"+
 			"the trust bundle and machine policy, how fresh the pulled registries and revocation lists are,\n"+
 			"whether the attach hooks are installed for the agents found here, whether the launch log can be\n"+
-			"written, and whether the clock is sane. Every warning and failure comes with a fix.\n"+
+			"written (and, on a machine with a Wazuh agent, collected by it), and whether the clock is sane. Every warning and failure comes with a fix.\n"+
 			"Exit status 1 when a check fails (with --strict, also when one warns).\n\nFlags:\n")
 		a.endUsage(fs)
 	}
@@ -160,6 +160,8 @@ func (r *doctorRun) run() {
 	r.hooks()
 	r.section = "Launch log"
 	r.launchLog()
+	r.section = "Wazuh"
+	r.wazuh()
 	r.section = "Clock"
 	r.clock()
 }

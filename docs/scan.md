@@ -305,9 +305,11 @@ directory moved with `$XDG_STATE_HOME` or `$AGENT_TAG_MARKER_DIR`.
 
 ## Wazuh
 
-[rules/wazuh/agent-tag_rules.xml](../rules/wazuh/agent-tag_rules.xml) holds Wazuh rules for the
-launch log (rule ids 100800 to 100833). Wazuh's built-in JSON decoder decodes the lines, so no
-decoder of its own is needed.
+[rules/wazuh/agent-tag_rules.xml](../rules/wazuh/agent-tag_rules.xml) holds Wazuh rules (ids 100800 to
+100863) for the launch log, the verdict records of `scan --jsonl` and `reconcile --jsonl`, the gateway
+log and the results of the active response, with MITRE ATT&CK ids on the alerts that matter. Wazuh's
+built-in JSON decoder decodes the lines; no decoder of its own is possible (see
+[Wazuh](connectors/wazuh.md#why-there-is-no-decoder)). The rules for an endpoint's own records:
 
 | Rule | Level | Fires on |
 | --- | --- | --- |
@@ -315,19 +317,25 @@ decoder of its own is needed.
 | 100802 | 2 | `stop` |
 | 100803 | 3 | `attach` (self-reported) |
 | 100804 | 7 | `refused`: a launcher or attach refused a tag |
-| 100805 | 10 | `refused` because the tag was revoked or expired |
-| 100810 | 3 | watch: an agent runs under a verified tag |
-| 100811 | 5 | watch: an agent runs under another trusted owner's tag |
-| 100812 | 10 | watch: an agent claims a tag and the claim does not hold (`claim-invalid`) |
-| 100813 | 6 | watch: a known agent runs untagged |
-| 100814 | 2 | watch: an agent is gone |
-| 100820 | 12 | any `start`, `refused`, `attach`, `agent-start` or `agent-change` record of a tag id in the CDB list of revoked tags |
-| 100830 | 11 | a record of a launch whose reconcile verdict is `claim-invalid`, in the CDB list `agent-tag-verdicts` the [`wazuh-cdb` connector](connectors/wazuh.md) pushes |
-| 100831 | 6 | `stop` of such a launch |
-| 100832 | 3 | a record of a launch reconcile verified |
-| 100833 | 4 | a record of a launch under another trusted owner's tag, by reconcile's verdict |
+| 100805 | 10 | `refused` because the tag was revoked or expired (T1550.001) |
+| 100806 | 12 | five `refused` records on one host within ten minutes (T1550.001) |
+| 100810 | 3 | watch or scan: an agent runs under a verified tag |
+| 100811 | 5 | an agent runs under another trusted owner's tag |
+| 100812 | 10 | an agent claims a tag and the claim does not hold (`claim-invalid`, T1036) |
+| 100813 | 7 | a known agent runs untagged (T1059) |
+| 100814 | 2 | an agent is gone |
+| 100815 | 12 | the claim is forged or stolen: the launcher is not genuine, the binding or signature does not match (T1036) |
+| 100816 | 12 | the tag is revoked (T1550.001) |
+| 100817 | 8 | the tag is expired or not yet valid (T1550.001) |
+| 100820 | 12 | any record of a tag id in the CDB list of revoked tags (T1550.001) |
+| 100830-100833 | 11, 6, 3, 4 | a record of a launch by the verdict in the CDB list `agent-tag-verdicts` the [`wazuh-cdb` connector](connectors/wazuh.md) pushes |
+| 100840-100850 | 5 to 12 | gateway log records, by the verdict of the launch proof ([Gateway](gateway.md)) |
+| 100860-100863 | 5 to 8 | results of the [active response](connectors/wazuh.md#active-response) |
 
-On each endpoint, ship the launch log with the Wazuh agent:
+The step-by-step setup (rules and lists on the manager, one block of shared `agent.conf` for every
+endpoint, the dashboard, the active response) is in [Wazuh](connectors/wazuh.md); the files are in
+[deploy/wazuh/](../deploy/wazuh/). The short form for one endpoint without the manager's shared
+configuration is a `localfile` of the Wazuh agent:
 
 ```xml
 <localfile>
@@ -338,16 +346,14 @@ On each endpoint, ship the launch log with the Wazuh agent:
 
 (macOS: `/Users/*/Library/Application Support/agent-tag/launches.jsonl`; Windows:
 `C:\Users\*\AppData\Local\agent-tag\launches.jsonl`; or the `$AGENT_TAG_LAUNCH_LOG` of a watch run
-as a service.) On the manager, install the rules and the list of revoked tag ids, then restart
-it:
+as a service.) `scan --jsonl FILE` and `reconcile --jsonl FILE` append one `agent-verdict` record per
+agent to a file a Wazuh agent can collect; `-` writes them to standard output. On the manager, the
+rules, the list of revoked tag ids and the verdict list are installed by `deploy/wazuh/install-manager.sh`:
 
 ```sh
-cp agent-tag_rules.xml /var/ossec/etc/rules/
+sh deploy/wazuh/install-manager.sh
 agent-tag pull https://example.com/alice/registry   # the owners' registries, with their revocation lists
 agent-tag list --revoked --cdb > /var/ossec/etc/lists/agent-tag-revoked
-chown wazuh:wazuh /var/ossec/etc/rules/agent-tag_rules.xml /var/ossec/etc/lists/agent-tag-revoked
-# ossec.conf, in <ruleset>:  <list>etc/lists/agent-tag-revoked</list>
-systemctl restart wazuh-manager
 ```
 
 `agent-tag list --revoked` lists the revoked tag ids of every revocation list this machine
@@ -391,11 +397,12 @@ What CI checks:
   The Windows marker query has not run on Windows.
 - **Wazuh** (Linux; `scripts/validate-wazuh.sh`): in a `wazuh/wazuh-manager` 4.14.11 container,
   `wazuh-logtest` decodes every sample line of
-  [rules/wazuh/testdata/logtest.txt](../rules/wazuh/testdata/logtest.txt) with the JSON decoder
-  and fires its rule at its level. A launch of a revoked tag that a real agent-tag refused fires
-  the CDB rule with the list that `agent-tag list --revoked --cdb` wrote, and the verdict-list
-  rules fire with a sample list in the format the `wazuh-cdb` connector writes. `go test ./rules`
-  checks that the sample lines are launch log records of the current format.
+  [rules/wazuh/testdata/logtest.txt](../rules/wazuh/testdata/logtest.txt) and every event a real
+  agent-tag wrote (launches, refusals, `watch`, `scan --jsonl`, a gateway) with the JSON decoder, and
+  fires its rule at its level with its MITRE ids; the manager's log collector reads the same events
+  from the files `deploy/wazuh/agent.conf` names into `alerts.json`; the `wazuh-cdb` connector pushes
+  verdicts through the real API; the active response stops an untagged stub agent. `go test ./rules`
+  checks that the sample lines are records of the current format. See [Wazuh](connectors/wazuh.md).
 
 None of this ran on a live osquery fleet or Wazuh deployment.
 

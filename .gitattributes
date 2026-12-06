@@ -21,3 +21,9 @@ docs/attach.md text eol=lf
 internal/telemetry/defender/testdata/export.csv -text
 internal/telemetry/falcon/testdata/falcon-events.csv -text
 internal/telemetry/sysmon/testdata/sysmon-events.xml -text
+# The Wazuh files are copied to Linux managers and endpoints, and the dashboard file is compared byte for
+# byte with what internal/wazuhdash generates: LF everywhere, except the Windows batch file.
+deploy/wazuh/** text eol=lf
+deploy/wazuh/active-response/agent-tag-ar.cmd text eol=crlf
+scripts/wazuh/** text eol=lf
+scripts/validate-wazuh.sh text eol=lf

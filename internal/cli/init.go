@@ -134,6 +134,8 @@ type initResult struct {
 	Hooks       []initHook      `json:"hooks"`
 	Changed     bool            `json:"changed"`
 	Next        []string        `json:"next"`
+	// Wazuh is set on a machine with a Wazuh agent that does not collect the launch log yet.
+	Wazuh string `json:"wazuh,omitempty"`
 }
 
 // initHook is the hook configuration written for one agent.
@@ -401,6 +403,11 @@ func (a *App) init(args []string) int {
 	}
 
 	res.Next = nextCommands(t.ID, res.Hooks, found)
+	if note := wazuhNote(); note != "" {
+		res.Wazuh = note
+		fmt.Fprintln(out)
+		fmt.Fprintln(out, note)
+	}
 	fmt.Fprintln(out)
 	if res.Changed {
 		fmt.Fprintln(out, st.green("Done.")+" Next:")

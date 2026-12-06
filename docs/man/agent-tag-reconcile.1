@@ -51,6 +51,9 @@ with \-\-from: run again every interval (e.g. 1h) until stopped; without it, run
 \fB\-\-json\fR
 print the result as JSON on stdout (no colour, stable keys); errors then go to stderr as JSON too
 .TP
+\fB\-\-jsonl\fR \fIstring\fR
+append one agent\-verdict record per agent of every run (JSON lines, the format of the launch log) to this file, for a log shipper such as the Wazuh agent; '\-' prints them on stdout instead of the report
+.TP
 \fB\-\-launcher\fR \fIvalue\fR
 accept this agent\-tag build as a genuine launcher: a file or sha256:<hex> (repeatable)
 .TP
