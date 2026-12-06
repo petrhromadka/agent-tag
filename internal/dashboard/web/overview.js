@@ -41,6 +41,7 @@
   function reasonText(r) {
     if (!r) return '';
     if (REASONS[r]) return REASONS[r];
+    if (r.startsWith('ssf:')) return 'SSF: ' + r.slice(4);
     if (r.startsWith('binding-mismatch:')) {
       const kind = r.slice('binding-mismatch:'.length);
       return 'The tag is bound to ' + (BOUND_TO[kind] || 'something else');

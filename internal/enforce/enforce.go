@@ -81,6 +81,15 @@ const ReasonUntagged = "untagged"
 // tag says.
 const ReasonHalted = "halted"
 
+// ReasonSSFPrefix starts the reason of a tagged agent that a Shared Signals
+// event revokes (docs/shared-signals.md): "ssf:" and the event's name, for
+// example ssf:session-revoked. The Detail names the transmitter ("SSF:
+// session-revoked from https://idp.example.com/").
+const ReasonSSFPrefix = "ssf:"
+
+// IsSSF reports whether a reason is that of a Shared Signals event.
+func IsSSF(reason string) bool { return strings.HasPrefix(reason, ReasonSSFPrefix) }
+
 // Finding is an agent the enforcer acts on.
 type Finding struct {
 	// Reason is why: revoked, expired, not-yet-valid, binding-mismatch:<kind>

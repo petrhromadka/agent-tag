@@ -101,6 +101,22 @@ type EventTarget interface {
 	Check(ctx context.Context) error
 }
 
+// SignalTarget receives Security Event Tokens: a Shared Signals receiver's
+// push endpoint (RFC 8935). 'agent-tag revoke' and 'watch --enforce' hand it
+// the signed token of each signal they emit, one request per token. The type
+// is in the connector configuration's "targets" like the others; the other
+// commands refuse it.
+type SignalTarget interface {
+	// Deliver posts one signed SET (a compact JWS) to the receiver. jti is the
+	// token's id, which the target names in its log. The call retries a 5xx
+	// and a rate limit with back-off, so a nil return means the receiver
+	// answered 202 Accepted.
+	Deliver(ctx context.Context, set []byte, jti string) error
+	// Check probes the receiver without sending a token: whether the URL is
+	// valid and the credentials are present. It is what 'doctor' runs.
+	Check(ctx context.Context) error
+}
+
 // ErrUnverifiable is what Check of a target wraps when the transport has no way
 // to tell whether anything receives (UDP syslog): the address resolves, and
 // that is all that can be known.
@@ -228,6 +244,9 @@ type TargetFactory func(raw json.RawMessage, env *Env) (Target, error)
 // EventFactory builds an event target from its configuration.
 type EventFactory func(raw json.RawMessage, env *Env) (EventTarget, error)
 
+// SignalFactory builds a signal target from its configuration.
+type SignalFactory func(raw json.RawMessage, env *Env) (SignalTarget, error)
+
 // Registry maps connector types to factories.
 type Registry struct {
 	Sources map[string]SourceFactory
@@ -238,6 +257,10 @@ type Registry struct {
 	// Events are the targets of 'agent-tag forward', named in "targets" of the
 	// configuration file like the others.
 	Events map[string]EventFactory
+	// Signals are the targets that 'agent-tag revoke' and 'watch --enforce'
+	// push Security Event Tokens to (docs/shared-signals.md), named in
+	// "targets" of the configuration file like the others.
+	Signals map[string]SignalFactory
 }
 
 // Decode reads a connector's configuration into v, refusing unknown
@@ -408,6 +431,9 @@ func (f *File) Target(name string, reg Registry, env Env) (NamedTarget, error) {
 	if reg.Events[typ] != nil {
 		return NamedTarget{}, fmt.Errorf("target %q: type %q sends events, not verdicts: use 'agent-tag forward --to %s' (verdict targets: %s)", name, typ, name, keys(reg.Targets))
 	}
+	if reg.Signals[typ] != nil {
+		return NamedTarget{}, fmt.Errorf("target %q: type %q pushes Security Event Tokens, not verdicts: it is a receiver in the transmitter section of the Shared Signals configuration (docs/shared-signals.md)", name, typ)
+	}
 	mk := reg.Targets[typ]
 	if mk == nil {
 		return NamedTarget{}, fmt.Errorf("target %q: unknown type %q (types: %s)", name, typ, keys(reg.Targets))
@@ -441,6 +467,9 @@ func (f *File) EventTarget(name string, reg Registry, env Env) (NamedEventTarget
 	}
 	mk := reg.Events[typ]
 	if mk == nil {
+		if reg.Signals[typ] != nil {
+			return NamedEventTarget{}, fmt.Errorf("target %q: type %q pushes Security Event Tokens, not events: it is a receiver in the transmitter section of the Shared Signals configuration (docs/shared-signals.md)", name, typ)
+		}
 		if reg.Targets[typ] != nil {
 			return NamedEventTarget{}, fmt.Errorf("target %q: type %q pushes verdicts, not events: use 'agent-tag reconcile --push %s' (event targets: %s)", name, typ, name, keys(reg.Events))
 		}
@@ -452,6 +481,34 @@ func (f *File) EventTarget(name string, reg Registry, env Env) (NamedEventTarget
 		return NamedEventTarget{}, prefixed("target "+name, err)
 	}
 	return NamedEventTarget{Name: name, Type: typ, Hash: hashOf(raw), Target: t}, nil
+}
+
+// NamedSignalTarget is a configured signal target.
+type NamedSignalTarget struct {
+	Name, Type string
+	Target     SignalTarget
+}
+
+// SignalTarget builds the signal target of the given name.
+func (f *File) SignalTarget(name string, reg Registry, env Env) (NamedSignalTarget, error) {
+	raw, ok := f.Targets[name]
+	if !ok {
+		return NamedSignalTarget{}, fmt.Errorf("no target %q in %s (targets: %s)", name, f.path, keys(f.Targets))
+	}
+	typ, err := typeOf(raw)
+	if err != nil {
+		return NamedSignalTarget{}, fmt.Errorf("target %q: %w", name, err)
+	}
+	mk := reg.Signals[typ]
+	if mk == nil {
+		return NamedSignalTarget{}, fmt.Errorf("target %q: type %q is not a signal target (signal types: %s)", name, typ, keys(reg.Signals))
+	}
+	env.Name, env.Dir = name, f.Dir()
+	t, err := mk(raw, &env)
+	if err != nil {
+		return NamedSignalTarget{}, prefixed("target "+name, err)
+	}
+	return NamedSignalTarget{Name: name, Type: typ, Target: t}, nil
 }
 
 // TargetType returns the type of the target of the given name.

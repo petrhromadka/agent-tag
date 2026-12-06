@@ -51,6 +51,7 @@ on a link or anchor that does not resolve ([Development](development.md#document
 | [SIEM event formats](siem-formats.md) | Verdicts, findings, enforcement records, tool calls, approvals and gateway decisions as OCSF 1.10 JSON lines, CEF and LEEF 2.0: the mapping of every field, the schema pin, the escaping and what is not tested. |
 | [Human approvals](approvals.md) | `require_approval` rules for the hook and the gateway, a separate approver key, `agent-tag approve`, and the Pending views in `top` and the dashboard. |
 | [AuthZEN](authzen.md) | Ask an AuthZEN 1.0 policy decision point from the hook, the gateway and `run`, or be one with `agent-tag pdp serve`. |
+| [Shared Signals](shared-signals.md) | `agent-tag ssf`: CAEP and RISC events out (`revoke`, enforcement stops) and in (a received `session-revoked` stops a running agent), as Security Event Tokens over push, poll or files. |
 | [Emergency halt](halt.md) | `agent-tag halt`: one signed order that the hook, `run`, the gateway and `watch --enforce=stop` obey until it is cleared. |
 | [Scan and watch](scan.md) | The same verdicts on one machine without an EDR, plus the osquery pack and the Wazuh rules. |
 | [Wazuh](connectors/wazuh.md) | A 15-minute guide: rules with MITRE ATT&CK ids, shared agent configuration, manager install script, dashboard, an active response that is off by default, and the connectors. |

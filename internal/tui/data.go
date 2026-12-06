@@ -169,7 +169,11 @@ type Enforced struct {
 func (a *Agent) enforceWord() string {
 	switch {
 	case a.Enforce != nil:
-		return a.Enforce.Reason + ": " + a.Enforce.Outcome
+		reason := a.Enforce.Reason
+		if strings.HasPrefix(reason, "ssf:") {
+			reason = "SSF: " + strings.TrimPrefix(reason, "ssf:") // a received Shared Signals event
+		}
+		return reason + ": " + a.Enforce.Outcome
 	case a.Lapse != "" && a.Class != ClassInvalid:
 		return a.Lapse + ": not enforced"
 	}

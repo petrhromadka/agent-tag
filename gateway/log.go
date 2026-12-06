@@ -75,6 +75,10 @@ type LogRecord struct {
 	// (reason "halted").
 	Halt string `json:"halt,omitempty"`
 
+	// Signal is the jti of the Shared Signals event that refused the request
+	// (reason "ssf-revoked").
+	Signal string `json:"signal,omitempty"`
+
 	// Approval is "required" or "granted" when a require_approval rule of the
 	// policy matched the request (valid proof). ApprovalRule is the rule,
 	// ApprovalRequest the request id ('agent-tag approve' takes it) and, for

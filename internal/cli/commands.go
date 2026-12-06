@@ -15,6 +15,7 @@ import (
 	"github.com/petrhromadka/agent-tag/internal/identity"
 	"github.com/petrhromadka/agent-tag/internal/policy"
 	"github.com/petrhromadka/agent-tag/internal/proc"
+	"github.com/petrhromadka/agent-tag/internal/ssf"
 	"github.com/petrhromadka/agent-tag/internal/statuslist"
 	"github.com/petrhromadka/agent-tag/internal/store"
 	"github.com/petrhromadka/agent-tag/internal/tag"
@@ -23,6 +24,7 @@ import (
 func (a *App) keygen(args []string) int {
 	fs, home := a.flags("keygen")
 	approver := fs.Bool("approver", false, "create an approver key pair instead: the key of a person who approves tool calls and gateway routes ('agent-tag approve'); it cannot sign tags")
+	ssfRSA := fs.Bool("ssf-rsa", false, "create an RSA key (RS256) instead, to sign Shared Signals events with: the CAEP Interoperability Profile requires RS256 of a transmitter (docs/shared-signals.md); it cannot sign tags")
 	asJSON := a.jsonFlag(fs)
 	pos, code, ok := a.parse(fs, args)
 	if !ok {
@@ -32,9 +34,16 @@ func (a *App) keygen(args []string) int {
 		a.errorf("keygen takes no arguments")
 		return exitUsage
 	}
+	if *approver && *ssfRSA {
+		a.errorf("--approver and --ssf-rsa exclude each other")
+		return exitUsage
+	}
 	s, ok := a.open(*home)
 	if !ok {
 		return exitInvalid
+	}
+	if *ssfRSA {
+		return a.ssfKeygen(s, *asJSON)
 	}
 	pub, priv, err := tag.GenerateKey()
 	if err != nil {
@@ -576,6 +585,7 @@ func (a *App) revoke(args []string) int {
 	out := fs.String("out", "", "also write the revocation list to this file, to distribute it")
 	statusOut := fs.String("status-out", "", "also write the status list (RFC-to-be 10100), which a revocation updates too, to this file")
 	refresh := fs.Bool("refresh", false, "revoke nothing new: re-sign the current lists with a new signing time, for verifiers that require a recent list")
+	noSSF := fs.Bool("no-ssf", false, "do not send the Shared Signals event of this revocation (ssf.json in the state directory configures the receivers; docs/shared-signals.md)")
 	asJSON := a.jsonFlag(fs)
 	pos, code, ok := a.parse(fs, args)
 	if !ok {
@@ -699,15 +709,27 @@ func (a *App) revoke(args []string) int {
 		return exitInvalid
 	}
 	total := len(list.Revoked) + len(list.Delegations) + len(list.Receipts)
+	var sent []ssf.Delivery
+	if id != "" && !isDelegation && !isReceipt && !*noSSF {
+		// One SET to each receiver of the Shared Signals configuration, when it
+		// has a transmitter: the revocation is done, so a receiver that cannot
+		// be reached is reported and the SET kept, not a failed revoke.
+		sent = a.ssfEmit(a.ssfEmitter(s), ssf.Occurrence{Kind: ssf.KindRevoke, TagID: id, Reason: *reason, At: time.Unix(now, 0), Links: tagLinks(s, id)})
+	}
 	switch {
 	case *asJSON:
-		return a.printJSON(revokeResult{ID: id, List: kid, Seq: list.Seq, Total: total, Refreshed: id == "", StatusListSeq: stSeq})
+		return a.printJSON(revokeResult{ID: id, List: kid, Seq: list.Seq, Total: total, Refreshed: id == "", StatusListSeq: stSeq, SSF: sent})
 	case id == "":
 		st := a.outStyle()
 		fmt.Fprintf(a.Stdout, "%s revocation list %s (seq %d, %d revoked)%s\n", st.green("re-signed"), kid, list.Seq, total, statusSuffix(stSeq))
 	default:
 		st := a.outStyle()
 		fmt.Fprintf(a.Stdout, "%s %s (list %s, seq %d)%s\n", st.red("revoked"), id, kid, list.Seq, statusSuffix(stSeq))
+		for _, d := range sent {
+			if d.Outcome != ssf.OutcomeSkipped {
+				fmt.Fprintf(a.Stdout, "  signal %s to %s: %s\n", d.Event, d.Receiver, d.Outcome)
+			}
+		}
 	}
 	return exitOK
 }
@@ -771,6 +793,8 @@ type revokeResult struct {
 	StatusListSeq  int64  `json:"status_list_seq,omitempty"`
 	Refreshed      bool   `json:"refreshed,omitempty"`
 	AlreadyRevoked bool   `json:"already_revoked,omitempty"`
+	// SSF is what became of the Shared Signals event sent for each receiver.
+	SSF []ssf.Delivery `json:"ssf,omitempty"`
 }
 
 func (a *App) trust(args []string) int {

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -14,6 +15,8 @@ import (
 	"github.com/petrhromadka/agent-tag/internal/card"
 	"github.com/petrhromadka/agent-tag/internal/proc"
 	"github.com/petrhromadka/agent-tag/internal/registry"
+	"github.com/petrhromadka/agent-tag/internal/safefile"
+	"github.com/petrhromadka/agent-tag/internal/ssf"
 	"github.com/petrhromadka/agent-tag/internal/store"
 	"github.com/petrhromadka/agent-tag/internal/tag"
 )
@@ -127,6 +130,11 @@ func (a *App) publish(args []string) int {
 		a.errorf("%v", err)
 		return exitInvalid
 	}
+	ssfFiles, err := a.publishSSF(s, *to)
+	if err != nil {
+		a.errorf("the Shared Signals metadata is not written: %v", err)
+		return exitInvalid
+	}
 
 	var allowSeq int64
 	var allowed int
@@ -158,6 +166,7 @@ func (a *App) publish(args []string) int {
 		if sigCard != nil {
 			res.SigAgentCard = registry.SigAgentCardPath
 		}
+		res.SSF = ssfFiles
 		if len(revoked) > 0 {
 			res.RevocationSeq, res.Revoked = revoked[0].Seq, len(revoked[0].Revoked)
 		}
@@ -191,8 +200,51 @@ func (a *App) publish(args []string) int {
 	if sigCard != nil {
 		fields = append(fields, field{"agent card", fmt.Sprintf("%s (Signature Agent Card), directory headers in %s", registry.SigAgentCardPath, registry.DirectoryHeaders)})
 	}
+	if len(ssfFiles) > 0 {
+		fields = append(fields, field{"shared signals", strings.Join(ssfFiles, ", ") + " (transmitter metadata and keys, SSF 1.0)"})
+	}
 	writeFields(a.Stdout, st, "  ", fields)
 	return exitOK
+}
+
+// publishSSF writes the Shared Signals transmitter configuration metadata, and
+// the key set its jwks_uri names, into the registry directory when ssf.json has
+// a transmitter: the files a receiver reads at {issuer}/.well-known/ssf-
+// configuration and /.well-known/ssf-jwks.json. It returns the paths written,
+// relative to dir. A machine with no transmitter writes nothing.
+func (a *App) publishSSF(s *store.Store, dir string) ([]string, error) {
+	cfg, err := ssfConfig(s)
+	if err != nil {
+		return nil, err
+	}
+	if cfg == nil || cfg.Transmitter == nil {
+		return nil, nil
+	}
+	t := cfg.Transmitter
+	meta, err := json.MarshalIndent(t.Metadata(), "", "  ")
+	if err != nil {
+		return nil, err
+	}
+	metaPath := strings.TrimPrefix(ssf.WellKnownPath(t.Issuer), "/")
+	if err := safefile.Write(filepath.Join(dir, filepath.FromSlash(metaPath)), append(meta, '\n'), 0o644); err != nil {
+		return nil, err
+	}
+	written := []string{metaPath}
+	if t.JWKSURI == "" {
+		signer, err := ssfSigner(s, cfg)
+		if err != nil {
+			return nil, err
+		}
+		keys, err := ssf.JWKS(signer)
+		if err != nil {
+			return nil, err
+		}
+		if err := safefile.Write(filepath.Join(dir, filepath.FromSlash(ssf.JWKSName)), keys, 0o644); err != nil {
+			return nil, err
+		}
+		written = append(written, ssf.JWKSName)
+	}
+	return written, nil
 }
 
 // readSigAgentCard reads and validates the card publish places beside the key directory. A card
@@ -241,6 +293,9 @@ type publishJSON struct {
 	DeviceKeys    int    `json:"device_keys"`
 	DirectoryFor  string `json:"directory_proof_for,omitempty"`
 	SigAgentCard  string `json:"sig_agent_card,omitempty"`
+	// SSF lists the Shared Signals files written (transmitter configuration
+	// metadata and key set), when ssf.json has a transmitter.
+	SSF []string `json:"ssf,omitempty"`
 }
 
 // deviceKeys lists the device keys of the delegations this owner signed that

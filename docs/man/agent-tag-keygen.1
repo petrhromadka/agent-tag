@@ -22,6 +22,9 @@ state directory (default $AGENT_TAG_HOME or the user config dir)
 .TP
 \fB\-\-json\fR
 print the result as JSON on stdout (no colour, stable keys); errors then go to stderr as JSON too
+.TP
+\fB\-\-ssf\-rsa\fR
+create an RSA key (RS256) instead, to sign Shared Signals events with: the CAEP Interoperability Profile requires RS256 of a transmitter (docs/shared\-signals.md); it cannot sign tags
 .SH EXAMPLES
 .nf
 .RS

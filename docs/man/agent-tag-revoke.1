@@ -22,6 +22,9 @@ print the result as JSON on stdout (no colour, stable keys); errors then go to s
 \fB\-\-key\fR \fIstring\fR
 owner key id, fingerprint or key file (default: the key that issued the tag or delegation)
 .TP
+\fB\-\-no\-ssf\fR
+do not send the Shared Signals event of this revocation (ssf.json in the state directory configures the receivers; docs/shared\-signals.md)
+.TP
 \fB\-\-out\fR \fIstring\fR
 also write the revocation list to this file, to distribute it
 .TP

@@ -1,0 +1,27 @@
+.TH AGENT\-TAG\-SSF\-STATUS 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-ssf\-status \- show the Shared Signals configuration, what waits for receivers and the revocations received
+.SH SYNOPSIS
+.B agent\-tag
+ssf status [flags]
+.SH DESCRIPTION
+.PP
+Show the Shared Signals configuration, what waits for receivers and the revocations received.
+.SH OPTIONS
+.TP
+\fB\-\-config\fR \fIstring\fR
+the Shared Signals configuration (default ssf.json in the state directory)
+.TP
+\fB\-\-home\fR \fIstring\fR
+state directory (default $AGENT_TAG_HOME or the user config dir)
+.TP
+\fB\-\-json\fR
+print the result as JSON on stdout (no colour, stable keys); errors then go to stderr as JSON too
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag ssf status \-\-json
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

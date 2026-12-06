@@ -94,6 +94,7 @@ Linux, macOS and Windows.
 | v58 | Offline verification of foreign agent identity tokens: `internal/jose` (JWS, JWKS and SPIFFE bundles, no new dependency), `agent-tag token verify`, `--identity-token` on `run`, `wrap` and `attach`, the `identity: required` binding, `link: verified` in `scan`, `reconcile`, the passport, the dashboard and `top`, and `gateway --require-identity-token` (done) | A tag that names a SPIFFE ID or an Entra agent id and nothing that checks the agent really holds it: a link was a claim, and nothing separated a verified identity from a typed one |
 | v61 | Cloud and background coding agents: the tag claims `identities`, `repos` and `requesters`; `reconcile --input github-audit:<export>` (GitHub enterprise and organisation audit logs, JSON or NDJSON) and `--input git:<repository>` (commits and their trailers) give each agent session and commit a verdict (`verified`, `other-owner`, `claim-invalid`, `untagged`); a catalog `identity` member and class `cloud` with the documented actors, authors and trailers and their sources; the findings `cloud-agent-untagged` and `cloud-agent-workflow-write`; a "Cloud agents" section in the report and the fleet view (done) | Agents that run on a vendor's servers (Copilot's coding agent, Cursor's Cloud Agents, Devin, Jules, Codex cloud) that no endpoint control could see and nothing judged: their pull requests were as anonymous as the pull request of anybody with a token |
 | v60 | AuthZEN 1.0: the hook (PreToolUse), the gateway (per request) and `run` (per launch) ask an AuthZEN policy decision point (`authzen: {url, timeout, on_error, cache_ttl}` in the hook and gateway policy) with the verified agent as subject, the tool or route as action and resource, and the verdict, the scope result, the launch id and the framework ids as context; the PDP's `context.reason` is in the refusal and in the chained log (`denied:authzen`, `authzen-denied`); `agent-tag pdp serve` answers `/access/v1/evaluation`, `/evaluations` and `/.well-known/authzen-configuration` from the tag's signature, expiry, revocation and scope, the hook deny rules, a halt and a gateway policy file (done) | Policies that could only be written in agent-tag's own files: a team that decides with Cedar, CEL or OPA could not govern a tag's tool calls, and LiteLLM, Envoy or an MCP gateway could not ask what agent-tag knew about one |
+| v59 | Shared Signals: `internal/ssf` (SET, subjects, signing with EdDSA or RS256, transmitter, receiver), `agent-tag ssf serve\|receive\|emit\|flush\|status\|clear\|verify\|jwks`, the `ssf-push` connector target, `revoke` and `watch --enforce` sending CAEP `credential-change` / `session-revoked` and RISC `credential-compromise` to push, poll and file receivers, a received revocation honoured by `watch --enforce` and the gateway (`ssf-revoked`), an optional WISE profile, and `publish` writing the transmitter metadata (done) | A revocation was a fact agent-tag knew and nothing else did, and an identity provider that disabled an agent could not stop its processes on a machine |
 
 ### v2: Honest baseline
 
@@ -2190,6 +2191,28 @@ test that finds the next one.
   against a live organisation or a live vendor; only GitHub; no connector for the audit log (the export is a file you fetch); commit
   signatures are not verified; Devin, Jules and Codex cloud have no documented identity to bind; the SIEM formats, the CSV, `top`
   and the terminal views carry no cloud sessions; enforcement of a cloud agent's access is the organisation's.
+
+### v59: Shared Signals: CAEP and RISC events out and in
+
+- **`internal/ssf`:** the SET (RFC 8417) with a strict receiver profile (`typ: secevent+jwt`, no `exp`, no `sub`, a `sub_id`, one event), the subject
+  identifiers `opaque`, `uri`, `iss_sub` and `complex`, signing with EdDSA (the owner key) or RS256 (`keygen --ssf-rsa`), and verification with the
+  v58 `internal/jose` against key files you configure. Config is `ssf.json` in the state directory; without it nothing is sent or read.
+- **Out:** `revoke` sends one event per receiver, CAEP `credential-change` (`change_type: revoke`) or RISC `credential-compromise` when the reason says
+  so; `watch --enforce` and `enforce` send `session-revoked` for a stop or an expiry, and for a verdict that went from `verified` to `claim-invalid`.
+  Delivery is push (RFC 8935, the `ssf-push` target, retried on 5xx and 429, kept and sent again by `ssf flush`), poll (RFC 8936, `ssf serve` on
+  loopback) or files. Each delivery is an `ssf-emit` record of the launch log. `publish` writes `.well-known/ssf-configuration` and the key set.
+- **In:** `ssf receive` takes SETs from a directory, a loopback push endpoint or a poll; refuses a wrong issuer, audience, signature, algorithm, stale or
+  future `iat`, and a replayed `jti`; stores a revoking SET as its signed JWS and verifies it again on every read. A `session-revoked`,
+  a revoking `credential-change` or a `credential-compromise` naming a tag id, an Entra agent id or a SPIFFE ID is honoured by `watch --enforce`
+  (reason `ssf:<event>`, "SSF: session-revoked from <issuer>" in `top` and the dashboard) and by the gateway (403 `ssf-revoked`). A session event only
+  covers sessions that started before it.
+- **WISE (draft 04):** `credential-revoked` and `workload-disabled`, behind `wise` and a receiver's `profile`.
+- **Tests:** the RFC 8417 example SET, push and poll round trips in httptest, `jti` replay, wrong `iss` and `aud`, an untrusted key, tampering, stale and
+  future `iat`, the subject matching and session scope, planted files, per-receiver failure and `flush`, the connector contract; end-to-end tests
+  of the binary (a SET stops a running tagged stub agent and its child within interval plus grace, the receiver's refusals, subjects by Entra id and
+  SPIFFE ID, the gateway, and `revoke` sending exactly one SET to each of a push receiver (with a 503 first), a poll receiver and a file receiver).
+- Not done: see [Shared Signals in limits](limits.md#shared-signals). No stream management API, no long poll, one event per SET, no key fetching,
+  nothing run against a live Entra, Okta or Google, WISE is a draft, and `credential_type: agent-tag` is not a registered value.
 
 ### v65: Managed settings: generate and verify the vendors' administrator files
 

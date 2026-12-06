@@ -19,6 +19,7 @@ import (
 	"github.com/petrhromadka/agent-tag/internal/chain"
 	"github.com/petrhromadka/agent-tag/internal/halt"
 	"github.com/petrhromadka/agent-tag/internal/jose"
+	"github.com/petrhromadka/agent-tag/internal/ssf"
 	"github.com/petrhromadka/agent-tag/internal/statuslist"
 	"github.com/petrhromadka/agent-tag/internal/store"
 	"github.com/petrhromadka/agent-tag/internal/tag"
@@ -254,10 +255,10 @@ func (a *App) gateway(args []string) int {
 	var handler http.Handler
 	if *authz {
 		handler, err = gateway.NewAuthz(gateway.AuthzConfig{Verifier: verifier, Mode: *mode, Prefix: *authzPrefix,
-			TrustForwarded: *trustForwarded, MaxBody: bodyLimit, Policy: policies, UpstreamIdentity: identity, Approvals: approvals, Halt: gatewayHalt(s), Log: logger, SessionHeaders: sessions})
+			TrustForwarded: *trustForwarded, MaxBody: bodyLimit, Policy: policies, UpstreamIdentity: identity, Approvals: approvals, Halt: gatewayHalt(s), Signals: gatewaySignals(s), Log: logger, SessionHeaders: sessions})
 	} else {
 		handler, err = gateway.NewProxy(gateway.ProxyConfig{Verifier: verifier, Routes: parsed, Mode: *mode,
-			MaxBody: bodyLimit, Policy: policies, UpstreamIdentity: identity, Approvals: approvals, Halt: gatewayHalt(s), Log: logger, SessionHeaders: sessions})
+			MaxBody: bodyLimit, Policy: policies, UpstreamIdentity: identity, Approvals: approvals, Halt: gatewayHalt(s), Signals: gatewaySignals(s), Log: logger, SessionHeaders: sessions})
 	}
 	if err != nil {
 		a.errorf("gateway: %v", err)
@@ -387,6 +388,25 @@ func gatewayHalt(s *store.Store) gateway.HaltFunc {
 			return nil
 		}
 		return &gateway.HaltOrder{ID: e.ID(), Reason: e.Reason()}
+	}
+}
+
+// gatewaySignals returns the gateway's check of the Shared Signals events this
+// machine received (docs/shared-signals.md): whether one revokes the tag or the
+// session of a request's agent. The received events are read, and verified
+// again, at most once a second.
+func gatewaySignals(s *store.Store) gateway.SignalFunc {
+	r := &ssf.Reader{Home: ssfHome(s), TTL: time.Second, Config: func() (*ssf.Config, error) { return ssfConfig(s) }}
+	return func(q gateway.SignalQuery) *gateway.SignalOrder {
+		st := r.State()
+		if len(st.Entries) == 0 {
+			return nil
+		}
+		e := st.For(ssf.Target{TagID: q.TagID, LaunchID: q.LaunchID, Links: q.Links}, q.Launched)
+		if e == nil {
+			return nil
+		}
+		return &gateway.SignalOrder{Event: e.Event, Issuer: e.Issuer, JTI: e.JTI, Reason: oneLine(e.Reason)}
 	}
 }
 

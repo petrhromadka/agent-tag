@@ -1,0 +1,45 @@
+.TH AGENT\-TAG\-SSF\-EMIT 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-ssf\-emit \- send the Security Event Tokens of an occurrence to every configured receiver
+.SH SYNOPSIS
+.B agent\-tag
+ssf emit <tag id> \-\-kind <kind> [flags]
+.SH DESCRIPTION
+.PP
+Send the Security Event Tokens of an occurrence to every configured receiver.
+.PP
+Makes and sends the SETs that 'revoke' and 'watch \-\-enforce' send by themselves, for a tag you name:
+to test a receiver, or to tell it about something agent\-tag did not see. \-\-kind revoke sends CAEP
+credential\-change (change_type revoke), or RISC credential\-compromise when \-\-reason says the
+credential was compromised; expiry, stop and verdict\-change send CAEP session\-revoked. One SET goes
+to each receiver of the transmitter section, signed with the owner key (EdDSA) or the RSA key
+(RS256), pushed through the ssf\-push connector target, queued for polling or written as a file; each
+is recorded in the launch log (ssf\-emit). Exits 1 when a delivery failed; the SET is kept and 'ssf
+flush' sends it again.
+.SH OPTIONS
+.TP
+\fB\-\-config\fR \fIstring\fR
+the Shared Signals configuration (default ssf.json in the state directory)
+.TP
+\fB\-\-home\fR \fIstring\fR
+state directory (default $AGENT_TAG_HOME or the user config dir)
+.TP
+\fB\-\-json\fR
+print the result as JSON on stdout (no colour, stable keys); errors then go to stderr as JSON too
+.TP
+\fB\-\-kind\fR \fIstring\fR
+what happened: revoke, status\-flip, expiry, stop or verdict\-change (required)
+.TP
+\fB\-\-launch\fR \fIstring\fR
+the launch id, for a subject that names the launch too (subject_format complex)
+.TP
+\fB\-\-reason\fR \fIstring\fR
+why, in your words; it goes into the event's reason_admin, and a reason that says the credential was compromised sends RISC credential\-compromise
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag ssf emit agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815 \-\-kind revoke \-\-reason "agent retired"
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)
