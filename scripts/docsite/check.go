@@ -181,17 +181,23 @@ func (c *siteChecker) checkRef(from string, r htmlRef) {
 		return
 	}
 	resource := r.tag != "a"
-	switch {
-	case strings.HasPrefix(dest, "data:") || strings.HasPrefix(dest, "mailto:") || strings.HasPrefix(dest, "javascript:"):
-		return
-	case strings.HasPrefix(dest, "http://") || strings.HasPrefix(dest, "https://") || strings.HasPrefix(dest, "//"):
-		if resource {
-			c.problem("%s: <%s %s=%q> loads from the network", from, r.tag, r.attr, dest)
-		} else {
-			c.external++
+	if u, err := url.Parse(dest); err == nil && (u.Scheme != "" || u.Host != "") {
+		switch strings.ToLower(u.Scheme) {
+		case "http", "https", "": // "" with a host is a network-path reference ("//host/file")
+			if resource {
+				c.problem("%s: <%s %s=%q> loads from the network", from, r.tag, r.attr, dest)
+			} else {
+				c.external++
+			}
+		case "data":
+		default: // mailto:, tel: and the like in a link are not followed; a resource must not use them
+			if resource {
+				c.problem("%s: <%s %s=%q> uses a scheme that is not a file of the site", from, r.tag, r.attr, dest)
+			}
 		}
 		return
-	case strings.HasPrefix(dest, "/"):
+	}
+	if strings.HasPrefix(dest, "/") {
 		c.problem("%s: <%s %s=%q> starts with \"/\" and breaks when the site is opened from a folder", from, r.tag, r.attr, dest)
 		return
 	}
