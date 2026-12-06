@@ -25,6 +25,7 @@ import (
 	"github.com/petrhromadka/agent-tag/internal/reconcile"
 	"github.com/petrhromadka/agent-tag/internal/safefile"
 	"github.com/petrhromadka/agent-tag/internal/scan"
+	"github.com/petrhromadka/agent-tag/internal/siemfmt"
 	"github.com/petrhromadka/agent-tag/internal/store"
 	"github.com/petrhromadka/agent-tag/internal/telemetry"
 )
@@ -267,6 +268,7 @@ func (a *App) scan(args []string) int {
 	invf := addInventoryFlags(fs, false, false)
 	eventsOut := fs.String("events", "", "also write the process snapshot as normalized events to this file, for 'reconcile --input events:<file>' (it holds every process's command line)")
 	jsonl := fs.String("jsonl", "", "append one agent-verdict record per agent (JSON lines, the format of the launch log) to this file, for a log shipper such as the Wazuh agent; '-' prints them on stdout instead of the report")
+	siem := fs.String("format", "", "print one SIEM event per agent and per finding instead of the report: "+siemfmt.Formats+" (docs/siem-formats.md)")
 	tf := addTrackerFlags(fs, home)
 	pos, code, ok := a.parse(fs, args)
 	if !ok {
@@ -279,6 +281,19 @@ func (a *App) scan(args []string) int {
 	if *jsonl == "-" && *asJSON {
 		a.failf("drop --json, or write the records to a file with --jsonl <file>", "--json and --jsonl - both print on stdout")
 		return exitUsage
+	}
+	var siemFormat siemfmt.Format
+	if *siem != "" {
+		f, err := siemfmt.ParseFormat(*siem)
+		switch {
+		case err != nil:
+			a.errorf("--format: %v", err)
+			return exitUsage
+		case *asJSON || *jsonl == "-":
+			a.failf("drop --json and --jsonl -", "--format %s and --json both print on stdout", *siem)
+			return exitUsage
+		}
+		siemFormat = f
 	}
 	t, code, ok := a.newTracker(tf)
 	if !ok {
@@ -320,6 +335,13 @@ func (a *App) scan(args []string) int {
 		if *jsonl == "-" {
 			return exitOK
 		}
+	}
+	if siemFormat != "" {
+		if err := res.rep.WriteSIEM(a.Stdout, siemFormat, res.snap.Time, a.Version); err != nil {
+			a.errorf("%v", err)
+			return exitInvalid
+		}
+		return exitOK
 	}
 	if *asJSON {
 		if err := res.rep.WriteJSON(a.Stdout); err != nil {

@@ -683,6 +683,12 @@ the GenAI semantic conventions v0.1.0, at stability Development ([OpenTelemetry 
 out](opentelemetry.md#out-verdicts-as-opentelemetry-log-records)). The records are timed at the time
 of the run, so this output, unlike the three files, changes from run to run.
 
+**`--format ocsf`, `cef` and `leef`** print one SIEM event per agent (its verdict) and per finding:
+OCSF 1.10 as JSON lines, CEF or LEEF 2.0 as one line each, with the tag id, the owner, the verdict and
+the MITRE ATLAS and OWASP ids. With `--out` they go to `events.ocsf.ndjson`, `events.cef` or
+`events.leef`. See [SIEM event formats](siem-formats.md). They are timed at the time of the run, like
+the OTLP records.
+
 The three files are deterministic: the same inputs give the same bytes on every operating system.
 Reconciling a million events takes seconds; CI checks that it stays under a minute.
 

@@ -1,6 +1,6 @@
 .TH AGENT\-TAG\-AUDIT 1 "" "agent-tag" "agent-tag manual"
 .SH NAME
-agent\-tag\-audit \- check the hash chain and signed checkpoints of the logs; import OpenTelemetry tool events
+agent\-tag\-audit \- check the hash chain and signed checkpoints of the logs; import OpenTelemetry tool events; export the logs as SIEM events
 .SH SYNOPSIS
 .B agent\-tag
 audit verify|seal|import [flags]
@@ -10,6 +10,7 @@ audit verify|seal|import [flags]
 agent\-tag audit verify [<log>...] [flags]
   agent\-tag audit seal [<log>...] [flags]
   agent\-tag audit import otel:<file> [flags]
+  agent\-tag audit export \-\-format ocsf|cef|leef [flags]
 .fi
 .PP
 verify checks the hash chain and the signed checkpoints of the launch log, the action log and the
@@ -18,7 +19,9 @@ do not trust. seal writes a checkpoint now, so that the records written so far a
 waiting for the next one. import reads the OTLP JSON log file of an agent that exports OpenTelemetry events (Claude Code, Codex)
 and appends its tool decisions, tool results and prompts to the action log, the records 'agent\-tag
 hook' would have written, marked source otel. Prompt text, tool arguments, tool output and error
-messages are never copied. Run 'agent\-tag help audit verify', 'audit seal' or 'audit import' for the flags.
+messages are never copied. export writes the launch, action and gateway logs and the approvals as SIEM events
+(OCSF 1.10, CEF or LEEF 2.0; docs/siem\-formats.md). Run 'agent\-tag help audit verify', 'audit seal', 'audit import' or
+\&'audit export' for the flags.
 .PP
 .nf
 Example:

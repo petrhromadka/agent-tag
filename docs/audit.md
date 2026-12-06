@@ -244,6 +244,12 @@ to the Markdown output ([schema](schema/reconcile.schema.json)):
 most calls first, the findings, and entries in *What to do* for findings and for the calls of
 agents whose claim does not hold.
 
+## SIEM events
+
+`agent-tag audit export --format ocsf|cef|leef` writes the launch log, the action log, a gateway log and
+the approvals as events a SIEM ingests, ordered by time, and `evidence export --format` puts the same
+events into a bundle. The mapping of every field is in [SIEM event formats](siem-formats.md).
+
 ## Shipping the log
 
 `actions.jsonl` is JSON lines, like the launch log, so the log shippers the

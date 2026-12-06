@@ -28,6 +28,19 @@ func TestGoldenEvents(t *testing.T) {
 // launch id, a launch that sent nothing through its gateway, and lines that
 // are no records. The outputs are compared byte for byte.
 func TestGoldenGateway(t *testing.T) {
+	rep := gatewayReport(t)
+	scenario.Check(t, rep)
+	scenario.CheckCases(t, rep, scenario.ExtraCases)
+	if rep.LLM == nil || len(rep.LLM.Findings) != 3 {
+		t.Errorf("want three gateway findings, got %+v", rep.LLM)
+	}
+	scenario.Golden(t, rep, "gateway")
+	scenario.GoldenOTLP(t, rep, "gateway")
+}
+
+// gatewayReport reconciles the events scenario with the gateway fixtures.
+func gatewayReport(t *testing.T) *reconcile.Report {
+	t.Helper()
 	r := reconcile.New(scenario.Config())
 	for _, in := range []struct {
 		name string
@@ -52,12 +65,5 @@ func TestGoldenGateway(t *testing.T) {
 	if err := r.ReadGatewayLog(f, "gateway.jsonl"); err != nil {
 		t.Fatal(err)
 	}
-	rep := r.Finish()
-	scenario.Check(t, rep)
-	scenario.CheckCases(t, rep, scenario.ExtraCases)
-	if rep.LLM == nil || len(rep.LLM.Findings) != 3 {
-		t.Errorf("want three gateway findings, got %+v", rep.LLM)
-	}
-	scenario.Golden(t, rep, "gateway")
-	scenario.GoldenOTLP(t, rep, "gateway")
+	return r.Finish()
 }

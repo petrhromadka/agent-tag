@@ -11,6 +11,7 @@ import (
 	"github.com/petrhromadka/agent-tag/internal/fleet"
 	"github.com/petrhromadka/agent-tag/internal/reconcile"
 	"github.com/petrhromadka/agent-tag/internal/report"
+	"github.com/petrhromadka/agent-tag/internal/siemfmt"
 )
 
 // Names of the files 'report --out' writes.
@@ -28,6 +29,11 @@ func (a *App) fleetReport(args []string) int {
 	htmlFile := fs.String("html", "", "write the HTML report to this file ('-' for stdout)")
 	mdFile := fs.String("md", "", "write the Markdown report to this file ('-' for stdout)")
 	otlpFile := fs.String("otlp", "", "write the verdicts as OpenTelemetry log records (OTLP JSON, one export request on one line) to this file ('-' for stdout)")
+	siemFiles := map[siemfmt.Format]*string{
+		siemfmt.FormatOCSF: fs.String("ocsf", "", "write the verdicts and findings as OCSF 1.10 events (JSON lines, docs/siem-formats.md) to this file ('-' for stdout)"),
+		siemfmt.FormatCEF:  fs.String("cef", "", "write the verdicts and findings as CEF lines to this file ('-' for stdout)"),
+		siemfmt.FormatLEEF: fs.String("leef", "", "write the verdicts and findings as LEEF 2.0 lines to this file ('-' for stdout)"),
+	}
 	format := fs.String("format", "", "what to print on stdout when no file is named: md, html or json (default md; --json is --format json)")
 	title := fs.String("title", "Fleet report", "title of the report")
 	generated := fs.String("generated-at", "", "time shown as the generation time (RFC 3339; default now), for reproducible output")
@@ -174,14 +180,20 @@ func (a *App) fleetReport(args []string) int {
 	}
 	rep := report.Build(opt, reports, reportNames, logs, logNames)
 
-	code = a.writeReport(rep, *out, *htmlFile, *mdFile, *otlpFile, *format)
+	siem := map[siemfmt.Format]string{}
+	for f, p := range siemFiles {
+		if *p != "" {
+			siem[f] = *p
+		}
+	}
+	code = a.writeReport(rep, *out, *htmlFile, *mdFile, *otlpFile, siem, *format)
 	if code == exitOK && *fail && rep.Totals.Attention() > 0 {
 		return exitInvalid
 	}
 	return code
 }
 
-func (a *App) writeReport(rep *report.Report, out, htmlFile, mdFile, otlpFile, format string) int {
+func (a *App) writeReport(rep *report.Report, out, htmlFile, mdFile, otlpFile string, siem map[siemfmt.Format]string, format string) int {
 	t := rep.Totals
 	counts := fmt.Sprintf("%d agents on %d host%s: %d verified, %d other owner, %d claim invalid, %d untagged",
 		t.Total, rep.Devices, plurals(rep.Devices), t.Verified, t.Other, t.Invalid, t.Untagged)
@@ -205,6 +217,11 @@ func (a *App) writeReport(rep *report.Report, out, htmlFile, mdFile, otlpFile, f
 	}
 	if otlpFile != "" {
 		targets = append(targets, target{otlpFile, func(w io.Writer) error { return rep.WriteOTLP(w, a.Version) }})
+	}
+	for _, f := range []siemfmt.Format{siemfmt.FormatOCSF, siemfmt.FormatCEF, siemfmt.FormatLEEF} {
+		if p, ok := siem[f]; ok {
+			targets = append(targets, target{p, func(w io.Writer) error { return rep.WriteSIEM(w, f, a.Version) }})
+		}
 	}
 	if len(targets) == 0 {
 		write := rep.WriteMarkdown

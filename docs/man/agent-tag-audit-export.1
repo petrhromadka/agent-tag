@@ -1,0 +1,54 @@
+.TH AGENT\-TAG\-AUDIT\-EXPORT 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-audit\-export \- write the launch, action and gateway logs and the approvals as OCSF 1.10, CEF or LEEF events
+.SH SYNOPSIS
+.B agent\-tag
+audit export \-\-format ocsf|cef|leef [flags]
+.SH DESCRIPTION
+.PP
+Write the launch, action and gateway logs and the approvals as OCSF 1.10, CEF or LEEF events.
+.PP
+Reads the launch log, the action log, a gateway log and the approvals directory and writes one SIEM
+event for each verdict, finding, enforcement record, tool call, approval and gateway decision,
+ordered by time: OCSF 1.10 as JSON lines (Detection Finding 2004, Process Activity 1007, File System
+Activity 1001 and API Activity 6003, with the ai_agent, ai_capability and ai_status objects where
+the schema has them), or CEF or LEEF 2.0, one line each, for a syslog or file input. Each event
+carries the tag id, the launch id, the owner and the MITRE ATLAS and OWASP ids. Text from an agent
+is cleaned and cut before it is written. The logs are only read; 'audit verify' checks their chain.
+docs/siem\-formats.md has the mapping of every field.
+.SH OPTIONS
+.TP
+\fB\-\-action\-log\fR \fIstring\fR
+the action log (default: actions.jsonl next to the launch log)
+.TP
+\fB\-\-approvals\fR \fIstring\fR
+the approvals directory (default: approvals next to the action log, when it exists)
+.TP
+\fB\-\-format\fR \fIstring\fR
+the event format: ocsf, cef or leef (default ocsf)
+.TP
+\fB\-\-gateway\-log\fR \fIstring\fR
+a gateway log to include (a gateway has no default location)
+.TP
+\fB\-\-home\fR \fIstring\fR
+state directory (default $AGENT_TAG_HOME or the user config dir)
+.TP
+\fB\-\-launch\-log\fR \fIstring\fR
+the launch log (default: launches.jsonl in the state directory)
+.TP
+\fB\-\-out\fR \fIstring\fR
+write the events to this file instead of standard output
+.TP
+\fB\-\-since\fR \fIstring\fR
+only records from this time on (RFC 3339)
+.TP
+\fB\-\-until\fR \fIstring\fR
+only records up to this time (RFC 3339)
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag audit export \-\-format ocsf \-\-since 2026\-12\-01T00:00:00Z \-\-out events.ndjson
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

@@ -78,6 +78,7 @@ Linux, macOS and Windows.
 | v37 | UI redesign: dashboard shell, overview with an agent map, agent page, command palette; `top` posture bar and fleet gauge (done) | A dashboard that read as a set of pages, not a security product: no single view of fleet health, no page per agent, no search across pages; a `top` header that counted but did not judge |
 | v57 | Tool scope bound to the tag, and deny rules: a signed `scope` claim (allow and deny lists for tools, classes, commands, paths, outside_workspace, MCP servers and tools, hosts, args), enforced by `agent-tag hook` per agent dialect (exit 2, `denied:scope`, report mode with `would-deny`), `deny` rules in the hook policy that a machine policy keeps, the paths a shell command touches, delegation receipts that only narrow the scope (`scope-widened`), the gateway's route check, and the scope on the agent card, `top` and the timeline (done) | A tag that said who an agent was and how it was started and nothing about what it may do; a `require_approval` rule that only asked, and a `cat ~/.ssh/key` that no path rule saw; a sub-agent whose receipt could not be held to less than its parent's tool access |
 | v53 | OpenTelemetry in and out: `reconcile --input otel:`, `audit import otel:`, the `unaudited-session` finding, `reconcile --format otlp` and `report --otlp`, and the Activity tab of `top` (done) | An audit trail that only existed where an agent's hooks ran, while Claude Code and Codex already export every tool decision and result as OpenTelemetry; verdicts that only agent-tag's own files could carry into an OTLP backend; a `top` that showed who the agents are and not what they did |
+| v54 | SIEM event formats: `--format ocsf\|cef\|leef` on `reconcile`, `scan`, `audit export` (new), `report` and `evidence export`; OCSF 1.10 events checked against a vendored copy of the schema, CEF and LEEF 2.0 with the same fields and correct escaping (done) | Verdicts that left agent-tag only as lookup tables: nothing a SIEM could ingest as events, no ATLAS or OWASP ids on an event, no agent identity in the schema SIEMs are converging on |
 
 | v45 | Threat framework mapping on every verdict, finding, rule and report: `rules/frameworks.json`, MITRE ATLAS v2026.11 and OWASP Agentic, LLM and NHI ids in `reconcile`, `report`, the dashboard, `top` and the generated rules, a coverage table in [the threat model](threat-model.md) (done) | Verdicts, findings and rules that auditors and SOC tickets could not tie to a framework: no ATLAS technique, no OWASP risk on a revoked tag, a permission bypass or an untagged agent, rules with no tags a SIEM could group by, and no honest statement of what agent-tag does not cover |
 | v50 | Agent activity timeline: `#/agent/<launch id>` in the dashboard joins the launch, `watch` verdicts, tool calls, configuration and drift, gateway minutes, processes and enforcement, with filters, an activity chart and the command for every source that is not recorded; the report draws its top agents' timelines as static SVG (done) | A tag that says whose agent it is, a log that says what it did, and no view that joined them: the launch, the tool calls and the gateway requests of one session were three files, and a source that was not recorded looked like nothing happened |
@@ -1819,6 +1820,48 @@ owner-binding vocabulary.
   the osquery pack and the Sysmon configuration carry no ids, and the Elastic `threat` member was never
   imported into a Kibana.
 
+
+### v54: SIEM event formats: OCSF 1.10, CEF and LEEF
+
+- **One event model** (`internal/siemfmt`) for a verdict, a finding, an enforcement record, an action
+  record, an approval and a gateway decision, and three encoders: **OCSF 1.10** (JSON lines), **CEF**
+  and **LEEF 2.0**. Verdicts, findings and enforcement records are Detection Findings (2004) with the
+  agent in `evidences[0].ai_agent` (1.10 puts the `ai_operation` profile on System and Application, not
+  on Findings); shell tool calls are Process Activity (1007), file tools File System Activity (1001),
+  MCP, web and other tools, approvals and gateway decisions API Activity (6003) with `ai_agent`,
+  `ai_capability`, `ai_status.permission_result` and, for a gateway decision under receipts,
+  `delegation`. `ai_agent.uid` is the tag id, `uuid` the launch id as a UUID, `name` the agent;
+  the owner is in `unmapped.agent_tag.owner` because 1.10's `ai_agent` has no `vendor_name`. ATLAS ids
+  are `attacks[]` objects with the ATLAS uids, OWASP ids `unmapped.owasp`. The roadmap's "Application
+  Activity (6003)" is class **API Activity**; the category is called Application Activity.
+- **Where:** `reconcile --format ocsf|cef|leef` (one event per agent and per finding: the line count of
+  `--format json`'s agents plus findings), `scan --format`, **`audit export`** (new: the launch, action
+  and gateway logs and the approvals directory, ordered by time, `--since`, `--until`, `--out`),
+  `report --ocsf|--cef|--leef <file>` and `evidence export --format` (the events of the window in
+  `events/`, covered by the signed manifest).
+- **CEF** with `cs1` agent id, `cs2` owner, `cs3` verdict, `cs4` frameworks (plus `cs5` launch id and
+  `cs6` session id), and the CEF escaping (header `\` and `|`; value `\`, `=` and line breaks).
+  **LEEF 2.0** with the tab as the delimiter (`x09`) and the same fields.
+- **Hostile text is bounded and cleaned in every format:** invalid UTF-8, control and format
+  characters are dropped, line breaks become a space, and every field is cut (1024, 256 or 128 bytes).
+  A megabyte of summary is a kilobyte in the event; a forged `CEF:0|` or `LEEF:` inside a tool name is
+  plain text.
+- **The schema check.** `internal/siemfmt/testdata/ocsf-1.10` is a trimmed copy of `ocsf-schema` at the
+  1.10 release commit `2d209039` (SOURCE.md says what was cut), and `internal/siemfmt/ocsfschema` checks
+  every event against it: defined attributes, profiles, required attributes, types, enums with their
+  captions, no unknown attribute outside `unmapped`. A vendored file that no event uses fails the test.
+- **Tests:** golden NDJSON, CEF and LEEF for 23 events, one or more of every kind; the CEF and LEEF
+  escaping vectors and a receiver-style parser; hostile events (control characters, a megabyte of
+  summary, forged lines); the schema check and mutations it must reject; the reconcile scenarios
+  (events, gateway, s1ngularity) in all three formats with the line count and the schema; an end-to-end
+  test of the binary (`TestSIEMFormats`: `run`, the hooks, `audit export`, `evidence export` and
+  `verify`, `reconcile`, `report`, `scan`).
+- Not done: sending the events (Splunk HEC, Azure Monitor Logs Ingestion, syslog and OTLP over the
+  network are v55); the launch log's `start`, `stop`, `refused` and `attach` records and the
+  approver-side records are not exported (the verdicts, findings and enforcement records of `watch`,
+  the action, gateway and approvals records are); `ai_model`, `charter` and the prompt are not
+  written; class 6009 and the profile on Findings wait for a release that has them; the events were
+  never fed to a SIEM (see [limits](limits.md#siem-event-formats)).
 
 ### v69: Fix the flaky Windows tests
 

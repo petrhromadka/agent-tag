@@ -144,6 +144,7 @@ the scan found; the allow-list decisions were made when the inventory ran.
 | `--html <file>`, `--md <file>` | Write one of them to a file; `-` is stdout. |
 | `--format md\|html\|json`, `--json` | What to print on stdout when no file is named (default `md`). `--json` is `--format json` and, as on every command, also turns errors into JSON on stderr. The JSON has the numbers, agents, owners, hosts, timeline, traffic and actions of the other two, for scripts and dashboards. |
 | `--otlp <file>` | Write the agents' verdicts and the tool-call findings as OpenTelemetry log records (OTLP JSON, one export request on one line, `-` is stdout) with `gen_ai.agent.id`, `gen_ai.agent.name` and `agent_tag.*` attributes ([OpenTelemetry](opentelemetry.md#out-verdicts-as-opentelemetry-log-records)). The records are timed at the report's generation time. |
+| `--ocsf <file>`, `--cef <file>`, `--leef <file>` | Write the verdicts and findings as OCSF 1.10 events (JSON lines), CEF or LEEF 2.0 lines, timed at the report's generation time (`-` is stdout). See [SIEM event formats](siem-formats.md). |
 | `--title <text>` | The title (default `Fleet report`). |
 | `--generated-at <RFC 3339>` | The time shown as the generation time, for reproducible output. |
 | `--fail` | Exit 1 when any agent is untagged, foreign or invalid, for a CI or cron job that should alert. |

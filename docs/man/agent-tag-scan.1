@@ -27,6 +27,9 @@ agent catalog file (default: the built\-in catalog, catalog/agents.json)
 \fB\-\-events\fR \fIstring\fR
 also write the process snapshot as normalized events to this file, for 'reconcile \-\-input events:<file>' (it holds every process's command line)
 .TP
+\fB\-\-format\fR \fIstring\fR
+print one SIEM event per agent and per finding instead of the report: ocsf, cef or leef (docs/siem\-formats.md)
+.TP
 \fB\-\-home\fR \fIstring\fR
 state directory (default $AGENT_TAG_HOME or the user config dir)
 .TP

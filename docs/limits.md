@@ -587,6 +587,41 @@ do not say.
    detail view and the agent card); `top` was checked in the golden screens at 100x30 and 64x20, not
    in a terminal emulator of each family.
 
+## SIEM event formats
+
+What the OCSF, CEF and LEEF output ([SIEM event formats](siem-formats.md)) does not show or prove.
+
+1. **Checked against a copy of the schema, not against a SIEM.** Every OCSF event passes
+   `internal/siemfmt/ocsfschema`, which reads a trimmed copy of the OCSF 1.10 files and checks what
+   a receiving pipeline relies on. No Splunk, Microsoft Sentinel, QRadar, Elastic, Amazon Security
+   Lake or Tenzir ingested them. The CEF and LEEF lines follow ArcSight's and IBM's documents and
+   were checked with a parser written from those documents; QRadar and ArcSight themselves did not
+   parse them.
+2. **The OCSF validator is this project's reading of the schema.** It is about 600 lines and checks
+   attributes, profiles, requirements, types, enums and captions; it does not check constraints
+   beyond `at_least_one`, observables, extensions or deprecation rules. OCSF's own tools may say
+   more.
+3. **The agent is in `evidences` for findings, not in the profile.** OCSF 1.10 has no `ai_operation`
+   profile on Findings, so a verdict has the `ai_agent` in `evidences[0]` and a rule that looks for a
+   top-level `ai_agent` sees only tool calls, approvals and gateway decisions. The owner is in
+   `unmapped.agent_tag.owner`, which OCSF says consumers must not rely on.
+4. **A verdict is as old as its input.** `reconcile` and `report` time an event at the moment of the
+   run (a finding is created when it is found), and the process start is in `evidences[0].process.created_time`.
+   An event of `audit export` has the time of its log record. The id of an event (`metadata.uid`) is
+   a hash of what it is about, so a replay of the same input is the same event for a SIEM that
+   deduplicates.
+5. **Only what the logs hold, and less.** No prompt text and no tool arguments are in an event, even
+   when the action log has them from `--record-args`: an OCSF event has the digest of the arguments
+   (`unmapped.agent_tag.args_sha256`) and the summary the hook wrote (a command's first word, a
+   path, a host). The launch log's `start`, `stop`, `refused` and `attach` records are not exported; an action log from before the chain (version 42) is exported
+   without its sequence numbers.
+6. **The ATLAS and OWASP ids are the mapping's, with its limits.** See
+   [Threat framework mapping](#threat-framework-mapping); `attacks[]` carries ATLAS ids in the object
+   OCSF made for ATT&CK, which names ATLAS in its description but whose consumers may not know the
+   `AML.` ids.
+7. **Cleaning is lossy on purpose.** A field with control characters, a line break, or more than its
+   limit (1024, 256 or 128 bytes) is not what the log has; the log is.
+
 ## Flaky-test hunt
 
 What the repeated Windows runs of [flake hunt](quality.md#flake-hunt) do not show.
