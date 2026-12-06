@@ -19,6 +19,7 @@ package files
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"strings"
@@ -89,11 +90,11 @@ func (e *Event) Validate() error {
 	case e.Op != OpWrite && e.Op != OpRead:
 		return fmt.Errorf("op must be %q or %q, not %q", OpWrite, OpRead, e.Op)
 	case e.Path == "":
-		return fmt.Errorf("no path")
+		return errors.New("no path")
 	case len(e.Path) > MaxPath:
 		return fmt.Errorf("a path longer than %d bytes", MaxPath)
 	case e.Time.IsZero():
-		return fmt.Errorf("no time")
+		return errors.New("no time")
 	}
 	return nil
 }

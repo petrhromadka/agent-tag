@@ -2,7 +2,6 @@ package rulegen
 
 import (
 	"errors"
-	"fmt"
 	"regexp"
 	"strings"
 
@@ -280,7 +279,7 @@ func osqueryConfigWhere(c *catalog.Catalog) string {
 func rewriteOsqueryConfig(text string, c *catalog.Catalog) (string, error) {
 	repl := "/* GENERATED BEGIN config */ " + jsonString(osqueryConfigWhere(c)) + " /* GENERATED END config */"
 	if !configMarker.MatchString(text) {
-		return "", fmt.Errorf("the agent_tag_config_written query has no GENERATED BEGIN config marker")
+		return "", errors.New("the agent_tag_config_written query has no GENERATED BEGIN config marker")
 	}
 	return configMarker.ReplaceAllLiteralString(text, repl), nil
 }

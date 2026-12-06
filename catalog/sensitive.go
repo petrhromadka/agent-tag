@@ -4,6 +4,7 @@ import (
 	"bytes"
 	_ "embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path"
@@ -178,7 +179,7 @@ func ParseSensitive(data []byte) (*Sensitive, error) {
 	}
 	for _, w := range s.TrustedWriters {
 		if w.Name == "" || w.Reason == "" {
-			return nil, fmt.Errorf("a trusted writer needs a name and a reason")
+			return nil, errors.New("a trusted writer needs a name and a reason")
 		}
 	}
 	seen := map[string]bool{}
@@ -209,7 +210,7 @@ func ParseSensitive(data []byte) (*Sensitive, error) {
 
 func checkSensitivePath(p SensitivePath) error {
 	if strings.TrimSpace(p.Path) == "" {
-		return fmt.Errorf("a path is empty")
+		return errors.New("a path is empty")
 	}
 	if strings.ContainsAny(p.Path, `\`) {
 		return fmt.Errorf("path %q: write the separator as /", p.Path)
@@ -222,7 +223,7 @@ func checkSensitivePath(p SensitivePath) error {
 	}
 	for _, e := range p.Exclude {
 		if _, err := path.Match(e, "x"); err != nil {
-			return fmt.Errorf("path %q: exclude %q: %v", p.Path, e, err)
+			return fmt.Errorf("path %q: exclude %q: %w", p.Path, e, err)
 		}
 	}
 	return nil
