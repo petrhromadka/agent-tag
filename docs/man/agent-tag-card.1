@@ -1,0 +1,31 @@
+.TH AGENT\-TAG\-CARD 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-card \- sign an A2A Agent Card with the owner key, or verify its signatures offline
+.SH SYNOPSIS
+.B agent\-tag
+card sign|verify [flags]
+.SH DESCRIPTION
+.PP
+.nf
+agent\-tag card sign <tag> \-\-card agent\-card.json [flags]
+  agent\-tag card verify <agent\-card.json> [flags]
+.fi
+.PP
+sign adds a detached JWS signature of the owner key to an A2A v1.0 Agent Card, over its RFC 8785
+canonical form, as the A2A specification (section 8.4) and its reference library define it.
+verify checks every signature of a card against this machine's trust only: it never fetches the
+jku of a signature, and it checks that the card's name and provider are the tag's agent and owner.
+Run 'agent\-tag help card sign' or 'agent\-tag help card verify' for the flags.
+.PP
+.nf
+Example:
+  agent\-tag card verify agent\-card.json
+.fi
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag card verify agent\-card.json
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

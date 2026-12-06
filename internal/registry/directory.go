@@ -28,6 +28,13 @@ const (
 	DirectoryPath      = ".well-known/http-message-signatures-directory"
 	DirectoryHeaders   = DirectoryPath + ".headers"
 	DirectoryMediaType = "application/http-message-signatures-directory+json"
+	// SigAgentCardPath is where publish places a Signature Agent Card (spec section 15.8), next to
+	// the key directory, and SigAgentCardHeaders the header that goes with it. A card is served
+	// as plain JSON: the CIMD draft asks for a 200 response that is JSON, and the registry draft
+	// defines no media type of its own for it.
+	SigAgentCardPath    = ".well-known/signature-agent-card"
+	SigAgentCardHeaders = SigAgentCardPath + ".headers"
+	SigAgentMediaType   = "application/json"
 	// DirectoryTag is the `tag` parameter of the directory's possession
 	// signature, as Web Bot Auth appendix B requires.
 	DirectoryTag = "http-message-signatures-directory"

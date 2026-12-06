@@ -1,0 +1,43 @@
+.TH AGENT\-TAG\-CARD\-SIGN 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-card\-sign \- add a detached JWS signature of the owner key to an A2A Agent Card
+.SH SYNOPSIS
+.B agent\-tag
+card sign <tag> \-\-card <agent\-card.json> [flags]
+.SH DESCRIPTION
+.PP
+Add a detached JWS signature of the owner key to an A2A Agent Card.
+.PP
+Signs an A2A v1.0 Agent Card the way the specification (section 8.4) and its reference library do:
+the card without its signatures member, in RFC 8785 canonical form, signed with the owner key
+(EdDSA), the key named in kid by its RFC 7638 thumbprint, the one the key directory lists. The
+signature goes into the card's signatures array and the rest of the file is left as it was written.
+The card must say who the tag says: its name is the tag's agent and its provider.organization the
+tag's owner.
+.SH OPTIONS
+.TP
+\fB\-\-card\fR \fIstring\fR
+the Agent Card to sign: a JSON file (required)
+.TP
+\fB\-\-home\fR \fIstring\fR
+state directory (default $AGENT_TAG_HOME or the user config dir)
+.TP
+\fB\-\-jku\fR \fIstring\fR
+HTTPS URL of the key set to name in the signature's jku (information for readers; verifiers must not fetch it)
+.TP
+\fB\-\-json\fR
+print the result as JSON on stdout (no colour, stable keys); errors then go to stderr as JSON too
+.TP
+\fB\-\-key\fR \fIstring\fR
+owner key id, fingerprint or key file (default: the key that signed the tag)
+.TP
+\fB\-\-out\fR \fIstring\fR
+write the signed card here instead of into \-\-card; '\-' writes it to standard output
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag card sign agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815 \-\-card agent\-card.json
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

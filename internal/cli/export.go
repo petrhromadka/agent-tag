@@ -19,15 +19,18 @@ import (
 	"github.com/petrhromadka/agent-tag/internal/tag"
 )
 
-const exportUsage = `Usage: agent-tag export passport|verify [flags]
+const exportUsage = `Usage: agent-tag export passport|sig-agent-card|verify [flags]
 
   agent-tag export passport <tag> --issuer <url> --controller <origin> --model <vendor/model> [flags]
+  agent-tag export sig-agent-card <tag> --client-id <url> [flags]
   agent-tag export verify <passport> [flags]
 
 passport renders a tag, and optionally one launch of it, as the claim set of an
 Agent Passport (draft-le-agent-passport-03), unsigned or signed with the owner key.
+sig-agent-card renders a Signature Agent Card (draft-meunier-webbotauth-registry-04) that is also
+an OAuth Client ID Metadata Document, with a jwks_uri that points at the key directory.
 verify checks a passport or claim set offline against this machine's trust.
-Run 'agent-tag help export passport' or 'agent-tag help export verify' for the flags.
+Run 'agent-tag help export passport', 'export sig-agent-card' or 'export verify' for the flags.
 
 Example:
   agent-tag export verify passport.json
@@ -41,13 +44,15 @@ func (a *App) export(args []string) int {
 	switch args[0] {
 	case "passport":
 		return a.exportPassport(args[1:])
+	case "sig-agent-card":
+		return a.exportSigAgentCard(args[1:])
 	case "verify":
 		return a.exportVerify(args[1:])
 	case "-h", "--help", "help":
 		fmt.Fprint(a.Stdout, exportUsage)
 		return exitOK
 	}
-	a.errorf("export: unknown format %q (want passport or verify)", args[0])
+	a.errorf("export: unknown format %q (want passport, sig-agent-card or verify)", args[0])
 	fmt.Fprint(a.Stderr, exportUsage)
 	return exitUsage
 }

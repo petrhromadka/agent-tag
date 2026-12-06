@@ -194,7 +194,7 @@ func TestBashCompletion(t *testing.T) {
 		{[]string{"agent-tag", "integrate", ""}, strings.Join(integrate.Agents(), " ")},
 		{[]string{"agent-tag", "integrate", "--os", ""}, "linux darwin windows"},
 		{[]string{"agent-tag", "device", ""}, "init install show"},
-		{[]string{"agent-tag", "export", ""}, "passport verify"},
+		{[]string{"agent-tag", "export", ""}, "passport sig-agent-card verify"},
 		{[]string{"agent-tag", "export", "passport", "--mo"}, "--model"},
 		{[]string{"agent-tag", "completion", ""}, "bash zsh fish powershell"},
 		{[]string{"agent-tag", "help", "iss"}, "issue"},

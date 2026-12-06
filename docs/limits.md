@@ -136,3 +136,19 @@ published yet: build from source. What is planned next, and why, is in the [road
 18. **No signed releases, no paid code signing.** Binaries are built from source; there are no
     published releases, and release signing and Windows or macOS code signing of the binary are
     still open ([the roadmap](roadmap.md)).
+19. **An Agent Card signature vouches for a key, not for an endpoint.** `card verify` shows that a
+    key this machine trusts signed the card as it is now, and that a valid tag of that key has the
+    card's name as its agent and its `provider.organization` as its owner (compared as strings).
+    It does not show that the endpoints in `supportedInterfaces` are operated by that agent, or
+    that the skills and capabilities are true. Only EdDSA signatures by an owner key verify; a
+    card signed with ES256 or RS256 by another tool fails here with that reason. agent-tag signs the
+    card as written, so the author must leave out empty members before signing for another
+    implementation to compute the same payload (A2A 8.4.1; both commands name them), and it refuses
+    a card with a number that is not an integer (RFC 8785 number formatting is not implemented).
+    Interoperability is tested against one vector made with the reference library (`a2a-go`
+    v2.9.0) and recorded, not against a live A2A client or server. The Signature Agent Card follows
+    an individual draft (`draft-meunier-webbotauth-registry-04`); its `web_bot_auth` members are the
+    owner's claims, no relying party is known to read them, and the card has not been tried against
+    a Web Bot Auth verifier or an MCP authorization server that resolves Client ID Metadata
+    Documents. `publish` writes the files; whoever serves them must answer `200` at the `client_id`
+    URL without a redirect, and the directory with its media type.

@@ -1,0 +1,17 @@
+{
+  "source": "github.com/a2aproject/a2a-go/v2 v2.9.0, a2acrypto.NewSigner(...).Sign over testdata/a2a-card.json, recorded 2026-12-06; not fetched by the tests",
+  "key": "Ed25519 test key of the seed 0x00 0x01 ... 0x1f (the owner key of the worked examples in docs/spec.md); never a real key",
+  "public_key": "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg",
+  "kid": "1IG2tMH7J2wbJZnOf8LJzQitKf7LMvoAElsuDMVM54Y",
+  "signatures": {
+    "no_jku": {
+      "protected": "eyJhbGciOiJFZERTQSIsImtpZCI6IjFJRzJ0TUg3SjJ3Ykpabk9mOExKelFpdEtmN0xNdm9BRWxzdURNVk01NFkiLCJ0eXAiOiJKT1NFIn0",
+      "signature": "va1GABMqM9N3A-dvrIJewnp3mSsMn7YDQmr-h1vvseFBytnvA_jJFGoOVdLJUxhEVMhphK6FcQpoWnfhNxbeDQ"
+    },
+    "jku": {
+      "jku": "https://example.com/agent/jwks.json",
+      "protected": "eyJhbGciOiJFZERTQSIsImprdSI6Imh0dHBzOi8vZXhhbXBsZS5jb20vYWdlbnQvandrcy5qc29uIiwia2lkIjoiMUlHMnRNSDdKMndiSlpuT2Y4TEp6UWl0S2Y3TE12b0FFbHN1RE1WTTU0WSIsInR5cCI6IkpPU0UifQ",
+      "signature": "YKPonYtf8WHRa7O7y9Shl2Nq8722byCCzVJ4BSz6M_VMaSGIIDK2ZWRKNMRxfpsp0ujPFkhCSJed-sZa3GWaBw"
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "name": "release-bot",
+  "description": "Cuts releases for Example Team.",
+  "provider": {
+    "organization": "Example Team",
+    "url": "https://example.com"
+  },
+  "supportedInterfaces": [
+    {
+      "url": "https://agents.example.com/a2a/v1",
+      "protocolBinding": "JSONRPC",
+      "protocolVersion": "1.0"
+    }
+  ],
+  "version": "1.0.0",
+  "capabilities": {
+    "streaming": false
+  },
+  "defaultInputModes": ["text/plain"],
+  "defaultOutputModes": ["text/plain"],
+  "skills": [
+    {
+      "id": "release",
+      "name": "Release",
+      "description": "Cuts a release.",
+      "tags": ["release"]
+    }
+  ]
+}

@@ -76,7 +76,8 @@ Commands:
   device     create this device's key and install delegations for it
   delegate   let a device key certify launches of your tags (for run --proxy)
   gateway    verify signed model API requests and forward them (observe or require)
-  export     render a tag as an Agent Passport claim set, or verify a passport
+  export     render a tag as an Agent Passport claim set or a Signature Agent Card, or verify a passport
+  card       sign an A2A Agent Card with the owner key, or verify its signatures offline
   reconcile  verify the agent launches in EDR process telemetry; --from and --push
              pull it from EDR and SIEM APIs and push the verdicts back
   dashboard  serve a read-only web dashboard of this machine on 127.0.0.1
@@ -152,6 +153,8 @@ func (a *App) Run(args []string) int {
 		return a.gateway(rest)
 	case "export":
 		return a.export(rest)
+	case "card":
+		return a.card(rest)
 	case "reconcile":
 		return a.reconcile(rest)
 	case "doctor":

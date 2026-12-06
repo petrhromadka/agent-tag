@@ -76,7 +76,10 @@ verify signed model API requests and forward them (observe or require). See agen
 verify the agent launches in EDR process telemetry; \-\-from and \-\-push reach EDR and SIEM APIs. See agent\-tag\-reconcile(1).
 .TP
 .B agent\-tag export
-render a tag as an Agent Passport claim set, or verify a passport. See agent\-tag\-export(1).
+render a tag as an Agent Passport claim set or a Signature Agent Card, or verify a passport. See agent\-tag\-export(1).
+.TP
+.B agent\-tag card
+sign an A2A Agent Card with the owner key, or verify its signatures offline. See agent\-tag\-card(1).
 .TP
 .B agent\-tag dashboard
 serve a read\-only web dashboard of this machine on 127.0.0.1. See agent\-tag\-dashboard(1).
@@ -153,7 +156,11 @@ A tag issued or imported on this machine.
 .BR agent\-tag\-reconcile (1),
 .BR agent\-tag\-export (1),
 .BR agent\-tag\-export\-passport (1),
+.BR agent\-tag\-export\-sig-agent-card (1),
 .BR agent\-tag\-export\-verify (1),
+.BR agent\-tag\-card (1),
+.BR agent\-tag\-card\-sign (1),
+.BR agent\-tag\-card\-verify (1),
 .BR agent\-tag\-dashboard (1),
 .BR agent\-tag\-report (1),
 .BR agent\-tag\-doctor (1),
