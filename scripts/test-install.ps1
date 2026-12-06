@@ -3,9 +3,15 @@
 End-to-end test of install.ps1 against a release built here: a good install from a directory and
 over loopback HTTP, and the refusals (tampered binary, entry missing from SHA256SUMS, malformed
 entry, no SHA256SUMS, plain http to a remote host), each of which must leave the install directory
-as it was. Needs go. CI runs it on Windows in Windows PowerShell 5.1 and in PowerShell 7;
+as it was. Needs go, unless -ReleaseDir names a release that is already built. CI runs it on Windows
+in Windows PowerShell 5.1 and in PowerShell 7, with the release-candidate artifact of the run;
 scripts/test-install.sh is the counterpart for install.sh.
+
+.PARAMETER ReleaseDir
+A directory made by scripts/build-release.sh (the binaries, SHA256SUMS and BUILD-INFO). The test
+installs the Windows binary of this machine's architecture from it instead of building one.
 #>
+param([string]$ReleaseDir = '')
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2.0
 
@@ -38,17 +44,36 @@ function Install([string[]]$installArgs) {
 }
 
 try {
-    Write-Host '== build a release of this checkout for this machine'
-    $goarch = (& go env GOARCH).Trim()
+    $goarch = if ($ReleaseDir) { if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'arm64' } else { 'amd64' } } else { (& go env GOARCH).Trim() }
     $asset = "agent-tag-windows-$goarch.exe"
     $dist = Join-Path $work 'dist'
     New-Item -ItemType Directory -Path $dist | Out-Null
-    $env:CGO_ENABLED = '0'
-    Push-Location $root
-    try { & go build -trimpath -ldflags '-s -w -X main.version=v0.0.0-test' -o (Join-Path $dist $asset) ./cmd/agent-tag }
-    finally { Pop-Location }
-    if ($LASTEXITCODE -ne 0) { throw 'go build failed' }
+    if ($ReleaseDir) {
+        Write-Host "== use the release built once for this run ($ReleaseDir)"
+        $ReleaseDir = (Resolve-Path -LiteralPath $ReleaseDir).ProviderPath
+        Copy-Item -LiteralPath (Join-Path $ReleaseDir $asset) -Destination (Join-Path $dist $asset)
+        $info = @{}
+        foreach ($line in Get-Content -LiteralPath (Join-Path $ReleaseDir 'BUILD-INFO')) {
+            if ($line -match '^([a-z_]+)=(.*)$') { $info[$Matches[1]] = $Matches[2] }
+        }
+        $version = $info['version']
+        if (-not $version) { throw 'BUILD-INFO has no version' }
+    }
+    else {
+        Write-Host '== build a release of this checkout for this machine'
+        $version = 'v0.0.0-test'
+        $env:CGO_ENABLED = '0'
+        Push-Location $root
+        try { & go build -trimpath -ldflags "-s -w -X main.version=$version" -o (Join-Path $dist $asset) ./cmd/agent-tag }
+        finally { Pop-Location }
+        if ($LASTEXITCODE -ne 0) { throw 'go build failed' }
+    }
     $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $dist $asset)).Hash.ToLowerInvariant()
+    if ($ReleaseDir) {
+        # What was downloaded is what the release job wrote down.
+        $want = (Get-Content -LiteralPath (Join-Path $ReleaseDir 'SHA256SUMS') | Where-Object { $_ -match ('  ' + [regex]::Escape($asset) + '$') }) -replace '\s.*$', ''
+        if ($want -ne $hash) { throw "$asset does not match the SHA256SUMS of the release: $hash, want $want" }
+    }
     Write-Lf (Join-Path $dist 'SHA256SUMS') "$hash  $asset`n"
     Write-Host "  $asset"
 
@@ -58,7 +83,7 @@ try {
     Write-Host $r.Stdout
     Check 'exits 0' ($r.Code -eq 0)
     Check 'binary is installed' (Test-Path -LiteralPath (Join-Path $bin1 'agent-tag.exe'))
-    Check 'it is the release (version v0.0.0-test)' ((& (Join-Path $bin1 'agent-tag.exe') version) -match '^agent-tag v0\.0\.0-test')
+    Check "it is the release (version $version)" ((& (Join-Path $bin1 'agent-tag.exe') version) -match ('^agent-tag ' + [regex]::Escape($version) + ' '))
     Check 'it is byte-identical to the build' ((Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $bin1 'agent-tag.exe')).Hash.ToLowerInvariant() -eq $hash)
     Check 'no temporary file is left behind' (@(Get-ChildItem -Force -LiteralPath $bin1).Count -eq 1)
 
