@@ -199,6 +199,7 @@ tags, and `agent-tag report` writes the [fleet report](docs/report.md):
 | Scan and watch (v7) | The same verdicts from the local process table, without an EDR; an osquery pack and Wazuh rules. | [Scan and watch](docs/scan.md) |
 | Detection content (v8) | KQL, Sigma and Sysmon, Falcon, Elastic, osquery and Wazuh rules for untagged agents, foreign and revoked tags, and LLM egress. | [Detection](docs/detection.md), [rules](rules/README.md) |
 | Connectors (v9) | Pull telemetry from Defender, Elastic, Wazuh, Falcon or osquery logs and push verdicts back, on a schedule. | [Connectors](docs/connectors.md) |
+| Wazuh (v31-v32) | Alerts with MITRE ATT&CK ids, shared agent configuration, a dashboard and an opt-in active response, tested against a real manager. | [Wazuh](docs/connectors/wazuh.md) |
 | Gateway (v10) | `run --proxy` signs model API requests (RFC 9421); `agent-tag gateway` verifies them, with Envoy and LiteLLM hooks. | [Gateway](docs/gateway.md) |
 | Gateway operations (v27, v28) | `/healthz`, `/readyz` and Prometheus `/metrics`, reload on SIGHUP, graceful shutdown, per-owner and per-purpose policy in `require` mode, log rotation. | [Gateway operations](docs/gateway.md#operations) |
 | Gateway quotas and identity (v48) | Requests-per-minute and tokens-per-day quotas per tag, owner or purpose (429 with `Retry-After`), structured refusals with a reason, rule and fix, and the verified tag passed upstream for spend tracking. | [Quotas](docs/gateway.md#quotas) |

@@ -105,7 +105,7 @@ that launch (`binding-mismatch:exe`).
 | File | Kind | Validated |
 | --- | --- | --- |
 | [`osquery/agent-tag.conf`](osquery/agent-tag.conf) | Query pack: catalog agents with parent, grandparent, hash and claimed tag; launchers; `AGENT_TAG_ID` from `process_envs` (Linux, macOS); marker files. Every row is a claim. See [docs/scan.md](../docs/scan.md#osquery-pack) | O (the Windows marker query has not run) |
-| [`wazuh/agent-tag_rules.xml`](wazuh/agent-tag_rules.xml) | Rules for the launch log: `start`, `stop`, `attach`, `refused`, the `watch` verdicts, tag ids in the CDB list `list --revoked --cdb` writes, and (100830-100833) launches whose reconcile verdict is in the CDB list the `wazuh-cdb` connector pushes. See [docs/scan.md](../docs/scan.md#wazuh) and [docs/connectors/wazuh.md](../docs/connectors/wazuh.md) | W |
+| [`wazuh/agent-tag_rules.xml`](wazuh/agent-tag_rules.xml) | Rules for the launch log (`start`, `stop`, `attach`, `refused`), the verdict records of `watch`, `scan --jsonl` and `reconcile --jsonl`, tag ids in the CDB list `list --revoked --cdb` writes, launches whose reconcile verdict is in the CDB list the `wazuh-cdb` connector pushes (100830-100833), the gateway log (100840-100850) and the active response (100860-100863); levels and MITRE ATT&CK ids per rule. Setup, dashboard and active response: [docs/connectors/wazuh.md](../docs/connectors/wazuh.md) | W (the log collector, the API and the active response too) |
 
 ## Cadence in Defender
 

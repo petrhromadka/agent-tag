@@ -84,6 +84,7 @@ Commands:
              pull it from EDR and SIEM APIs and push the verdicts back
   dashboard  serve a read-only web dashboard of this machine on 127.0.0.1
   report     build the fleet report (HTML, Markdown, JSON) from scan, reconcile and gateway output
+  respond    flag or stop the agent a SIEM alert names (the Wazuh active response)
   doctor     check this machine's setup: keys, trust, registry freshness, hooks, launch log, clock
   completion print the completion script of a shell (bash, zsh, fish, powershell)
   man        write the man pages
@@ -167,6 +168,8 @@ func (a *App) Run(args []string) int {
 		return a.doctor(rest)
 	case "report":
 		return a.fleetReport(rest)
+	case "respond":
+		return a.respondCmd(rest)
 	case "dashboard":
 		return a.dashboard(rest)
 	case "version", "--version", "-version":

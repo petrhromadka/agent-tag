@@ -48,6 +48,7 @@ on a link or anchor that does not resolve ([Development](development.md#document
 | [Connectors](connectors.md) | Pull telemetry from EDR and SIEM APIs, push verdicts back, on a schedule. Per product: [Microsoft](connectors/microsoft.md), [Elastic](connectors/elastic.md), [CrowdStrike Falcon](connectors/falcon.md), [Wazuh](connectors/wazuh.md). |
 | [Action audit](audit.md) | `agent-tag hook`: the tool calls an agent made, from its own hooks, in an action log joined to the tag and launch; `integrate --audit` for 17 agents; the record format and `reconcile --action-log`. |
 | [Scan and watch](scan.md) | The same verdicts on one machine without an EDR, plus the osquery pack and the Wazuh rules. |
+| [Wazuh](connectors/wazuh.md) | A 15-minute guide: rules with MITRE ATT&CK ids, shared agent configuration, manager install script, dashboard, an active response that is off by default, and the connectors. |
 | [Top](top.md) | `agent-tag top`: the same scan as a live terminal view, with the launch log, the gateway and color themes. |
 | [Dashboard](dashboard.md) | `agent-tag dashboard`: a read-only local web page of the same verdicts, the tags and revocations, the launch log, a reconcile report and a gateway log, with its guard and screenshots. |
 | [Fleet report](report.md) | One self-contained HTML page and a Markdown file from scan, reconcile and gateway output: totals, untagged and foreign agents first, owners, hosts, timeline and what to do. |

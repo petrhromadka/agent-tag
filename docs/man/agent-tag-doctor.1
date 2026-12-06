@@ -9,7 +9,7 @@ doctor [\-\-json] [\-\-strict] [\-\-home <dir>]
 Checks this machine's agent\-tag setup and prints a checklist: your keys and their permissions,
 the trust bundle and machine policy, how fresh the pulled registries and revocation lists are,
 whether the attach hooks are installed for the agents found here, whether the launch log can be
-written, and whether the clock is sane. Every warning and failure comes with a fix.
+written (and, on a machine with a Wazuh agent, collected by it), and whether the clock is sane. Every warning and failure comes with a fix.
 Exit status 1 when a check fails (with \-\-strict, also when one warns).
 .SH OPTIONS
 .TP
