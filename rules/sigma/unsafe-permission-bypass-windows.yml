@@ -1,0 +1,483 @@
+title: AI Agent Started With Permission Bypass or Auto-Approve Flags (Windows)
+id: 164393f8-833f-4a2c-8b81-bd13290f13c5
+status: experimental
+description: |
+    A known AI coding agent was started on Windows with a command line flag that skips or lowers
+    its permission prompts: `--dangerously-skip-permissions` or `--permission-mode
+    bypassPermissions` (Claude Code), `--yolo` (Gemini CLI, Copilot CLI, Cursor CLI agent, Crush),
+    `--dangerously-bypass-approvals-and-sandbox` or `--sandbox danger-full-access` (Codex CLI),
+    `--trust-all-tools` (Kiro CLI), `--yes-always` (Aider) and the others of the agent catalog
+    (catalog/agents.json, unsafe_modes). The flags come from the vendors' documentation; the
+    catalog names the source of each. This is the pattern of the s1ngularity attack on the Nx
+    build system (August 2025), whose install script ran the AI CLIs of the machine with these
+    flags to search for secrets.
+    The rule fires for every such start except one that `agent-tag run --tag` or `agent-tag wrap
+    --tag` makes as the agent's direct parent: `agent-tag run` refuses the launch when the tag's
+    modes binding does not allow the mode, so a start with that parent is one a signed tag
+    allows. Sigma process_creation sees only the direct parent and cannot verify the tag: a
+    program called agent-tag.exe that is not the real launcher passes this rule, and an agent
+    that a shim or a wrapper script starts is judged by its parent. The Defender KQL rule
+    (rules/kql/verdicts/unsafe-mode.externaldata.kql) and the ES|QL rule of rules/elastic read
+    the verdicts of `agent-tag reconcile` instead and drop exactly the verified launches.
+    This is the Windows rule of three; the Linux and macOS rules
+    (unsafe-permission-bypass-linux.yml, unsafe-permission-bypass-macos.yml) differ only in the
+    image name forms. Short flags (-y) are matched as whole arguments. A flag in quotes
+    (`--permission-mode "bypassPermissions"`) is not matched. Some agents (Amp, Cline CLI, Roo
+    Code CLI, Goose, Qwen Code) approve tools by default: a missing flag is not a safe signal.
+    Sysmon must log Event 1 for these images (rules/sysmon/agent-tag-sysmon.xml does).
+    Not tested against a live EDR or SIEM. It runs in CI against Sysmon events of a Windows
+    runner (e2e/sysmon_test.go), which is not a live fleet.
+references:
+    - https://github.com/petrhromadka/agent-tag
+    - https://www.stepsecurity.io/blog/supply-chain-security-alert-popular-nx-build-system-package-compromised-with-data-stealing-malware
+    - https://github.com/elastic/detection-rules/blob/main/rules/cross-platform/defense_evasion_genai_cli_unsafe_permission_bypass.toml
+author: agent-tag contributors
+date: 2026-12-06
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    filter_agent_tag_launcher:
+        ParentImage|endswith: '\agent-tag.exe'
+        # a launch claim as reconcile reads it: run or wrap, then --tag or -tag
+        ParentCommandLine|re: '(^|\s)(run|wrap)\s(.*\s)?-{1,2}tag(\s|=)'
+    # per agent: the flags, the image or the package under an interpreter, and the condition
+    # (generated from catalog/agents.json: go run ./cmd/rulegen)
+    # GENERATED BEGIN sigma-unsafe-windows: flags and images of the catalog agents (go run ./cmd/rulegen; edit catalog/agents.json)
+    # Claude Code: --dangerously-skip-permissions, --permission-mode bypassPermissions, --permission-mode acceptEdits, --permission-mode auto
+    flags_claude_code:
+        CommandLine|contains:
+            - '--dangerously-skip-permissions'
+            - '--permission-mode bypassPermissions'
+            - '--permission-mode=bypassPermissions'
+            - '--permission-mode acceptEdits'
+            - '--permission-mode=acceptEdits'
+            - '--permission-mode auto'
+            - '--permission-mode=auto'
+    image_claude_code:
+        Image|endswith:
+            - '\claude.exe'
+    package_claude_code:
+        Image|endswith:
+            - '\node.exe'
+            - '\bun.exe'
+            - '\python.exe'
+            - '\python3.exe'
+            - '\deno.exe'
+        CommandLine|contains:
+            - '@anthropic-ai/claude-code'
+            - '@anthropic-ai\claude-code'
+    # Codex CLI: --dangerously-bypass-approvals-and-sandbox, --yolo, --sandbox danger-full-access, -s danger-full-access, --ask-for-approval never, -a never, --approve-for-me, --full-auto
+    flags_codex:
+        - CommandLine|contains:
+              - '--dangerously-bypass-approvals-and-sandbox'
+              - '--yolo'
+              - '--sandbox danger-full-access'
+              - '--sandbox=danger-full-access'
+              - '--config sandbox_mode=danger-full-access'
+              - '--config=sandbox_mode=danger-full-access'
+              - '--ask-for-approval never'
+              - '--ask-for-approval=never'
+              - '--approve-for-me'
+              - '--full-auto'
+              - '--config approval_policy=never'
+              - '--config=approval_policy=never'
+              - ' -s danger-full-access '
+              - ' -c sandbox_mode=danger-full-access '
+              - ' -a never '
+              - ' -c approval_policy=never '
+        - CommandLine|endswith:
+              - ' -s danger-full-access'
+              - ' -c sandbox_mode=danger-full-access'
+              - ' -a never'
+              - ' -c approval_policy=never'
+    image_codex:
+        Image|endswith:
+            - '\codex.exe'
+    package_codex:
+        Image|endswith:
+            - '\node.exe'
+            - '\bun.exe'
+            - '\python.exe'
+            - '\python3.exe'
+            - '\deno.exe'
+        CommandLine|contains:
+            - '@openai/codex'
+            - '@openai\codex'
+    # Gemini CLI: --yolo, -y, --approval-mode yolo, --approval-mode auto_edit
+    flags_gemini_cli:
+        - CommandLine|contains:
+              - '--yolo'
+              - '--approval-mode yolo'
+              - '--approval-mode=yolo'
+              - '--approval-mode auto_edit'
+              - '--approval-mode=auto_edit'
+              - ' -y '
+        - CommandLine|endswith:
+              - ' -y'
+    image_gemini_cli:
+        Image|endswith:
+            - '\gemini.exe'
+    package_gemini_cli:
+        Image|endswith:
+            - '\node.exe'
+            - '\bun.exe'
+            - '\python.exe'
+            - '\python3.exe'
+            - '\deno.exe'
+        CommandLine|contains:
+            - '@google/gemini-cli'
+            - '@google\gemini-cli'
+    # GitHub Copilot CLI: --allow-all, --yolo, --allow-all-paths, --no-sandbox, --allow-all-tools, --allow-all-urls, --assisted-approval
+    flags_copilot_cli:
+        CommandLine|contains:
+            - '--allow-all'
+            - '--yolo'
+            - '--allow-all-paths'
+            - '--no-sandbox'
+            - '--allow-all-tools'
+            - '--allow-all-urls'
+            - '--assisted-approval'
+    image_copilot_cli:
+        Image|endswith:
+            - '\copilot.exe'
+    package_copilot_cli:
+        Image|endswith:
+            - '\node.exe'
+            - '\bun.exe'
+            - '\python.exe'
+            - '\python3.exe'
+            - '\deno.exe'
+        CommandLine|contains:
+            - '@github/copilot'
+            - '@github\copilot'
+    # Antigravity CLI: --dangerously-skip-permissions, --mode accept-edits, --mode auto
+    flags_antigravity:
+        CommandLine|contains:
+            - '--dangerously-skip-permissions'
+            - '--mode accept-edits'
+            - '--mode=accept-edits'
+            - '--mode auto'
+            - '--mode=auto'
+    image_antigravity:
+        Image|endswith:
+            - '\agy.exe'
+    # OpenCode: --yolo, --dangerously-skip-permissions, --auto
+    flags_opencode:
+        CommandLine|contains:
+            - '--yolo'
+            - '--dangerously-skip-permissions'
+            - '--auto'
+    image_opencode:
+        Image|endswith:
+            - '\opencode.exe'
+            - '\opencode2.exe'
+    package_opencode:
+        Image|endswith:
+            - '\node.exe'
+            - '\bun.exe'
+            - '\python.exe'
+            - '\python3.exe'
+            - '\deno.exe'
+        CommandLine|contains:
+            - 'opencode-ai'
+            - '@opencode/cli'
+            - '@opencode\cli'
+    # Cursor CLI agent: --force, -f, --yolo, --sandbox disabled, --approve-mcps
+    flags_cursor_agent:
+        - CommandLine|contains:
+              - '--force'
+              - '--yolo'
+              - '--sandbox disabled'
+              - '--sandbox=disabled'
+              - '--approve-mcps'
+              - ' -f '
+        - CommandLine|endswith:
+              - ' -f'
+    image_cursor_agent:
+        Image|endswith:
+            - '\cursor-agent.exe'
+    package_cursor_agent:
+        Image|endswith:
+            - '\node.exe'
+            - '\bun.exe'
+            - '\python.exe'
+            - '\python3.exe'
+            - '\deno.exe'
+        CommandLine|contains:
+            - 'cursor-agent'
+    # Aider: --yes-always, --yes
+    flags_aider:
+        CommandLine|contains:
+            - '--yes-always'
+            - '--yes'
+    package_aider:
+        Image|endswith:
+            - '\node.exe'
+            - '\bun.exe'
+            - '\python.exe'
+            - '\python3.exe'
+            - '\deno.exe'
+        CommandLine|contains:
+            - '-m aider'
+            - 'aider-chat/bin/'
+            - 'aider-chat\bin\'
+    # Crush: -yy, --yolo, -y
+    flags_crush:
+        - CommandLine|contains:
+              - '--yolo'
+              - ' -yy '
+              - ' -y '
+        - CommandLine|endswith:
+              - ' -yy'
+              - ' -y'
+    image_crush:
+        Image|endswith:
+            - '\crush.exe'
+    package_crush:
+        Image|endswith:
+            - '\node.exe'
+            - '\bun.exe'
+            - '\python.exe'
+            - '\python3.exe'
+            - '\deno.exe'
+        CommandLine|contains:
+            - '@charmland/crush'
+            - '@charmland\crush'
+            - 'run-crush.js'
+    # Amp: --dangerously-allow-all
+    flags_amp:
+        CommandLine|contains:
+            - '--dangerously-allow-all'
+    image_amp:
+        Image|endswith:
+            - '\amp.exe'
+    package_amp:
+        Image|endswith:
+            - '\node.exe'
+            - '\bun.exe'
+            - '\python.exe'
+            - '\python3.exe'
+            - '\deno.exe'
+        CommandLine|contains:
+            - '.amp/bin/amp'
+            - '.amp\bin\amp'
+            - '@ampcode/cli'
+            - '@ampcode\cli'
+            - 'cli-wrapper.cjs'
+    # Cline: --yolo, -y, --auto-approve true, --zen, -z
+    flags_cline:
+        - CommandLine|contains:
+              - '--yolo'
+              - '--auto-approve true'
+              - '--auto-approve=true'
+              - '--zen'
+              - ' -y '
+              - ' -z '
+        - CommandLine|endswith:
+              - ' -y'
+              - ' -z'
+    image_cline:
+        Image|endswith:
+            - '\cline.exe'
+    package_cline:
+        Image|endswith:
+            - '\node.exe'
+            - '\bun.exe'
+            - '\python.exe'
+            - '\python3.exe'
+            - '\deno.exe'
+        CommandLine|contains:
+            - '--cline-hub-daemon'
+            - '@cline/cli-'
+            - '@cline\cli-'
+            - 'node_modules/cline/bin/cline'
+            - 'node_modules\cline\bin\cline'
+    # Continue: --auto, --allow *
+    flags_continue:
+        CommandLine|contains:
+            - '--auto'
+            - '--allow *'
+            - '--allow=*'
+    image_continue:
+        Image|endswith:
+            - '\continue-binary.exe'
+    package_continue:
+        Image|endswith:
+            - '\node.exe'
+            - '\bun.exe'
+            - '\python.exe'
+            - '\python3.exe'
+            - '\deno.exe'
+        CommandLine|contains:
+            - '@continuedev/cli/dist/cn.js'
+            - '@continuedev\cli\dist\cn.js'
+    # Kiro CLI: --trust-all-tools, --trust-tools
+    flags_kiro:
+        CommandLine|contains:
+            - '--trust-all-tools'
+            - '--trust-tools'
+    image_kiro:
+        Image|endswith:
+            - '\kiro-cli.exe'
+    # Qwen Code: --yolo, -y, --approval-mode yolo, --approval-mode auto-edit, --approval-mode auto, --allowed-tools
+    flags_qwen_code:
+        - CommandLine|contains:
+              - '--yolo'
+              - '--approval-mode yolo'
+              - '--approval-mode=yolo'
+              - '--approval-mode auto-edit'
+              - '--approval-mode=auto-edit'
+              - '--approval-mode auto'
+              - '--approval-mode=auto'
+              - '--allowed-tools'
+              - ' -y '
+        - CommandLine|endswith:
+              - ' -y'
+    package_qwen_code:
+        Image|endswith:
+            - '\node.exe'
+            - '\bun.exe'
+            - '\python.exe'
+            - '\python3.exe'
+            - '\deno.exe'
+        CommandLine|contains:
+            - '@qwen-code/qwen-code'
+            - '@qwen-code\qwen-code'
+            - 'qwen-code/lib/cli.js'
+            - 'qwen-code\lib\cli.js'
+            - '.local/lib/qwen-code/'
+            - '.local\lib\qwen-code\'
+            - 'qwen-code/node/'
+            - 'qwen-code\node\'
+    # Windsurf (Devin Desktop and Devin CLI): --permission-mode dangerous, --permission-mode yolo, --permission-mode bypass, --permission-mode accept-edits, --permission-mode smart, --permission-mode autonomous
+    flags_windsurf:
+        CommandLine|contains:
+            - '--permission-mode dangerous'
+            - '--permission-mode=dangerous'
+            - '--permission-mode yolo'
+            - '--permission-mode=yolo'
+            - '--permission-mode bypass'
+            - '--permission-mode=bypass'
+            - '--permission-mode accept-edits'
+            - '--permission-mode=accept-edits'
+            - '--permission-mode smart'
+            - '--permission-mode=smart'
+            - '--permission-mode autonomous'
+            - '--permission-mode=autonomous'
+    image_windsurf:
+        Image|endswith:
+            - '\devin.exe'
+    package_windsurf:
+        Image|endswith:
+            - '\node.exe'
+            - '\bun.exe'
+            - '\python.exe'
+            - '\python3.exe'
+            - '\deno.exe'
+        CommandLine|contains:
+            - 'extensions/windsurf/devin/bin/devin'
+            - 'extensions\windsurf\devin\bin\devin'
+            - '.local/bin/devin'
+            - '.local\bin\devin'
+    # Droid: --skip-permissions-unsafe, --auto high, --auto low, --auto medium
+    flags_droid:
+        CommandLine|contains:
+            - '--skip-permissions-unsafe'
+            - '--auto high'
+            - '--auto=high'
+            - '--auto low'
+            - '--auto=low'
+            - '--auto medium'
+            - '--auto=medium'
+    image_droid:
+        Image|endswith:
+            - '\droid.exe'
+    package_droid:
+        Image|endswith:
+            - '\node.exe'
+            - '\bun.exe'
+            - '\python.exe'
+            - '\python3.exe'
+            - '\deno.exe'
+        CommandLine|contains:
+            - 'node_modules/droid/bin/droid'
+            - 'node_modules\droid\bin\droid'
+            - '@factory/cli-'
+            - '@factory\cli-'
+    # Mistral Vibe: --auto-approve, --yolo, --approval-policy auto-approve, --agent auto-approve, --approval-policy smart-approve, --smart-approve
+    flags_mistral_vibe:
+        CommandLine|contains:
+            - '--auto-approve'
+            - '--yolo'
+            - '--approval-policy auto-approve'
+            - '--approval-policy=auto-approve'
+            - '--agent auto-approve'
+            - '--agent=auto-approve'
+            - '--approval-policy smart-approve'
+            - '--approval-policy=smart-approve'
+            - '--smart-approve'
+    image_mistral_vibe:
+        Image|endswith:
+            - '\vibe-rs.exe'
+    # Kimi Code CLI: --auto, --afk, --yolo, -y, --yes, --auto-approve
+    flags_kimi_cli:
+        - CommandLine|contains:
+              - '--auto'
+              - '--afk'
+              - '--yolo'
+              - '--yes'
+              - '--auto-approve'
+              - ' -y '
+        - CommandLine|endswith:
+              - ' -y'
+    image_kimi_cli:
+        Image|endswith:
+            - '\kimi.exe'
+            - '\kimi-legacy.exe'
+    package_kimi_cli:
+        Image|endswith:
+            - '\node.exe'
+            - '\bun.exe'
+            - '\python.exe'
+            - '\python3.exe'
+            - '\deno.exe'
+        CommandLine|contains:
+            - '@moonshot-ai/kimi-code'
+            - '@moonshot-ai\kimi-code'
+            - '.kimi-code/bin/kimi'
+            - '.kimi-code\bin\kimi'
+            - 'kimi_cli'
+    condition: >-
+        (
+        (flags_claude_code and (image_claude_code or package_claude_code))
+        or (flags_codex and (image_codex or package_codex))
+        or (flags_gemini_cli and (image_gemini_cli or package_gemini_cli))
+        or (flags_copilot_cli and (image_copilot_cli or package_copilot_cli))
+        or (flags_antigravity and image_antigravity)
+        or (flags_opencode and (image_opencode or package_opencode))
+        or (flags_cursor_agent and (image_cursor_agent or package_cursor_agent))
+        or (flags_aider and package_aider)
+        or (flags_crush and (image_crush or package_crush))
+        or (flags_amp and (image_amp or package_amp))
+        or (flags_cline and (image_cline or package_cline))
+        or (flags_continue and (image_continue or package_continue))
+        or (flags_kiro and image_kiro)
+        or (flags_qwen_code and package_qwen_code)
+        or (flags_windsurf and (image_windsurf or package_windsurf))
+        or (flags_droid and (image_droid or package_droid))
+        or (flags_mistral_vibe and image_mistral_vibe)
+        or (flags_kimi_cli and (image_kimi_cli or package_kimi_cli))
+        ) and not 1 of filter_*
+    # GENERATED END sigma-unsafe-windows
+fields:
+    - Image
+    - CommandLine
+    - ParentImage
+    - ParentCommandLine
+    - Hashes
+    - User
+falsepositives:
+    - A person or a pipeline that runs an agent in a disposable VM or container on purpose; give that agent a tag whose modes binding allows the mode and start it with agent-tag run
+    - Documentation, tests and scripts that name a flag on a command line of one of the agent images
+level: medium

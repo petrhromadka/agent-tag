@@ -111,7 +111,7 @@ func (a *App) issue(args []string) int {
 	keyRef := fs.String("key", "", "owner key id, fingerprint or key file (default: the only key in the store)")
 	out := fs.String("out", "", "also write the tag to this file")
 	asJSON := a.jsonFlag(fs)
-	var hosts, launch repeated
+	var hosts, launch, modes repeated
 	var users, exes, exeFiles, signers, links multi
 	fs.Var(&hosts, "host", "allow only this host name (repeatable, \"*.example.com\" allowed)")
 	fs.Var(&users, "user", "allow only this account: uid:<n>, sid:<S-1-...>, user:<name> or upn:<name@domain> (repeatable)")
@@ -120,6 +120,7 @@ func (a *App) issue(args []string) int {
 	fs.Var(&exeFiles, "exe-file", "allow only this executable or script file, by its SHA-256 (repeatable)")
 	fs.Var(&signers, "signer", "allow only executables with a valid code signature of this publisher, same as --exe signer:<publisher> (repeatable)")
 	fs.Var(&launch, "launch", "allow only these launch modes: run (agent-tag run), wrap, gateway, attach or attach:<kind> (repeatable)")
+	fs.Var(&modes, "mode", "allow the agent to run in this permission mode and the ones below it: interactive (default), auto-approve or bypass (repeatable). 'run' refuses a command line that asks for a looser mode ('agent-tag catalog show <kind>' lists the flags)")
 	fs.Var(&links, "link", "record an id of this agent in another system as name=value, e.g. oidc_sub=<id> (repeatable)")
 	statusURI := fs.String("status-uri", "", "the URI of the key's status list (RFC-to-be 10100) the tag points at, for a list you publish at a URL; chosen once per key, default urn:agent-tag:status-list:<key id>")
 	noStatus := fs.Bool("no-status", false, "leave out the status claim: the tag can then only be revoked through the revocation list")
@@ -210,7 +211,7 @@ func (a *App) issue(args []string) int {
 	token, err := tag.Sign(priv, tag.Payload{
 		V: tag.Version, ID: id, KID: kid, Owner: *owner, Agent: *agent, Kind: *kind,
 		Purpose: *purpose, IssuedAt: now.Unix(), ExpiresAt: now.Add(d).Unix(), Hosts: hosts,
-		Users: users, Exe: exes, Launch: launch, Links: linkMap, Status: status,
+		Users: users, Exe: exes, Launch: launch, Modes: modes, Links: linkMap, Status: status,
 	})
 	if err != nil {
 		release()
@@ -299,6 +300,7 @@ type tagInfo struct {
 	Users   []string          `json:"users,omitempty"`
 	Exe     []string          `json:"exe,omitempty"`
 	Launch  []string          `json:"launch,omitempty"`
+	Modes   []string          `json:"modes,omitempty"`
 	Links   map[string]string `json:"links,omitempty"`
 	// Status is where the tag's status list entry is: the owner's list and
 	// the tag's index in it (RFC-to-be 10100).
@@ -325,7 +327,7 @@ func infoOf(t *tag.Tag) *tagInfo {
 	return &tagInfo{
 		V: t.V, ID: t.ID, KID: t.KID, Owner: t.Owner, Agent: t.Agent, Kind: t.Kind, Purpose: t.Purpose,
 		Issued: t.Issued().Format(time.RFC3339), Expires: t.Expires().Format(time.RFC3339), Hosts: t.Hosts,
-		Users: t.Users, Exe: t.Exe, Launch: t.Launch, Links: t.Links, Status: t.StatusRef(), Identity: identity.FromLinks(t.Links),
+		Users: t.Users, Exe: t.Exe, Launch: t.Launch, Modes: t.Modes, Links: t.Links, Status: t.StatusRef(), Identity: identity.FromLinks(t.Links),
 	}
 }
 
@@ -472,7 +474,7 @@ func (a *App) printTag(state string, t *tag.Tag, extra []field) {
 	lists := []struct {
 		name    string
 		entries []string
-	}{{"hosts", t.Hosts}, {"users", t.Users}, {"exe", t.Exe}, {"launch", t.Launch}}
+	}{{"hosts", t.Hosts}, {"users", t.Users}, {"exe", t.Exe}, {"launch", t.Launch}, {"modes", t.Modes}}
 	for _, l := range lists {
 		if len(l.entries) > 0 {
 			fields = append(fields, field{l.name, strings.Join(l.entries, "; ")})

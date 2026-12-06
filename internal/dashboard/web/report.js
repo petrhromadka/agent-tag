@@ -22,6 +22,7 @@
     'binding-mismatch:user': 'The account is not among the users the tag is bound to.',
     'binding-mismatch:exe': 'The program that ran is not the one the tag is bound to: a stolen tag.',
     'binding-mismatch:launch': 'The tag does not allow how it was applied (run, wrap or attach).',
+    'binding-mismatch:mode': 'The tag does not allow the permission mode the agent was started in (bypass or auto-approve).',
   };
   const REASON_FALLBACK = 'The claim fails the check this reason names.';
 

@@ -40,6 +40,8 @@
       'The account that ran this process is not among the users the tag is bound to. Someone else used the tag.'],
     'binding-mismatch:exe': ['The tag is bound to a different program',
       'The image that was launched does not match the program the tag is bound to. This is what a stolen tag looks like when it is put on another binary.'],
+    'binding-mismatch:mode': ['The tag does not allow this permission mode',
+      'The agent was started with a flag that skips or lowers its permission prompts (bypass or auto-approve), and the tag\'s modes binding does not allow it. Issue the tag with --mode, or stop using the flag.'],
     'binding-mismatch:launch': ['The tag does not allow this way of launching',
       'The tag allows only certain launch modes (run, wrap or attach), and this process was started another way.'],
     'replay': ['A signed request was replayed',
@@ -128,9 +130,23 @@
       h('p', { class: 'why-text', text }),
       a.reason ? h('p', { class: 'why-code' }, 'Reason code ', h('code', { text: a.reason })) : null,
       a.detail ? h('p', { class: 'why-detail', text: a.detail }) : null,
+      findingsBlock(a),
       enforceBlock(a),
       a.claims_my_key && !a.mine ? h('p', { class: 'why-warn' }, h('strong', { text: 'Poses as your agent. ' }),
         'It claims a tag of your own key, but the claim does not hold.') : null);
+  }
+
+  // findingsBlock lists what the reconciler found besides the verdict: a permission bypass flag, a
+  // package lifecycle script as an ancestor (s1ngularity).
+  const FINDING_TITLE = { 'unsafe-mode': 'Unsafe launch mode', 'lifecycle-ancestor': 'Started by a package script' };
+  function findingsBlock(a) {
+    const fs = a.findings;
+    if (!fs || !fs.length) return null;
+    return h('div', { class: 'why-findings' }, fs.map((f) => h('p', { class: 'why-finding', 'data-allowed': f.allowed ? 'yes' : 'no' },
+      h('span', { class: 'mark', text: f.finding === 'unsafe-mode' ? f.mode : 'lifecycle' }),
+      h('strong', { text: ' ' + (FINDING_TITLE[f.finding] || f.finding) + (f.allowed ? ', allowed by the tag' : '') + '. ' }),
+      f.detail ? f.detail + '.' : '',
+      f.flags && f.flags.length ? [' Flags ', f.flags.map((x, i) => [i ? ', ' : '', h('code', { text: x })])] : null)));
   }
 
   // enforceBlock says what enforcement did about an agent whose tag no longer holds.
@@ -203,7 +219,7 @@
   function summaryText(a, cat) {
     const lines = [(a.name || '?') + ' (pid ' + a.pid + ') on ' + (a.device || '?'), 'Verdict: ' + CAT[cat].label + (a.reason ? ' (' + a.reason + ')' : '')];
     const add = (k, v) => { if (v) lines.push(k + ': ' + v); };
-    add('Detail', a.detail); const enf = enforceInfo(a); if (enf) add('Enforcement', enf.label); add('Tag', a.tag_id); add('Owner', a.owner); add('Agent', a.agent); add('Account', accountName(a));
+    add('Detail', a.detail); for (const f of a.findings || []) add('Finding', f.finding + (f.mode ? ' (' + f.mode + (f.allowed ? ', allowed' : '') + ')' : '') + ': ' + f.detail); const enf = enforceInfo(a); if (enf) add('Enforcement', enf.label); add('Tag', a.tag_id); add('Owner', a.owner); add('Agent', a.agent); add('Account', accountName(a));
     add('Image', a.image); add('SHA-256', a.sha256); add('Started', a.start);
     return lines.join('\n');
   }

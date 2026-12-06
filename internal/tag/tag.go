@@ -12,6 +12,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/petrhromadka/agent-tag/catalog"
 	"github.com/petrhromadka/agent-tag/internal/statuslist"
 )
 
@@ -38,6 +39,7 @@ const (
 	maxBindings = 32
 	maxBinding  = 256
 	maxLaunch   = 16
+	maxModes    = 3
 	maxLinks    = 16
 	maxLinkVal  = 500
 )
@@ -75,8 +77,8 @@ var (
 	ErrOldVersion    = errors.New("tag format version not allowed")
 )
 
-// Payload is the signed content of a tag. Users, Exe, Launch, Links and Status
-// are version 2 members; a version 1 tag never has them. Status is the
+// Payload is the signed content of a tag. Users, Exe, Launch, Modes, Links and
+// Status are version 2 members; a version 1 tag never has them. Status is the
 // Token Status List claim (RFC-to-be 10100): where the owner's status list
 // keeps the bit that says whether this tag is revoked. Verifiers that do not
 // know the claim ignore it.
@@ -94,6 +96,7 @@ type Payload struct {
 	Users     []string          `json:"users,omitempty"`
 	Exe       []string          `json:"exe,omitempty"`
 	Launch    []string          `json:"launch,omitempty"`
+	Modes     []string          `json:"modes,omitempty"`
 	Links     map[string]string `json:"links,omitempty"`
 	Status    *statuslist.Claim `json:"status,omitempty"`
 }
@@ -106,10 +109,10 @@ func (p *Payload) StatusRef() *statuslist.Ref {
 	return p.Status.StatusList
 }
 
-// HasBindings reports whether the payload restricts users, executables or
-// launch modes (hosts are checked by Verify itself).
+// HasBindings reports whether the payload restricts users, executables,
+// launch modes or permission modes (hosts are checked by Verify itself).
 func (p *Payload) HasBindings() bool {
-	return len(p.Users) > 0 || len(p.Exe) > 0 || len(p.Launch) > 0
+	return len(p.Users) > 0 || len(p.Exe) > 0 || len(p.Launch) > 0 || len(p.Modes) > 0
 }
 
 // Tag is a parsed, not necessarily verified, tag.
@@ -165,7 +168,7 @@ func (p *Payload) Validate() error {
 		if !IDPattern.MatchString(p.ID) {
 			return fmt.Errorf("%w: invalid version 1 id %q", ErrMalformed, p.ID)
 		}
-		if len(p.Users) > 0 || len(p.Exe) > 0 || len(p.Launch) > 0 || len(p.Links) > 0 || p.Status != nil {
+		if len(p.Users) > 0 || len(p.Exe) > 0 || len(p.Launch) > 0 || len(p.Modes) > 0 || len(p.Links) > 0 || p.Status != nil {
 			return fmt.Errorf("%w: bindings, links and a status claim need format version 2", ErrMalformed)
 		}
 	case Version:
@@ -215,6 +218,9 @@ func (p *Payload) Validate() error {
 	if err := checkBindings("launch", p.Launch, launchPattern, maxLaunch); err != nil {
 		return err
 	}
+	if err := checkModes(p.Modes); err != nil {
+		return err
+	}
 	if len(p.Links) > maxLinks {
 		return fmt.Errorf("%w: too many links", ErrMalformed)
 	}
@@ -228,6 +234,27 @@ func (p *Payload) Validate() error {
 	}
 	if err := p.Status.Validate(); err != nil {
 		return fmt.Errorf("%w: %w", ErrMalformed, err)
+	}
+	return nil
+}
+
+// checkModes validates the modes binding: permission modes the agent may run
+// in, each one of catalog.Modes, without repeats. Unlike the other bindings
+// an unknown entry is an error, because ignoring one would loosen the tag:
+// a verifier that does not know a mode cannot tell what it allows.
+func checkModes(modes []string) error {
+	if len(modes) > maxModes {
+		return fmt.Errorf("%w: too many modes entries", ErrMalformed)
+	}
+	seen := map[string]bool{}
+	for _, m := range modes {
+		if catalog.ModeRank(m) < 0 {
+			return fmt.Errorf("%w: modes entry %q is not one of %s", ErrMalformed, m, strings.Join(catalog.Modes, ", "))
+		}
+		if seen[m] {
+			return fmt.Errorf("%w: modes entry %q is listed twice", ErrMalformed, m)
+		}
+		seen[m] = true
 	}
 	return nil
 }
@@ -358,7 +385,7 @@ func decodePayload(raw []byte, v int) (Payload, error) {
 		return p, fmt.Errorf("%w: this serialization must carry version %d, not %d", ErrMalformed, v, p.V)
 	}
 	if v == Version1 {
-		p.Users, p.Exe, p.Launch, p.Links, p.Status = nil, nil, nil, nil, nil
+		p.Users, p.Exe, p.Launch, p.Modes, p.Links, p.Status = nil, nil, nil, nil, nil, nil
 	}
 	if err := p.Validate(); err != nil {
 		return p, err

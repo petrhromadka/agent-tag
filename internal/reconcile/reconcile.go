@@ -39,7 +39,7 @@ const (
 	ReasonExpired      = "expired"
 	ReasonNotYetValid  = "not-yet-valid"
 	ReasonRevoked      = "revoked"
-	ReasonBinding      = "binding-mismatch:" // + host, user, exe or launch
+	ReasonBinding      = "binding-mismatch:" // + host, user, exe, launch or mode
 )
 
 // Roles of a process in its group.
@@ -164,6 +164,10 @@ type Counts struct {
 	// LaunchersWithoutAgent counts launchers whose launched process is not
 	// in the telemetry.
 	LaunchersWithoutAgent int `json:"launchers_without_agent,omitempty"`
+	// UnsafeMode counts the agents with an unsafe-mode finding, and
+	// LifecycleAncestor those with a lifecycle-ancestor finding.
+	UnsafeMode        int `json:"unsafe_mode,omitempty"`
+	LifecycleAncestor int `json:"lifecycle_ancestor,omitempty"`
 }
 
 // Row is the verdict for one process.
@@ -226,6 +230,10 @@ type Row struct {
 	AgentProcess *ProcRef           `json:"agent_process,omitempty"`
 	Sources      []string           `json:"sources"`
 	Notes        []string           `json:"notes,omitempty"`
+	// Findings say something about how an agent was started that the
+	// verdict does not: an unsafe permission mode, a package manager's
+	// install script as an ancestor (see RowFinding).
+	Findings []RowFinding `json:"findings,omitempty"`
 }
 
 // Identities returns the SPIFFE and Microsoft Entra ids the agent's tag
@@ -373,6 +381,14 @@ func (r *Reconciler) Finish() *Report {
 			case Untagged:
 				rep.Counts.Untagged++
 			}
+			for _, f := range row.Findings {
+				switch f.Finding {
+				case FindingUnsafeMode:
+					rep.Counts.UnsafeMode++
+				case FindingLifecycleAncestor:
+					rep.Counts.LifecycleAncestor++
+				}
+			}
 		case row.Role == RoleLauncher && row.AgentProcess == nil:
 			rep.launchers = append(rep.launchers, row)
 			rep.Counts.LaunchersWithoutAgent++
@@ -455,6 +471,9 @@ func (r *Reconciler) row(n *node) Row {
 	}
 	if n.role == RoleAgent || n.role == RoleLauncher {
 		row.Notes = v.notes
+	}
+	if n.role == RoleAgent {
+		row.Findings = r.findings(n)
 	}
 	if row.LaunchID == "" && g.launcher != nil {
 		row.LaunchID = g.launcher.launchID

@@ -30,6 +30,7 @@ here, and the rules are checked against what reconcile really produces.
 | `DeviceFileEvents.csv` | marker files of launchers (`<tag id>.<pid>.json`), and ones that must be ignored (modified, wrong folder, not made by a launcher) |
 | `DeviceFileCertificateInfo.csv` | signer records, two for one hash (the newest wins), a signed but untrusted one, an unsigned one |
 | `AgentsInfo.csv` | Defender's local agent profiles: two records of one agent, a profile whose device is a short host name and whose account has a domain, a deleted profile, a profile of another platform, an agent the catalog does not map. It is also what `agentsinfo-export.kql` runs on (`expected/agentsinfo-export.csv`), and `internal/telemetry/agentsinfo` reconciles it with the scenario's Defender export |
+| `UnsafeProcessEvents.csv` | its own process table for the permission bypass rules (`kqlTestValues` points them at it), so that no other rule's result changes: a verified launch with the flag (1002), the fake launcher with the claim shape (2002), an untagged `node` of Claude Code with `--permission-mode bypassPermissions` (8002), `gemini --yolo` and `gemini -y` the lookup does not know, `--approval-mode auto_edit` inside the reconcile lag, a plan-mode claude and a PowerShell that names the flag, which are not reported |
 | `revoked.csv` | what `agent-tag list --revoked --format csv` prints: `tag_id,kid,revoked_at,reason` |
 
 `Watchlist` and `_GetWatchlist` are built by the test: the Microsoft Sentinel `Watchlist` table

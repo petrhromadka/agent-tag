@@ -97,6 +97,30 @@ func (rep *Report) WriteMarkdown(w io.Writer) error {
 	section("Untagged agents", Untagged)
 	section("Verified agents", Verified, OtherOwner)
 
+	var found []*Row
+	for _, r := range rep.agents {
+		if len(r.Findings) > 0 {
+			found = append(found, r)
+		}
+	}
+	if len(found) > 0 {
+		b.WriteString("\n## Findings\n\nA finding says how an agent was started; it does not change its verdict. `unsafe-mode`: the command line asks for a mode that skips or lowers the agent's permission prompts (with a valid tag it is allowed by the tag's modes binding; one that is not allowed is a claim that does not hold, reason `binding-mismatch:mode`). `lifecycle-ancestor`: an untagged agent that a package manager's install script started.\n\n")
+		b.WriteString("| Device | PID | Started | Process | Verdict | Finding | Detail |\n| --- | --- | --- | --- | --- | --- | --- |\n")
+		for _, r := range found {
+			for _, f := range r.Findings {
+				kind := f.Finding
+				if f.Mode != "" {
+					kind += " (" + f.Mode + ")"
+				}
+				verdict := r.Verdict
+				if r.Reason != "" {
+					verdict += ": " + r.Reason
+				}
+				fmt.Fprintf(&b, "| %s | %d | %s | %s | %s | %s | %s |\n", cell(r.Device), r.PID, r.Start, cell(r.Name), cell(verdict), kind, cell(f.Detail))
+			}
+		}
+	}
+
 	var linked []*Row
 	for _, r := range rep.agents {
 		if len(r.Identities()) > 0 {

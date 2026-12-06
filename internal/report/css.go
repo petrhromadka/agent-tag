@@ -71,6 +71,9 @@ td .badge{white-space:nowrap}
 .badge.g-verified{background:var(--verified-t);color:var(--verified)}
 .card,.actions li,.findings li,.problems li,.lead{overflow-wrap:anywhere}
 .detail{margin:8px 0 0;font-size:14px}
+.finding{margin:8px 0 0;font-size:14px}
+.finding .badge{background:var(--untagged-t);color:var(--untagged)}
+.finding.allowed .badge{background:var(--soft);color:var(--muted)}
 .facts{display:flex;flex-wrap:wrap;gap:4px 22px;margin:10px 0 0;font-size:13px}
 .facts>div{display:flex;gap:6px;min-width:0}
 .facts .wide{flex-basis:100%}

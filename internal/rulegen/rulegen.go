@@ -48,6 +48,13 @@ var Files = []string{
 	"rules/sigma/untagged-ai-agent-linux.yml",
 	"rules/sigma/untagged-ai-agent-macos.yml",
 	"rules/sigma/llm-egress-unknown-process.yml",
+	"rules/sigma/unsafe-permission-bypass-windows.yml",
+	"rules/sigma/unsafe-permission-bypass-linux.yml",
+	"rules/sigma/unsafe-permission-bypass-macos.yml",
+	"rules/kql/unsafe-permission-bypass.kql",
+	"rules/kql/verdicts/unsafe-mode.externaldata.kql",
+	"rules/kql/verdicts/unsafe-mode.watchlist.kql",
+	"rules/elastic/unsafe-permission-bypass.ndjson",
 	"rules/sysmon/agent-tag-sysmon.xml",
 	"rules/crowdstrike/untagged-agent.txt",
 	"rules/crowdstrike/llm-egress.txt",
@@ -78,6 +85,11 @@ var blocks = map[string]func(*catalog.Catalog) []string{
 	"sigma-llm-hosts-exact":   func(c *catalog.Catalog) []string { return sigmaList(hostsExact(c)) },
 	"sigma-llm-hosts-suffix":  func(c *catalog.Catalog) []string { return sigmaList(suffixHosts(c)) },
 	"sigma-llm-hosts-pattern": sigmaPatternHosts,
+
+	"sigma-unsafe-windows": func(c *catalog.Catalog) []string { return sigmaUnsafe(c, true) },
+	"sigma-unsafe-unix":    func(c *catalog.Catalog) []string { return sigmaUnsafe(c, false) },
+	"kql-unsafe-bypass":    func(c *catalog.Catalog) []string { return kqlUnsafe(c, catalog.ModeBypass, "IsBypass") },
+	"kql-unsafe-auto":      func(c *catalog.Catalog) []string { return kqlUnsafe(c, catalog.ModeAutoApprove, "IsAuto") },
 
 	"sysmon-images":    sysmonImages,
 	"sysmon-markers":   sysmonMarkers,
@@ -110,9 +122,13 @@ func Sync(root string, cat *catalog.Catalog, write bool) ([]string, error) {
 		var out string
 		switch rel {
 		case "rules/osquery/agent-tag.conf":
-			out, err = rewriteOsquery(string(data), cat)
+			if out, err = rewriteOsquery(string(data), cat); err == nil {
+				out, err = rewriteOsqueryUnsafe(out, cat)
+			}
 		case "rules/elastic/llm-egress.ndjson":
 			out, err = rewriteElastic(string(data), cat)
+		case "rules/elastic/unsafe-permission-bypass.ndjson":
+			out, err = rewriteElasticUnsafe(string(data), cat)
 		default:
 			out, err = Render(string(data), cat)
 		}

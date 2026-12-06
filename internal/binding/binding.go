@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/petrhromadka/agent-tag/catalog"
 	"github.com/petrhromadka/agent-tag/internal/codesign"
 	"github.com/petrhromadka/agent-tag/internal/proc"
 	"github.com/petrhromadka/agent-tag/internal/tag"
@@ -23,6 +24,35 @@ const (
 	LaunchRun  = "run"
 	LaunchWrap = "wrap"
 )
+
+// ModeFacts turns the unsafe flags found on an agent's command line into the
+// mode and the reason for Facts: the loosest mode among the hits, and the
+// flags that ask for it. No hits is interactive mode.
+func ModeFacts(hits []catalog.UnsafeHit) (mode, why string) {
+	mode = catalog.WorstMode(hits)
+	var flags []string
+	for _, h := range hits {
+		if h.Mode == mode {
+			flags = append(flags, h.Spelling)
+		}
+	}
+	return mode, strings.Join(flags, ", ")
+}
+
+// ModeMessage says that an agent runs in a permission mode its tag does not
+// allow: "the command line asks for bypass mode (--yolo); the tag allows
+// interactive".
+func ModeMessage(t *tag.Tag, mode, why string) string {
+	allows := "interactive (the default: the tag has no modes binding)"
+	if len(t.Modes) > 0 {
+		allows = strings.Join(t.Modes, "; ")
+	}
+	asks := mode + " mode"
+	if why != "" {
+		asks += " (" + why + ")"
+	}
+	return fmt.Sprintf("the agent is started in %s; the tag allows %s", asks, allows)
+}
 
 // LaunchMatches reports whether a tag's launch entry allows a launch mode.
 func LaunchMatches(entry, mode string) bool { return launchMatches(entry, mode) }
@@ -88,6 +118,11 @@ type Facts struct {
 	Exe  *Exe
 	// Launch is the launch mode: "run", "wrap" or "attach:<kind>".
 	Launch string
+	// Mode is the permission mode the agent's command line asks for
+	// (catalog.ModeInteractive, ModeAutoApprove or ModeBypass); empty is not
+	// checked. Why says which flags it comes from, for the message.
+	Mode string
+	Why  string
 }
 
 // NeedsSignature reports whether checking t's exe bindings needs the code
@@ -118,6 +153,9 @@ func NeedsUPN(t *tag.Tag) bool {
 func Check(t *tag.Tag, f Facts) error {
 	if len(t.Launch) > 0 && f.Launch != "" && !matchAny(t.Launch, func(e string) bool { return launchMatches(e, f.Launch) }) {
 		return fmt.Errorf("%w: launch mode %q is not allowed (tag allows %s)", ErrNotSatisfied, f.Launch, strings.Join(t.Launch, "; "))
+	}
+	if f.Mode != "" && !catalog.ModeAllowed(t.Modes, f.Mode) {
+		return fmt.Errorf("%w: %s", ErrNotSatisfied, ModeMessage(t, f.Mode, f.Why))
 	}
 	if len(t.Users) > 0 && f.User != nil && !matchAny(t.Users, func(e string) bool { return UserMatches(e, *f.User) }) {
 		return fmt.Errorf("%w: account %s is not allowed (tag allows %s)", ErrNotSatisfied, describeUser(*f.User), strings.Join(t.Users, "; "))

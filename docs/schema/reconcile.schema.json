@@ -44,7 +44,9 @@
         "other_owner": {"type": "integer"},
         "claim_invalid": {"type": "integer"},
         "untagged": {"type": "integer"},
-        "launchers_without_agent": {"type": "integer"}
+        "launchers_without_agent": {"type": "integer"},
+        "unsafe_mode": {"type": "integer", "description": "Agents with the finding unsafe-mode (left out when 0)."},
+        "lifecycle_ancestor": {"type": "integer", "description": "Agents with the finding lifecycle-ancestor (left out when 0)."}
       }
     },
     "processes": {
@@ -82,6 +84,21 @@
           "purpose": {"type": "string"},
           "mine": {"type": "boolean", "description": "Verified, and the tag's key is in the caller's set (--me, default the owner keys in the store)."},
           "claims_my_key": {"type": "boolean", "description": "The claimed tag id names a key in the caller's set, whether or not the claim holds."},
+          "findings": {
+            "type": "array",
+            "description": "What was found about this agent besides its verdict. Image names and flag names only, never command lines.",
+            "items": {
+              "type": "object",
+              "required": ["finding", "detail"],
+              "properties": {
+                "finding": {"enum": ["unsafe-mode", "lifecycle-ancestor"]},
+                "mode": {"enum": ["auto-approve", "bypass"], "description": "unsafe-mode: the loosest mode the command line asks for."},
+                "flags": {"type": "array", "items": {"type": "string"}, "description": "unsafe-mode: the flags of the catalog that were found."},
+                "allowed": {"type": "boolean", "description": "unsafe-mode: a valid tag of the launch allows the mode."},
+                "detail": {"type": "string"}
+              }
+            }
+          },
           "tag_source": {"type": "string", "description": "Where the signed tag came from: store, a registry source, or command line."},
           "links": {"type": "object", "additionalProperties": {"type": "string"}, "description": "The tag's links to the same agent in other systems (entra_agent_id, spiffe_id, ...)."},
           "name": {"type": "string"},

@@ -61,6 +61,86 @@ func TestExeBinding(t *testing.T) {
 	e.mustDo("verify", "--exe", selfExe(t), id)
 }
 
+// A tag allows the permission modes of its modes binding and everything below them: without one the
+// launcher refuses an agent whose command line asks for bypass or auto-approve, before starting it.
+func TestModesBinding(t *testing.T) {
+	bin := buildBinary(t)
+	e := newEnv(t, bin)
+	out := filepath.Join(t.TempDir(), "out.json")
+	e.extra = []string{helperEnv + "=1", "E2E_OUT=" + out}
+	e.keygen()
+	claude := fakeAgent(t, "claude")
+	plain, _ := e.issue("--kind", "claude-code", "--exe-file", claude)
+	auto, _ := e.issue("--kind", "claude-code", "--exe-file", claude, "--mode", "auto-approve")
+	bypass, _ := e.issue("--kind", "claude-code", "--exe-file", claude, "--mode", "bypass")
+	if v := e.mustDo("verify", bypass); !strings.Contains(v, "modes") || !strings.Contains(v, "bypass") {
+		t.Fatalf("verify does not show the modes binding:\n%s", v)
+	}
+	if _, errs, code := e.do("issue", "--owner", "o", "--agent", "a", "--kind", "claude-code", "--mode", "yolo"); code == 0 || !strings.Contains(errs, "yolo") {
+		t.Fatalf("issue --mode yolo: code %d, stderr %q", code, errs)
+	}
+
+	// The default mode runs with every tag.
+	e.mustDo("run", "--tag", plain, "--", claude)
+	if !exists(out) {
+		t.Fatal("the agent did not run in the default mode")
+	}
+	_ = os.Remove(out)
+
+	// Refused before the agent starts: exit 125, nothing written, a refused record.
+	for _, c := range []struct {
+		tag  string
+		args []string
+		mode string
+	}{
+		{plain, []string{"--dangerously-skip-permissions"}, "bypass"},
+		{plain, []string{"--permission-mode", "acceptEdits"}, "auto-approve"},
+		{plain, []string{"--permission-mode=bypassPermissions"}, "bypass"},
+		{auto, []string{"--dangerously-skip-permissions"}, "bypass"},
+	} {
+		args := append([]string{"run", "--tag", c.tag, "--", claude}, c.args...)
+		_, errs, code := e.do(args...)
+		if code != 125 || !strings.Contains(errs, c.mode+" mode") {
+			t.Errorf("run %v with tag modes of %.8s: code %d, stderr %q, want 125 and %q", c.args, c.tag, code, errs, c.mode+" mode")
+		}
+		if exists(out) {
+			t.Fatalf("the agent started although %v was refused", c.args)
+		}
+	}
+	if r := e.refusedFor(plain); len(r) != 3 || !strings.Contains(r[0].Reason, "mode") {
+		t.Errorf("refused launch records of the plain tag: %+v", r)
+	}
+
+	// Allowed: the loosest mode of the tag and everything below.
+	for _, c := range []struct {
+		tag  string
+		args []string
+	}{
+		{auto, []string{"--permission-mode", "acceptEdits"}},
+		{bypass, []string{"--dangerously-skip-permissions"}},
+		{bypass, []string{"--permission-mode", "acceptEdits"}},
+	} {
+		args := append([]string{"run", "--tag", c.tag, "--", claude}, c.args...)
+		_, errs, code := e.do(args...)
+		if code != 0 {
+			t.Errorf("run %v with tag %.8s: code %d, stderr %q, want 0", c.args, c.tag, code, errs)
+		}
+		if !exists(out) {
+			t.Errorf("the agent did not run for %v", c.args)
+		}
+		_ = os.Remove(out)
+	}
+
+	// The environment counts too: Claude Code's own variable for the bypass.
+	e.extra = append(e.extra, "CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS=1")
+	if _, errs, code := e.do("run", "--tag", plain, "--", claude); code != 125 || !strings.Contains(errs, "bypass mode") {
+		t.Errorf("run with the bypass variable set: code %d, stderr %q, want 125 and a bypass mode refusal", code, errs)
+	}
+	if exists(out) {
+		t.Fatal("the agent started although the bypass variable was refused")
+	}
+}
+
 // For a script the launcher checks the interpreter the OS runs and records
 // the script; a sha256 binding may name the script.
 func TestScriptLaunch(t *testing.T) {

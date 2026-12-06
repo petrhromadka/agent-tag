@@ -53,6 +53,8 @@ Live tenant: no, for every rule.
 | [`kql/launcher-unsigned.kql`](kql/launcher-unsigned.kql) | Detection (claim): an agent-tag initiating process without a valid signature; only for organizations that sign their builds | NRT | E |
 | [`kql/revoked-id.kql`](kql/revoked-id.kql) | Detection (claim): a revoked tag id on a command line or marker, from `list --revoked --format csv` | Scheduled | E |
 | [`kql/untagged-agent.kql`](kql/untagged-agent.kql) | Detection (claim): a known agent without a launcher parent or grandparent | Scheduled | E |
+| [`kql/unsafe-permission-bypass.kql`](kql/unsafe-permission-bypass.kql) | Detection (claim, generated from the catalog's `unsafe_modes`): a known agent started with a flag that skips or lowers its permission prompts, unless a launcher with a tag claim started it | Scheduled | E |
+| [`kql/verdicts/unsafe-mode`](kql/verdicts/) | Detection (verdicts): the same, minus the launches reconcile verified (a valid tag whose `modes` binding allows the mode) | Scheduled | E |
 | [`kql/foreign-tag.kql`](kql/foreign-tag.kql) | Detection (claim): a launch that claims an owner key that is not yours | Scheduled | E |
 | [`kql/inventory.kql`](kql/inventory.kql) | Hunting (claim): tagged launches by tag id and claimed owner | On demand | E |
 | [`kql/reconcile-export.kql`](kql/reconcile-export.kql) | Export for `agent-tag reconcile`, no alert | On demand | E |
@@ -63,6 +65,7 @@ Live tenant: no, for every rule.
 | File | Kind | Validated |
 | --- | --- | --- |
 | [`sigma/untagged-ai-agent-windows.yml`](sigma/untagged-ai-agent-windows.yml) | Claim: a known agent without `agent-tag.exe run` or `wrap` as its parent (`product: windows`; keeps the id of the former `untagged-ai-agent.yml`) | S, C |
+| [`sigma/unsafe-permission-bypass-windows.yml`](sigma/unsafe-permission-bypass-windows.yml), [`-linux`](sigma/unsafe-permission-bypass-linux.yml), [`-macos`](sigma/unsafe-permission-bypass-macos.yml) | Claim, generated from the catalog's `unsafe_modes`: a known agent started with a permission bypass or auto-approve flag, not as the child of an `agent-tag run` or `wrap` with a tag claim | S (Windows), C |
 | [`sigma/untagged-ai-agent-linux.yml`](sigma/untagged-ai-agent-linux.yml), [`-macos.yml`](sigma/untagged-ai-agent-macos.yml) | The same for Linux and macOS | C |
 | [`sigma/agent-tag-launcher-hash-not-published.yml`](sigma/agent-tag-launcher-hash-not-published.yml) | Claim: a launcher whose Sysmon `Hashes` holds no published SHA-256 (`product: windows`) | S, C |
 | [`sigma/agent-tag-revoked-tag-id.yml`](sigma/agent-tag-revoked-tag-id.yml) | Claim: a revoked tag id on a command line | S, C |
@@ -98,13 +101,15 @@ that launch (`binding-mismatch:exe`).
 | [`elastic/revoked-tag.ndjson`](elastic/revoked-tag.ndjson) with [`revoked-index-template.json`](elastic/revoked-index-template.json) | Indicator match rule: `process.args` holds a revoked tag id (`--tag <id>` or `--tag=<id>`), from `list --revoked --format elastic` | T |
 | [`elastic/llm-egress.ndjson`](elastic/llm-egress.ndjson) with [`verdicts-index.json`](elastic/verdicts-index.json) | Two ES\|QL rules, heuristic: DNS lookups of model API hosts by non-browser, non-editor processes; the second drops verified processes with `LOOKUP JOIN` | T |
 
+| [`elastic/unsafe-permission-bypass.ndjson`](elastic/unsafe-permission-bypass.ndjson) | Two rules generated from the catalog's `unsafe_modes`: an EQL rule for the flags, and an ES\|QL rule that drops the launches whose reconcile verdict is `verified` (same lookup index as `llm-egress`) | T |
+
 [`elastic/install.txt`](elastic/install.txt) has the API calls.
 
 ### osquery and Wazuh
 
 | File | Kind | Validated |
 | --- | --- | --- |
-| [`osquery/agent-tag.conf`](osquery/agent-tag.conf) | Query pack: catalog agents with parent, grandparent, hash and claimed tag; launchers; `AGENT_TAG_ID` from `process_envs` (Linux, macOS); marker files. Every row is a claim. See [docs/scan.md](../docs/scan.md#osquery-pack) | O (the Windows marker query has not run) |
+| [`osquery/agent-tag.conf`](osquery/agent-tag.conf) | Query pack: catalog agents with parent, grandparent, hash and claimed tag; `agent_tag_unsafe_mode` (agents with a permission bypass flag, generated from the catalog); launchers; `AGENT_TAG_ID` from `process_envs` (Linux, macOS); marker files. Every row is a claim. See [docs/scan.md](../docs/scan.md#osquery-pack) | O (the Windows marker query has not run) |
 | [`wazuh/agent-tag_rules.xml`](wazuh/agent-tag_rules.xml) | Rules for the launch log (`start`, `stop`, `attach`, `refused`), the verdict records of `watch`, `scan --jsonl` and `reconcile --jsonl`, tag ids in the CDB list `list --revoked --cdb` writes, launches whose reconcile verdict is in the CDB list the `wazuh-cdb` connector pushes (100830-100833), the gateway log (100840-100850) and the active response (100860-100863); levels and MITRE ATT&CK ids per rule. Setup, dashboard and active response: [docs/connectors/wazuh.md](../docs/connectors/wazuh.md) | W (the log collector, the API and the active response too) |
 
 ## Cadence in Defender

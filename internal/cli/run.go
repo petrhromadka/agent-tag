@@ -37,6 +37,32 @@ var envNames = []string{
 	"AGENT_TAG_TOKEN", "AGENT_TAG_HEADER", "AGENT_TAG_RECEIPT", "AGENT_TAG_CHAIN", "AGENT_TAG_SUBAGENT",
 }
 
+// requestedMode returns the permission mode the command to launch asks for
+// (the catalog's unsafe flags on its command line, and the unsafe environment
+// variables the launcher passes on) and the flags that ask for it. A command
+// the catalog does not recognize is interactive: nothing says otherwise.
+func requestedMode(t *tag.Tag, cmdArgs []string, x *binding.Exe) (mode, why string) {
+	cat := catalog.Default()
+	var ag *catalog.Agent
+	names := []string{filepath.Base(cmdArgs[0]), filepath.Base(x.ScriptPath), filepath.Base(x.Path)}
+	for _, n := range names {
+		if n == "." || n == "" {
+			continue
+		}
+		if ag, _ = cat.Match(n, "", strings.Join(cmdArgs, " ")); ag != nil {
+			break
+		}
+	}
+	if ag == nil {
+		ag = cat.Kind(t.Kind)
+	}
+	if ag == nil {
+		return catalog.ModeInteractive, ""
+	}
+	hits := append(ag.UnsafeOnArgs(cmdArgs[1:]), ag.UnsafeOnEnv(os.Environ())...)
+	return binding.ModeFacts(hits)
+}
+
 func (a *App) run(args []string) int { return a.launch(marker.LaunchRun, args) }
 
 // wrap is run for agent products' process wrapper settings, such as the
@@ -174,10 +200,14 @@ func (a *App) launch(mode string, args []string) int {
 	if binding.NeedsUPN(t) {
 		user.UPN = proc.CurrentUPN()
 	}
-	if err := binding.Check(t, binding.Facts{User: &user, Exe: x, Launch: mode}); err != nil {
+	permMode, why := requestedMode(t, cmdArgs, x)
+	if err := binding.Check(t, binding.Facts{User: &user, Exe: x, Launch: mode, Mode: permMode, Why: why}); err != nil {
 		a.logRefused(mode, *ref, t, host, user, launcherStart, err)
 		a.errorf("refusing to %s: %v", mode, err)
 		return exitLauncher
+	}
+	if permMode != catalog.ModeInteractive {
+		a.errorf("note: the agent starts in %s mode (%s), which the tag allows", permMode, why)
 	}
 
 	dir, err := marker.Dir()

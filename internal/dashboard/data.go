@@ -57,9 +57,12 @@ type Tag struct {
 	Hosts   []string `json:"hosts,omitempty"`
 	// Users, Exe and Launch are the bindings of the tag: the accounts,
 	// executables and launch modes it allows.
-	Users  []string          `json:"users,omitempty"`
-	Exe    []string          `json:"exe,omitempty"`
-	Launch []string          `json:"launch,omitempty"`
+	Users  []string `json:"users,omitempty"`
+	Exe    []string `json:"exe,omitempty"`
+	Launch []string `json:"launch,omitempty"`
+	// Modes are the permission modes the tag lets the agent run in (empty:
+	// interactive only).
+	Modes  []string          `json:"modes,omitempty"`
 	Links  map[string]string `json:"links,omitempty"`
 	Status string            `json:"status"`
 	Source string            `json:"source"`

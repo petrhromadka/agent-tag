@@ -15,9 +15,35 @@ agent-tag issue --owner "Platform team" --agent release-bot --kind claude-code \
 | `--exe-file <path>`, `--exe sha256:<hex>` | an exact executable (or script) by SHA-256 |
 | `--signer <publisher>`, `--exe team:<id>` | executables with a valid code signature of that publisher (Windows Authenticode, macOS) or Apple team id |
 | `--launch run\|wrap\|attach\|attach:<kind>` | how the tag may be applied: by `run`, by `wrap`, by `attach` to any agent kind or to one (`attach:claude-code`) |
+| `--mode auto-approve\|bypass` (repeatable) | the permission modes the agent may run in, and the ones below; `interactive` is always allowed (see below) |
 | `--link name=value` | ids of the same agent elsewhere, for example `entra_agent_id=...` (information only) |
 
 `run` checks what the operating system will actually execute: for a `#!` script that is the
 interpreter (the script is recorded next to it), for a `.cmd` file `cmd.exe`. Linux has no
 code signatures, so a `--signer` tag never runs there; use `--exe-file`. Check a binding without
 running anything with `agent-tag verify --exe <program> <tag>`.
+
+## Permission modes
+
+Agents have flags that skip or lower their permission prompts: `--dangerously-skip-permissions`
+and `--permission-mode acceptEdits` (Claude Code), `--yolo` (Gemini CLI and others),
+`--dangerously-bypass-approvals-and-sandbox` (Codex CLI), `--trust-all-tools` (Kiro CLI). The
+[agent catalog](../../catalog/README.md#unsafe-modes) lists them per agent, each with the vendor
+document it comes from; `agent-tag catalog show <kind>` prints them. A tag without `--mode`
+allows `interactive` only, so `run` refuses such a command line before the agent starts:
+
+```sh
+agent-tag issue --owner "Platform team" --agent ci-bot --kind claude-code --mode bypass
+agent-tag run --tag <id> -- claude --dangerously-skip-permissions     # allowed, noted in the log
+agent-tag run --tag <other id> -- claude --dangerously-skip-permissions
+# agent-tag: tag binding not satisfied: the agent is started in bypass mode
+#   (--dangerously-skip-permissions); the tag allows interactive (the default: the tag has no modes binding)
+```
+
+Modes are ordered `interactive` < `auto-approve` < `bypass`, and a tag allows its loosest listed
+mode and everything below it. `run` and `attach` read the command line and the environment (for
+example `CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS`). A setting in a file the agent reads
+later is not seen. [`scan`, `watch` and `reconcile`](../reconcile.md#findings-of-an-agent) report
+what they find as the finding `unsafe-mode`, and the rules in [rules/](../../rules/README.md)
+(`unsafe-permission-bypass`) alert on the flags of the catalog for agents that no launcher with a tag
+started. Verifiers from before v41 ignore `modes` (spec section 6.7).

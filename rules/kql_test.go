@@ -141,12 +141,22 @@ var kqlFixtures = []struct {
 	{"DeviceFileEvents", []string{"kql/testdata/fixtures/DeviceFileEvents.csv"}},
 	{"DeviceFileCertificateInfo", []string{"kql/testdata/fixtures/DeviceFileCertificateInfo.csv"}},
 	{"AgentsInfo", []string{"kql/testdata/fixtures/AgentsInfo.csv"}},
+	// The permission bypass rules read their own process table, so that their fixtures change no
+	// other rule's result: kqlTestValues points them at it. Its rows reuse the process ids and start
+	// times of the scenario (1002 verified, 2002 fake launcher, 8002 untagged) and add processes
+	// that the lookup does not know.
+	{"UnsafeProcessEvents", []string{"kql/testdata/fixtures/UnsafeProcessEvents.csv"}},
 }
+
+func init() { kqlSchemas["UnsafeProcessEvents"] = kqlSchemas["DeviceProcessEvents"] }
 
 // kqlTestValues replace a placeholder of a rule (a REPLACE value that matches nothing) with the
 // value of the shared scenario, so that the rule can be judged on the fixtures. The rule files are
 // run exactly as shipped otherwise. Every replacement must find its text.
 var kqlTestValues = map[string][][2]string{
+	"unsafe-permission-bypass.kql":          {{"DeviceProcessEvents", "UnsafeProcessEvents"}},
+	"verdicts/unsafe-mode.externaldata.kql": {{"DeviceProcessEvents", "UnsafeProcessEvents"}},
+	"verdicts/unsafe-mode.watchlist.kql":    {{"DeviceProcessEvents", "UnsafeProcessEvents"}},
 	"foreign-tag.kql": {
 		{`dynamic(["000000000000"])`, `dynamic(["56475aa75463"])`},
 	},

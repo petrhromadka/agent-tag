@@ -54,6 +54,9 @@ func (r *Report) WriteMarkdown(w io.Writer) error {
 				if row.TagID != "" {
 					detail = strings.TrimSpace(detail + " Tag `" + mdCode(row.TagID) + "`.")
 				}
+				for _, f := range row.Findings {
+					detail = strings.TrimSpace(detail + " **" + mdText(findingLabel(f)) + ":** " + mdText(oneLine(f.Detail)) + ".")
+				}
 				fmt.Fprintf(&b, "| %s | %s | %s | %s | %s (pid %d) | %s | %s |\n",
 					mdText(badgeText(&a)), mdText(AgentLabel(row)), mdText(deviceOr(row.Device)), timeText(row.Start), mdText(nz(row.Name, "unknown")), row.PID, mdText(row.Owner), detail)
 			}

@@ -1,0 +1,256 @@
+// agent-tag: AI agent started with permission bypass or auto-approve flags and no verified verdict
+// (reads the reconciler's verdicts)
+// Microsoft Defender XDR custom detection rule (scheduled, every hour). It exists in two variants, the
+// files unsafe-mode.externaldata.kql (reads the verdict lookup from a CSV URL with externaldata) and
+// unsafe-mode.watchlist.kql (reads a Microsoft Sentinel watchlist). Only the block between "VERDICT
+// SOURCE BEGIN" and "VERDICT SOURCE END" differs. Use the first without Sentinel, the second when the
+// lookup is a watchlist (uploaded as SearchKey "device"; a local upload is limited in size, see the
+// Sentinel watchlist docs). It is the verdict variant of unsafe-permission-bypass.kql.
+//
+// STATUS: written against the documented advanced hunting schema, NOT tested against a live tenant;
+// validated in the Kusto emulator (CI, scripts/validate-kql.sh) against synthetic fixtures.
+//
+// Cadence: scheduled, never Continuous (NRT): it joins two tables and reads externaldata. Every hour
+// is right when 'agent-tag reconcile' runs at least that often.
+//
+// What it does: finds process creations of known agents whose command line holds a flag that skips or
+// lowers the agent's permission prompts (--dangerously-skip-permissions, --yolo, --trust-all-tools,
+// ...: the unsafe_modes of catalog/agents.json, each with the vendor document it comes from), and looks
+// each one up in lookup.csv, the file 'agent-tag reconcile --format csv' writes (docs/reconcile.md),
+// by device, process id and process start time. It reports every such process whose verdict is not
+// accepted:
+//   verified       ACCEPTED: the launch holds a valid tag whose modes binding allows the mode. A tag
+//                  that does not allow it is not verified: the verdict is claim-invalid, reason
+//                  binding-mismatch:mode, and the process is reported
+//   claim-invalid  the launch claimed a tag and failed a check (reason in Reason)
+//   untagged       no verified launch or attach lineage
+//   unreconciled   the lookup has no row for the process (see ReconcileLag)
+// Mode says which kind of flag: "bypass" skips the prompts or the sandbox, "auto-approve" lowers them.
+//
+// Decisions:
+// - other-owner (a valid launch of a tag of another trusted owner, not yours) is ACCEPTED by default,
+//   as in agent-not-verified.kql. Remove "other-owner" from AcceptedVerdicts to have it reported.
+// - Reconcile lag: a process younger than ReconcileLag that the lookup does not know is not reported
+//   yet; an older one is reported with the verdict "unreconciled".
+//
+// What it cannot do: the verdicts are only as good as the telemetry that reconcile read, and the
+// lookup is only as fresh as the last run. A short flag (-y) counts only as a whole argument; a flag in
+// quotes and a flag spelled as an environment variable or a settings key are not seen. Join keys:
+// DeviceName (compared lowercase), ProcessId and ProcessCreationTime must equal what reconcile wrote.
+// A custom detection raises at most 150 alerts per run.
+//
+// REPLACE: AcceptedVerdicts, ReconcileLag, lookback, and the lookup URL below.
+let lookback = 1d;
+let ReconcileLag = 1h;
+let AcceptedVerdicts = dynamic(["verified", "other-owner"]);
+// GENERATED BEGIN kql-interpreters: interpreters that run an agent package (go run ./cmd/rulegen; edit catalog/agents.json)
+let Interpreters = dynamic([
+    "node", "node.exe", "bun", "bun.exe", "python", "python.exe", "python3", "python3.exe", "deno",
+    "deno.exe"
+]);
+// GENERATED END kql-interpreters
+// VERDICT SOURCE BEGIN
+// REPLACE: the URL of lookup.csv. The first line of the file is its header.
+let Verdicts = externaldata(device: string, pid: long, start: datetime, verdict: string, reason: string,
+        tag_id: string, owner: string, agent: string, purpose: string, mine: bool)
+    [@"https://REPLACE-ME.example.com/agent-tag/lookup.csv"]
+    with (format="csv", ignoreFirstRecord=true);
+// VERDICT SOURCE END
+DeviceProcessEvents
+| where Timestamp > ago(lookback)
+| where ActionType == "ProcessCreated"
+// package markers have slashes, a Windows command line has backslashes: match a normalized copy
+| extend CmdNorm = replace_string(ProcessCommandLine, "\\", "/")
+// GENERATED BEGIN kql-unsafe-bypass: per agent, the flags that skip its permission prompts or its sandbox (go run ./cmd/rulegen; edit catalog/agents.json)
+| extend IsBypass =
+    // Claude Code
+    ((FileName in~ ("claude", "claude.exe") or (FileName in~ (Interpreters) and CmdNorm has_any ("@anthropic-ai/claude-code")))
+        and (ProcessCommandLine contains "--dangerously-skip-permissions"
+        or ProcessCommandLine contains "--permission-mode bypassPermissions"
+        or ProcessCommandLine contains "--permission-mode=bypassPermissions"))
+    // Codex CLI
+    or ((FileName in~ ("codex", "codex.exe") or (FileName in~ (Interpreters) and CmdNorm has_any ("@openai/codex")))
+        and (ProcessCommandLine contains "--dangerously-bypass-approvals-and-sandbox"
+        or ProcessCommandLine contains "--yolo"
+        or ProcessCommandLine contains "--sandbox danger-full-access"
+        or ProcessCommandLine contains "--sandbox=danger-full-access"
+        or ProcessCommandLine contains "--config sandbox_mode=danger-full-access"
+        or ProcessCommandLine contains "--config=sandbox_mode=danger-full-access"
+        or ProcessCommandLine matches regex @"(^|\s)(-s danger-full-access|-c sandbox_mode=danger-full-access)(\s|$)"))
+    // Gemini CLI
+    or ((FileName in~ ("gemini", "gemini.exe") or (FileName in~ (Interpreters) and CmdNorm has_any ("@google/gemini-cli")))
+        and (ProcessCommandLine contains "--yolo"
+        or ProcessCommandLine contains "--approval-mode yolo"
+        or ProcessCommandLine contains "--approval-mode=yolo"
+        or ProcessCommandLine matches regex @"(^|\s)(-y)(\s|$)"))
+    // GitHub Copilot CLI
+    or ((FileName in~ ("copilot", "copilot.exe") or (FileName in~ (Interpreters) and CmdNorm has_any ("@github/copilot")))
+        and (ProcessCommandLine contains "--allow-all"
+        or ProcessCommandLine contains "--yolo"
+        or ProcessCommandLine contains "--allow-all-paths"
+        or ProcessCommandLine contains "--no-sandbox"))
+    // Antigravity CLI
+    or ((FileName in~ ("agy", "agy.exe"))
+        and (ProcessCommandLine contains "--dangerously-skip-permissions"))
+    // OpenCode
+    or ((FileName in~ ("opencode", "opencode.exe", "opencode2", "opencode2.exe") or (FileName in~ (Interpreters) and CmdNorm has_any ("opencode-ai", "@opencode/cli")))
+        and (ProcessCommandLine contains "--yolo"
+        or ProcessCommandLine contains "--dangerously-skip-permissions"))
+    // Cursor CLI agent
+    or ((FileName in~ ("cursor-agent", "cursor-agent.exe") or (FileName in~ (Interpreters) and CmdNorm has_any ("cursor-agent")))
+        and (ProcessCommandLine contains "--force"
+        or ProcessCommandLine contains "--yolo"
+        or ProcessCommandLine contains "--sandbox disabled"
+        or ProcessCommandLine contains "--sandbox=disabled"
+        or ProcessCommandLine matches regex @"(^|\s)(-f)(\s|$)"))
+    // Crush
+    or ((FileName in~ ("crush", "crush.exe") or (FileName in~ (Interpreters) and CmdNorm has_any ("@charmland/crush", "run-crush.js")))
+        and (ProcessCommandLine matches regex @"(^|\s)(-yy)(\s|$)"))
+    // Amp
+    or ((FileName in~ ("amp", "amp.exe") or (FileName in~ (Interpreters) and CmdNorm has_any (".amp/bin/amp", "@ampcode/cli", "cli-wrapper.cjs")))
+        and (ProcessCommandLine contains "--dangerously-allow-all"))
+    // Kiro CLI
+    or ((FileName in~ ("kiro-cli", "kiro-cli.exe", "kiro-cli-chat", "kiro-cli-term"))
+        and (ProcessCommandLine contains "--trust-all-tools"))
+    // Qwen Code
+    or (((FileName in~ (Interpreters) and CmdNorm has_any ("@qwen-code/qwen-code", "qwen-code/lib/cli.js", ".local/lib/qwen-code/", "qwen-code/node/")))
+        and (ProcessCommandLine contains "--yolo"
+        or ProcessCommandLine contains "--approval-mode yolo"
+        or ProcessCommandLine contains "--approval-mode=yolo"
+        or ProcessCommandLine matches regex @"(^|\s)(-y)(\s|$)"))
+    // Windsurf (Devin Desktop and Devin CLI)
+    or ((FileName in~ ("devin", "devin.exe") or (FileName in~ (Interpreters) and CmdNorm has_any ("extensions/windsurf/devin/bin/devin", ".local/bin/devin")))
+        and (ProcessCommandLine contains "--permission-mode dangerous"
+        or ProcessCommandLine contains "--permission-mode=dangerous"
+        or ProcessCommandLine contains "--permission-mode yolo"
+        or ProcessCommandLine contains "--permission-mode=yolo"
+        or ProcessCommandLine contains "--permission-mode bypass"
+        or ProcessCommandLine contains "--permission-mode=bypass"))
+    // Droid
+    or ((FileName in~ ("droid", "droid.exe") or (FileName in~ (Interpreters) and CmdNorm has_any ("node_modules/droid/bin/droid", "@factory/cli-")))
+        and (ProcessCommandLine contains "--skip-permissions-unsafe"
+        or ProcessCommandLine contains "--auto high"
+        or ProcessCommandLine contains "--auto=high"))
+    // Mistral Vibe
+    or ((FileName in~ ("vibe-rs", "vibe-rs.exe"))
+        and (ProcessCommandLine contains "--auto-approve"
+        or ProcessCommandLine contains "--yolo"
+        or ProcessCommandLine contains "--approval-policy auto-approve"
+        or ProcessCommandLine contains "--approval-policy=auto-approve"
+        or ProcessCommandLine contains "--agent auto-approve"
+        or ProcessCommandLine contains "--agent=auto-approve"))
+    // Kimi Code CLI
+    or ((FileName in~ ("kimi", "kimi.exe", "kimi-legacy", "kimi-legacy.exe") or (FileName in~ (Interpreters) and CmdNorm has_any ("@moonshot-ai/kimi-code", ".kimi-code/bin/kimi", "kimi_cli")))
+        and (ProcessCommandLine contains "--auto"
+        or ProcessCommandLine contains "--afk"))
+// GENERATED END kql-unsafe-bypass
+// GENERATED BEGIN kql-unsafe-auto: per agent, the flags that lower its permission prompts (go run ./cmd/rulegen; edit catalog/agents.json)
+| extend IsAuto =
+    // Claude Code
+    ((FileName in~ ("claude", "claude.exe") or (FileName in~ (Interpreters) and CmdNorm has_any ("@anthropic-ai/claude-code")))
+        and (ProcessCommandLine contains "--permission-mode acceptEdits"
+        or ProcessCommandLine contains "--permission-mode=acceptEdits"
+        or ProcessCommandLine contains "--permission-mode auto"
+        or ProcessCommandLine contains "--permission-mode=auto"))
+    // Codex CLI
+    or ((FileName in~ ("codex", "codex.exe") or (FileName in~ (Interpreters) and CmdNorm has_any ("@openai/codex")))
+        and (ProcessCommandLine contains "--ask-for-approval never"
+        or ProcessCommandLine contains "--ask-for-approval=never"
+        or ProcessCommandLine contains "--approve-for-me"
+        or ProcessCommandLine contains "--full-auto"
+        or ProcessCommandLine contains "--config approval_policy=never"
+        or ProcessCommandLine contains "--config=approval_policy=never"
+        or ProcessCommandLine matches regex @"(^|\s)(-a never|-c approval_policy=never)(\s|$)"))
+    // Gemini CLI
+    or ((FileName in~ ("gemini", "gemini.exe") or (FileName in~ (Interpreters) and CmdNorm has_any ("@google/gemini-cli")))
+        and (ProcessCommandLine contains "--approval-mode auto_edit"
+        or ProcessCommandLine contains "--approval-mode=auto_edit"))
+    // GitHub Copilot CLI
+    or ((FileName in~ ("copilot", "copilot.exe") or (FileName in~ (Interpreters) and CmdNorm has_any ("@github/copilot")))
+        and (ProcessCommandLine contains "--allow-all-tools"
+        or ProcessCommandLine contains "--allow-all-urls"
+        or ProcessCommandLine contains "--assisted-approval"))
+    // Antigravity CLI
+    or ((FileName in~ ("agy", "agy.exe"))
+        and (ProcessCommandLine contains "--mode accept-edits"
+        or ProcessCommandLine contains "--mode=accept-edits"
+        or ProcessCommandLine contains "--mode auto"
+        or ProcessCommandLine contains "--mode=auto"))
+    // OpenCode
+    or ((FileName in~ ("opencode", "opencode.exe", "opencode2", "opencode2.exe") or (FileName in~ (Interpreters) and CmdNorm has_any ("opencode-ai", "@opencode/cli")))
+        and (ProcessCommandLine contains "--auto"))
+    // Cursor CLI agent
+    or ((FileName in~ ("cursor-agent", "cursor-agent.exe") or (FileName in~ (Interpreters) and CmdNorm has_any ("cursor-agent")))
+        and (ProcessCommandLine contains "--approve-mcps"))
+    // Aider
+    or (((FileName in~ (Interpreters) and CmdNorm has_any ("-m aider", "aider-chat/bin/")))
+        and (ProcessCommandLine contains "--yes-always"
+        or ProcessCommandLine contains "--yes"))
+    // Crush
+    or ((FileName in~ ("crush", "crush.exe") or (FileName in~ (Interpreters) and CmdNorm has_any ("@charmland/crush", "run-crush.js")))
+        and (ProcessCommandLine contains "--yolo"
+        or ProcessCommandLine matches regex @"(^|\s)(-y)(\s|$)"))
+    // Cline
+    or ((FileName in~ ("cline", ".cline", "cline.exe") or (FileName in~ (Interpreters) and CmdNorm has_any ("--cline-hub-daemon", "@cline/cli-", "node_modules/cline/bin/cline")))
+        and (ProcessCommandLine contains "--yolo"
+        or ProcessCommandLine contains "--auto-approve true"
+        or ProcessCommandLine contains "--auto-approve=true"
+        or ProcessCommandLine contains "--zen"
+        or ProcessCommandLine matches regex @"(^|\s)(-y|-z)(\s|$)"))
+    // Continue
+    or ((FileName in~ ("continue-binary", "continue-binary.exe") or (FileName in~ (Interpreters) and CmdNorm has_any ("@continuedev/cli/dist/cn.js")))
+        and (ProcessCommandLine contains "--auto"
+        or ProcessCommandLine contains "--allow *"
+        or ProcessCommandLine contains "--allow=*"))
+    // Kiro CLI
+    or ((FileName in~ ("kiro-cli", "kiro-cli.exe", "kiro-cli-chat", "kiro-cli-term"))
+        and (ProcessCommandLine contains "--trust-tools"))
+    // Qwen Code
+    or (((FileName in~ (Interpreters) and CmdNorm has_any ("@qwen-code/qwen-code", "qwen-code/lib/cli.js", ".local/lib/qwen-code/", "qwen-code/node/")))
+        and (ProcessCommandLine contains "--approval-mode auto-edit"
+        or ProcessCommandLine contains "--approval-mode=auto-edit"
+        or ProcessCommandLine contains "--approval-mode auto"
+        or ProcessCommandLine contains "--approval-mode=auto"
+        or ProcessCommandLine contains "--allowed-tools"))
+    // Windsurf (Devin Desktop and Devin CLI)
+    or ((FileName in~ ("devin", "devin.exe") or (FileName in~ (Interpreters) and CmdNorm has_any ("extensions/windsurf/devin/bin/devin", ".local/bin/devin")))
+        and (ProcessCommandLine contains "--permission-mode accept-edits"
+        or ProcessCommandLine contains "--permission-mode=accept-edits"
+        or ProcessCommandLine contains "--permission-mode smart"
+        or ProcessCommandLine contains "--permission-mode=smart"
+        or ProcessCommandLine contains "--permission-mode autonomous"
+        or ProcessCommandLine contains "--permission-mode=autonomous"))
+    // Droid
+    or ((FileName in~ ("droid", "droid.exe") or (FileName in~ (Interpreters) and CmdNorm has_any ("node_modules/droid/bin/droid", "@factory/cli-")))
+        and (ProcessCommandLine contains "--auto low"
+        or ProcessCommandLine contains "--auto=low"
+        or ProcessCommandLine contains "--auto medium"
+        or ProcessCommandLine contains "--auto=medium"))
+    // Mistral Vibe
+    or ((FileName in~ ("vibe-rs", "vibe-rs.exe"))
+        and (ProcessCommandLine contains "--approval-policy smart-approve"
+        or ProcessCommandLine contains "--approval-policy=smart-approve"
+        or ProcessCommandLine contains "--smart-approve"))
+    // Kimi Code CLI
+    or ((FileName in~ ("kimi", "kimi.exe", "kimi-legacy", "kimi-legacy.exe") or (FileName in~ (Interpreters) and CmdNorm has_any ("@moonshot-ai/kimi-code", ".kimi-code/bin/kimi", "kimi_cli")))
+        and (ProcessCommandLine contains "--yolo"
+        or ProcessCommandLine contains "--yes"
+        or ProcessCommandLine contains "--auto-approve"
+        or ProcessCommandLine matches regex @"(^|\s)(-y)(\s|$)"))
+// GENERATED END kql-unsafe-auto
+| where IsBypass or IsAuto
+| extend Mode = iff(IsBypass, "bypass", "auto-approve")
+| extend DeviceKey = tolower(DeviceName)
+| join kind=leftouter (
+    Verdicts
+    | project DeviceKey = tolower(device), ProcessId = pid, ProcessCreationTime = start,
+        Verdict = verdict, Reason = reason, TagId = tag_id, Owner = owner, ClaimedAgent = agent
+  ) on DeviceKey, ProcessId, ProcessCreationTime
+| extend Verdict = iff(isempty(Verdict), "unreconciled", Verdict)
+| where Verdict !in (AcceptedVerdicts)
+| where Verdict != "unreconciled" or Timestamp < ago(ReconcileLag)
+| project Timestamp, DeviceId, DeviceName, ReportId, AccountName, FileName, FolderPath,
+    ProcessId, ProcessCreationTime, ProcessCommandLine, Mode, Verdict, Reason, TagId, Owner,
+    ClaimedAgent, InitiatingProcessFileName, InitiatingProcessCommandLine,
+    InitiatingProcessParentFileName
+| order by Timestamp asc, DeviceName asc, ProcessId asc, ReportId asc

@@ -130,9 +130,20 @@ func (a *App) doAttach(home, ref, kind, session string) error {
 	if binding.NeedsUPN(t) {
 		user.UPN = proc.CurrentUPN()
 	}
-	if err := binding.Check(t, binding.Facts{User: &user, Exe: x, Launch: mode}); err != nil {
+	// The agent's own command line says what permission mode it runs in.
+	var hits []catalog.UnsafeHit
+	if ag, _ := catalog.Default().Match(agent.Name, "", agent.CommandLine); ag != nil {
+		hits = ag.UnsafeOnCommandLine(agent.CommandLine)
+	} else if ag := catalog.Default().Kind(kind); ag != nil {
+		hits = ag.UnsafeOnCommandLine(agent.CommandLine)
+	}
+	permMode, why := binding.ModeFacts(hits)
+	if err := binding.Check(t, binding.Facts{User: &user, Exe: x, Launch: mode, Mode: permMode, Why: why}); err != nil {
 		a.logRefusal(rec, ref, t, err)
 		return err
+	}
+	if permMode != catalog.ModeInteractive && (prev == nil || prev.SessionID != session) {
+		a.errorf("note: the agent runs in %s mode (%s), which the tag allows", permMode, why)
 	}
 	if prev != nil && prev.SessionID == session {
 		return nil // attached already: a resumed session or a later hook of the same one

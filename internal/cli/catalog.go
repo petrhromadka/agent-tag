@@ -310,6 +310,31 @@ func (a *App) catalogShow(cat *catalog.Catalog, kind string, asJSON bool) int {
 	if len(at.Bypass) > 0 {
 		row("bypass", prefixed("- ", at.Bypass)...)
 	}
+	if len(ag.UnsafeModes) > 0 {
+		lines := []string{"flags that skip or lower the permission prompts; 'agent-tag issue --mode' lets a tag allow them:"}
+		for _, u := range ag.UnsafeModes {
+			line := fmt.Sprintf("%-12s %s", u.Mode, u.Spelling())
+			if u.Short != "" {
+				line += " (" + u.Short + ")"
+			}
+			if u.Note != "" {
+				line += ": " + u.Note
+			}
+			lines = append(lines, line)
+		}
+		row("modes", lines...)
+	}
+	if len(ag.UnsafeSettings) > 0 {
+		var lines []string
+		for _, u := range ag.UnsafeSettings {
+			where := u.Env
+			if where == "" {
+				where = u.Path + " " + u.Key
+			}
+			lines = append(lines, fmt.Sprintf("%-12s %s = %s", u.Mode, where, u.Value))
+		}
+		row("mode keys", lines...)
+	}
 	if len(ag.Sources) > 0 {
 		row("sources", prefixed("- ", ag.Sources)...)
 	}

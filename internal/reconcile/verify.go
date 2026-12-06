@@ -423,6 +423,9 @@ func (r *Reconciler) bindings(t *tag.Tag, L, C *node, c claim) (kind, why string
 		}
 		return "launch", sprintf("%s; the tag allows %s", how, strings.Join(t.Launch, "; "))
 	}
+	if permMode, why := binding.ModeFacts(r.unsafeHits(C, t)); !catalog.ModeAllowed(t.Modes, permMode) {
+		return "mode", binding.ModeMessage(t, permMode, why)
+	}
 	return "", ""
 }
 

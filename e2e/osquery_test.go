@@ -81,6 +81,13 @@ func TestOsqueryPack(t *testing.T) {
 	claude := fakeAgent(t, "claude")
 	s := newStubs(t)
 	agent := s.start("genuine", e.cmd("run", "--tag", id, "--", claude))
+	// A permission bypass flag: the stub that nothing launched is a row of agent_tag_unsafe_mode, the
+	// one that a launcher started for a tag with that mode is not.
+	const bypassFlag = "--dangerously-skip-permissions"
+	bypassClaude := fakeAgent(t, "claude")
+	bypassID, _ := e.issue("--kind", "claude-code", "--ttl", "1h", "--mode", "bypass")
+	allowedBypass := s.start("allowed-bypass", e.cmd("run", "--tag", bypassID, "--", bypassClaude, bypassFlag))
+	untaggedBypass := s.start("untagged-bypass", detached(buildStub(t, "fake", "agent-tag"), fakeAgent(t, "claude"), bypassFlag))
 	launcher := 0
 	for _, r := range e.launchLog() {
 		if r.Event == "start" && r.ChildPID == agent {
@@ -110,6 +117,10 @@ func TestOsqueryPack(t *testing.T) {
 				if r["tag_id"] != id || r["sha256"] != sha256File(t, bin) {
 					t.Errorf("%s: the launcher's row is %v, want tag_id %s and the agent-tag sha256", name, r, id)
 				}
+			case name == "agent_tag_unsafe_mode" && r["pid"] == itoa(untaggedBypass):
+				found[name] = true
+			case name == "agent_tag_unsafe_mode" && r["pid"] == itoa(allowedBypass):
+				t.Errorf("%s returns the launch that its tag allows: %v", name, r)
 			case name == "agent_tag_environment" && r["pid"] == itoa(agent):
 				found[name] = true
 				if r["tag_id"] != id {
@@ -118,7 +129,7 @@ func TestOsqueryPack(t *testing.T) {
 			}
 		}
 	}
-	want := []string{"agent_tag_agents", "agent_tag_launchers"}
+	want := []string{"agent_tag_agents", "agent_tag_launchers", "agent_tag_unsafe_mode"}
 	switch runtime.GOOS {
 	case "linux":
 		want = append(want, "agent_tag_environment")

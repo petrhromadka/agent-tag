@@ -46,7 +46,7 @@ Non-goals:
 | Short key id | The first 12 hex characters of the fingerprint. The key id of format 1, and the name of key and revocation list files. |
 | Tag | A signed payload (section 4). |
 | Tag id | `agt2_<fingerprint>_<random>` (section 4.1); format 1 tags have `agt_<short key id>_<random>`. |
-| Binding | A tag member that limits where and how the tag may be used: hosts, users, executables, launch modes (section 6). |
+| Binding | A tag member that limits where and how the tag may be used: hosts, users, executables, launch modes, permission modes (section 6). |
 | Launcher | A program that verifies a tag and starts an agent, for example `agent-tag run`. |
 | Verifier | Anything that checks a tag: the launcher, a proxy, a script. |
 | Trusted key | A public key a verifier accepts tags from. |
@@ -107,6 +107,7 @@ The payload is a JSON object with these members:
 | `users` | array of string | no | Accounts that may run the agent (section 6.2). At most 32 entries. |
 | `exe` | array of string | no | Executables the agent may start as (section 6.3). At most 32 entries. |
 | `launch` | array of string | no | Launch modes allowed (section 6.4). At most 16 entries. |
+| `modes` | array of string | no | Permission modes the agent may run in (section 6.7). At most 3 entries. |
 | `links` | object | no | Ids of the same agent in other systems (section 6.5). At most 16 members. |
 | `status` | object | no | Where the owner's Token Status List keeps this tag's revocation bit (section 5.1): `{"status_list":{"idx":<integer, 0 or more>,"uri":<URI>}}`. `uri` is an absolute URI of at most 500 characters without space, control character or fragment. A `status` object without a `status_list` member names a status mechanism this document does not define and is ignored. |
 
@@ -434,7 +435,7 @@ their values (section 15.2).
 
 ### 6.6 Enforcement
 
-A launcher MUST check `users`, `exe` and `launch` against the launch it is about to make and
+A launcher MUST check `users`, `exe`, `launch` and `modes` against the launch it is about to make and
 MUST NOT start the agent when one is not satisfied, exactly as when verification fails. It
 resolves the command the way the operating system will, determines the image (section 6.3),
 hashes it (and the script), and reads the code signature when an entry needs it. The reference
@@ -443,6 +444,30 @@ CLI exits with 125 and records a `refused` launch (section 7.5).
 A verifier that is not a launcher MAY check the same bindings against facts it has from another
 source, such as an EDR's record of a process (`agent-tag verify --exe <program>` checks the
 executable bindings against a program on the local machine).
+
+### 6.7 Permission modes
+
+`modes` limits how much the agent may do without asking its user. An entry is one of
+
+| Entry | Matches |
+| --- | --- |
+| `interactive` | the agent asks as it does by default |
+| `auto-approve` | the agent asks less: it accepts edits, lets a classifier decide, or approves a list of tools |
+| `bypass` | the agent does not ask, or it leaves its sandbox (`--dangerously-skip-permissions`, `--yolo`) |
+
+Entries are unique. The modes are ordered `interactive` < `auto-approve` < `bypass`, and a tag
+allows its loosest listed mode and every mode below it. A tag without `modes` allows `interactive`
+only. A launcher determines the mode of a launch from the agent's command line and environment:
+the flags, values, variables and settings keys that the agent catalog lists for the agent
+(`unsafe_modes`, `unsafe_settings`). The launch has the loosest mode any of them names. The
+launcher MUST NOT start the agent when that mode is looser than the tag allows; the reference CLI
+exits with 125 and records a `refused` launch (section 7.5), and reconcile gives a launch whose
+process asks for such a mode the verdict `claim-invalid` with the reason `binding-mismatch:mode`.
+
+This is a check of the command line, not of the agent: a flag that the catalog does not list,
+a setting in a file the launcher does not read, and a mode that the agent switches to while it
+runs are not seen. Verifiers older than this member ignore it (section 4.1, "Verifiers MUST ignore
+unknown members"), so a tag with `modes` is only enforced by a launcher that implements it.
 
 ## 7. Making the tag visible to EDR
 

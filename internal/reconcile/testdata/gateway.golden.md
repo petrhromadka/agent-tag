@@ -2,11 +2,11 @@
 
 | Input | Format | Events |
 | --- | --- | --- |
-| events.ndjson | events | 46 |
+| events.ndjson | events | 57 |
 | gateway.launches.jsonl | launchlog | 6 |
 | gateway.jsonl | gatewaylog | 11 |
 
-52 events, 44 processes on 2 devices. **15 agents**: 3 verified (3 mine), 1 other owner, 10 claim invalid, 1 untagged.
+63 events, 55 processes on 2 devices. **19 agents**: 5 verified (5 mine), 1 other owner, 11 claim invalid, 2 untagged.
 
 Verified means the launcher is a known agent-tag build, the tag's signature verifies with a trusted key, the tag was valid and not revoked when the process started, and the process matches the tag's bindings, all checked against what the telemetry recorded. For an attach (launch `attach:<kind>`) the launcher is the attach process the agent's own hook started below the agent, and validity is checked as of the attach. It cannot tell a process from code that runs as the same account on the same device.
 
@@ -23,6 +23,7 @@ Verified means the launcher is a known agent-tag build, the tag's signature veri
 | build-1.example.com | 13002 | 2026-12-01T10:13:00.25Z | claude | run | bad-signature | `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001` |  | the signature of tag agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001 does not verify with key 56475aa75463 |
 | build-1.example.com | 14002 | 2026-12-01T10:14:00.25Z | claude | run | unknown-tag | `agt2_519cae93e93ad011d785355894405ed8_0000000000000014` |  | tag agt2_519cae93e93ad011d785355894405ed8_0000000000000014 is signed by key 519cae93e93a, which the reconciler does not trust |
 | build-1.example.com | 16002 | 2026-12-01T10:16:00.25Z | claude | run | launcher-not-genuine | `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001` | Platform team | no telemetry records the launcher process; only the launch log claims it |
+| build-1.example.com | 18002 | 2026-12-01T10:18:00.25Z | claude | run | binding-mismatch:mode | `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000007` | Platform team | the agent is started in bypass mode (--dangerously-skip-permissions); the tag allows interactive (the default: the tag has no modes binding) |
 | build-2.example.com | 5002 | 2026-12-01T10:05:00.25Z | claude | run | binding-mismatch:host | `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001` | Platform team | the launch ran on build-2.example.com; the tag allows build-1.example.com |
 
 ## Untagged agents
@@ -30,6 +31,7 @@ Verified means the launcher is a known agent-tag build, the tag's signature veri
 | Device | PID | Started | Process | Agent | Account | Detail |
 | --- | --- | --- | --- | --- | --- | --- |
 | build-1.example.com | 8002 | 2026-12-01T10:08:00.25Z | node | Claude Code | builder / 1001 | Claude Code (by interpreter command line) with no agent-tag launcher among its recorded ancestors |
+| build-1.example.com | 19002 | 2026-12-01T10:19:00.25Z | claude | Claude Code | builder / 1001 | Claude Code (by process name) with no agent-tag launcher among its recorded ancestors |
 
 ## Verified agents
 
@@ -39,6 +41,19 @@ Verified means the launcher is a known agent-tag build, the tag's signature veri
 | build-1.example.com | 10002 | 2026-12-01T10:10:00.25Z | codex | run | other-owner | `agt2_03396219237f75a64f12aeb7f39723ab_0000000000000003` | Data team | etl-bot | nightly ETL fixes |
 | build-1.example.com | 12002 | 2026-12-01T10:12:00.25Z | claude | run | verified (mine) | `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000005` | Platform team | docs-bot |  |
 | build-1.example.com | 15002 | 2026-12-01T10:15:00.25Z | claude | run | verified (mine) | `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000001` | Platform team | release-bot | release automation |
+| build-1.example.com | 17002 | 2026-12-01T10:17:00.25Z | claude | run | verified (mine) | `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000006` | Platform team | sandbox-bot | runs in a disposable VM |
+| build-1.example.com | 20002 | 2026-12-01T10:20:00.25Z | claude | run | verified (mine) | `agt2_56475aa75463474c0285df5dbf2bcab7_0000000000000008` | Platform team | refactor-bot | refactoring |
+
+## Findings
+
+A finding says how an agent was started; it does not change its verdict. `unsafe-mode`: the command line asks for a mode that skips or lowers the agent's permission prompts (with a valid tag it is allowed by the tag's modes binding; one that is not allowed is a claim that does not hold, reason `binding-mismatch:mode`). `lifecycle-ancestor`: an untagged agent that a package manager's install script started.
+
+| Device | PID | Started | Process | Verdict | Finding | Detail |
+| --- | --- | --- | --- | --- | --- | --- |
+| build-1.example.com | 17002 | 2026-12-01T10:17:00.25Z | claude | verified | unsafe-mode (bypass) | claude was started in bypass mode (--dangerously-skip-permissions); the tag allows it |
+| build-1.example.com | 18002 | 2026-12-01T10:18:00.25Z | claude | claim-invalid: binding-mismatch:mode | unsafe-mode (bypass) | claude was started in bypass mode (--dangerously-skip-permissions); the tag allows interactive (the tag has no modes binding) |
+| build-1.example.com | 19002 | 2026-12-01T10:19:00.25Z | claude | untagged | unsafe-mode (bypass) | claude was started in bypass mode (--dangerously-skip-permissions) and no valid tag allows it |
+| build-1.example.com | 20002 | 2026-12-01T10:20:00.25Z | claude | verified | unsafe-mode (auto-approve) | claude was started in auto-approve mode (--permission-mode acceptEdits); the tag allows it |
 
 ## Linked identities
 

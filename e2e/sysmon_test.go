@@ -180,6 +180,16 @@ func TestSysmonChainsaw(t *testing.T) {
 	wrapCmd := e.cmd("wrap", "--tag", wrapID, "--", wrappedAgent)
 	wrapped := s.start("wrapped", wrapCmd)
 
+	// Permission bypass: an untagged claude started with the flag, and the same flag on a claude that
+	// the genuine launcher starts for a tag whose modes binding allows it. The first is the s1ngularity
+	// shape, the second a start the owner signed for.
+	const bypassFlag = "--dangerously-skip-permissions"
+	unsafeUntagged := s.start("unsafe-untagged", detached(helper, fakeAgent(t, "claude"), bypassFlag))
+	bypassAgent := fakeAgent(t, "claude")
+	bypassID, _ := e.issue("--kind", "claude-code", "--purpose", "e2e", "--ttl", "1h", "--this-user", "--exe-file", bypassAgent, "--mode", "bypass")
+	unsafeVerifiedCmd := e.cmd("run", "--tag", bypassID, "--", bypassAgent, bypassFlag)
+	unsafeVerified := s.start("unsafe-verified", unsafeVerifiedCmd)
+
 	// A tag that is revoked: the genuine launcher refuses it (exit 125), and
 	// the attempt is on its command line all the same.
 	revoked, _ := e.issue("--kind", "claude-code", "--ttl", "1h")
@@ -253,6 +263,8 @@ func TestSysmonChainsaw(t *testing.T) {
 		{1, stolenCmd.Process.Pid, "the old build"},
 		{1, untagged, "the untagged claude"},
 		{1, wrapCmd.Process.Pid, "the wrap launcher"}, {1, wrapped, "the wrapped agent"},
+		{1, unsafeUntagged, "the untagged claude with the bypass flag"},
+		{1, unsafeVerifiedCmd.Process.Pid, "the launcher of the allowed bypass"}, {1, unsafeVerified, "the claude with the allowed bypass flag"},
 		{1, refusedPID, "the refused launch"},
 		{22, probePID, "the llmprobe DNS query"}, {22, browserPID, "the chrome.exe DNS query"},
 	}
@@ -382,7 +394,7 @@ func TestSysmonChainsaw(t *testing.T) {
 	genuinePID, wrapPID := genuineCmd.Process.Pid, wrapCmd.Process.Pid
 	mustFire("agent-tag-inventory", genuinePID, "agent-tag.exe", "the genuine launcher (inventory)")
 	mustFire("agent-tag-inventory", wrapPID, "agent-tag.exe", "the genuine wrap launcher (inventory)")
-	for _, pid := range []int{genuinePID, genuine, wrapPID, wrapped} {
+	for _, pid := range []int{genuinePID, genuine, wrapPID, wrapped, unsafeVerifiedCmd.Process.Pid, unsafeVerified} {
 		for rule, byPID := range fired {
 			if d, ok := byPID[pid]; ok && d.Level != "info" {
 				fail("%s (%s) fired for the genuine launch (pid %d, %s)", rule, d.Level, pid, d.image())
@@ -397,6 +409,14 @@ func TestSysmonChainsaw(t *testing.T) {
 	}
 	mustStaySilent(untaggedRule, genuine, "the genuine agent")
 	mustStaySilent(untaggedRule, wrapped, "the agent of the genuine wrap launch")
+	// 4b. The permission bypass flag: the rule fires for the untagged start, and stays silent for the
+	// start that the genuine launcher made for a tag whose modes allow it.
+	unsafeRule := "unsafe-permission-bypass-windows"
+	mustFire(unsafeRule, unsafeUntagged, "claude.exe", "the untagged claude with "+bypassFlag)
+	mustStaySilent(unsafeRule, unsafeVerified, "the claude that a launcher started for a tag that allows the mode")
+	for _, pid := range []int{genuine, wrapped, untagged, forged} {
+		mustStaySilent(unsafeRule, pid, "an agent started without a permission flag")
+	}
 	// 5. The refused launch of a revoked tag.
 	mustFire("agent-tag-revoked-tag-id", refusedPID, "agent-tag.exe", "the refused launch of a revoked tag")
 	mustStaySilent(hash, refusedPID, "the refused launch (a genuine build)")
@@ -426,7 +446,7 @@ func TestSysmonChainsaw(t *testing.T) {
 		for _, p := range []struct {
 			pid  int
 			what string
-		}{{genuinePID, "genuine launcher"}, {genuine, "genuine agent"}, {wrapPID, "wrap launcher"}, {wrapped, "wrapped agent"}, {forgedCmd.Process.Pid, "fake launcher"}, {untagged, "untagged claude"}, {refusedPID, "refused launch"}, {probePID, "llmprobe"}} {
+		}{{genuinePID, "genuine launcher"}, {genuine, "genuine agent"}, {unsafeUntagged, "untagged claude with the bypass flag"}, {unsafeVerified, "claude with the allowed bypass flag"}, {wrapPID, "wrap launcher"}, {wrapped, "wrapped agent"}, {forgedCmd.Process.Pid, "fake launcher"}, {untagged, "untagged claude"}, {refusedPID, "refused launch"}, {probePID, "llmprobe"}} {
 			t.Logf("raw Sysmon events of the %s (pid %d):\n%s", p.what, p.pid, sysmonText(p.pid))
 		}
 	}

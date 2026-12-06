@@ -197,8 +197,7 @@ published yet: build from source. What is planned next, and why, is in the [road
     reason `no-process` also means an agent that did not run in the telemetry window, and
     `tagged-not-inventoried` can also mean a profile that Defender did not write again within the
     hunting window (whether it rewrites an unchanged profile is not documented). `auto-approve`
-    reads the string Defender records and treats every tag as not allowing it until a tag can
-    declare modes. The members of `RawAgentInfo.localAgentMetadata` come from practitioners'
+    reads the string Defender records and compares it with the tag's `modes` binding. The members of `RawAgentInfo.localAgentMetadata` come from practitioners'
     queries, not from Microsoft's table reference, and the reader, the connector and the export
     query have been tested only on synthetic exports and replayed Graph responses, never on a live
     tenant.
@@ -298,6 +297,32 @@ published yet: build from source. What is planned next, and why, is in the [road
     refusals and approvals are in the hash chain of the action and gateway logs (limit 20), but
     the request files in the approvals directory are not: code running as the account can delete a
     pending request, which only makes the agent's next refusal write it again.
+
+## Unsafe launch modes
+
+What the `modes` binding, the `unsafe-mode` finding and the generated rules do not see.
+
+1. **It reads a command line and an environment, not the agent.** The catalog lists the flags and
+   variables that the vendors document. A flag the catalog does not list, a mode that the agent
+   switches to while it runs (Claude Code's shift-tab, Gemini CLI's `/yolo`), a setting in a file
+   (`~/.claude/settings.json`, `~/.gemini/settings.json`) and a flag the agent receives from a
+   wrapper script are not seen by `run`, `attach`, reconcile or the rules. The settings are in the
+   catalog (`unsafe_settings`) and are not read yet.
+2. **Some agents approve tools by default.** Amp, Cline CLI, Roo Code CLI, Goose and Qwen Code do
+   not ask without a flag, so "no flag" is not "interactive" for them; the catalog states which.
+3. **A quoted flag is not matched** by the rules (`--permission-mode "bypassPermissions"`), and a
+   short flag counts only as a whole argument. Quoting is split correctly by `run` and reconcile.
+4. **A tag without `modes` forbids the flags only where a launcher checks.** A verifier from before
+   this feature ignores the member (spec section 6.7), and so does a launch `agent-tag` did not make.
+   The rules alert on those, as untagged agents with a flag.
+5. **`lifecycle-ancestor` is a heuristic.** It needs the package manager and the shell between it
+   and the agent in the recorded parents, and it reports an agent below `npm install`, `pnpm add`,
+   `yarn` and the like, which is also how a build tool legitimately starts an agent in CI. It does
+   not see a payload that detaches from its parent or that is started by a long-lived daemon.
+6. **No flag was run against its agent.** The catalog says what the vendor documents (read
+   2026-12-06); vendors rename flags (Gemini CLI's `--yolo` is documented as deprecated), and none
+   of the generated rules has run against a live EDR tenant. The Sysmon job proves the Sigma rule
+   on stubs named like the agents, started with the flag.
 
 ## Fleet view
 

@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/petrhromadka/agent-tag/catalog"
 	"github.com/petrhromadka/agent-tag/internal/tag"
 	"github.com/petrhromadka/agent-tag/internal/telemetry"
 )
@@ -194,9 +195,11 @@ func accountKey(a telemetry.Account) string {
 }
 
 // modesAllowAutoApprove says whether a tag allows its agent to run with
-// auto-approve. A tag that does not say allows only interactive runs, so
-// every tag forbids it until a tag can carry modes.
-func modesAllowAutoApprove(*tag.Tag) bool { return false }
+// auto-approve: its modes binding names auto-approve or bypass. A tag that
+// does not say allows only interactive runs.
+func modesAllowAutoApprove(t *tag.Tag) bool {
+	return t != nil && catalog.ModeAllowed(t.Modes, catalog.ModeAutoApprove)
+}
 
 // accountsMatch reports whether the account of a process and the account of
 // an inventory profile are the same: by SID when both have one, else by name

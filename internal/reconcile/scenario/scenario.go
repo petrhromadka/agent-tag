@@ -98,7 +98,9 @@ func Launch(k int) time.Time { return time.Date(2026, 12, 1, 10, k, 0, 0, time.U
 // Tag ids. T1 is bound (accounts, executable, host, launch mode), T2 is
 // revoked, T3 belongs to the other owner, Unknown names the caller's key
 // but is in no registry. T4 (expired before its launch) and T5 (revoked
-// after its launch) are used by the extra cases only.
+// after its launch) are used by the extra cases only, and so are T6 (allows
+// the bypass mode), T7 (no modes binding, so interactive only) and T8
+// (allows auto-approve).
 var (
 	Mine     = keyOf(MineSeed)
 	Other    = keyOf(OtherSeed)
@@ -108,6 +110,9 @@ var (
 	T3       = "agt2_" + tag.Fingerprint(pubOf(Other)) + "_0000000000000003"
 	T4       = "agt2_" + tag.Fingerprint(pubOf(Mine)) + "_0000000000000004"
 	T5       = "agt2_" + tag.Fingerprint(pubOf(Mine)) + "_0000000000000005"
+	T6       = "agt2_" + tag.Fingerprint(pubOf(Mine)) + "_0000000000000006"
+	T7       = "agt2_" + tag.Fingerprint(pubOf(Mine)) + "_0000000000000007"
+	T8       = "agt2_" + tag.Fingerprint(pubOf(Mine)) + "_0000000000000008"
 	Unknown  = "agt2_" + tag.Fingerprint(pubOf(Mine)) + "_deadbeefdeadbeef"
 )
 
@@ -155,6 +160,10 @@ var ExtraCases = []Case{
 	{14, "the signed tag itself on the command line, signed by a key nobody trusts", reconcile.ClaimInvalid, reconcile.ReasonUnknownTag},
 	{15, "a tag file on the command line, the tag id from the launch log", reconcile.Verified, ""},
 	{16, "a launch known only from the launch log", reconcile.ClaimInvalid, reconcile.ReasonLauncher},
+	{17, "T6 allows the bypass mode: claude --dangerously-skip-permissions (verified, unsafe-mode finding, allowed)", reconcile.Verified, ""},
+	{18, "T7 has no modes binding: claude --dangerously-skip-permissions", reconcile.ClaimInvalid, reconcile.ReasonBinding + "mode"},
+	{19, "no tag: claude --dangerously-skip-permissions (untagged, unsafe-mode finding)", reconcile.Untagged, ""},
+	{20, "T8 allows auto-approve: claude --permission-mode acceptEdits (verified, unsafe-mode finding, allowed)", reconcile.Verified, ""},
 }
 
 // MCPServerPID is the MCP server that the agent of case 1 starts; it
@@ -195,6 +204,18 @@ func Tags() map[string]string {
 		T5: mustSign(Mine, tag.Payload{
 			V: tag.Version, ID: T5, KID: fpMine, Owner: "Platform team", Agent: "docs-bot", Kind: "claude-code",
 			IssuedAt: Issued.Unix(), ExpiresAt: Expires.Unix(),
+		}),
+		T6: mustSign(Mine, tag.Payload{
+			V: tag.Version, ID: T6, KID: fpMine, Owner: "Platform team", Agent: "sandbox-bot", Kind: "claude-code",
+			Purpose: "runs in a disposable VM", IssuedAt: Issued.Unix(), ExpiresAt: Expires.Unix(), Modes: []string{"bypass"},
+		}),
+		T7: mustSign(Mine, tag.Payload{
+			V: tag.Version, ID: T7, KID: fpMine, Owner: "Platform team", Agent: "review-bot", Kind: "claude-code",
+			Purpose: "code review", IssuedAt: Issued.Unix(), ExpiresAt: Expires.Unix(),
+		}),
+		T8: mustSign(Mine, tag.Payload{
+			V: tag.Version, ID: T8, KID: fpMine, Owner: "Platform team", Agent: "refactor-bot", Kind: "claude-code",
+			Purpose: "refactoring", IssuedAt: Issued.Unix(), ExpiresAt: Expires.Unix(), Modes: []string{"auto-approve"},
 		}),
 	}
 }
