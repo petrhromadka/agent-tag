@@ -128,7 +128,7 @@ func TestAuthZENSpecVectors(t *testing.T) {
 		}
 		defer resp.Body.Close()
 		b, _ := io.ReadAll(resp.Body)
-		if resp.StatusCode != 200 || resp.Header.Get("Content-Type") != "application/json" {
+		if resp.StatusCode != http.StatusOK || resp.Header.Get("Content-Type") != "application/json" {
 			t.Fatalf("status %d %v", resp.StatusCode, resp.Header)
 		}
 		jsonEqual(t, string(b), `{"policy_decision_point": "`+srv.URL+`", "access_evaluation_endpoint": "`+srv.URL+`/access/v1/evaluation", "access_evaluations_endpoint": "`+srv.URL+`/access/v1/evaluations"}`)
@@ -183,11 +183,13 @@ func TestAuthZENServerErrors(t *testing.T) {
 		t.Fatal(err)
 	}
 	resp.Body.Close()
-	if resp.StatusCode != 405 {
+	if resp.StatusCode != http.StatusMethodNotAllowed {
 		t.Errorf("GET on the evaluation endpoint: %d", resp.StatusCode)
 	}
-	if resp, err = http.Get(srv.URL + PathMetadata); err != nil || resp.StatusCode != 200 {
+	if resp, err = http.Get(srv.URL + PathMetadata); err != nil || resp.StatusCode != http.StatusOK {
 		t.Errorf("the metadata document is public: %v %v", err, resp)
+	} else {
+		resp.Body.Close()
 	}
 }
 
@@ -382,7 +384,7 @@ func TestAuthZENCacheNeverKeepsAFailure(t *testing.T) {
 	fail.Store(true)
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if fail.Load() {
-			w.WriteHeader(500)
+			w.WriteHeader(http.StatusInternalServerError)
 			return
 		}
 		_, _ = io.WriteString(w, `{"decision": true}`)

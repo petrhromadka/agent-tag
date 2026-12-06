@@ -117,6 +117,7 @@ func (a *App) authzenLaunch(t *tag.Tag, mode, program, host string) error {
 	}
 	dir, err := marker.Dir()
 	if err != nil {
+		a.errorf("note: the AuthZEN policy decision point was not asked: %v", err)
 		return nil
 	}
 	cl, err := authzen.NewClient(*pol.AuthZEN, authzen.WithCache(authzen.FileCache{Dir: filepath.Join(filepath.Dir(dir), "authzen-cache")}))

@@ -149,7 +149,7 @@ func (e Evaluations) Semantic() (string, error) {
 // validated. A request without an evaluations array is the only one.
 func (e Evaluations) Resolve() ([]Request, error) {
 	if len(e.Evaluations) == 0 {
-		if err := e.Request.Validate(); err != nil {
+		if err := e.Validate(); err != nil {
 			return nil, err
 		}
 		return []Request{e.Request}, nil

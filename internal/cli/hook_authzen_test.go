@@ -142,7 +142,7 @@ func TestAuthZENHookReportModePasses(t *testing.T) {
 func TestAuthZENHookOnError(t *testing.T) {
 	slow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { time.Sleep(500 * time.Millisecond) }))
 	defer slow.Close()
-	broken := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { http.Error(w, "boom", 500) }))
+	broken := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { http.Error(w, "boom", http.StatusInternalServerError) }))
 	defer broken.Close()
 	for _, c := range []struct {
 		name, url, onError, mode string

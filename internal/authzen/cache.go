@@ -32,14 +32,14 @@ type memEntry struct {
 	expires time.Time
 }
 
-// NewMemCache returns a cache of at most max decisions (DefaultCacheEntries
+// NewMemCache returns a cache of at most entries decisions (DefaultCacheEntries
 // for 0). When it is full, expired entries go first, then all of them: a
 // cache is allowed to forget.
-func NewMemCache(max int) *MemCache {
-	if max <= 0 {
-		max = DefaultCacheEntries
+func NewMemCache(entries int) *MemCache {
+	if entries <= 0 {
+		entries = DefaultCacheEntries
 	}
-	return &MemCache{max: max, m: map[string]memEntry{}}
+	return &MemCache{max: entries, m: map[string]memEntry{}}
 }
 
 // Get returns a decision that has not expired.

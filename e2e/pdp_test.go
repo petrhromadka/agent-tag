@@ -64,7 +64,7 @@ func startPDP(t *testing.T, e *env, extra ...string) *pdpProc {
 	go func() { done <- c.Wait() }()
 	t.Cleanup(func() {
 		_ = c.Process.Kill()
-		<-done
+		t.Logf("pdp serve ended: %v", <-done)
 	})
 	select {
 	case url := <-out.found:
@@ -124,7 +124,7 @@ func TestAuthZENPDPServe(t *testing.T) {
 		}
 		defer resp.Body.Close()
 		var m map[string]any
-		if err := json.NewDecoder(resp.Body).Decode(&m); err != nil || resp.StatusCode != 200 || m["policy_decision_point"] != pdp.url ||
+		if err := json.NewDecoder(resp.Body).Decode(&m); err != nil || resp.StatusCode != http.StatusOK || m["policy_decision_point"] != pdp.url ||
 			m["access_evaluation_endpoint"] != pdp.url+"/access/v1/evaluation" || m["access_evaluations_endpoint"] != pdp.url+"/access/v1/evaluations" {
 			t.Errorf("metadata: %d %v %v", resp.StatusCode, m, err)
 		}
