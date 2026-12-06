@@ -29,6 +29,11 @@ type Material struct {
 	// Authority, when set, makes Publish sign the key directory for that
 	// host (spec 15.4) for as long as the index is valid.
 	Authority string
+	// SigAgentCard, when set, is a Signature Agent Card (spec 15.8) the caller has already
+	// validated. Publish places it beside the key directory and, so that the directory is
+	// served with the media type of the Web Bot Auth working group, makes sure the directory has
+	// a headers file even when it is not signed for an authority.
+	SigAgentCard []byte
 }
 
 // Paths of the files a registry holds for a key (spec section 10.2).
@@ -96,12 +101,29 @@ func Publish(dir string, m Material) (*tag.Index, string, error) {
 		return nil, "", err
 	}
 	headers := filepath.Join(dir, filepath.FromSlash(DirectoryHeaders))
-	if proof != nil {
+	switch {
+	case proof != nil:
 		if err := writeFile(headers, []byte(proof.Headers()), 0o644); err != nil {
 			return nil, "", err
 		}
-	} else if err := os.Remove(headers); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return nil, "", err // a proof of an older directory would no longer match
+	case m.SigAgentCard != nil:
+		// No proof, but a card names the directory as its key set: say how it is served.
+		if err := writeFile(headers, []byte("Content-Type: "+DirectoryMediaType+"\n"), 0o644); err != nil {
+			return nil, "", err
+		}
+	default:
+		if err := os.Remove(headers); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return nil, "", err // a proof of an older directory would no longer match
+		}
+	}
+	cardPath := filepath.Join(dir, filepath.FromSlash(SigAgentCardPath))
+	if m.SigAgentCard != nil {
+		if err := writeFile(cardPath, m.SigAgentCard, 0o644); err != nil {
+			return nil, "", err
+		}
+		if err := writeFile(filepath.Join(dir, filepath.FromSlash(SigAgentCardHeaders)), []byte("Content-Type: "+SigAgentMediaType+"\n"), 0o644); err != nil {
+			return nil, "", err
+		}
 	}
 	if err := writeFile(filepath.Join(dir, IndexFile), []byte(token+"\n"), 0o644); err != nil {
 		return nil, "", err

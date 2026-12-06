@@ -10,11 +10,13 @@ already know about an agent in one system can be found from the tag, and the oth
 | The agent's own telemetry to carry the tag | [`run` and `wrap`](#opentelemetry-attributes) set resource attributes | OpenTelemetry GenAI semantic conventions |
 | A passport that a relying party in the Agent Passport format can read | [`export passport`](#export-an-agent-passport) | draft-le-agent-passport-03 |
 | To check such a passport against what this machine trusts | [`export verify`](#check-a-passport) | the same, section 4.6 |
+| Your A2A Agent Card signed by the owner key, and checked on another machine without fetching anything | [`card sign` and `card verify`](#sign-an-a2a-agent-card) | A2A v1.0 section 8.4, reference library `a2acrypto` |
+| A Signature Agent Card that is also an MCP Client ID Metadata Document | [`export sig-agent-card`](#publish-a-signature-agent-card) | draft-meunier-webbotauth-registry-04, draft-ietf-oauth-client-id-metadata-document-03 |
 | A gateway or a Web Bot Auth verifier to find the keys that certify launches | [`publish`](#publish-a-key-directory) writes a key directory | Web Bot Auth key directory (draft-ietf-webbotauth-httpsig-protocol-01) |
 
 The formats, the claim mapping and the test vectors are in [the specification](spec.md#15-standards-interop).
 The drafts are individual or working-group drafts that change; the versions named here were read
-on 2026-12-05. No relying party that consumes them exists in this repository, and nothing here ran
+on 2026-12-05 (the A2A and Signature Agent Card drafts on 2026-12-06). No relying party that consumes them exists in this repository, and nothing here ran
 against a live Entra tenant, a SPIRE server or a Web Bot Auth verifier ([what is validated](#what-is-validated-and-what-is-not)).
 
 ## Link the agent to SPIFFE and Entra
@@ -190,6 +192,127 @@ published the registry of key c2e47220abbf to ./registry
 
 Format and a test vector: [spec section 15.5 and 15.6](spec.md#155-key-directory).
 
+## Sign an A2A Agent Card
+
+An A2A v1.0 Agent Card can carry a detached JWS signature (A2A section 8.4). `card sign` adds one
+made with the owner key of a tag, so that a client that trusts the key can tell that the card is
+the one the owner published, and was not changed on the way:
+
+```sh
+agent-tag card sign agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815 --card agent-card.json
+```
+
+```text
+signed agent-card.json with the owner key of tag agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815
+  kid:  1IG2tMH7J2wbJZnOf8LJzQitKf7LMvoAElsuDMVM54Y
+  alg:  EdDSA
+  card: name "release-bot", provider "Example Team"
+```
+
+- The card must say who the tag says: `name` is the tag's agent and `provider.organization` its
+  owner. A tag that is expired or revoked signs nothing.
+- The signature goes into the card's `signatures`; the rest of the file stays as you wrote it.
+  Signing again after an edit replaces the signature of the same key. `--out <file>` leaves the
+  original alone (`--out -` prints to standard output), `--jku <url>` names a key set in the header
+  for readers that want it.
+- The payload is the card without `signatures`, canonicalized as RFC 8785, and the signing input and
+  header are those of the reference library, `a2acrypto` in `a2a-go`: the test suite signs the same
+  card and gets the same bytes. Write the card without members that only hold an empty value (an
+  empty `extensions: []`, say): A2A has a verifier drop those before it canonicalizes, and a card that
+  still has them does not verify elsewhere. Both commands name such members.
+- `kid` is the RFC 7638 thumbprint of the key, the `kid` the [key directory](#publish-a-key-directory)
+  gives it, so a client that holds that directory finds the key.
+
+Check a signed card on any machine that trusts the owner key (`agent-tag trust`, or `pull`):
+
+```sh
+agent-tag card verify agent-card.json
+```
+
+```text
+agent card valid (checked offline)
+  name:     release-bot
+  provider: Example Team
+  tag:      agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815
+
+Checks
+  ok    signature  signature 1: EdDSA, signed by trusted key 56475aa75463
+  ok    tag        agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815 is valid and not revoked, signed by the key that signed the card
+  ok    name       "release-bot" is the tag's agent
+  ok    provider   "Example Team" is the tag's owner
+```
+
+- It never fetches anything. A signature counts only when its `kid` names a key this machine
+  already trusts; the `jku` in the header is shown (`skip  jku`) and ignored. A forger controls the
+  `jku` of a card they made, so a key set found there would prove nothing; the A2A reference library
+  says implementations MUST NOT do it.
+- A changed field, a signature by another key, an `alg` other than `EdDSA` (`none` included), a
+  tag that is revoked, expired or from another owner, and a card that names no tag of the signing
+  key each fail, with the reason, and exit 1. `--tag <id>` names the tag the card must describe,
+  `--pub <file>` replaces the trusted keys, `--json` prints the checks.
+
+## Publish a Signature Agent Card
+
+A Signature Agent Card (draft-meunier-webbotauth-registry-04) is what a signature agent publishes
+at its `client_id` URL to say who it is and where its keys are. The draft builds it on OAuth client
+metadata, so the same JSON is an OAuth Client ID Metadata Document, the client identity MCP
+2026-07-28 prefers to dynamic client registration:
+
+```sh
+agent-tag export sig-agent-card agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815 \
+  --client-id https://agents.example.com/.well-known/signature-agent-card \
+  --contact mailto:bots@example.com --trigger fetcher --out sig-agent-card.json
+```
+
+```text
+{
+  "client_id": "https://agents.example.com/.well-known/signature-agent-card",
+  "client_name": "release-bot (Example Team)",
+  "contacts": ["mailto:bots@example.com"],
+  "jwks_uri": "https://agents.example.com/.well-known/http-message-signatures-directory",
+  "token_endpoint_auth_method": "private_key_jwt",
+  "web_bot_auth": {
+    "trigger": "fetcher",
+    "purpose": "cut releases"
+  }
+}
+```
+
+- `jwks_uri` is the [key directory](#publish-a-key-directory), by default on the host of the
+  `client_id`; `--jwks-uri` names another. The card has no secret and no key of its own, and no
+  `jwks` (the draft allows `jwks_uri` or `jwks`, not both). `redirect_uris` (`--redirect-uri`) is
+  only for a client that also runs an MCP authorization flow.
+- The `web_bot_auth` members (`--expected-user-agent`, `--product-token`, `--robots-compliance`,
+  `--trigger`, `--purpose`, `--targeted-content`, `--rate-control`, `--rate-expectation`,
+  `--known-url`, `--ips-uri`) are your claims; the purpose defaults to the tag's. Nobody checks them.
+- The command refuses a card the drafts forbid: a `client_id` that is not `https` or has no path,
+  `.` segments, a fragment or user information, or a trigger other than `fetcher` and `crawler`.
+
+Put it beside the key directory when you publish:
+
+```sh
+agent-tag publish --to ./registry --authority agents.example.com --sig-agent-card sig-agent-card.json
+```
+
+```text
+  directory:   .well-known/http-message-signatures-directory (owner key and 0 device keys)
+  proof:       .well-known/http-message-signatures-directory.headers, signed for agents.example.com
+  agent card:  .well-known/signature-agent-card (Signature Agent Card), directory headers in .well-known/http-message-signatures-directory.headers
+```
+
+- `publish` validates the card first and writes `.well-known/signature-agent-card` with a
+  `.well-known/signature-agent-card.headers` file (`Content-Type: application/json`). Serve it at the
+  `client_id`, with status 200 and no redirect: a reader compares the URL it fetched with `client_id`
+  and refuses redirects.
+- With a card, the directory always has its headers file. Without `--authority` it holds only
+  `Content-Type: application/http-message-signatures-directory+json`, the media type the Web Bot Auth
+  working group gives the directory, so a host that copies the headers serves it correctly; with
+  `--authority` it also holds the possession proof, as before.
+- `publish` notes a card whose `client_id` is on another host than `--authority`, and a `jwks_uri`
+  that is not the directory it writes. It still publishes.
+
+Format and a worked example: [spec section 15.8](spec.md#158-a2a-agent-card-and-signature-agent-card).
+
 ## What is validated, and what is not
 
 - The claim set, the JCS digest, the thumbprints and the directory proof are checked by Go tests
@@ -197,6 +320,12 @@ Format and a test vector: [spec section 15.5 and 15.6](spec.md#155-key-directory
   `Content-Digest` of the vectors were recomputed with OpenSSL and Python.
 - The directory proof signature has **not** been checked with an independent RFC 9421
   implementation, and no Web Bot Auth verifier has read the directory.
+- The Agent Card signature is checked by Go tests against a vector made with the A2A reference
+  library (`a2a-go` v2.9.0) and recorded in `internal/card/testdata`: agent-tag signs the same bytes
+  and verifies what the library signed. No A2A client or server has read a card signed here.
+- The Signature Agent Card is checked against the members and rules of the two drafts (the draft's
+  own example is valid and rebuilds identically). No Web Bot Auth verifier and no MCP authorization
+  server that resolves Client ID Metadata Documents has read one.
 - No passport has been presented to an Agent Passport relying party (none is published), the
   SPIFFE and Entra ids have not been checked against SPIRE or Entra, and agent-tag has no Token
   Status List, so a passport has no `status` claim.

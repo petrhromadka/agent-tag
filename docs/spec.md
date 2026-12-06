@@ -1711,7 +1711,7 @@ error code `agent_tag_policy_denied`. The file format and matching rules are in
 
 ## 15. Standards interop
 
-This section maps agent-tag onto three standards efforts that name the same problem: who is
+This section maps agent-tag onto four standards efforts that name the same problem: who is
 accountable for this agent. It adds no new format to the tag. Everything here is derived from a tag
 or from the public keys of its owner, and none of it has run against a relying party: the drafts
 have no deployed verifiers yet. The reference CLI is checked against the test vectors below and,
@@ -1723,6 +1723,8 @@ for the digest and thumbprint arithmetic, against independent computations (Open
 | --- | --- | --- |
 | Agent Passport, draft-le-agent-passport-03 (individual submission, expires 2027-06-08) | 2026-12-05 | claim set, section 15.3 |
 | Web Bot Auth key directory, draft-ietf-webbotauth-httpsig-protocol-01, section 5.5 and appendix B | 2026-12-05 | key directory, sections 15.5 and 15.6 |
+| A2A Agent Card signatures, A2A v1.0 section 8.4 and the reference library `github.com/a2aproject/a2a-go/v2` v2.9.0, `a2acrypto` | 2026-12-06 | Agent Card signing, section 15.8 |
+| Signature Agent Card, draft-meunier-webbotauth-registry-04 (individual submission, October 2026); OAuth Client ID Metadata Document, draft-ietf-oauth-client-id-metadata-document-03 (November 2026) | 2026-12-06 | Signature Agent Card, section 15.8 |
 | SPIFFE ID specification; Microsoft Entra Agent ID (agent identity: a service principal subtype, with a blueprint) | 2026-12-05 | links, section 15.2 |
 | OpenTelemetry GenAI semantic conventions, `open-telemetry/semantic-conventions-genai` (stability "development") | 2026-12-05 | resource attributes, section 7.3 |
 | JSON Canonicalization Scheme, RFC 8785; JWK thumbprint, RFC 7638 and RFC 8037; Content-Digest, RFC 9530 | | digests and key ids |
@@ -1956,3 +1958,193 @@ context that the Python library used for section 14.8 does not take).
   "Beyond v10") would be the mechanism that checks the SPIFFE ID.
 - The directory is discovery over TLS, not a trust anchor, and the possession proof covers the
   owner key only.
+- An Agent Card signature proves that a key this machine trusts signed the card, and that a tag of
+  that key says the same agent and owner. It does not prove that the endpoint the card names
+  (`supportedInterfaces`) is operated by that agent, and agent-tag does not call it.
+- `card verify` reads no card from the network and no key set from a `jku` or a `jwks_uri`; a
+  verifier that wants to fetch keys applies its own allowlist (the reference library's
+  `JWKSKeyResolver` is one).
+- No relying party is known to read the Signature Agent Card yet: the registry draft is an
+  individual submission, and the `web_bot_auth` members are claims.
+
+### 15.8 A2A Agent Card and Signature Agent Card
+
+Two JSON documents that other parties already read name an agent and its keys. agent-tag signs
+the first with the owner key and writes the second from a tag. Neither is part of the tag, and
+neither makes a verifier trust anything it did not already trust.
+
+#### Signing an A2A Agent Card
+
+An A2A v1.0 Agent Card (a2a-protocol.org, section 8.4) carries detached JWS signatures (RFC 7515)
+in its top-level `signatures` array, each `{"protected": ..., "signature": ...}`.
+`agent-tag card sign <tag> --card <file>` adds one, as the specification and its reference
+library (`a2acrypto`) define it:
+
+- **Payload.** The card without its top-level `signatures`, in the RFC 8785 canonical form
+  The canonicalizer takes integers up to 2^53-1 and refuses any other number: RFC 8785 formats
+  those as ECMAScript does, which is not implemented, and a signature over bytes another
+  implementation computes differently would never verify there. A standard card has no such number.
+  Like the reference library, agent-tag signs the card as written: A2A asks the author to leave
+  out members with default values (empty strings, arrays and objects) before canonicalizing, and
+  only the author knows which `optional` members were set on purpose. `card sign` and `card verify`
+  name the members that hold an empty value.
+- **Protected header.** `{"alg":"EdDSA","kid":"<kid>","typ":"JOSE"}` with members in this order,
+  and `"jku"` between `alg` and `kid` when `--jku` is given. `kid` is the RFC 7638 thumbprint of
+  the owner key, the `kid` of its entry in the key directory (section 15.5). `jku` is information
+  for readers; agent-tag writes it only when asked.
+- **Signing input and signature.** `BASE64URL(protected) "." BASE64URL(payload)`, signed with
+  Ed25519 (RFC 8032), the signature base64url without padding. Ed25519 is deterministic, so the
+  same card, key and header give the same signature, and the same one the reference library gives.
+- **Placement.** The signature goes into `signatures`, and the rest of the file is left as it
+  was written. A signature with the same `kid` is replaced; others stay (A2A allows several, for
+  key rotation).
+
+`card sign` signs only for a tag that is valid and not revoked on this machine, with the key that
+signed the tag, and only a card that says what the tag says: its `name` is the tag's `agent` and
+its `provider.organization` the tag's `owner`, compared as strings.
+
+#### Verifying an Agent Card
+
+`agent-tag card verify <file>` checks every signature offline:
+
+1. The protected header decodes to a JSON object with `alg` `EdDSA` and a non-empty `kid`, and no
+   `crit`. Any other `alg`, `none` included, fails the signature.
+2. `kid` names a key this machine trusts: the thumbprint of a trusted owner key, or its key id or
+   fingerprint. **`jku` is never fetched.** The reference library says the same: "`jku` is passed
+   for information only: implementations MUST NOT fetch a key from it to establish trust", because
+   whoever forges a card also controls what its `jku` serves. A card whose `jku` points elsewhere
+   verifies exactly when its `kid` names a key already trusted here.
+3. The Ed25519 signature verifies over the payload of the card as it is now.
+4. A valid, unrevoked tag of the signing key has the card's `name` as its agent and the card's
+   `provider.organization` as its owner (or the tag named with `--tag` does, and was signed by the
+   key that signed the card). The tag is looked up in this machine's tag store, or, for `--tag`,
+   also in a pulled registry.
+
+The command exits 1 when any check fails; a card with no signature fails. A card that repeats a
+member name, at any depth, is refused before anything is checked: two parsers could read two
+different cards from one signature.
+
+#### Signature Agent Card
+
+`agent-tag export sig-agent-card <tag> --client-id <url>` writes the JSON of a Signature Agent Card
+(draft-meunier-webbotauth-registry-04, section 3). The draft builds it on OAuth client metadata, so
+the same file is an OAuth Client ID Metadata Document (draft-ietf-oauth-client-id-metadata-document-03),
+which is the client identity MCP 2026-07-28 prefers over dynamic client registration. Members, in
+this order, those without a value left out:
+
+| Member | Value |
+| --- | --- |
+| `client_id` | the URL the card is served from. HTTPS, no user information, a path other than `/`, no `.` or `..` segments, no fragment (CIMD section 3). A reader compares it to the URL it fetched, as a simple string |
+| `client_name` | `--client-name`, default `<agent> (<owner>)` |
+| `client_uri`, `logo_uri`, `contacts`, `redirect_uris` | from `--client-uri`, `--logo-uri`, `--contact`, `--redirect-uri` |
+| `jwks_uri` | the key directory (section 15.5): `--jwks-uri`, default `/.well-known/http-message-signatures-directory` on the origin of `client_id`. The draft says a response at this well-known URI is a directory and carries its media type |
+| `token_endpoint_auth_method` | `private_key_jwt`, written when `jwks_uri` is: the card holds no secret, and CIMD allows no shared-secret method |
+| `web_bot_auth` | the object of draft section 3.2: `expected-user-agent`, `rfc9309-product-token`, `rfc9309-compliance`, `trigger` (`fetcher` or `crawler`), `purpose` (default: the tag's purpose), `targeted-content`, `rate-control`, `rate-expectation`, `known-urls`, `ips_uri` |
+
+The card has `jwks_uri` and never `jwks` (the draft forbids both), holds no private key and no
+`client_secret`. Every `web_bot_auth` member is the owner's claim; the draft says so, and nothing
+here checks it. `export` refuses a card the two drafts would refuse, and `publish` validates one it
+is given in the same way (`internal/card`, `CheckSigAgent`).
+
+`agent-tag publish --sig-agent-card <file>` places the card in the registry directory beside the
+key directory, as `.well-known/signature-agent-card`, with `.well-known/signature-agent-card.headers`
+(`Content-Type: application/json`). It also makes sure the key directory has its headers file: when
+the directory is signed for an authority (section 15.6) the file holds the proof; otherwise it holds
+only `Content-Type: application/http-message-signatures-directory+json`, so that a static host that
+copies the file serves the directory with the Web Bot Auth working group's media type and a reader
+that selects by media type (registry draft section 4) treats it as a key set. Publishing without a
+card and without `--authority` removes that file again, as before. The card is not listed in the
+signed index. A card published at `/.well-known/signature-agent-card` of the host it names in
+`client_id` is a complete `Signature-Agent` target with `type=cimd`.
+
+#### Worked example
+
+The tag of section 4.5 (owner `Example Team`, agent `release-bot`), its owner key, and this Agent
+Card (`internal/card/testdata/spec-card.json`):
+
+```
+{
+  "name": "release-bot",
+  "description": "Cuts releases for Example Team.",
+  "provider": {
+    "organization": "Example Team",
+    "url": "https://example.com"
+  },
+  "supportedInterfaces": [
+    {
+      "url": "https://agents.example.com/a2a/v1",
+      "protocolBinding": "JSONRPC",
+      "protocolVersion": "1.0"
+    }
+  ],
+  "version": "1.0.0",
+  "capabilities": {
+    "streaming": false
+  },
+  "defaultInputModes": ["text/plain"],
+  "defaultOutputModes": ["text/plain"],
+  "skills": [
+    {
+      "id": "release",
+      "name": "Release",
+      "description": "Cuts a release.",
+      "tags": ["release"]
+    }
+  ]
+}
+```
+
+Owner key thumbprint, the `kid` (section 15.6 lists it as the owner key's directory entry):
+
+```
+1IG2tMH7J2wbJZnOf8LJzQitKf7LMvoAElsuDMVM54Y
+```
+
+Payload, the RFC 8785 form of the card:
+
+```
+{"capabilities":{"streaming":false},"defaultInputModes":["text/plain"],"defaultOutputModes":["text/plain"],"description":"Cuts releases for Example Team.","name":"release-bot","provider":{"organization":"Example Team","url":"https://example.com"},"skills":[{"description":"Cuts a release.","id":"release","name":"Release","tags":["release"]}],"supportedInterfaces":[{"protocolBinding":"JSONRPC","protocolVersion":"1.0","url":"https://agents.example.com/a2a/v1"}],"version":"1.0.0"}
+```
+
+Protected header and its base64url form:
+
+```
+{"alg":"EdDSA","kid":"1IG2tMH7J2wbJZnOf8LJzQitKf7LMvoAElsuDMVM54Y","typ":"JOSE"}
+eyJhbGciOiJFZERTQSIsImtpZCI6IjFJRzJ0TUg3SjJ3Ykpabk9mOExKelFpdEtmN0xNdm9BRWxzdURNVk01NFkiLCJ0eXAiOiJKT1NFIn0
+```
+
+The card after `card sign`, with the signature the owner key makes (the end of the file; the rest
+is as above):
+
+```
+  ],
+  "signatures": [
+    {
+      "protected": "eyJhbGciOiJFZERTQSIsImtpZCI6IjFJRzJ0TUg3SjJ3Ykpabk9mOExKelFpdEtmN0xNdm9BRWxzdURNVk01NFkiLCJ0eXAiOiJKT1NFIn0",
+      "signature": "bRXb7WqHfrn9eh7l-B79bmzUb_B32eOeASKITDbkhGMdodsLByfpEQuTPeEobVjjRyI57p4gIIMlE-8AdamLBQ"
+    }
+  ]
+}
+```
+
+Its Signature Agent Card, from `agent-tag export sig-agent-card <tag> --client-id
+https://agents.example.com/.well-known/signature-agent-card --client-name "release-bot (Example Team)"
+--contact mailto:bots@example.com --trigger fetcher --purpose "cut releases"`:
+
+```
+{
+  "client_id": "https://agents.example.com/.well-known/signature-agent-card",
+  "client_name": "release-bot (Example Team)",
+  "contacts": ["mailto:bots@example.com"],
+  "jwks_uri": "https://agents.example.com/.well-known/http-message-signatures-directory",
+  "token_endpoint_auth_method": "private_key_jwt",
+  "web_bot_auth": {
+    "trigger": "fetcher",
+    "purpose": "cut releases"
+  }
+}
+```
+
+This vector is checked by `TestSpecWorkedExample` in `internal/card`. A second test, `TestSignMatchesReferenceLibrary`,
+checks that agent-tag signs a card byte for byte as the reference library does and verifies what it signed:
+the vector recorded in `internal/card/testdata` was made with `a2a-go` v2.9.0 and is not fetched.

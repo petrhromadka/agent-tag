@@ -61,6 +61,7 @@ Linux, macOS and Windows.
 | v35 | Release automation: a tag-triggered workflow with reproducible builds, SBOM, Sigstore signatures, build provenance, the gateway image on ghcr.io, release notes from the changelog, a dry run, and the version scheme (done) | Releases made by hand with nothing to check them against; roadmap steps that map to no version; `agent-tag version` that cannot say which step a binary is |
 | v34 | Code quality and supply-chain CI: golangci-lint, govulncheck, CodeQL, fuzzing, coverage, pinned actions, Dependabot, Scorecard (done) | 520 lint findings nobody had looked at; a standard-library vulnerability in the pinned compiler; parsers never fed hostile input; workflow actions that tags could change; no coverage figure |
 | v36 | Examples, demo lab and README visuals (done) | A README that told and never showed; no scenario a reader could run in a minute; no way to see the gateway work without a deployment; recordings and screenshots that would drift from the program |
+| v51 | A2A Agent Card and Signature Agent Card: `card sign` and `card verify`, `export sig-agent-card`, `publish --sig-agent-card` (done) | An agent that A2A and MCP clients meet through a card nobody signed with a key they can trust; a Web Bot Auth card that had to be written by hand |
 
 ### v2: Honest baseline
 
@@ -1062,3 +1063,31 @@ Defender's local AI agent inventory for discovery, Entra Agent ID and SPIFFE for
 identity, RFC 9421, WIMSE and Web Bot Auth for request signatures, the OpenTelemetry GenAI
 conventions for telemetry, Sigma for detection logic, and the Agent Passport draft for the
 owner-binding vocabulary.
+
+### v51: A2A Agent Card and Signature Agent Card
+
+- `agent-tag card sign <tag> --card agent-card.json` adds a detached JWS signature to an A2A v1.0
+  Agent Card: the RFC 8785 form of the card without its `signatures`, signed with the owner key
+  (EdDSA), `kid` the RFC 7638 thumbprint of the key that the key directory lists. The card must
+  name the tag's agent and owner. The signature is the one `a2acrypto` of `a2a-go` v2.9.0 computes:
+  a vector it made is recorded in `internal/card/testdata`, and the tests check that agent-tag
+  signs the same bytes and verifies the library's signature.
+- `agent-tag card verify` checks a card against this machine's trust only. It never fetches
+  `jku`, and a signature whose `kid` is not a trusted key fails whatever its `jku` says. It then
+  checks that a valid, unrevoked tag of the signing key has the card's `name` as agent and
+  `provider.organization` as owner. Repeated member names are refused.
+- `agent-tag export sig-agent-card <tag> --client-id <url>` writes a Signature Agent Card
+  (draft-meunier-webbotauth-registry-04) that is also an OAuth Client ID Metadata Document
+  (draft-ietf-oauth-client-id-metadata-document-03): `client_id`, `client_name`, a `jwks_uri` at the
+  v26 key directory, `token_endpoint_auth_method` `private_key_jwt` and the `web_bot_auth` object.
+  The card is validated against the drafts' members and rules; the draft's own example validates
+  and rebuilds identically.
+- `agent-tag publish --sig-agent-card <file>` places the card beside the key directory
+  (`.well-known/signature-agent-card`) and makes sure the directory has its headers file with the
+  working group's media type, also when it is not signed for an authority.
+- Spec section 15.8 has the formats and a worked example checked by `TestSpecWorkedExample`; the
+  end-to-end tests `TestAgentCard` and `TestSignatureAgentCard` drive the real binary.
+  [Limits](limits.md) item 19 says what a card signature does not show.
+- Not done: fetching keys from a `jku` (refused by design), A2A cards signed with other
+  algorithms, ECMAScript number formatting for RFC 8785, and serving the card (a registry is a
+  directory of files).

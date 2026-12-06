@@ -39,6 +39,10 @@ repository (see [Documentation](#documentation) below).
 - `internal/binding`, `internal/codesign`: binding checks, and code signatures as Windows
   (WinVerifyTrust) and macOS (`codesign`) verify them.
 - `internal/policy`: the machine policy and its administrator-ownership checks.
+- `internal/card`: A2A Agent Card signing and offline verification (`card.go`, the reference
+  library's payload and JWS rules, checked against a recorded vector in `testdata/`) and the
+  Signature Agent Card (`sigagent.go`: build and validate against the registry and CIMD drafts).
+  The canonical form comes from `internal/passport`.
 - `internal/registry`: the publish layout, fetching from URLs and paths, and the pull cache.
 - `internal/httpsig`: RFC 9421 signing and verification with the Ed25519 profile of spec section
   14.4, and the spec's worked example as a test vector.

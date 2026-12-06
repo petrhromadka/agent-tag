@@ -146,9 +146,12 @@ func TestTopOnATerminal(t *testing.T) {
 	case <-time.After(10 * time.Second):
 		t.Fatal("top did not quit on q")
 	}
-	if out := p.output(); !strings.HasSuffix(strings.TrimRight(out, "\r\n"), "\x1b[?25h\x1b[?1049l") {
-		t.Errorf("top should end by showing the cursor and leaving the alternate screen, the output ends with %q", out[max(0, len(out)-60):])
+	// top has exited, but the goroutine that copies the terminal's output may not have read its last
+	// bytes yet: wait for them instead of reading once.
+	restored := func(out string) bool {
+		return strings.HasSuffix(strings.TrimRight(out, "\r\n"), "\x1b[?25h\x1b[?1049l")
 	}
+	waitFor(t, "top to show the cursor and leave the alternate screen", func() bool { return restored(p.output()) })
 }
 
 // TestTopQuitsOnSIGTERMAndRestoresTheTerminal checks that a terminated top

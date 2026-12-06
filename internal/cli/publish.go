@@ -2,13 +2,16 @@ package cli
 
 import (
 	"crypto/ed25519"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/petrhromadka/agent-tag/internal/card"
 	"github.com/petrhromadka/agent-tag/internal/proc"
 	"github.com/petrhromadka/agent-tag/internal/registry"
 	"github.com/petrhromadka/agent-tag/internal/store"
@@ -40,6 +43,7 @@ func (a *App) publish(args []string) int {
 	next := fs.String("next-update", "24h", "when you will publish the next index (at most --ttl)")
 	asJSON := a.jsonFlag(fs)
 	authority := fs.String("authority", "", "also sign the key directory for this host (host or host:port it will be served from), writing the headers a server sends with it")
+	cardFile := fs.String("sig-agent-card", "", "also place this Signature Agent Card (from 'agent-tag export sig-agent-card') beside the key directory, and write the directory's Content-Type header")
 	var launchers multi
 	fs.Var(&launchers, "launcher", "an agent-tag build you vouch for as the launcher of your tags: a file or sha256:<hex> (repeatable; not carried over from earlier publications)")
 	pos, code, ok := a.parse(fs, args)
@@ -65,6 +69,13 @@ func (a *App) publish(args []string) int {
 		}
 		hashes = append(hashes, h)
 	}
+	var sigCard []byte
+	if *cardFile != "" {
+		if sigCard, err = a.readSigAgentCard(*cardFile, *authority); err != nil {
+			a.errorf("--sig-agent-card %s: %v", *cardFile, err)
+			return exitUsage
+		}
+	}
 	s, ok := a.open(*home)
 	if !ok {
 		return exitInvalid
@@ -88,6 +99,7 @@ func (a *App) publish(args []string) int {
 	}
 	m.LauncherHashes, m.Validity = hashes, val
 	m.Authority = strings.ToLower(*authority)
+	m.SigAgentCard = sigCard
 	revoked := tag.Revocations{}
 	if m.Revocations != "" {
 		if l, err := tag.ParseRevocationList(m.Revocations, tag.TrustSet{short: pub}); err == nil {
@@ -129,6 +141,9 @@ func (a *App) publish(args []string) int {
 	if *asJSON {
 		res := publishJSON{Key: short, To: *to, Seq: x.Seq, Expires: stampOf(x.ExpiresAt), NextUpdate: stampOf(x.NextUpdate), Tags: len(m.Tags), ValidTags: valid, Launchers: len(hashes),
 			Directory: registry.DirectoryPath, DeviceKeys: len(m.Devices), DirectoryFor: m.Authority}
+		if sigCard != nil {
+			res.SigAgentCard = registry.SigAgentCardPath
+		}
 		if len(revoked) > 0 {
 			res.RevocationSeq, res.Revoked = revoked[0].Seq, len(revoked[0].Revoked)
 		}
@@ -152,8 +167,37 @@ func (a *App) publish(args []string) int {
 	if m.Authority != "" {
 		fields = append(fields, field{"proof", fmt.Sprintf("%s, signed for %s", registry.DirectoryHeaders, m.Authority)})
 	}
+	if sigCard != nil {
+		fields = append(fields, field{"agent card", fmt.Sprintf("%s (Signature Agent Card), directory headers in %s", registry.SigAgentCardPath, registry.DirectoryHeaders)})
+	}
 	writeFields(a.Stdout, st, "  ", fields)
 	return exitOK
+}
+
+// readSigAgentCard reads and validates the card publish places beside the key directory. A card
+// that names another host than the one the directory is signed for, or a key set other than the
+// directory, still publishes, with a note: the owner may serve it from elsewhere.
+func (a *App) readSigAgentCard(path, authority string) ([]byte, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	problems, _ := card.CheckSigAgent(data, "")
+	if len(problems) > 0 {
+		return nil, errors.New(strings.Join(problems, "; "))
+	}
+	var doc struct {
+		ClientID string `json:"client_id"`
+		JWKSURI  string `json:"jwks_uri"`
+	}
+	_ = json.Unmarshal(data, &doc)
+	if u, err := url.Parse(doc.ClientID); err == nil && authority != "" && !strings.EqualFold(u.Host, authority) {
+		a.errorf("note: the card's client_id is on %s, but the key directory is signed for %s", u.Host, authority)
+	}
+	if u, err := url.Parse(doc.JWKSURI); err == nil && doc.JWKSURI != "" && u.Path != "/"+registry.DirectoryPath {
+		a.errorf("note: the card's jwks_uri %s is not the key directory this publish writes (/%s)", doc.JWKSURI, registry.DirectoryPath)
+	}
+	return data, nil
 }
 
 // publishJSON is publish's --json output.
@@ -171,6 +215,7 @@ type publishJSON struct {
 	Directory     string `json:"directory"`
 	DeviceKeys    int    `json:"device_keys"`
 	DirectoryFor  string `json:"directory_proof_for,omitempty"`
+	SigAgentCard  string `json:"sig_agent_card,omitempty"`
 }
 
 // deviceKeys lists the device keys of the delegations this owner signed that

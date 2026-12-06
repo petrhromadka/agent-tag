@@ -1,0 +1,36 @@
+.TH AGENT\-TAG\-CARD\-VERIFY 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-card\-verify \- verify the signatures of an A2A Agent Card offline against this machine's trust
+.SH SYNOPSIS
+.B agent\-tag
+card verify <agent\-card.json> [flags]
+.SH DESCRIPTION
+.PP
+Verify the signatures of an A2A Agent Card offline against this machine's trust.
+.PP
+Checks every signature of a card against the keys this machine trusts. A signature counts only when
+its kid names one of them: the jku in the signature header is shown and never fetched, because
+whoever forges a card also controls what its jku serves. Then it checks that a valid, unrevoked tag
+of the signing key has the card's name as its agent and the card's provider.organization as its
+owner. Exits 0 when the card is valid and 1 when it is not.
+.SH OPTIONS
+.TP
+\fB\-\-home\fR \fIstring\fR
+state directory (default $AGENT_TAG_HOME or the user config dir)
+.TP
+\fB\-\-json\fR
+print the result as JSON on stdout (no colour, stable keys); errors then go to stderr as JSON too
+.TP
+\fB\-\-pub\fR \fIvalue\fR
+trust only this public key file instead of the store's trusted keys (repeatable)
+.TP
+\fB\-\-tag\fR \fIstring\fR
+the tag the card must describe: id, file or token (default: a tag of the signing key whose agent and owner are the card's name and provider)
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag card verify agent\-card.json
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

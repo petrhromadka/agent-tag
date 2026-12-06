@@ -1,0 +1,85 @@
+.TH AGENT\-TAG\-EXPORT\-SIG\-AGENT\-CARD 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-export\-sig-agent-card \- render a tag as a Signature Agent Card that is also an MCP Client ID Metadata Document
+.SH SYNOPSIS
+.B agent\-tag
+export sig\-agent\-card <tag> \-\-client\-id <url> [flags]
+.SH DESCRIPTION
+.PP
+Render a tag as a Signature Agent Card that is also an MCP Client ID Metadata Document.
+.PP
+Writes the JSON a signature agent publishes at its client_id URL
+(draft\-meunier\-webbotauth\-registry\-04): client_id, client_name, a jwks_uri that points at the key
+directory 'agent\-tag publish' writes, and the web_bot_auth object. The same file is a valid Client
+ID Metadata Document (draft\-ietf\-oauth\-client\-id\-metadata\-document\-03), the client identity MCP
+2026\-07\-28 prefers over dynamic registration. It carries no secret and no key: the keys are the ones
+in the key directory. Every web_bot_auth member is the owner's claim; nothing checks it.
+.SH OPTIONS
+.TP
+\fB\-\-client\-id\fR \fIstring\fR
+HTTPS URL the card will be served from; the card's client_id (required)
+.TP
+\fB\-\-client\-name\fR \fIstring\fR
+client_name (default: the tag's agent name and owner)
+.TP
+\fB\-\-client\-uri\fR \fIstring\fR
+client_uri: a page that says what the agent does
+.TP
+\fB\-\-contact\fR \fIvalue\fR
+a contact URI such as mailto:bot\-support@example.com (repeatable)
+.TP
+\fB\-\-expected\-user\-agent\fR \fIstring\fR
+web_bot_auth expected\-user\-agent
+.TP
+\fB\-\-home\fR \fIstring\fR
+state directory (default $AGENT_TAG_HOME or the user config dir)
+.TP
+\fB\-\-ips\-uri\fR \fIstring\fR
+web_bot_auth ips_uri: HTTPS URL of the agent's IP address list
+.TP
+\fB\-\-json\fR
+print the result as JSON on stdout (no colour, stable keys); errors then go to stderr as JSON too
+.TP
+\fB\-\-jwks\-uri\fR \fIstring\fR
+HTTPS URL of the key directory (default: <origin of \-\-client\-id>/.well\-known/http\-message\-signatures\-directory)
+.TP
+\fB\-\-known\-url\fR \fIvalue\fR
+web_bot_auth known\-urls entry (repeatable)
+.TP
+\fB\-\-logo\-uri\fR \fIstring\fR
+logo_uri
+.TP
+\fB\-\-out\fR \fIstring\fR
+also write the card to this file
+.TP
+\fB\-\-product\-token\fR \fIstring\fR
+web_bot_auth rfc9309\-product\-token
+.TP
+\fB\-\-purpose\fR \fIstring\fR
+web_bot_auth purpose (default: the tag's purpose)
+.TP
+\fB\-\-rate\-control\fR \fIstring\fR
+web_bot_auth rate\-control
+.TP
+\fB\-\-rate\-expectation\fR \fIstring\fR
+web_bot_auth rate\-expectation, e.g. avg=10rps;max=100rps
+.TP
+\fB\-\-redirect\-uri\fR \fIvalue\fR
+an OAuth redirect URI, for a client that also runs an MCP authorization flow (repeatable)
+.TP
+\fB\-\-robots\-compliance\fR \fIstring\fR
+web_bot_auth rfc9309\-compliance: true or false (default: left out)
+.TP
+\fB\-\-targeted\-content\fR \fIstring\fR
+web_bot_auth targeted\-content
+.TP
+\fB\-\-trigger\fR \fIstring\fR
+web_bot_auth trigger: fetcher (a user starts the request) or crawler
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag export sig\-agent\-card agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815 \-\-client\-id https://agents.example.com/bot \-\-out sig\-agent\-card.json
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)
