@@ -13,8 +13,10 @@ and per host, the timeline of launches and a list of what to do. The files are w
 \-\-json' and 'agent\-tag reconcile \-\-format json' wrote (or reconcile.json from its \-\-out directory)
 and gateway logs; '\-' reads stdin. Without files the report scans this machine. The HTML report is
 one file with its own styles and charts: it opens offline, prints cleanly and loads nothing from the
-network. With \-\-compare <earlier report> it also says what changed since then. Without \-\-out, \-\-html
-and \-\-md, the Markdown report goes to stdout.
+network. With \-\-compare <earlier report> it also says what changed since then. With \-\-otlp the
+verdicts also go out as OpenTelemetry log records (OTLP JSON, with gen_ai.agent.id,
+gen_ai.agent.name and agent_tag.* attributes). Without \-\-out, \-\-html, \-\-md and \-\-otlp, the Markdown
+report goes to stdout.
 .SH OPTIONS
 .TP
 \fB\-\-agent\fR \fIvalue\fR
@@ -61,6 +63,9 @@ write the Markdown report to this file ('\-' for stdout)
 .TP
 \fB\-\-me\fR \fIvalue\fR
 count tags of this key as mine: a fingerprint or short key id (repeatable; default: the owner keys in your store)
+.TP
+\fB\-\-otlp\fR \fIstring\fR
+write the verdicts as OpenTelemetry log records (OTLP JSON, one export request on one line) to this file ('\-' for stdout)
 .TP
 \fB\-\-out\fR \fIstring\fR
 write report.html, report.md and report.json into this directory

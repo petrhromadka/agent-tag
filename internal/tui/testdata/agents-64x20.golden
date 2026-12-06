@@ -1,4 +1,4 @@
- agent-tag top  on build-1                    1 Agents   2 Log
+ agent-tag top  on build-1       1 Agents   2 Log   3 Activity
  ● 2 mine   ◐ 1 other   ✗ 2 invalid   ○ 2 untagged     sort ve…
   VERDICT▾    AGENT      OWNER      PURPOSE        PID   UPTIME
 ▶ ✗ invalid   release-…  Platform…  launcher…     5002   14m00s

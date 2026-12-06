@@ -1,4 +1,4 @@
- agent-tag top  on build-1  | ! 3 agents on lapsed tags | 0/7 accounted for       1 Agents   2 Log
+ agent-tag top  on build-1  | ! 0/7 accounted for                    1 Agents   2 Log   3 Activity
  + 2 mine   ~ 1 other   ! 2 invalid   ? 2 untagged   ! 3 lapsed   xxxxx.....==#####    sort verdict
   VERDICTv    AGENT        OWNER          PURPOSE / REASON       TAG                 PID   UPTIME
 > + mine      release-bot  Platform team  revoked: reported      agt2_56475aa7~     4243    2h14m

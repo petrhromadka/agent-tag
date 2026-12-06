@@ -192,6 +192,7 @@ yet.**
 | `elastic` | Elastic Common Schema process events (Elastic Defend and others) | See below |
 | `agentsinfo` | Microsoft Defender XDR advanced hunting, `AgentsInfo` (an inventory, not process starts) | See [Defender's inventory](#defenders-inventory-of-local-agents-agentsinfo) |
 | `launchlog` | agent-tag's `launches.jsonl` (spec section 7.5) | Self-reported; see above. The `agent-start`, `agent-change` and `agent-stop` records of `agent-tag watch` are skipped. |
+| `otel` | An agent's own OpenTelemetry export: an OTLP JSON logs file (one export request per line) with the tool events of Claude Code or Codex. **Not process telemetry**: it joins the launches like an action log. | See [Action logs](#action-logs) and [OpenTelemetry](opentelemetry.md). |
 | `events` | The normalized event format, one JSON object per line | [Schema](schema/process-event.schema.json). Write your own converter for any other product. `agent-tag scan --events <file>` writes a machine's process table in this format ([scan.md](scan.md#a-snapshot-for-reconcile)). |
 
 ### Microsoft Defender XDR (`defender`)
@@ -572,6 +573,15 @@ and last call and the session ids. `unattributed` counts the records that name n
 | `unknown-launch` | Records name a launch id that no launch log record or telemetry knows: records written by a process the endpoint never recorded launching, or a log from another machine. |
 | `tag-mismatch` | The records of a launch name another tag than the launch used. |
 | `host-mismatch` | The records were written on another host than the one the telemetry recorded the launch on. |
+| `unaudited-session` | A **verified** agent process whose launch no action record and no OpenTelemetry stream names. Only reported when an action log or an `otel` input was given. It says where the audit has a gap, not that the agent did something. |
+
+`--input otel:<file>` adds the tool decisions, tool results and prompts of an agent's own
+OpenTelemetry export to the same section, as records of source `otel`: they join a launch by the
+`agent_tag.launch_id` of their resource (which `run` and `wrap` set), else by the session id of a
+record that has one, else by a tag that has one launch ([OpenTelemetry in and
+out](opentelemetry.md#in-an-agents-export-as-an-audit-source)). A launch lists its `sources`
+(`hook`, `otel`) and its `prompts`, which are not calls. No prompt text, argument, output or
+e-mail address of the export reaches the report.
 
 The action log is **self-reported by the endpoint**, like the launch log: the join shows what the
 agent's hooks said it did, and the verdict says whether the launch it belongs to holds. It does
@@ -584,7 +594,7 @@ not show what the agent did around its hooks ([limits](limits.md), limit 20).
 
 - the inputs and the counts;
 - with `--gateway-log`, the member `llm` (see [Gateway logs](#gateway-logs));
-- with `--action-log`, the member `actions` (see [Action logs](#action-logs));
+- with `--action-log` or an `otel` input, the member `actions` (see [Action logs](#action-logs));
 - with an `agentsinfo` input, the member `inventory`: the counts, the current profiles with their
   verdicts and the findings (see [Defender's inventory](#defenders-inventory-of-local-agents-agentsinfo));
 - one entry per process that belongs to a launch or to an untagged agent. Each entry has its
@@ -625,11 +635,19 @@ how to publish it. The connectors pull the telemetry and push the lookup for you
 - the verified agents;
 - launchers without a recorded agent process;
 - with `--gateway-log`, the LLM usage through the gateway and its findings;
-- with `--action-log`, the tool calls per launch and their findings;
+- with `--action-log` or an `otel` input, the tool calls per launch and their findings;
 - with an `agentsinfo` input, Defender's inventory: its findings and the profiles;
 - notes and input problems.
 
-All three are deterministic: the same inputs give the same bytes on every operating system.
+**`--format otlp`** prints the verdicts, and the findings of the action correlation, as OpenTelemetry
+log records in the OTLP JSON encoding: one export request on one line, with `gen_ai.agent.id`,
+`gen_ai.agent.name` and `agent_tag.*` attributes, for a collector's `otlpjsonfile` receiver. With
+`--out` the same goes to `reconcile.otlp.json` next to the three files. The attribute names follow
+the GenAI semantic conventions v0.1.0, at stability Development ([OpenTelemetry in and
+out](opentelemetry.md#out-verdicts-as-opentelemetry-log-records)). The records are timed at the time
+of the run, so this output, unlike the three files, changes from run to run.
+
+The three files are deterministic: the same inputs give the same bytes on every operating system.
 Reconciling a million events takes seconds; CI checks that it stays under a minute.
 
 ## Command reference
@@ -639,7 +657,7 @@ agent-tag reconcile --input <format>:<file> [--input ...]
     [--registry <source>]... [--me <key id>]... [--launcher <file|sha256:hex>]...
     [--launcher-signer <publisher>]... [--hash-file <file>]... [--catalog <file>]
     [--device <name>] [--pub <file>]... [--revocations <file>]... [--home <dir>]
-    [--gateway-log <file>]... [--out <dir>] [--format md|json|csv]
+    [--gateway-log <file>]... [--action-log <file>]... [--out <dir>] [--format md|json|csv|otlp]
 agent-tag reconcile --from <source> [--from ...] [--push <target>]... [--connectors <file>]
     [--state <dir>] [--lookback 24h] [--overlap 15m] [--interval <duration> | --since <time> [--until <time>]]
     [--input ...] [the flags above]
@@ -647,7 +665,7 @@ agent-tag reconcile --from <source> [--from ...] [--push <target>]... [--connect
 
 | Flag | Meaning |
 | --- | --- |
-| `--input` | Telemetry to read, repeatable. |
+| `--input` | Telemetry to read, repeatable. `otel:<file>` reads an agent's OTLP JSON log file as action records. |
 | `--from`, `--push`, `--connectors`, `--state`, `--lookback`, `--overlap`, `--interval`, `--since`, `--until` | Pull the telemetry from a configured source and push the verdicts to a configured target; see [connectors.md](connectors.md#command-line). |
 | `--registry` | A registry or trust bundle to read for this run. It is verified exactly like `pull` and not cached. |
 | `--me` | Keys whose valid tags are `verified`; tags of other trusted keys are `other-owner`. The default is the owner keys in your store. |
@@ -660,7 +678,7 @@ agent-tag reconcile --from <source> [--from ...] [--push <target>]... [--connect
 | `--gateway-log` | A gateway log (JSON lines, `-` for stdin) to join with the launches; see [Gateway logs](#gateway-logs). Repeatable. |
 | `--action-log` | An action log (`actions.jsonl` of `agent-tag hook`, `-` for stdin) to join with the launches; see [Action logs](#action-logs). Repeatable. |
 | `--out` | Write `reconcile.json`, `lookup.csv` and `summary.md` into a directory. |
-| `--format` | What to print on stdout without `--out`. |
+| `--format` | What to print on stdout without `--out`: `md`, `json`, `csv` or `otlp` (the verdicts as OpenTelemetry log records). |
 
 Exit status 0 means the reconciliation ran, whatever the verdicts. 1 means an input, registry or
 trust problem (or, with connectors, a source or target that failed), and 2 a usage error.

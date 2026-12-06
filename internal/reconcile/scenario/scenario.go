@@ -402,6 +402,31 @@ func Golden(t *testing.T, rep *reconcile.Report, name string) {
 	}
 }
 
+// GoldenOTLP compares the OTLP JSON log records of rep (reconcile --format
+// otlp, at a fixed time and version) with testdata/<name>.golden.otlp.json,
+// and rewrites the file with -update.
+func GoldenOTLP(t *testing.T, rep *reconcile.Report, name string) {
+	t.Helper()
+	var b bytes.Buffer
+	if err := rep.WriteOTLP(&b, "test", time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC)); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join("testdata", name+".golden.otlp.json")
+	if *update {
+		if err := os.WriteFile(path, b.Bytes(), 0o644); err != nil { //nolint:gosec // golden files are source files of this repository
+			t.Fatal(err)
+		}
+		return
+	}
+	want, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("%v (run the test with -update to create it)", err)
+	}
+	if !bytes.Equal(b.Bytes(), want) {
+		t.Errorf("%s differs from the output (run with -update to accept the new output after checking it):\n%s", path, firstDiff(string(want), b.String()))
+	}
+}
+
 func firstDiff(want, got string) string {
 	wl, gl := strings.Split(want, "\n"), strings.Split(got, "\n")
 	for i := 0; i < len(wl) || i < len(gl); i++ {

@@ -16,6 +16,13 @@ to the signed tag. It maps to OWASP's Agentic Top 10 (ASI02, tool misuse), MITRE
 M0023 and technique T0052.001, and answers the community request for a sensor that records
 hook-level tool calls ([wazuh/wazuh#41217](https://github.com/wazuh/wazuh/discussions/41217)).
 
+Hooks are not the only way to collect. Claude Code and Codex also export every tool decision and
+result as OpenTelemetry log records, and version 53 reads that export as a second source of the
+same records: `agent-tag audit import otel:<file>` and `reconcile --input otel:<file>` map it to
+action records marked `"source":"otel"` that join the launch the same way, and the finding
+`unaudited-session` says which verified agents have neither ([OpenTelemetry in and
+out](opentelemetry.md)).
+
 **What it is not.** It observes; it never blocks a tool call, and it is self-reported by the
 endpoint like the launch log. Code that runs as the same account can write, edit or delete the
 log, and an agent whose hooks are switched off records nothing. See [Limits](#limits).
@@ -101,19 +108,20 @@ lines.
 
 | Member | Meaning |
 | --- | --- |
-| `v`, `time` | Format version 1; when the hook ran (RFC 3339 UTC, nanoseconds). |
+| `v`, `time` | Format version 1; when the hook ran (RFC 3339 UTC, nanoseconds); for an OpenTelemetry record, the time of the event. |
+| `source` | `otel` for a record made from an agent's OpenTelemetry export ([OpenTelemetry](opentelemetry.md)); absent for a record `agent-tag hook` wrote. An `otel` record has no `args_sha256` and no `args`, and its `event` is the event's name (`claude_code.tool_result`). |
 | `phase` | `pre`: before the tool ran. `post`: after it, including the failure events of agents that have them. |
 | `event` | The event as the hook was given it (`PreToolUse`, `postToolUseFailure`, `tool.call`, ...). |
 | `kind`, `host` | The agent's kind (from `--agent`); the machine's host name. |
 | `tag_id`, `launch_id` | The tag and the launch (see above). The launch id is the join key. |
 | `session_id`, `call_id` | The agent's own session id and tool call id, when its hook input has them. `call_id` pairs a pre and a post record; Gemini CLI, Copilot CLI, Kiro, Droid and Devin document none. |
 | `tool` | The tool's name as the agent reports it (`Bash`, `write_file`, `mcp__memory__create_entities`). `unknown` when the input could not be read. |
-| `tool_class` | `shell`, `file`, `mcp`, `web` or `other`, from the tool's name and arguments. |
+| `tool_class` | `shell`, `file`, `mcp`, `web` or `other`, from the tool's name and arguments; `prompt` for the record of a user prompt of an OpenTelemetry stream, which is not a tool call. |
 | `mcp_server`, `mcp_tool` | For an MCP tool, when the agent names the server (or its name can be split). |
 | `args_sha256`, `args_bytes` | The digest and the length of the canonical arguments. |
 | `summary` | `shell`: the program (the command's first word; leading `VAR=value` words, which may hold secrets, and the directory are dropped). `file`: the file path. `web`: the host of the URL, no path or query. `mcp`: `server/tool`. |
 | `args` | **Only with `--record-args`**: the canonical arguments, cut at 4096 bytes. |
-| `decision` | `allow`. The hook observes; `deny` and `ask` are reserved for an approval policy that would block or hold a call. |
+| `decision` | `allow`. The hook observes; `deny` and `ask` are reserved for an approval policy that would block or hold a call. An OpenTelemetry `tool_decision` is the agent's own permission decision: `allow`, `deny` when it refused the call, and `ask` for a decision word the importer does not know. |
 | `status`, `exit_code` | `post` only: `ok`, `error` or `unknown`, and the exit status of a shell command when the agent's input carries one (as a number, or as `Exit code N` in an error text). |
 | `truncated` | What was cut or could not be read: `input`, `args`, `summary`, `tool`, `digest-raw`. |
 
@@ -207,7 +215,7 @@ is the only record, a missing record proves nothing.
 log to the launches by **launch id** and adds an `actions` member to `reconcile.json` and a section
 to the Markdown output ([schema](schema/reconcile.schema.json)):
 
-- per launch: the verdict of its agent process (so *verified* and *claim-invalid* launches are
+- per launch: the `sources` of its records (`hook`, `otel`), the verdict of its agent process (so *verified* and *claim-invalid* launches are
   told apart), the tag, owner and agent, `calls` (the larger of the pre and the post records, because
   an agent can have only one of the two hooks), `pre`, `post`, `failed`, the tools called (most
   often first, at most 32), the calls per tool class, the MCP servers, the first and last call and the
@@ -216,7 +224,10 @@ to the Markdown output ([schema](schema/reconcile.schema.json)):
 - findings: **`unknown-launch`** (records name a launch that no launch log record or telemetry
   knows: a launch id used from a process the endpoint never recorded launching, or a log
   from another machine), **`tag-mismatch`** (the records name another tag than the launch used) and
-  **`host-mismatch`** (the records were written on another host than the launch ran on).
+  **`host-mismatch`** (the records were written on another host than the launch ran on), and, when
+  an action log or an OpenTelemetry file was given, **`unaudited-session`** (a verified agent
+  process whose launch no record and no OpenTelemetry stream names: its tool calls are not
+  audited, see [OpenTelemetry](opentelemetry.md#the-finding-unaudited-session)).
 
 `agent-tag report` carries the section into the fleet report, in HTML, Markdown and JSON
 (`tool_calls`): totals, the tools called most often, the MCP servers, a table of launches with the
@@ -271,6 +282,10 @@ These are in [limits](limits.md) too.
   records carry the launch id and join it in `reconcile --action-log`, with the launch verified; a
   forged launch and a tag mismatch are findings. A second test joins an attached agent by its
   session. The overhead test holds the hook to the attach budget.
+- **OpenTelemetry** ([the page](opentelemetry.md#validation)): recorded sessions of Claude Code and
+  Codex map to golden action records, redacted and unexported fields never reach a record, and a
+  stub agent under `run` that writes OTLP is joined, imported and reported by the real binary
+  (`e2e/otel_test.go`).
 - **Generated configuration**: golden files for every agent with `--audit`
   (`internal/integrate/testdata/*_audit`), and a test that each agent's events are in its files.
 

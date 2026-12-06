@@ -14,8 +14,10 @@ import (
 	"time"
 
 	"github.com/petrhromadka/agent-tag/gateway"
+	"github.com/petrhromadka/agent-tag/internal/audit"
 	"github.com/petrhromadka/agent-tag/internal/enforce"
 	"github.com/petrhromadka/agent-tag/internal/launchlog"
+	"github.com/petrhromadka/agent-tag/internal/marker"
 	"github.com/petrhromadka/agent-tag/internal/reconcile"
 	"github.com/petrhromadka/agent-tag/internal/telemetry"
 	"github.com/petrhromadka/agent-tag/internal/tui"
@@ -38,6 +40,10 @@ type topSource struct {
 	// gwNotes are the problems of the last read of the gateway logs, kept
 	// for the scans that do not read them again.
 	gwNotes []string
+	// feed follows the action logs and OpenTelemetry files of the Activity
+	// tab; named are the paths the user gave, whose absence is worth a note.
+	feed  *activityFeed
+	named map[string]bool
 }
 
 // Fetch scans once. The launch log records it returns are only those
@@ -69,6 +75,12 @@ func (s *topSource) Fetch(now time.Time) (tui.Data, error) {
 		d.Notes = append(d.Notes, s.gwNotes...)
 	}
 	d.Gateway = s.gw
+	if s.feed != nil {
+		var notes []string
+		d.NewActivity, notes = s.feed.poll(s.named)
+		d.ActivityFiles = s.feed.names
+		d.Notes = append(d.Notes, notes...)
+	}
 	return d, nil
 }
 
@@ -329,6 +341,9 @@ func (a *App) top(args []string) int {
 	launchLog := fs.String("launch-log", "", "launch log to show in tab 2 (default: launches.jsonl next to the marker directory, or $AGENT_TAG_LAUNCH_LOG)")
 	var gateways multi
 	fs.Var(&gateways, "gateway-log", "also read this gateway log (JSON lines of 'agent-tag gateway --log') and show its launches and findings in the gateway view of tab 2 (repeatable)")
+	var actionLogs, otelLogs multi
+	fs.Var(&actionLogs, "action-log", "action log ('agent-tag hook') shown in tab 3 (repeatable; default: actions.jsonl next to the launch log, or $AGENT_TAG_ACTION_LOG)")
+	fs.Var(&otelLogs, "otel-log", "also show in tab 3 the tool calls in this OTLP JSON logs file of an agent's own OpenTelemetry export (Claude Code, Codex; repeatable)")
 	tf := addTrackerFlags(fs, home)
 	pos, code, ok := a.parse(fs, args)
 	if !ok {
@@ -359,6 +374,12 @@ func (a *App) top(args []string) int {
 			return exitUsage
 		}
 	}
+	for _, f := range append(append([]string(nil), actionLogs...), otelLogs...) {
+		if f == "-" || f == "" {
+			a.errorf("--action-log and --otel-log need a file")
+			return exitUsage
+		}
+	}
 	in, inFile := a.Stdin.(*os.File)
 	out, outFile := a.Stdout.(*os.File)
 	interactive := !*once && !a.jsonMode() && inFile && outFile && tui.IsTerminal(in) && tui.IsTerminal(out)
@@ -370,7 +391,16 @@ func (a *App) top(args []string) int {
 	if *launchLog != "" {
 		t.log.Path = *launchLog
 	}
-	src := &topSource{t: t, gateways: gateways}
+	src := &topSource{t: t, gateways: gateways, named: map[string]bool{}}
+	for _, f := range append(append([]string(nil), actionLogs...), otelLogs...) {
+		src.named[f] = true
+	}
+	if len(actionLogs) == 0 {
+		if dir, err := marker.Dir(); err == nil {
+			actionLogs = multi{audit.Path(dir)}
+		}
+	}
+	src.feed = newActivityFeed(actionLogs, otelLogs)
 	if a.jsonMode() {
 		return a.topJSON(t)
 	}

@@ -27,6 +27,7 @@ func (a *App) fleetReport(args []string) int {
 	out := fs.String("out", "", "write "+outHTML+", "+outRepMD+" and "+outRepJSON+" into this directory")
 	htmlFile := fs.String("html", "", "write the HTML report to this file ('-' for stdout)")
 	mdFile := fs.String("md", "", "write the Markdown report to this file ('-' for stdout)")
+	otlpFile := fs.String("otlp", "", "write the verdicts as OpenTelemetry log records (OTLP JSON, one export request on one line) to this file ('-' for stdout)")
 	format := fs.String("format", "", "what to print on stdout when no file is named: md, html or json (default md; --json is --format json)")
 	title := fs.String("title", "Fleet report", "title of the report")
 	generated := fs.String("generated-at", "", "time shown as the generation time (RFC 3339; default now), for reproducible output")
@@ -170,14 +171,14 @@ func (a *App) fleetReport(args []string) int {
 	}
 	rep := report.Build(opt, reports, reportNames, logs, logNames)
 
-	code = a.writeReport(rep, *out, *htmlFile, *mdFile, *format)
+	code = a.writeReport(rep, *out, *htmlFile, *mdFile, *otlpFile, *format)
 	if code == exitOK && *fail && rep.Totals.Attention() > 0 {
 		return exitInvalid
 	}
 	return code
 }
 
-func (a *App) writeReport(rep *report.Report, out, htmlFile, mdFile, format string) int {
+func (a *App) writeReport(rep *report.Report, out, htmlFile, mdFile, otlpFile, format string) int {
 	t := rep.Totals
 	counts := fmt.Sprintf("%d agents on %d host%s: %d verified, %d other owner, %d claim invalid, %d untagged",
 		t.Total, rep.Devices, plurals(rep.Devices), t.Verified, t.Other, t.Invalid, t.Untagged)
@@ -198,6 +199,9 @@ func (a *App) writeReport(rep *report.Report, out, htmlFile, mdFile, format stri
 	}
 	if mdFile != "" {
 		targets = append(targets, target{mdFile, rep.WriteMarkdown})
+	}
+	if otlpFile != "" {
+		targets = append(targets, target{otlpFile, func(w io.Writer) error { return rep.WriteOTLP(w, a.Version) }})
 	}
 	if len(targets) == 0 {
 		write := rep.WriteMarkdown

@@ -60,6 +60,8 @@ func demoData() Data {
 			{Time: ago(2 * time.Minute), Kind: "stop", Host: "build-1", PID: 5990, Name: "", Exit: 0, HasExit: true},
 			{Time: ago(48 * time.Second), Kind: "agent-start", Host: "build-1", PID: 7420, Name: "Aider", Verdict: "untagged", Class: ClassUntagged, Detail: "no launcher"},
 		},
+		ActivityFiles: []string{"actions.jsonl", "claude-code.otlp.jsonl"},
+		NewActivity:   demoActivity(),
 		Gateway: &Gateway{
 			Files: []string{"gateway.jsonl"}, Untagged: 12,
 			Launches: []GWLaunch{
@@ -86,6 +88,54 @@ func demoData() Data {
 		},
 	}
 	return d
+}
+
+// demoActivity is what the Activity tab shows: tool calls of release-bot (its
+// hook, and its OpenTelemetry export for one call that both report), a
+// prompt, a refused and a failed call, a Codex session that exports
+// OpenTelemetry only, a web fetch of audit-bot, and one call still running.
+func demoActivity() []Activity {
+	at := func(h, m int, sec float64) time.Time {
+		return testNow.Add(time.Duration(h)*time.Hour + time.Duration(m)*time.Minute + time.Duration(sec*float64(time.Second)))
+	}
+	const (
+		rb = "agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815"
+		rv = "agt2_56475aa75463474c0285df5dbf2bcab7_b2452b4091dd0dce"
+		ab = "agt2_660e45fdcfe7ec4e450330e0bd437be6_ff6554eed4f5ce71"
+		l1 = "0f3a9c5e17d24b68a1b2c3d4e5f60718"
+	)
+	hook := func(t time.Time, phase, id, tool, class, summary, status string) Activity {
+		return Activity{Time: t, Source: "hook", Phase: phase, Event: map[string]string{"pre": "PreToolUse", "post": "PostToolUse"}[phase], Kind: "claude-code", Host: "build-1",
+			TagID: rb, LaunchID: l1, SessionID: "sess-rb", CallID: id, Tool: tool, Class: class, Summary: summary, Decision: "allow", Status: status}
+	}
+	otel := func(t time.Time, phase, id, tool, class, summary, status, decision string) Activity {
+		return Activity{Time: t, Source: "otel", Phase: phase, Event: map[string]string{"pre": "codex.tool_decision", "post": "codex.tool_result"}[phase], Kind: "codex", Host: "build-1",
+			TagID: rv, SessionID: "c-7", CallID: id, Tool: tool, Class: class, Summary: summary, Decision: decision, Status: status}
+	}
+	out := []Activity{
+		hook(at(0, -2, -2), "pre", "toolu_1", "Bash", "shell", "git", ""),
+		hook(at(0, -2, 1), "post", "toolu_1", "Bash", "shell", "git", "ok"),
+		{Time: at(0, -2, -2), Source: "otel", Phase: "pre", Event: "claude_code.tool_decision", Kind: "claude-code", Host: "build-1", TagID: rb, LaunchID: l1, SessionID: "sess-rb", CallID: "toolu_1", Tool: "Bash", Class: "shell", Decision: "allow"},
+		{Time: at(0, -2, -20), Source: "otel", Phase: "pre", Event: "claude_code.user_prompt", Kind: "claude-code", Host: "build-1", TagID: rb, LaunchID: l1, SessionID: "sess-rb", Tool: "user_prompt", Class: "prompt", Summary: "62 characters", Decision: "allow"},
+		hook(at(0, -1, -50), "pre", "toolu_2", "Read", "file", "/work/README.md", ""),
+		hook(at(0, -1, -49.8), "post", "toolu_2", "Read", "file", "/work/README.md", "ok"),
+		hook(at(0, -1, -30), "pre", "toolu_3", "Bash", "shell", "npm", ""),
+		hook(at(0, -0, -58), "post", "toolu_3", "Bash", "shell", "npm", "error"),
+		hook(at(0, 0, -45), "pre", "toolu_4", "Edit", "file", "/work/src/release.go", ""),
+		hook(at(0, 0, -44.9), "post", "toolu_4", "Edit", "file", "/work/src/release.go", "ok"),
+		hook(at(0, 0, -20), "pre", "toolu_5", "mcp__memory__create_entities", "mcp", "memory/create_entities", ""),
+		hook(at(0, 0, -19.4), "post", "toolu_5", "mcp__memory__create_entities", "mcp", "memory/create_entities", "ok"),
+		hook(at(0, 0, -5), "pre", "toolu_6", "Bash", "shell", "go", ""),
+		{Time: at(0, -5, 0), Source: "otel", Phase: "pre", Event: "codex.user_prompt", Kind: "codex", Host: "build-1", TagID: rv, SessionID: "c-7", Tool: "user_prompt", Class: "prompt", Summary: "28 characters", Decision: "allow"},
+		otel(at(0, -4, -58), "pre", "call_1", "shell", "shell", "", "", "allow"),
+		otel(at(0, -4, -57.7), "post", "call_1", "shell", "shell", "git", "ok", "allow"),
+		otel(at(0, -3, -50), "pre", "call_2", "shell", "shell", "", "", "deny"),
+		otel(at(0, -1, -10), "pre", "call_3", "create_entities", "other", "", "", "allow"),
+		otel(at(0, -1, -9.9), "post", "call_3", "create_entities", "mcp", "memory/create_entities", "ok", "allow"),
+		{Time: at(0, -1, -40), Source: "hook", Phase: "pre", Event: "BeforeTool", Kind: "gemini", Host: "build-1", TagID: ab, SessionID: "g-1", Tool: "web_fetch", Class: "web", Summary: "docs.example.com", Decision: "allow"},
+	}
+	out[0].ArgsBytes, out[1].ArgsBytes = 22, 22
+	return out
 }
 
 // demoEnforceData is demoData on a machine where 'agent-tag watch --enforce'

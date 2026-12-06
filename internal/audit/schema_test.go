@@ -62,7 +62,8 @@ func TestSchemaMatchesRecord(t *testing.T) {
 		"phase":      {Pre, Post},
 		"decision":   {Allow, Deny, Ask},
 		"status":     {StatusOK, StatusError, StatusUnknown},
-		"tool_class": {ClassShell, ClassFile, ClassMCP, ClassWeb, ClassOther},
+		"tool_class": {ClassShell, ClassFile, ClassMCP, ClassWeb, ClassOther, ClassPrompt},
+		"source":     {SourceHook, SourceOTel},
 		"truncated":  {NoteInput, NoteArgs, NoteSummary, NoteTool, NoteDigestRaw},
 	} {
 		if got := enum(name); !reflect.DeepEqual(got, want) {

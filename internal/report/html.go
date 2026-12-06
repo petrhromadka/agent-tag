@@ -440,7 +440,7 @@ func (r *Report) htmlToolCalls(b *strings.Builder) {
 		return
 	}
 	b.WriteString("<section id=\"tool-calls\" aria-labelledby=\"h-tool-calls\">\n<h2 id=\"h-tool-calls\">Tool calls</h2>\n")
-	b.WriteString("<p class=\"sub\">What the agents' own tool hooks recorded, joined with the launches by the reconciler. The arguments are not shown.</p>\n")
+	b.WriteString("<p class=\"sub\">What the agents' own tool hooks and OpenTelemetry export recorded, joined with the launches by the reconciler. The arguments are not shown.</p>\n")
 	fmt.Fprintf(b, "<ul class=\"stats\"><li><span class=\"n\">%d</span><span class=\"l\">tool calls</span></li><li><span class=\"n\">%d</span><span class=\"l\">launches</span></li><li><span class=\"n\">%d</span><span class=\"l\">failed</span></li><li><span class=\"n\">%d</span><span class=\"l\">without a launch id</span></li></ul>\n",
 		t.Calls, len(t.Launches), t.Failed, t.Unattributed)
 	if len(t.Tools) > 0 {
@@ -454,14 +454,14 @@ func (r *Report) htmlToolCalls(b *strings.Builder) {
 		fmt.Fprintf(b, "<p class=\"verdict-line\">MCP servers called: %s.</p>\n", esc(strings.Join(t.MCPServers, ", ")))
 	}
 	if len(t.Launches) > 0 {
-		b.WriteString("<div class=\"scroll\"><table class=\"compact tcalls\">\n<thead><tr><th scope=\"col\">Agent</th><th scope=\"col\">Host</th><th scope=\"col\">Verdict</th><th scope=\"col\" class=\"num\">Calls</th><th scope=\"col\" class=\"num\">Failed</th><th scope=\"col\">Tools</th><th scope=\"col\">Last call</th></tr></thead>\n<tbody>\n")
+		b.WriteString("<div class=\"scroll\"><table class=\"compact tcalls\">\n<thead><tr><th scope=\"col\">Agent</th><th scope=\"col\">Host</th><th scope=\"col\">Verdict</th><th scope=\"col\">Source</th><th scope=\"col\" class=\"num\">Calls</th><th scope=\"col\" class=\"num\">Failed</th><th scope=\"col\">Tools</th><th scope=\"col\">Last call</th></tr></thead>\n<tbody>\n")
 		for i, l := range t.Launches {
 			if i == maxListed {
-				fmt.Fprintf(b, "<tr><td colspan=\"7\" class=\"more\">and %d more</td></tr>\n", len(t.Launches)-maxListed)
+				fmt.Fprintf(b, "<tr><td colspan=\"8\" class=\"more\">and %d more</td></tr>\n", len(t.Launches)-maxListed)
 				break
 			}
-			fmt.Fprintf(b, "<tr><td class=\"t-agent nowrap\">%s</td><td class=\"t-host nowrap\">%s</td><td class=\"t-verdict\"><span class=\"badge %s\">%s</span></td><td class=\"num t-n\" data-label=\"calls\">%d</td><td class=\"num t-n\" data-label=\"failed\">%s</td><td class=\"t-tools\">%s</td><td class=\"nowrap t-time\">%s</td></tr>\n",
-				esc(nz(l.Agent, shortID(l.LaunchID))), esc(deviceOr(l.Device)), verdictClass(l.Verdict), esc(l.Verdict), l.Calls, esc(dash(l.Failed)), esc(toolList(l.Tools, 5)), esc(timeText(l.Last)))
+			fmt.Fprintf(b, "<tr><td class=\"t-agent nowrap\">%s</td><td class=\"t-host nowrap\">%s</td><td class=\"t-verdict\"><span class=\"badge %s\">%s</span></td><td class=\"nowrap\">%s</td><td class=\"num t-n\" data-label=\"calls\">%d</td><td class=\"num t-n\" data-label=\"failed\">%s</td><td class=\"t-tools\">%s</td><td class=\"nowrap t-time\">%s</td></tr>\n",
+				esc(nz(l.Agent, shortID(l.LaunchID))), esc(deviceOr(l.Device)), verdictClass(l.Verdict), esc(l.Verdict), esc(nz(strings.Join(l.Sources, ", "), "-")), l.Calls, esc(dash(l.Failed)), esc(toolList(l.Tools, 5)), esc(timeText(l.Last)))
 		}
 		b.WriteString("</tbody></table></div>\n")
 	}
@@ -469,7 +469,7 @@ func (r *Report) htmlToolCalls(b *strings.Builder) {
 		b.WriteString("<h3>Findings</h3>\n<ul class=\"findings\">\n")
 		for _, f := range t.Findings {
 			class := "g-invalid"
-			if f.Finding == reconcile.FindingActionHostMismatch {
+			if f.Finding == reconcile.FindingActionHostMismatch || f.Finding == reconcile.FindingUnauditedSession {
 				class = "g-untagged"
 			}
 			fmt.Fprintf(b, "<li><span class=\"badge %s\">%s</span> <code>%s</code> %s</li>\n", class, esc(f.Finding), esc(shortID(f.LaunchID)), esc(sentence(f.Detail)))

@@ -11,9 +11,10 @@ see the agents of other accounts.
 agent-tag top                       # the live view
 agent-tag top --once                # one plain table, then exit (also what a pipe gets)
 agent-tag top --gateway-log gateway.jsonl   # add the gateway view to tab 2
+agent-tag top --otel-log claude.otlp.jsonl  # tab 3 also reads an agent's OpenTelemetry export
 ```
 
-A recording of a session (selecting, filtering, searching, both tabs, every theme) is in
+A recording of a session (selecting, filtering, searching, all three tabs, every theme) is in
 [top-demo.cast](top-demo.cast); play it with `asciinema play docs/top-demo.cast`.
 
 It is written for terminals on Linux, macOS and Windows (Windows Terminal, the console host of
@@ -28,7 +29,7 @@ The [help overlay](img/top/top-help.png) on a wide terminal.
 ## The Agents tab
 
 ```text
- agent-tag top  on build-1  │ ✗ 2 claims do not hold · 3/7 accounted for          1 Agents   2 Log
+ agent-tag top  on build-1  │ ✗ 3/7 accounted for                    1 Agents   2 Log   3 Activity
  ● 2 mine   ◐ 1 other   ✗ 2 invalid   ○ 2 untagged   ▒▒▒▒▒▒▒░░░░░░░▓▓▓███████          sort verdict
   VERDICT▾    AGENT        OWNER          PURPOSE / REASON      TAG                 PID   UPTIME
 ▶ ✗ invalid   release-bot  Platform team  launcher-not-genuine  agt2_56475aa7…     5002   14m00s
@@ -81,7 +82,7 @@ The [help overlay](img/top/top-help.png) on a wide terminal.
   processes the agent started as a tree. Enter shows it full screen:
 
 ```text
- agent-tag top  on build-1  │ ✗ 2 claims do not hold · 3/7 accounted for          1 Agents   2 Log
+ agent-tag top  on build-1  │ ✗ 3/7 accounted for                    1 Agents   2 Log   3 Activity
  ● 2 mine   ◐ 1 other   ✗ 2 invalid   ○ 2 untagged   ▒▒▒▒▒▒▒░░░░░░░▓▓▓███████          sort verdict
 ─ detail (Enter or Esc goes back) ──────────────────────────────────────────────────────────── 1/7 ─
   verdict   ✗ invalid  it claims a tag, and the claim does not hold (claim-invalid)
@@ -122,7 +123,7 @@ The [help overlay](img/top/top-help.png) on a wide terminal.
 A claim that does not hold, selected:
 
 ```text
- agent-tag top  on build-1  │ ✗ 2 claims do not hold · 3/7 accounted for          1 Agents   2 Log
+ agent-tag top  on build-1  │ ✗ 3/7 accounted for                    1 Agents   2 Log   3 Activity
  ● 2 mine   ◐ 1 other   ✗ 2 invalid   ○ 2 untagged   ▒▒▒░░░▓▓████    sort verdict · filter: invalid
   VERDICT▾    AGENT        OWNER          PURPOSE / REASON      TAG                 PID   UPTIME
   ✗ invalid   release-bot  Platform team  launcher-not-genuine  agt2_56475aa7…     5002   14m00s
@@ -158,7 +159,7 @@ On a narrow terminal the table drops the tag, then the purpose, then the owner c
 detail pane wraps:
 
 ```text
- agent-tag top  on build-1                    1 Agents   2 Log
+ agent-tag top  on build-1       1 Agents   2 Log   3 Activity
  ● 2 mine   ◐ 1 other   ✗ 2 invalid   ○ 2 untagged     sort ve…
   VERDICT▾    AGENT      OWNER      PURPOSE        PID   UPTIME
 ▶ ✗ invalid   release-…  Platform…  launcher…     5002   14m00s
@@ -193,7 +194,7 @@ logged and alerted), `revoked: denied` (watch may not end an agent of another ac
 time and the record's explanation.
 
 ```text
- agent-tag top  on build-1  │ ✗ 3 agents on lapsed tags · 0/7 accounted for       1 Agents   2 Log
+ agent-tag top  on build-1  │ ✗ 0/7 accounted for                    1 Agents   2 Log   3 Activity
  ● 2 mine   ◐ 1 other   ✗ 2 invalid   ○ 2 untagged   ⚠ 3 lapsed   ▒▒▒▒▒░░░░░▓▓█████    sort verdict
   VERDICT▾    AGENT        OWNER          PURPOSE / REASON       TAG                 PID   UPTIME
 ▶ ● mine      release-bot  Platform team  revoked: reported      agt2_56475aa7…     4243    2h14m
@@ -226,7 +227,7 @@ time and the record's explanation.
 ```
 
 ```text
- agent-tag top  on build-1  │ ✗ 3 agents on lapsed tags · 0/7 accounted for       1 Agents   2 Log
+ agent-tag top  on build-1  │ ✗ 0/7 accounted for                    1 Agents   2 Log   3 Activity
  ● 2 mine   ◐ 1 other   ✗ 2 invalid   ○ 2 untagged   ⚠ 3 lapsed   ▒▒▒▒▒░░░░░▓▓█████    sort verdict
 ─ detail (Enter or Esc goes back) ──────────────────────────────────────────────────────────── 1/7 ─
   verdict   ● mine  the claim held when the agent started, and its tag no longer holds (verified)
@@ -262,7 +263,7 @@ The Log tab shows the `enforced` records next to the others; their VERDICT colum
 outcome:
 
 ```text
- agent-tag top  on build-1  │ ✗ 3 agents on lapsed tags · 0/7 accounted for       1 Agents   2 Log
+ agent-tag top  on build-1  │ ✗ 0/7 accounted for                    1 Agents   2 Log   3 Activity
  9 launch log records            g gateway view · /home/alice/.local/state/agent-tag/launches.jsonl
   TIME         EVENT         VERDICT     AGENT        OWNER              PID  DETAIL
 ▶ 11:59:48     enforced      denied      gemini       Acme Security     6001  revoked: denied (sto…
@@ -285,7 +286,7 @@ outcome:
 
 
                                                             n: 1 note · scanned 12:00:00 · every 3s
- ↑↓ select  Enter detail  f filter  / search  g gateway  Tab agents  p pause        ? help  q quit
+ ↑↓ select  Enter detail  f filter  / search  g gateway  Tab activity  p pause      ? help  q quit
 ```
 
 ## The Log tab
@@ -298,7 +299,7 @@ exit status, and the `agent-start`, `agent-change`, `agent-stop` and `enforced` 
 log: running `top` next to `watch` is fine. `--launch-log FILE` shows another file.
 
 ```text
- agent-tag top  on build-1  │ ✗ 2 claims do not hold · 3/7 accounted for          1 Agents   2 Log
+ agent-tag top  on build-1  │ ✗ 3/7 accounted for                    1 Agents   2 Log   3 Activity
  6 launch log records            g gateway view · /home/alice/.local/state/agent-tag/launches.jsonl
   TIME         EVENT         VERDICT     AGENT        OWNER              PID  DETAIL
 ▶ 11:59:12     agent-start   ○ untagged  Aider        –                 7420  no launcher
@@ -321,7 +322,7 @@ log: running `top` next to `watch` is fine. `--launch-log FILE` shows another fi
 
 
                                                             n: 1 note · scanned 12:00:00 · every 3s
- ↑↓ select  Enter detail  f filter  / search  g gateway  Tab agents  p pause        ? help  q quit
+ ↑↓ select  Enter detail  f filter  / search  g gateway  Tab activity  p pause      ? help  q quit
 ```
 
 `f` filters the records by kind (launch, watch, refused), `/` searches them, Enter shows a
@@ -339,7 +340,7 @@ said it used a gateway and sent nothing (`no-gateway-traffic`). Findings come fi
 [the gateway](gateway.md#the-reconciler-join).
 
 ```text
- agent-tag top  on build-1  │ ✗ 2 claims do not hold · 3/7 accounted for      1 Agents   2 Gateway
+ agent-tag top  on build-1  │ ✗ 3/7 accounted for                1 Agents   2 Gateway   3 Activity
  2 launches, 1 finding, 12 requests without a launch id                  u quota use · g launch log
   VERDICT     AGENT        OWNER             REQ     FWD     REJ  LAST         LAUNCH
 ▶ ! finding   unknown-launch  deadbeef  the gateway saw 4 requests of a launch no launch log or te…
@@ -362,7 +363,7 @@ said it used a gateway and sent nothing (`no-gateway-traffic`). Findings come fi
 
 
                                                             n: 1 note · scanned 12:00:00 · every 3s
- ↑↓ select  Enter detail  f filter  / search  g gateway  u use  Tab agents          ? help  q quit
+ ↑↓ select  Enter detail  f filter  / search  g gateway  u use  Tab activity        ? help  q quit
 ```
 
 #### Quota use and refusals
@@ -379,7 +380,7 @@ gateway. Tokens are only counted for requests a token quota applies to, from the
 of the response.
 
 ```text
- agent-tag top  on build-1  │ ✗ 2 claims do not hold · 3/7 accounted for      1 Agents   2 Gateway
+ agent-tag top  on build-1  │ ✗ 3/7 accounted for                1 Agents   2 Gateway   3 Activity
  3 quota uses, 3 refusal reasons, 842k tokens in, 170k out (3 unread)     u launches · g launch log
   QUOTA         AGENT        REQUESTS          TOKENS TODAY           REFUSED  WOULD  LAST
 ▶ daily-tokens  release-bot  –                 ████████ 1.01M/1M            2      –  11:59:20
@@ -402,8 +403,106 @@ of the response.
 
 
  quota use and refusals by rule                             n: 1 note · scanned 12:00:00 · every 3s
- ↑↓ select  Enter detail  f filter  / search  g gateway  u use  Tab agents          ? help  q quit
+ ↑↓ select  Enter detail  f filter  / search  g gateway  u use  Tab activity        ? help  q quit
 ```
+
+## The Activity tab
+
+Tab 3 is what the agents did: the tool calls that their own tool hooks (`agent-tag hook`, see
+[audit](audit.md)) and their own OpenTelemetry export recorded, newest first, as they come in.
+Each row is one call: the time, where the record came from (`hook`, `otel`, or `both` when an
+agent's hook and its export report the same call), the agent (the one the tag names when it runs now),
+the tool, its class, what it was about (the program of a shell command, a file path, a web host, an
+MCP server and tool), the result and how long the tool ran.
+
+```text
+ agent-tag top  on build-1  │ ✗ 3/7 accounted for                    1 Agents   2 Log   3 Activity
+ 10 tool calls   1 failed   1 refused   2 prompts                         hook 7 · otel 4 · 2 files
+  TIME         SRC    AGENT        TOOL               CLASS   WHAT               RESULT       TOOK
+▶ 11:59:55     hook   release-bot  Bash               shell   go                 running         –
+  11:59:40     hook   release-bot  mcp__memory__cre…  mcp     memory/create_en…  ok          600ms
+  11:59:15     hook   release-bot  Edit               file    /work/src/releas…  ok          100ms
+  11:58:50     otel   review-bot   create_entities    mcp     memory/create_en…  ok          100ms
+  11:58:30     hook   release-bot  Bash               shell   npm                ✗ error       32s
+  11:58:20     hook   audit-bot    web_fetch          web     docs.example.com   running         –
+  11:58:10     hook   release-bot  Read               file    /work/README.md    ok          200ms
+  11:57:58     both   release-bot  Bash               shell   git                ok             3s
+  11:57:40     otel   release-bot  user_prompt        prompt  62 characters      –               –
+  11:56:10     otel   review-bot   shell              shell   –                  ✗ denied        –
+  11:55:02     otel   review-bot   shell              shell   git                ok          300ms
+  11:55:00     otel   review-bot   user_prompt        prompt  28 characters      –               –
+─ detail ──────────────────────────────────────────────────────────────────────────────────── 1/12 ─
+  call      Bash · class shell · summary go
+  result    running
+  decision  allow · event PreToolUse
+  agent     ● mine  release-bot · owner Platform team · pid 4243
+  tag       agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815
+  time      2026-12-05 11:59:55
+  source    the agent's tool hook · host build-1
+  session   sess-rb
+  call id   toolu_6
+  launch id 0f3a9c5e17d24b68a1b2c3d4e5f60718
+
+
+                                                            n: 1 note · scanned 12:00:00 · every 3s
+ ↑↓ select  Enter detail  f filter  / search  Tab agents  p pause  r refresh        ? help  q quit
+```
+
+The summary line counts the calls, the failed ones, the ones the agent's own permission decision
+refused, and the prompts; `f` filters by tool class (shell, file, mcp, web, other, prompt) and by
+failed and denied calls, `/` searches (the agent, the tool, the summary, the tag, the session).
+Enter shows a call in full: the decision, the agent and its verdict, the tag, the session and call
+ids, and the launch id that joins it to the launch log, the gateway log and the EDR telemetry.
+
+```text
+ agent-tag top  on build-1  │ ✗ 3/7 accounted for                    1 Agents   2 Log   3 Activity
+ 10 tool calls   1 failed   1 refused   2 prompts                         hook 7 · otel 4 · 2 files
+─ detail (Enter or Esc goes back) ─────────────────────────────────────────────────────────── 2/12 ─
+  call      mcp__memory__create_entities · class mcp · summary memory/create_entities
+  result    ok
+  decision  allow · event PreToolUse
+  agent     ● mine  release-bot · owner Platform team · pid 4243
+  tag       agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815
+  time      2026-12-05 11:59:40, ran 600ms
+  source    the agent's tool hook · host build-1
+  session   sess-rb
+  call id   toolu_5
+  launch id 0f3a9c5e17d24b68a1b2c3d4e5f60718
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                                                            n: 1 note · scanned 12:00:00 · every 3s
+ ↑↓ scroll  [ ] prev/next  Enter back  t theme  n notes                             ? help  q quit
+```
+
+What it reads, and what it does not:
+
+- **The action log**, `actions.jsonl` next to the launch log (or `$AGENT_TAG_ACTION_LOG`, or each
+  `--action-log FILE`), which `agent-tag hook` appends to. The tab follows the file: each refresh
+  reads only what was appended, and starts again when the file is rotated.
+- **OpenTelemetry files**, with `--otel-log FILE` (repeatable): the OTLP JSON logs file of an agent
+  that exports its tool events (Claude Code, Codex), the file exporter's format, one export request
+  per line. Nothing is written to the action log; `agent-tag audit import otel:FILE` does that.
+  The same call in a hook record and an OpenTelemetry record, with the same session and call id
+  (Claude Code gives its hooks and its export the same `tool_use_id`), is one row marked `both`.
+- A call whose before-record has no after-record yet is `running` for two minutes, then
+  `no result`: some agents run no after-hook for a call that was refused, cancelled or that failed.
+- The records hold no arguments, and neither does the tab: a digest and the size of the arguments
+  at most. The prompt text an agent exports is never read.
+- The tab keeps the last 3000 calls. A record is a claim of the endpoint: the tab shows what an
+  agent's hook or export said, not what it did around them ([limits](audit.md#limits)).
 
 ## Keys
 
@@ -413,10 +512,10 @@ columns; any key closes it.
 | Key | What it does |
 | --- | --- |
 | `↑` `↓` `j` `k` | Select a row. `PgUp` `PgDn` page, `Home` and `End` (or `G`) jump. |
-| `Tab` `1` `2` | Switch between the Agents and the Log tab. |
+| `Tab` `Shift-Tab` `1` `2` `3` | Switch between the Agents, the Log and the Activity tab. |
 | `Enter` `d` | Show the detail of the selected row full screen; `↑` `↓` scroll it, `[` `]` step to the previous and next row, `Esc` or `Enter` goes back. |
 | `s` `S` | Sort the agents by the next column (verdict, agent, owner, pid, uptime), or reverse the order. |
-| `f` | Filter by verdict (all, mine, other, invalid, untagged); on the Log tab by kind (all, launch, watch, refused). |
+| `f` | Filter by verdict (all, mine, other, invalid, untagged); on the Log tab by kind (all, launch, watch, refused); on the Activity tab by tool class (all, shell, file, mcp, web, other, prompt, failed, denied). |
 | `/` | Search: rows narrow as you type, every word must match (agent, owner, purpose, tag id, pid, reason, verdict, account, image). `Enter` keeps the search, `Esc` clears it. Plain `Esc` also clears the filter. |
 | `g` | On the Log tab with `--gateway-log`: switch between the launch log and the gateway view. |
 | `u` | In the gateway view: switch between the launches and the quota use and refusals by rule. |
@@ -429,17 +528,17 @@ columns; any key closes it.
 | `q` `Ctrl-C` | Quit. A `SIGTERM` or a closed terminal also quits and restores the terminal. |
 
 ```text
- agent-tag top  on build-1  │ ✗ 2 claims do not hold · 3/7 accounted for          1 Agents   2 Log
+ agent-tag top  on build-1  │ ✗ 3/7 accounted for                    1 Agents   2 Log   3 Activity
  ● 2 mine   ◐ 1 other   ✗ 2 invalid   ○ 2 untagged   ▒▒▒▒▒▒▒░░░░░░░▓▓▓███████          sort verdict
   VERDICT▾    AGENT        OWNER          PURPOSE / REASON      TAG                 PID   UPTIME
 ▶ ✗ invalid ┌─ agent-tag top: keys ────────────────────────────────────────────────────┐  14m00s
   ✗ invalid │ Move                                                                     │   3h00m
   ○ untagged│ ↑ ↓  j k      select a row; PgUp PgDn page, Home End jump                │   1d02h
-  ○ untagged│ Tab  1  2     Agents and Log tabs                                        │     48s
+  ○ untagged│ Tab  1  2  3  Agents, Log and Activity tabs                              │     48s
   ◐ other   │ Enter  d      full detail of the selected row; [ ] step through rows     │   5m07s
   ● mine    │ Find                                                                     │   2h14m
   ● mine    │ s  S          sort the agents by the next column; reverse it             │  31m00s
-            │ f             filter by verdict (agents) or by kind (log)                │
+            │ f             filter by verdict, kind (log) or tool class (activity)     │
             │ /             search; Esc clears the search and the filter               │
             │ g  u          Log tab: gateway view; u: quota use and refusals           │
             │ Screen                                                                   │
@@ -517,6 +616,8 @@ readable output use `--json` (or `scan --json`).
 | `--json` | Print the full report of one scan, as `scan --json` does, and exit. |
 | `--launch-log FILE` | The launch log of tab 2 (default: `launches.jsonl` next to the marker directory, or `$AGENT_TAG_LAUNCH_LOG`). |
 | `--gateway-log FILE` | A gateway log for the gateway view (repeatable). |
+| `--action-log FILE` | An action log for tab 3 (repeatable; default: `actions.jsonl` next to the launch log, or `$AGENT_TAG_ACTION_LOG`). |
+| `--otel-log FILE` | An OTLP JSON logs file of an agent's OpenTelemetry export for tab 3 (repeatable). |
 | `--me`, `--launcher`, `--catalog`, `--home` | As for [`scan`](scan.md): which keys are yours, extra genuine launcher builds, the agent catalog, the state directory. |
 
 ## What is tested

@@ -97,6 +97,7 @@ type jsonToolLaunch struct {
 	Owner      string                `json:"owner,omitempty"`
 	Verdict    string                `json:"verdict,omitempty"`
 	TagID      string                `json:"tag_id,omitempty"`
+	Sources    []string              `json:"sources"`
 	Calls      int                   `json:"calls"`
 	Failed     int                   `json:"failed"`
 	Tools      []reconcile.ToolCount `json:"tools"`
@@ -207,8 +208,12 @@ func (r *Report) WriteJSON(w io.Writer) error {
 			if servers == nil {
 				servers = []string{}
 			}
+			sources := l.Sources
+			if sources == nil {
+				sources = []string{}
+			}
 			jt.Launches = append(jt.Launches, jsonToolLaunch{LaunchID: l.LaunchID, Device: l.Device, Agent: strip(l.Agent), Owner: strip(l.Owner), Verdict: l.Verdict,
-				TagID: l.TagID, Calls: l.Calls, Failed: l.Failed, Tools: tools, MCPServers: servers, First: l.First, Last: l.Last})
+				TagID: l.TagID, Sources: sources, Calls: l.Calls, Failed: l.Failed, Tools: tools, MCPServers: servers, First: l.First, Last: l.Last})
 		}
 		for _, f := range t.Findings {
 			jt.Findings = append(jt.Findings, jsonFinding{Finding: f.Finding, LaunchID: f.LaunchID, Detail: oneLine(f.Detail)})

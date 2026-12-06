@@ -148,7 +148,7 @@ func TestEveryRowFitsTheScreenAtEverySize(t *testing.T) {
 		for w := minW; w <= 130; w += 7 {
 			for _, h := range []int{minH, 9, 14, 20, 31} {
 				m := loaded(t, w, h, Options{ASCII: ascii})
-				for _, keys := range []string{"", "2", "g", "1?", "1n", "1\r", "/x"} {
+				for _, keys := range []string{"", "2", "g", "1?", "1n", "1\r", "/x", "3", "3\r", "3ff"} {
 					for _, r := range keys {
 						if r == '\r' {
 							m.Key(Key{Code: KeyEnter})
@@ -184,7 +184,7 @@ func TestExternalTextCannotInjectEscapes(t *testing.T) {
 	for _, theme := range ThemeNames {
 		m := NewModel(Options{Theme: ThemeByName(theme), Gateway: true}, 120, 40)
 		m.Apply(d, nil, testNow)
-		for _, keys := range []string{"", "\r", "2", "?", "n"} {
+		for _, keys := range []string{"", "\r", "2", "?", "n", "3"} {
 			for _, r := range keys {
 				if r == '\r' {
 					m.Key(Key{Code: KeyEnter})

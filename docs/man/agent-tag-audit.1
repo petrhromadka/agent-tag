@@ -1,0 +1,27 @@
+.TH AGENT\-TAG\-AUDIT 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-audit \- import an agent's OpenTelemetry tool events into the action log
+.SH SYNOPSIS
+.B agent\-tag
+audit import otel:<file> [flags]
+.SH DESCRIPTION
+.PP
+agent\-tag audit import otel:<file> [flags]
+.PP
+import reads the OTLP JSON log file of an agent that exports OpenTelemetry events (Claude Code, Codex)
+and appends its tool decisions, tool results and prompts to the action log, the records 'agent\-tag
+hook' would have written, marked source otel. Prompt text, tool arguments, tool output and error
+messages are never copied. Run 'agent\-tag help audit import' for the flags.
+.PP
+.nf
+Example:
+  agent\-tag audit import otel:claude\-logs.jsonl
+.fi
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag audit import otel:claude\-logs.jsonl
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

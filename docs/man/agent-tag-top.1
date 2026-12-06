@@ -16,6 +16,9 @@ colors follow \-\-theme, then $AGENT_TAG_THEME, then NO_COLOR. Run it as root or
 other accounts' agents.
 .SH OPTIONS
 .TP
+\fB\-\-action\-log\fR \fIvalue\fR
+action log ('agent\-tag hook') shown in tab 3 (repeatable; default: actions.jsonl next to the launch log, or $AGENT_TAG_ACTION_LOG)
+.TP
 \fB\-\-catalog\fR \fIstring\fR
 agent catalog file (default: the built\-in catalog, catalog/agents.json)
 .TP
@@ -45,6 +48,9 @@ count tags of this key as mine: a fingerprint or short key id (repeatable; defau
 .TP
 \fB\-\-once\fR
 print one plain table and exit, also on a terminal
+.TP
+\fB\-\-otel\-log\fR \fIvalue\fR
+also show in tab 3 the tool calls in this OTLP JSON logs file of an agent's own OpenTelemetry export (Claude Code, Codex; repeatable)
 .TP
 \fB\-\-theme\fR \fIstring\fR
 color theme: auto, ansi, dark, light, contrast, mono (default auto: your terminal's colors, none with NO_COLOR; t cycles in the interface)

@@ -110,6 +110,8 @@ func (p *painter) draw() {
 		p.agentList(top, listH)
 	case listLog:
 		p.logList(top, listH)
+	case listActivity:
+		p.activityList(top, listH)
 	default:
 		if m.gwUse {
 			p.gatewayUseList(top, listH)
@@ -151,7 +153,7 @@ func (p *painter) header() {
 	tabs := []struct {
 		label string
 		on    bool
-	}{{" 1 Agents ", m.tab == tabAgents}, {" 2 " + second + " ", m.tab == tabLog}}
+	}{{" 1 Agents ", m.tab == tabAgents}, {" 2 " + second + " ", m.tab == tabLog}, {" 3 Activity ", m.tab == tabActivity}}
 	n := 0
 	for _, t := range tabs {
 		n += Width(t.label) + 1
@@ -354,6 +356,8 @@ func (p *painter) summary() {
 		if m.data.LogPath != "" {
 			info = append(info, Sanitize(m.data.LogPath))
 		}
+	case listActivity:
+		leftEnd, info = p.activitySummary()
 	default:
 		gw := m.gw
 		if gw == nil {

@@ -208,7 +208,7 @@
     },
     "actions": {
       "type": "object",
-      "description": "Present when action logs were given (--action-log): the tool calls that the agents' own hooks ('agent-tag hook') recorded, joined with the launches by launch id. Self-reported by the endpoint, like the launch log. See docs/audit.md.",
+      "description": "Present when action logs or OpenTelemetry files were given (--action-log, --input otel:<file>): the tool calls that the agents' own hooks ('agent-tag hook') or OpenTelemetry export recorded, joined with the launches by launch id (OpenTelemetry records without one by session id, then by tag id). Self-reported by the endpoint, like the launch log. See docs/audit.md.",
       "required": ["launches", "unattributed"],
       "properties": {
         "launches": {
@@ -227,11 +227,13 @@
               "tag_id": {"type": "string"},
               "owner": {"type": "string"},
               "agent": {"type": "string"},
+              "sources": {"type": "array", "items": {"enum": ["hook", "otel"]}, "description": "Where the records came from, sorted: hook ('agent-tag hook') and otel (the agent's OpenTelemetry export)."},
               "calls": {"type": "integer", "description": "Tool calls: the larger of pre and post, because an agent can have only one of the two hooks."},
               "pre": {"type": "integer", "description": "Records of the before-tool hook."},
               "post": {"type": "integer", "description": "Records of the after-tool hook."},
               "failed": {"type": "integer", "description": "Post records whose status is error."},
-              "denied": {"type": "integer", "description": "Records whose decision is deny (none in version 1 of the hook, which never blocks)."},
+              "denied": {"type": "integer", "description": "Records whose decision is deny: tool calls the agent's own permission decision refused (an OpenTelemetry tool_decision of reject, denied or abort). The hook of version 1 never blocks and writes none."},
+              "prompts": {"type": "integer", "description": "User prompts an OpenTelemetry stream reported. A prompt is not a tool call and is not in calls."},
               "tools": {
                 "type": "array",
                 "description": "Tools called, most often first, at most 32; counted over the pre records, or the post records when there are none.",
@@ -253,12 +255,12 @@
         "unattributed": {"type": "integer", "description": "Records that carry no launch id: tool calls of an agent whose launch the hook could not find."},
         "findings": {
           "type": "array",
-          "description": "Ordered by kind (unknown-launch, tag-mismatch, host-mismatch), device and launch id.",
+          "description": "Ordered by kind (unknown-launch, tag-mismatch, host-mismatch, unaudited-session), device and launch id.",
           "items": {
             "type": "object",
             "required": ["finding", "launch_id", "detail"],
             "properties": {
-              "finding": {"enum": ["unknown-launch", "tag-mismatch", "host-mismatch"]},
+              "finding": {"enum": ["unknown-launch", "tag-mismatch", "host-mismatch", "unaudited-session"]},
               "launch_id": {"type": "string"},
               "device": {"type": "string"},
               "hosts": {"type": "array", "items": {"type": "string"}},
