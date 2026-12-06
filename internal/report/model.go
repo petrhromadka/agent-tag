@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/petrhromadka/agent-tag/internal/bom"
 	"github.com/petrhromadka/agent-tag/internal/fleet"
 	"github.com/petrhromadka/agent-tag/internal/inventory"
 	"github.com/petrhromadka/agent-tag/internal/reconcile"
@@ -189,6 +190,15 @@ type Configuration struct {
 	inventory.Summary
 }
 
+// BOMs is the state of the agent BOMs ('agent-tag bom') of one input: which
+// BOMs still match the configuration read on the same machine and which
+// drifted from it.
+type BOMs struct {
+	// Name is the input it came from.
+	Name string
+	bom.Summary
+}
+
 // Action is one line of the "what to do" list.
 type Action struct {
 	// Severity orders the list: 1 is most urgent.
@@ -218,7 +228,9 @@ type Report struct {
 	ToolCalls      *ToolCalls
 	// Configs are the inventories of the inputs that carry one, in input
 	// order.
-	Configs  []Configuration
+	Configs []Configuration
+	// BOMs are the agent BOM states of the inputs that carry them.
+	BOMs     []BOMs
 	Actions  []Action
 	Problems []string
 	Notes    []string

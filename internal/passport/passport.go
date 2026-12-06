@@ -164,12 +164,29 @@ type Tool struct {
 	Attestation *Digest `json:"attestation,omitempty"`
 }
 
+// ToolBOM is the id of the agent_build tool whose attestation is the digest of
+// the agent's bill of materials ('agent-tag bom'). The draft's validators
+// reject a member of agent_build they do not know, so the digest goes where
+// the draft already has a place for a digest of a part of the build: a tool
+// with an attestation. The build digest covers it like every other tool.
+const ToolBOM = "agent-tag:bom"
+
 // Build is the agent_build claim.
 type Build struct {
 	Model  string  `json:"model"`
 	Config Digest  `json:"config"`
 	Tools  []Tool  `json:"tools,omitempty"`
 	Code   *Digest `json:"code,omitempty"`
+}
+
+// BOMDigest returns the digest of the agent BOM that the build lists, or nil.
+func (b Build) BOMDigest() *Digest {
+	for _, t := range b.Tools {
+		if t.ID == ToolBOM {
+			return t.Attestation
+		}
+	}
+	return nil
 }
 
 // Digest returns the build digest: the SHA-256 digest over the JCS form of
@@ -242,10 +259,13 @@ type Options struct {
 	// configuration is the one the tag defines (ConfigObject).
 	Config json.RawMessage
 	Tools  []Tool
-	TTL    time.Duration
-	Now    time.Time
-	Facts  *Facts
-	JTI    string // fixed only by tests; random otherwise
+	// BOM is the digest of the agent's bill of materials ('agent-tag bom'),
+	// listed in agent_build as the tool ToolBOM.
+	BOM   *Digest
+	TTL   time.Duration
+	Now   time.Time
+	Facts *Facts
+	JTI   string // fixed only by tests; random otherwise
 	// Chain, when set, makes the passport that of the sub-agent the chain's
 	// last receipt is for: the lifetime is cut at the chain's end, the
 	// configuration is the chain's own (ChainConfigObject) and the passport
@@ -443,7 +463,19 @@ func BuildClaims(t *tag.Tag, o Options) (*Claims, error) {
 			return nil, err
 		}
 	}
-	build := Build{Model: o.Model, Config: cfg, Tools: o.Tools}
+	tools := o.Tools
+	for _, tl := range tools {
+		if tl.ID == ToolBOM {
+			return nil, fmt.Errorf("tool %s is the agent BOM; pass it as the BOM digest", ToolBOM)
+		}
+	}
+	if o.BOM != nil {
+		if err := o.BOM.check(); err != nil {
+			return nil, fmt.Errorf("bom: %w", err)
+		}
+		tools = append(append([]Tool(nil), tools...), Tool{ID: ToolBOM, Attestation: o.BOM})
+	}
+	build := Build{Model: o.Model, Config: cfg, Tools: tools}
 	ext := &Ext{TagID: t.ID, KID: t.KID, Owner: t.Owner, Agent: t.Agent, Kind: t.Kind}
 	if f := o.Facts; f != nil {
 		if f.ExeSHA256 != "" {

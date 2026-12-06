@@ -1,0 +1,55 @@
+.TH AGENT\-TAG\-BOM\-VERIFY 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-bom\-verify \- check an agent BOM's signature and statement, and name what changed since it was made
+.SH SYNOPSIS
+.B agent\-tag
+bom verify <file|tag id|\-> [flags]
+.SH DESCRIPTION
+.PP
+Check an agent BOM's signature and statement, and name what changed since it was made.
+.PP
+Checks the DSSE signature against the keys this machine trusts, the in\-toto Statement and the
+CycloneDX document, that the tag it names is valid and not revoked and signed it, and then reads the
+configuration again and compares it with the BOM: a new, changed or removed MCP server, skill, hook
+or rules file is a failed check that names the component (and, for a skill, the file). A BOM made on
+another host is not compared unless you pass \-\-drift. Exits 0 when everything holds and 1 when it
+does not.
+.SH OPTIONS
+.TP
+\fB\-\-all\-users\fR
+read the files of every account on this machine, not only yours
+.TP
+\fB\-\-catalog\fR \fIstring\fR
+agent catalog file (default: the built\-in catalog, catalog/agents.json)
+.TP
+\fB\-\-drift\fR
+compare with this machine's configuration even when the BOM was made on another host
+.TP
+\fB\-\-home\fR \fIstring\fR
+state directory (default $AGENT_TAG_HOME or the user config dir)
+.TP
+\fB\-\-json\fR
+print the result as JSON on stdout (no colour, stable keys); errors then go to stderr as JSON too
+.TP
+\fB\-\-no\-drift\fR
+check the signature and the statement only; do not read this machine's configuration
+.TP
+\fB\-\-path\fR \fIstring\fR
+PATH a server's command is looked up in (default: this process's PATH)
+.TP
+\fB\-\-project\fR \fIstring\fR
+project directory whose own MCP, hook, skill and rules files are read ("none" reads no project); default: the project the BOM was made for
+.TP
+\fB\-\-pub\fR \fIvalue\fR
+trust only this public key file instead of the store's trusted keys (repeatable)
+.TP
+\fB\-\-tag\fR \fIstring\fR
+the tag the BOM must describe: id, file or token (default: the tag the BOM names, from this machine's tags)
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag bom verify agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

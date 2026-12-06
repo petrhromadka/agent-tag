@@ -42,6 +42,7 @@ func (r *Report) WriteHTML(w io.Writer) error {
 		r.htmlTraffic(&b)
 		r.htmlToolCalls(&b)
 		r.htmlConfigs(&b)
+		r.htmlBOMs(&b)
 		r.htmlVerified(&b)
 	}
 	r.htmlInputs(&b)
@@ -89,6 +90,9 @@ func (r *Report) htmlHeader(b *strings.Builder) {
 	}
 	if len(r.Configs) > 0 {
 		b.WriteString("<a href=\"#config\">Configuration</a>")
+	}
+	if len(r.BOMs) > 0 {
+		b.WriteString("<a href=\"#bom\">Agent BOMs</a>")
 	}
 	if !r.GatewayOnly {
 		b.WriteString("<a href=\"#verified\">Verified</a>")

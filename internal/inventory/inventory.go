@@ -88,6 +88,10 @@ type Artifact struct {
 
 	// Skills.
 	Files int `json:"files,omitempty"`
+	// Parts are the files of a skill, each with its own hash. They are not
+	// part of the inventory's JSON (the artifact's hash covers them); a
+	// bill of materials lists them, so that a changed skill names the file.
+	Parts []Part `json:"-"`
 
 	// Hooks.
 	Event   string `json:"event,omitempty"`
@@ -101,6 +105,25 @@ type Artifact struct {
 
 	// Rules files.
 	Size int64 `json:"size,omitempty"`
+}
+
+// Kinds of a Part.
+const (
+	PartFile  = "file"
+	PartLink  = "link"
+	PartOther = "other"
+)
+
+// Part is one file of a skill directory.
+type Part struct {
+	// Path is relative to the skill directory, with "/" separators.
+	Path string
+	// Kind is PartFile, PartLink or PartOther (a socket, a device).
+	Kind string
+	// SHA256 is the hex SHA-256 of a regular file's content.
+	SHA256 string
+	// Target is where a link points.
+	Target string
 }
 
 // Key identifies an artifact across inventories: the same artifact with

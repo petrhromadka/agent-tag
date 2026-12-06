@@ -313,3 +313,55 @@ func TestAliases(t *testing.T) {
 		t.Errorf("aliases %v (an invalid SPIFFE ID is not an alias)", got)
 	}
 }
+
+// The agent BOM digest travels as the tool agent-tag:bom: the draft's strict agent_build has no
+// member for it, the build digest covers it, and a passport without one is unchanged.
+func TestBOMDigestIsAnAttestedTool(t *testing.T) {
+	tg := vectorTagParsed(t)
+	plain, err := BuildClaims(tg, vectorOptions())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if plain.AgentBuild.BOMDigest() != nil {
+		t.Fatal("a passport without a BOM lists a BOM digest")
+	}
+	d := SHA256Digest([]byte("a bill of materials"))
+	o := vectorOptions()
+	o.BOM = &d
+	c, err := BuildClaims(tg, o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := c.AgentBuild.BOMDigest(); got == nil || *got != d {
+		t.Fatalf("BOM digest %+v", got)
+	}
+	if len(c.AgentBuild.Tools) != 2 || c.AgentBuild.Tools[0].ID != "io.github.example/ledger-mcp" || c.AgentBuild.Tools[1].ID != ToolBOM {
+		t.Errorf("tools %+v", c.AgentBuild.Tools)
+	}
+	a, _ := plain.AgentBuild.Digest()
+	b, _ := c.AgentBuild.Digest()
+	if a == b {
+		t.Error("the build digest does not cover the BOM digest")
+	}
+	raw, _ := json.Marshal(c)
+	tok, err := Parse(string(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, ch := range tok.Checks(time.Unix(1800000200, 0)) {
+		if ch.Name == "build" && ch.State != OK {
+			t.Errorf("build check: %s %s", ch.State, ch.Detail)
+		}
+	}
+	// The BOM tool is not a tool the caller may list by hand, and a bad digest is refused.
+	o = vectorOptions()
+	o.Tools = append(o.Tools, Tool{ID: ToolBOM})
+	if _, err := BuildClaims(tg, o); err == nil {
+		t.Error("a hand-listed agent-tag:bom tool is accepted")
+	}
+	o = vectorOptions()
+	o.BOM = &Digest{Alg: "sha-256", Val: "AAAA"}
+	if _, err := BuildClaims(tg, o); err == nil {
+		t.Error("a short BOM digest is accepted")
+	}
+}

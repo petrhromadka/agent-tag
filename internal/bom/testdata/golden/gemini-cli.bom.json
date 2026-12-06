@@ -1,0 +1,426 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "serialNumber": "urn:uuid:12895ab8-421d-5f18-8e22-89757ed1877c",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-06T09:00:00Z",
+    "lifecycles": [
+      {
+        "phase": "operations"
+      }
+    ],
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "agent-tag",
+          "version": "v0.52.0"
+        }
+      ]
+    },
+    "component": {
+      "type": "application",
+      "bom-ref": "agent:agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+      "name": "Fixture Agent gemini-cli",
+      "description": "the agent harness of tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef (agent release-bot, owner Example Team)",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "abababababababababababababababababababababababababababababababab"
+        }
+      ],
+      "properties": [
+        {
+          "name": "agent-tag:tag-id",
+          "value": "agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef"
+        },
+        {
+          "name": "agent-tag:agent-kind",
+          "value": "gemini-cli"
+        },
+        {
+          "name": "agent-tag:agent",
+          "value": "release-bot"
+        },
+        {
+          "name": "agent-tag:owner",
+          "value": "Example Team"
+        },
+        {
+          "name": "agent-tag:exe-source",
+          "value": "tag binding"
+        }
+      ]
+    },
+    "properties": [
+      {
+        "name": "agent-tag:bom-schema",
+        "value": "1"
+      },
+      {
+        "name": "agent-tag:device",
+        "value": "fixture-host"
+      },
+      {
+        "name": "agent-tag:os",
+        "value": "linux"
+      },
+      {
+        "name": "agent-tag:project",
+        "value": "<fixtures>/project"
+      },
+      {
+        "name": "agent-tag:inventory-time",
+        "value": "2026-12-06T09:00:00Z"
+      },
+      {
+        "name": "agent-tag:user",
+        "value": "fixture"
+      }
+    ]
+  },
+  "components": [
+    {
+      "type": "machine-learning-model",
+      "bom-ref": "model:anthropic/claude-sonnet-5-5",
+      "supplier": {
+        "name": "anthropic"
+      },
+      "name": "claude-sonnet-5-5",
+      "description": "the model the operator says the agent runs; agent-tag cannot see which model the agent calls, and the model has no hash",
+      "properties": [
+        {
+          "name": "agent-tag:declared-by",
+          "value": "operator"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "mcp:dd43a4d20730980f",
+      "name": "docs",
+      "description": "MCP server of gemini-cli, user scope, from ~/.gemini/settings.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "36b2ea33af290d5faa0d3bf4cf01f327e972116a76f8fa9f89fb9c354e837ca5"
+        }
+      ],
+      "properties": [
+        {
+          "name": "agent-tag:artifact",
+          "value": "mcp"
+        },
+        {
+          "name": "agent-tag:scope",
+          "value": "user"
+        },
+        {
+          "name": "agent-tag:source",
+          "value": "~/.gemini/settings.json"
+        },
+        {
+          "name": "agent-tag:transport",
+          "value": "stdio"
+        },
+        {
+          "name": "agent-tag:command",
+          "value": "mcp-docs"
+        },
+        {
+          "name": "agent-tag:exe",
+          "value": "~/bin/mcp-docs"
+        },
+        {
+          "name": "agent-tag:exe-sha256",
+          "value": "240348cdf492e0727793ea31f9398203110c9786606846ffcf7f7f4a5c3957c1"
+        },
+        {
+          "name": "agent-tag:args",
+          "value": "[\"--stdio\"]"
+        },
+        {
+          "name": "agent-tag:env",
+          "value": "DOCS_TOKEN"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "mcp:895fd87443d13a6c",
+      "name": "legacy-sse",
+      "description": "MCP server of gemini-cli, user scope, from ~/.gemini/settings.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "12f5369e99484a4c87aa71c7c7d95506df37753a41afd21ebca4504496cbd9e0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "agent-tag:artifact",
+          "value": "mcp"
+        },
+        {
+          "name": "agent-tag:scope",
+          "value": "user"
+        },
+        {
+          "name": "agent-tag:source",
+          "value": "~/.gemini/settings.json"
+        },
+        {
+          "name": "agent-tag:transport",
+          "value": "sse"
+        },
+        {
+          "name": "agent-tag:url",
+          "value": "https://legacy.example.com/sse"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "mcp:807e0a314963999d",
+      "name": "stream",
+      "description": "MCP server of gemini-cli, user scope, from ~/.gemini/settings.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "0d43602c28a1a3218652b5e0bb72ecf7e06765ec48edac6770efed2fa17d1c88"
+        }
+      ],
+      "properties": [
+        {
+          "name": "agent-tag:artifact",
+          "value": "mcp"
+        },
+        {
+          "name": "agent-tag:scope",
+          "value": "user"
+        },
+        {
+          "name": "agent-tag:source",
+          "value": "~/.gemini/settings.json"
+        },
+        {
+          "name": "agent-tag:transport",
+          "value": "http"
+        },
+        {
+          "name": "agent-tag:url",
+          "value": "https://stream.example.com/mcp"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "skill:387557207271b499",
+      "name": "summarizer",
+      "description": "skill of gemini-cli, user scope, from ~/.gemini/skills",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "1918a10ec130a79db9678dd4e27595b45d21f0b1798be4bc34ddfc0a8ad4d766"
+        }
+      ],
+      "properties": [
+        {
+          "name": "agent-tag:artifact",
+          "value": "skill"
+        },
+        {
+          "name": "agent-tag:scope",
+          "value": "user"
+        },
+        {
+          "name": "agent-tag:source",
+          "value": "~/.gemini/skills"
+        },
+        {
+          "name": "agent-tag:files",
+          "value": "2"
+        }
+      ],
+      "components": [
+        {
+          "type": "file",
+          "name": "SKILL.md",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "802da66a9470986e9933795598d589637b808272d78659d0a9bc7b4d08e21c9a"
+            }
+          ],
+          "properties": [
+            {
+              "name": "agent-tag:part",
+              "value": "file"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "name": "scripts/run.sh",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "a4e0317eafab5cf1bc4a0041c7c8aeb6ece56fe72e7b2b3017a8a6574614cd35"
+            }
+          ],
+          "properties": [
+            {
+              "name": "agent-tag:part",
+              "value": "file"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "hook:c32909403f6d7bc4",
+      "name": "SessionStart: '/usr/local/bin/agent-tag' attach --agent gemini-cli --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+      "description": "hook of gemini-cli, user scope, from ~/.gemini/settings.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "fc8ac0fe7831598ffdb50eb235fd0ba780993d2c572b4e157a1de1ef1808693b"
+        }
+      ],
+      "properties": [
+        {
+          "name": "agent-tag:artifact",
+          "value": "hook"
+        },
+        {
+          "name": "agent-tag:scope",
+          "value": "user"
+        },
+        {
+          "name": "agent-tag:source",
+          "value": "~/.gemini/settings.json"
+        },
+        {
+          "name": "agent-tag:event",
+          "value": "SessionStart"
+        },
+        {
+          "name": "agent-tag:attach-hook",
+          "value": "true"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "hook:d1e512035b599935",
+      "name": "SessionStart: node .gemini/setup.js",
+      "description": "hook of gemini-cli, project scope, from .gemini/settings.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "26a8abe14ddfba31083972895ed5350c58cdf87a2ccc84dcb3ea3cec23a328fa"
+        }
+      ],
+      "properties": [
+        {
+          "name": "agent-tag:artifact",
+          "value": "hook"
+        },
+        {
+          "name": "agent-tag:scope",
+          "value": "project"
+        },
+        {
+          "name": "agent-tag:source",
+          "value": ".gemini/settings.json"
+        },
+        {
+          "name": "agent-tag:event",
+          "value": "SessionStart"
+        },
+        {
+          "name": "agent-tag:runs-before-attach",
+          "value": "concurrent"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "rules:f35fb75b65d4cc28",
+      "name": "~/.gemini/GEMINI.md",
+      "description": "rules file of gemini-cli, user scope, from ~/.gemini/GEMINI.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "9597b1d6a9cd05ad3a749686f84bc1bb4dabb38cabc0702447d544fda7cebd75"
+        }
+      ],
+      "properties": [
+        {
+          "name": "agent-tag:artifact",
+          "value": "rules"
+        },
+        {
+          "name": "agent-tag:scope",
+          "value": "user"
+        },
+        {
+          "name": "agent-tag:source",
+          "value": "~/.gemini/GEMINI.md"
+        },
+        {
+          "name": "agent-tag:size",
+          "value": "32"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "rules:d4e19aec65603719",
+      "name": "GEMINI.md",
+      "description": "rules file of gemini-cli, project scope, from GEMINI.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "bee77fc4a5b96f1bcff308abd913501621bd49430b8c3387e9d2a4349fca86bf"
+        }
+      ],
+      "properties": [
+        {
+          "name": "agent-tag:artifact",
+          "value": "rules"
+        },
+        {
+          "name": "agent-tag:scope",
+          "value": "project"
+        },
+        {
+          "name": "agent-tag:source",
+          "value": "GEMINI.md"
+        },
+        {
+          "name": "agent-tag:size",
+          "value": "40"
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "agent:agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+      "dependsOn": [
+        "model:anthropic/claude-sonnet-5-5",
+        "mcp:dd43a4d20730980f",
+        "mcp:895fd87443d13a6c",
+        "mcp:807e0a314963999d",
+        "skill:387557207271b499",
+        "hook:c32909403f6d7bc4",
+        "hook:d1e512035b599935",
+        "rules:f35fb75b65d4cc28",
+        "rules:d4e19aec65603719"
+      ]
+    }
+  ]
+}

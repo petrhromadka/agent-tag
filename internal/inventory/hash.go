@@ -57,7 +57,7 @@ func fileSHA256(path string) (string, error) {
 // not followed, so a link cannot pull in a file from elsewhere unseen), in
 // path order. It returns the hash, the number of files and a note when a limit
 // cut it short.
-func treeHash(dir string) (hash string, files int, note string, err error) {
+func treeHash(dir string) (hash string, files int, note string, parts []Part, err error) {
 	var lines []string
 	var total int64
 	truncated := false
@@ -91,6 +91,7 @@ func treeHash(dir string) (hash string, files int, note string, err error) {
 				return err
 			}
 			lines = append(lines, "link\x00"+rel+"\x00"+target)
+			parts = append(parts, Part{Path: rel, Kind: PartLink, Target: target})
 		case d.Type().IsRegular():
 			h, err := fileSHA256(path)
 			if err != nil {
@@ -100,17 +101,20 @@ func treeHash(dir string) (hash string, files int, note string, err error) {
 				total += fi.Size()
 			}
 			lines = append(lines, "file\x00"+rel+"\x00"+h)
+			parts = append(parts, Part{Path: rel, Kind: PartFile, SHA256: strings.TrimPrefix(h, hashPrefix)})
 		default:
 			lines = append(lines, "other\x00"+rel)
+			parts = append(parts, Part{Path: rel, Kind: PartOther})
 		}
 		return nil
 	})
 	if walkErr != nil {
-		return "", 0, "", walkErr
+		return "", 0, "", nil, walkErr
 	}
 	sort.Strings(lines)
+	sort.Slice(parts, func(i, j int) bool { return parts[i].Path < parts[j].Path })
 	if truncated {
 		note = fmt.Sprintf("the directory is larger than the reader's limits (%d files, %d MiB): the hash covers only part of it", maxSkillFiles, maxSkillBytes>>20)
 	}
-	return sum([]byte("agent-tag/inventory/skill\x00" + strings.Join(lines, "\n"))), files, note, nil
+	return sum([]byte("agent-tag/inventory/skill\x00" + strings.Join(lines, "\n"))), files, note, parts, nil
 }

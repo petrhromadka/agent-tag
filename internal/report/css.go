@@ -127,6 +127,8 @@ td.g-invalid-c{color:var(--invalid);font-weight:700}td.g-untagged-c{color:var(--
 .findings,.problems{margin:0;padding-left:20px;font-size:14px}
 .findings{list-style:none;padding-left:0}
 .findings li{margin:0 0 6px}
+.card .findings{margin-top:8px}
+.facts code{word-break:break-all}
 details>summary{cursor:pointer;list-style:none}
 details>summary::-webkit-details-marker{display:none}
 details>summary h2{display:inline-block}

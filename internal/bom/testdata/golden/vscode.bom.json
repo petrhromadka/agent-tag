@@ -1,0 +1,553 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "serialNumber": "urn:uuid:aed0414c-75b1-5c5a-b287-f38a21d8c55a",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-06T09:00:00Z",
+    "lifecycles": [
+      {
+        "phase": "operations"
+      }
+    ],
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "agent-tag",
+          "version": "v0.52.0"
+        }
+      ]
+    },
+    "component": {
+      "type": "application",
+      "bom-ref": "agent:agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+      "name": "Fixture Agent vscode",
+      "description": "the agent harness of tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef (agent release-bot, owner Example Team)",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "abababababababababababababababababababababababababababababababab"
+        }
+      ],
+      "properties": [
+        {
+          "name": "agent-tag:tag-id",
+          "value": "agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef"
+        },
+        {
+          "name": "agent-tag:agent-kind",
+          "value": "vscode"
+        },
+        {
+          "name": "agent-tag:agent",
+          "value": "release-bot"
+        },
+        {
+          "name": "agent-tag:owner",
+          "value": "Example Team"
+        },
+        {
+          "name": "agent-tag:exe-source",
+          "value": "tag binding"
+        }
+      ]
+    },
+    "properties": [
+      {
+        "name": "agent-tag:bom-schema",
+        "value": "1"
+      },
+      {
+        "name": "agent-tag:device",
+        "value": "fixture-host"
+      },
+      {
+        "name": "agent-tag:os",
+        "value": "linux"
+      },
+      {
+        "name": "agent-tag:project",
+        "value": "<fixtures>/project"
+      },
+      {
+        "name": "agent-tag:inventory-time",
+        "value": "2026-12-06T09:00:00Z"
+      },
+      {
+        "name": "agent-tag:user",
+        "value": "fixture"
+      }
+    ]
+  },
+  "components": [
+    {
+      "type": "machine-learning-model",
+      "bom-ref": "model:anthropic/claude-sonnet-5-5",
+      "supplier": {
+        "name": "anthropic"
+      },
+      "name": "claude-sonnet-5-5",
+      "description": "the model the operator says the agent runs; agent-tag cannot see which model the agent calls, and the model has no hash",
+      "properties": [
+        {
+          "name": "agent-tag:declared-by",
+          "value": "operator"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "mcp:6ac8e1585b303273",
+      "name": "docs",
+      "description": "MCP server of vscode, user scope, from ~/.config/Code/User/mcp.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "36b2ea33af290d5faa0d3bf4cf01f327e972116a76f8fa9f89fb9c354e837ca5"
+        }
+      ],
+      "properties": [
+        {
+          "name": "agent-tag:artifact",
+          "value": "mcp"
+        },
+        {
+          "name": "agent-tag:scope",
+          "value": "user"
+        },
+        {
+          "name": "agent-tag:source",
+          "value": "~/.config/Code/User/mcp.json"
+        },
+        {
+          "name": "agent-tag:transport",
+          "value": "stdio"
+        },
+        {
+          "name": "agent-tag:command",
+          "value": "mcp-docs"
+        },
+        {
+          "name": "agent-tag:exe",
+          "value": "~/bin/mcp-docs"
+        },
+        {
+          "name": "agent-tag:exe-sha256",
+          "value": "240348cdf492e0727793ea31f9398203110c9786606846ffcf7f7f4a5c3957c1"
+        },
+        {
+          "name": "agent-tag:args",
+          "value": "[\"--stdio\"]"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "mcp:9ace637eab09b809",
+      "name": "weather",
+      "description": "MCP server of vscode, user scope, from ~/.config/Code/User/mcp.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ce533d52e08ea72a580a999a7590420d4c642f277463e0c203f4fb343d0f167b"
+        }
+      ],
+      "properties": [
+        {
+          "name": "agent-tag:artifact",
+          "value": "mcp"
+        },
+        {
+          "name": "agent-tag:scope",
+          "value": "user"
+        },
+        {
+          "name": "agent-tag:source",
+          "value": "~/.config/Code/User/mcp.json"
+        },
+        {
+          "name": "agent-tag:transport",
+          "value": "http"
+        },
+        {
+          "name": "agent-tag:url",
+          "value": "https://weather.example.com/mcp"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "mcp:ac67407bec545b00",
+      "name": "notes",
+      "description": "MCP server of vscode, user scope, from ~/.copilot/mcp-config.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "d7f5eee650113f490d73b6ba3c921e3dead124bb7aab535e7ac1ebe16b038cd9"
+        }
+      ],
+      "properties": [
+        {
+          "name": "agent-tag:artifact",
+          "value": "mcp"
+        },
+        {
+          "name": "agent-tag:scope",
+          "value": "user"
+        },
+        {
+          "name": "agent-tag:source",
+          "value": "~/.copilot/mcp-config.json"
+        },
+        {
+          "name": "agent-tag:note",
+          "value": "runs the package or image its arguments name; the hash of the runner does not cover it, the arguments pin it"
+        },
+        {
+          "name": "agent-tag:transport",
+          "value": "stdio"
+        },
+        {
+          "name": "agent-tag:command",
+          "value": "uvx"
+        },
+        {
+          "name": "agent-tag:exe",
+          "value": "~/bin/uvx"
+        },
+        {
+          "name": "agent-tag:exe-sha256",
+          "value": "c08d65afe1b51e48f7d249bcf909ca3b993bc9ad6813a519c21e378de8361175"
+        },
+        {
+          "name": "agent-tag:args",
+          "value": "[\"notes-mcp\"]"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "mcp:3407b2a10c4b5914",
+      "name": "build",
+      "description": "MCP server of vscode, project scope, from .vscode/mcp.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "403c04f45dc7f6102034727ddb23d0868202bba50e7111a7c3d42f92deaac660"
+        }
+      ],
+      "properties": [
+        {
+          "name": "agent-tag:artifact",
+          "value": "mcp"
+        },
+        {
+          "name": "agent-tag:scope",
+          "value": "project"
+        },
+        {
+          "name": "agent-tag:source",
+          "value": ".vscode/mcp.json"
+        },
+        {
+          "name": "agent-tag:transport",
+          "value": "stdio"
+        },
+        {
+          "name": "agent-tag:command",
+          "value": "${workspaceFolder}/tools/mcp-build"
+        },
+        {
+          "name": "agent-tag:exe",
+          "value": "tools/mcp-build"
+        },
+        {
+          "name": "agent-tag:exe-sha256",
+          "value": "39993e331f8fd19dadcf53c122576dab80316d0946b13c2e5767792f98eae843"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "skill:a5f673a7e8bf1937",
+      "name": "changelog",
+      "description": "skill of vscode, user scope, from ~/.copilot/skills",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "e9b7403ef5f7eb7eaacb6ba59c548569a817957d121448549900855ccf7606a8"
+        }
+      ],
+      "properties": [
+        {
+          "name": "agent-tag:artifact",
+          "value": "skill"
+        },
+        {
+          "name": "agent-tag:scope",
+          "value": "user"
+        },
+        {
+          "name": "agent-tag:source",
+          "value": "~/.copilot/skills"
+        },
+        {
+          "name": "agent-tag:files",
+          "value": "2"
+        }
+      ],
+      "components": [
+        {
+          "type": "file",
+          "name": "SKILL.md",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "12e08b4a96a4cadd097b734455762d3947bd62b60f436db1ded4e310f1fb39b1"
+            }
+          ],
+          "properties": [
+            {
+              "name": "agent-tag:part",
+              "value": "file"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "name": "scripts/run.sh",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "a4e0317eafab5cf1bc4a0041c7c8aeb6ece56fe72e7b2b3017a8a6574614cd35"
+            }
+          ],
+          "properties": [
+            {
+              "name": "agent-tag:part",
+              "value": "file"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "skill:7536ca3f85a5ec19",
+      "name": "deploy",
+      "description": "skill of vscode, project scope, from .github/skills",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5bfc1ddd60c8b7070a9af17657b7131e2d341e2447d637368f69a779539bc300"
+        }
+      ],
+      "properties": [
+        {
+          "name": "agent-tag:artifact",
+          "value": "skill"
+        },
+        {
+          "name": "agent-tag:scope",
+          "value": "project"
+        },
+        {
+          "name": "agent-tag:source",
+          "value": ".github/skills"
+        },
+        {
+          "name": "agent-tag:files",
+          "value": "1"
+        }
+      ],
+      "components": [
+        {
+          "type": "file",
+          "name": "SKILL.md",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "639d1f0b435446d765ac909d0c92bc7bd2354743158f50921bb1d97ae392c9ba"
+            }
+          ],
+          "properties": [
+            {
+              "name": "agent-tag:part",
+              "value": "file"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "hook:7e9aba8940654613",
+      "name": "sessionStart: /opt/audit/start.sh",
+      "description": "hook of vscode, user scope, from ~/.copilot/hooks/audit.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "e55369c06cd7e6ef1211ad86afb38b55c130a9d5b18b7c83747662aec61e67cc"
+        }
+      ],
+      "properties": [
+        {
+          "name": "agent-tag:artifact",
+          "value": "hook"
+        },
+        {
+          "name": "agent-tag:scope",
+          "value": "user"
+        },
+        {
+          "name": "agent-tag:source",
+          "value": "~/.copilot/hooks/audit.json"
+        },
+        {
+          "name": "agent-tag:event",
+          "value": "sessionStart"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "hook:46b9eba01a9b656b",
+      "name": "sessionStart: ./scripts/setup.sh",
+      "description": "hook of vscode, project scope, from .github/hooks/session.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "e5f3c399066ee8ed542b6ffea33f634115c707f79e397ca66bd451713550eaeb"
+        }
+      ],
+      "properties": [
+        {
+          "name": "agent-tag:artifact",
+          "value": "hook"
+        },
+        {
+          "name": "agent-tag:scope",
+          "value": "project"
+        },
+        {
+          "name": "agent-tag:source",
+          "value": ".github/hooks/session.json"
+        },
+        {
+          "name": "agent-tag:event",
+          "value": "sessionStart"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "rules:16da27a48f1bfdc3",
+      "name": "~/.copilot/copilot-instructions.md",
+      "description": "rules file of vscode, user scope, from ~/.copilot/copilot-instructions.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f06035e1c8efe836f95ef6287060ff940639c2ba63a572588174e6d6af74f4a7"
+        }
+      ],
+      "properties": [
+        {
+          "name": "agent-tag:artifact",
+          "value": "rules"
+        },
+        {
+          "name": "agent-tag:scope",
+          "value": "user"
+        },
+        {
+          "name": "agent-tag:source",
+          "value": "~/.copilot/copilot-instructions.md"
+        },
+        {
+          "name": "agent-tag:size",
+          "value": "12"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "rules:934d47d2834a1dc3",
+      "name": ".github/copilot-instructions.md",
+      "description": "rules file of vscode, project scope, from .github/copilot-instructions.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "8337ed441de834d5f8c1b8afed77cd5c96b9ff6e504f505db394fa44bd14558f"
+        }
+      ],
+      "properties": [
+        {
+          "name": "agent-tag:artifact",
+          "value": "rules"
+        },
+        {
+          "name": "agent-tag:scope",
+          "value": "project"
+        },
+        {
+          "name": "agent-tag:source",
+          "value": ".github/copilot-instructions.md"
+        },
+        {
+          "name": "agent-tag:size",
+          "value": "23"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "rules:ae423008e763a0fc",
+      "name": ".github/instructions/go.instructions.md",
+      "description": "rules file of vscode, project scope, from .github/instructions/go.instructions.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c97623a2cf37a428a7c674bd85e34f4de6f2ca19214630e970fe5c88c3a9d6d5"
+        }
+      ],
+      "properties": [
+        {
+          "name": "agent-tag:artifact",
+          "value": "rules"
+        },
+        {
+          "name": "agent-tag:scope",
+          "value": "project"
+        },
+        {
+          "name": "agent-tag:source",
+          "value": ".github/instructions/go.instructions.md"
+        },
+        {
+          "name": "agent-tag:size",
+          "value": "39"
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "agent:agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+      "dependsOn": [
+        "model:anthropic/claude-sonnet-5-5",
+        "mcp:6ac8e1585b303273",
+        "mcp:9ace637eab09b809",
+        "mcp:ac67407bec545b00",
+        "mcp:3407b2a10c4b5914",
+        "skill:a5f673a7e8bf1937",
+        "skill:7536ca3f85a5ec19",
+        "hook:7e9aba8940654613",
+        "hook:46b9eba01a9b656b",
+        "rules:16da27a48f1bfdc3",
+        "rules:934d47d2834a1dc3",
+        "rules:ae423008e763a0fc"
+      ]
+    }
+  ]
+}

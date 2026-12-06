@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/petrhromadka/agent-tag/catalog"
+	"github.com/petrhromadka/agent-tag/internal/bom"
 	"github.com/petrhromadka/agent-tag/internal/identity"
 	"github.com/petrhromadka/agent-tag/internal/inventory"
 	"github.com/petrhromadka/agent-tag/internal/proc"
@@ -121,6 +122,10 @@ type Report struct {
 	// servers, skills, hooks, rules files), set by 'agent-tag scan --inventory';
 	// reconcile itself reads no configuration.
 	Configuration *inventory.Summary `json:"configuration,omitempty"`
+	// BOM is the state of the agent BOMs ('agent-tag bom') of the scanned
+	// machine against the configuration just read, set by 'agent-tag scan
+	// --inventory'; absent when the machine has no BOM.
+	BOM *bom.Summary `json:"bom,omitempty"`
 	// Snapshot says when and where the report was taken; 'agent-tag
 	// snapshot' sets it, other writers leave it out.
 	Snapshot  *SnapshotInfo `json:"snapshot,omitempty"`

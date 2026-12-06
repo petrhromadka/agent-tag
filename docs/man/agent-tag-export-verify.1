@@ -9,6 +9,9 @@ export verify <passport> [flags]
 Verify a passport or claim set offline against this machine's trust.
 .SH OPTIONS
 .TP
+\fB\-\-bom\fR \fIstring\fR
+the signed agent BOM the passport's agent_build lists the digest of ('agent\-tag bom'), to check the digest against
+.TP
 \fB\-\-controller\-doc\fR \fIstring\fR
 the controller's /.well\-known/agent\-controller document, saved as a file, to check iss against
 .TP

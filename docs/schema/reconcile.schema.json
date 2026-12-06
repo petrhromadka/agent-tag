@@ -140,6 +140,61 @@
         "problems": {"type": "array", "items": {"type": "string"}}
       }
     },
+    "bom": {
+      "type": "object",
+      "description": "The state of the agent BOMs ('agent-tag bom') of the scanned machine against the configuration read in the same scan ('agent-tag scan --inventory'): one entry per BOM in the state directory. Present only when the machine has a BOM. See docs/bom.md.",
+      "required": ["entries", "drifted", "invalid"],
+      "properties": {
+        "entries": {
+          "type": "array",
+          "description": "Worst first: BOMs that cannot be trusted, then drifted ones, then those not compared, then unchanged ones.",
+          "items": {
+            "type": "object",
+            "required": ["file", "components", "status"],
+            "properties": {
+              "file": {"type": "string", "description": "File name of the BOM in the state directory's bom directory."},
+              "tag_id": {"type": "string"},
+              "agent": {"type": "string", "description": "The tag's agent name."},
+              "kind": {"type": "string", "description": "Catalog kind of the agent."},
+              "owner": {"type": "string"},
+              "model": {"type": "string", "description": "vendor/model-id, as the owner named it."},
+              "device": {"type": "string", "description": "The host the BOM was made on."},
+              "taken": {"type": "string", "description": "When the BOM was made (RFC 3339)."},
+              "digest": {"type": "string", "description": "The BOM digest as a passport lists it: sha-256:<base64url>."},
+              "components": {"type": "integer", "description": "MCP servers, skills, hooks and rules files the BOM lists."},
+              "status": {"enum": ["ok", "drifted", "invalid", "not-compared"]},
+              "detail": {"type": "string", "description": "Why, for every status but ok."},
+              "changes": {
+                "type": "array",
+                "description": "For a drifted BOM: the components that no longer match.",
+                "items": {
+                  "type": "object",
+                  "required": ["change", "kind", "scope", "name", "source"],
+                  "properties": {
+                    "change": {"enum": ["new", "changed", "removed"]},
+                    "kind": {"enum": ["mcp", "skill", "hook", "rules"]},
+                    "scope": {"enum": ["user", "project", "managed"]},
+                    "name": {"type": "string"},
+                    "source": {"type": "string"},
+                    "what": {"type": "array", "items": {"type": "string"}, "description": "What differs of a changed component."},
+                    "files": {
+                      "type": "array",
+                      "description": "For a changed skill: the files that differ.",
+                      "items": {"type": "object", "required": ["path", "change"], "properties": {"path": {"type": "string"}, "change": {"enum": ["added", "changed", "removed"]}}}
+                    },
+                    "hash": {"type": "string", "description": "sha256:<hex> of the component on this machine now."},
+                    "old_hash": {"type": "string", "description": "sha256:<hex> of the component in the BOM."}
+                  }
+                }
+              },
+              "skipped": {"type": "array", "items": {"type": "string"}, "description": "What could not be compared, such as project-scope components of another project."}
+            }
+          }
+        },
+        "drifted": {"type": "integer", "description": "BOMs whose configuration changed."},
+        "invalid": {"type": "integer", "description": "BOMs that cannot be trusted: unreadable, signed by a key this machine does not trust, or changed after signing."}
+      }
+    },
     "llm": {
       "type": "object",
       "description": "Present when gateway logs were given (--gateway-log): the requests that went through an agent-tag gateway, joined with the launches by launch id.",

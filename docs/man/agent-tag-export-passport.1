@@ -12,6 +12,9 @@ Render a tag, and optionally one launch of it, as an Agent Passport claim set.
 \fB\-\-audience\fR \fIvalue\fR
 with \-\-receipt: an RP the receipts are for, their aud (repeatable; default none)
 .TP
+\fB\-\-bom\fR \fIstring\fR
+the signed agent BOM of this tag ('agent\-tag bom'): its digest goes into agent_build.tools as the tool agent\-tag:bom
+.TP
 \fB\-\-config\fR \fIstring\fR
 JSON file with the agent's configuration object (default: the tag's own policy, see spec 15.2)
 .TP

@@ -377,3 +377,49 @@ confirm. It reads files; it is not a runtime control.
    Copilot harness files, which the catalog lists too; Cursor is being renamed Grok Build and its
    paths may move; Codex's Windows system `config.toml` path is from its source, not its
    documentation; no managed skills or rules path is documented for Gemini CLI or Cursor.
+
+## Agent BOM
+
+What [`agent-tag bom`](bom.md) shows and does not show. These add to the limits above and to those of
+[Agent configuration](#agent-configuration), whose reader it is built on.
+
+1. **The model is the operator's word.** agent-tag cannot see which model an agent calls, and a
+   model has no hash: the component is a name (`vendor/model-id`) that whoever runs `bom` typed and
+   the owner key signed. A BOM does not show that the agent calls that model, or that the model's
+   weights are what the vendor published.
+2. **It is a snapshot of files, not of behaviour.** The BOM lists what the inventory could read at
+   one moment (see [Agent configuration](#agent-configuration) for what it does not read: plugins,
+   extensions, vendor-account connectors, MDM-delivered settings, a nested `CLAUDE.md`). A server
+   that is configured is listed whether or not the agent ever starts it, and the package or image a
+   runner such as `npx` fetches is pinned only by the arguments. Drift is detected when someone runs
+   `bom verify`, `scan --inventory` or `report --inventory`; nothing watches continuously and
+   nothing blocks an agent whose configuration drifted.
+3. **The harness hash is only as good as its source.** It comes from the tag's single `sha256:` exe
+   binding or from a launch record (`--launch`), which is self-reported unless an EDR joined it
+   (limit 1). A tag with several hashes, or only a path or signer binding, gives a BOM with no
+   harness hash, and the BOM says so. `bom verify` does not hash the installed harness again, only
+   the configuration.
+4. **A signature vouches for the key, not for the content.** The owner key signs whatever
+   `bom` read, including a planted hook that was there at the time. A BOM proves that the owner
+   vouched for this list on this date, and that it still holds; it does not prove the list is
+   safe, which is what the [allow-list](inventory.md#the-allow-list) is for.
+5. **Drift is compared on the machine the BOM was made on.** A BOM of another host is not compared
+   unless `--drift` is given, and project-scope components are compared only when the project
+   directory is the one the BOM recorded. A BOM is not bound to a host or an account: anyone
+   holding the file and a trusted key's signature can present it, and the host recorded in it is
+   the owner's statement.
+6. **The passport carries the digest as a tool.** Until the Agent Passport draft names a member for
+   it, `agent_build.tools` holds an entry with the id `agent-tag:bom`; a relying party that does not
+   know the id sees an unknown tool and cannot check it. No Agent Passport relying party has read
+   it.
+7. **No other implementation has read the BOM.** The CycloneDX document is validated against the
+   pinned 1.6 JSON schema by a validator written for the test, not by a CycloneDX tool; the DSSE
+   padding and the pre-authentication encoding are checked against the DSSE protocol's example, not
+   against another implementation's signature; the in-toto statement was not read by `cosign`,
+   `slsa-verifier` or a policy engine. The `predicateType` follows the in-toto predicate
+   specification for CycloneDX (`https://cyclonedx.org/bom`), whose own example uses a versioned
+   form, so a consumer may expect `https://cyclonedx.org/bom/v1.6`.
+8. **The report lists BOMs of the machine it scans, or of the scan files it is given.** A BOM that
+   is not in the state directory of the scanned machine is not checked; a fleet needs each host to
+   run `scan --inventory --json`. The BOM section reads BOM files without a size limit beyond the
+   configuration reader's.

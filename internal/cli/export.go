@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/petrhromadka/agent-tag/internal/bom"
 	"github.com/petrhromadka/agent-tag/internal/identity"
 	"github.com/petrhromadka/agent-tag/internal/launchlog"
 	"github.com/petrhromadka/agent-tag/internal/marker"
@@ -84,6 +85,7 @@ func (a *App) exportPassport(args []string) int {
 	var grantMethods, audience repeated
 	fs.Var(&grantMethods, "grant-method", "with --receipt: an HTTP method the grants name (repeatable; default POST)")
 	fs.Var(&audience, "audience", "with --receipt: an RP the receipts are for, their aud (repeatable; default none)")
+	bomFile := fs.String("bom", "", "the signed agent BOM of this tag ('agent-tag bom'): its digest goes into agent_build.tools as the tool agent-tag:bom")
 	asJSON := a.jsonFlag(fs)
 	pos, code, ok := a.parse(fs, args)
 	if !ok {
@@ -159,6 +161,25 @@ func (a *App) exportPassport(args []string) int {
 		}
 	}
 
+	var bomDigest *passport.Digest
+	if *bomFile != "" {
+		if chain != nil {
+			a.failf("drop one of the two; the BOM is the root agent's, the passport the sub-agent's", "--bom and --receipt cannot be combined")
+			return exitUsage
+		}
+		v, err := a.loadVerifier(s, nil, nil)
+		if err != nil {
+			a.errorf("%v", err)
+			return exitInvalid
+		}
+		d, err := bomDigestOf(*bomFile, t, v)
+		if err != nil {
+			a.failf("make it with 'agent-tag bom "+t.ID+" --model vendor/model-id'", "--bom: %v", err)
+			return exitInvalid
+		}
+		bomDigest = &d
+	}
+
 	var facts *passport.Facts
 	if *launch != "" {
 		path := *logFile
@@ -217,7 +238,7 @@ func (a *App) exportPassport(args []string) int {
 
 	claims, err := passport.BuildClaims(t, passport.Options{
 		Issuer: *issuer, Controller: *controller, Model: *model, Holder: holderKey,
-		Config: cfg, Tools: toolList, TTL: life, Facts: facts, Chain: chain,
+		Config: cfg, Tools: toolList, BOM: bomDigest, TTL: life, Facts: facts, Chain: chain,
 	})
 	if err != nil {
 		a.errorf("%v", err)
@@ -294,6 +315,9 @@ func (a *App) passportSummary(c *passport.Claims, signed bool) {
 	fields := []field{{"issuer", c.Iss}, {"controller", c.AgentController}, {"holder", strings.TrimPrefix(c.Sub, passport.ThumbprintURI(""))}}
 	for _, al := range c.AgentAliases {
 		fields = append(fields, field{"alias", al})
+	}
+	if d := c.AgentBuild.BOMDigest(); d != nil {
+		fields = append(fields, field{"agent BOM", digestText(*d) + " (agent_build tool " + passport.ToolBOM + ")"})
 	}
 	if c.AgentTag.LaunchID != "" {
 		fields = append(fields, field{"launch", fmt.Sprintf("%s on %s (%s)", c.AgentTag.LaunchID, c.AgentTag.Host, c.AgentTag.Launch)})
@@ -393,6 +417,7 @@ func (a *App) exportVerify(args []string) int {
 	var statusFiles repeated
 	fs.Var(&statusFiles, "status-list", "also read this status list file (RFC-to-be 10100), to check the passport's status claim offline (repeatable)")
 	receiptsFile := fs.String("receipts", "", "the Delegation Receipts the passport is presented with (the file 'export passport --receipts-out' wrote, or a JSON array), checked by the rules of draft section 5.8")
+	bomFile := fs.String("bom", "", "the signed agent BOM the passport's agent_build lists the digest of ('agent-tag bom'), to check the digest against")
 	asJSON := a.jsonFlag(fs)
 	pos, code, ok := a.parse(fs, args)
 	if !ok {
@@ -452,6 +477,9 @@ func (a *App) exportVerify(args []string) int {
 	}
 
 	res.Checks = append(res.Checks, a.tagChecks(s, v, verr, tok, &res, now)...)
+	if c, ok := bomCheck(tok, *bomFile, v, verr); ok {
+		res.Checks = append(res.Checks, c)
+	}
 	res.Checks = append(res.Checks, a.receiptChecks(s, v, verr, tok, *receiptsFile, now)...)
 	sort.SliceStable(res.Checks, func(i, j int) bool { return checkOrder[res.Checks[i].Name] < checkOrder[res.Checks[j].Name] })
 
@@ -521,7 +549,7 @@ func statusCheck(v *verifier, verr error, tok *passport.Token, now time.Time) pa
 // checkOrder is the order checks are listed in: the passport's own, then
 // what ties it to the outside.
 var checkOrder = map[string]int{"header": 0, "signature": 1, "claims": 2, "lifetime": 3, "holder-key": 4,
-	"issuer": 5, "build": 6, "controller": 7, "tag": 8, "config": 9, "delegation": 10, "status": 11}
+	"issuer": 5, "build": 6, "bom": 6, "controller": 7, "tag": 8, "config": 9, "delegation": 10, "status": 11}
 
 func readPassport(ref string, stdin io.Reader) (string, error) {
 	if ref == "-" {
@@ -745,4 +773,108 @@ func (a *App) receiptChecks(s *store.Store, v *verifier, verr error, tok *passpo
 		}
 	}
 	return out
+}
+
+// bomDigestOf reads a signed agent BOM and returns the digest of the BOM in it. The BOM must be the
+// one of this tag, signed by the tag's own key, which this machine trusts: a passport that lists
+// the digest of a BOM nobody can check would only look as if it covered the agent's parts.
+func bomDigestOf(file string, t *tag.Tag, v *verifier) (passport.Digest, error) {
+	data, err := os.ReadFile(file)
+	if err != nil {
+		return passport.Digest{}, err
+	}
+	st, err := openBOM(data, trustKeys(v.trust), t.ID, tag.ShortKeyID(t.KID))
+	if err != nil {
+		return passport.Digest{}, fmt.Errorf("%s: %w", file, err)
+	}
+	return bom.Digest(st.Predicate)
+}
+
+// openBOM parses a signed BOM and checks that it is the BOM of the tag and that a trusted key
+// signed it: the key named by signer (a short key id) or, when signer is empty, any trusted key.
+func openBOM(data []byte, trusted []ed25519.PublicKey, tagID, signer string) (*bom.Statement, error) {
+	env, err := bom.ParseEnvelope(data)
+	if err != nil {
+		return nil, err
+	}
+	if env.PayloadType != bom.PayloadType {
+		return nil, fmt.Errorf("the payload type is %q, not %s", env.PayloadType, bom.PayloadType)
+	}
+	body, err := env.Body()
+	if err != nil {
+		return nil, err
+	}
+	signed := false
+	var last error
+	for _, r := range env.Verify(trusted) {
+		switch {
+		case r.Err != nil:
+			last = r.Err
+		case signer == "" || tag.KeyID(r.Key) == signer:
+			signed = true
+		}
+	}
+	if !signed {
+		if last == nil {
+			last = fmt.Errorf("no signature of key %s", signer)
+		}
+		return nil, fmt.Errorf("not signed by a trusted key: %w", last)
+	}
+	st, err := bom.ParseStatement(body)
+	if err != nil {
+		return nil, err
+	}
+	doc, err := st.Document()
+	if err != nil {
+		return nil, err
+	}
+	if id := doc.Harness().Property(bom.PropTagID); id != tagID {
+		return nil, fmt.Errorf("the BOM is for tag %s, not %s", id, tagID)
+	}
+	return st, nil
+}
+
+// bomCheck is the passport check of the agent BOM digest: with a BOM file the digest must be that
+// of the BOM, signed by a key this machine trusts and made for the passport's tag; without one it
+// says that the digest was not checked. It reports nothing for a passport that lists no BOM and
+// was given none.
+func bomCheck(tok *passport.Token, file string, v *verifier, verr error) (passport.Check, bool) {
+	c := passport.Check{Name: "bom", State: passport.Fail}
+	listed := tok.Claims.AgentBuild.BOMDigest()
+	switch {
+	case listed == nil && file == "":
+		return c, false
+	case listed == nil:
+		c.Detail = "--bom was given, but the passport's agent_build lists no " + passport.ToolBOM + " digest"
+		return c, true
+	case file == "":
+		c.State, c.Detail = passport.Skip, fmt.Sprintf("agent_build lists the agent BOM digest %s; pass --bom <file> to check it against the BOM", digestText(*listed))
+		return c, true
+	case verr != nil:
+		c.Detail = verr.Error()
+		return c, true
+	}
+	id := tok.Claims.AliasTagID()
+	data, err := os.ReadFile(file)
+	if err == nil && id == "" {
+		err = errors.New("the passport names no tag, so the BOM cannot be tied to it")
+	}
+	var st *bom.Statement
+	if err == nil {
+		st, err = openBOM(data, trustKeys(v.trust), id, "")
+	}
+	if err != nil {
+		c.Detail = err.Error()
+		return c, true
+	}
+	got, err := bom.Digest(st.Predicate)
+	switch {
+	case err != nil:
+		c.Detail = err.Error()
+	case got != *listed:
+		c.Detail = fmt.Sprintf("the digest of the BOM is %s, the passport lists %s", digestText(got), digestText(*listed))
+	default:
+		c.State, c.Detail = passport.OK, "the passport lists the digest of this BOM, signed by a trusted key: "+digestText(got)
+	}
+	return c, true
 }

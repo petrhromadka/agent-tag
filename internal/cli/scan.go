@@ -299,6 +299,9 @@ func (a *App) scan(args []string) int {
 			return exitInvalid
 		}
 		res.rep.Configuration = run.summary
+		if res.rep.BOM, err = a.bomSummary(t.store, run.inv); err != nil {
+			a.errorf("note: the agent BOMs were not checked: %v", err)
+		}
 	} else if invFlagsSet(fs) {
 		a.failf("add --inventory", "--project, --all-users, --agent, --path and --allow-list only apply with --inventory")
 		return exitUsage
@@ -328,6 +331,9 @@ func (a *App) scan(args []string) int {
 	writeScanText(a.Stdout, a.outStyle(), res, t.device)
 	if res.rep.Configuration != nil {
 		writeScanInventory(a.Stdout, a.outStyle(), res.rep.Configuration)
+	}
+	if res.rep.BOM != nil {
+		writeScanBOM(a.Stdout, a.outStyle(), res.rep.BOM)
 	}
 	for _, p := range res.rep.Problems {
 		a.errorf("note: %s", p)
