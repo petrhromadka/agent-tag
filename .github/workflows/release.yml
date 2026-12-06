@@ -5,7 +5,8 @@ name: release
 # dry run. docs/releasing.md has the maintainer steps and the version scheme.
 #
 #   plan      checks the tag (on main, CI green, notes written), writes the release notes
-#   build     reproducible build of the six binaries, SHA256SUMS, SBOM, package files
+#   build     reproducible build of the six binaries, their archives and the Linux packages, SHA256SUMS,
+#             SBOM, package manager files (Homebrew, Scoop)
 #   image     gateway image: built and checked in both cases, pushed and signed for a release
 #   release   Sigstore signatures, build provenance, draft release, verification, publication
 #   dry-run   what release does, with a throwaway key and no upload, so that nothing is published
@@ -122,7 +123,7 @@ jobs:
           retention-days: 7
 
   build:
-    name: build (six binaries, checksums, SBOM)
+    name: build (six binaries, archives, packages, checksums, SBOM)
     needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -137,8 +138,10 @@ jobs:
           go-version-file: go.mod
       # Build A is the release. Build B (another directory, empty build cache, another time zone and
       # umask) must have the same bytes, and a build with another SOURCE_DATE_EPOCH must differ.
-      - name: build the six binaries twice and compare the bytes
-        run: scripts/check-reproducible.sh --out "$RUNNER_TEMP/repro" --version "$VERSION"
+      # The archives (.tar.gz, .zip) and the Linux packages (.deb, .rpm) are part of it: they hold
+      # these binaries, are listed in SHA256SUMS, and must be byte-identical too.
+      - name: build the six binaries, the archives and the packages twice and compare the bytes
+        run: scripts/check-reproducible.sh --out "$RUNNER_TEMP/repro" --version "$VERSION" --packages
       - name: the binary reports the version of the tag
         run: |
           out="$("$RUNNER_TEMP/repro/a/agent-tag-linux-amd64" version)"
@@ -146,14 +149,20 @@ jobs:
           case "$out" in "agent-tag $VERSION ("*) ;; *) echo "::error::the binary says: $out"; exit 1 ;; esac
       # SPDX, of the binaries as built: the Go modules and the standard library that went into each,
       # with the hash of each binary. The file name carries no path, so the SBOM does not change with
-      # the directory it was made in.
+      # the directory it was made in. It describes the six binaries only: the archives and packages
+      # hold the same bytes, and Syft would list them as files of their own.
+      - name: the binaries alone, for the SBOM
+        run: |
+          mkdir "$RUNNER_TEMP/sbom-input"
+          cp "$RUNNER_TEMP"/repro/a/agent-tag-{linux,darwin,windows}-* "$RUNNER_TEMP/sbom-input/"
+          test "$(find "$RUNNER_TEMP/sbom-input" -type f | wc -l)" = 6
       - name: SBOM (SPDX JSON)
         uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         env:
           SYFT_SOURCE_NAME: agent-tag
           SYFT_SOURCE_VERSION: ${{ needs.plan.outputs.version }}
         with:
-          path: ${{ runner.temp }}/repro/a
+          path: ${{ runner.temp }}/sbom-input
           format: spdx-json
           output-file: ${{ runner.temp }}/sbom.spdx.json
           syft-version: ${{ env.SYFT_VERSION }}
@@ -168,6 +177,8 @@ jobs:
           # Homebrew formula and Scoop manifest with the hashes of these binaries, for the tap and the bucket.
           scripts/render-packaging.sh release/SHA256SUMS --version "$VERSION" --out release
           jq -e '.spdxVersion == "SPDX-2.3" and (.packages | length) > 0' release/sbom.spdx.json >/dev/null
+          # the archives and packages are in the release, and in SHA256SUMS, next to the binaries
+          test "$(wc -l <release/SHA256SUMS)" = 16
           find release -type f -printf "%8s  %f\n" | sort -k2
           { echo '### Release files'; echo; echo '```'; (cd release && sha256sum -- *); echo '```'; } >>"$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -336,14 +347,20 @@ jobs:
           for f in SHA256SUMS sbom.spdx.json install.sh install.ps1; do
             cosign sign-blob --yes --bundle "release/$f.sigstore.json" "release/$f"
           done
-      - name: attest the build provenance of the six binaries (SLSA)
+      # SHA256SUMS lists the six binaries, their archives and the Linux packages: all of them get a
+      # build provenance. The SBOM describes the six binaries, so it is attested against those only.
+      - name: attest the build provenance of the binaries, archives and packages (SLSA)
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-checksums: release/SHA256SUMS
+      - name: the checksums of the six binaries alone, for the SBOM attestation
+        run: |
+          grep -E '^[0-9a-f]{64}  agent-tag-(linux|darwin|windows)-' release/SHA256SUMS >"$RUNNER_TEMP/SHA256SUMS.binaries"
+          test "$(wc -l <"$RUNNER_TEMP/SHA256SUMS.binaries")" = 6
       - name: attest the SBOM against the six binaries
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
-          subject-checksums: release/SHA256SUMS
+          subject-checksums: ${{ runner.temp }}/SHA256SUMS.binaries
           sbom-path: release/sbom.spdx.json
       # A draft is not visible to anyone else, so everything can be checked before it is public.
       - name: create the draft release
@@ -363,7 +380,7 @@ jobs:
           # What was uploaded is what was built and signed.
           diff <(cd release && find . -type f | sort) <(cd draft && find . -type f | sort)
           for f in release/*; do cmp "$f" "draft/$(basename "$f")"; done
-          chmod +x draft/agent-tag-*
+          chmod +x draft/agent-tag-{linux,darwin,windows}-*
           scripts/verify-release.sh draft --repo "$GITHUB_REPOSITORY" --tag "$VERSION"
       - name: install.sh installs the draft's binary
         run: |
@@ -410,7 +427,7 @@ jobs:
           done
       - name: verify the release as a user would
         run: |
-          chmod +x release/agent-tag-*
+          chmod +x release/agent-tag-{linux,darwin,windows}-*
           scripts/verify-release.sh release --tag "$VERSION" --key "$RUNNER_TEMP/key/cosign.pub" --no-attestations
       - name: install.sh installs the binary
         run: |

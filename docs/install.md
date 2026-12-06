@@ -173,6 +173,85 @@ Both download the release binary and check it against the hash in the formula or
 Scoop manifest has `checkver` and `autoupdate` set up to read the new hashes from `SHA256SUMS`.
 Neither file has been through `brew audit` or `scoop checkver` yet.
 
+## Linux packages and archives
+
+Next to the six binaries a release has an archive of each target and a `.deb` and an `.rpm` of each
+Linux target. They hold the same binary (the build compares the bytes) and add what a bare binary
+does not: the license, the man pages and the shell completions.
+
+| File | For |
+| --- | --- |
+| `agent-tag_X.Y.Z_linux_amd64.tar.gz`, `_linux_arm64.tar.gz`, `_darwin_amd64.tar.gz`, `_darwin_arm64.tar.gz` | any Linux or macOS: unpack it anywhere |
+| `agent-tag_X.Y.Z_windows_amd64.zip`, `_windows_arm64.zip` | Windows: the `.exe`, the license and the PowerShell completion |
+| `agent-tag_X.Y.Z_amd64.deb`, `_arm64.deb` | Debian, Ubuntu and their relatives |
+| `agent-tag-X.Y.Z-1.x86_64.rpm`, `-1.aarch64.rpm` | Fedora, RHEL, Rocky, openSUSE and their relatives |
+
+All of them are listed in `SHA256SUMS`, so the Sigstore signature of that file and the build
+provenance of each file cover them like the binaries ([Verify a release](releasing.md#verify-a-release)).
+Download the file and `SHA256SUMS` into one directory, check, then install:
+
+```sh
+sha256sum -c --ignore-missing SHA256SUMS            # macOS: shasum -a 256 -c --ignore-missing SHA256SUMS
+sudo apt install ./agent-tag_0.35.0_amd64.deb       # Debian, Ubuntu
+sudo dnf install ./agent-tag-0.35.0-1.x86_64.rpm    # Fedora, RHEL, Rocky
+tar -xzf agent-tag_0.35.0_linux_amd64.tar.gz        # any Linux or macOS: a directory with the binary in it
+```
+
+A package puts these files where the distribution expects them and nothing else; it has no
+dependencies, no maintainer scripts, creates no user and starts nothing:
+
+| Path | What |
+| --- | --- |
+| `/usr/bin/agent-tag` | the binary |
+| `/usr/share/man/man1/agent-tag*.1.gz` | the 90 man pages, as `agent-tag man` writes them (`man agent-tag`, `man agent-tag-run`) |
+| `/usr/share/bash-completion/completions/agent-tag`, `/usr/share/fish/vendor_completions.d/agent-tag.fish` | the bash and fish completions |
+| `/usr/share/zsh/vendor-completions/_agent-tag` (`.deb`), `/usr/share/zsh/site-functions/_agent-tag` (`.rpm`) | the zsh completion, where each distribution's zsh looks |
+| `/usr/share/doc/agent-tag/copyright` (`.deb`), `/usr/share/licenses/agent-tag/LICENSE` (`.rpm`, marked as a license file) | the Apache-2.0 text |
+
+An archive unpacks into a directory of its own name with `agent-tag` (`agent-tag.exe`), `LICENSE`,
+`man/man1/*.1` and `completions/` (`agent-tag.bash`, `_agent-tag`, `agent-tag.fish`, `agent-tag.ps1`);
+nothing is installed by unpacking. `agent-tag completion SHELL` and `agent-tag man` write the same
+files from the binary at any time.
+
+`apt remove agent-tag` and `dnf remove agent-tag` remove everything the package installed. The
+keys, tags and logs of agent-tag live in the user's own state directory
+(`agent-tag keygen --help` names it), which no package creates and none removes.
+
+**What a package is not.** It is not in an apt or dnf repository, so `apt upgrade` and `dnf upgrade`
+do not find new versions: download the next release's file and install it over this one. It is not
+signed with a GPG key, so a distribution's `gpgcheck` has nothing to check (and `dnf install ./file.rpm`
+does not ask for one); the checks above (checksums, Sigstore, provenance) are the integrity story,
+and a package repository with its own signing key would be a decision of its own
+([limits](limits.md#linux-packages-and-archives-v75)).
+
+### How the packages are built
+
+`scripts/build-release.sh --packages` adds them to a build, by running `scripts/package-release.sh`
+on the output directory. The archives are written by `scripts/mkarchive`, a small program of the Go
+standard library (the same `tar`, `gzip` and `zip` on every machine; entries sorted, owned by root,
+dated at `SOURCE_DATE_EPOCH`, no names or times in the gzip header). The `.deb` and `.rpm` are made by
+[nfpm](https://nfpm.goreleaser.com) from `packaging/nfpm/nfpm.yaml.in`: the script installs the
+version it pins (`NFPM_VERSION`, v2.49.0 of 12 November 2026) with `go install` into a temporary
+directory, so nothing is added to `go.mod`, and it needs the network once; set `NFPM` to a ready
+binary of that version to skip it. Without `--packages` the build is the six binaries as before (the
+gateway image is built that way, offline).
+
+The package version is the release version without the `v`. A build that is not `X.Y.Z` (`dev`, a
+commit id) is packaged as `0.0.0-<it>`, which a package manager orders before every release. The
+file names use the release version as it is, so a dry run of `v0.0.0-dryrun` makes
+`agent-tag_0.0.0-dryrun_amd64.deb` (version `0.0.0~dryrun` inside).
+
+`scripts/check-reproducible.sh --packages` builds everything twice, the second time from a copy of
+the tree with an empty build cache and another time zone, locale and umask, and requires every byte of
+the archives and packages to match; a control build one day later must differ in each. CI does this on
+every change, with the packages of the release candidate. `scripts/test-packages.sh DIR` installs the
+package of the machine it runs on with `apt-get` or `dnf`, checks the files (the man pages and
+completions against what the installed binary writes), runs the binary, removes the package and
+checks that nothing is left; CI runs it in Debian 13, Ubuntu 24.04, Fedora 45 and Rocky Linux 9
+containers, on amd64 and, for Debian and Fedora, arm64 (the `linux packages` jobs, see
+[Development](development.md#ci)). It changes the machine it runs on, so it refuses to run outside a
+container unless told to.
+
 ## Gateway image
 
 `packaging/docker/Dockerfile` builds `agent-tag gateway` as a small image: `distroless/static` on
@@ -229,6 +308,7 @@ scripts/build-release.sh --version v0.35.0 --out "$out"   # all six targets and 
 scripts/check-reproducible.sh --version v0.35.0       # builds twice and compares every byte
 sh install.sh --base-url "$out" --bin-dir "$(mktemp -d)"   # the installer against the real files; a directory works as a mirror
 scripts/render-packaging.sh "$out/SHA256SUMS" --version 0.35.0 --out "$out/packaging"
+scripts/build-release.sh --version v0.35.0 --out "$out" --packages   # adds the archives, .deb and .rpm (needs the network once, for nfpm)
 ```
 
 Read `$out/BUILD-INFO`: version, commit and Go version are what the release would carry. On a second
@@ -239,8 +319,10 @@ machine or in a container, `scripts/build-release.sh` of the same commit must gi
 
 | Path | What |
 | --- | --- |
-| `scripts/build-release.sh` | the reproducible cross-build, `SHA256SUMS` and `BUILD-INFO` |
+| `scripts/build-release.sh` | the reproducible cross-build, `SHA256SUMS` and `BUILD-INFO`; with `--packages` also the archives and Linux packages |
 | `scripts/check-reproducible.sh` | builds twice and compares every byte (CI: `reproducible`) |
+| `scripts/package-release.sh`, `scripts/mkarchive/`, `packaging/nfpm/` | the archives, `.deb` and `.rpm` of a build ([above](#linux-packages-and-archives)) |
+| `scripts/test-packages.sh` | installs and removes the package in a container (CI: `linux packages`) |
 | `install.sh`, `install.ps1` | the installers |
 | `scripts/test-install.sh`, `scripts/test-install.ps1` | their end-to-end tests (CI: `install-sh`, `install-ps1`) |
 | `scripts/render-packaging.sh` | fills the package templates from `SHA256SUMS` |

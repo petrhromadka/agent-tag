@@ -2538,3 +2538,32 @@ test that finds the next one.
   docs; no custom logo, theme or favicon; the site is checked in Chrome only; the nav and the staging rules are only as good as
   `docs/README.md`; a page that GitHub renders with features Python-Markdown lacks (alerts, task lists) would differ, and none of the pages
   in the site does today.
+
+### v75: Linux packages and archives in the release
+
+- **What a release gains.** `scripts/build-release.sh --packages` (run by `scripts/package-release.sh`) writes, next to the six binaries, a
+  `.tar.gz` (Linux, macOS) or `.zip` (Windows) per target and a `.deb` and an `.rpm` per Linux target: ten files, all in `SHA256SUMS`
+  (sixteen lines), so the signature of `SHA256SUMS` and the build provenance of the workflow cover them. Each archive holds the binary,
+  `LICENSE`, the man pages and the shell completions; the packages install them where Debian and Fedora expect them
+  ([Install](install.md#linux-packages-and-archives)).
+- **Tools, and why.** The archives come from `scripts/mkarchive`, a program of the Go standard library (`archive/tar`, `compress/gzip`,
+  `archive/zip`), so `tar`, `gzip` and `zip` of the build machine cannot change a byte. The `.deb` and `.rpm` come from nfpm v2.49.0
+  (12 November 2026), installed with `go install` at that version (no change to `go.mod`); `dpkg-deb` and `rpmbuild` were the alternative, but
+  `rpmbuild` is not on every build machine and neither makes a package without the other's tooling. nfpm honours `SOURCE_DATE_EPOCH` for
+  every file time and the rpm build time; checked: two builds at different times, in another time zone, on one core, give identical bytes,
+  and so does a build in a copy of the tree with an empty Go cache.
+- **Reproducible, and checked.** `scripts/check-reproducible.sh --packages` (the `reproducible` job reads `packages=true` from the candidate's
+  `BUILD-INFO`) compares every file, and its control build one day later must differ in the archive, the `.deb` and the `.rpm`.
+- **`verify-release.sh`.** Checks that all ten are listed once, present and unchanged, that `SHA256SUMS` lists nothing else, that each
+  archive holds the binary of its target (a swapped binary behind a matching `SHA256SUMS` fails), and the provenance of each file; a release
+  without `packages=true` (v0.35.0) still verifies and says that it has none. `scripts/test-release.sh` has the cases.
+- **Install tests.** `scripts/test-packages.sh` runs in a container of Debian 13, Ubuntu 24.04, Fedora 45 and Rocky Linux 9 (amd64) and Debian
+  13 and Fedora 45 (arm64, on GitHub's arm64 runners), by digest: it installs with `apt-get` or `dnf`, compares the man pages and completions
+  with what the installed binary writes, runs the binary, has the package manager verify the files, installs again, removes and looks for leftovers.
+- **Release workflow.** The `build` job compares the packages too; the SBOM is made from the six binaries alone (Syft would otherwise list the
+  archives' contents as well) and attested against those; the SLSA provenance is attested for every line of `SHA256SUMS`; the dry run lists the
+  new assets in its summary.
+- **Tests:** `scripts/test-packages.sh` and the new cases of `scripts/test-release.sh`, both asked for by the brief; nothing else.
+- Not done: see [limits](limits.md#linux-packages-and-archives-v75). No release carries the packages yet (cutting one is the owner's call), there
+  is no apt or yum repository and no GPG signature, `lintian` and `rpmlint` were not run, the install tests cover four distributions and not
+  Debian 12, RHEL 8, SUSE or Alpine, no Homebrew formula or Scoop manifest uses the archives, and the Windows `.zip` has no installer.

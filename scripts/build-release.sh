@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Reproducible release build: static binaries of agent-tag for Linux, macOS and Windows on amd64
-# and arm64, and a SHA256SUMS manifest. The same source, version, commit and SOURCE_DATE_EPOCH
+# and arm64, a SHA256SUMS manifest and, with --packages, the archives and Linux packages of each. The same source, version, commit and SOURCE_DATE_EPOCH
 # give the same bytes on any machine, in any directory. docs/install.md describes the flags and
 # how to cut a release; scripts/check-reproducible.sh proves the property (CI runs it).
 #
 # Usage: scripts/build-release.sh [--out DIR] [--targets LIST] [--version V] [--commit C] [--epoch N]
+#                                 [--packages]
 #
 #   --out DIR       output directory (default: dist/ in the repository)
 #   --targets LIST  comma-separated os/arch pairs, or "host" for this machine's
@@ -12,6 +13,9 @@
 #   --version V     version string, such as v1.2.3 (default: git describe, else "dev")
 #   --commit C      commit id stamped into the binary (default: git rev-parse, else "unknown")
 #   --epoch N       build time as Unix seconds (default: $SOURCE_DATE_EPOCH, else the commit time)
+#   --packages      also write a .tar.gz or .zip per target and a .deb and .rpm per Linux target
+#                   (scripts/package-release.sh; needs the network once, for nfpm), all listed in
+#                   SHA256SUMS. Off by default: the gateway image builds with this script too.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -22,6 +26,7 @@ targets="linux/amd64,linux/arm64,darwin/amd64,darwin/arm64,windows/amd64,windows
 version=""
 commit=""
 epoch="${SOURCE_DATE_EPOCH:-}"
+packages=false
 
 die() { echo "build-release: $*" >&2; exit 1; }
 
@@ -32,6 +37,7 @@ while [ $# -gt 0 ]; do
     --version) [ $# -ge 2 ] || die "--version needs a value"; version="$2"; shift 2 ;;
     --commit) [ $# -ge 2 ] || die "--commit needs a value"; commit="$2"; shift 2 ;;
     --epoch) [ $# -ge 2 ] || die "--epoch needs Unix seconds"; epoch="$2"; shift 2 ;;
+    --packages) packages=true; shift ;;
     -h|--help) sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d;s/^# \{0,1\}//' ; exit 0 ;;
     *) die "unknown argument: $1 (try --help)" ;;
   esac
@@ -80,7 +86,7 @@ targets="$(echo "$targets" | tr ',' ' ')"
 
 mkdir -p "$out"
 out="$(cd "$out" && pwd)"
-rm -f "$out/SHA256SUMS" "$out/BUILD-INFO"
+rm -f "$out/SHA256SUMS" "$out/BUILD-INFO" "$out"/agent-tag_*.tar.gz "$out"/agent-tag_*.zip "$out"/agent-tag_*.deb "$out"/agent-tag-*.rpm
 
 # One flag set for every target. -trimpath drops build paths, -buildvcs=false keeps the state of
 # the checkout out of the binary, -buildid= keeps the build cache out of it, and the three -X
@@ -123,3 +129,9 @@ touch -d "@$epoch" "$out/SHA256SUMS" "$out/BUILD-INFO" 2>/dev/null || touch -t "
 
 count="$(wc -l <"$out/SHA256SUMS" | tr -d ' ')"
 echo "build-release: wrote $count binaries, SHA256SUMS and BUILD-INFO to $out"
+
+if $packages; then
+  "$root/scripts/package-release.sh" "$out"
+  count="$(wc -l <"$out/SHA256SUMS" | tr -d ' ')"
+  echo "build-release: SHA256SUMS now lists $count files: the binaries, the archives and the packages"
+fi

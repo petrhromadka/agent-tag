@@ -192,8 +192,9 @@ notes() {
 ## Verify this release
 
 Every file of this release is built by [the release workflow](https://github.com/$repo/blob/$tag/.github/workflows/release.yml)
-from the tagged commit, and the binaries rebuild byte for byte from it. \`SHA256SUMS\` is signed with
-Sigstore (keyless, by that workflow), and every binary has a SLSA build provenance attestation. The
+from the tagged commit, and the binaries, archives and Linux packages rebuild byte for byte from it.
+\`SHA256SUMS\` is signed with Sigstore (keyless, by that workflow), and every binary, archive and
+package has a SLSA build provenance attestation. The
 installers (\`install.sh\`, \`install.ps1\`) check the hashes. To check the signature and the provenance
 as well, download the files next to each other and run:
 

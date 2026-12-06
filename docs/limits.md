@@ -1384,3 +1384,34 @@ What the site built from these pages ([Development](development.md#documentation
    `v0.35.0` does not have, the same as on GitHub; there is no version switcher.
 9. **The look is the generator's own.** No logo, favicon, custom colours or CSS; the navigation shows the sections of
    `docs/README.md` and nothing else, so a page missing from that index shows up under "Also in the repository".
+
+## Linux packages and archives (v75)
+
+What the archives and the `.deb` and `.rpm` packages of a release ([Install](install.md#linux-packages-and-archives)) do not do.
+
+1. **No release has carried them yet.** The workflow builds, verifies and rehearses them in a dry run, and CI installs them in containers,
+   but the newest release (`v0.35.0`) has none, and the first release that publishes them is cut by the owner. The `Since` column says `main`.
+2. **They are files to download, not a repository.** No apt or yum repository exists, so `apt upgrade` and `dnf upgrade` never find a new
+   version, and `apt install agent-tag` does not work. A repository would need a hosting place and a signing key kept by a person; both are
+   the owner's decision.
+3. **No GPG signature.** The packages are unsigned in the sense of the package managers, which therefore check nothing (`dnf` does not check a
+   local file by default; `apt` installs a local `.deb` without any signature). Their integrity rests on `SHA256SUMS`, its Sigstore signature
+   and the build provenance ([Releasing](releasing.md#verify-a-release)), which the package managers do not read.
+4. **Built by nfpm, not by the distributions' tools.** The packages are not run through `lintian` or `rpmlint`, they have no Debian
+   changelog (`/usr/share/doc/agent-tag/changelog.gz`) and no source package or spec file, so they could not enter Debian or Fedora as
+   they are; the man pages of the RPM are not marked as documentation. They are as good as the install tests show: files in the right
+   places, a clean removal, the package manager's own verification.
+5. **Four distributions are tested.** Debian 13, Ubuntu 24.04, Fedora 45 and Rocky Linux 9 (amd64; Debian and Fedora also on arm64), the
+   images pinned by digest. Debian 12, Ubuntu 22.04, RHEL 8, openSUSE, Arch and Alpine are not: the binary is static and the payload is
+   gzip, which old `dpkg` and `rpm` read, but that is expected and not tested. There is no `.apk`, no `.pkg.tar.zst`, and no 32-bit or
+   other architecture than amd64 and arm64.
+6. **Building needs the network once.** `--packages` installs nfpm at a pinned version with `go install`; a machine without a route to the
+   module proxy sets `NFPM` to a binary of that version. Reproducibility is promised for that nfpm, that Go toolchain and Linux build
+   machines; a new nfpm may change the bytes, which is why the version is pinned and bumped in a pull request of its own.
+7. **The completions are written by the build machine's own build of the sources**, not by the binary of each target (it may be another
+   architecture and cannot run there). The text does not depend on the architecture, and the install test compares the installed completions
+   with what the installed binary writes, but only on the architectures CI runs.
+8. **The macOS archives hold an unsigned, not notarized binary.** Gatekeeper may quarantine a browser download; `install.sh` and `tar`
+   from a terminal do not set that flag. The Windows `.zip` has no installer and no Authenticode signature.
+9. **Removing a package keeps the user's data.** Keys, tags, registries and logs are in the user's own state directory and are not the
+   package's: `apt purge` and `dnf remove` leave them, as they should.

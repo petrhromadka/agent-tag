@@ -1,8 +1,8 @@
 # Releasing agent-tag
 
 A release is made by one GitHub Actions workflow, [`release.yml`](../.github/workflows/release.yml),
-that runs when a maintainer pushes a tag `vMAJOR.MINOR.PATCH`. It rebuilds the six binaries
-reproducibly, signs and attests them, builds and pushes the gateway image, and publishes the
+that runs when a maintainer pushes a tag `vMAJOR.MINOR.PATCH`. It rebuilds the six binaries, their
+archives and the Linux `.deb` and `.rpm` packages reproducibly, signs and attests them, builds and pushes the gateway image, and publishes the
 release only after it has downloaded and verified its own draft. Run by hand from the Actions tab
 it does the same without publishing anything: that is the [dry run](#dry-run). This page has the
 version scheme, the exact maintainer steps and how anyone checks a release. For installing a release
@@ -59,15 +59,19 @@ others. The version reaches the binary through `-ldflags -X main.version=...` of
 | File | What it is |
 | --- | --- |
 | `agent-tag-linux-amd64`, `-linux-arm64`, `-darwin-amd64`, `-darwin-arm64`, `-windows-amd64.exe`, `-windows-arm64.exe` | the six static binaries, byte-for-byte reproducible |
-| `SHA256SUMS`, `BUILD-INFO` | the hashes the installers check; the inputs of the build (version, commit, `SOURCE_DATE_EPOCH`, Go version, flags) |
+| `agent-tag_X.Y.Z_<os>_<arch>.tar.gz` (Linux, macOS), `.zip` (Windows) | an archive of each target: the binary, `LICENSE`, man pages and completions, [byte-for-byte reproducible](install.md#linux-packages-and-archives) |
+| `agent-tag_X.Y.Z_<arch>.deb`, `agent-tag-X.Y.Z-1.<arch>.rpm` | the Debian and RPM packages of the two Linux targets (`amd64`/`arm64`, `x86_64`/`aarch64`), reproducible too |
+| `SHA256SUMS`, `BUILD-INFO` | the hashes of the binaries, archives and packages, which the installers check; the inputs of the build (version, commit, `SOURCE_DATE_EPOCH`, Go version, flags, and for the packages the nfpm version) |
 | `SHA256SUMS.sigstore.json` | the Sigstore signature of `SHA256SUMS`, made by the release workflow: signature, certificate and transparency log entry in one bundle |
 | `sbom.spdx.json` and `.sigstore.json` | an SPDX 2.3 SBOM of the six binaries (Go modules, standard library, hash of each binary), made by [Syft](https://github.com/anchore/syft), and its signature |
 | `install.sh`, `install.ps1` and their `.sigstore.json` | the installers of this commit, and their signatures |
 | `agent-tag.rb`, `agent-tag.json` | the Homebrew formula and Scoop manifest with the hashes of these binaries, for the tap and the bucket |
 
-Every binary also has a [SLSA build provenance](https://slsa.dev/spec/v1.0/provenance) attestation
-and the SBOM an SBOM attestation, both in GitHub's attestation store for this repository; they are
-made from the checksums, so they cover exactly the files above. The **gateway image**
+Every binary, archive and package also has a [SLSA build provenance](https://slsa.dev/spec/v1.0/provenance)
+attestation and the SBOM an SBOM attestation (against the six binaries, which it describes), both in
+GitHub's attestation store for this repository; they are made from the checksums, so they cover
+exactly the files above. The packages have no GPG signature and are not in a package repository
+([limits](limits.md#linux-packages-and-archives-v75)). The **gateway image**
 `ghcr.io/petrhromadka/agent-tag-gateway` has the tags `X.Y.Z` and `latest`, two architectures
 (`linux/amd64`, `linux/arm64`), a keyless cosign signature and a provenance attestation on its
 digest. The binary inside it is the release binary of the same architecture (the workflow compares
@@ -83,10 +87,14 @@ scripts/verify-release.sh DIR --repo petrhromadka/agent-tag     # DIR: the downl
 ```
 
 It checks, in this order, and stops at the first failure: every binary against `SHA256SUMS`; that
-`BUILD-INFO` names the version; the Sigstore signature of every `.sigstore.json` file against the
+`BUILD-INFO` names the version; for a release with archives and packages (`packages=true` in its
+`BUILD-INFO`, every release from the one that added them on) that all ten are there, listed once
+and unchanged, that `SHA256SUMS` lists nothing else, and that each archive and package holds the
+binary of its target (a `.deb` or `.rpm` is also opened with `dpkg-deb` or `rpm` when the machine has
+them); the Sigstore signature of every `.sigstore.json` file against the
 identity of the release workflow at that tag
 (`https://github.com/petrhromadka/agent-tag/.github/workflows/release.yml@refs/tags/vX.Y.Z`, issued by
-`https://token.actions.githubusercontent.com`); the build provenance of every binary (`gh attestation
+`https://token.actions.githubusercontent.com`); the build provenance of every binary, archive and package (`gh attestation
 verify`, which needs the `gh` login of any GitHub account); and that the binary for this machine runs
 and reports the version. The same checks by hand:
 
@@ -179,10 +187,10 @@ archive of the image).
 
 What it does:
 
-- builds the six binaries twice, in two directories, with an empty build cache and another time zone
-  and umask, and fails unless every byte matches ([check-reproducible](install.md#rebuild-and-compare)),
-  and checks that the binary reports the version;
-- writes the SBOM and renders the Homebrew and Scoop files from the new `SHA256SUMS`;
+- builds the six binaries, their archives and the Linux packages twice, in two directories, with an
+  empty build cache and another time zone and umask, and fails unless every byte matches
+  ([check-reproducible](install.md#rebuild-and-compare)), and checks that the binary reports the version;
+- writes the SBOM (of the six binaries) and renders the Homebrew and Scoop files from the new `SHA256SUMS`;
 - builds the gateway image for both architectures, checks that the binary inside each is the release
   binary and writes the two-architecture image to an archive;
 - signs the checksums, SBOM and installers with a **throwaway key** made on the runner, without a
@@ -263,9 +271,9 @@ first release:
 | Job | What it does | Permissions beyond read |
 | --- | --- | --- |
 | `plan` | Decides the version and whether this run publishes (only a pushed tag does). For a tag: it is `vX.Y.Z` on `main`, CI succeeded for the commit, no release of it exists. Writes the notes. | `actions: read` |
-| `build` | `scripts/check-reproducible.sh --version <tag>`: build A is the release, build B must match it. Checks the version, writes the SBOM, renders the package files. Uploads the files as one artifact, so the later jobs sign and publish exactly what was built. | none |
+| `build` | `scripts/check-reproducible.sh --version <tag> --packages`: build A is the release (binaries, archives, `.deb` and `.rpm`), build B must match it. Checks the version, writes the SBOM of the binaries, renders the Homebrew and Scoop files. Uploads the files as one artifact, so the later jobs sign and publish exactly what was built. | none |
 | `image` | Builds the image for both architectures from the release's `BUILD-INFO`, checks the binaries inside, and for a release pushes it, signs it (cosign, keyless), attests its provenance and verifies both. | `packages`, `id-token`, `attestations`, `artifact-metadata` |
-| `release` (tag pushes) | Signs the checksums, SBOM and installers (cosign, keyless), attests the binaries and the SBOM, creates a draft release, downloads it, runs `verify-release.sh` and `install.sh` on it and publishes it. | `contents: write`, `id-token`, `attestations`, `artifact-metadata` |
+| `release` (tag pushes) | Signs the checksums, SBOM and installers (cosign, keyless), attests the binaries, archives and packages and (the SBOM) the binaries, creates a draft release, downloads it, runs `verify-release.sh` and `install.sh` on it and publishes it. | `contents: write`, `id-token`, `attestations`, `artifact-metadata` |
 | `dry-run` (other runs) | The throwaway-key counterpart of `release`; it can write nothing. | none |
 
 Every third-party action is pinned to a commit with its version in a comment, and `permissions` start
