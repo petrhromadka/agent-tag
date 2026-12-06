@@ -94,7 +94,7 @@ func run(api, prompt string) int {
 	fmt.Printf("sample-agent: %s\n", whoAmI())
 	fmt.Printf("sample-agent: POST %s\n", redact(url))
 
-	req, err := http.NewRequest(http.MethodPost, url, bytes.NewBufferString(body))
+	req, err := http.NewRequest(http.MethodPost, url, bytes.NewBufferString(body)) //nolint:gosec,noctx // the URL is the API base that the launcher or the caller named, as for any agent; one short request needs no context
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "sample-agent: %v\n", err)
 		return 1
@@ -102,7 +102,7 @@ func run(api, prompt string) int {
 	for k, v := range headers {
 		req.Header.Set(k, v)
 	}
-	resp, err := (&http.Client{Timeout: 30 * time.Second}).Do(req)
+	resp, err := (&http.Client{Timeout: 30 * time.Second}).Do(req) //nolint:gosec // see above: the URL is the caller's choice
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "sample-agent: %v\n", err)
 		return 1
