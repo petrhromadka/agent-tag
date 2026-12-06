@@ -104,6 +104,7 @@ Linux, macOS and Windows.
 | v68 | CI speed and hygiene: `ci.yml` has a concurrency group (a new push cancels the run of a pull request, never one of `main`), `timeout-minutes` on every job of every workflow, a `merge_group` trigger (also in `lint.yml`), a `changes` job (`scripts/ci-changes.sh`) that lets a documentation-only change skip the matrix, the containers, the Windows jobs and the release build while every check keeps its name (matrix jobs run and skip their steps), and a `docs-tests` job that still runs the tests that read Markdown; the six `build` jobs are replaced by one `release-candidate` job whose artifact `reproducible` (`check-reproducible.sh --use-a`), `install.ps1` (`test-install.ps1 -ReleaseDir`) and the gateway image consume instead of building their own; a Linux `race` job (`go test -race` over the unit packages); the two-minute wait of the installer test for Windows is gone (done) | A push to a pull request left 24 jobs of the replaced run running, a hung test would have burned six hours, a typo in the README ran the Windows, macOS and container jobs, three jobs compiled the release again, and no test ran under the race detector although the gateway, sidecar and dashboard are concurrent |
 | v73 | EDR detection lab (Elastic) in Docker Compose: `docker compose -f deploy/demo/compose.edr.yaml up --build --abort-on-container-exit` starts Elasticsearch 9.5.7 and a `lab` container that creates an owner key and a tag, provisions least-privilege identities, runs a tagged agent, an impostor that copies the tag id behind a launcher that is not agent-tag and an untagged agent while a sensor ships their ECS process events, runs `reconcile --from es --push es-lookup`, and prints one `verified`, one `claim-invalid` and one `untagged` with the hits of the shipped `agent-tag-llm-egress-verdicts` rule; CI job `edr-lab` runs it with `scripts/validate-edr-lab.sh`. Found on the way: `reconcile --from --push` printed a `fix: run 'agent-tag doctor'` line after every progress line (done) | The reconcile story (an EDR records a claim, only the owner can check it) had to be read, not seen; the Elastic connector was tested against fixtures and a bare container, never with a live tagged agent, an impostor and a rule that uses the verdicts |
 | v74 | Documentation site, built in CI and not published: `scripts/build-docs.sh` turns `docs/` (and the README files it links to) into a static site with the navigation of `docs/README.md`, search that works from a folder, light and dark colours, the CLI reference and the 85 manual pages, with Zensical as the generator (pinned by version and hash); `scripts/docsite` stages the pages and checks the HTML (links, anchors, search index, nothing from the network); the `docs` workflow uploads the folder as an artifact; no page under `docs/` changes (done) | A reader on GitHub gets files, no search, no sidebar and no manual pages; the comparable projects publish a site (trivy, falco, sigstore, grype) |
+| v78 | One verdict language: `internal/ui/tokens.go` is the one table of the five verdict classes (invalid ×, untagged !, other ◇, verified ○, mine ✓), the gateway decisions (`traffic.through`, `refused`, `error`, `would-refuse`), the approval states and the severities, with light and dark colours and, for the verdicts, the terminal colours and bar fills; `go generate ./internal/ui` writes it into a region of the dashboard's `app.css`, the report's `tokens_gen.go`, the terminal UI's `tokens_gen.go` and one table in each of `docs/dashboard.md`, `docs/top.md` and `docs/report.md`; `top` gets a fifth class (verified, `○`) and the same glyphs and hues, and draws the fleet bar with a fill per class in every theme; the report puts the glyph before every verdict badge, tile and swatch, in print too; "Let through" is the same green on Gateway, Fleet (it was grey) and Overview; tests fail when a verdict of `internal/reconcile` has no class on a surface, a generated file is stale or a colour pair loses its contrast (done) | The same verdict had three palettes and two glyph sets (`○` meant verified in the browser and untagged in the terminal, other owner was violet, blue or cyan), `top` had four classes, and the fleet bar was colour only in four of five themes |
 
 ### v2: Honest baseline
 
@@ -2567,3 +2568,36 @@ test that finds the next one.
 - Not done: see [limits](limits.md#linux-packages-and-archives-v75). No release carries the packages yet (cutting one is the owner's call), there
   is no apt or yum repository and no GPG signature, `lintian` and `rpmlint` were not run, the install tests cover four distributions and not
   Debian 12, RHEL 8, SUSE or Alpine, no Homebrew formula or Scoop manifest uses the archives, and the Windows `.zip` has no installer.
+
+### v78: One verdict language
+
+Source: the UI review of 2026-12-06 (findings 7, 19 and 25 and the design system of its section 8).
+
+- **One table.** `internal/ui/tokens.go` holds the five verdict classes with their word, glyph (`×` `!` `◇` `○` `✓`), light and dark colours
+  (a tint, an ink and a mark), dashboard icon, terminal colours (16, 256 and bright) and bar fill, and the families `traffic.*`, `state.*` and
+  `sev.*` with the same three colours. The values of the dashboard are the ones it had, so its look does not change; the report and `top`
+  moved to them.
+- **Three renderers, generated.** `go generate ./internal/ui` rewrites the `ui:begin` regions of `app.css` (`--mine-bg`, `--invalid-ink`,
+  `--traffic-through-bar`, ...), `internal/report/tokens_gen.go` (the custom properties, the same in the light, dark and print schemes, and the rules
+  that put the glyph before a badge) and `internal/tui/tokens_gen.go` (the class table the themes are built from), and the colour table of the three
+  documents. `ui.Generate(root, false)` is the check that the test runs.
+- **`top`.** Five classes, `ClassVerified` (a valid tag of a key you trust that is not yours) added; it counts as accounted for, sorts between other
+  owners and yours, and shows in the summary line only when there is one. The glyphs are `✓ ○ ◇ × !` (ASCII `+ o ~ x !`; they were `● ◐ ✗ ○`, with
+  `○` meaning untagged). The fleet bar gives every class its own fill (`█ ▓ ▒ ▚ ░`, ASCII `# - = x .`) in every theme, as the mono theme did.
+  Other owner is magenta (violet on the web) and verified cyan (teal on the web) in the 16-colour theme.
+- **The report.** The verdict hues are the dashboard's (verified teal, other owner violet, invalid red, untagged amber) and the glyph stands before
+  every badge, tile label and legend swatch, from the stylesheet (`content: "×"` with an empty alternative text, since the word is beside it). The
+  `✓ mine` chip is green. While there, the agent timelines' axis text got a fill (it was black on the dark card).
+- **Gateway decisions.** "Let through" is `--traffic-through` on the Gateway, Fleet and Overview pages, refused `--traffic-refused` (hatched), errors
+  `--traffic-error`.
+- **Checked.** Chrome (chrome-devtools-axi) at 1280 and 390 pixels in light and dark on seeded data: Overview, Agents, Reconcile, Gateway, Fleet,
+  no page wider than its window; the report in light, dark and at 390 pixels; the five `top` themes rendered from their escape sequences.
+  The browser found one regression of the work (the Refused tile lookup of the Gateway page), fixed before the commit.
+- **Tests.** The table's glyphs, uniqueness and contrast (4.5:1 for ink on its tint and on the surfaces, 3:1 for a mark on them and for the text a
+  report prints on a bar); every verdict word of `reconcile.AllVerdicts` has a class, and `classOf` of `top`, `verdictClass` of the report and the
+  `CATS` of the dashboard agree with the table; every `top` theme gives each class its own colour and the fleet bar has every class's fill, with and
+  without ASCII; the generated files are current. Golden screens of `top` and the report, `docs/top.md` and `docs/top-demo.cast` were regenerated.
+- Not done: see [limits](limits.md#one-verdict-language-v78). The documentation screenshots of `top` and the report still show the old
+  glyphs and hues; `--state-*` and `--sev-*` are defined and not used by a page yet (the Approvals page and the timeline are v80); the report
+  groups by four verdicts, so an agent of your key is a verified agent with a `✓ mine` chip and not a class of its own; the dashboard draws the
+  glyphs as SVG icons whose names the test compares to the table, they are not generated.

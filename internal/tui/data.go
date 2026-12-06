@@ -8,37 +8,42 @@ import (
 	"github.com/petrhromadka/agent-tag/internal/framework"
 )
 
-// Class is the verdict class of an agent, as 'top' groups them: the four
-// things a person asks about a process.
+// Class is the verdict class of an agent, as 'top' groups them: the five
+// things a person asks about a process. They are the five classes of the
+// dashboard and the report (internal/ui): the same word, glyph and hue.
 type Class uint8
 
-// Classes, in the order the theme's styles use.
+// Classes, in the order of classTokens (tokens_gen.go).
 const (
 	ClassMine     Class = iota // a valid claim to a tag of your own key
+	ClassVerified              // a valid claim to a tag of a key you trust, which is not yours
 	ClassOther                 // a valid claim to a tag of another trusted owner
 	ClassInvalid               // a claim that does not hold
 	ClassUntagged              // a known agent that runs without a launcher
 	numClasses
 )
 
-// Label is the short word of the class.
-func (c Class) Label() string {
-	switch c {
-	case ClassMine:
-		return "mine"
-	case ClassOther:
-		return "other"
-	case ClassInvalid:
-		return "invalid"
-	}
-	return "untagged"
+// classToken is what the terminal draws for a verdict class; see
+// classTokens in tokens_gen.go, which internal/ui generates.
+type classToken struct {
+	Name, Word, Glyph, ASCII, Fill, ASCIIFill string
+	ANSI, Dark256, Light256, Bright           Color
 }
+
+// Label is the short word of the class.
+func (c Class) Label() string { return classTokens[c].Name }
+
+// Accounted reports whether an agent of the class is accounted for: its
+// claim holds, whoever the owner is.
+func (c Class) Accounted() bool { return c == ClassMine || c == ClassVerified || c == ClassOther }
 
 // Meaning explains the class in a sentence, for the detail pane and help.
 func (c Class) Meaning() string {
 	switch c {
 	case ClassMine:
 		return "a tag of your key holds"
+	case ClassVerified:
+		return "a tag of a key you trust holds"
 	case ClassOther:
 		return "a tag of another trusted owner holds"
 	case ClassInvalid:
@@ -56,8 +61,10 @@ func (c Class) severity() int {
 		return 1
 	case ClassOther:
 		return 2
+	case ClassVerified:
+		return 3
 	}
-	return 3
+	return 4
 }
 
 // severity orders agents for the default sort: an agent whose tag no longer
@@ -73,9 +80,9 @@ func (a *Agent) severity() int {
 // that cannot draw it.
 func (c Class) Symbol(ascii bool) string {
 	if ascii {
-		return [numClasses]string{"+", "~", "!", "?"}[c]
+		return classTokens[c].ASCII
 	}
-	return [numClasses]string{"●", "◐", "✗", "○"}[c]
+	return classTokens[c].Glyph
 }
 
 // Agent is one agent process and its verdict.

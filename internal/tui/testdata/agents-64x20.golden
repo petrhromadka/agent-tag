@@ -1,15 +1,15 @@
  agent-tag top     1 Agents   2 Log   3 Activity   4 Pending 3
- ● 2 mine   ◐ 1 other   ✗ 2 invalid   ○ 2 untagged     sort ve…
+ ✓ 2 mine   ◇ 1 other   × 2 invalid   ! 2 untagged     sort ve…
   VERDICT▾    AGENT      OWNER      PURPOSE        PID   UPTIME
-▶ ✗ invalid   release-…  Platform…  launcher…     5002   14m00s
-  ✗ invalid   evil       Platform…  binding-…     6002    3h00m
-  ○ untagged  Claude C…  –          –             7001    1d02h
-  ○ untagged  Aider      –          –             7420      48s
-  ◐ other     audit-bot  Acme Sec…  dependen…     6001    5m07s
-  ● mine      release-…  Platform…  release …     4243    2h14m
-  ● mine      review-b…  Platform…  pull req…     5120   31m00s
+▶ × invalid   release-…  Platform…  launcher…     5002   14m00s
+  × invalid   evil       Platform…  binding-…     6002    3h00m
+  ! untagged  Claude C…  –          –             7001    1d02h
+  ! untagged  Aider      –          –             7420      48s
+  ◇ other     audit-bot  Acme Sec…  dependen…     6001    5m07s
+  ✓ mine      release-…  Platform…  release …     4243    2h14m
+  ✓ mine      review-b…  Platform…  pull req…     5120   31m00s
 ─ detail ───────────────────────────────────────────────── 1/7 ─
-  verdict   ✗ invalid  it claims a tag, and the claim does not
+  verdict   × invalid  it claims a tag, and the claim does not
             hold (claim-invalid)
   why       launcher-not-genuine: the launcher /tmp/x/agent-tag
             (sha256

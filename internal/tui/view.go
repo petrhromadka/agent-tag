@@ -211,7 +211,7 @@ func (p *painter) posture() (long, short string, st Style) {
 		if gone {
 			lapses++
 		}
-		if !gone && (a.Class == ClassMine || a.Class == ClassOther) {
+		if !gone && a.Class.Accounted() {
 			accounted++
 		}
 	}
@@ -251,13 +251,13 @@ func (p *painter) gauge(x, y, w int, n [numClasses]int) int {
 	if total == 0 || w < 4 {
 		return x
 	}
-	// Solid blocks when color tells the classes apart; in mono each class has its own fill.
-	fills := [numClasses]string{"█", "█", "█", "█"}
-	switch {
-	case p.ascii:
-		fills = [numClasses]string{"#", "=", "x", "."}
-	case !p.th.Colors:
-		fills = [numClasses]string{"█", "▓", "▒", "░"}
+	// Each class has its own fill in every theme, so the bar reads with the colors stripped.
+	var fills [numClasses]string
+	for c := range fills {
+		fills[c] = classTokens[c].Fill
+		if p.ascii {
+			fills[c] = classTokens[c].ASCIIFill
+		}
 	}
 	// Largest remainder: every class with an agent gets at least one cell.
 	cells := [numClasses]int{}
@@ -289,7 +289,7 @@ func (p *painter) gauge(x, y, w int, n [numClasses]int) int {
 		used++
 	}
 	// Worst first, as the list is sorted.
-	for _, c := range []Class{ClassInvalid, ClassUntagged, ClassOther, ClassMine} {
+	for _, c := range []Class{ClassInvalid, ClassUntagged, ClassOther, ClassVerified, ClassMine} {
 		x = p.put(x, y, strings.Repeat(fills[c], cells[c]), p.th.Class[c])
 	}
 	return x
@@ -317,6 +317,9 @@ func (p *painter) summary() {
 		n := counts(m.data.Agents)
 		x := 1
 		for c := Class(0); c < numClasses; c++ {
+			if c == ClassVerified && n[c] == 0 {
+				continue // the class of a key you trust and do not own is rare: it shows when there is one
+			}
 			x = p.segs(x, 1, seg{c.Symbol(p.ascii) + " " + strconv.Itoa(n[c]) + " " + c.Label(), p.th.Class[c]}) + 3
 		}
 		if k := lapsed(m.data.Agents); k > 0 {
@@ -735,7 +738,7 @@ func (p *painter) agentCell(x, y int, c colSpec, a *Agent) {
 		text = Sanitize(a.Label())
 	case "OWNER":
 		text, st = Sanitize(a.Owner), p.th.Class[a.Class]
-		if a.Class == ClassMine || a.Class == ClassOther {
+		if a.Class.Accounted() {
 			st = p.th.Normal
 		}
 	case "PURPOSE", "PURPOSE / REASON":

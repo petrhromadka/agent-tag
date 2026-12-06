@@ -2,8 +2,8 @@
  2 launches, 1 finding, 12 requests without a launch id                  u quota use · g launch log
   VERDICT     AGENT        OWNER             REQ     FWD     REJ  LAST         LAUNCH
 ▶ ! finding   unknown-launch  deadbeef  the gateway saw 4 requests of a launch no launch log or te…
-  ● mine      release-bot  Platform team     148     146       2  11:59:20     0f3a9c5e
-  ◐ other     audit-bot    Acme Security       9       9       0  11:57:00     ! a771b0c2
+  ✓ mine      release-bot  Platform team     148     146       2  11:59:20     0f3a9c5e
+  ◇ other     audit-bot    Acme Security       9       9       0  11:57:00     ! a771b0c2
 
 
 

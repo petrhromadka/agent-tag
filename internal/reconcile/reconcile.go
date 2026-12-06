@@ -33,6 +33,10 @@ const (
 	Untagged     = "untagged"      // a catalog agent with no launcher among its ancestors
 )
 
+// AllVerdicts lists the verdicts, so that a test can check that every
+// renderer (internal/ui) has a color and a glyph for each of them.
+var AllVerdicts = []string{Verified, OtherOwner, ClaimInvalid, Untagged}
+
 // Reasons of a claim-invalid verdict.
 const (
 	ReasonLauncher     = "launcher-not-genuine"

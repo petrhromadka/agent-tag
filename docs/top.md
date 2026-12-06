@@ -29,23 +29,23 @@ The [help overlay](img/top/top-help.png) on a wide terminal.
 ## The Agents tab
 
 ```text
- agent-tag top  on build-1  │ ✗ 3/7 accounted for      1 Agents   2 Log   3 Activity   4 Pending 3
- ● 2 mine   ◐ 1 other   ✗ 2 invalid   ○ 2 untagged   ▒▒▒▒▒▒▒░░░░░░░▓▓▓███████          sort verdict
+ agent-tag top  on build-1  │ × 3/7 accounted for      1 Agents   2 Log   3 Activity   4 Pending 3
+ ✓ 2 mine   ◇ 1 other   × 2 invalid   ! 2 untagged   ▚▚▚▚▚▚▚░░░░░░░▒▒▒███████          sort verdict
   VERDICT▾    AGENT        OWNER          PURPOSE / REASON      TAG                 PID   UPTIME
-▶ ✗ invalid   release-bot  Platform team  launcher-not-genuine  agt2_56475aa7…     5002   14m00s
-  ✗ invalid   evil         Platform team  binding-mismatch:exe  agt2_56475aa7…     6002    3h00m
-  ○ untagged  Claude Code  –              –                     –                  7001    1d02h
-  ○ untagged  Aider        –              –                     –                  7420      48s
-  ◐ other     audit-bot    Acme Security  dependency audit      agt2_660e45fd…     6001    5m07s
-  ● mine      release-bot  Platform team  release automation    agt2_56475aa7…     4243    2h14m
-  ● mine      review-bot   Platform team  pull request review   agt2_56475aa7…     5120   31m00s
+▶ × invalid   release-bot  Platform team  launcher-not-genuine  agt2_56475aa7…     5002   14m00s
+  × invalid   evil         Platform team  binding-mismatch:exe  agt2_56475aa7…     6002    3h00m
+  ! untagged  Claude Code  –              –                     –                  7001    1d02h
+  ! untagged  Aider        –              –                     –                  7420      48s
+  ◇ other     audit-bot    Acme Security  dependency audit      agt2_660e45fd…     6001    5m07s
+  ✓ mine      release-bot  Platform team  release automation    agt2_56475aa7…     4243    2h14m
+  ✓ mine      review-bot   Platform team  pull request review   agt2_56475aa7…     5120   31m00s
 
 
 
 
 
 ─ detail ───────────────────────────────────────────────────────────────────────────────────── 1/7 ─
-  verdict   ✗ invalid  it claims a tag, and the claim does not hold (claim-invalid)
+  verdict   × invalid  it claims a tag, and the claim does not hold (claim-invalid)
   why       launcher-not-genuine: the launcher /tmp/x/agent-tag (sha256
             ffff0000ffff0000ffff0000ffff0000ffff0000ffff0000ffff0000ffff0000) is not a known
             agent-tag build
@@ -66,10 +66,12 @@ The [help overlay](img/top/top-help.png) on a wide terminal.
   many agents have no tag, else `all N accounted for`, with the count of agents whose valid tag
   still holds (a narrow terminal keeps the count, or drops the sentence).
 - **The summary line** counts the agents by verdict. The symbols and words are the whole story
-  without colors: `●` mine, `◐` other trusted owner, `✗` invalid claim, `○` untagged. Next to
+  without colors: `✓` mine, `○` verified (a key you trust that is not yours; the count shows when
+  there is one), `◇` other trusted owner, `×` invalid claim, `!` untagged. Next to
   the counts, when the line has room, a bar draws the fleet: each verdict its share, worst first,
-  in its own color; without color (the `mono` theme) each verdict has its own fill (`▒` invalid,
-  `░` untagged, `▓` other, `█` mine), and with `--charset ascii` it is `x . = #`.
+  in its own color and, in every theme, its own fill (`▚` invalid, `░` untagged, `▒` other,
+  `▓` verified, `█` mine), so it reads with the colors stripped; with `--charset ascii` the fills are
+  `x . = - #`. [Colors](#colors) has the table.
 - **The table** is sorted worst first: claims that do not hold, then untagged agents, then
   other owners', then yours. The `AGENT` column shows the agent the tag names, else the product
   the catalog recognizes by process name, else the process name. For a claim that does not hold,
@@ -84,10 +86,10 @@ The [help overlay](img/top/top-help.png) on a wide terminal.
   processes the agent started as a tree. Enter shows it full screen:
 
 ```text
- agent-tag top  on build-1  │ ✗ 3/7 accounted for      1 Agents   2 Log   3 Activity   4 Pending 3
- ● 2 mine   ◐ 1 other   ✗ 2 invalid   ○ 2 untagged   ▒▒▒▒▒▒▒░░░░░░░▓▓▓███████          sort verdict
+ agent-tag top  on build-1  │ × 3/7 accounted for      1 Agents   2 Log   3 Activity   4 Pending 3
+ ✓ 2 mine   ◇ 1 other   × 2 invalid   ! 2 untagged   ▚▚▚▚▚▚▚░░░░░░░▒▒▒███████          sort verdict
 ─ detail (Enter or Esc goes back) ──────────────────────────────────────────────────────────── 1/7 ─
-  verdict   ✗ invalid  it claims a tag, and the claim does not hold (claim-invalid)
+  verdict   × invalid  it claims a tag, and the claim does not hold (claim-invalid)
   why       launcher-not-genuine: the launcher /tmp/x/agent-tag (sha256
             ffff0000ffff0000ffff0000ffff0000ffff0000ffff0000ffff0000ffff0000) is not a known
             agent-tag build
@@ -127,11 +129,10 @@ The [help overlay](img/top/top-help.png) on a wide terminal.
 A claim that does not hold, selected:
 
 ```text
- agent-tag top  on build-1  │ ✗ 3/7 accounted for      1 Agents   2 Log   3 Activity   4 Pending 3
- ● 2 mine   ◐ 1 other   ✗ 2 invalid   ○ 2 untagged   ▒▒▒░░░▓▓████    sort verdict · filter: invalid
+ agent-tag top  on build-1  │ × 3/7 accounted for      1 Agents   2 Log   3 Activity   4 Pending 3
+ ✓ 2 mine   ◇ 1 other   × 2 invalid   ! 2 untagged   ▚▚▚▚░░░░▒▒████    sort verdict · filter: other
   VERDICT▾    AGENT        OWNER          PURPOSE / REASON      TAG                 PID   UPTIME
-  ✗ invalid   release-bot  Platform team  launcher-not-genuine  agt2_56475aa7…     5002   14m00s
-▶ ✗ invalid   evil         Platform team  binding-mismatch:exe  agt2_56475aa7…     6002    3h00m
+▶ ◇ other     audit-bot    Acme Security  dependency audit      agt2_660e45fd…     6001    5m07s
 
 
 
@@ -142,19 +143,20 @@ A claim that does not hold, selected:
 
 
 
-─ detail ───────────────────────────────────────────────────────────────────────────────────── 2/2 ─
-  verdict   ✗ invalid  it claims a tag, and the claim does not hold (claim-invalid)
-  why       binding-mismatch:exe: the launched process runs /tmp/x/evil (sha256:e1e1...; signature
-            not recorded); the tag allows sha256:c1c1...
-  atlas     AML.T0010.001 Software; AML.T0074 Masquerading
-  mitigate  AML.M0013 Code Signing; AML.M0014 Verify AI Artifacts
-  owasp     ASI03 Identity and Privilege Abuse; ASI04 Agentic Supply Chain Vulnerabilities;
-            LLM03:2025 Supply Chain; NHI9:2025 NHI Reuse
-  tag       agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815 [claims your key]
-  owner     Platform team
-  process   evil pid 6002 · started 2026-12-05 09:00:00 (3h00m ago) · account builder (1001)
-  launch    run · key 56475aa75463474c0285df5dbf2bcab7
-            … 3 more lines: Enter shows all
+
+─ detail ───────────────────────────────────────────────────────────────────────────────────── 1/1 ─
+  verdict   ◇ other  a tag of another trusted owner holds (other-owner)
+  tag       agt2_660e45fdcfe7ec4e450330e0bd437be6_ff6554eed4f5ce71
+  owner     Acme Security · agent audit-bot · for dependency audit
+  process   gemini pid 6001 · started 2026-12-05 11:54:53 (5m07s ago) · account builder (1001)
+  launch    run · by pid 6000 agent-tag · key 660e45fdcfe7ec4e450330e0bd437be6
+  image     /usr/local/bin/gemini
+  started   no other process
+
+
+
+
+
                                                             n: 1 note · scanned 12:00:00 · every 3s
  ↑↓ select  Enter detail  s sort  f filter  / search  Tab log  p pause  r refresh   ? help  q quit
 ```
@@ -164,17 +166,17 @@ detail pane wraps:
 
 ```text
  agent-tag top     1 Agents   2 Log   3 Activity   4 Pending 3
- ● 2 mine   ◐ 1 other   ✗ 2 invalid   ○ 2 untagged     sort ve…
+ ✓ 2 mine   ◇ 1 other   × 2 invalid   ! 2 untagged     sort ve…
   VERDICT▾    AGENT      OWNER      PURPOSE        PID   UPTIME
-▶ ✗ invalid   release-…  Platform…  launcher…     5002   14m00s
-  ✗ invalid   evil       Platform…  binding-…     6002    3h00m
-  ○ untagged  Claude C…  –          –             7001    1d02h
-  ○ untagged  Aider      –          –             7420      48s
-  ◐ other     audit-bot  Acme Sec…  dependen…     6001    5m07s
-  ● mine      release-…  Platform…  release …     4243    2h14m
-  ● mine      review-b…  Platform…  pull req…     5120   31m00s
+▶ × invalid   release-…  Platform…  launcher…     5002   14m00s
+  × invalid   evil       Platform…  binding-…     6002    3h00m
+  ! untagged  Claude C…  –          –             7001    1d02h
+  ! untagged  Aider      –          –             7420      48s
+  ◇ other     audit-bot  Acme Sec…  dependen…     6001    5m07s
+  ✓ mine      release-…  Platform…  release …     4243    2h14m
+  ✓ mine      review-b…  Platform…  pull req…     5120   31m00s
 ─ detail ───────────────────────────────────────────────── 1/7 ─
-  verdict   ✗ invalid  it claims a tag, and the claim does not
+  verdict   × invalid  it claims a tag, and the claim does not
             hold (claim-invalid)
   why       launcher-not-genuine: the launcher /tmp/x/agent-tag
             (sha256
@@ -202,23 +204,23 @@ logged and alerted), `revoked: denied` (watch may not end an agent of another ac
 time and the record's explanation.
 
 ```text
- agent-tag top  on build-1  │ ✗ 0/7 accounted for      1 Agents   2 Log   3 Activity   4 Pending 3
- ● 2 mine   ◐ 1 other   ✗ 2 invalid   ○ 2 untagged   ⚠ 3 lapsed   ▒▒▒▒▒░░░░░▓▓█████    sort verdict
+ agent-tag top  on build-1  │ × 0/7 accounted for      1 Agents   2 Log   3 Activity   4 Pending 3
+ ✓ 2 mine   ◇ 1 other   × 2 invalid   ! 2 untagged   ⚠ 3 lapsed   ▚▚▚▚▚░░░░░▒▒█████    sort verdict
   VERDICT▾    AGENT        OWNER          PURPOSE / REASON       TAG                 PID   UPTIME
-▶ ● mine      release-bot  Platform team  revoked: reported      agt2_56475aa7…     4243    2h14m
-  ● mine      review-bot   Platform team  expired: not enforced  agt2_56475aa7…     5120   31m00s
-  ◐ other     audit-bot    Acme Security  revoked: denied        agt2_660e45fd…     6001    5m07s
-  ✗ invalid   release-bot  Platform team  launcher-not-genuine   agt2_56475aa7…     5002   14m00s
-  ✗ invalid   evil         Platform team  binding-mismatch:exe   agt2_56475aa7…     6002    3h00m
-  ○ untagged  Claude Code  –              –                      –                  7001    1d02h
-  ○ untagged  Aider        –              –                      –                  7420      48s
+▶ ✓ mine      release-bot  Platform team  revoked: reported      agt2_56475aa7…     4243    2h14m
+  ✓ mine      review-bot   Platform team  expired: not enforced  agt2_56475aa7…     5120   31m00s
+  ◇ other     audit-bot    Acme Security  revoked: denied        agt2_660e45fd…     6001    5m07s
+  × invalid   release-bot  Platform team  launcher-not-genuine   agt2_56475aa7…     5002   14m00s
+  × invalid   evil         Platform team  binding-mismatch:exe   agt2_56475aa7…     6002    3h00m
+  ! untagged  Claude Code  –              –                      –                  7001    1d02h
+  ! untagged  Aider        –              –                      –                  7420      48s
 
 
 
 
 
 ─ detail ───────────────────────────────────────────────────────────────────────────────────── 1/7 ─
-  verdict   ● mine  the claim held when the agent started, and its tag no longer holds (verified)
+  verdict   ✓ mine  the claim held when the agent started, and its tag no longer holds (verified)
   enforce   reported (report mode) 2026-12-05 11:59:20
   because   revoked: the tag was revoked at 2026-12-05T11:58:30Z, while the agent runs; report
             mode: the agent was not stopped
@@ -235,10 +237,10 @@ time and the record's explanation.
 ```
 
 ```text
- agent-tag top  on build-1  │ ✗ 0/7 accounted for      1 Agents   2 Log   3 Activity   4 Pending 3
- ● 2 mine   ◐ 1 other   ✗ 2 invalid   ○ 2 untagged   ⚠ 3 lapsed   ▒▒▒▒▒░░░░░▓▓█████    sort verdict
+ agent-tag top  on build-1  │ × 0/7 accounted for      1 Agents   2 Log   3 Activity   4 Pending 3
+ ✓ 2 mine   ◇ 1 other   × 2 invalid   ! 2 untagged   ⚠ 3 lapsed   ▚▚▚▚▚░░░░░▒▒█████    sort verdict
 ─ detail (Enter or Esc goes back) ──────────────────────────────────────────────────────────── 1/7 ─
-  verdict   ● mine  the claim held when the agent started, and its tag no longer holds (verified)
+  verdict   ✓ mine  the claim held when the agent started, and its tag no longer holds (verified)
   enforce   reported (report mode) 2026-12-05 11:59:20
   because   revoked: the tag was revoked at 2026-12-05T11:58:30Z, while the agent runs; report
             mode: the agent was not stopped
@@ -271,21 +273,21 @@ The Log tab shows the `enforced` records next to the others; their VERDICT colum
 outcome:
 
 ```text
- agent-tag top  on build-1  │ ✗ 0/7 accounted for      1 Agents   2 Log   3 Activity   4 Pending 3
+ agent-tag top  on build-1  │ × 0/7 accounted for      1 Agents   2 Log   3 Activity   4 Pending 3
  9 launch log records            g gateway view · /home/alice/.local/state/agent-tag/launches.jsonl
   TIME         EVENT         VERDICT     AGENT        OWNER              PID  DETAIL
 ▶ 11:59:48     enforced      denied      gemini       Acme Security     6001  revoked: denied (sto…
   11:59:30     enforced      terminated  codex        Platform team     5990  revoked: terminated …
   11:59:20     enforced      reported    claude       Platform team     4243  revoked: reported (r…
-  11:59:12     agent-start   ○ untagged  Aider        –                 7420  no launcher
+  11:59:12     agent-start   ! untagged  Aider        –                 7420  no launcher
   11:58:00     stop          –           –            –                 5990  exit 0
   11:54:53     start         –           gemini       Acme Security     6001  tag agt2_660e45fd…
-  11:51:00     refused       ✗ refused   release-bot  Platform team        –  tag revoked: agt2_56…
-  11:46:00     agent-start   ✗ invalid   Claude Code  Platform team     5002  launcher-not-genuine…
+  11:51:00     refused       × refused   release-bot  Platform team        –  tag revoked: agt2_56…
+  11:46:00     agent-start   × invalid   Claude Code  Platform team     5002  launcher-not-genuine…
   09:46:00     start         –           claude       Platform team     4243  tag agt2_56475aa7…
 ─ detail ───────────────────────────────────────────────────────────────────────────────────── 1/9 ─
   event     enforced 2026-12-05 11:59:48
-  verdict   ◐ other  a tag of another trusted owner holds (other-owner)
+  verdict   ◇ other  a tag of another trusted owner holds (other-owner)
   why       revoked: not permitted to end process 6001, which runs as audit (1002)
   enforce   denied (stop mode)
   tag       agt2_660e45fdcfe7ec4e450330e0bd437be6_ff6554eed4f5ce71
@@ -307,13 +309,13 @@ or on the machine that has the approver key. It reads the approvals directory (`
 default `$AGENT_TAG_APPROVALS` or `approvals/` next to the action log) every refresh.
 
 ```text
- agent-tag top  on build-1  │ ✗ 3/7 accounted for      1 Agents   2 Log   3 Activity   4 Pending 3
+ agent-tag top  on build-1  │ × 3/7 accounted for      1 Agents   2 Log   3 Activity   4 Pending 3
  3 pending, 1 approved                                 /home/alice/.local/state/agent-tag/approvals
   ASKED        STATE       WHERE    WHAT                                 RULE                 TIMES
 ▶ 11:59:20     ⏸ pending   hook     Bash: git push origin main --force…  git-push                 3
   11:58:00     ⏸ pending   hook     Write: /etc/hosts                    outside-workspace        1
   11:57:00     ⏸ pending   gateway  gateway: POST /anthropic/v1/messag…  opus-needs-approval      5
-  11:52:00     ● approved  hook     Bash: terraform apply -auto-approve  infra                    2
+  11:52:00     ✓ approved  hook     Bash: terraform apply -auto-approve  infra                    2
 
 
 
@@ -337,7 +339,7 @@ default `$AGENT_TAG_APPROVALS` or `approvals/` next to the action log) every ref
 Enter shows a request in full:
 
 ```text
- agent-tag top  on build-1  │ ✗ 3/7 accounted for      1 Agents   2 Log   3 Activity   4 Pending 3
+ agent-tag top  on build-1  │ × 3/7 accounted for      1 Agents   2 Log   3 Activity   4 Pending 3
  3 pending, 1 approved                                 /home/alice/.local/state/agent-tag/approvals
 ─ detail (Enter or Esc goes back) ──────────────────────────────────────────────────────────── 1/4 ─
   state     ⏸ pending  the hook refused the call until a person approves it
@@ -383,21 +385,21 @@ exit status, and the `agent-start`, `agent-change`, `agent-stop` and `enforced` 
 log: running `top` next to `watch` is fine. `--launch-log FILE` shows another file.
 
 ```text
- agent-tag top  on build-1  │ ✗ 3/7 accounted for      1 Agents   2 Log   3 Activity   4 Pending 3
+ agent-tag top  on build-1  │ × 3/7 accounted for      1 Agents   2 Log   3 Activity   4 Pending 3
  6 launch log records            g gateway view · /home/alice/.local/state/agent-tag/launches.jsonl
   TIME         EVENT         VERDICT     AGENT        OWNER              PID  DETAIL
-▶ 11:59:12     agent-start   ○ untagged  Aider        –                 7420  no launcher
+▶ 11:59:12     agent-start   ! untagged  Aider        –                 7420  no launcher
   11:58:00     stop          –           –            –                 5990  exit 0
   11:54:53     start         –           gemini       Acme Security     6001  tag agt2_660e45fd…
-  11:51:00     refused       ✗ refused   release-bot  Platform team        –  tag revoked: agt2_56…
-  11:46:00     agent-start   ✗ invalid   Claude Code  Platform team     5002  launcher-not-genuine…
+  11:51:00     refused       × refused   release-bot  Platform team        –  tag revoked: agt2_56…
+  11:46:00     agent-start   × invalid   Claude Code  Platform team     5002  launcher-not-genuine…
   09:46:00     start         –           claude       Platform team     4243  tag agt2_56475aa7…
 
 
 
 ─ detail ───────────────────────────────────────────────────────────────────────────────────── 1/6 ─
   event     agent-start 2026-12-05 11:59:12
-  verdict   ○ untagged  a known agent with no agent-tag launcher (untagged)
+  verdict   ! untagged  a known agent with no agent-tag launcher (untagged)
   why       no launcher
   owner     agent Aider
   process   pid 7420 · host build-1
@@ -416,16 +418,16 @@ artifact that no allow-list approves; one it let through is a `config` record wi
 were.
 
 ```text
- agent-tag top  on build-1  │ ✗ 3/7 accounted for      1 Agents   2 Log   3 Activity   4 Pending 3
+ agent-tag top  on build-1  │ × 3/7 accounted for      1 Agents   2 Log   3 Activity   4 Pending 3
  8 launch log records            g gateway view · /home/alice/.local/state/agent-tag/launches.jsonl
   TIME         EVENT         VERDICT     AGENT        OWNER              PID  DETAIL
-▶ 11:59:20     refused       ✗ refused   ci-bot       Platform team        –  config: the project …
+▶ 11:59:20     refused       × refused   ci-bot       Platform team        –  config: the project …
   11:58:50     config        –           claude       Platform team        –  config: 2 on no allo…
-  11:59:12     agent-start   ○ untagged  Aider        –                 7420  no launcher
+  11:59:12     agent-start   ! untagged  Aider        –                 7420  no launcher
   11:58:00     stop          –           –            –                 5990  exit 0
   11:54:53     start         –           gemini       Acme Security     6001  tag agt2_660e45fd…
-  11:51:00     refused       ✗ refused   release-bot  Platform team        –  tag revoked: agt2_56…
-  11:46:00     agent-start   ✗ invalid   Claude Code  Platform team     5002  launcher-not-genuine…
+  11:51:00     refused       × refused   release-bot  Platform team        –  tag revoked: agt2_56…
+  11:46:00     agent-start   × invalid   Claude Code  Platform team     5002  launcher-not-genuine…
   09:46:00     start         –           claude       Platform team     4243  tag agt2_56475aa7…
 
 ─ detail ───────────────────────────────────────────────────────────────────────────────────── 1/8 ─
@@ -462,8 +464,8 @@ log empty.
  2 launches, 1 finding, 12 requests without a launch id                  u quota use · g launch log
   VERDICT     AGENT        OWNER             REQ     FWD     REJ  LAST         LAUNCH
 ▶ ! finding   unknown-launch  deadbeef  the gateway saw 4 requests of a launch no launch log or te…
-  ● mine      release-bot  Platform team     148     146       2  11:59:20     0f3a9c5e
-  ◐ other     audit-bot    Acme Security       9       9       0  11:57:00     ! a771b0c2
+  ✓ mine      release-bot  Platform team     148     146       2  11:59:20     0f3a9c5e
+  ◇ other     audit-bot    Acme Security       9       9       0  11:57:00     ! a771b0c2
 
 
 
@@ -534,26 +536,26 @@ the tool, its class, what it was about (the program of a shell command, a file p
 MCP server and tool), the result and how long the tool ran.
 
 ```text
- agent-tag top  on build-1  │ ✗ 3/7 accounted for      1 Agents   2 Log   3 Activity   4 Pending 3
+ agent-tag top  on build-1  │ × 3/7 accounted for      1 Agents   2 Log   3 Activity   4 Pending 3
  10 tool calls   1 failed   1 refused   2 prompts                         hook 7 · otel 4 · 2 files
   TIME         SRC    AGENT        TOOL               CLASS   WHAT               RESULT        TOOK
 ▶ 11:59:55     hook   release-bot  Bash               shell   go                 running          –
   11:59:40     hook   release-bot  mcp__memory__cre…  mcp     memory/create_en…  ok           600ms
   11:59:15     hook   release-bot  Edit               file    /work/src/releas…  ok           100ms
   11:58:50     otel   review-bot   create_entities    mcp     memory/create_en…  ok           100ms
-  11:58:30     hook   release-bot  Bash               shell   npm                ✗ error        32s
+  11:58:30     hook   release-bot  Bash               shell   npm                × error        32s
   11:58:20     hook   audit-bot    web_fetch          web     docs.example.com   running          –
   11:58:10     hook   release-bot  Read               file    /work/README.md    ok           200ms
   11:57:58     both   release-bot  Bash               shell   git                ok              3s
   11:57:40     otel   release-bot  user_prompt        prompt  62 characters      –                –
-  11:56:10     otel   review-bot   shell              shell   –                  ✗ denied         –
+  11:56:10     otel   review-bot   shell              shell   –                  × denied         –
   11:55:02     otel   review-bot   shell              shell   git                ok           300ms
   11:55:00     otel   review-bot   user_prompt        prompt  28 characters      –                –
 ─ detail ──────────────────────────────────────────────────────────────────────────────────── 1/12 ─
   call      Bash · class shell · summary go
   result    running
   decision  allow · event PreToolUse
-  agent     ● mine  release-bot · owner Platform team · pid 4243
+  agent     ✓ mine  release-bot · owner Platform team · pid 4243
   tag       agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815
   time      2026-12-05 11:59:55
   source    the agent's tool hook · host build-1
@@ -573,13 +575,13 @@ Enter shows a call in full: the decision, the agent and its verdict, the tag, th
 ids, and the launch id that joins it to the launch log, the gateway log and the EDR telemetry.
 
 ```text
- agent-tag top  on build-1  │ ✗ 3/7 accounted for      1 Agents   2 Log   3 Activity   4 Pending 3
+ agent-tag top  on build-1  │ × 3/7 accounted for      1 Agents   2 Log   3 Activity   4 Pending 3
  10 tool calls   1 failed   1 refused   2 prompts                         hook 7 · otel 4 · 2 files
 ─ detail (Enter or Esc goes back) ─────────────────────────────────────────────────────────── 2/12 ─
   call      mcp__memory__create_entities · class mcp · summary memory/create_entities
   result    ok
   decision  allow · event PreToolUse
-  agent     ● mine  release-bot · owner Platform team · pid 4243
+  agent     ✓ mine  release-bot · owner Platform team · pid 4243
   tag       agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815
   time      2026-12-05 11:59:40, ran 600ms
   source    the agent's tool hook · host build-1
@@ -612,10 +614,10 @@ detail of the agent, one line per matcher: what the owner allowed and denied. It
 read from the signed tag, shown after the signature verified.
 
 ```text
- agent-tag top  on build-1  │ ✗ 3/7 accounted for      1 Agents   2 Log   3 Activity   4 Pending 3
- ● 2 mine   ◐ 1 other   ✗ 2 invalid   ○ 2 untagged   ▒▒▒▒░░░▓▓████    sort verdict · search: "4243"
+ agent-tag top  on build-1  │ × 3/7 accounted for      1 Agents   2 Log   3 Activity   4 Pending 3
+ ✓ 2 mine   ◇ 1 other   × 2 invalid   ! 2 untagged   ▚▚▚▚░░░▒▒████    sort verdict · search: "4243"
 ─ detail (Enter or Esc goes back) ──────────────────────────────────────────────────────────── 1/1 ─
-  verdict   ● mine  a tag of your key holds (verified)
+  verdict   ✓ mine  a tag of your key holds (verified)
   tag       agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815
   owner     Platform team · agent release-bot · for release automation
   scope     tools: deny WebFetch
@@ -653,12 +655,12 @@ failed (`paths.deny`), whose scope it is (the tag, a receipt, or a rule of the h
 value, redacted and cut.
 
 ```text
- agent-tag top  on build-1  │ ✗ 3/7 accounted for      1 Agents   2 Log   3 Activity   4 Pending 3
+ agent-tag top  on build-1  │ × 3/7 accounted for      1 Agents   2 Log   3 Activity   4 Pending 3
  3 tool calls   1 refused   1 would be refused                                     hook 3 · 2 files
   TIME         SRC    AGENT        TOOL      CLASS   WHAT          RESULT        TOOK
 ▶ 11:59:50     hook   release-bot  Bash      shell   cat           running          –
   11:59:40     hook   release-bot  WebFetch  web     evil.example  would deny   500ms
-  11:59:30     hook   release-bot  Bash      shell   cat           ✗ denied         –
+  11:59:30     hook   release-bot  Bash      shell   cat           × denied         –
 
 
 
@@ -674,7 +676,7 @@ value, redacted and cut.
   decision  allow · event PreToolUse
   scope     part of the command could not be read · shell.cannot-tell · by tag · parameter
             expansion
-  agent     ● mine  release-bot · owner Platform team · pid 4243
+  agent     ✓ mine  release-bot · owner Platform team · pid 4243
   tag       agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815
   time      2026-12-05 11:59:50
   source    the agent's tool hook · host build-1
@@ -686,7 +688,7 @@ value, redacted and cut.
 ```
 
 ```text
- agent-tag top  on build-1  │ ✗ 3/7 accounted for      1 Agents   2 Log   3 Activity   4 Pending 3
+ agent-tag top  on build-1  │ × 3/7 accounted for      1 Agents   2 Log   3 Activity   4 Pending 3
  3 tool calls   1 refused   1 would be refused                                     hook 3 · 2 files
 ─ detail (Enter or Esc goes back) ──────────────────────────────────────────────────────────── 3/3 ─
   call      Bash · class shell · summary cat
@@ -694,7 +696,7 @@ value, redacted and cut.
   decision  denied:scope · event PreToolUse
   scope     refused by the tool scope · paths.deny · by tag · /home/builder/.ssh/id_ed25519 matches
             the deny entry "~/.ssh/*"
-  agent     ● mine  release-bot · owner Platform team · pid 4243
+  agent     ✓ mine  release-bot · owner Platform team · pid 4243
   tag       agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815
   time      2026-12-05 11:59:30
   source    the agent's tool hook · host build-1
@@ -759,30 +761,30 @@ columns; any key closes it.
 | `q` `Ctrl-C` | Quit. A `SIGTERM` or a closed terminal also quits and restores the terminal. |
 
 ```text
- agent-tag top  on build-1  │ ✗ 3/7 accounted for      1 Agents   2 Log   3 Activity   4 Pending 3
- ● 2 mine   ◐ 1 other   ✗ 2 invalid   ○ 2 untagged   ▒▒▒▒▒▒▒░░░░░░░▓▓▓███████          sort verdict
-  VERDICT▾    AGENT        OWNER          PURPOSE / REASON      TAG                 PID   UPTIME
-▶ ✗ invalid ┌─ agent-tag top: keys ────────────────────────────────────────────────────┐  14m00s
-  ✗ invalid │ Move                                                                     │   3h00m
-  ○ untagged│ ↑ ↓  j k      select a row; PgUp PgDn page, Home End jump                │   1d02h
-  ○ untagged│ Tab  1 2 3 4  Agents, Log, Activity and Pending tabs                     │     48s
-  ◐ other   │ Enter  d      full detail of the selected row; [ ] step through rows     │   5m07s
-  ● mine    │ Find                                                                     │   2h14m
-  ● mine    │ s  S          sort the agents by the next column; reverse it             │  31m00s
-            │ f             filter by verdict, kind (log), tool class (activity) or s… │
+ agent-tag top  on build-1  │ × 3/7 accounted for      1 Agents   2 Log   3 Activity   4 Pending 3
+ ✓ 2 mine   ◇ 1 other   × 2 invalid   ! 2 untagged   ▚▚▚▚▚▚▚░░░░░░░▒▒▒███████          sort verdict
+  VERDICT▾  ┌─ agent-tag top: keys ────────────────────────────────────────────────────┐  UPTIME
+▶ × invalid │ Move                                                                     │  14m00s
+  × invalid │ ↑ ↓  j k      select a row; PgUp PgDn page, Home End jump                │   3h00m
+  ! untagged│ Tab  1 2 3 4  Agents, Log, Activity and Pending tabs                     │   1d02h
+  ! untagged│ Enter  d      full detail of the selected row; [ ] step through rows     │     48s
+  ◇ other   │ Find                                                                     │   5m07s
+  ✓ mine    │ s  S          sort the agents by the next column; reverse it             │   2h14m
+  ✓ mine    │ f             filter by verdict, kind (log), tool class (activity) or s… │  31m00s
             │ /             search; Esc clears the search and the filter               │
             │ g  u          Log tab: gateway view; u: quota use and refusals           │
             │ Screen                                                                   │
             │ p  r          pause the refresh; refresh now                             │
-─ detail ───│ +  -          refresh faster or slower                                   │────── 1/7 ─
-  verdict   │ t             next color theme (NO_COLOR picks mono)                     │
-  why       │ n             notes of the last scan; Ctrl-L redraws                     │
-            │ q             quit                                                       │nown
-            │ Verdicts                                                                 │
-  atlas     │ ● mine        a tag of your key holds                                    │
-  mitigate  │ ◐ other       a tag of another trusted owner holds                       │
-  owasp     │ ✗ invalid     it claims a tag, and the claim does not hold               │es;
-            │ ○ untagged    a known agent with no agent-tag launcher                   │
+            │ +  -          refresh faster or slower                                   │
+─ detail ───│ t             next color theme (NO_COLOR picks mono)                     │────── 1/7 ─
+  verdict   │ n             notes of the last scan; Ctrl-L redraws                     │
+  why       │ q             quit                                                       │
+            │ Verdicts                                                                 │nown
+            │ ✓ mine        a tag of your key holds                                    │
+  atlas     │ ○ verified    a tag of a key you trust holds                             │
+  mitigate  │ ◇ other       a tag of another trusted owner holds                       │
+  owasp     │ × invalid     it claims a tag, and the claim does not hold               │es;
+            │ ! untagged    a known agent with no agent-tag launcher                   │
   tag       ├──────────────────────────────────────────────────────────────────────────┤
   owner     │ any key closes, q quits · line 2 draws the fleet, worst first            │
   process   └──────────────────────────────────────────────────────────────────────────┘ (1001)
@@ -793,12 +795,33 @@ columns; any key closes it.
 
 ## Colors
 
+`top` draws the five verdicts as the dashboard and the report do: the same word, glyph and hue, from one
+table (`internal/ui/tokens.go`, see [the dashboard](dashboard.md#the-verdict-language)). Every theme
+gives each verdict its own fill in the fleet bar as well, so the bar reads with the colors stripped.
+
+<!-- ui:begin colours -->
+| Verdict | Glyph | Color | Mark in light and dark | In `top`: color, bar fill, ASCII | What it says |
+| --- | --- | --- | --- | --- | --- |
+| Claim invalid | `×` | red | `#d12f2f` `#ef6b6b` | red, `▚`, `x` `x` | Claims a tag it has no right to |
+| Untagged | `!` | amber | `#b86e00` `#f0a92e` | yellow, `░`, `!` `.` | A known agent that runs with no tag |
+| Other owner | `◇` | violet | `#6552d0` `#8f82f0` | magenta, `▒`, `~` `=` | A valid tag of another trusted owner |
+| Verified | `○` | teal | `#14788c` `#3bb6c9` | cyan, `▓`, `o` `-` | A valid tag of a key you trust |
+| Mine | `✓` | green | `#178a49` `#3fc47a` | green, `█`, `+` `#` | A valid tag of your own key |
+
+| Gateway decision | Color | Mark in light and dark |
+| --- | --- | --- |
+| Let through | green | `#178a49` `#3fc47a` |
+| Refused | red, always hatched | `#d12f2f` `#ef6b6b` |
+| Error | amber | `#b86e00` `#f0a92e` |
+| Would refuse | violet | `#6552d0` `#8f82f0` |
+<!-- ui:end colours -->
+
 The default theme, `ansi`, uses your terminal's own sixteen colors, so it follows your palette,
 light or dark. `--theme` picks another one, and `t` cycles through them while the view runs:
 
 | Theme | For |
 | --- | --- |
-| `ansi` | The default: the terminal's palette. Green mine, cyan other, bold red invalid, yellow untagged. |
+| `ansi` | The default: the terminal's palette. Green mine, cyan verified, magenta other, bold red invalid, yellow untagged. |
 | `dark` | 256 colors tuned for a dark background. |
 | `light` | 256 colors tuned for a light background. |
 | `contrast` | Bright colors, bold text and reverse-video verdict badges, for projectors and low-contrast displays. |
@@ -811,7 +834,7 @@ variable, then `NO_COLOR`, then the default. The plain table never has colors.
 
 Symbols and lines are Unicode when the locale is UTF-8 (and on Windows Terminal and other modern
 Windows consoles), and ASCII otherwise (the Linux console, `LANG=C`, the old Windows console
-host): `+ ~ ! ?` for the four verdicts, `-` and `|` for lines. `--charset unicode` or `ascii`
+host): `+ o ~ x !` for mine, verified, other, invalid and untagged, `-` and `|` for lines. `--charset unicode` or `ascii`
 forces one.
 
 ## The plain table
@@ -823,13 +846,13 @@ sequences, and the notes on stderr:
 7 agents on build-1: 2 mine, 1 other, 2 invalid, 2 untagged
 3 requests waiting for an approval: agent-tag approve --list
 VERDICT     AGENT        OWNER          PURPOSE / REASON      TAG                 PID   UPTIME
-✗ invalid   release-bot  Platform team  launcher-not-genuine  agt2_56475aa7…     5002   14m00s
-✗ invalid   evil         Platform team  binding-mismatch:exe  agt2_56475aa7…     6002    3h00m
-○ untagged  Claude Code  –              –                     –                  7001    1d02h
-○ untagged  Aider        –              –                     –                  7420      48s
-◐ other     audit-bot    Acme Security  dependency audit      agt2_660e45fd…     6001    5m07s
-● mine      release-bot  Platform team  release automation    agt2_56475aa7…     4243    2h14m
-● mine      review-bot   Platform team  pull request review   agt2_56475aa7…     5120   31m00s
+× invalid   release-bot  Platform team  launcher-not-genuine  agt2_56475aa7…     5002   14m00s
+× invalid   evil         Platform team  binding-mismatch:exe  agt2_56475aa7…     6002    3h00m
+! untagged  Claude Code  –              –                     –                  7001    1d02h
+! untagged  Aider        –              –                     –                  7420      48s
+◇ other     audit-bot    Acme Security  dependency audit      agt2_660e45fd…     6001    5m07s
+✓ mine      release-bot  Platform team  release automation    agt2_56475aa7…     4243    2h14m
+✓ mine      review-bot   Platform team  pull request review   agt2_56475aa7…     5120   31m00s
 invalid: pid 5002 release-bot - launcher-not-genuine: the launcher /tmp/x/agent-tag (sha256 ffff0000ffff0000ffff0000ffff0000ffff0000ffff0000ffff0000ffff0000) is not a known agent-tag build
 invalid: pid 6002 evil - binding-mismatch:exe: the launched process runs /tmp/x/evil (sha256:e1e1...; signature not recorded); the tag allows sha256:c1c1...
 ```

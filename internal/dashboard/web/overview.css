@@ -187,6 +187,9 @@ a.ov-row:hover .ov-row-go { color: var(--text); }
 .ov-stat[data-tone="good"] { --s: var(--mine-ink); }
 .ov-stat[data-tone="warn"] { --s: var(--untagged-ink); }
 .ov-stat[data-tone="bad"] { --s: var(--invalid-ink); }
+.ov-stat[data-tone="through"] { --s: var(--traffic-through-ink); }
+.ov-stat[data-tone="refused"] { --s: var(--traffic-refused-ink); }
+.ov-stat[data-tone="error"] { --s: var(--traffic-error-ink); }
 .ov-stat-n { font-size: var(--fs-xl); font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; color: var(--s); }
 .ov-stat[data-zero="1"] .ov-stat-n { color: var(--muted); font-weight: 600; }
 .ov-stat-l { font-size: var(--fs-xs); color: var(--muted); font-weight: 500; overflow-wrap: anywhere; }

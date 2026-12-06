@@ -173,6 +173,32 @@ the scan found; the allow-list decisions were made when the inventory ran.
 When a report goes to stdout (`--md -`), the summary and file names go to stderr, so a pipe carries
 only the report.
 
+## Colors and glyphs
+
+The report draws a verdict as the dashboard and `agent-tag top` do: the same word, glyph and color,
+from one table (`internal/ui/tokens.go`, see [the dashboard](dashboard.md#the-verdict-language)).
+The glyph stands before the word on a badge, a tile label and a legend swatch, so a printout in
+black and white reads too. The report groups agents by the four verdicts of the reconciler, so an agent
+of your own key is a *Verified* agent that carries a green `✓ mine` chip; `top` and the dashboard
+show it as its own class.
+
+<!-- ui:begin colours -->
+| Verdict | Glyph | Color | Mark in light and dark | In `top`: color, bar fill, ASCII | What it says |
+| --- | --- | --- | --- | --- | --- |
+| Claim invalid | `×` | red | `#d12f2f` `#ef6b6b` | red, `▚`, `x` `x` | Claims a tag it has no right to |
+| Untagged | `!` | amber | `#b86e00` `#f0a92e` | yellow, `░`, `!` `.` | A known agent that runs with no tag |
+| Other owner | `◇` | violet | `#6552d0` `#8f82f0` | magenta, `▒`, `~` `=` | A valid tag of another trusted owner |
+| Verified | `○` | teal | `#14788c` `#3bb6c9` | cyan, `▓`, `o` `-` | A valid tag of a key you trust |
+| Mine | `✓` | green | `#178a49` `#3fc47a` | green, `█`, `+` `#` | A valid tag of your own key |
+
+| Gateway decision | Color | Mark in light and dark |
+| --- | --- | --- |
+| Let through | green | `#178a49` `#3fc47a` |
+| Refused | red, always hatched | `#d12f2f` `#ef6b6b` |
+| Error | amber | `#b86e00` `#f0a92e` |
+| Would refuse | violet | `#6552d0` `#8f82f0` |
+<!-- ui:end colours -->
+
 ## Reading the verdicts
 
 A report shows the verdicts; it does not add trust to them. *Verified* means what it means in
