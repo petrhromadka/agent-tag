@@ -1,3 +1,3 @@
 $ exit 0
 --- stdout
-revoked agt2_kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk_rrrrrrrrrrrrrrrr (list kkkkkkkkkkkk, seq 1)
+revoked agt2_kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk_rrrrrrrrrrrrrrrr (list kkkkkkkkkkkk, seq 1) and status list seq 2

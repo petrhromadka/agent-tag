@@ -6,6 +6,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/petrhromadka/agent-tag/internal/statuslist"
 	"github.com/petrhromadka/agent-tag/internal/tag"
 )
 
@@ -24,6 +25,14 @@ type Trust struct {
 	// of the tag's owner key and the time, and an error refuses the request
 	// with the reason revocations-stale. Nil means no requirement.
 	Fresh func(kid string, now time.Time) error
+	// Status answers for the Token Status Lists (RFC-to-be 10100) the owners
+	// published: a tag with a status claim whose list says "not valid" is
+	// refused as revoked. Nil means no lists are consulted.
+	Status statuslist.Source
+	// FreshStatus is Fresh for the status list a tag points at: an error
+	// refuses the request with the reason revocations-stale. Nil means no
+	// requirement.
+	FreshStatus func(kid string, ref statuslist.Ref, now time.Time) error
 	// Mine reports whether a key fingerprint is one of the gateway
 	// operator's own keys. A valid proof for another trusted key gets the
 	// verdict other-owner. Nil means every trusted key is the operator's.

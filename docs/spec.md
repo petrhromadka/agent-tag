@@ -108,6 +108,7 @@ The payload is a JSON object with these members:
 | `exe` | array of string | no | Executables the agent may start as (section 6.3). At most 32 entries. |
 | `launch` | array of string | no | Launch modes allowed (section 6.4). At most 16 entries. |
 | `links` | object | no | Ids of the same agent in other systems (section 6.5). At most 16 members. |
+| `status` | object | no | Where the owner's Token Status List keeps this tag's revocation bit (section 5.1): `{"status_list":{"idx":<integer, 0 or more>,"uri":<URI>}}`. `uri` is an absolute URI of at most 500 characters without space, control character or fragment. A `status` object without a `status_list` member names a status mechanism this document does not define and is ignored. |
 
 Text members, binding entries and link values MUST NOT contain control characters. Binding
 entries are `<kind>:<value>` strings of at most 256 characters matching
@@ -168,8 +169,11 @@ A verifier MUST perform these checks and MUST refuse the tag if any fails:
 7. The current time plus 5 minutes is not before `iat` (allowed clock skew).
 8. If `hosts` is non-empty, the verifier's host name matches an entry (section 6.1).
 9. The tag id is not in a verified revocation list (section 5).
-10. If the machine policy requires revocation lists, a fresh list of the tag's key is available
-    (section 9).
+10. If the tag has a `status` claim and the verifier holds the status list it names, the list
+    verifies, is not expired, covers the index, and the entry is `VALID` (section 5.1). A verifier
+    that holds no such list skips this step.
+11. If the machine policy requires revocation lists, a fresh list of the tag's key is available
+    and, for a tag with a `status` claim, a fresh status list as well (section 9).
 
 A verifier also accepts format 1 tags (section 8.1), unless the machine policy forbids them. A
 launcher then checks the bindings of section 6 against the launch.
@@ -252,6 +256,96 @@ so the same rule applies: every id MUST belong to `kid`. Verifiers older than la
 ignore the member.
 
 Format 1 lists (section 8.1) are still accepted.
+
+### 5.1 Status list
+
+The revocation list above is agent-tag's own format. The same facts are also published as a Token
+Status List, the format of draft-ietf-oauth-status-list (RFC-to-be 10100, in the RFC editor queue
+since 2026-12-03; this section follows draft revision 21): a compressed bit array in which every
+tag the key issued owns one bit. Verifiers that already know the draft, such as a gateway that
+checks SD-JWT credentials, can check a tag or a passport without knowing agent-tag. The revocation
+list stays: it records when and why, and every agent-tag verifier since format 2 reads it.
+Revoking writes both, and they never disagree.
+
+**The claim.** `issue` gives a new tag the `status` claim of section 4.1: the key's list and the
+tag's index in it. The owner draws the index at random among those no tag uses (section 13.3 of
+the draft: indexes in the order of issue would let anyone who holds two tags count the tags
+between them) and keeps the list at most half used, doubling it when it fills. A key keeps one
+list, so every tag of a key has the same `uri`. `issue --status-uri <URI>` chooses it with the
+key's first tag, for an owner who serves the list at a URL; the default is the URN
+`urn:agent-tag:status-list:<short key id>`, which names the list without claiming it is served.
+Verifiers match a tag to a list by `uri`; the reference CLI never fetches it. `issue --no-status`
+leaves the claim out. A tag without the claim, such as every tag issued before v44, is revoked
+through the revocation list only.
+
+**The list.** It is a compact JWS (section 4.2 rules apply) with `typ` `statuslist+jwt` and the
+owner key's fingerprint as `kid`, whose payload is
+
+| Member | Type | Meaning |
+| --- | --- | --- |
+| `sub` | string | The `uri` of the tags that point at this list. |
+| `iat` | integer | Unix seconds when the list was signed. Required. |
+| `exp` | integer | Unix seconds after which a verifier refuses the list. Optional; the reference CLI leaves it out, since a list is re-signed whenever it changes. |
+| `ttl` | integer | Seconds a verifier may keep a copy. The reference CLI writes 86400. |
+| `status_list` | object | `{"bits":1,"lst":"<string>"}` as in section 4.2 of the draft. |
+| `agent_tag` | object | `{"seq":<integer>}`, agent-tag's own claim, which other verifiers ignore. `seq` increases by one every time the owner signs the list. |
+
+`bits` is 1, 2, 4 or 8, the status of entry `i` is the `bits` bits starting at bit `i * bits`
+counted from the least significant bit of the first byte, and `lst` is the byte array compressed
+with DEFLATE in the ZLIB format (RFC 1950 and 1951) and encoded as base64url without padding. The
+compressed form is not unique: another compressor gives another `lst` for the same array, and a
+verifier MUST decode, never compare. A verifier MUST limit the decompressed size; the reference
+CLI accepts 16 MiB (134 million entries at one bit). Status values are those of the draft: `0x00`
+`VALID`, `0x01` `INVALID`, `0x02` `SUSPENDED`; the reference CLI writes `VALID` and `INVALID` with
+`bits` 1 and widens the list to `bits` 2 before writing any other value. A new list has 131072
+entries, which compresses to under 100 bytes; with a thousand revoked tags at random positions it
+is about 2 KiB.
+
+**Verification** follows section 8.3 of the draft, for a tag that has a `status` claim:
+
+1. The list verifies: `typ` `statuslist+jwt`, `alg` EdDSA, no `crit`, `kid` a key the verifier
+   trusts, a valid signature, `sub` a URI, `iat` present, `lst` decodes.
+2. `kid` equals the tag's `kid` and `sub` equals the claim's `uri`. A list that does not match
+   says nothing about the tag; the verifier then relies on the revocation lists.
+3. A list with an `exp` in the past is refused; so is a list that does not cover `idx`. In both
+   cases the tag is refused with a status list error, because the draft says no statement can be
+   made.
+4. The entry at `idx` is `VALID`. Any other value refuses the tag as revoked; the reason names
+   the value (`revoked`, `suspended` or the number).
+
+A verifier that holds no list for the claim verifies the tag as it would a tag without the claim,
+unless the machine policy requires fresh revocation data (section 9). Per key the list with the
+highest `seq` is used; a verifier SHOULD refuse a list with a lower `seq` than one it has seen,
+as for revocation lists above. The reference CLI keeps the seen values in
+`state/statuslist-seq.json`.
+
+**Passport.** `export passport` copies the tag's `status` claim into the passport (section 15.3),
+so revoking the tag revokes the passport too. `export verify` checks the claim against a list it
+holds, offline (section 15.4).
+
+**Order.** A verifier applies the tag's own checks (signature, validity, host) first and the
+status last, as section 8.3 of the draft requires. For the reconciler (section 13) a status list
+records no revocation time: a tag that a list marks not valid, and that no revocation list dates,
+counts as revoked at the list's `iat`.
+
+**Worked example.** The key of section 4.5 signs the draft's own 16 entry list, bytes `b9 a3`,
+compressed as in the draft (`eNrbuRgAAhcBXQ`); entries 0, 3, 4, 5, 7, 8, 9, 13 and 15 are
+`INVALID`. Payload:
+
+```
+{"sub":"https://agents.example.com/release/status/1","iat":1800000000,"ttl":86400,"status_list":{"bits":1,"lst":"eNrbuRgAAhcBXQ"},"agent_tag":{"seq":1}}
+```
+
+List:
+
+```
+eyJhbGciOiJFZERTQSIsInR5cCI6InN0YXR1c2xpc3Qrand0Iiwia2lkIjoiNTY0NzVhYTc1NDYzNDc0YzAyODVkZjVkYmYyYmNhYjcifQ.eyJzdWIiOiJodHRwczovL2FnZW50cy5leGFtcGxlLmNvbS9yZWxlYXNlL3N0YXR1cy8xIiwiaWF0IjoxODAwMDAwMDAwLCJ0dGwiOjg2NDAwLCJzdGF0dXNfbGlzdCI6eyJiaXRzIjoxLCJsc3QiOiJlTnJidVJnQUFoY0JYUSJ9LCJhZ2VudF90YWciOnsic2VxIjoxfX0.HSStWl1YYzO4Pl8NM9sxuy6oYRwmv4CmjPh0WX8idy0ZsGDpM40ahVpualLh0NWcxHLMoIObheM-OeQzrCRNAA
+```
+
+A tag of this key with `"status":{"status_list":{"idx":3,"uri":"https://agents.example.com/release/status/1"}}`
+is revoked by it; one with `"idx":1` is not. The test `TestSpecVectorStatusList` in `internal/tag`
+checks the vector, and `internal/statuslist` checks the encoding against the four test vectors of
+appendix C of the draft (lists of 2^20 entries with 1, 2, 4 and 8 bits).
 
 ## 6. Bindings
 
@@ -649,8 +743,8 @@ point the verifier at another directory could trust their own key. On Windows th
 asks the shell for the ProgramData known folder instead of reading the `%ProgramData%` variable.
 
 The machine has a policy when `policy.json` exists in the directory. Then the directory, every
-file the verifier reads from it, and the `trusted`, `revocations`, `org` and `registries`
-subdirectories MUST be owned by an administrator and writable by nobody else:
+file the verifier reads from it, and the `trusted`, `revocations`, `statuslists`, `org` and
+`registries` subdirectories MUST be owned by an administrator and writable by nobody else:
 
 - Unix: owned by root, not writable by group or others, not a symbolic link.
 - Windows: owned by SYSTEM, Administrators or TrustedInstaller; no allow entry in the DACL grants
@@ -668,6 +762,7 @@ Contents:
 | `policy.json` | the rules below |
 | `trusted/*.pub` | public key files (section 3): the machine's trusted owner keys |
 | `revocations/*.rl` | revocation lists (section 5) distributed by the administrator |
+| `statuslists/*.sl` | status lists (section 5.1) distributed by the administrator |
 | `org/*.pub` | public key files (section 3): org keys whose trust bundles (section 11) this machine accepts |
 | `registries/` | the machine cache written by `agent-tag pull --machine` (section 10.5) |
 
@@ -678,7 +773,7 @@ understand is never ignored:
 | --- | --- | --- |
 | `v` | integer | `1` |
 | `min_version` | integer | refuse tags of an older format version, for example `2` to refuse format 1 |
-| `require_revocations` | object | `{"max_age": "<duration>"}`: refuse a tag unless a verified revocation list of its key, signed at most `max_age` ago, is available. Durations are Go durations or days, for example `"36h"` or `"7d"`. A fresh, unexpired registry index can make a list current, see below |
+| `require_revocations` | object | `{"max_age": "<duration>"}`: refuse a tag unless a verified revocation list of its key, signed at most `max_age` ago, is available; for a tag with a `status` claim also the status list it names (section 5.1), signed at most `max_age` ago. Durations are Go durations or days, for example `"36h"` or `"7d"`. A fresh, unexpired registry index can make a list current, see below |
 | `launcher_hashes` | array of string | SHA-256 hashes of launcher executables that `agent-tag list` accepts besides its own (for example several installed versions) |
 | `registries` | array of string | sources (section 10.3) that `agent-tag pull` without arguments fetches |
 | `default_tags` | array of object | the tag `attach` and `wrap` use when given none (section 7.6): `{"kind": <agent kind or "*">, "users": [<users entries, section 6.2>, optional], "tag": <tag id>}`. The first entry whose kind is the agent's kind or `*` and whose `users` match the account (or are absent) wins. At most 256 |
@@ -696,6 +791,8 @@ With a machine policy in force:
   by a bundle that a key in `org/` signed;
 - revocation lists from `revocations/`, from the user's store and given with `--revocations`
   all apply (each list only revokes tags of its own key, so more lists can only refuse more);
+  status lists from `statuslists/`, the store, the registries and `--revocations` (which takes a
+  status list as well as a revocation list) apply the same way;
 - `min_version` and `require_revocations` apply to every verification, including `run`, `wrap`
   and `attach`.
 
@@ -708,6 +805,14 @@ list of the key exists anywhere, an unexpired verified index of the key that car
 `run` MUST refuse. An owner who re-publishes therefore keeps machines current without `revoke
 --refresh`. This is one freshness rule (`require_revocations.max_age`) for both mechanisms, not a
 separate registry setting.
+
+The same rule applies to the status list of a tag with a `status` claim: the list counts as
+current as of the later of its own `iat` and the `iat` of an unexpired, verified registry index of
+the key that carries a status list with the same `agent_tag.seq`. A tag whose claim names a list
+that the verifier does not hold is refused, as a missing revocation list is: a machine that
+requires fresh revocation data must not accept a tag whose revocation channel it cannot read. An
+owner who publishes from an agent-tag older than v44 carries no status list, so such a machine
+refuses its tags that have a `status` claim; tags issued without one are not affected.
 
 The policy cannot stop an administrator, or anything running as one, from changing it.
 
@@ -724,22 +829,24 @@ index.jws
 keys/<short key id>.pub
 jwks.json
 revocations/<short key id>.rl      only when the key has a revocation list
+statuslists/<short key id>.sl      only when the key has a status list (section 5.1)
 tags/<tag id>.tag                  every tag of the key the publisher has, expired and revoked ones too
 ```
 
 `index.jws` is the signed index (section 10.2). The other files are named by it. A publisher MUST
 write every other file before `index.jws`, so that a reader never sees an index that lists files
 that are not there yet, and SHOULD leave anything else in the directory alone, so that the
-directory can be a git checkout. Only public material is written: the public key, tags
-and the revocation list. A tag file holds the signed tag and a newline; its name MUST be the tag
+directory can be a git checkout. Only public material is written: the public key, tags,
+the revocation list and the status list. A tag file holds the signed tag and a newline; its name MUST be the tag
 id plus `.tag`. `jwks.json` is `{"keys":[<JWK of the owner key>]}` (section 11.2), exactly that
 one key.
 
 A new publication MUST NOT lose what the registry already carries. The reference CLI reads the
 registry already in the directory, keeps its tags, and when its revocation list has a higher
-`seq` than the publisher's own, publishes that list and stores it as the publisher's list.
-Otherwise an owner publishing from a second machine, or from a fresh store, would drop the list
-and un-revoke tags on every machine that has not seen it.
+`seq` than the publisher's own, publishes that list and stores it as the publisher's list; the
+status list is carried over the same way, by its `agent_tag.seq`. Otherwise an owner publishing
+from a second machine, or from a fresh store, would drop the list and un-revoke tags on every
+machine that has not seen it.
 
 ### 10.2 Index
 
@@ -764,7 +871,7 @@ The header rules of section 4.2 apply. Payload:
 
 Verifiers MUST ignore unknown members. A path consists of segments matching
 `^[A-Za-z0-9][A-Za-z0-9._-]*$` joined by `/`, at most 255 characters in all: no `..`, no leading
-dot and no backslash. A file MUST NOT be larger than 1 MiB, a tag file not larger than 64 KiB
+dot and no backslash. A file MUST NOT be larger than 1 MiB (a status list: 8 MiB), a tag file not larger than 64 KiB
 (a tag with every member at its maximum is about 50 KiB), and the files with known paths not
 larger than 64 MiB together. The known paths are:
 
@@ -773,6 +880,7 @@ larger than 64 MiB together. The known paths are:
 | `keys/<short key id>.pub` | the owner public key, key file format (section 3) |
 | `jwks.json` | the owner public key as a JWK set (section 11.2) |
 | `revocations/<short key id>.rl` | the owner's revocation list (section 5); at most one |
+| `statuslists/<short key id>.sl` | the owner's status list (section 5.1); at most one, at most 8 MiB. Older readers ignore the path, as they do every unknown one |
 | `tags/<tag id>.tag` | a tag signed by this key |
 
 Readers MUST ignore, and MUST NOT fetch, any other path.
@@ -864,7 +972,8 @@ cached index is past `next_update` or expired.
 
 Revocation lists from verified cached indexes join the lists of the local store, the machine
 policy and `--revocations`. Per key the list with the highest `seq` is used and the rollback rules
-of section 5 apply unchanged. Freshness under a machine policy is in section 9.
+of section 5 apply unchanged. Status lists (section 5.1) join the same way. Freshness under a
+machine policy is in section 9.
 
 ### 10.7 Launcher hashes
 
@@ -1791,6 +1900,7 @@ for the digest and thumbprint arithmetic, against independent computations (Open
 | Signature Agent Card, draft-meunier-webbotauth-registry-04 (individual submission, October 2026); OAuth Client ID Metadata Document, draft-ietf-oauth-client-id-metadata-document-03 (November 2026) | 2026-12-06 | Signature Agent Card, section 15.8 |
 | SPIFFE ID specification; Microsoft Entra Agent ID (agent identity: a service principal subtype, with a blueprint) | 2026-12-05 | links, section 15.2 |
 | OpenTelemetry GenAI semantic conventions, `open-telemetry/semantic-conventions-genai` (stability "development") | 2026-12-05 | resource attributes, section 7.3 |
+| Token Status List, draft-ietf-oauth-status-list-21 (RFC-to-be 10100, AUTH48 since 2026-12-03) | 2026-12-06 | status list, section 5.1; the `status` claim of section 15.3 |
 | JSON Canonicalization Scheme, RFC 8785; JWK thumbprint, RFC 7638 and RFC 8037; Content-Digest, RFC 9530 | | digests and key ids |
 
 ### 15.2 Identity links
@@ -1831,7 +1941,7 @@ Agent Passport, and `--sign` signs it with the owner key as the draft's JWT: hea
 | `agent_build.code` | with `--launch <launch id>`: the SHA-256 of the executable recorded in the launch log, as a Digest Object |
 | `agent_aliases` | `agent-tag:<tag id>`, then the `spiffe_id` link as it is, then `entra-agent-id:<guid>` in lowercase. Links of the wrong shape are left out. The draft defines no alias syntax, and aliases are informational |
 | `iat`, `exp`, `jti` | now; now plus `--ttl` (default 1 hour, at most 24 hours, the draft's limit) but not after the tag's `exp`; a random 128-bit value |
-| `status` | not written: agent-tag has no Token Status List. The draft recommends one |
+| `status` | the tag's `status` claim (section 5.1), as it is, when the tag has one: `{"status_list":{"idx":..,"uri":..}}`. It points at the tag's entry in the owner's Token Status List, so revoking the tag also turns the passport's status to `INVALID`; a relying party that checks status lists needs no agent-tag. Left out for a tag issued without a status claim |
 | `agent_tag` | agent-tag's own claim, which a relying party ignores: `tag_id`, `kid`, `owner`, `agent`, `kind` and, with `--launch`, `launch_id`, `host` and `launch` (the launch mode). It joins a passport to the tag, the launch log and EDR telemetry |
 
 A Digest Object is `{"alg":"sha-256","val":"<base64url without padding>"}`.
@@ -1907,7 +2017,7 @@ when one fails, and a skipped check is not a pass.
 | `controller` | with `--controller-doc <file>` (the controller's `/.well-known/agent-controller` document, saved): `iss` equals `agent_controller` or is in its `issuers`. Without it the check is skipped: it needs the network |
 | `tag` | when an `agent-tag:` alias names a tag: it verifies on this machine and is not revoked; the passport is signed by the tag's key; it does not outlive the tag; every `spiffe_id` and `entra_agent_id` link of the tag is an alias |
 | `config` | the digest equals the digest of the tag's own policy; otherwise skipped, since it covers a configuration agent-tag cannot see |
-| `status` | always skipped: there is no status list to fetch offline |
+| `status` | with a `status` claim and a status list of the claim's `uri` and the signing key that this machine holds (a pulled registry, the store, the machine policy's `statuslists/`, or `--status-list <file>`): the list covers `idx` and the entry is `VALID`; `INVALID` or `SUSPENDED` fails. Under a machine policy with `require_revocations` the list must also be fresh. Without such a list, or without a claim, the check is skipped: it never passes without having read a list |
 
 The issuer metadata of the draft (`/.well-known/agent-passport-issuer`) is not fetched; trust is the
 machine's, not the web's. The `kid` is the owner key's fingerprint, the same as in its registry's

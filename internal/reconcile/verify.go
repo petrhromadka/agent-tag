@@ -9,6 +9,7 @@ import (
 	"github.com/petrhromadka/agent-tag/internal/binding"
 	"github.com/petrhromadka/agent-tag/internal/codesign"
 	"github.com/petrhromadka/agent-tag/internal/proc"
+	"github.com/petrhromadka/agent-tag/internal/statuslist"
 	"github.com/petrhromadka/agent-tag/internal/tag"
 	"github.com/petrhromadka/agent-tag/internal/telemetry"
 )
@@ -203,7 +204,11 @@ func (r *Reconciler) verifyLaunch(g *group) verdict {
 	if at.Add(maxClockSkew).Unix() < t.IssuedAt {
 		return invalid(v, ReasonNotYetValid, "the tag was issued at %s, after %s started at %s", fmtUnix(t.IssuedAt), atWhat, telemetry.FormatTime(at))
 	}
-	if revokedAt, ok := r.revoked[t.ID]; ok {
+	revokedAt, ok := r.revoked[t.ID]
+	if !ok {
+		revokedAt, ok = r.statusRevokedAt(t)
+	}
+	if ok {
 		if revokedAt <= at.Unix() {
 			return invalid(v, ReasonRevoked, "the tag was revoked at %s, before %s started at %s", fmtUnix(revokedAt), atWhat, telemetry.FormatTime(at))
 		}
@@ -533,4 +538,24 @@ func firstLabel(s string) string {
 		return s[:i]
 	}
 	return s
+}
+
+// statusRevokedAt tells whether a status list marks the tag not valid, and
+// since when. A status list records no time of its own: the time is when the
+// list was signed, the latest the tag can have been revoked. Revocation lists,
+// which record the time, are consulted first.
+func (r *Reconciler) statusRevokedAt(t *tag.Tag) (int64, bool) {
+	ref := t.StatusRef()
+	if ref == nil || r.cfg.Statuses == nil {
+		return 0, false
+	}
+	now := r.cfg.Now
+	if now.IsZero() {
+		now = time.Now()
+	}
+	res, err := r.cfg.Statuses.Lookup(t.KID, *ref, now)
+	if err != nil || !res.Found || res.Value == statuslist.Valid {
+		return 0, false
+	}
+	return res.Token.Iat, true
 }

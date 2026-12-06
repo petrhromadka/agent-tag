@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/petrhromadka/agent-tag/internal/safefile"
+	"github.com/petrhromadka/agent-tag/internal/statuslist"
 	"github.com/petrhromadka/agent-tag/internal/tag"
 )
 
@@ -21,6 +22,7 @@ type Material struct {
 	Key            ed25519.PrivateKey
 	Tags           []*tag.Tag // tags signed by Key
 	Revocations    string     // the key's serialized revocation list, or ""
+	StatusList     string     // the key's serialized status list (RFC-to-be 10100), or ""
 	LauncherHashes []string
 	Validity       tag.Validity
 	// Devices are the device keys of the owner's valid delegations. They go
@@ -39,6 +41,7 @@ type Material struct {
 // Paths of the files a registry holds for a key (spec section 10.2).
 func keyPath(short string) string        { return "keys/" + short + ".pub" }
 func revocationPath(short string) string { return "revocations/" + short + ".rl" }
+func statusPath(short string) string     { return "statuslists/" + short + ".sl" }
 func tagPath(id string) string           { return "tags/" + id + ".tag" }
 
 const jwksPath = "jwks.json"
@@ -60,6 +63,9 @@ func Publish(dir string, m Material) (*tag.Index, string, error) {
 	}
 	if m.Revocations != "" {
 		files[revocationPath(short)] = []byte(strings.TrimSpace(m.Revocations) + "\n")
+	}
+	if m.StatusList != "" {
+		files[statusPath(short)] = []byte(strings.TrimSpace(m.StatusList) + "\n")
 	}
 	for _, t := range m.Tags {
 		if (t.KID != fp && t.KID != short) || !t.VerifySignature(pub) {
@@ -138,6 +144,8 @@ type Existing struct {
 	Tags        []*tag.Tag
 	Revocations string // the carried revocation list, "" when none
 	RevSeq      int64
+	StatusList  string // the carried status list, "" when none
+	StatusSeq   int64
 	Skipped     []string // tag files that did not verify and are left out
 }
 
@@ -183,6 +191,16 @@ func ReadExisting(dir string, pub ed25519.PublicKey) (*Existing, error) {
 				return nil, fmt.Errorf("the registry in %s lists a revocation list that cannot be used (%w); restore it or move the registry away", dir, err)
 			}
 			ex.Revocations, ex.RevSeq = strings.TrimSpace(string(data)), l.Seq
+		case f.Path == statusPath(short):
+			data, err := read(f)
+			var l *statuslist.Token
+			if err == nil {
+				l, err = tag.ParseStatusList(string(data), trustOf(pub))
+			}
+			if err != nil {
+				return nil, fmt.Errorf("the registry in %s lists a status list that cannot be used (%w); restore it or move the registry away", dir, err)
+			}
+			ex.StatusList, ex.StatusSeq = strings.TrimSpace(string(data)), l.Seq()
 		case known(f.Path, short) && strings.HasPrefix(f.Path, "tags/"):
 			data, err := read(f)
 			var t *tag.Tag

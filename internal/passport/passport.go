@@ -399,11 +399,22 @@ func BuildClaims(t *tag.Tag, o Options) (*Claims, error) {
 		}
 	}
 	hk := HolderJWK(o.Holder)
-	return &Claims{
+	c := &Claims{
 		Iss: o.Issuer, Sub: ThumbprintURI(JWKThumbprint(hk)), Cnf: Cnf{JWK: hk},
 		AgentController: o.Controller, AgentBuild: build, AgentAliases: Aliases(t),
 		Iat: now.Unix(), Exp: exp, JTI: jti, AgentTag: ext,
-	}, nil
+	}
+	// The passport points at the tag's entry in the owner's Token Status List
+	// (RFC-to-be 10100): revoking the tag turns the passport's status to
+	// revoked too, and a verifier that fetches the list needs no agent-tag.
+	if t.StatusRef() != nil {
+		raw, err := json.Marshal(t.Status)
+		if err != nil {
+			return nil, err
+		}
+		c.Status = raw
+	}
+	return c, nil
 }
 
 // header is the protected header of a passport.

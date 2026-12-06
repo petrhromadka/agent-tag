@@ -14,6 +14,7 @@ Trust
 Registries and revocations
   pass  registry cache            no registry pulled (only needed to trust other owners' tags)
   pass  revocations kkkkkkkkkkkk  seq 1, 1 revoked, signed 26h ago
+  pass  status list kkkkkkkkkkkk  seq 2, 1 of 131072 entries revoked, signed 26h ago (urn:agent-tag:status-list:kkkkkkkkkkkk)
 
 Attach hooks
   warn  claude-code               found at /usr/bin/claude, but no attach hook: its sessions run untagged
@@ -26,4 +27,4 @@ Launch log
 Clock
   pass  system clock              0000-00-00T00:00:00Z; not before anything this machine recorded (no network time check is made)
 
-works, with warnings: 9 passed, 1 warnings, 0 failed
+works, with warnings: 10 passed, 1 warnings, 0 failed

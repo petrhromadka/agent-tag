@@ -16,6 +16,7 @@ import (
 	"github.com/petrhromadka/agent-tag/internal/launchlog"
 	"github.com/petrhromadka/agent-tag/internal/marker"
 	"github.com/petrhromadka/agent-tag/internal/policy"
+	"github.com/petrhromadka/agent-tag/internal/statuslist"
 	"github.com/petrhromadka/agent-tag/internal/store"
 	"github.com/petrhromadka/agent-tag/internal/tag"
 )
@@ -347,6 +348,42 @@ func (r *doctorRun) registries(v *verifier) {
 		r.warn("registry cache", "pull that registry again, or delete the cache file named above", "skipped %s", p)
 	}
 	r.revocations(v)
+	r.statusLists(v)
+}
+
+// statusLists reports the Token Status Lists (RFC-to-be 10100) this machine
+// holds: how many entries are revoked and how current the list is. A list is
+// current as of its signing or of the registry index that vouches for it, as
+// the machine policy's freshness rule reads it.
+func (r *doctorRun) statusLists(v *verifier) {
+	lists := append([]*statuslist.Token(nil), v.status...)
+	sort.Slice(lists, func(i, j int) bool { return lists[i].KID < lists[j].KID })
+	pol := v.policy
+	for _, l := range lists {
+		name := "status list " + tag.ShortKeyID(l.KID)
+		current := l.SignedAt()
+		if at, ok := v.regs.VouchedStatus(l.KID, l.Seq(), r.now); ok && at.After(current) {
+			current = at
+		}
+		r.evidence = append(r.evidence, evidenceTime{"status list " + tag.ShortKeyID(l.KID) + " signed", l.SignedAt()})
+		age := r.now.Sub(current)
+		when := ago(age) + " ago"
+		if age < 0 {
+			when = ago(-age) + " in the future"
+		}
+		detail := fmt.Sprintf("seq %d, %d of %d entries revoked, signed %s (%s)", l.Seq(), l.List().Count(), l.List().Len(), when, l.Sub)
+		fix := "run 'agent-tag pull' to fetch the owner's current list; the owner re-signs it with 'agent-tag revoke --refresh' or publishes again"
+		switch {
+		case l.Expired(r.now):
+			r.fail(name, fix, "expired at %s: tags that point at it are refused (%s)", time.Unix(l.Exp, 0).UTC().Format(time.RFC3339), l.Sub)
+		case pol != nil && pol.RequireRevocations != nil && age > pol.RequireRevocations.MaxAge:
+			r.fail(name, fix, "%s: older than the %s the machine policy allows, so launches of tags that point at it are refused", detail, pol.RequireRevocations.MaxAge)
+		case pol != nil && pol.RequireRevocations != nil && age > pol.RequireRevocations.MaxAge*3/4:
+			r.warn(name, fix, "%s: close to the %s the machine policy allows", detail, pol.RequireRevocations.MaxAge)
+		default:
+			r.pass(name, "%s", detail)
+		}
+	}
 }
 
 // revocationWarnAge is how old a revocation list may get, without a machine

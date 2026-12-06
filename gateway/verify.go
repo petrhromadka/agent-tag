@@ -287,7 +287,7 @@ func (v *Verifier) verify(r *http.Request, body []byte, now time.Time, scheme st
 		res.setCert(cert)
 		host = cert.Host
 	}
-	if _, err := tag.Verify(tagTok, ts, tag.VerifyOptions{Now: now, Host: host, Revocations: revoked(trust.Revoked)}); err != nil {
+	if _, err := tag.Verify(tagTok, ts, tag.VerifyOptions{Now: now, Host: host, Revocations: revoked(trust.Revoked), Statuses: trust.Status}); err != nil {
 		if certErr == nil || !errors.Is(err, tag.ErrHostNotAllow) {
 			reason, detail := tagReason(err)
 			return fail(reason, "%s", detail)
@@ -298,6 +298,11 @@ func (v *Verifier) verify(r *http.Request, body []byte, now time.Time, scheme st
 	}
 	if trust.Fresh != nil {
 		if err := trust.Fresh(t.KID, now); err != nil {
+			return fail(ReasonRevocationsStale, "%v", err)
+		}
+	}
+	if ref := t.StatusRef(); ref != nil && trust.FreshStatus != nil {
+		if err := trust.FreshStatus(t.KID, *ref, now); err != nil {
 			return fail(ReasonRevocationsStale, "%v", err)
 		}
 	}
@@ -495,6 +500,8 @@ func tagReason(err error) (reason, detail string) {
 		return ReasonRevoked, detail
 	case errors.Is(err, tag.ErrHostNotAllow):
 		return ReasonBindingHost, detail
+	case errors.Is(err, tag.ErrStatusBad):
+		return ReasonRevocationsStale, detail
 	}
 	return ReasonMalformed, detail
 }

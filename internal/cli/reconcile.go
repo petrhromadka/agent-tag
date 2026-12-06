@@ -530,10 +530,15 @@ func (a *App) reconcileConfig(s *store.Store, pub, revFiles, sources []string, n
 		if err != nil {
 			return cfg, nil, err
 		}
+		statusSeen, err := s.StatusSeqs()
+		if err != nil {
+			return cfg, nil, err
+		}
 		p := &registry.Puller{
 			Fetch: registry.NewFetcher("agent-tag/" + a.Version), Target: target, Others: caches,
 			Base: roots.base, Orgs: roots.orgs, Now: now,
 			RevocationSeen: func(short string) int64 { return seen[short] },
+			StatusSeen:     func(short string) int64 { return statusSeen[short] },
 		}
 		results, err := p.Pull(sources)
 		if err != nil {
@@ -573,7 +578,15 @@ func (a *App) reconcileConfig(s *store.Store, pub, revFiles, sources []string, n
 	}
 	// Reconcile is an analysis: it refuses lists older than this machine has
 	// seen, but does not record the ones --registry brought for this run.
+	revFiles, stFiles, err := splitListFiles(revFiles)
+	if err != nil {
+		return cfg, nil, err
+	}
 	revs, err := s.CheckRevocations(regs.Trust, append(roots.files, revFiles...), lists...)
+	if err != nil {
+		return cfg, nil, err
+	}
+	statuses, err := s.CheckStatusLists(regs.Trust, append(roots.stFiles, stFiles...), statusSources(regs)...)
 	if err != nil {
 		return cfg, nil, err
 	}
@@ -590,7 +603,7 @@ func (a *App) reconcileConfig(s *store.Store, pub, revFiles, sources []string, n
 		cfg.Me = append(cfg.Me, tag.Fingerprint(k))
 	}
 	sort.Strings(cfg.Me)
-	cfg.Trust, cfg.Revocations = regs.Trust, revs
+	cfg.Trust, cfg.Revocations, cfg.Statuses = regs.Trust, revs, statuses
 	cfg.Tag = func(id string) (string, string, bool) {
 		if tok, err := s.Resolve(id, nil); err == nil {
 			return tok, "store", true

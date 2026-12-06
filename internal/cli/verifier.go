@@ -4,10 +4,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"time"
 
 	"github.com/petrhromadka/agent-tag/internal/policy"
 	"github.com/petrhromadka/agent-tag/internal/registry"
+	"github.com/petrhromadka/agent-tag/internal/statuslist"
 	"github.com/petrhromadka/agent-tag/internal/store"
 	"github.com/petrhromadka/agent-tag/internal/tag"
 )
@@ -22,6 +24,7 @@ var ErrRevocationsRequired = errors.New("machine policy requires a current revoc
 type verifier struct {
 	trust  tag.TrustSet
 	revs   tag.Revocations
+	status statuslist.Lists // Token Status Lists, for tags and passports with a status claim
 	policy *policy.Policy
 	regs   *registry.Set
 	orgs   int // number of org keys whose trust bundles count
@@ -30,12 +33,13 @@ type verifier struct {
 // trustRoots are the keys verification starts from and the caches of pulled
 // registries that may add to them.
 type trustRoots struct {
-	policy *policy.Policy
-	base   tag.TrustSet // owner keys trusted directly
-	orgs   tag.TrustSet // org keys whose trust bundles count
-	user   *registry.Cache
-	mach   *registry.Cache // machine cache, under a machine policy
-	files  []string        // revocation list files of the machine policy
+	policy  *policy.Policy
+	base    tag.TrustSet // owner keys trusted directly
+	orgs    tag.TrustSet // org keys whose trust bundles count
+	user    *registry.Cache
+	mach    *registry.Cache // machine cache, under a machine policy
+	files   []string        // revocation list files of the machine policy
+	stFiles []string        // status list files of the machine policy
 }
 
 // caches returns the registry caches to read, the machine cache first.
@@ -79,6 +83,9 @@ func loadRoots(s *store.Store, pub []string) (*trustRoots, error) {
 	if r.files, err = pol.RevocationFiles(); err != nil {
 		return nil, err
 	}
+	if r.stFiles, err = pol.StatusListFiles(); err != nil {
+		return nil, err
+	}
 	r.mach = &registry.Cache{Dir: pol.CacheDir(), Mode: 0o644, Check: pol.Check}
 	return r, nil
 }
@@ -104,11 +111,48 @@ func (a *App) loadVerifier(s *store.Store, pub, revFiles []string) (*verifier, e
 			lists = append(lists, store.RevocationSource{Name: "revocation list of the registry " + r.Source, Token: rl})
 		}
 	}
+	revFiles, stFiles, err := splitListFiles(revFiles)
+	if err != nil {
+		return nil, err
+	}
 	revs, err := s.Revocations(regs.Trust, append(roots.files, revFiles...), lists...)
 	if err != nil {
 		return nil, err
 	}
-	return &verifier{trust: regs.Trust, revs: revs, policy: roots.policy, regs: regs, orgs: len(roots.orgs)}, nil
+	status, err := s.StatusLists(regs.Trust, append(roots.stFiles, stFiles...), statusSources(regs)...)
+	if err != nil {
+		return nil, err
+	}
+	return &verifier{trust: regs.Trust, revs: revs, status: status, policy: roots.policy, regs: regs, orgs: len(roots.orgs)}, nil
+}
+
+// statusSources lists the status lists the pulled registries carry.
+func statusSources(regs *registry.Set) []store.StatusListSource {
+	var out []store.StatusListSource
+	for _, r := range regs.Indexes {
+		if sl := r.StatusList(); sl != "" {
+			out = append(out, store.StatusListSource{Name: "status list of the registry " + r.Source, Token: sl})
+		}
+	}
+	return out
+}
+
+// splitListFiles sorts the files a user gave with --revocations into
+// revocation lists and status lists, which have different formats but the
+// same job: say which tags are revoked.
+func splitListFiles(files []string) (revocations, statusLists []string, err error) {
+	for _, f := range files {
+		data, err := os.ReadFile(f)
+		if err != nil {
+			return nil, nil, fmt.Errorf("read revocation list: %w", err)
+		}
+		if tag.IsStatusList(string(data)) {
+			statusLists = append(statusLists, f)
+		} else {
+			revocations = append(revocations, f)
+		}
+	}
+	return revocations, statusLists, nil
 }
 
 // resolve turns a tag reference into a serialized tag: the store's own tags
@@ -132,7 +176,7 @@ func (v *verifier) resolve(s *store.Store, ref string, stdin io.Reader) (token, 
 // (package tag), then the machine policy's version and revocation freshness
 // rules. The tag is returned whenever it could be parsed.
 func (v *verifier) verify(token, host string, now time.Time) (*tag.Tag, error) {
-	opts := tag.VerifyOptions{Now: now, Host: host, Revocations: v.revs}
+	opts := tag.VerifyOptions{Now: now, Host: host, Revocations: v.revs, Statuses: v.status}
 	if v.policy != nil {
 		opts.MinVersion = v.policy.MinVersion
 	}
@@ -147,8 +191,39 @@ func (v *verifier) verify(token, host string, now time.Time) (*tag.Tag, error) {
 		if err := v.freshList(t.KID, now, v.policy.RequireRevocations.MaxAge); err != nil {
 			return t, err
 		}
+		if ref := t.StatusRef(); ref != nil {
+			if err := v.freshStatus(t.KID, *ref, now, v.policy.RequireRevocations.MaxAge); err != nil {
+				return t, err
+			}
+		}
 	}
 	return t, nil
+}
+
+// freshStatus is freshList for the status list a tag or passport points at:
+// the list must be present, and signed at most maxAge ago, or carried by an
+// unexpired registry index of the key signed at most maxAge ago. A status
+// claim whose list this machine does not hold fails closed, like a missing
+// revocation list does.
+func (v *verifier) freshStatus(kid string, ref statuslist.Ref, now time.Time, maxAge time.Duration) error {
+	res, err := v.status.Lookup(kid, ref, now)
+	if err != nil {
+		return fmt.Errorf("%w: %w", tag.ErrStatusBad, err)
+	}
+	short := tag.ShortKeyID(kid)
+	if !res.Found {
+		return fmt.Errorf("%w: no status list %s of key %s is available (pull the owner's registry with 'agent-tag pull', or put the owner's status list in %s/statuslists)",
+			ErrRevocationsRequired, ref.URI, short, v.policy.Dir)
+	}
+	current := res.Token.SignedAt()
+	if at, ok := v.regs.VouchedStatus(kid, res.Token.Seq(), now); ok && at.After(current) {
+		current = at
+	}
+	if now.Sub(current) > maxAge {
+		return fmt.Errorf("%w: the status list %s of key %s is from %s, more than %s ago (the owner re-publishes the registry with 'agent-tag publish' or re-signs the lists with 'agent-tag revoke --refresh'; then run 'agent-tag pull')",
+			ErrRevocationsRequired, ref.URI, short, current.Format(time.RFC3339), maxAge)
+	}
+	return nil
 }
 
 // freshList fails closed unless the revocation data of the key kid is
@@ -196,6 +271,23 @@ func (v *verifier) registryNote(t *tag.Tag, now time.Time) string {
 			r.Short(), r.Source, time.Unix(r.Index.NextUpdate, 0).UTC().Format(time.RFC3339))
 	}
 	return ""
+}
+
+// statusNote says what the status list of a tag answered, for verify's output;
+// "" when the tag has no status claim.
+func (v *verifier) statusNote(t *tag.Tag, now time.Time) string {
+	ref := t.StatusRef()
+	if ref == nil {
+		return ""
+	}
+	res, err := v.status.Lookup(t.KID, *ref, now)
+	switch {
+	case err != nil:
+		return fmt.Sprintf("entry %d of %s cannot be used: %v", ref.Idx, ref.URI, err)
+	case !res.Found:
+		return fmt.Sprintf("entry %d of %s; this machine has no copy of the list (run 'agent-tag pull'), revocation lists still apply", ref.Idx, ref.URI)
+	}
+	return fmt.Sprintf("%s at entry %d of %s (list seq %d, signed %s)", statuslist.Name(res.Value), ref.Idx, ref.URI, res.Token.Seq(), res.Token.SignedAt().Format(time.RFC3339))
 }
 
 // policyNote describes where trust comes from, for verify's output.

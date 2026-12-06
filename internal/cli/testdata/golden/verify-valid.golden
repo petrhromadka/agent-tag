@@ -8,3 +8,4 @@ valid
   expires:  0000-00-00T00:00:00Z
   key id:   kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
   format:   2
+  status:   valid at entry N of urn:agent-tag:status-list:kkkkkkkkkkkk (list seq 1, signed 0000-00-00T00:00:00Z)

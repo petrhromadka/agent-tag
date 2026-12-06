@@ -296,6 +296,11 @@ func (p *Policy) RevocationFiles() ([]string, error) {
 	return p.files("revocations", ".rl")
 }
 
+// StatusListFiles returns the status lists in statuslists/.
+func (p *Policy) StatusListFiles() ([]string, error) {
+	return p.files("statuslists", ".sl")
+}
+
 // files lists the files with suffix in a subdirectory, checking that the
 // subdirectory and every file are administrator-owned. A missing
 // subdirectory is empty.

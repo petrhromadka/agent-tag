@@ -28,7 +28,10 @@ also write the revocation list to this file, to distribute it
 why the tag or delegation is revoked
 .TP
 \fB\-\-refresh\fR
-revoke nothing new: re\-sign the current list with a new signing time, for verifiers that require a recent list
+revoke nothing new: re\-sign the current lists with a new signing time, for verifiers that require a recent list
+.TP
+\fB\-\-status\-out\fR \fIstring\fR
+also write the status list (RFC\-to\-be 10100), which a revocation updates too, to this file
 .SH EXAMPLES
 .nf
 .RS

@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/petrhromadka/agent-tag/gateway"
+	"github.com/petrhromadka/agent-tag/internal/statuslist"
 	"github.com/petrhromadka/agent-tag/internal/store"
 	"github.com/petrhromadka/agent-tag/internal/tag"
 )
@@ -389,10 +390,13 @@ func (g *gatewayTrust) load() (*gateway.Trust, error) {
 	for _, k := range v.trust {
 		keys = append(keys, k)
 	}
-	t := &gateway.Trust{Keys: keys, Revoked: v.revs.IsRevoked}
+	t := &gateway.Trust{Keys: keys, Revoked: v.revs.IsRevoked, Status: v.status}
 	if v.policy != nil && v.policy.RequireRevocations != nil {
 		maxAge := v.policy.RequireRevocations.MaxAge
 		t.Fresh = func(kid string, now time.Time) error { return v.freshList(kid, now, maxAge) }
+		t.FreshStatus = func(kid string, ref statuslist.Ref, now time.Time) error {
+			return v.freshStatus(kid, ref, now, maxAge)
+		}
 	}
 	own := g.me
 	if len(own) == 0 {

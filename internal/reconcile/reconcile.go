@@ -13,6 +13,7 @@ import (
 	"github.com/petrhromadka/agent-tag/catalog"
 	"github.com/petrhromadka/agent-tag/internal/identity"
 	"github.com/petrhromadka/agent-tag/internal/proc"
+	"github.com/petrhromadka/agent-tag/internal/statuslist"
 	"github.com/petrhromadka/agent-tag/internal/tag"
 	"github.com/petrhromadka/agent-tag/internal/telemetry"
 )
@@ -54,6 +55,10 @@ type Config struct {
 	Tag func(id string) (token, source string, ok bool)
 	// Revocations are the verified revocation lists, the newest per key.
 	Revocations tag.Revocations
+	// Statuses are the verified Token Status Lists (RFC-to-be 10100). A tag
+	// with a status claim that a list marks not valid counts as revoked, as
+	// of the time the list was signed, unless a revocation list says when.
+	Statuses statuslist.Source
 	// Launchers says which launcher images are genuine agent-tag builds.
 	Launchers Launchers
 	// HashAliases maps a SHA-1 to the SHA-256 of the same file, for
