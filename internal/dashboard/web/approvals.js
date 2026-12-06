@@ -55,6 +55,7 @@
     const state = approved
       ? tone('good', 'Approved', 'A person approved it; the retry passes while the approval lasts.')
       : tone('warn', 'Waiting', 'Refused until a person approves it.');
+    state.setAttribute('data-state', approved ? 'approved' : 'waiting');
     const lines = [
       h('span', { class: 'ap-what', title: what(r), text: what(r) }),
       whose ? h('span', { class: 'ap-whose' }, h('strong', { text: whose }), r.launch_id ? [' · ', h('a', { class: 'ap-link', href: '#/agent/' + encodeURIComponent(r.launch_id) }, 'Activity timeline of its launch →')] : null) : null,

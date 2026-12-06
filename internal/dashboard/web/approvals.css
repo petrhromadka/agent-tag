@@ -17,6 +17,11 @@
 .ap-until svg { flex: none; }
 .ap-until.ending { color: var(--untagged-ink); }
 .ap-text > .cmd { margin-top: 4px; }
+/* The approval states of internal/ui/tokens.go (v78): one hue each on the Approvals page and the timeline. */
+.badge[data-state="waiting"] { background: var(--state-waiting-bg); color: var(--state-waiting-ink); }
+.badge[data-state="approved"] { background: var(--state-approved-bg); color: var(--state-approved-ink); }
+.badge[data-state="expired"] { background: var(--state-expired-bg); color: var(--state-expired-ink); }
+.badge[data-state="used"] { background: var(--state-used-bg); color: var(--state-used-ink); }
 .ap-whose { font-size: var(--fs-sm); overflow-wrap: anywhere; }
 .ap-link { white-space: normal; }
 /* the row a link from the timeline asked for (#/approvals?r=...) */

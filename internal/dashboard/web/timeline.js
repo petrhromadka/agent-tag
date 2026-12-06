@@ -108,6 +108,7 @@
     const until = a.state === 'approved' && a.until ? ' until ' + AT.clock(a.until) : '';
     // On a phone the row has room for one word: the CSS shows the short form there, and the full one on the details.
     const b = tone(st.tone, '', st.text);
+    b.setAttribute('data-state', a.state === 'would-hold' || a.state === 'unlisted' ? 'waiting' : a.state);
     b.append(h('span', { class: 'bd-long', text: st.label + until }), h('span', { class: 'bd-short', text: st.short, 'aria-hidden': 'true' }));
     return b;
   }
