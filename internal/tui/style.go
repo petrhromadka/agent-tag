@@ -86,6 +86,7 @@ type Theme struct {
 
 	Normal  Style
 	Dim     Style // secondary text, labels
+	Bar     Style // the header band; its background is put under everything on the first row
 	Title   Style
 	TabOn   Style
 	TabOff  Style
@@ -111,6 +112,7 @@ var ThemeNames = []string{"ansi", "dark", "light", "contrast", "mono"}
 // that order.
 func newTheme(name string, colors bool, normal, dim, sel Style, class, badge [numClasses]Style) *Theme {
 	t := &Theme{Name: name, Colors: colors, Normal: normal, Dim: dim, Sel: sel, Class: class, Badge: badge}
+	t.Bar = normal
 	t.Title = normal.bold()
 	t.TabOn = normal.bold().reverse()
 	t.TabOff = dim
@@ -138,6 +140,7 @@ func ThemeByName(name string) *Theme {
 		t := newTheme("dark", true, fg(252), fg(244), p.on(238),
 			[numClasses]Style{fg(114), fg(110), fg(203).bold(), fg(221)},
 			[numClasses]Style{fg(114).bold(), fg(110).bold(), fg(203).bold(), fg(221).bold()})
+		t.Bar = fg(252).on(236)
 		t.Title = fg(255).bold()
 		t.TabOn = fg(16).on(110).bold()
 		t.Head = fg(250).bold().underline()
@@ -148,6 +151,7 @@ func ThemeByName(name string) *Theme {
 		t := newTheme("light", true, fg(235), fg(243), p.on(254),
 			[numClasses]Style{fg(28), fg(25), fg(160).bold(), fg(130)},
 			[numClasses]Style{fg(28).bold(), fg(25).bold(), fg(160).bold(), fg(130).bold()})
+		t.Bar = fg(235).on(253)
 		t.Title = fg(16).bold()
 		t.TabOn = fg(255).on(25).bold()
 		t.Head = fg(238).bold().underline()

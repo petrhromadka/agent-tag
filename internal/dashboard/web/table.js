@@ -268,7 +268,7 @@
 
     // ----- toolbar -----
 
-    const input = h('input', { type: 'search', name: 'q', placeholder: 'Search name, pid, tag, owner, reason', autocomplete: 'off', spellcheck: 'false',
+    const input = h('input', { type: 'search', name: 'q', placeholder: 'Name, pid or tag', autocomplete: 'off', spellcheck: 'false',
       'aria-label': 'Search agents', 'aria-keyshortcuts': '/', value: st.q });
     const slash = h('kbd', { class: 'slash', 'aria-hidden': 'true', text: '/' });
     const search = h('div', { class: 'search' }, icon('search', 16), input, slash);
@@ -291,16 +291,9 @@
 
     const count = h('p', { class: 'count', role: 'status', 'aria-live': 'polite' });
 
-    const helpId = 'keys-' + Math.random().toString(36).slice(2, 7);
-    const helpBtn = h('button', { type: 'button', class: 'help-btn', 'aria-expanded': 'false', 'aria-controls': helpId, 'aria-label': 'Keyboard shortcuts', 'aria-keyshortcuts': '?', title: 'Keyboard shortcuts' }, '?');
-    const SHORTCUTS = [[['/'], 'Search'], [['Escape'], 'Clear the search'], [['j', 'Down'], 'Next row'], [['k', 'Up'], 'Previous row'], [['Enter'], 'Open or close the row'], [['?'], 'Show or hide this list']];
-    const help = h('div', { class: 'keys', id: helpId, hidden: true, role: 'region', 'aria-label': 'Keyboard shortcuts' },
-      h('ul', {}, SHORTCUTS.map(([keys, what]) => h('li', {}, keys.flatMap((k, i) => [i ? h('span', { class: 'or', text: 'or' }) : null, h('kbd', { text: k })]), what))));
-    function setHelp(on) {
-      help.hidden = !on;
-      helpBtn.setAttribute('aria-expanded', String(on));
-    }
-    helpBtn.addEventListener('click', () => setHelp(help.hidden));
+    // The keyboard help (? anywhere, or the keyboard button) lists these under the page's name.
+    AT.pageKeys = [[['/'], 'Search the agents'], [['Esc'], 'Clear the search'], [['j', '↓'], 'Next row'], [['k', '↑'], 'Previous row'],
+      [['Enter'], 'Open or close the row'], [['o'], 'Open the agent’s own page']];
 
     // The table head is not shown on a phone (rows are cards), so sorting has a select of its own there.
     const SORT_LABELS = { verdict: 'Verdict', process: 'Process', account: 'Account', tag: 'Tag', owner: 'Owner', launch: 'Launch', started: 'Started' };
@@ -310,8 +303,8 @@
     sortSel.addEventListener('change', () => { st.sort = sortSel.value; st.dir = DESC_FIRST[st.sort] ? 'desc' : 'asc'; draw(); syncHash(); });
     const sortBox = h('div', { class: 'groupby sortby' }, h('label', { for: sortId, text: 'Sort by' }), sortSel);
 
-    const folds = AT.filterToggle([groupBox, sortBox, chipBox, helpBtn]);
-    const bar = h('div', { class: 'agent-bar' }, h('div', { class: 'bar-row' }, search, folds.el, groupBox, sortBox, helpBtn), h('div', { class: 'bar-row' }, chipBox, count));
+    const folds = AT.filterToggle([groupBox, sortBox, chipBox]);
+    const bar = h('div', { class: 'agent-bar' }, h('div', { class: 'bar-row' }, search, folds.el, groupBox, sortBox), h('div', { class: 'bar-row' }, chipBox, count));
 
     const goneEl = h('div', { class: 'gone', role: 'status', hidden: true });
 
@@ -396,15 +389,15 @@
       const first = td('Verdict', [
         h('div', { class: 'vline' }, badge(cat), mark ? h('span', { class: 'mark', 'data-kind': mark.kind, text: mark.kind === 'new' ? 'New' : 'Was ' + CAT[mark.from].label }) : null),
         enf ? h('div', { class: 'cell-enf' }, tone(enf.tone, enf.state[0].toUpperCase() + enf.state.slice(1), enf.text)) : null,
-        a.reason ? h('div', { class: 'cell-reason', title: why[0], text: a.reason }) : enf ? h('div', { class: 'cell-reason', text: enf.why + ' since the launch' }) : null], 'cell-first');
+        a.reason ? h('div', { class: 'cell-reason', title: why[0], text: a.reason }) : enf ? h('div', { class: 'cell-reason cell-prose', text: enf.why + ' since the launch' }) : null], 'cell-first');
       rec.agoEl = h('div', { class: 'cell-sub', text: ago(a.start) });
       const acc = accountName(a);
       const cells = [first,
         devMode ? td('Device', a.device) : null,
         td('Process', [h('div', { class: 'cell-main', text: a.name || '?' }),
           h('div', { class: 'cell-sub', text: 'pid ' + a.pid + (a.catalog_agent && a.catalog_agent !== a.name ? ' · ' + a.catalog_agent : '') })]),
-        td('Account', acc ? h('span', { text: acc }) : h('span', { class: 'muted', text: '–' }), acc ? null : 'is-empty'),
-        td('Tag', a.tag_id ? h('span', { class: 'tagid', title: a.tag_id, text: shortId(a.tag_id) }) : h('span', { class: 'muted', text: 'none' }), a.tag_id ? null : 'is-empty'),
+        td('Account', acc ? h('span', { text: acc, title: acc }) : h('span', { class: 'muted', text: '–' }), acc ? null : 'is-empty'),
+        td('Tag', a.tag_id ? h('span', { class: 'tagid', title: a.tag_id, text: a.tag_id.length > 20 ? a.tag_id.slice(0, 10) + '…' + a.tag_id.slice(-6) : a.tag_id }) : h('span', { class: 'muted', text: 'none' }), a.tag_id ? null : 'is-empty'),
         td('Owner', a.owner ? [h('div', { class: 'cell-main', text: a.owner }), h('div', { class: 'cell-sub', text: [a.agent, a.purpose].filter(Boolean).join(' · ') })] : h('span', { class: 'muted', text: '–' }), a.owner ? null : 'is-empty'),
         td('Launch', a.launch ? h('span', { text: a.launch }) : h('span', { class: 'muted', text: '–' }), a.launch ? null : 'is-empty'),
         td('Started', [timeEl(a.start), rec.agoEl])].filter(Boolean);
@@ -431,7 +424,8 @@
       if (rec.cell.getAttribute('colspan') !== String(cols)) rec.cell.setAttribute('colspan', cols);
       if (fsig !== rec.fsig) {
         rec.fsig = fsig;
-        const copy = h('div', { class: 'why-copy' }, copySummary(summaryText(a, cat)));
+        const copy = h('div', { class: 'why-copy' }, h('a', { class: 'btn btn-sm', href: '#/agent?k=' + encodeURIComponent(rec.key) }, 'Open agent page', icon('forward', 14)),
+          copySummary(summaryText(a, cat)));
         const why = whyBlock(a, cat);
         why.append(copy);
         const fresh = { why, a: tagColumn(a), b: processColumn(a, devMode) };
@@ -687,14 +681,15 @@
     function onKey(e) {
       if (!wrap.isConnected) { document.removeEventListener('keydown', onKey); return; }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.key === 'Escape' && !help.hidden) { setHelp(false); if (help.contains(document.activeElement)) helpBtn.focus(); return; }
       const t = e.target;
       if (t && t.closest && t.closest('input, textarea, select, [contenteditable]')) return;
       const list = targets();
       const at = list.indexOf(document.activeElement);
       const go = (i) => { const el = list[Math.max(0, Math.min(list.length - 1, i))]; if (el) { e.preventDefault(); el.focus(); } };
-      if (e.key === '/') { e.preventDefault(); input.focus(); input.select(); }
-      else if (e.key === '?') { e.preventDefault(); setHelp(help.hidden); }
+      if (e.key === 'o' && at >= 0) {
+        const tr = list[at].closest('tr');
+        if (tr && tr.dataset.key) { e.preventDefault(); location.hash = '#/agent?k=' + encodeURIComponent(tr.dataset.key); }
+      }
       else if (e.key === 'j' || (e.key === 'ArrowDown' && at >= 0)) {
         if (at === list.length - 1 && limit < Infinity && view.length > limit) { limit += PAGE; draw(); const again = targets(); const el = again[Math.min(at + 1, again.length - 1)]; if (el) { e.preventDefault(); el.focus(); } return; }
         go(at + 1);
@@ -706,7 +701,7 @@
     document.addEventListener('keydown', onKey);
 
     return {
-      el: [bar, help, goneEl, wrap],
+      el: [bar, goneEl, wrap],
       update(list) {
         agents = list || [];
         if (trackChanges) track(agents);
@@ -717,6 +712,7 @@
   }
 
   AT.agentTable = agentTable;
+  AT.agentDetail = { whyBlock, tagColumn, processColumn, treeColumn, summaryText, copySummary, accountName };
   AT.agentKey = agentKey;
   AT.explainVerdict = explain;
 })();

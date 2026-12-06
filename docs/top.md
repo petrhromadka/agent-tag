@@ -21,11 +21,15 @@ Windows 10 and later, SSH sessions; see [what is tested](#what-is-tested)). With
 both ends, in a pipe, a file or CI, it prints the plain table of `--once` and exits, so a script
 can call it without a flag.
 
+![top in the dark theme: the posture in the title bar, the fleet bar under it, the agents and the details of the selected one](img/top/top-dark.png)
+
+The [help overlay](img/top/top-help.png) on a wide terminal.
+
 ## The Agents tab
 
 ```text
- agent-tag top  on build-1                                                        1 Agents   2 Log
- ● 2 mine   ◐ 1 other   ✗ 2 invalid   ○ 2 untagged                                     sort verdict
+ agent-tag top  on build-1  │ ✗ 2 claims do not hold · 3/7 accounted for          1 Agents   2 Log
+ ● 2 mine   ◐ 1 other   ✗ 2 invalid   ○ 2 untagged   ▒▒▒▒▒▒▒░░░░░░░▓▓▓███████          sort verdict
   VERDICT▾    AGENT        OWNER          PURPOSE / REASON      TAG                 PID   UPTIME
 ▶ ✗ invalid   release-bot  Platform team  launcher-not-genuine  agt2_56475aa7…     5002   14m00s
   ✗ invalid   evil         Platform team  binding-mismatch:exe  agt2_56475aa7…     6002    3h00m
@@ -56,8 +60,15 @@ can call it without a flag.
  ↑↓ select  Enter detail  s sort  f filter  / search  Tab log  p pause  r refresh   ? help  q quit
 ```
 
+- **The title bar** says in one sentence whether every agent is accounted for, worst first: how
+  many agents run on a tag that lapsed since the launch, else how many claims do not hold, else how
+  many agents have no tag, else `all N accounted for`, with the count of agents whose valid tag
+  still holds (a narrow terminal keeps the count, or drops the sentence).
 - **The summary line** counts the agents by verdict. The symbols and words are the whole story
-  without colors: `●` mine, `◐` other trusted owner, `✗` invalid claim, `○` untagged.
+  without colors: `●` mine, `◐` other trusted owner, `✗` invalid claim, `○` untagged. Next to
+  the counts, when the line has room, a bar draws the fleet: each verdict its share, worst first,
+  in its own color; without color (the `mono` theme) each verdict has its own fill (`▒` invalid,
+  `░` untagged, `▓` other, `█` mine), and with `--charset ascii` it is `x . = #`.
 - **The table** is sorted worst first: claims that do not hold, then untagged agents, then
   other owners', then yours. The `AGENT` column shows the agent the tag names, else the product
   the catalog recognizes by process name, else the process name. For a claim that does not hold,
@@ -70,8 +81,8 @@ can call it without a flag.
   processes the agent started as a tree. Enter shows it full screen:
 
 ```text
- agent-tag top  on build-1                                                        1 Agents   2 Log
- ● 2 mine   ◐ 1 other   ✗ 2 invalid   ○ 2 untagged                                     sort verdict
+ agent-tag top  on build-1  │ ✗ 2 claims do not hold · 3/7 accounted for          1 Agents   2 Log
+ ● 2 mine   ◐ 1 other   ✗ 2 invalid   ○ 2 untagged   ▒▒▒▒▒▒▒░░░░░░░▓▓▓███████          sort verdict
 ─ detail (Enter or Esc goes back) ──────────────────────────────────────────────────────────── 1/7 ─
   verdict   ✗ invalid  it claims a tag, and the claim does not hold (claim-invalid)
   why       launcher-not-genuine: the launcher /tmp/x/agent-tag (sha256
@@ -111,8 +122,8 @@ can call it without a flag.
 A claim that does not hold, selected:
 
 ```text
- agent-tag top  on build-1                                                        1 Agents   2 Log
- ● 2 mine   ◐ 1 other   ✗ 2 invalid   ○ 2 untagged                   sort verdict · filter: invalid
+ agent-tag top  on build-1  │ ✗ 2 claims do not hold · 3/7 accounted for          1 Agents   2 Log
+ ● 2 mine   ◐ 1 other   ✗ 2 invalid   ○ 2 untagged   ▒▒▒░░░▓▓████    sort verdict · filter: invalid
   VERDICT▾    AGENT        OWNER          PURPOSE / REASON      TAG                 PID   UPTIME
   ✗ invalid   release-bot  Platform team  launcher-not-genuine  agt2_56475aa7…     5002   14m00s
 ▶ ✗ invalid   evil         Platform team  binding-mismatch:exe  agt2_56475aa7…     6002    3h00m
@@ -182,8 +193,8 @@ logged and alerted), `revoked: denied` (watch may not end an agent of another ac
 time and the record's explanation.
 
 ```text
- agent-tag top  on build-1                                                        1 Agents   2 Log
- ● 2 mine   ◐ 1 other   ✗ 2 invalid   ○ 2 untagged   ⚠ 3 lapsed                        sort verdict
+ agent-tag top  on build-1  │ ✗ 3 agents on lapsed tags · 0/7 accounted for       1 Agents   2 Log
+ ● 2 mine   ◐ 1 other   ✗ 2 invalid   ○ 2 untagged   ⚠ 3 lapsed   ▒▒▒▒▒░░░░░▓▓█████    sort verdict
   VERDICT▾    AGENT        OWNER          PURPOSE / REASON       TAG                 PID   UPTIME
 ▶ ● mine      release-bot  Platform team  revoked: reported      agt2_56475aa7…     4243    2h14m
   ● mine      review-bot   Platform team  expired: not enforced  agt2_56475aa7…     5120   31m00s
@@ -215,8 +226,8 @@ time and the record's explanation.
 ```
 
 ```text
- agent-tag top  on build-1                                                        1 Agents   2 Log
- ● 2 mine   ◐ 1 other   ✗ 2 invalid   ○ 2 untagged   ⚠ 3 lapsed                        sort verdict
+ agent-tag top  on build-1  │ ✗ 3 agents on lapsed tags · 0/7 accounted for       1 Agents   2 Log
+ ● 2 mine   ◐ 1 other   ✗ 2 invalid   ○ 2 untagged   ⚠ 3 lapsed   ▒▒▒▒▒░░░░░▓▓█████    sort verdict
 ─ detail (Enter or Esc goes back) ──────────────────────────────────────────────────────────── 1/7 ─
   verdict   ● mine  the claim held when the agent started, and its tag no longer holds (verified)
   enforce   reported (report mode) 2026-12-05 11:59:20
@@ -251,7 +262,7 @@ The Log tab shows the `enforced` records next to the others; their VERDICT colum
 outcome:
 
 ```text
- agent-tag top  on build-1                                                        1 Agents   2 Log
+ agent-tag top  on build-1  │ ✗ 3 agents on lapsed tags · 0/7 accounted for       1 Agents   2 Log
  9 launch log records            g gateway view · /home/alice/.local/state/agent-tag/launches.jsonl
   TIME         EVENT         VERDICT     AGENT        OWNER              PID  DETAIL
 ▶ 11:59:48     enforced      denied      gemini       Acme Security     6001  revoked: denied (sto…
@@ -287,7 +298,7 @@ exit status, and the `agent-start`, `agent-change`, `agent-stop` and `enforced` 
 log: running `top` next to `watch` is fine. `--launch-log FILE` shows another file.
 
 ```text
- agent-tag top  on build-1                                                        1 Agents   2 Log
+ agent-tag top  on build-1  │ ✗ 2 claims do not hold · 3/7 accounted for          1 Agents   2 Log
  6 launch log records            g gateway view · /home/alice/.local/state/agent-tag/launches.jsonl
   TIME         EVENT         VERDICT     AGENT        OWNER              PID  DETAIL
 ▶ 11:59:12     agent-start   ○ untagged  Aider        –                 7420  no launcher
@@ -328,7 +339,7 @@ said it used a gateway and sent nothing (`no-gateway-traffic`). Findings come fi
 [the gateway](gateway.md#the-reconciler-join).
 
 ```text
- agent-tag top  on build-1                                                    1 Agents   2 Gateway
+ agent-tag top  on build-1  │ ✗ 2 claims do not hold · 3/7 accounted for      1 Agents   2 Gateway
  2 launches, 1 finding, 12 requests without a launch id                  u quota use · g launch log
   VERDICT     AGENT        OWNER             REQ     FWD     REJ  LAST         LAUNCH
 ▶ ! finding   unknown-launch  deadbeef  the gateway saw 4 requests of a launch no launch log or te…
@@ -368,7 +379,7 @@ gateway. Tokens are only counted for requests a token quota applies to, from the
 of the response.
 
 ```text
- agent-tag top  on build-1                                                    1 Agents   2 Gateway
+ agent-tag top  on build-1  │ ✗ 2 claims do not hold · 3/7 accounted for      1 Agents   2 Gateway
  3 quota uses, 3 refusal reasons, 842k tokens in, 170k out (3 unread)     u launches · g launch log
   QUOTA         AGENT        REQUESTS          TOKENS TODAY           REFUSED  WOULD  LAST
 ▶ daily-tokens  release-bot  –                 ████████ 1.01M/1M            2      –  11:59:20
@@ -396,7 +407,8 @@ of the response.
 
 ## Keys
 
-Press `?` in the interface for this list.
+Press `?` in the interface for this list. On a terminal 120 columns wide or more it shows in two
+columns; any key closes it.
 
 | Key | What it does |
 | --- | --- |
@@ -417,33 +429,33 @@ Press `?` in the interface for this list.
 | `q` `Ctrl-C` | Quit. A `SIGTERM` or a closed terminal also quits and restores the terminal. |
 
 ```text
- agent-tag top  on build-1                                                        1 Agents   2 Log
- ● 2 mine   ◐ 1 other   ✗ 2 invalid   ○ 2 untagged                                     sort verdict
+ agent-tag top  on build-1  │ ✗ 2 claims do not hold · 3/7 accounted for          1 Agents   2 Log
+ ● 2 mine   ◐ 1 other   ✗ 2 invalid   ○ 2 untagged   ▒▒▒▒▒▒▒░░░░░░░▓▓▓███████          sort verdict
   VERDICT▾    AGENT        OWNER          PURPOSE / REASON      TAG                 PID   UPTIME
-▶ ✗ invalid   release-bot  Platform team  launcher-not-genuine  agt2_56475aa7…     5002   14m00s
-  ✗ invalid ┌─ agent-tag top: keys ────────────────────────────────────────────────────┐   3h00m
-  ○ untagged│ Move                                                                     │   1d02h
-  ○ untagged│ ↑ ↓  j k      select a row; PgUp PgDn page, Home End jump                │     48s
-  ◐ other   │ Tab  1  2     Agents and Log tabs                                        │   5m07s
-  ● mine    │ Enter  d      full detail of the selected row; [ ] step through rows     │   2h14m
-  ● mine    │ Find                                                                     │  31m00s
-            │ s  S          sort the agents by the next column; reverse it             │
+▶ ✗ invalid ┌─ agent-tag top: keys ────────────────────────────────────────────────────┐  14m00s
+  ✗ invalid │ Move                                                                     │   3h00m
+  ○ untagged│ ↑ ↓  j k      select a row; PgUp PgDn page, Home End jump                │   1d02h
+  ○ untagged│ Tab  1  2     Agents and Log tabs                                        │     48s
+  ◐ other   │ Enter  d      full detail of the selected row; [ ] step through rows     │   5m07s
+  ● mine    │ Find                                                                     │   2h14m
+  ● mine    │ s  S          sort the agents by the next column; reverse it             │  31m00s
             │ f             filter by verdict (agents) or by kind (log)                │
             │ /             search; Esc clears the search and the filter               │
-            │ g  u          Log tab: gateway view (--gateway-log); u: quota use and …  │
+            │ g  u          Log tab: gateway view; u: quota use and refusals           │
             │ Screen                                                                   │
-─ detail ───│ p  r          pause the refresh; refresh now                             │────── 1/7 ─
-  verdict   │ +  -          refresh faster or slower                                   │
-  why       │ t             next color theme (NO_COLOR picks mono)                     │
-            │ n             notes of the last scan; Ctrl-L redraws                     │nown
-            │ q             quit                                                       │
-  tag       │ Verdicts                                                                 │
-  owner     │ ● mine        a tag of your key holds                                    │
-  process   │ ◐ other       a tag of another trusted owner holds                       │ (1001)
-  launch    │ ✗ invalid     it claims a tag, and the claim does not hold               │
-  image     │ ○ untagged    a known agent with no agent-tag launcher                   │
-  started   └──────────────────────────────────────────────────────────────────────────┘
-
+            │ p  r          pause the refresh; refresh now                             │
+─ detail ───│ +  -          refresh faster or slower                                   │────── 1/7 ─
+  verdict   │ t             next color theme (NO_COLOR picks mono)                     │
+  why       │ n             notes of the last scan; Ctrl-L redraws                     │
+            │ q             quit                                                       │nown
+            │ Verdicts                                                                 │
+  tag       │ ● mine        a tag of your key holds                                    │
+  owner     │ ◐ other       a tag of another trusted owner holds                       │
+  process   │ ✗ invalid     it claims a tag, and the claim does not hold               │ (1001)
+  launch    │ ○ untagged    a known agent with no agent-tag launcher                   │
+  image     ├──────────────────────────────────────────────────────────────────────────┤
+  started   │ any key closes, q quits · line 2 draws the fleet, worst first            │
+            └──────────────────────────────────────────────────────────────────────────┘
 
                                                             n: 1 note · scanned 12:00:00 · every 3s
  ↑↓ select  Enter detail  s sort  f filter  / search  Tab log  p pause  r refresh   ? help  q quit

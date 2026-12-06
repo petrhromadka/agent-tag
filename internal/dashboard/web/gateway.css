@@ -23,7 +23,9 @@ main:has(.error-box) .gw:not(:has(.card.empty))::before {
 /* ---- tiles ---- */
 
 .gw-tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 0; }
-.gw-tiles[data-n="6"] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+/* six tiles share a row only where the page is wide enough for "3.1 MiB" on one line */
+.gw-tiles[data-n="6"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (min-width: 1500px) { .gw-tiles[data-n="6"] { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 .gw-tile { cursor: default; }
 .gw-tile .cell-sub { margin-top: 2px; }
 .gw-alarm { border-color: var(--invalid-bar); }
@@ -90,6 +92,9 @@ main:has(.error-box) .gw:not(:has(.card.empty))::before {
 .gw-barstatic:hover { background: none; }
 .gw-bars .fill[data-cat="claim-invalid"] { background-color: var(--invalid-bar); }
 .gw-meter { display: grid; gap: 3px; min-width: 9em; }
+/* the short cells of the quota table stay on one line; the agent and the token detail wrap */
+.gw-qtable td:first-child .cell-sub, .gw-qtable .cell-sub.mono, .gw-qtable .gw-refused-n, .gw-qtable td:last-child, .gw-qtable .gw-meter .num { white-space: nowrap; }
+.gw-qtable .gw-meter { min-width: 7.5em; }
 .gw-meter .track { display: block; height: 8px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border-strong); overflow: hidden; }
 .gw-meter .fill { display: block; height: 100%; border-radius: 999px; background: var(--mine-bar); }
 .gw-meter[data-level="high"] .fill { background: var(--untagged-bar); }
@@ -134,9 +139,8 @@ main:has(.error-box) .gw:not(:has(.card.empty))::before {
 .gw-status { white-space: nowrap; }
 .gw-cmd { display: inline-block; text-align: left; }
 
-/* A refused request has a bar at its edge, an x and the word, so it never depends on colour. */
+/* A refused request has a tinted row, an x and the word, so it never depends on colour. */
 .gw-dec[data-group="refused"] { font-weight: 800; box-shadow: inset 0 0 0 1.5px var(--invalid-ink); }
-tbody tr.gw-refused td:first-child { box-shadow: inset 4px 0 0 var(--invalid-bar); }
 tbody tr.gw-refused td { background: color-mix(in srgb, var(--invalid-bg) 40%, transparent); }
 
 .gw-detail { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 28px; }
@@ -171,7 +175,7 @@ tbody tr.gw-refused td { background: color-mix(in srgb, var(--invalid-bg) 40%, t
   .gw-scale { justify-content: space-between; }
   td.cell-act2 { grid-template-columns: minmax(0, 1fr); }
   td.cell-act2::before { content: none; }
-  tbody tr.gw-refused { box-shadow: inset 4px 0 0 var(--invalid-bar); }
+  tbody tr.gw-refused { background: color-mix(in srgb, var(--invalid-bg) 30%, transparent); }
   tbody tr.gw-refused td:first-child { box-shadow: none; }
   tbody tr.gw-refused { background: color-mix(in srgb, var(--invalid-bg) 40%, transparent); }
 }

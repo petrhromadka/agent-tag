@@ -61,7 +61,8 @@ repository (see [Documentation](#documentation) below).
   image hash cache, and the incremental launch log reader.
 - `internal/dashboard`: the web dashboard of `agent-tag dashboard`: the guard (`guard.go`: loopback listen and
   token), the handlers and caching (`server.go`), the file readers (`data.go`) and the embedded UI in `web/` (one
-  script and one stylesheet per page, no build step). Its tests include the guard matrix and checks that the
+  script and one stylesheet per page, the shell in `shell.css`, the search palette and shortcuts in `palette.js`,
+  no build step). Its tests include the guard matrix and checks that the
   embedded files stay free of inline code and external URLs; [Dashboard](dashboard.md) has the design.
 - `internal/tui`: the terminal interface of `top`: the model (rows, selection, sort, filter, tabs),
   the view that draws it onto a canvas of styled cells, themes, the key parser and the terminal layer

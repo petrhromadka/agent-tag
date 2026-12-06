@@ -87,7 +87,7 @@
     function freshness() {
       const t = new Date(data.modified);
       if (isNaN(t) || Date.now() - t < DAY) return null;
-      return h('div', { class: 'notice', role: 'note' },
+      return h('div', { class: 'notice', role: 'note' }, AT.noticeIcon('warn'),
         h('strong', { text: 'This report is ' + ago(data.modified).replace(' ago', '') + ' old. ' }),
         'It shows what the telemetry recorded when it was written, not what runs now. Write a new one and this page updates by itself:',
         commandBlock(MAKE_REPORT));
@@ -342,7 +342,7 @@
       }
       const shown = list.filter((a) => (!view.cat || catOf(a) === view.cat) && (!view.reason || a.reason === view.reason) && (!view.posing || a.claims_my_key));
       const bits = viewSummary();
-      viewBar.replaceChildren(...(bits.length ? [h('div', { class: 'notice rp-view', role: 'status' }, h('span', {}, h('strong', { text: 'Showing ' + plural(shown.length, 'agent') + ': ' }), bits.join(', ')),
+      viewBar.replaceChildren(...(bits.length ? [h('div', { class: 'notice rp-view', role: 'status' }, AT.noticeIcon('info'), h('span', {}, h('strong', { text: 'Showing ' + plural(shown.length, 'agent') + ': ' }), bits.join(', ')),
         h('button', { type: 'button', class: 'rp-btn', 'data-fk': 'view-clear', text: 'Show all agents', onclick: () => { view.device = ''; view.cat = ''; view.reason = ''; view.posing = false; render(); } }))] : []));
       tbl.update(shown);
 

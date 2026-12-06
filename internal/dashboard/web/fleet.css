@@ -38,14 +38,28 @@
 
 /* ---- the fleet tiles ---- */
 
+/* the posture card comes from overview.css; the fleet adds its stacked bar and the source line */
+.fl-p-body { padding: var(--sp-4) var(--sp-6); }
+.fl-pbar { display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: var(--surface-2); }
+.fl-pseg { flex-basis: 0; min-width: 6px; }
+.fl-pseg + .fl-pseg { border-left: 2px solid var(--surface); }
+.fl-pseg[data-cat="mine"] { background: var(--mine-bar); }
+.fl-pseg[data-cat="verified"] { background: var(--verified-bar); }
+.fl-pseg[data-cat="other-owner"] { background: var(--other-bar); }
+.fl-pseg[data-cat="claim-invalid"] { background: var(--invalid-bar); }
+.fl-pseg[data-cat="untagged"] { background: var(--untagged-bar); }
+.fl-p-foot { margin: var(--sp-2) 0 0; font-size: var(--fs-sm); }
+.fl-pbar + .fl-p-foot { margin-top: var(--sp-3); }
+@media (max-width: 720px) { .fl-p-body { padding: var(--sp-3) var(--sp-4); } }
+@media (forced-colors: active) { .fl-pseg { forced-color-adjust: none; background: CanvasText !important; } .fl-pseg[data-cat="claim-invalid"], .fl-pseg[data-cat="untagged"] { background: Highlight !important; } }
+
 .fl-tiles { display: grid; gap: 12px; grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .fl-tile {
   --t: var(--neutral-bar); --t-ink: var(--muted);
   position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 2px;
-  padding: 12px 14px 12px 18px; text-decoration: none; color: var(--text);
+  padding: var(--sp-3) var(--sp-4); text-decoration: none; color: var(--text);
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow);
 }
-.fl-tile::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 5px; background: var(--t); }
 a.fl-tile:hover { border-color: var(--border-strong); }
 a.fl-tile:hover .fl-tile-l { text-decoration: underline; }
 .fl-tile[data-cat="mine"] { --t: var(--mine-bar); --t-ink: var(--mine-ink); }
@@ -53,7 +67,6 @@ a.fl-tile:hover .fl-tile-l { text-decoration: underline; }
 .fl-tile[data-cat="other-owner"] { --t: var(--other-bar); --t-ink: var(--other-ink); }
 .fl-tile[data-cat="claim-invalid"] { --t: var(--invalid-bar); --t-ink: var(--invalid-ink); }
 .fl-tile[data-cat="untagged"] { --t: var(--untagged-bar); --t-ink: var(--untagged-ink); }
-.fl-tile[data-zero="1"]::before { background: var(--border-strong); }
 .fl-tile[data-zero="1"] .fl-tile-n { color: var(--muted); font-weight: 600; }
 .fl-tile-n { font-size: 30px; line-height: 1.1; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; order: 1; }
 .fl-tile-l { order: 2; display: flex; align-items: center; gap: 6px; color: var(--muted); font-weight: 500; }
@@ -126,7 +139,9 @@ a.fl-row:focus-visible { outline-offset: -3px; border-radius: 0; }
 .fl-toolbar .chips { margin-right: 4px; }
 .fl-toolbar-sep { width: 1px; height: 24px; background: var(--border-strong); margin: 0 4px; }
 .fl-host { display: block; min-width: 0; }
-.fl-host a { font-weight: 650; overflow-wrap: anywhere; }
+/* a host name breaks at its dots, not at the hyphen of host-0202 */
+.fl-host a { font-weight: 650; white-space: nowrap; }
+@media (max-width: 720px) { .fl-host a { white-space: normal; overflow-wrap: anywhere; } }
 .fl-host .cell-sub { display: block; }
 .fl-verdicts { display: flex; flex-direction: column; gap: 6px; min-width: 150px; }
 .fl-spark { color: var(--muted); }
@@ -187,7 +202,7 @@ a.fl-row:focus-visible { outline-offset: -3px; border-radius: 0; }
 }
 @media (max-width: 720px) {
   .fl-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .fl-tile { padding: var(--sp-3) 14px 10px 18px; }
+  .fl-tile { padding: var(--sp-3) 14px 10px; }
   .fl-tile-n { font-size: 26px; }
   .fl-chart text { font-size: 14px; }
   .fl-chartbar .chips { margin-left: 0; }

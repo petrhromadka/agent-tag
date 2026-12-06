@@ -64,7 +64,7 @@
   function staleNotice(data) {
     const scan = data && (data.stale ? data : data.scan && data.scan.stale ? data.scan : null);
     if (!scan) return null;
-    const box = AT.h('div', { class: 'notice bad error-box', role: 'alert' },
+    const box = AT.h('div', { class: 'notice bad error-box', role: 'alert' }, AT.noticeIcon('bad'),
       AT.h('strong', { text: 'The latest scan failed. ' }),
       'These are the results of the last good scan (' + AT.clock(scan.time) + ')' + (scan.stale_error ? ': ' + scan.stale_error : '.'));
     return box;
@@ -109,6 +109,7 @@
       app.sig = '';
       app.update = null;
       root.replaceChildren();
+      AT.pageKeys = [];
       app.update = def.mount();
       document.title = def.title + ' · agent-tag dashboard';
       window.scrollTo(0, 0);
@@ -118,7 +119,7 @@
       if (h1 && app.focusAfterNav) h1.focus({ preventScroll: true });
       app.focusAfterNav = true;
       for (const a of document.querySelectorAll('.nav a')) {
-        if (a.dataset.route === name) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+        if (a.dataset.route === (def.nav || name)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
       }
       const prev = last.get(name);
       if (prev && Date.now() - prev.at < REUSE_MS) {
@@ -136,6 +137,7 @@
       const now = Date.now();
       const sig = JSON.stringify(data);
       last.set(name, { data, sig, at: now });
+      navCounts(name, data);
       if (sig !== app.sig) {
         app.sig = sig;
         app.update(data);
@@ -150,6 +152,41 @@
       setLive('error', e.status === 401 ? 'Signed out' : 'Offline');
       setNotice(errorBox(e));
       if (e.status === 401) failures = 99; // polling cannot fix a missing token
+    }
+  }
+
+  // ---------- counts in the navigation ----------
+
+  // navCounts puts what a page would show first next to its name: agents that need a look (red when a claim
+  // fails), the tags, the findings of the report and the refusals of the gateway. Every page's data feeds it.
+  function navCounts(name, data) {
+    if (!data || data.unconfigured) return;
+    const scan = data.agents && data.counts && name !== 'report' ? data : data.scan;
+    if (scan && scan.agents) {
+      let bad = 0, warn = 0;
+      // A claim that fails, or a tag that lapsed since the launch, is red; an untagged agent amber.
+      for (const a of scan.agents) { const c = AT.catOf(a); if (c === 'claim-invalid' || a.enforce) bad++; else if (c === 'untagged') warn++; }
+      const n = bad + warn;
+      AT.navCount('agents', n || scan.agents.length, bad ? 'bad' : warn ? 'warn' : '', n ? AT.plural(n, 'agent') + ' to look at' : AT.plural(scan.agents.length, 'agent'));
+    }
+    const tags = Array.isArray(data.tags) ? data.tags : null;
+    if (tags) {
+      // Amber when a valid tag runs out within 14 days or one has expired: the Tags page has the fix.
+      const soon = Date.now() + 14 * 86400000;
+      const due = tags.filter((t) => t.status === 'expired' || (t.status === 'valid' && Date.parse(t.expires) < soon)).length;
+      AT.navCount('tags', tags.length, due ? 'warn' : '', AT.plural(tags.length, 'tag') + (due ? ', ' + due + ' expiring or expired' : ''));
+    }
+    if (name === 'report' && data.counts) {
+      const n = (data.counts.claim_invalid || 0) + (data.counts.untagged || 0);
+      AT.navCount('report', n, data.counts.claim_invalid ? 'bad' : n ? 'warn' : '', AT.plural(n, 'finding'));
+    }
+    if (name === 'gateway' && data.decisions) {
+      const n = (data.decisions.rejected || 0) + (data.decisions.denied || 0);
+      AT.navCount('gateway', n, n ? 'bad' : '', AT.plural(n, 'refused request'));
+    }
+    if (name === 'overview') {
+      if (data.report && data.report.counts) navCounts('report', data.report);
+      if (data.gateway && data.gateway.decisions) navCounts('gateway', data.gateway);
     }
   }
 
@@ -206,7 +243,7 @@
   function prefetch() {
     if (prefetched) return;
     prefetched = true;
-    const names = Object.keys(ROUTES).filter((n) => n !== route().name);
+    const names = Object.keys(ROUTES).filter((n) => n !== route().name && !ROUTES[n].hidden);
     const next = async () => {
       const name = names.shift();
       if (!name) return;
@@ -214,6 +251,7 @@
         try {
           const data = await loadRoute(name);
           last.set(name, { data, sig: JSON.stringify(data), at: Date.now() });
+          navCounts(name, data);
         } catch (e) { /* the page shows the error when it is opened */ }
       }
       idle(next);
@@ -256,8 +294,12 @@
   // The page does not wait for the meta call: the header and footer fill in when it answers.
   AT.api('/api/meta').then((meta) => {
     app.meta = meta;
-    document.getElementById('device').textContent = meta.device;
-    document.getElementById('foot-meta').textContent = 'agent-tag ' + meta.version + ' · state ' + meta.home;
+    const dev = document.getElementById('device');
+    dev.textContent = meta.device;
+    dev.title = 'This machine: ' + meta.device;
+    document.getElementById('foot-meta').replaceChildren(AT.h('span', { text: 'agent-tag ' + meta.version }),
+      AT.h('span', { class: 'rail-path', title: 'State directory: ' + meta.home, text: meta.home }));
+    document.getElementById('foot-meta-narrow').textContent = 'agent-tag ' + meta.version + ' · state ' + meta.home;
   }, () => { /* the page shows the error */ });
   navigate();
 })();

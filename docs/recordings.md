@@ -12,7 +12,8 @@ redone when a command's output changes instead of drifting from the program.
 | [`assets/dashboard-light.png`](assets/dashboard-light.png), [`assets/dashboard-dark.png`](assets/dashboard-dark.png) | The dashboard overview in light and dark, for the same fleet as `top` | `agent-tag dashboard` in the sandbox below |
 
 Every file is under 1 MB. More screenshots of the dashboard (every page, desktop and phone, light
-and dark) are in [`img/dashboard/`](img/dashboard/), and of the fleet report in `img/report-*.png`.
+and dark, the agent page and the search palette) are in [`img/dashboard/`](img/dashboard/), taken
+from the same sandbox the same way, and of the fleet report in `img/report-*.png`.
 
 ## What the recordings show, and what they do not
 
@@ -73,5 +74,8 @@ AGENT_TAG_DEMO_BIN=<a directory with agent-tag and sample-agent> \
 
 Take the overview at 1280 x 860 pixels with the browser set to the light and to the dark colour
 scheme (the dashboard follows the operating system's setting, see [Dashboard](dashboard.md)), and
-save them as `assets/dashboard-light.png` and `assets/dashboard-dark.png`. Stop the dashboard with
-Ctrl+C.
+save them as `assets/dashboard-light.png` and `assets/dashboard-dark.png`. The pages of
+`img/dashboard/` are 1280 x 900 and a 390 x 844 phone at twice the density, named
+`<page>-<desktop|phone>-<light|dark>.png`; for the Gateway page give the dashboard a gateway log too
+(`--gateway-log`, a file the command copies into the sandbox's `/tmp` first, so that its path shows
+no home directory). Stop the dashboard with Ctrl+C.

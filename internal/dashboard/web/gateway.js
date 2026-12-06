@@ -275,7 +275,7 @@
       shell.quotas.replaceChildren(h('section', { class: 'card', 'aria-labelledby': 'gw-hq' },
         h('div', { class: 'card-head' }, h('h2', { id: 'gw-hq', text: 'Quota use' }),
           h('span', { class: 'small muted', text: 'The newest request of each tag and quota rule in the log' + (data.summary.dropped ? ' (' + data.summary.dropped + ' more left out)' : '') })),
-        h('div', { class: 'table-wrap' }, h('table', {}, h('caption', { class: 'sr-only', text: 'Use of each quota rule by tag' }),
+        h('div', { class: 'table-wrap' }, h('table', { class: 'gw-qtable' }, h('caption', { class: 'sr-only', text: 'Use of each quota rule by tag' }),
           h('thead', {}, h('tr', {}, ['Quota', 'Agent', 'Requests', 'Tokens today', 'Refused', 'Last request'].map((x) => h('th', { scope: 'col', text: x })))),
           h('tbody', {}, shown.map((q) => {
             const hasLeft = q.rpm && q.requests_left !== undefined && q.requests_left !== null;

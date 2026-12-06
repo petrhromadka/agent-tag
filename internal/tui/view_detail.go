@@ -452,13 +452,24 @@ func (p *painter) helpBar() {
 
 // box draws a framed text box centered on the screen.
 func (p *painter) box(title string, lines []seg2, width int) {
+	p.boxCols(title, lines, nil, width, "")
+}
+
+// boxCols draws a framed box in the middle of the screen: one column of lines,
+// or two side by side when right is given, and a footer line under them.
+func (p *painter) boxCols(title string, left, right []seg2, width int, foot string) {
 	width = min(width, p.w-2)
-	height := min(len(lines)+2, p.h-2)
+	rows := max(len(left), len(right))
+	extra := 2
+	if foot != "" {
+		extra = 4
+	}
+	height := min(rows+extra, p.h-2)
 	x0, y0 := (p.w-width)/2, (p.h-height)/2
 	p.c.Fill(x0, y0, width, height, p.th.Overlay)
-	h, v, tl, tr, bl, br := "─", "│", "┌", "┐", "└", "┘"
+	h, v, tl, tr, bl, br, lt, rt := "─", "│", "┌", "┐", "└", "┘", "├", "┤"
 	if p.ascii {
-		h, v, tl, tr, bl, br = "-", "|", "+", "+", "+", "+"
+		h, v, tl, tr, bl, br, lt, rt = "-", "|", "+", "+", "+", "+", "+", "+"
 	}
 	for x := x0 + 1; x < x0+width-1; x++ {
 		p.put(x, y0, h, p.th.Rule)
@@ -473,12 +484,33 @@ func (p *painter) box(title string, lines []seg2, width int) {
 	p.put(x0, y0+height-1, bl, p.th.Rule)
 	p.put(x0+width-1, y0+height-1, br, p.th.Rule)
 	p.put(x0+2, y0, " "+title+" ", p.th.Title)
-	for i := range height - 2 {
-		l := lines[i]
-		x := p.put(x0+2, y0+1+i, Truncate(l.key, width-4, p.ascii), l.keySt)
-		if l.text != "" {
-			p.put(max(x+1, x0+2+l.col), y0+1+i, Truncate(l.text, max(0, x0+width-3-max(x+1, x0+2+l.col)), p.ascii), l.textSt)
+	body := height - extra
+	colW := width - 4
+	if right != nil {
+		colW = (width - 7) / 2
+	}
+	draw := func(lines []seg2, cx int) {
+		for i := range min(body, len(lines)) {
+			l := lines[i]
+			x := p.put(cx, y0+1+i, Truncate(l.key, colW, p.ascii), l.keySt)
+			if l.text != "" {
+				tx := max(x+1, cx+l.col)
+				p.put(tx, y0+1+i, Truncate(l.text, max(0, cx+colW-tx), p.ascii), l.textSt)
+			}
 		}
+	}
+	draw(left, x0+2)
+	if right != nil {
+		draw(right, x0+2+colW+3)
+	}
+	if foot != "" {
+		y := y0 + height - 3
+		p.put(x0, y, lt, p.th.Rule)
+		p.put(x0+width-1, y, rt, p.th.Rule)
+		for x := x0 + 1; x < x0+width-1; x++ {
+			p.put(x, y, h, p.th.Rule)
+		}
+		p.put(x0+2, y+1, Truncate(foot, width-4, p.ascii), p.th.Dim)
 	}
 }
 
@@ -498,7 +530,7 @@ func (p *painter) helpBox() {
 	if p.ascii {
 		arrows = "j k"
 	}
-	lines := []seg2{
+	moveFind := []seg2{
 		head("Move"),
 		k(arrows, "select a row; PgUp PgDn page, Home End jump"),
 		k("Tab  1  2", "Agents and Log tabs"),
@@ -507,7 +539,9 @@ func (p *painter) helpBox() {
 		k("s  S", "sort the agents by the next column; reverse it"),
 		k("f", "filter by verdict (agents) or by kind (log)"),
 		k("/", "search; Esc clears the search and the filter"),
-		k("g  u", "Log tab: gateway view (--gateway-log); u: quota use and refusals"),
+		k("g  u", "Log tab: gateway view; u: quota use and refusals"),
+	}
+	screen := []seg2{
 		head("Screen"),
 		k("p  r", "pause the refresh; refresh now"),
 		k("+  -", "refresh faster or slower"),
@@ -517,9 +551,18 @@ func (p *painter) helpBox() {
 		head("Verdicts"),
 	}
 	for c := Class(0); c < numClasses; c++ {
-		lines = append(lines, seg2{key: c.Symbol(p.ascii) + " " + c.Label(), text: c.Meaning(), keySt: th.Badge[c], textSt: th.Normal, col: 14})
+		screen = append(screen, seg2{key: c.Symbol(p.ascii) + " " + c.Label(), text: c.Meaning(), keySt: th.Badge[c], textSt: th.Normal, col: 14})
 	}
-	p.box("agent-tag top: keys", lines, 76)
+	foot := "any key closes, q quits" + p.sep() + "line 2 draws the fleet, worst first"
+	// Two columns side by side when the screen is wide enough for them, else one.
+	if p.w >= 120 && p.h >= len(screen)+6 {
+		for i := range moveFind {
+			moveFind[i].col = 12
+		}
+		p.boxCols("agent-tag top: keys", moveFind, screen, 116, foot)
+		return
+	}
+	p.boxCols("agent-tag top: keys", append(moveFind, screen...), nil, 76, foot)
 }
 
 func (p *painter) notesBox() {

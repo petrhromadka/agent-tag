@@ -1,5 +1,5 @@
- agent-tag top  on build-1                                                        1 Agents   2 Log
- ● 2 mine   ◐ 1 other   ✗ 2 invalid   ○ 2 untagged                                     sort verdict
+ agent-tag top  on build-1  │ ✗ 2 claims do not hold · 3/7 accounted for          1 Agents   2 Log
+ ● 2 mine   ◐ 1 other   ✗ 2 invalid   ○ 2 untagged   ▒▒▒▒▒▒▒░░░░░░░▓▓▓███████          sort verdict
 ─ detail (Enter or Esc goes back) ──────────────────────────────────────────────────────────── 1/7 ─
   verdict   ✗ invalid  it claims a tag, and the claim does not hold (claim-invalid)
   why       launcher-not-genuine: the launcher /tmp/x/agent-tag (sha256

@@ -9,7 +9,7 @@
 
 (() => {
   const AT = window.AT;
-  const { h, icon, catOf, CAT, tone, parse, ago, shortId, plural, basename, api, root, app, pageHead, searchBox, chipGroup, copyButton, clockFmt } = AT;
+  const { h, icon, catOf, CAT, tone, parse, ago, shortId, plural, basename, api, root, app, route, pageHead, searchBox, chipGroup, copyButton, clockFmt } = AT;
 
   // ---------- exported helpers (used by the overview page) ----------
 
@@ -292,6 +292,8 @@
     const dayCache = new Map(); // day key -> { sec, head, label, sub, list }
 
     // controls
+    // A link can carry a search (#/launches?q=<launch id>), from an agent's page for example.
+    if (route().params.has('q')) st.q = route().params.get('q');
     const head = pageHead('Launch log', '');
     const search = searchBox('Search the launch log', 'Search agent, tag, command…', st.q, (v) => { st.q = v; draw(); });
     const sels = {};
