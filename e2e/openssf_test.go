@@ -33,7 +33,8 @@ func TestBestPracticesEvidencePage(t *testing.T) {
 	if len(bestPracticesPassing) != 67 {
 		t.Fatalf("the list holds %d criteria, the passing level has 67", len(bestPracticesPassing))
 	}
-	page := string(readFile(t, filepath.Join("..", "docs", "openssf-best-practices.md")))
+	// A checkout on Windows may have CRLF line ends.
+	page := strings.ReplaceAll(string(readFile(t, filepath.Join("..", "docs", "openssf-best-practices.md"))), "\r\n", "\n")
 	row := regexp.MustCompile("^\\| `([a-z_0-9]+)` \\| ([^|]+) \\| (.+) \\|$")
 	link := regexp.MustCompile(`\]\(([^)\s]+)\)`)
 	answers := map[string]bool{"Met": true, "N/A": true, "Maintainer": true, "Not met": true}
@@ -74,7 +75,7 @@ func TestBestPracticesEvidencePage(t *testing.T) {
 // The full schema check is `cue vet` against spec/schema.cue of the specification
 // (docs/openssf-best-practices.md#security-insights).
 func TestSecurityInsights(t *testing.T) {
-	text := string(readFile(t, filepath.Join("..", "SECURITY-INSIGHTS.yml")))
+	text := strings.ReplaceAll(string(readFile(t, filepath.Join("..", "SECURITY-INSIGHTS.yml"))), "\r\n", "\n")
 	for _, want := range []string{
 		"\nheader:\n", "\n  schema-version: 2.2.0\n", "\n  last-updated: '", "\n  last-reviewed: '", "\n  url: https://",
 		"\nproject:\n", "\n  name: agent-tag\n", "\n  administrators:\n", "\n  repositories:\n", "\n  vulnerability-reporting:\n",

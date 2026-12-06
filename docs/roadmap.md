@@ -2394,7 +2394,7 @@ test that finds the next one.
 - **Tests:** `internal/passport/thumbprint_test.go`, `internal/telemetry/defender/pid_test.go`, `gateway/session_test.go`,
   `scripts/test-codeql-gate.sh` (run by the CodeQL job), `e2e/openssf_test.go`; no new dependency.
 - Not done: see [limits](limits.md#code-scanning-and-the-best-practices-evidence-v70). The project is not registered for the badge and the
-  README shows none (C4); no alert is dismissed (C9) and whether the three clear-text-logging alerts close is CodeQL's decision on `main`; the
+  README shows none (C4); no alert is dismissed (C9) and the alerts of `main` close with the first CodeQL run on `main` after the merge (on the pull request CodeQL reported none); the
   gate does not block a merge (C1); the Scorecard alerts (`BranchProtection`, `CodeReview`, `Maintained`, `CIIBestPractices`) are untouched;
   no race-detector job, so `dynamic_analysis_enable_assertions` is the one criterion marked Not met; nothing reads `SECURITY-INSIGHTS.yml`
   yet and CI does not run `cue vet`.

@@ -136,9 +136,10 @@ about the repository's practices, not about the software, and are not vulnerabil
 | 7 | `go/incorrect-integer-conversion`, high | `num` in [`internal/telemetry/defender/defender.go`](../internal/telemetry/defender/defender.go) narrowed a parsed `int64` to `int` without a bound. | Fixed: a process id outside 0 to 2^31-1 is an error that names the column. Test: [`pid_test.go`](../internal/telemetry/defender/pid_test.go). |
 | 2 | Scorecard `PinnedDependencies`, medium | [`scripts/validate-integrations.sh`](../scripts/validate-integrations.sh) ran `pip install` by name. | Fixed: the one tool it needs is installed into a throwaway virtual environment from [`scripts/requirements/check-jsonschema.txt`](../scripts/requirements/check-jsonschema.txt), every package pinned by version and hash; Dependabot keeps the file current. |
 
-Whether the alerts close on GitHub is the result of the next CodeQL run on `main`; this page does not
-say they have. A finding that stays open after that and is a false positive is dismissed in the GitHub
-UI with its reason, by the owner.
+On the pull request that made the fixes, CodeQL reported no alert (the code scanning API for the
+ref of the pull request, 2026-12-06). The alerts of `main` close with the first CodeQL run on `main`
+after the merge, which this page does not claim to have seen. A finding that stays open after that
+and is a false positive is dismissed in the GitHub UI with its reason, by the owner.
 
 ## What only the owner can do
 

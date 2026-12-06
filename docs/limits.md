@@ -1187,13 +1187,13 @@ What the test of the quick start pages and of the CLI reference (v67, [Developme
 
 What the fixes of the first CodeQL findings (v70, [Code quality](quality.md#codeql)) and the evidence page ([OpenSSF Best Practices](openssf-best-practices.md)) do not do.
 
-1. **An alert closes when CodeQL says so.** The fixes are in the code, but whether GitHub shows an alert
-   as fixed is the result of the next CodeQL run on `main`, and was checked on the pull request's run only.
-   The three `go/clear-text-logging` alerts are the likeliest to stay: they flag the one request field the
-   gateway logs (the session id), which is an identifier by design, and the fix (refuse credential names,
-   escape the value) is real hardening that CodeQL's model may or may not accept as a barrier. If it does
-   not, they are false positives that the owner dismisses in the GitHub UI with a reason; this repository
-   cannot do that.
+1. **An alert closes when CodeQL says so.** On the pull request's ref CodeQL reported no alert at all after
+   the fixes (the code scanning API, 2026-12-06); the alerts of `main` close with the first CodeQL run on
+   `main` after the merge, which was not seen when this was written. The three `go/clear-text-logging`
+   alerts are closed by what CodeQL's model accepts today: a read of a request field it cannot tie to a
+   constant name is a source, and the encoder is a barrier. A later query pack may model it differently;
+   the gate then goes red, and a finding that is a false positive is dismissed in the GitHub UI by the
+   owner, with a reason. This repository cannot do that.
 2. **The gate is a red job, not a merge block.** The `analyze` job of `codeql.yml` fails on an open high or
    critical CodeQL alert of the analyzed ref. Nothing stops a merge on a red job until a branch ruleset
    requires the check or the `code_scanning` rule (a repository setting that only the owner sets). The
