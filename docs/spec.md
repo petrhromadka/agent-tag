@@ -1335,10 +1335,13 @@ eyJhbGciOiJFZERTQSIsInR5cCI6ImFnZW50LXRhZy1idW5kbGUrand0Iiwia2lkIjoiMjRmNmVkNmFj
 - **Key compromise.** Anyone holding the private key can sign tags. There is no key revocation:
   remove the public key from every trusted set and rotate. Keep private keys off machines that
   run untrusted agents.
-- **Expiry and the clock.** Expiry is checked at launch, not while the agent runs. Keep lifetimes
+- **Expiry and the clock.** Expiry is checked at launch, and while the agent runs only where
+  `watch --enforce` runs (limit 7 of [Limits](limits.md)). Keep lifetimes
   short for high-risk agents. Verification trusts the local clock.
 - **Revocation freshness.** A revocation only takes effect on a machine once it has the new list,
-  and only for launches after that. A running agent is not stopped. A machine without the list
+  and only for launches after that. A running agent is not stopped by the revocation itself;
+  `watch --enforce=stop` ends it where that runs (polling, report-only by default; see limit 7 of
+  [Limits](limits.md)). A machine without the list
   treats the tag as not revoked, unless its policy requires a recent list. Registries make the
   list reachable (section 10) but a machine that never runs `pull` keeps its old data.
 - **Published tags are public material.** Whoever can read a registry can run the genuine

@@ -6,7 +6,9 @@ and, for maintainers, how a release is made ([Releasing](releasing.md)).
 
 > **The first release is [v0.35.0](https://github.com/petrhromadka/agent-tag/releases/tag/v0.35.0).**
 > The installers below download the latest release. To build from source instead, use
-> `go install github.com/petrhromadka/agent-tag/cmd/agent-tag@latest` (Go 1.26 or newer).
+> `go install github.com/petrhromadka/agent-tag/cmd/agent-tag@latest` (Go 1.26 or newer), which
+> is that release too; `...@main` builds the repository's current state, which has the commands
+> the [README](../README.md#what-agent-tag-can-do) marks `main`.
 > [Releasing](releasing.md) has the workflow that makes a release, and the signatures and
 > attestations it carries.
 
@@ -220,13 +222,14 @@ publishing. The steps, the version scheme and what to do when a step fails are i
 run anywhere:
 
 ```sh
-scripts/build-release.sh --version v0.35.0           # all six targets and SHA256SUMS into dist/
+out="$(mktemp -d)"                                    # keep the build out of the checkout (without --out it writes dist/)
+scripts/build-release.sh --version v0.35.0 --out "$out"   # all six targets and SHA256SUMS into $out
 scripts/check-reproducible.sh --version v0.35.0       # builds twice and compares every byte
-sh install.sh --base-url dist --bin-dir "$(mktemp -d)"   # the installer against the real files; a directory works as a mirror
-scripts/render-packaging.sh dist/SHA256SUMS --version 0.35.0 --out dist/packaging
+sh install.sh --base-url "$out" --bin-dir "$(mktemp -d)"   # the installer against the real files; a directory works as a mirror
+scripts/render-packaging.sh "$out/SHA256SUMS" --version 0.35.0 --out "$out/packaging"
 ```
 
-Read `dist/BUILD-INFO`: version, commit and Go version are what the release would carry. On a second
+Read `$out/BUILD-INFO`: version, commit and Go version are what the release would carry. On a second
 machine or in a container, `scripts/build-release.sh` of the same commit must give an identical
 `SHA256SUMS`; that is the step that makes a release checkable by others.
 

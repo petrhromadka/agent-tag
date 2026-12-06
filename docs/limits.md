@@ -22,8 +22,8 @@ and `--push` are **connector contract-tested, not live-tested**: they run agains
 the vendors' documented responses, and the Elastic ones against a real Elasticsearch container in
 CI; see [connectors](connectors.md). The gateway and the signing sidecar are tested against local
 fake upstreams, and CI checks their signatures with an independent Python RFC 9421 implementation,
-but they are **not tested against live vendor APIs**; see [gateway](gateway.md). The OpenTelemetry events of Claude Code and Codex that `audit import` and `reconcile --input otel:` read follow the vendors' documentation and the Codex source, and are **not tested against live agents**; see [OpenTelemetry](opentelemetry.md#limits). No releases are
-published yet: build from source. What is planned next, and why, is in the [roadmap](roadmap.md).
+but they are **not tested against live vendor APIs**; see [gateway](gateway.md). The OpenTelemetry events of Claude Code and Codex that `audit import` and `reconcile --input otel:` read follow the vendors' documentation and the Codex source, and are **not tested against live agents**; see [OpenTelemetry](opentelemetry.md#limits). The latest release is
+[v0.35.0](https://github.com/petrhromadka/agent-tag/releases/tag/v0.35.0); everything the [README](../README.md#what-agent-tag-can-do) marks `main` is not in it, so build from source (`go install ...@main`) to get it. What is planned next, and why, is in the [roadmap](roadmap.md).
 
 ## Limits
 
@@ -305,6 +305,21 @@ published yet: build from source. What is planned next, and why, is in the [road
     refusals and approvals are in the hash chain of the action and gateway logs (limit 20), but
     the request files in the approvals directory are not: code running as the account can delete a
     pending request, which only makes the agent's next refusal write it again.
+
+## Releases and the documentation
+
+1. **The documentation describes `main`, not the release.** The pages, the CLI reference and the man
+   pages are the ones of the latest commit. `v0.35.0` lacks every command and flag the README's
+   capability table marks `main` (a dozen top-level commands among them, such as `hook`, `approve`,
+   `audit`, `bom`, `evidence` and `inventory`), and `agent-tag <command> -h` of
+   an installed release is the authority for that release. Build `main` with `go install
+   github.com/petrhromadka/agent-tag/cmd/agent-tag@main` to follow the pages.
+2. **The "Since" column is written by hand.** It was checked against the README at the `v0.35.0`
+   tag; nothing tests it, and it is stale from the day the next release is cut until a pull request
+   updates it ([Releasing](releasing.md), step 7).
+3. **The supported-versions table is an intention.** One maintainer fixes what is reported
+   ([Governance](../GOVERNANCE.md)); there is no service level beyond the response times in
+   [SECURITY.md](../SECURITY.md), and no backport branch exists until a patch release needs one.
 
 ## Unsafe launch modes
 

@@ -6,17 +6,21 @@ such flaws are welcome and taken seriously.
 
 ## Supported versions
 
-No release has been published yet ([roadmap](docs/roadmap.md); `agent-tag version` prints `dev` for
-a build from source). Until the first release:
+agent-tag is pre-1.0 and has one release so far,
+[v0.35.0](https://github.com/petrhromadka/agent-tag/releases/tag/v0.35.0) (`agent-tag version`
+prints `dev` for a build from source). While the minor version is a roadmap step
+([Releasing](docs/releasing.md#version-scheme)), the newest release line and `main` are supported:
 
 | Version | Supported |
 | --- | --- |
-| The latest commit on `main` | Yes: fixes land here. |
-| Anything else (older commits, forks, your own builds) | No: rebuild from `main`. |
+| `main` (the latest commit) | Yes: fixes land here first. |
+| `v0.35.x` (the latest release line) | Yes: a vulnerability fix is released as the next patch version (`v0.35.1`, which carries the fix and nothing else from `main`) or, when the maintainers judge that upgrading is no harder, in the next release. |
+| Anything older than the latest release line, forks, your own builds | No: upgrade to the latest release or rebuild from `main`. |
 
-Once releases exist, this table will list the release lines that get security fixes. The format
-itself is versioned ([specification](docs/spec.md)); a fix that has to change the format says so in
-the [changelog](CHANGELOG.md) and in the specification.
+A release line stops being supported when the next minor release is published. The advisory for
+a fix says which versions it affects. The format itself is versioned
+([specification](docs/spec.md)); a fix that has to change the format says so in the
+[changelog](CHANGELOG.md) and in the specification.
 
 ## Report a vulnerability
 
@@ -89,10 +93,11 @@ Out of scope:
 
 - The limits the project states about itself in [Limits and test status](docs/limits.md): an EDR
   cannot verify signatures, code that runs as the bound account can use the account's tags, tags
-  are readable by those who receive them, revocation is checked at launch, and an agent whose
-  binary was renamed is not recognized by the catalog. A report that only restates one of them is not
-  a vulnerability; one that shows the documentation overstating what the code proves is welcome as
-  a normal issue.
+  are readable by those who receive them, revocation is checked at launch and afterwards only
+  where `watch --enforce` runs (limit 7: it reports by default, polls, and stops processes, not
+  effects), and an agent whose binary was renamed is not recognized by the catalog. A report that
+  only restates one of them is not a vulnerability; one that shows the documentation overstating
+  what the code proves is welcome as a normal issue.
 - Vulnerabilities in the agents agent-tag wraps, in EDR, SIEM and registry products, in Go or in
   an operating system. Report those to their owners. If agent-tag makes one worse, tell us.
 - Findings that need an attacker who already controls the machine's administrator account or the

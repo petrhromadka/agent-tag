@@ -44,7 +44,7 @@ that nobody has to guess what a release contains:
 | Roadmap step | Release | `agent-tag version` |
 | --- | --- | --- |
 | v1 to v34 | `v0.1.0` to `v0.34.0`: not tagged, see above | n/a |
-| v35 | `v0.35.0`: the first release, once it is cut | `agent-tag v0.35.0 (roadmap step v35; commit ..., ...)` |
+| v35 | `v0.35.0`: the first release, cut | `agent-tag v0.35.0 (roadmap step v35; commit ..., ...)` |
 | a fix after v35 | `v0.35.1` | `agent-tag v0.35.1 (roadmap step v35; ...)` |
 | v36 | `v0.36.0` | `agent-tag v0.36.0 (roadmap step v36; ...)` |
 | 1.0 and later | `v1.0.0` | `agent-tag v1.0.0 (commit ..., ...)`: no roadmap step |
@@ -207,8 +207,10 @@ The exact steps. `v0.35.0` stands for the version; do not push any other tag.
 7. **After the release:** make the package `agent-tag-gateway` public if this is its first push
    (below); copy `agent-tag.rb` to `Formula/agent-tag.rb` of the tap and `agent-tag.json` to
    `bucket/agent-tag.json` of the bucket once those exist ([packages](install.md#homebrew-and-scoop));
-   and in a pull request remove the "no release yet" sentences of the [README](../README.md) and
-   [install guide](install.md).
+   and in a pull request make sure no page still says that no release exists
+   (`grep -rn -i "no release" --include=*.md .` outside the changelog and the roadmap history), and
+   that the supported-versions table of [SECURITY.md](../SECURITY.md) and the "Since" column of the
+   README's capability table name the new release.
 
 If a step fails:
 

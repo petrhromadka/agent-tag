@@ -96,6 +96,7 @@ Linux, macOS and Windows.
 | v61 | Cloud and background coding agents: the tag claims `identities`, `repos` and `requesters`; `reconcile --input github-audit:<export>` (GitHub enterprise and organisation audit logs, JSON or NDJSON) and `--input git:<repository>` (commits and their trailers) give each agent session and commit a verdict (`verified`, `other-owner`, `claim-invalid`, `untagged`); a catalog `identity` member and class `cloud` with the documented actors, authors and trailers and their sources; the findings `cloud-agent-untagged` and `cloud-agent-workflow-write`; a "Cloud agents" section in the report and the fleet view (done) | Agents that run on a vendor's servers (Copilot's coding agent, Cursor's Cloud Agents, Devin, Jules, Codex cloud) that no endpoint control could see and nothing judged: their pull requests were as anonymous as the pull request of anybody with a token |
 | v60 | AuthZEN 1.0: the hook (PreToolUse), the gateway (per request) and `run` (per launch) ask an AuthZEN policy decision point (`authzen: {url, timeout, on_error, cache_ttl}` in the hook and gateway policy) with the verified agent as subject, the tool or route as action and resource, and the verdict, the scope result, the launch id and the framework ids as context; the PDP's `context.reason` is in the refusal and in the chained log (`denied:authzen`, `authzen-denied`); `agent-tag pdp serve` answers `/access/v1/evaluation`, `/evaluations` and `/.well-known/authzen-configuration` from the tag's signature, expiry, revocation and scope, the hook deny rules, a halt and a gateway policy file (done) | Policies that could only be written in agent-tag's own files: a team that decides with Cedar, CEL or OPA could not govern a tag's tool calls, and LiteLLM, Envoy or an MCP gateway could not ask what agent-tag knew about one |
 | v59 | Shared Signals: `internal/ssf` (SET, subjects, signing with EdDSA or RS256, transmitter, receiver), `agent-tag ssf serve\|receive\|emit\|flush\|status\|clear\|verify\|jwks`, the `ssf-push` connector target, `revoke` and `watch --enforce` sending CAEP `credential-change` / `session-revoked` and RISC `credential-compromise` to push, poll and file receivers, a received revocation honoured by `watch --enforce` and the gateway (`ssf-revoked`), an optional WISE profile, and `publish` writing the transmitter metadata (done) | A revocation was a fact agent-tag knew and nothing else did, and an identity provider that disabled an agent could not stop its processes on a machine |
+| v66 | Docs truth pass after v0.35.0: SECURITY.md, GOVERNANCE.md, CONTRIBUTING.md, `limits.md` and the getting-started page say that `v0.35.0` exists and which versions get fixes; the README, SECURITY.md and the specification say what limit 7 says about revocation (`watch --enforce=stop` ends a running agent, opt-in); the README capability table has a **Since** column (`v0.35.0` or `main`) and the `go install ...@main` alternative; the quick start shows the output of `issue` under `issue`; the two broken tables of the CLI reference render; `mkdir -p` before the completion scripts, bash for `gen-man.sh`, `--out` for the release build in `install.md` (done) | A new user installed `v0.35.0` and met `unknown command` on 13 commands the README presented as available, a security reviewer found a policy that said no release existed, and the README said a revoked agent keeps running although v40 stops it |
 
 ### v2: Honest baseline
 
@@ -2319,3 +2320,25 @@ test that finds the next one.
   vendor (the facts are from documentation pages read on 2026-12-06); UDP and Unix sockets, containers' network namespaces and
   firewalls are not seen; macOS uses `lsof`, not `proc_pidfdinfo`; the join of a detached daemon is attribution, not verification;
   `run` cannot check `listen`; the SIEM formats and the CSV carry no sockets; the dashboard's agent list has no listens column.
+
+### v66: Docs truth pass after v0.35.0
+
+- **Where `v0.35.0` is not `main`.** The README capability table has a **Since** column: `v0.35.0` for a row whose commands are in the
+  release (the set is the table of the README at the `v0.35.0` tag), `main` for the rest, and `v0.35.0` with the redesign on `main` for the
+  dashboard. The roadmap numbers stay in the names as step numbers, not versions. The quick start and getting started give
+  `go install ...@main` for the commands the release lacks.
+- **"No release" removed.** SECURITY.md has a supported-versions table (`main`, the `v0.35.x` line, older), GOVERNANCE.md, CONTRIBUTING.md,
+  the limits page, the getting-started page, the Azure Function and GitHub Actions examples and the post-release step of
+  [Releasing](releasing.md) no longer say that no release exists. `CHANGELOG.md` and the PR template's changelog item are untouched (a
+  captain call), and the history in this file stays as it was.
+- **Revocation.** The README limit, the SECURITY.md out-of-scope list and the two bullets of specification section 12 (expiry and the clock,
+  revocation freshness) point at limit 7 of the limits page: checked at launch, and afterwards only where `watch --enforce=stop` runs, which is opt-in.
+- **Defects of the command audit.** `issue` prints the signed token on a second line (the README shows it, with the warning) and its output
+  sits under the `issue` block, the `gateway` row and the `completion` and `man` rows of the CLI reference are in one table, the completion
+  examples create their directory, `gen-man.sh` is documented as a bash and Go script, and the "Cutting a release" block of the install page
+  writes to a temporary directory.
+- Not done: the next release is not cut, so the **Since** column will be stale on the day it is (the post-release step in Releasing says to
+  update it, and nothing checks it); the `v0.35.x` row of the supported-versions table states an intention (a patch release or the next release carries a
+  fix) and no `v0.35.1` exists; the capability table has not been shortened for a landing page, and the `(vNN)` numbers are still in the row names; the flags the
+  CLI reference leaves out (`--home`, `--pub`, `--revocations`, `--this-user`, `--exe`, `--signer`) are not added, since that is the
+  two-way check of a later step; no command in the README is run by a test yet; `docs/spec.md` and this file are still long.
