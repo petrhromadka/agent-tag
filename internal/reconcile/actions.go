@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/petrhromadka/agent-tag/internal/audit"
+	"github.com/petrhromadka/agent-tag/internal/chain"
 	"github.com/petrhromadka/agent-tag/internal/telemetry"
 	"github.com/petrhromadka/agent-tag/internal/telemetry/otel"
 )
@@ -167,6 +168,9 @@ func (r *Reconciler) ReadActionLog(rd io.Reader, file string) error {
 	r.inputs = append(r.inputs, Input{Format: ActionFormat, File: file})
 	idx := len(r.inputs) - 1
 	return telemetry.EachLine(rd, func(n int, line []byte) error {
+		if chain.IsCheckpoint(line) {
+			return nil // a checkpoint describes the log, not a tool call
+		}
 		rec, at, err := audit.Decode(line)
 		if err != nil {
 			r.Problem("%s %s: line %d: skipped: %v", ActionFormat, file, n, err)

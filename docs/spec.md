@@ -605,6 +605,7 @@ Each line is one JSON object:
 | `gateway` | start | the gateway URL without its query, when the launch has a sidecar (`--proxy`, section 14.5); self-reported |
 | `exit_code` | stop | exit code the launcher returns |
 | `reason` | refused | why verification or a binding failed |
+| `seq`, `prev` | all | the record's number in the log's hash chain and the SHA-256 of the previous line (section 7.7); records written before version 42 have neither |
 
 Members without a value are omitted. The process ids and creation times are the facts an EDR
 records for the same processes, so the log can be joined with EDR process telemetry. Readers
@@ -683,6 +684,72 @@ An attach cannot change the environment of the running agent; resource attribute
 agents come from the agent's own configuration. `agent-tag integrate <agent>` prints the hook
 configuration per agent product, and which agents can enforce it; see
 [attach.md](attach.md).
+
+### 7.7 Tamper-evident logs
+
+The launch log (7.5), the action log and the gateway log (14.7) are hash chains with signed
+checkpoints. A reader that does not know the chain ignores its members, as it ignores every member
+it does not know; the record versions stay `1`.
+
+**Chain.** A writer gives each record two members: `seq`, an integer, 1 for the first record of the
+chain and the previous record's `seq` plus 1 for every other; and `prev`, the lower case hex
+SHA-256 of the previous line of the log, that is the bytes of the line without its terminating
+`\n` (and without a `\r` before it). The first record of a log that has no line before it has no
+`prev`. A record that is not chained is any line without `seq`; a log whose lines are all such is
+*unchained*, which is what logs written before version 42 are. A writer that appends to a log whose
+last line is not chained starts the chain at `seq` 1 with `prev` naming that line. A rotated file
+continues the chain: the first record of the new file has the next `seq` and the hash of the last
+line of the old file, so a chain is the lines of `<log>.N`, ..., `<log>.1`, `<log>`, in that order.
+Writers that run as separate processes serialize on an exclusive lock on `<log>.lock` and read the
+chain's end from the last line of the file; a writer that owns its output (the gateway) keeps the end
+in memory and reads the file once, when it starts.
+
+**Checkpoint.** A checkpoint is a record of the chain (it has `seq` and `prev`) with `event`
+`checkpoint`, written after every N records (default 100), when T (default 5 minutes) has passed
+since the last one and a record is written, and after the first record of a new file:
+
+| Member | Meaning |
+| --- | --- |
+| `v`, `event`, `time` | `1`, `checkpoint`, RFC 3339 UTC with fractional seconds |
+| `log` | the name of the log: `launches`, `actions` or `gateway` |
+| `host` | the machine, when known |
+| `covers`, `head` | the `seq` of the last record the checkpoint covers (the one before the checkpoint) and the hash of its line |
+| `role`, `key`, `pub` | who signed: `device` or `owner`, the key's fingerprint (section 3), and the public key, base64url without padding |
+| `seq`, `prev` | the checkpoint's own place in the chain; `prev` equals `head` |
+| `sig` | base64url, without padding, of the Ed25519 signature over the bytes `agent-tag chain checkpoint v1` + `\n` + the checkpoint as compact JSON in the member order of this table without `sig` and with its closing brace removed |
+
+The writer signs with the device key, else with the only owner key, and writes no checkpoint on a
+machine with neither. Each checkpoint is also appended to `checkpoints/<file name of the log>` in
+the log's directory. A verifier MUST reject a checkpoint with a member this table does not list or
+that is not in the canonical form that was signed, and MUST NOT accept a `pub` whose fingerprint is
+not `key`.
+
+**Verification** reads the files of a chain in order and reports, with the line and the `seq`:
+
+1. a record whose `seq` is not the previous one plus 1 (`missing` when it is larger, unless the next
+   record is the missing one: `reordered`; `duplicate` when equal; `reordered` when smaller);
+2. a record whose `prev` is not the hash of the line before it (`broken-link`, reported at the
+   record before: that is the one that was changed);
+3. a chained record after an unchained one is fine; an unchained or unreadable line after a chained
+   one is not (`unchained-record`, `unparseable`);
+4. for each checkpoint, from the log and from the checkpoints file: a signature that verifies under
+   `pub`, a key the verifier trusts (an owner key, a trusted key, the device key, or a fingerprint
+   it was given), and that the record `covers` has the hash `head` (`checkpoint-mismatch`); a
+   checkpoint that covers a record after the end of the log is `truncated`.
+
+The chain says nothing before its first record: a log whose oldest file was deleted starts at a
+`seq` above 1, which is a note. Records after the last checkpoint are *unattested*.
+
+**Evidence bundle.** `agent-tag evidence export` writes a directory with `manifest.json` and the
+files it lists. The manifest is JSON with the members `v` (1), `kind` (`agent-tag-evidence`),
+`created`, `host`, `tool`, `since`, `until`, `signer` (`role`, `key`, `pub`), `logs` (for each: `name`,
+`file`, `checkpoints`, `records`, `chained`, `first_seq`, `last_seq`, `head`, `anchor` with the
+`seq` and hash the run continues from, `first_time`, `last_time`, `status`), `tags`, `tags_missing`,
+`notes`, `files` (`path`, `sha256`, `bytes` for every file except the manifest, sorted by path) and
+`sig`, the signature over `agent-tag evidence manifest v1` + `\n` + the manifest as compact JSON
+without `sig`, with the same closing rule as a checkpoint. A verifier MUST reject a manifest with a
+member that is not listed, a path that leaves the directory, a file that is not a regular file, a
+file that is not listed or missing, and a digest that differs.
 
 ## 8. Versioning
 
@@ -1682,6 +1749,7 @@ know.
 | `launch_id`, `launch`, `host`, `device`, `delegation`, `launch_key` | from the launch certificate, when it parsed; `device` is the fingerprint of the key that signed it (the owner key in personal mode) |
 | `session_id` | the first present field of `--session-header` (by default `x-claude-code-session-id`, `session-id`, `session_id`) |
 | `request_bytes`, `response_bytes`, `duration_ms` | sizes and duration |
+| `seq`, `prev` | the record's number in the log's hash chain and the SHA-256 of the previous line (section 7.7); set when the gateway writes a chain, which `agent-tag gateway` does |
 
 A gateway MUST NOT log bodies, `Authorization`, API keys or the tag token.
 

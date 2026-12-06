@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	"github.com/petrhromadka/agent-tag/gateway"
+	"github.com/petrhromadka/agent-tag/internal/chain"
 	"github.com/petrhromadka/agent-tag/internal/reconcile"
 )
 
@@ -71,6 +72,9 @@ func ReadGatewayLog(name string, data []byte) ([]gateway.LogRecord, []string) {
 		b := bytes.TrimSpace(sc.Bytes())
 		if len(b) == 0 {
 			continue
+		}
+		if chain.IsCheckpoint(b) {
+			continue // a checkpoint describes the log, not a request
 		}
 		var rec gateway.LogRecord
 		if err := json.Unmarshal(b, &rec); err != nil || rec.Decision == "" {

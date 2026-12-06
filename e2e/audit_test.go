@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/petrhromadka/agent-tag/internal/audit"
+	"github.com/petrhromadka/agent-tag/internal/chain"
 	"github.com/petrhromadka/agent-tag/internal/proc"
 )
 
@@ -30,6 +31,9 @@ func (e *env) actionLog() []audit.Record {
 	}
 	var out []audit.Record
 	for _, line := range strings.Split(strings.TrimSpace(string(data)), "\n") {
+		if chain.IsCheckpoint([]byte(line)) {
+			continue
+		}
 		r, _, err := audit.Decode([]byte(line))
 		if err != nil {
 			e.t.Fatalf("action log line %q: %v", line, err)

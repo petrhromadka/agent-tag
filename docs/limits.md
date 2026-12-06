@@ -241,6 +241,22 @@ published yet: build from source. What is planned next, and why, is in the [road
     release can rename them, and a tag id is the identifier of an agent identity where the convention
     names a hosted agent resource. Files only: nothing is received or sent over the network (see
     [OpenTelemetry](opentelemetry.md#limits)).
+25. **The chain is as strong as the key, and a missing tail shows only up to the last checkpoint.**
+    The launch, action and gateway logs are hash chains with signed checkpoints, and `audit verify`
+    finds an edited, deleted, reordered or cut-off record. The device key (or the owner key) that
+    signs the checkpoints is a file of your account, so code running as you can read it and write
+    a whole new log with new, valid checkpoints; nothing on the machine shows that. The chain is
+    only a witness when a copy of a checkpoint or of the log is somewhere else (a SIEM, a bundle
+    handed on, a ticket). Records written after the last checkpoint are *unattested*: the log can
+    be cut off there unnoticed until the next checkpoint (every 100 records or five minutes when a
+    record is written, and `audit seal`), and a log nobody writes to again is not checked at all.
+    A machine with no device key and not exactly one owner key writes a chain and no checkpoints.
+    Logs written before version 42 are unchained; only their last line is bound once the chain
+    starts. A rotated file that is deleted (by `--log-keep`, or by hand) takes its part of the chain
+    with it, which `audit verify` reports as a chain that starts late, not as a break. The gateway
+    keeps its chain in memory: a second writer of the same log, or a `copytruncate` rotation, forks it
+    and shows as a break. A bundle's signer is only what the bundle says unless you pin the
+    fingerprint. None of this has been checked against an independent implementation of the format.
 
 ## Fleet view
 

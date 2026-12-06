@@ -19,6 +19,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/petrhromadka/agent-tag/internal/chain"
 )
 
 // ---- helpers ----
@@ -420,7 +422,7 @@ func TestGatewayOps(t *testing.T) {
 		if recs := gw.wait(1); len(recs) != 1 || recs[0].Policy != "deny" {
 			t.Errorf("the new log file has %+v", recs)
 		}
-		if b, _ := os.ReadFile(moved); strings.Count(string(b), "\n") != 1 {
+		if b, _ := os.ReadFile(moved); records(b) != 1 {
 			t.Errorf("the moved file got more records:\n%s", b)
 		}
 		wantLines(t, metricsAt(t, gw.url), `agent_tag_gateway_reloads_total{trigger="signal",result="ok"} 1`)
@@ -547,6 +549,18 @@ func TestGatewayOps(t *testing.T) {
 	})
 }
 
+// records counts the request records of a log: its lines but the signed
+// checkpoints.
+func records(b []byte) int {
+	n := 0
+	for _, line := range strings.Split(string(b), "\n") {
+		if line != "" && !chain.IsCheckpoint([]byte(line)) {
+			n++
+		}
+	}
+	return n
+}
+
 // countRecords counts the JSON lines of a log file and its rotated files.
 func countRecords(path string) int {
 	files, _ := filepath.Glob(path + "*")
@@ -556,7 +570,7 @@ func countRecords(path string) int {
 		if err != nil {
 			continue
 		}
-		n += strings.Count(string(b), "\n")
+		n += records(b)
 	}
 	return n
 }

@@ -24,8 +24,10 @@ action records marked `"source":"otel"` that join the launch the same way, and t
 out](opentelemetry.md)).
 
 **What it is not.** It observes; it never blocks a tool call, and it is self-reported by the
-endpoint like the launch log. Code that runs as the same account can write, edit or delete the
-log, and an agent whose hooks are switched off records nothing. See [Limits](#limits).
+endpoint like the launch log. Code that runs as the same account can write the log, and an agent
+whose hooks are switched off records nothing. Since version 42 the log is [tamper-evident](#tamper-evident-logs):
+editing, deleting, reordering or cutting off records is detected, unless the attacker also holds
+the signing key. See [Limits](#limits).
 
 ## Quick start: Claude Code
 
@@ -241,14 +243,164 @@ agents whose claim does not hold.
 Fluent Bit, Azure Monitor Agent) collect it the same way: point them at the file and decode
 JSON. Group by `launch_id` to see what one launch did, by `tag_id` for one agent over time.
 
+## Tamper-evident logs
+
+The launch log (`launches.jsonl`), the action log (`actions.jsonl`) and the gateway log are hash
+chains with signed checkpoints, so that editing a record, deleting one, putting two in another
+order, and cutting off the end are each **detected, and detected at a record number**. This is
+what EU AI Act Article 12 (automatic logs) and the NIST NCCoE non-repudiation work ask a log to be
+before it carries weight as evidence, and what [agentgateway#4166](https://github.com/agentgateway/agentgateway/issues/4166)
+and [AgentSight#215](https://github.com/eunomia-bpf/agentsight/issues/215) ask for. Nothing is
+configured: every writer chains its log, and a machine with a key signs the checkpoints.
+
+### The chain
+
+Every record has two more members:
+
+| Member | Meaning |
+| --- | --- |
+| `seq` | The record's number in the log, from 1. |
+| `prev` | The SHA-256 (lower case hex) of the **previous line of the log**, the bytes of the line without its newline. Absent on the first line of a log that had no line before it. |
+
+Editing a record changes its hash, so the record after it no longer names it: the break is reported
+at the edited record. Deleting a record leaves a gap in `seq`; swapping two records puts a number
+out of place; a record that is added has no chain members or a number that exists already. The
+chain runs **through rotated files**: when a log rotates (v28), the first record of the new file has
+the next number and the hash of the last line of the old one, so `audit verify launches.jsonl`
+reads `launches.jsonl.1`, `.2` and so on before it (a rotated file that is missing is a gap).
+Writers take a lock on `<log>.lock`, so parallel hooks and launchers keep one chain, and a writer
+finds the end of the chain by reading the last line of the file, not the whole log.
+
+### Checkpoints
+
+A chain alone cannot show that its end was cut off: whoever deletes the last records leaves a
+chain that is intact. So after every 100 records, or when 5 minutes have passed since the last
+checkpoint and a record is written, and after the first record of a new file, the writer appends a
+**checkpoint**: a record of the log itself (it has `seq` and `prev` too) that says "the log had
+`covers` records, the last one has the hash `head`", signed with the **device key** (`agent-tag
+device init`) or, on a machine without one, with the **only owner key**. A machine with neither
+writes the chain and no checkpoint, and `audit verify` says so.
+
+The checkpoint goes to the log and to a separate copy, `checkpoints/<log file name>` in the log's
+directory (`~/.local/state/agent-tag/checkpoints/launches.jsonl`). A log that is cut off ends
+before a checkpoint that the copy has; a record that was changed or a chain that was rewritten no
+longer matches the `head` the checkpoint signed, and rewriting the checkpoint needs the key. The
+checkpoint lines are in the log, so a log shipper sends them to the SIEM with everything else, which
+gives the signed state an off-machine copy. Every reader of these logs skips them (they describe
+the log, not a launch, a tool call or a request); the format is in [spec section
+7.7](spec.md#77-tamper-evident-logs). The cadence is `AGENT_TAG_CHECKPOINT_EVERY` and
+`AGENT_TAG_CHECKPOINT_INTERVAL` for the launch and action log, and `gateway --checkpoint-every` and
+`--checkpoint-interval` for a gateway. `agent-tag audit seal` writes a checkpoint now (for a timer, or
+when a session ends).
+
+### `agent-tag audit verify`
+
+```sh
+agent-tag audit verify                    # the launch log and the action log of this account
+agent-tag audit verify gateway.jsonl      # a gateway log, with its rotated files
+agent-tag audit verify actions.jsonl --signer 5f2a9c41d07be3a815c0b1d2e3f4a5b6   # only this key signs
+```
+
+```
+/home/ci/.local/state/agent-tag/actions.jsonl  BROKEN
+  files:       actions.jsonl
+  records:     812 chained, seq 1 to 812
+  checkpoints: 8, covering up to seq 800; signed by 5f2a9c41d07be3a815c0b1d2e3f4a5b6
+  tail:        12 records after the last checkpoint are not attested
+  break /home/ci/.local/state/agent-tag/actions.jsonl:344: seq 343: broken-link: record seq 343 was changed after seq 344 was written ...
+```
+
+| Finding | What happened | Reported at |
+| --- | --- | --- |
+| `broken-link` | A record was edited: the next record names another hash. | The edited record (its line and `seq`). |
+| `missing` | `seq` jumps: records were deleted, or a rotated file is missing. | The first record that is gone. |
+| `reordered`, `duplicate` | Records are out of order, or one appears twice. | The record out of place. |
+| `unchained-record` | A line without `seq` and `prev` inside the chain: added by something that is not the writer. | Its line. |
+| `truncated` | The log ends before a record that a signed checkpoint covers. | The first record that is gone. |
+| `checkpoint-mismatch` | A record is not what a checkpoint signed: it was changed, or the chain after it was rewritten with its links recomputed. | The record the checkpoint covers. |
+| `checkpoint-invalid`, `wrong-signer` | A checkpoint is malformed, its signature does not verify, or it is signed by a key you do not trust. | The checkpoint. |
+
+The keys a checkpoint may be signed by are this machine's trusted keys, its owner keys and its
+device key; `--key <file.pub>` adds one and `--signer <fingerprint>` trusts only the key with that
+fingerprint (a log copied to another machine is checked with the exporting machine's `agent-tag
+device show` fingerprint). Without a checkpoints file, or without any trusted key given, it says
+what it could not check.
+
+**What is not an error.** A log from before version 42 has no `seq` and no `prev`: it reads as
+**unchained**, with a note, and exit status 0. When new records follow old ones, the first chained
+record names the last old line, so that line is bound from then on (the lines before it are not).
+**Records after the last checkpoint** are a note, not a failure (`--strict` makes them one): a log
+cut off there cannot be told from a log that ends there, which is why a checkpoint follows the
+first record, every 100 and every five minutes, and why `audit seal` exists.
+
+**Cost.** A record costs one lock, the read of the last line of the log, one SHA-256 and one
+write: about 35 microseconds on the machine of the benchmark (`go test -bench . ./internal/chain`),
+the same for a log of 20,000 records as for an empty one, plus one Ed25519 signature for each
+checkpoint. The hook's budget in [Time](#agent-tag-hook) is unchanged; a test holds the cost per
+record to a few milliseconds.
+
+**What it does not do.** The chain is as strong as the key. Code that runs as your account can read
+the device key (mode 0600, your account) and rewrite the whole log and its checkpoints, signed:
+nothing on the machine can show that. What it does show is everything short of that: an edit or a
+deletion made by something that cannot sign, a log that is cut off, a log that is replaced by
+another machine's, and, if the checkpoints (or the log) were shipped to the SIEM or kept with an
+[evidence bundle](#evidence-bundle), any rewrite that does not match what left the machine.
+
+## Evidence bundle
+
+```sh
+agent-tag evidence export --since 2026-12-01T00:00:00Z --until 2026-12-02T00:00:00Z --out ./bundle
+# on another machine, another account, offline:
+agent-tag evidence verify ./bundle --signer 5f2a9c41d07be3a815c0b1d2e3f4a5b6
+```
+
+`evidence export` writes a directory for an auditor, a ticket or a case file:
+
+```
+bundle/
+  manifest.json                  the list of every file below with its SHA-256, signed
+  logs/launches.jsonl            the records of the window: a contiguous run of each chain
+  logs/actions.jsonl
+  logs/gateway.jsonl             with --gateway-log
+  checkpoints/launches.jsonl     the checkpoints that cover those records
+  reconcile/reconcile.json       the reconcile report of the records, and summary.md
+  tags/agt2_....tag              the tags the records name, that this machine has
+  trust/<fingerprint>.pub        the public keys that verify them (and the signer's)
+  revocations/<key id>.rl        the revocation lists of those keys
+```
+
+The manifest has the time window, the machine and the version, for each log the number of records,
+the first and last `seq`, the hash the run continues from (`anchor`) and the hash it ends with, and
+the signer: the device key, or the owner key in personal mode. It is signed over all of that, so a
+bundle cannot gain, lose or change a file, or change the summary of a log, without the signature
+failing.
+
+`evidence verify` needs nothing but the directory: it checks the signature, that the files are
+exactly the listed ones with the listed digests (**one changed byte fails**, and so does an added
+or a deleted file), the chain and the checkpoints of every log (a run is checked from its anchor to
+its end, and a checkpoint covering a record in the run must match it), and that each log is what
+the manifest says. It runs without a state directory, and does not create one. Without `--signer`
+the signer is only what the bundle says it is: a bundle somebody changed and signed again with
+their own key verifies, with a note, so name the fingerprint you expect (the exporting machine's
+`agent-tag device show`, or from the report you were handed).
+
+A window is cut from each log by the time of its records, as a contiguous run, because that is
+what keeps the links checkable; the checkpoint that follows the run is included. An export refuses
+a log whose chain does not verify (`--allow-broken` exports it, marked broken in the manifest, and
+`evidence verify` then fails it: the point is to keep the evidence). The bundle holds what the logs
+hold: with `--record-args` the action log has arguments in clear.
+
 ## Limits
 
 These are in [limits](limits.md) too.
 
-- **Self-reported, not tamper-evident.** The log is a file the account owns. Code that runs as
-  the same account can edit, delete or forge records, which is why `reconcile` checks the launch
-  id and tag against a launch it can verify and flags what does not add up. A hash chain that
-  makes tampering visible is a later version.
+- **Self-reported, and tamper-evident only against someone without the key.** The log is a file the
+  account owns. Since version 42 an edit, a deletion, a reordering and a cut-off end are detected
+  ([Tamper-evident logs](#tamper-evident-logs)), but code that runs as the same account can read the
+  device key and write a new, signed chain, and can write forged records at the end of the real
+  chain. `reconcile` still checks the launch id and tag of a record against a launch it can verify
+  and flags what does not add up. The chain proves the log is what its writer wrote, not that
+  what the writer was told is true.
 - **Only what the hook sees.** A hook sees the tool calls the agent reports to it. A shell command
   that a tool starts runs outside the log; a subagent, a server-side tool or a tool the vendor does
   not report may not appear (see the table); and an agent started with hooks off records nothing.

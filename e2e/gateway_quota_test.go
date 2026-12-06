@@ -21,6 +21,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/petrhromadka/agent-tag/internal/chain"
 )
 
 // usageUpstream is a fake model API that answers with recorded usage bodies:
@@ -111,6 +113,9 @@ func quotaRecords(t *testing.T, g *gwProc, n int) []quotaRecord {
 	var out []quotaRecord
 	for _, line := range strings.Split(strings.TrimSpace(string(data)), "\n") {
 		var r quotaRecord
+		if chain.IsCheckpoint([]byte(line)) {
+			continue
+		}
 		if err := json.Unmarshal([]byte(line), &r); err != nil {
 			t.Fatalf("log line %q: %v", line, err)
 		}

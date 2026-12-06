@@ -26,6 +26,12 @@ path prefix the front proxy adds to the original path (Envoy path_prefix); remov
 \fB\-\-check\fR
 load the trust and the policy, report, and exit without listening
 .TP
+\fB\-\-checkpoint\-every\fR \fIint\fR
+write a signed checkpoint of the log (a device or owner key signs it; docs/audit.md) every this many records; \-1 turns the chain's checkpoints off (default 100)
+.TP
+\fB\-\-checkpoint\-interval\fR \fIduration\fR
+also write a checkpoint when this long has passed since the last one and a record is written (default 5m0s)
+.TP
 \fB\-\-drain\-delay\fR \fIduration\fR
 on SIGINT or SIGTERM, report not ready for this long before the listener stops, so a load balancer can move away
 .TP

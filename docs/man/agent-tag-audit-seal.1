@@ -1,0 +1,31 @@
+.TH AGENT\-TAG\-AUDIT\-SEAL 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-audit\-seal \- write a signed checkpoint of the launch and action log now
+.SH SYNOPSIS
+.B agent\-tag
+audit seal [<log>...] [flags]
+.SH DESCRIPTION
+.PP
+Write a signed checkpoint of the launch and action log now.
+.PP
+Writes a checkpoint now, so that the records written so far are attested without waiting for the
+next one (every 100 records or 5 minutes). Run it from a timer, or when an agent session ends. A
+gateway keeps its chain in memory and writes its own checkpoints; seal refuses its log.
+.SH OPTIONS
+.TP
+\fB\-\-home\fR \fIstring\fR
+state directory (default $AGENT_TAG_HOME or the user config dir)
+.TP
+\fB\-\-json\fR
+print the result as JSON on stdout (no colour, stable keys); errors then go to stderr as JSON too
+.TP
+\fB\-\-key\fR \fIstring\fR
+owner key to sign with (default: this machine's device key, else the only owner key)
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag audit seal
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

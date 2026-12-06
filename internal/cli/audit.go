@@ -11,23 +11,29 @@ import (
 	"time"
 
 	"github.com/petrhromadka/agent-tag/internal/audit"
+	"github.com/petrhromadka/agent-tag/internal/chain"
 	"github.com/petrhromadka/agent-tag/internal/marker"
 	"github.com/petrhromadka/agent-tag/internal/reconcile"
 	"github.com/petrhromadka/agent-tag/internal/telemetry"
 	"github.com/petrhromadka/agent-tag/internal/telemetry/otel"
 )
 
-const auditUsage = `Usage: agent-tag audit import otel:<file> [flags]
+const auditUsage = `Usage: agent-tag audit verify|seal|import [flags]
 
+  agent-tag audit verify [<log>...] [flags]
+  agent-tag audit seal [<log>...] [flags]
   agent-tag audit import otel:<file> [flags]
 
-import reads the OTLP JSON log file of an agent that exports OpenTelemetry events (Claude Code, Codex)
+verify checks the hash chain and the signed checkpoints of the launch log, the action log and the
+gateway log, and reports the first broken link, a missing tail and a checkpoint signed by a key you
+do not trust. seal writes a checkpoint now, so that the records written so far are attested without
+waiting for the next one. import reads the OTLP JSON log file of an agent that exports OpenTelemetry events (Claude Code, Codex)
 and appends its tool decisions, tool results and prompts to the action log, the records 'agent-tag
 hook' would have written, marked source otel. Prompt text, tool arguments, tool output and error
-messages are never copied. Run 'agent-tag help audit import' for the flags.
+messages are never copied. Run 'agent-tag help audit verify', 'audit seal' or 'audit import' for the flags.
 
 Example:
-  agent-tag audit import otel:claude-logs.jsonl
+  agent-tag audit verify
 `
 
 // audit runs the subcommands of 'agent-tag audit'.
@@ -37,13 +43,17 @@ func (a *App) audit(args []string) int {
 		return exitUsage
 	}
 	switch args[0] {
+	case "verify":
+		return a.auditVerify(args[1:])
+	case "seal":
+		return a.auditSeal(args[1:])
 	case "import":
 		return a.auditImport(args[1:])
 	case "-h", "--help", "help":
 		fmt.Fprint(a.Stdout, auditUsage)
 		return exitOK
 	}
-	a.errorf("audit: unknown subcommand %q (want import)", args[0])
+	a.errorf("audit: unknown subcommand %q (want verify, seal or import)", args[0])
 	fmt.Fprint(a.Stderr, auditUsage)
 	return exitUsage
 }
@@ -187,7 +197,19 @@ func readLines(path string) (map[string]bool, error) {
 	}
 	defer f.Close()
 	err = telemetry.EachLine(f, func(_ int, line []byte) error {
-		set[string(bytes.TrimSpace(line))] = true
+		line = bytes.TrimSpace(line)
+		if chain.IsCheckpoint(line) {
+			return nil
+		}
+		// A record is the same record whatever its place in the chain.
+		var r audit.Record
+		if json.Unmarshal(line, &r) == nil && r.Seq != 0 {
+			r.Seq, r.Prev = 0, ""
+			if b, err := json.Marshal(r); err == nil {
+				line = b
+			}
+		}
+		set[string(line)] = true
 		return nil
 	})
 	return set, err

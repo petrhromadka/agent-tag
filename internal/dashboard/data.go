@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/petrhromadka/agent-tag/gateway"
+	"github.com/petrhromadka/agent-tag/internal/chain"
 	"github.com/petrhromadka/agent-tag/internal/enforce"
 	"github.com/petrhromadka/agent-tag/internal/launchlog"
 	"github.com/petrhromadka/agent-tag/internal/reconcile"
@@ -221,6 +222,9 @@ func readLaunches(path string, limit int) (*LaunchesPayload, error) {
 			return nil, err
 		}
 		err = telemetry.EachLine(f, func(_ int, line []byte) error {
+			if chain.IsCheckpoint(line) {
+				return nil // a checkpoint describes the log, not a launch
+			}
 			var rec launchlog.Record
 			if json.Unmarshal(line, &rec) != nil || rec.V != launchlog.Version || rec.Event == "" {
 				out.Skipped++
@@ -364,6 +368,9 @@ func loadGateway(path string) (*GatewayPayload, error) {
 	var tail []gateway.LogRecord // a ring of the newest gatewayRecords
 	next := 0
 	err = telemetry.EachLine(f, func(_ int, line []byte) error {
+		if chain.IsCheckpoint(line) {
+			return nil // a checkpoint describes the log, not a request
+		}
 		var rec gateway.LogRecord
 		if json.Unmarshal(line, &rec) != nil || rec.V != gateway.LogVersion || rec.Time.IsZero() || rec.Decision == "" {
 			p.Skipped++

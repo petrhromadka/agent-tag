@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/petrhromadka/agent-tag/blob/main/docs/schema/action-record.schema.json",
   "title": "agent-tag action record, version 1",
-  "description": "One line of the action log (actions.jsonl): one tool call of an agent, as the agent's own PreToolUse or PostToolUse hook (or the vendor's equivalent) reported it to 'agent-tag hook', or as the agent's OpenTelemetry log records report it to 'agent-tag audit import' (source otel). Written next to the launch log; read by 'agent-tag reconcile --action-log'. Arguments appear only as a digest and a short summary, and in clear only when the hook was run with --record-args. Members without a value are omitted. See docs/audit.md.",
+  "description": "One line of the action log (actions.jsonl): one tool call of an agent, as the agent's own PreToolUse or PostToolUse hook (or the vendor's equivalent) reported it to 'agent-tag hook', or as the agent's OpenTelemetry log records report it to 'agent-tag audit import' (source otel). Written next to the launch log; read by 'agent-tag reconcile --action-log'. Arguments appear only as a digest and a short summary, and in clear only when the hook was run with --record-args. Members without a value are omitted. Next to these records the log holds signed checkpoint records (\"event\": \"checkpoint\"), which are not tool calls: readers skip them. See docs/audit.md.",
   "type": "object",
   "additionalProperties": false,
   "required": ["v", "time", "phase", "tool", "decision"],
@@ -29,6 +29,8 @@
     "decision": {"enum": ["allow", "deny", "ask"], "description": "What the hook decided. The hook of version 1 only observes and always writes allow; deny and ask are for a policy that blocks or holds a call."},
     "status": {"enum": ["ok", "error", "unknown"], "description": "post records: how the call ended, as far as the agent's hook input says. unknown: the agent runs its after-tool hook for failed calls and gives no sign (Codex)."},
     "exit_code": {"type": "integer", "description": "post records: the exit status of a shell command, when the hook input carries one (as a number or in the first line of an error text)."},
+    "seq": {"type": "integer", "minimum": 1, "description": "The record's number in the log's hash chain (the first is 1). Absent in records written before the chain (version 42). See docs/audit.md#tamper-evident-logs."},
+    "prev": {"type": "string", "pattern": "^[0-9a-f]{64}$", "description": "The SHA-256 of the previous line of the log (without its newline), which makes a changed, deleted or reordered record visible at the next one. Absent on the first record of a log that had no line before."},
     "truncated": {
       "type": "array",
       "items": {"enum": ["input", "args", "summary", "tool", "digest-raw"]},
