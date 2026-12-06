@@ -114,6 +114,7 @@ For the same source tree, version, commit, `SOURCE_DATE_EPOCH` and Go toolchain,
 ```sh
 scripts/build-release.sh                       # all six targets into dist/
 scripts/build-release.sh --targets host        # only this machine's
+scripts/build-release.sh --jobs 1              # one target after the other (default: all at once)
 scripts/build-release.sh --version v1.2.3 --commit 18bdfd2b4b7e --epoch 1796433492 --out /tmp/rebuild
 ```
 
@@ -121,7 +122,9 @@ scripts/build-release.sh --version v1.2.3 --commit 18bdfd2b4b7e --epoch 17964334
 job). It builds every target from your checkout, then again from a copy of the tree in another
 directory with an empty build cache, time zone UTC+14, the `C` locale and `umask 077`,
 and compares every file. A third build with another `SOURCE_DATE_EPOCH` has to differ, so that
-the comparison cannot pass because the build date went nowhere.
+the comparison cannot pass because the build date went nowhere. CI builds the six targets once, as
+the release candidate, and has the `reproducible` job rebuild them with `--use-a DIR` and compare
+(see [Development](development.md#ci)).
 
 ```
 check-reproducible: OK, 6 binaries are byte-identical across two independent builds

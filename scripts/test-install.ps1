@@ -24,6 +24,15 @@ $job = $null
 function Ok([string]$what) { Write-Host "  ok    $what" }
 function Bad([string]$what) { Write-Host "  FAIL  $what"; $script:failures++ }
 function Check([string]$what, [bool]$condition) { if ($condition) { Ok $what } else { Bad $what } }
+# Ends the loopback HTTP server that serves the release (a background job): a request for /__stop__
+# makes it leave its loop, so that the job is over in a moment.
+function Stop-Server {
+    if (-not $script:job) { return }
+    try { $null = Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:$($script:port)/__stop__" -TimeoutSec 10 } catch { Write-Verbose "stop request: $_" }
+    $null = Wait-Job $script:job -Timeout 15
+    Remove-Job $script:job -Force -ErrorAction SilentlyContinue
+    $script:job = $null
+}
 function Write-Lf([string]$path, [string]$text) {
     [IO.File]::WriteAllText($path, $text, (New-Object Text.UTF8Encoding($false)))
 }
@@ -97,6 +106,14 @@ try {
         $http.Start()
         while ($http.IsListening) {
             $ctx = $http.GetContext()
+            # GetContext cannot be interrupted, and Stop-Job on a job that sits in it waits two
+            # minutes before it gives up: the test asks the server to end instead.
+            if ($ctx.Request.Url.AbsolutePath -eq '/__stop__') {
+                $ctx.Response.StatusCode = 204
+                $ctx.Response.Close()
+                $http.Stop()
+                break
+            }
             $file = Join-Path $dir ([IO.Path]::GetFileName($ctx.Request.Url.AbsolutePath))
             if (Test-Path -LiteralPath $file -PathType Leaf) {
                 $bytes = [IO.File]::ReadAllBytes($file)
@@ -113,7 +130,7 @@ try {
     $r = Install @('-BaseUrl', "http://127.0.0.1:$port", '-InstallDir', $bin2, '-NoPath')
     Check 'exits 0' ($r.Code -eq 0)
     Check 'binary installed over HTTP is byte-identical' ((Test-Path -LiteralPath (Join-Path $bin2 'agent-tag.exe')) -and ((Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $bin2 'agent-tag.exe')).Hash.ToLowerInvariant() -eq $hash))
-    Stop-Job $job; Remove-Job $job -Force; $job = $null
+    Stop-Server
 
     function Refuses([string]$what, [string]$text, [string]$base) {
         $bin = Join-Path $work 'bin-refuse'
@@ -154,7 +171,7 @@ try {
     $null = Refuses 'plain http to a remote host is refused' 'refusing to download' 'http://example.com/releases'
 }
 finally {
-    if ($job) { Stop-Job $job -ErrorAction SilentlyContinue; Remove-Job $job -Force -ErrorAction SilentlyContinue }
+    Stop-Server
     Remove-Item -Recurse -Force -LiteralPath $work -ErrorAction SilentlyContinue
 }
 

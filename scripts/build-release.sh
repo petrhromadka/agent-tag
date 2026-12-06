@@ -4,11 +4,13 @@
 # give the same bytes on any machine, in any directory. docs/install.md describes the flags and
 # how to cut a release; scripts/check-reproducible.sh proves the property (CI runs it).
 #
-# Usage: scripts/build-release.sh [--out DIR] [--targets LIST] [--version V] [--commit C] [--epoch N]
+# Usage: scripts/build-release.sh [--out DIR] [--targets LIST] [--jobs N] [--version V] [--commit C] [--epoch N]
 #
 #   --out DIR       output directory (default: dist/ in the repository)
 #   --targets LIST  comma-separated os/arch pairs, or "host" for this machine's
 #                   (default: linux, darwin and windows on amd64 and arm64)
+#   --jobs N        build N targets at a time (default: all of them; 1 builds one after the other).
+#                   The bytes do not depend on it: every target is built on its own.
 #   --version V     version string, such as v1.2.3 (default: git describe, else "dev")
 #   --commit C      commit id stamped into the binary (default: git rev-parse, else "unknown")
 #   --epoch N       build time as Unix seconds (default: $SOURCE_DATE_EPOCH, else the commit time)
@@ -19,6 +21,7 @@ cd "$root"
 
 out="$root/dist"
 targets="linux/amd64,linux/arm64,darwin/amd64,darwin/arm64,windows/amd64,windows/arm64"
+jobs=0
 version=""
 commit=""
 epoch="${SOURCE_DATE_EPOCH:-}"
@@ -29,6 +32,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --out) [ $# -ge 2 ] || die "--out needs a directory"; out="$2"; shift 2 ;;
     --targets) [ $# -ge 2 ] || die "--targets needs a list"; targets="$2"; shift 2 ;;
+    --jobs) [ $# -ge 2 ] || die "--jobs needs a number"; jobs="$2"; shift 2 ;;
     --version) [ $# -ge 2 ] || die "--version needs a value"; version="$2"; shift 2 ;;
     --commit) [ $# -ge 2 ] || die "--commit needs a value"; commit="$2"; shift 2 ;;
     --epoch) [ $# -ge 2 ] || die "--epoch needs Unix seconds"; epoch="$2"; shift 2 ;;
@@ -52,6 +56,7 @@ fi
 if [ -z "$epoch" ] && $in_git; then epoch="$(git -C "$root" log -1 --format=%ct 2>/dev/null || true)"; fi
 [ -n "$epoch" ] || die "no build time: set SOURCE_DATE_EPOCH or pass --epoch (this is not a git checkout)"
 
+case "$jobs" in *[!0-9]*) die "--jobs must be a number, got: $jobs" ;; esac
 case "$epoch" in ''|*[!0-9]*) die "--epoch and SOURCE_DATE_EPOCH must be Unix seconds, got: $epoch" ;; esac
 # These go into -ldflags -X, where a space or a quote would split the argument.
 case "$version" in ''|*[!A-Za-z0-9._+-]*) die "version may only contain letters, digits and ._+-: $version" ;; esac
@@ -89,21 +94,53 @@ ldflags="-s -w -buildid= -X main.version=$version -X main.commit=$commit -X main
 
 echo "build-release: $version  commit $commit  $build_date (SOURCE_DATE_EPOCH=$epoch)  $have_go"
 
-names=""
-for t in $targets; do
-  goos="${t%%/*}"; goarch="${t##*/}"
-  [ "$goos/$goarch" = "$t" ] && [ -n "$goos" ] && [ -n "$goarch" ] || die "bad target $t (want os/arch)"
-  name="agent-tag-$goos-$goarch"
-  [ "$goos" = windows ] && name="$name.exe"
+# One build per target, several at a time: they share nothing but the build cache, and the compiler
+# and the linker leave cores idle for much of a build. The summary of each is printed in the order of
+# the list, once they are all done.
+logs="$(mktemp -d)"
+trap 'rm -rf "$logs"' EXIT
+
+build_target() { # build_target GOOS GOARCH NAME
+  local goos="$1" goarch="$2" name="$3" size
   env CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" GOAMD64=v1 GOARM64=v8.0 \
       GOFLAGS=-mod=readonly GOWORK=off GOEXPERIMENT= GOFIPS140=off \
     go build -trimpath -buildvcs=false -ldflags "$ldflags" -o "$out/$name" ./cmd/agent-tag
   # The mtime is not part of the bytes, but a tool that archives dist/ should not see "now".
   touch -d "@$epoch" "$out/$name" 2>/dev/null || touch -t "$(utc %Y%m%d%H%M.%S)" "$out/$name"
   size="$(wc -c <"$out/$name" | tr -d ' ')"
-  printf '  %-14s %-28s %6d KiB  %s\n' "$t" "$name" "$((size / 1024))" "$(sha256_of "$out/$name" | cut -c1-16)"
-  names="$names $name"
+  printf '  %-14s %-28s %6d KiB  %s\n' "$goos/$goarch" "$name" "$((size / 1024))" "$(sha256_of "$out/$name" | cut -c1-16)"
+}
+
+names=""
+pids=""
+running=0
+failed=0
+wait_for_builds() {
+  local pid
+  for pid in $pids; do wait "$pid" || failed=1; done
+  pids=""
+  running=0
+}
+n_targets=0
+for t in $targets; do
+  goos="${t%%/*}"; goarch="${t##*/}"
+  [ "$goos/$goarch" = "$t" ] && [ -n "$goos" ] && [ -n "$goarch" ] || die "bad target $t (want os/arch)"
+  n_targets=$((n_targets + 1))
 done
+[ "$jobs" -gt 0 ] || jobs="$n_targets"
+for t in $targets; do
+  goos="${t%%/*}"; goarch="${t##*/}"
+  name="agent-tag-$goos-$goarch"
+  [ "$goos" = windows ] && name="$name.exe"
+  names="$names $name"
+  build_target "$goos" "$goarch" "$name" >"$logs/$name.log" 2>&1 &
+  pids="$pids $!"
+  running=$((running + 1))
+  if [ "$running" -ge "$jobs" ]; then wait_for_builds; fi
+done
+wait_for_builds
+for name in $names; do cat "$logs/$name.log"; done
+[ "$failed" -eq 0 ] || die "a build failed (see above)"
 
 # SHA256SUMS: "<hash>  <name>" in byte order, the format sha256sum -c reads.
 for name in $names; do
