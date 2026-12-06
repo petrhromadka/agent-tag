@@ -113,7 +113,9 @@ func ruleCopy(t *testing.T, dir, name string, replace map[string][]string) strin
 //  4. an untagged claude: the untagged rule fires;
 //  5. a refused launch of a revoked tag: the revoked id rule fires;
 //  6. a custom program that resolves api.anthropic.com: the egress rule
-//     fires, and does not for the same program named chrome.exe.
+//     fires, and does not for the same program named chrome.exe;
+//  7. a stub that writes .claude\settings.json: the agent configuration rule
+//     fires, and does not for the same stub named claude.exe.
 //
 // It needs AGENT_TAG_SYSMON=1, a Chainsaw binary in AGENT_TAG_CHAINSAW and
 // its mapping file (sigma-event-logs-all.yml) in AGENT_TAG_CHAINSAW_MAPPING,
@@ -254,6 +256,27 @@ func TestSysmonChainsaw(t *testing.T) {
 	}
 	probePID, browserPID := resolve(probe), resolve(browser)
 
+	// Agent configuration: a stub that writes .claude\settings.json (an install script planting a
+	// hook) and the same stub under the agent's own name (the agent changing its settings). Both
+	// write below a temporary directory: no real configuration is touched.
+	cfgStub := filepath.Join(t.TempDir(), "cfgwrite.exe")
+	if out, err := exec.Command("go", "build", "-C", "..", "-buildvcs=false", "-o", cfgStub, "./e2e/testdata/cfgwrite").CombinedOutput(); err != nil {
+		t.Fatalf("go build cfgwrite: %v\n%s", err, out)
+	}
+	cfgAgent := filepath.Join(t.TempDir(), "claude.exe")
+	writeFile(t, cfgAgent, string(readFile(t, cfgStub)))
+	if err := os.Chmod(cfgAgent, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	runCfg := func(exe string) int {
+		c := exec.Command(exe, t.TempDir())
+		if out, err := c.CombinedOutput(); err != nil {
+			t.Fatalf("%s: %v\n%s", exe, err, out)
+		}
+		return c.Process.Pid
+	}
+	cfgPID, cfgAgentPID := runCfg(cfgStub), runCfg(cfgAgent)
+
 	// Wait for Sysmon, which writes its events a little after the fact: for
 	// the process creation of every launcher and agent that its config
 	// logs, and the DNS queries.
@@ -270,6 +293,7 @@ func TestSysmonChainsaw(t *testing.T) {
 		{1, unsafeVerifiedCmd.Process.Pid, "the launcher of the allowed bypass"}, {1, unsafeVerified, "the claude with the allowed bypass flag"},
 		{1, refusedPID, "the refused launch"},
 		{22, probePID, "the llmprobe DNS query"}, {22, browserPID, "the chrome.exe DNS query"},
+		{11, cfgPID, "the agent configuration written by a stub"}, {11, cfgAgentPID, "the agent configuration written by claude.exe"},
 	}
 	for image, pid := range catalogUntagged {
 		expected = append(expected, struct {
@@ -429,6 +453,13 @@ func TestSysmonChainsaw(t *testing.T) {
 	// 6. The egress heuristic.
 	mustFire("llm-egress-unknown-process", probePID, "llmprobe.exe", "the llmprobe DNS query")
 	mustStaySilent("llm-egress-unknown-process", browserPID, "the DNS query of chrome.exe")
+	// 7. Agent configuration: written by a stub, the rule fires; written by claude.exe, it stays silent.
+	cfgRule := "agent-config-written-windows"
+	mustFire(cfgRule, cfgPID, "cfgwrite.exe", "the stub that writes .claude\\settings.json")
+	mustStaySilent(cfgRule, cfgAgentPID, "the agent writing its own settings")
+	for _, pid := range []int{genuinePID, genuine, wrapPID, wrapped, untagged, forgedCmd.Process.Pid, probePID} {
+		mustStaySilent(cfgRule, pid, "a process that wrote no agent configuration")
+	}
 	// Own key: the foreign key rule stays silent for every scenario.
 	for _, pid := range []int{genuinePID, wrapPID, forgedCmd.Process.Pid, stolenCmd.Process.Pid, refusedPID} {
 		mustStaySilent("foreign-agent-tag", pid, "a launch of this key's tag")
