@@ -1272,7 +1272,10 @@ What the fixes of the first CodeQL findings (v70, [Code quality](quality.md#code
    hook) reports, and the reconciler's join on it does not match. A UUID, a ULID and the like (letters,
    digits, `-`, `_`, `.`, `:`) are unchanged. A session field whose name contains `token`, `secret`,
    `password`, `credential`, `signature`, `cookie`, `api-key` or `agent-tag` is refused at start, even
-   when the field holds no credential (a name such as `x-token-count` cannot be used).
+   when the field holds no credential (a name such as `x-token-count` cannot be used). The `detail` of a
+   verification, which can quote what the client sent, is logged cut at 1024 bytes, with a control
+   character or a byte that is not UTF-8 written as `%XX`; the refusal message the client gets keeps the
+   whole detail. The same alerts reached the log through it.
 4. **A process id above 2^31-1 is refused.** The Defender reader errors on a `ProcessId` outside 0 to
    2147483647 and names the column. Windows process ids are 32-bit unsigned numbers in principle; none that
    large has been seen, and the other readers are not changed by v70 (only the one CodeQL flagged).
