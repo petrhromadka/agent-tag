@@ -18,6 +18,8 @@ import (
 	"time"
 
 	"github.com/petrhromadka/agent-tag/internal/reconcile"
+	"github.com/petrhromadka/agent-tag/internal/siemfmt"
+	"github.com/petrhromadka/agent-tag/internal/siemfmt/ocsfschema"
 	"github.com/petrhromadka/agent-tag/internal/tag"
 	"github.com/petrhromadka/agent-tag/internal/telemetry"
 )
@@ -445,6 +447,73 @@ func GoldenOTLP(t *testing.T, rep *reconcile.Report, name string) {
 	}
 	if !bytes.Equal(b.Bytes(), want) {
 		t.Errorf("%s differs from the output (run with -update to accept the new output after checking it):\n%s", path, firstDiff(string(want), b.String()))
+	}
+}
+
+// SIEMSchemaDir is the vendored OCSF schema, relative to a test of a package
+// below internal/ that sits one directory deep.
+const SIEMSchemaDir = "../siemfmt/testdata/ocsf-1.10"
+
+// SIEMTime is the time the SIEM goldens are written at.
+var SIEMTime = time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC)
+
+// GoldenSIEM compares the SIEM events of rep in one format with
+// testdata/<name>.golden.<ocsf.ndjson|cef|leef> (rewritten with -update), checks
+// that there is one line for every agent and every finding of the report, and,
+// for OCSF, that every event validates against the vendored OCSF 1.10 schema.
+func GoldenSIEM(t *testing.T, rep *reconcile.Report, name string, f siemfmt.Format) {
+	t.Helper()
+	var b bytes.Buffer
+	if err := rep.WriteSIEM(&b, f, SIEMTime, "test"); err != nil {
+		t.Fatal(err)
+	}
+	want := rep.Counts.Agents
+	for i := range rep.Processes {
+		if rep.Processes[i].Role == reconcile.RoleAgent {
+			want += len(rep.Processes[i].Findings)
+		}
+	}
+	if rep.LLM != nil {
+		want += len(rep.LLM.Findings)
+	}
+	if rep.Actions != nil {
+		want += len(rep.Actions.Findings)
+	}
+	if rep.Inventory != nil {
+		want += len(rep.Inventory.Findings)
+	}
+	lines := strings.Split(strings.TrimSuffix(b.String(), "\n"), "\n")
+	if b.Len() == 0 {
+		lines = nil
+	}
+	if len(lines) != want {
+		t.Errorf("%s: %d %s events, want %d (the agents and the findings of the JSON report)", name, len(lines), f, want)
+	}
+	if f == siemfmt.FormatOCSF {
+		s, err := ocsfschema.Load(SIEMSchemaDir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i, l := range lines {
+			for _, p := range s.Validate([]byte(l)) {
+				t.Errorf("%s: event %d: %s", name, i+1, p)
+			}
+		}
+	}
+	ext := map[siemfmt.Format]string{siemfmt.FormatOCSF: ".golden.ocsf.ndjson", siemfmt.FormatCEF: ".golden.cef", siemfmt.FormatLEEF: ".golden.leef"}[f]
+	path := filepath.Join("testdata", name+ext)
+	if *update {
+		if err := os.WriteFile(path, b.Bytes(), 0o644); err != nil { //nolint:gosec // golden files are source files of this repository
+			t.Fatal(err)
+		}
+		return
+	}
+	golden, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("%v (run the test with -update to create it)", err)
+	}
+	if !bytes.Equal(b.Bytes(), golden) {
+		t.Errorf("%s differs from the output (run with -update to accept the new output after checking it):\n%s", path, firstDiff(string(golden), b.String()))
 	}
 }
 

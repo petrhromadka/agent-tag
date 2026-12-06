@@ -1,0 +1,3560 @@
+{
+  "caption": "Attribute Dictionary",
+  "description": "The Attribute Dictionary provides a comprehensive catalog of standardized attributes used across OCSF. It defines each attribute's properties, data types, and relationships. This dictionary serves as the authoritative reference for attribute definitions and ensures consistent usage throughout the schema.",
+  "name": "dictionary",
+  "attributes": {
+    "access_mask": {
+      "caption": "Access Mask",
+      "description": "The access mask in a platform-native format.",
+      "type": "integer_t"
+    },
+    "accessed_time": {
+      "caption": "Accessed Time",
+      "description": "The time when the file was last accessed.",
+      "type": "timestamp_t"
+    },
+    "accessor": {
+      "caption": "Accessor",
+      "description": "The name of the user who last accessed the object.",
+      "type": "user"
+    },
+    "account": {
+      "caption": "Account",
+      "description": "The account object describes details about the account that was the source or target of the activity. See specific usage.",
+      "type": "account"
+    },
+    "action": {
+      "caption": "Action",
+      "description": "The normalized caption of 'action_id' or the source specific action.",
+      "type": "string_t"
+    },
+    "action_id": {
+      "caption": "Action ID",
+      "description": "The normalized action taken by a control or other policy-based system leading to an outcome or disposition.",
+      "sibling": "action",
+      "type": "integer_t",
+      "enum": {
+        "0": {
+          "caption": "Unknown",
+          "description": "The action was unknown."
+        },
+        "1": {
+          "caption": "Allowed",
+          "description": "The activity was allowed."
+        },
+        "2": {
+          "caption": "Denied",
+          "description": "The attempted activity was denied."
+        },
+        "99": {
+          "caption": "Other",
+          "description": "The action was not mapped. See the <code>action</code> attribute, which contains a data source specific value."
+        }
+      }
+    },
+    "activity_id": {
+      "caption": "Activity ID",
+      "description": "The normalized identifier of the activity that triggered the event. Each event class defines its own set of activity values. Use <code>0</code> (Unknown) when the activity cannot be determined. Use <code>99</code> (Other) when the activity does not match any defined value, in which case <code>activity_name</code> must be populated with the source-specific label.",
+      "sibling": "activity_name",
+      "type": "integer_t",
+      "enum": {
+        "0": {
+          "caption": "Unknown",
+          "description": "The event activity is unknown."
+        },
+        "99": {
+          "caption": "Other",
+          "description": "The event activity is not mapped. See the <code>activity_name</code> attribute, which contains a data source specific value."
+        }
+      },
+      "suppress_checks": [
+        "sibling_convention"
+      ]
+    },
+    "activity_name": {
+      "caption": "Activity",
+      "description": "The event activity name, as defined by the <code>activity_id</code>. When <code>activity_id</code> is <code>99</code> (Other), this attribute <b>must</b> contain the source-specific activity label. For all other <code>activity_id</code> values, this must match the caption defined for that <code>activity_id</code> enum value.",
+      "type": "string_t"
+    },
+    "actor": {
+      "caption": "Actor",
+      "description": "The actor object describes details about the user/role/process that was the source of the activity. Note that this is not the threat actor of a campaign but may be part of a campaign.",
+      "type": "actor"
+    },
+    "actual_permissions": {
+      "caption": "Actual Permissions",
+      "description": "The permissions that were granted in a platform-native format. See specific usage.",
+      "type": "integer_t"
+    },
+    "additional_firewall_rules": {
+      "caption": "Additional Security Control Rules",
+      "description": "Additional security control rule evaluations associated with the activity represented by the event. Excludes the evaluation represented by <code>firewall_rule</code>, when present. This array may be populated when <code>firewall_rule</code> is absent. Entries may represent separate evaluations of the same rule. The array does not imply evaluation order, a parent-child relationship, or a complete record of all evaluated rules.",
+      "type": "firewall_rule_evaluation",
+      "is_array": true
+    },
+    "agent_list": {
+      "caption": "Agent List",
+      "description": "A list of <code>agent</code> objects associated with a device, endpoint, or resource.",
+      "type": "agent",
+      "is_array": true
+    },
+    "ai_agent": {
+      "caption": "AI Agent",
+      "description": "An autonomous AI agent that performs tasks under delegated authority. Distinguished from the OCSF <code>agent</code> object, which describes security sensors such as EDR and DLP tools.",
+      "type": "ai_agent"
+    },
+    "ai_capability": {
+      "caption": "AI Capability",
+      "description": "The AI capability - tool, resource, or prompt - invoked in the operation described by the event.",
+      "type": "ai_capability"
+    },
+    "ai_model": {
+      "caption": "AI Model",
+      "description": "The AI Model object describes the characteristics of an AI/ML model. Examples include language models like GPT-4, embedding models like text-embedding-ada-002, and computer vision models like CLIP.",
+      "type": "ai_model"
+    },
+    "ai_status": {
+      "caption": "AI Status",
+      "description": "The AI Status object contains per-operation outcome scalars reported by a model or agent runtime.",
+      "type": "ai_status"
+    },
+    "algorithm": {
+      "caption": "Algorithm",
+      "description": "The applicable algorithm, normalized to the caption of 'algorithm_id'. See specific usage.",
+      "type": "string_t"
+    },
+    "algorithm_id": {
+      "caption": "Algorithm ID",
+      "description": "The normalized identifier of the algorithm. See specific usage.",
+      "sibling": "algorithm",
+      "type": "integer_t",
+      "enum": {
+        "0": {
+          "caption": "Unknown",
+          "description": "The algorithm is unknown."
+        },
+        "99": {
+          "caption": "Other",
+          "description": "The algorithm is not mapped. See the <code>algorithm</code> attribute, which contains a data source specific value."
+        }
+      }
+    },
+    "analytic": {
+      "caption": "Analytic",
+      "description": "The analytic technique used to analyze and derive insights from the data or information that led to the finding or conclusion.",
+      "type": "analytic"
+    },
+    "ancestry": {
+      "caption": "Ancestry",
+      "description": "An array of Process Entities describing the extended parentage of this process object. Direct parent information should be expressed through the <code>parent_process</code> attribute. The first array element is the direct parent of this process object. Subsequent list elements go up the process parentage hierarchy. That is, the array is sorted from newest to oldest process. It is recommended to only populate this field for the top-level process object.",
+      "type": "process_entity",
+      "references": [
+        {
+          "description": "Guidance on Representing Process Parentage",
+          "url": "https://github.com/ocsf/ocsf-docs/blob/main/articles/representing-process-parentage.md"
+        }
+      ],
+      "is_array": true
+    },
+    "anomaly_analyses": {
+      "caption": "Anomaly Analyses",
+      "description": "A list of anomaly analysis results that examine and characterize patterns of activity or usage over time to identify normal vs abnormal activities. See specific usage.",
+      "type": "anomaly_analysis",
+      "is_array": true
+    },
+    "api": {
+      "caption": "API Details",
+      "description": "Describes details about a typical API (Application Programming Interface) call.",
+      "type": "api"
+    },
+    "app_name": {
+      "caption": "Application Name",
+      "description": "The name of the application associated with the event or object.",
+      "type": "string_t"
+    },
+    "app_uid": {
+      "caption": "Application ID",
+      "description": "The unique ID of the application associated with the event or object.",
+      "type": "string_t"
+    },
+    "application": {
+      "caption": "Application",
+      "description": "An Application describes the details for an inventoried application as reported by an Application Security tool or other Developer-centric tooling. Applications can be defined as Kubernetes resources, Containerized resources, or application hosting-specific cloud sources such as AWS Elastic BeanStalk, AWS Lightsail, or Azure Logic Apps.",
+      "type": "application"
+    },
+    "args": {
+      "caption": "HTTP Arguments",
+      "description": "The arguments sent along with the HTTP request.",
+      "type": "string_t"
+    },
+    "assignee": {
+      "caption": "Assignee",
+      "description": "The details of the user assigned to an Incident.",
+      "type": "user"
+    },
+    "assignee_group": {
+      "caption": "Assignee Group",
+      "description": "The details of the group assigned to an Incident.",
+      "type": "group"
+    },
+    "attack_graph": {
+      "caption": "Attack Graph",
+      "description": "An Attack Graph describes possible routes an attacker could take through an environment. It describes relationships between resources and their findings, such as malware detections, vulnerabilities, misconfigurations, and other security actions.",
+      "type": "graph",
+      "references": [
+        {
+          "description": "MS Defender description of Attack Path",
+          "url": "https://learn.microsoft.com/en-us/azure/defender-for-cloud/how-to-manage-attack-path"
+        },
+        {
+          "description": "SentinelOne Attack Path documentation",
+          "url": "https://www.sentinelone.com/cybersecurity-101/cybersecurity/attack-path-analysis/"
+        }
+      ]
+    },
+    "attacks": {
+      "caption": "MITRE ATT&CK® and ATLAS™ Details",
+      "description": "An array of MITRE ATT&CK® objects describing identified tactics, techniques & sub-techniques. The objects are compatible with MITRE ATLAS™ tactics, techniques & sub-techniques.",
+      "type": "attack",
+      "references": [
+        {
+          "description": "MITRE ATT&CK®",
+          "url": "https://attack.mitre.org"
+        },
+        {
+          "description": "MITRE ATLAS",
+          "url": "https://atlas.mitre.org/matrices/ATLAS"
+        }
+      ],
+      "is_array": true
+    },
+    "attestation_list": {
+      "caption": "Attestation List",
+      "description": "One or more cryptographic <code>attestation</code> objects over an event, each providing integrity, authenticity, and non-repudiation. Independent attesters over the same event — for example a producer at write time and a downstream processor at ingest — each contribute a separate attestation, distinct from co-signers on a single attestation, which share its <code>signatures</code> array. Carried on the <code>record_integrity</code> profile; the object itself is domain-agnostic.",
+      "type": "attestation",
+      "is_array": true
+    },
+    "attributes": {
+      "caption": "Attributes",
+      "description": "The bitmask value that represents the file attributes.",
+      "type": "integer_t"
+    },
+    "audience": {
+      "caption": "Audience",
+      "description": "The service or resource a grant or token may be exercised against - the relying party that should accept it, and that should reject it if presented elsewhere. See specific usage.",
+      "source": "aud",
+      "type": "string_t",
+      "references": [
+        {
+          "description": "JSON Web Token (JWT) Audience Claim.",
+          "url": "https://datatracker.ietf.org/doc/html/rfc7519#section-4.1.3"
+        }
+      ]
+    },
+    "authorizations": {
+      "caption": "Authorization Information",
+      "description": "Provides details about an authorization, such as authorization outcome, and any associated policies related to the activity/event.",
+      "type": "authorization",
+      "is_array": true
+    },
+    "autonomous_system": {
+      "caption": "Autonomous System",
+      "description": "The Autonomous System details associated with an IP address.",
+      "type": "autonomous_system"
+    },
+    "autoscale_uid": {
+      "caption": "Autoscale UID",
+      "description": "The unique identifier of the cloud autoscale configuration.",
+      "type": "string_t"
+    },
+    "baseline_fingerprint": {
+      "caption": "Baseline Fingerprint",
+      "description": "The fingerprint of the capability's declared contract as recorded at registration or approval time, by reference rather than by value. Compared against the contract presented at invocation to detect a declared contract that changed after approval.",
+      "type": "fingerprint"
+    },
+    "body_length": {
+      "caption": "Body Length not including header",
+      "description": "The actual length of the HTTP response/request body, in number of bytes, independent of a potentially existing Content-Length header.",
+      "type": "integer_t"
+    },
+    "boot_time": {
+      "caption": "Boot Time",
+      "description": "The time when the system was booted.",
+      "type": "timestamp_t"
+    },
+    "boot_uid": {
+      "caption": "Boot UID",
+      "description": "A unique identifier of the device that changes after every reboot. For example, the value of <code>/proc/sys/kernel/random/boot_id</code> from Linux's procfs.",
+      "type": "string_t",
+      "references": [
+        {
+          "description": "Linux kernel's documentation",
+          "url": "https://docs.kernel.org/admin-guide/sysctl/kernel.html#random"
+        }
+      ]
+    },
+    "cache_scope": {
+      "caption": "Cache Scope",
+      "description": "The cache scope, normalized to the caption of the <code>cache_scope_id</code> value. In the case of 'Other', it is defined by the event source. See specific usage.",
+      "sibling": "cache_scope_id",
+      "type": "string_t"
+    },
+    "cache_scope_id": {
+      "caption": "Cache Scope ID",
+      "description": "The normalized identifier of the declared cache scope, determining whether shared intermediaries may cache a result. See specific usage.",
+      "sibling": "cache_scope",
+      "type": "integer_t",
+      "enum": {
+        "0": {
+          "caption": "Unknown",
+          "description": "The cache scope is unknown."
+        },
+        "99": {
+          "caption": "Other",
+          "description": "The cache scope is not mapped. See the <code>cache_scope</code> attribute, which contains a data source specific value."
+        }
+      }
+    },
+    "cache_ttl": {
+      "caption": "Cache TTL",
+      "description": "The declared freshness window of a cacheable result, in milliseconds.",
+      "type": "long_t"
+    },
+    "call_stack": {
+      "caption": "Call Stack",
+      "description": "The call stack of the thread identified by <code>ptid</code>, captured at the time of the activity, as an ordered list of frames starting with the most recent call. Each frame is a return address written as the module path, followed by <code>!</code> and the symbol name when the symbol is known, then <code>+</code> and the offset. Numbers are decimal unless they end with <code>h</code>, which marks them as hexadecimal. For example: <code>C:\\Windows\\System32\\ntdll.dll+9d4c4h</code>, <code>C:\\Windows\\System32\\ntdll.dll!NtOpenProcess+14h</code> or <code>/usr/lib/x86_64-linux-gnu/libc.so.6!malloc+141</code>. A frame that is not backed by a loaded module is written as the address alone, for example <code>00000216A4C10F2Bh</code>.",
+      "type": "string_t",
+      "is_array": true
+    },
+    "categories": {
+      "caption": "Website Categorization",
+      "description": "The Website categorization names, as defined by <code>category_ids</code> enum values.",
+      "type": "string_t",
+      "is_array": true
+    },
+    "category_ids": {
+      "caption": "Website Categorization IDs",
+      "description": "The Website categorization identifiers.",
+      "sibling": "categories",
+      "type": "integer_t",
+      "enum": {
+        "0": {
+          "caption": "Unknown",
+          "description": "The Domain/URL category is unknown."
+        },
+        "1": {
+          "caption": "Adult/Mature Content"
+        },
+        "3": {
+          "caption": "Pornography"
+        },
+        "4": {
+          "caption": "Sex Education"
+        },
+        "5": {
+          "caption": "Intimate Apparel/Swimsuit"
+        },
+        "6": {
+          "caption": "Nudity"
+        },
+        "7": {
+          "caption": "Extreme"
+        },
+        "9": {
+          "caption": "Scam/Questionable/Illegal"
+        },
+        "11": {
+          "caption": "Gambling"
+        },
+        "14": {
+          "caption": "Violence/Hate/Racism"
+        },
+        "15": {
+          "caption": "Weapons"
+        },
+        "16": {
+          "caption": "Abortion"
+        },
+        "17": {
+          "caption": "Hacking"
+        },
+        "18": {
+          "caption": "Phishing"
+        },
+        "20": {
+          "caption": "Entertainment"
+        },
+        "21": {
+          "caption": "Business/Economy"
+        },
+        "22": {
+          "caption": "Alternative Spirituality/Belief"
+        },
+        "23": {
+          "caption": "Alcohol"
+        },
+        "24": {
+          "caption": "Tobacco"
+        },
+        "25": {
+          "caption": "Controlled Substances"
+        },
+        "26": {
+          "caption": "Child Pornography"
+        },
+        "27": {
+          "caption": "Education"
+        },
+        "29": {
+          "caption": "Charitable Organizations"
+        },
+        "30": {
+          "caption": "Art/Culture"
+        },
+        "31": {
+          "caption": "Financial Services"
+        },
+        "32": {
+          "caption": "Brokerage/Trading"
+        },
+        "33": {
+          "caption": "Games"
+        },
+        "34": {
+          "caption": "Government/Legal"
+        },
+        "35": {
+          "caption": "Military"
+        },
+        "36": {
+          "caption": "Political/Social Advocacy"
+        },
+        "37": {
+          "caption": "Health"
+        },
+        "38": {
+          "caption": "Technology/Internet"
+        },
+        "40": {
+          "caption": "Search Engines/Portals"
+        },
+        "43": {
+          "caption": "Malicious Sources/Malnets"
+        },
+        "44": {
+          "caption": "Malicious Outbound Data/Botnets"
+        },
+        "45": {
+          "caption": "Job Search/Careers"
+        },
+        "46": {
+          "caption": "News/Media"
+        },
+        "47": {
+          "caption": "Personals/Dating"
+        },
+        "49": {
+          "caption": "Reference"
+        },
+        "50": {
+          "caption": "Mixed Content/Potentially Adult"
+        },
+        "51": {
+          "caption": "Chat (IM)/SMS"
+        },
+        "52": {
+          "caption": "Email"
+        },
+        "53": {
+          "caption": "Newsgroups/Forums"
+        },
+        "54": {
+          "caption": "Religion"
+        },
+        "55": {
+          "caption": "Social Networking"
+        },
+        "56": {
+          "caption": "File Storage/Sharing"
+        },
+        "57": {
+          "caption": "Remote Access Tools"
+        },
+        "58": {
+          "caption": "Shopping"
+        },
+        "59": {
+          "caption": "Auctions"
+        },
+        "60": {
+          "caption": "Real Estate"
+        },
+        "61": {
+          "caption": "Society/Daily Living"
+        },
+        "63": {
+          "caption": "Personal Sites"
+        },
+        "64": {
+          "caption": "Restaurants/Dining/Food"
+        },
+        "65": {
+          "caption": "Sports/Recreation"
+        },
+        "66": {
+          "caption": "Travel"
+        },
+        "67": {
+          "caption": "Vehicles"
+        },
+        "68": {
+          "caption": "Humor/Jokes"
+        },
+        "71": {
+          "caption": "Software Downloads"
+        },
+        "83": {
+          "caption": "Peer-to-Peer (P2P)"
+        },
+        "84": {
+          "caption": "Audio/Video Clips"
+        },
+        "85": {
+          "caption": "Office/Business Applications"
+        },
+        "86": {
+          "caption": "Proxy Avoidance"
+        },
+        "87": {
+          "caption": "For Kids"
+        },
+        "88": {
+          "caption": "Web Ads/Analytics"
+        },
+        "89": {
+          "caption": "Web Hosting"
+        },
+        "90": {
+          "caption": "Uncategorized"
+        },
+        "92": {
+          "caption": "Suspicious"
+        },
+        "93": {
+          "caption": "Sexual Expression"
+        },
+        "95": {
+          "caption": "Translation"
+        },
+        "96": {
+          "caption": "Non-Viewable/Infrastructure"
+        },
+        "97": {
+          "caption": "Content Servers"
+        },
+        "98": {
+          "caption": "Placeholders"
+        },
+        "99": {
+          "caption": "Other",
+          "description": "The Domain/URL category is not mapped. See the <code>categories</code> attribute, which contains a data source specific value."
+        },
+        "101": {
+          "caption": "Spam"
+        },
+        "102": {
+          "caption": "Potentially Unwanted Software"
+        },
+        "103": {
+          "caption": "Dynamic DNS Host"
+        },
+        "106": {
+          "caption": "E-Card/Invitations"
+        },
+        "107": {
+          "caption": "Informational"
+        },
+        "108": {
+          "caption": "Computer/Information Security"
+        },
+        "109": {
+          "caption": "Internet Connected Devices"
+        },
+        "110": {
+          "caption": "Internet Telephony"
+        },
+        "111": {
+          "caption": "Online Meetings"
+        },
+        "112": {
+          "caption": "Media Sharing"
+        },
+        "113": {
+          "caption": "Radio/Audio Streams"
+        },
+        "114": {
+          "caption": "TV/Video Streams"
+        },
+        "118": {
+          "caption": "Piracy/Copyright Concerns"
+        },
+        "121": {
+          "caption": "Marijuana"
+        }
+      },
+      "is_array": true
+    },
+    "category_name": {
+      "caption": "Category",
+      "description": "The event category name, as defined by the <code>category_uid</code> value. The value must match the caption defined for the corresponding <code>category_uid</code> enum value (e.g., <code>\"Findings\"</code> for <code>category_uid: 2</code>).",
+      "type": "string_t"
+    },
+    "category_uid": {
+      "caption": "Category ID",
+      "description": "The category unique identifier of the event. Each event class belongs to exactly one category. Producers and mappers must set this to the category defined by the event class being used.",
+      "sibling": "category_name",
+      "type": "integer_t"
+    },
+    "charter": {
+      "caption": "Charter",
+      "description": "A document defining the role, scope, and operating bounds of an entity. See specific usage.",
+      "type": "file"
+    },
+    "class_name": {
+      "caption": "Class",
+      "description": "The event class name, as defined by the <code>class_uid</code> value. The value must match the caption defined for the corresponding <code>class_uid</code> (e.g., <code>\"Detection Finding\"</code> for <code>class_uid: 2004</code>).",
+      "type": "string_t"
+    },
+    "class_uid": {
+      "caption": "Class ID",
+      "description": "The unique identifier of a class. A class describes the attributes available in an event. Producers and mappers must set this to the <code>uid</code> defined in the event class definition. For example, <code>Detection Finding</code> is <code>2004</code>.",
+      "sibling": "class_name",
+      "type": "integer_t"
+    },
+    "cloud": {
+      "caption": "Cloud",
+      "description": "Describes details about the Cloud environment where the event or finding was created.",
+      "type": "cloud"
+    },
+    "cmd_line": {
+      "observable": 13,
+      "caption": "Command Line",
+      "description": "The full command line used to launch an application, service, process, or job. For example: <code>ssh user@10.0.0.10</code>. If the command line is unavailable or missing, the empty string <code>''</code> is to be used.",
+      "type": "string_t"
+    },
+    "code": {
+      "caption": "Response Code",
+      "description": "The numeric response sent to a request.",
+      "type": "integer_t"
+    },
+    "comment": {
+      "caption": "Comment",
+      "description": "The user-provided comment.",
+      "type": "string_t"
+    },
+    "company_name": {
+      "caption": "Company Name",
+      "description": "The name of the company that published the file. For example: <code>Microsoft Corporation</code>.",
+      "type": "string_t"
+    },
+    "component": {
+      "caption": "Component",
+      "description": "The component of a data object. See specific usage.",
+      "type": "string_t"
+    },
+    "confidence": {
+      "caption": "Confidence",
+      "description": "The confidence, normalized to the caption of the confidence_id value. In the case of 'Other', it is defined by the event source.",
+      "type": "string_t"
+    },
+    "confidence_id": {
+      "caption": "Confidence ID",
+      "description": "The normalized confidence refers to the accuracy of the analytics that produced the alert or finding. See specific usage.",
+      "sibling": "confidence",
+      "type": "integer_t",
+      "enum": {
+        "0": {
+          "caption": "Unknown",
+          "description": "The normalized confidence is unknown."
+        },
+        "1": {
+          "caption": "Low"
+        },
+        "2": {
+          "caption": "Medium"
+        },
+        "3": {
+          "caption": "High"
+        },
+        "99": {
+          "caption": "Other",
+          "description": "The confidence is not mapped to the defined enum values. See the <code>confidence</code> attribute, which contains a data source specific value."
+        }
+      }
+    },
+    "confidence_score": {
+      "caption": "Confidence Score",
+      "description": "The confidence score. See specific usage.",
+      "type": "integer_t"
+    },
+    "confidentiality": {
+      "caption": "Confidentiality",
+      "description": "The file content confidentiality, normalized to the confidentiality_id value. In the case of 'Other', it is defined by the event source.",
+      "type": "string_t"
+    },
+    "confidentiality_id": {
+      "caption": "Confidentiality ID",
+      "description": "The normalized identifier of the file content confidentiality indicator.",
+      "sibling": "confidentiality",
+      "type": "integer_t",
+      "enum": {
+        "0": {
+          "caption": "Unknown",
+          "description": "The confidentiality is unknown."
+        },
+        "1": {
+          "caption": "Not Confidential"
+        },
+        "2": {
+          "caption": "Confidential"
+        },
+        "3": {
+          "caption": "Secret"
+        },
+        "4": {
+          "caption": "Top Secret"
+        },
+        "5": {
+          "caption": "Private"
+        },
+        "6": {
+          "caption": "Restricted"
+        },
+        "99": {
+          "caption": "Other",
+          "description": "The confidentiality is not mapped. See the <code>confidentiality</code> attribute, which contains a data source specific value."
+        }
+      }
+    },
+    "connection_info": {
+      "caption": "Connection Info",
+      "description": "The network connection information.",
+      "type": "network_connection_info"
+    },
+    "connection_uid": {
+      "caption": "Connection Identifier",
+      "description": "The network connection identifier.",
+      "type": "string_t"
+    },
+    "container": {
+      "caption": "Container",
+      "description": "The information describing an instance of a container. A container is a prepackaged, portable system image that runs isolated on an existing system using a container runtime like containerd.",
+      "type": "container"
+    },
+    "content_type": {
+      "caption": "HTTP Content Type",
+      "description": "The HTTP request header that identifies the original media type of the resource (prior to any content encoding applied for sending).",
+      "type": "string_t",
+      "references": [
+        {
+          "description": "IANA Media Types",
+          "url": "https://www.iana.org/assignments/media-types/media-types.xhtml"
+        }
+      ]
+    },
+    "correlation_uid": {
+      "caption": "Correlation UID",
+      "description": "A unique identifier used to correlate events. See specific usage.",
+      "type": "string_t"
+    },
+    "count": {
+      "caption": "Count",
+      "description": "The count of a grouped or aggregated item. See specific usage.",
+      "type": "integer_t"
+    },
+    "cpe_name": {
+      "caption": "The product CPE identifier",
+      "description": "The Common Platform Enumeration (CPE) name. For example: <code>cpe:/a:apple:safari:16.2</code>.",
+      "type": "string_t",
+      "references": [
+        {
+          "description": "NIST Products",
+          "url": "https://nvd.nist.gov/products/cpe"
+        }
+      ]
+    },
+    "cpid": {
+      "caption": "Common Process Identifier",
+      "description": "A unique process identifier that can be assigned deterministically by multiple system data producers.",
+      "source": "cpid",
+      "type": "uuid_t",
+      "references": [
+        {
+          "description": "OCSF Common Process Identifier (CPID) Specification",
+          "url": "https://github.com/ocsf/common-process-id"
+        }
+      ]
+    },
+    "create_mask": {
+      "caption": "Create Mask",
+      "description": "The original Windows mask that is required to create the object.",
+      "type": "string_t"
+    },
+    "created_time": {
+      "caption": "Created Time",
+      "description": "The time when the object was created. See specific usage.",
+      "type": "timestamp_t"
+    },
+    "creator": {
+      "caption": "Creator",
+      "description": "The user that created the object associated with event. See specific usage.",
+      "type": "user"
+    },
+    "credential_uid": {
+      "observable": 19,
+      "caption": "User Credential ID",
+      "description": "The unique identifier of the user's credential. For example, AWS Access Key ID.",
+      "type": "string_t"
+    },
+    "criticality": {
+      "caption": "Criticality",
+      "description": "Criticality or relative importance of a resource/object in question, normalized to the caption of <code>criticality_id</code>. In the case of Other, the value is defined by the event source.",
+      "type": "string_t"
+    },
+    "criticality_id": {
+      "caption": "Criticality Level ID",
+      "description": "Criticality or relative importance of a resource/object in question.",
+      "sibling": "criticality",
+      "type": "integer_t",
+      "enum": {
+        "0": {
+          "caption": "Unknown",
+          "description": "The criticality level is unknown."
+        },
+        "1": {
+          "caption": "Low",
+          "description": "Minimal operational or security importance."
+        },
+        "2": {
+          "caption": "Medium",
+          "description": "Affects localized functions or specific business processes."
+        },
+        "3": {
+          "caption": "High",
+          "description": "Critical to core operations. Compromise leads to significant, but recoverable disruptions."
+        },
+        "4": {
+          "caption": "Very High",
+          "description": "Mission critical, essential to business survival. Compromise could result in catastrophic consequences."
+        },
+        "99": {
+          "caption": "Other",
+          "description": "The criticality level is not mapped. See the <code>criticality</code> attribute, which contains a data source specific value."
+        }
+      }
+    },
+    "data": {
+      "caption": "Data",
+      "description": "The additional data that is associated with the event or object. See specific usage.",
+      "type": "json_t"
+    },
+    "data_classification": {
+      "caption": "Data Classification",
+      "description": "The Data Classification object includes information about data classification levels and data category types.",
+      "type": "data_classification"
+    },
+    "data_classifications": {
+      "caption": "Data Classification",
+      "description": "A list of Data Classification objects, that include information about data classification levels and data category types, identified by a classifier.",
+      "type": "data_classification",
+      "is_array": true
+    },
+    "data_sources": {
+      "caption": "Data Sources",
+      "description": "A list of data sources utilized in generation of the finding.",
+      "type": "string_t",
+      "is_array": true
+    },
+    "database": {
+      "caption": "Database",
+      "description": "The database object is used for databases which are typically datastore services that contain an organized collection of structured and unstructured data or a types of data.",
+      "type": "database"
+    },
+    "databucket": {
+      "caption": "Databucket",
+      "description": "The data bucket object is a basic container that holds data, typically organized through the use of data partitions.",
+      "type": "databucket"
+    },
+    "debug": {
+      "caption": "Debug Information",
+      "description": "Debug information about non-fatal issues with this OCSF event. Each issue is a line in this string array.",
+      "type": "string_t",
+      "is_array": true
+    },
+    "delegation": {
+      "caption": "Delegation",
+      "description": "A durable authorization context issued by a principal to a delegate (e.g., an application, automated process, service account, or AI agent), representing delegated authority to act on the principal's behalf. Independent of any single event, trace, or session, enabling correlation of actions performed under the same delegated authority.",
+      "type": "delegation"
+    },
+    "desc": {
+      "caption": "Description",
+      "description": "The description that pertains to the object or event. See specific usage.",
+      "type": "string_t"
+    },
+    "desc_fingerprint": {
+      "caption": "Description Fingerprint",
+      "description": "The fingerprint identifying the declared natural-language description or instructions of a capability, by reference rather than by value. The <code>ai_capability</code> object carries no <code>desc</code> attribute; this fingerprints the model-visible manifest description presented at discovery. Descriptions are ingested into agent context at discovery and are therefore part of the capability's trust surface.",
+      "type": "fingerprint"
+    },
+    "device": {
+      "caption": "Device",
+      "description": "An addressable device, computer system or host.",
+      "type": "device"
+    },
+    "display_name": {
+      "caption": "Display Name",
+      "description": "The display name. See specific usage.",
+      "type": "string_t"
+    },
+    "disposition": {
+      "caption": "Disposition",
+      "description": "The disposition name, normalized to the caption of the disposition_id value. In the case of 'Other', it is defined by the event source.",
+      "type": "string_t"
+    },
+    "disposition_id": {
+      "caption": "Disposition ID",
+      "description": "Describes the outcome or action taken by a security control, such as access control checks, malware detections or various types of policy violations.",
+      "sibling": "disposition",
+      "type": "integer_t",
+      "enum": {
+        "0": {
+          "caption": "Unknown",
+          "description": "The disposition is unknown."
+        },
+        "1": {
+          "caption": "Allowed",
+          "description": "Granted access or allowed the action to the protected resource."
+        },
+        "2": {
+          "caption": "Blocked",
+          "description": "Denied access or blocked the action to the protected resource."
+        },
+        "3": {
+          "caption": "Quarantined",
+          "description": "A suspicious file or other content was moved to a benign location."
+        },
+        "4": {
+          "caption": "Isolated",
+          "description": "A session was isolated on the network or within a browser."
+        },
+        "5": {
+          "caption": "Deleted",
+          "description": "A file or other content was deleted."
+        },
+        "6": {
+          "caption": "Dropped",
+          "description": "The request was detected as a threat and resulted in the connection being dropped."
+        },
+        "7": {
+          "caption": "Custom Action",
+          "description": "A custom action was executed such as running of a command script. Use the <code>message</code> attribute of the base class for details."
+        },
+        "8": {
+          "caption": "Approved",
+          "description": "A request or submission was approved. For example, when a form was properly filled out and submitted. This is distinct from <code>1</code> 'Allowed'."
+        },
+        "9": {
+          "caption": "Restored",
+          "description": "A quarantined file or other content was restored to its original location."
+        },
+        "10": {
+          "caption": "Exonerated",
+          "description": "A suspicious or risky entity was deemed to no longer be suspicious (re-scored)."
+        },
+        "11": {
+          "caption": "Corrected",
+          "description": "A corrupt file or configuration was corrected."
+        },
+        "12": {
+          "caption": "Partially Corrected",
+          "description": "A corrupt file or configuration was partially corrected."
+        },
+        "13": {
+          "caption": "Uncorrected",
+          "description": "A corrupt file or configuration was not corrected."
+        },
+        "14": {
+          "caption": "Delayed",
+          "description": "An operation was delayed, for example if a restart was required to finish the operation."
+        },
+        "15": {
+          "caption": "Detected",
+          "description": "Suspicious activity or a policy violation was detected without further action."
+        },
+        "16": {
+          "caption": "No Action",
+          "description": "The outcome of an operation had no action taken."
+        },
+        "17": {
+          "caption": "Logged",
+          "description": "The operation or action was logged without further action."
+        },
+        "18": {
+          "caption": "Tagged",
+          "description": "A file or other entity was marked with extended attributes."
+        },
+        "19": {
+          "caption": "Alert",
+          "description": "The request or activity was detected as a threat and resulted in a notification but request was not blocked."
+        },
+        "20": {
+          "caption": "Count",
+          "description": "Counted the request or activity but did not determine whether to allow it or block it."
+        },
+        "21": {
+          "caption": "Reset",
+          "description": "The request was detected as a threat and resulted in the connection being reset."
+        },
+        "22": {
+          "caption": "Captcha",
+          "description": "Required the end user to solve a CAPTCHA puzzle to prove that a human being is sending the request."
+        },
+        "23": {
+          "caption": "Challenge",
+          "description": "Ran a silent challenge that required the client session to verify that it's a browser, and not a bot."
+        },
+        "24": {
+          "caption": "Access Revoked",
+          "description": "The requestor's access has been revoked due to security policy enforcements. Note: use the <code>Host</code> profile if the <code>User</code> or <code>Actor</code> requestor is not present in the event class."
+        },
+        "25": {
+          "caption": "Rejected",
+          "description": "A request or submission was rejected.  For example, when a form was improperly filled out and submitted. This is distinct from <code>2</code> 'Blocked'."
+        },
+        "26": {
+          "caption": "Unauthorized",
+          "description": "An attempt to access a resource was denied due to an authorization check that failed. This is a more specific disposition than <code>2</code> 'Blocked' and can be complemented with the <code>authorizations</code> attribute for more detail."
+        },
+        "27": {
+          "caption": "Error",
+          "description": "An error occurred during the processing of the activity or request. Use the <code>message</code> attribute of the base class for details."
+        },
+        "99": {
+          "caption": "Other",
+          "description": "The disposition is not mapped. See the <code>disposition</code> attribute, which contains a data source specific value."
+        }
+      }
+    },
+    "domain": {
+      "caption": "Domain",
+      "description": "The name of the domain. See specific usage.",
+      "type": "string_t"
+    },
+    "download_info": {
+      "caption": "Download Info",
+      "description": "Information pertaining to a downloaded file.",
+      "type": "download_info"
+    },
+    "drive_type": {
+      "caption": "Drive Type",
+      "description": "The drive type, normalized to the caption of the <code>drive_type_id</code> value. In the case of <code>Other</code>, it is defined by the source.",
+      "type": "string_t"
+    },
+    "drive_type_id": {
+      "caption": "Drive Type ID",
+      "description": "Identifies the type of a disk drive, i.e. fixed, removable, etc.",
+      "sibling": "drive_type",
+      "type": "integer_t",
+      "enum": {
+        "0": {
+          "caption": "Unknown",
+          "description": "The drive type is unknown."
+        },
+        "1": {
+          "caption": "Removable",
+          "description": "The drive has removable media; for example, a floppy drive, thumb drive, or flash card reader."
+        },
+        "2": {
+          "caption": "Fixed",
+          "description": "The drive has fixed media; for example, a hard disk drive or flash drive."
+        },
+        "3": {
+          "caption": "Remote",
+          "description": "The drive is a remote (network) drive."
+        },
+        "4": {
+          "caption": "CD-ROM",
+          "description": "The drive is a CD-ROM drive."
+        },
+        "5": {
+          "caption": "RAM Disk",
+          "description": "The drive is a RAM disk."
+        },
+        "99": {
+          "caption": "Other",
+          "description": "The drive type is not mapped. See the <code>drive_type</code> attribute, which contains a data source specific value."
+        }
+      }
+    },
+    "dst_endpoint": {
+      "caption": "Destination Endpoint",
+      "description": "The network destination endpoint.",
+      "type": "network_endpoint"
+    },
+    "duration": {
+      "caption": "Duration Milliseconds",
+      "description": "This represents the duration of the activity in milliseconds. See specific usage.",
+      "type": "long_t"
+    },
+    "eid": {
+      "caption": "EID",
+      "description": "An Embedded Identity Document, is a unique serial number that identifies an eSIM-enabled device.",
+      "type": "string_t"
+    },
+    "email": {
+      "caption": "Email",
+      "description": "The email object.",
+      "type": "email"
+    },
+    "email_addr": {
+      "caption": "Email Address",
+      "description": "The user's primary email address.",
+      "type": "email_t"
+    },
+    "encoding": {
+      "caption": "Encoding",
+      "description": "The encoding method, normalized to the caption of the encoding_id value. In the case of 'Other', it is defined by the event source. See specific usage.",
+      "type": "string_t"
+    },
+    "encoding_id": {
+      "caption": "Encoding ID",
+      "description": "The normalized identifier of the encoding method. See specific usage.",
+      "sibling": "encoding",
+      "type": "integer_t",
+      "enum": {
+        "0": {
+          "caption": "Unknown",
+          "description": "The encoding method is unknown."
+        },
+        "99": {
+          "caption": "Other",
+          "description": "The encoding method is not mapped. See the <code>encoding</code> attribute, which contains a data source specific value."
+        }
+      }
+    },
+    "encryption_details": {
+      "caption": "Encryption Details",
+      "description": "The encryption details of a file or other content. See specific usage.",
+      "type": "encryption_details"
+    },
+    "end_time": {
+      "caption": "End Time",
+      "description": "The end time of a time period. See specific usage.",
+      "type": "timestamp_t"
+    },
+    "enrichments": {
+      "caption": "Enrichments",
+      "description": "The additional information from an external data source, which is associated with the event or a finding. For example add location information for the IP address in the DNS answers:</p><code>[{\"name\": \"answers.ip\", \"value\": \"92.24.47.250\", \"type\": \"location\", \"data\": {\"city\": \"Socotra\", \"continent\": \"Asia\", \"coordinates\": [-25.4153, 17.0743], \"country\": \"YE\", \"desc\": \"Yemen\"}}]</code>",
+      "type": "enrichment",
+      "is_array": true
+    },
+    "environment_variables": {
+      "caption": "Environment Variables",
+      "description": "An array of environment variables.",
+      "type": "environment_variable",
+      "is_array": true
+    },
+    "event_code": {
+      "caption": "Event Code",
+      "description": "The <code>Event ID, Code, or Name</code> that the product uses to primarily identify the event.",
+      "type": "string_t"
+    },
+    "evidences": {
+      "caption": "Evidence Artifacts",
+      "description": "A collection of evidence artifacts associated to the activity/activities that triggered a finding. See specific usage.",
+      "type": "evidences",
+      "is_array": true
+    },
+    "exit_code": {
+      "caption": "Exit Code",
+      "description": "The exit code reported by a process when it terminates. The convention is that zero indicates success and any non-zero exit code indicates that some error occurred.",
+      "type": "integer_t"
+    },
+    "expiration_reason": {
+      "caption": "Expiration Reason",
+      "description": "The expiration reason. See specific usage.",
+      "type": "string_t"
+    },
+    "expiration_time": {
+      "caption": "Expiration Time",
+      "description": "The expiration time. See specific usage.",
+      "type": "timestamp_t"
+    },
+    "ext": {
+      "caption": "Extension",
+      "description": "The extension. See specific usage.",
+      "type": "string_t"
+    },
+    "extension": {
+      "caption": "Schema Extension",
+      "description": "The schema extension used to create the event.",
+      "type": "extension",
+      "@deprecated": {
+        "message": "Use the <code>extensions</code> attribute instead.",
+        "since": "1.1.0",
+        "superseded_by": [
+          "extensions"
+        ]
+      }
+    },
+    "extensions": {
+      "caption": "Schema Extensions",
+      "description": "The schema extensions used to create the event.",
+      "type": "extension",
+      "is_array": true
+    },
+    "feature": {
+      "caption": "Feature",
+      "description": "The feature that reported the event.",
+      "type": "feature"
+    },
+    "file": {
+      "caption": "File",
+      "description": "The file that pertains to the event or object. See specific usage.",
+      "type": "file"
+    },
+    "file_diff": {
+      "caption": "File Diff",
+      "description": "File content differences used for change detection. For example, a common use case is to identify itemized changes within INI or configuration/property setting values.",
+      "type": "string_t"
+    },
+    "file_result": {
+      "caption": "File Result",
+      "description": "The result of the file change. It should contain the new values of the changed attributes.",
+      "type": "file"
+    },
+    "finding_info": {
+      "caption": "Finding Information",
+      "description": "Describes the supporting information about a generated finding.",
+      "type": "finding_info"
+    },
+    "fingerprints": {
+      "caption": "Fingerprints",
+      "description": "An array of digital fingerprint objects.",
+      "type": "fingerprint",
+      "is_array": true
+    },
+    "firewall_rule": {
+      "caption": "Security Control Rule",
+      "description": "The security control rule to which the event-level action or disposition is attributed, when that attribution is known. Examples of security controls include firewalls, intrusion detection and prevention systems, network proxies, and endpoint protection systems.",
+      "type": "firewall_rule"
+    },
+    "first_seen_time": {
+      "caption": "First Seen",
+      "description": "The initial detection time of the activity or object. See specific usage",
+      "type": "timestamp_t"
+    },
+    "forward_addr": {
+      "caption": "Forwarding Address",
+      "description": "The user's forwarding email address.",
+      "type": "email_t"
+    },
+    "full_name": {
+      "caption": "Full Name",
+      "description": "The full name. See specific usage.",
+      "type": "string_t"
+    },
+    "group": {
+      "caption": "Group",
+      "description": "The group object associated with an entity such as user, policy, or rule.",
+      "type": "group"
+    },
+    "groups": {
+      "caption": "Groups",
+      "description": "The groups to which an entity belongs. See specific usage.",
+      "type": "group",
+      "is_array": true
+    },
+    "has_mfa": {
+      "caption": "MFA Assigned",
+      "description": "The user has a multi-factor or secondary-factor device assigned.",
+      "type": "boolean_t"
+    },
+    "hashes": {
+      "caption": "Hashes",
+      "description": "An array of hash attributes.",
+      "type": "fingerprint",
+      "is_array": true
+    },
+    "hosted_ai_agent_list": {
+      "caption": "Hosted AI Agent List",
+      "description": "A list of <code>ai_agent</code> objects hosted by the entity. Use to enumerate AI agents associated with a host when activity cannot be attributed to a single agent.",
+      "type": "ai_agent",
+      "is_array": true
+    },
+    "hostname": {
+      "caption": "Hostname",
+      "description": "The hostname of an endpoint or a device.",
+      "type": "hostname_t"
+    },
+    "http_headers": {
+      "caption": "HTTP Headers",
+      "description": "Additional HTTP headers of an HTTP request or response.",
+      "type": "http_header",
+      "is_array": true
+    },
+    "http_method": {
+      "caption": "HTTP Method",
+      "description": "The HTTP request method indicates the desired action to be performed for a given resource.",
+      "type": "string_t"
+    },
+    "http_request": {
+      "caption": "HTTP Request",
+      "description": "The HTTP Request Object documents attributes of a request made to a web server.",
+      "type": "http_request"
+    },
+    "http_response": {
+      "caption": "HTTP Response",
+      "description": "The HTTP Response from a web server to a requester.",
+      "type": "http_response"
+    },
+    "hw_info": {
+      "caption": "Hardware Info",
+      "description": "The endpoint hardware information.",
+      "type": "device_hw_info"
+    },
+    "hypervisor": {
+      "caption": "Hypervisor",
+      "description": "The name of the hypervisor running on the device. For example, <code>Xen</code>, <code>VMware</code>, <code>Hyper-V</code>, <code>VirtualBox</code>, etc.",
+      "type": "string_t"
+    },
+    "iam_role": {
+      "caption": "IAM Role",
+      "description": "A role with privileges and policy against resources that can be assigned to a user or group of users.",
+      "type": "iam_role"
+    },
+    "iccid": {
+      "caption": "ICCID",
+      "description": "The Integrated Circuit Card Identification of a mobile device. Typically it is a unique 18 to 22 digit number that identifies a SIM card.",
+      "type": "string_t"
+    },
+    "idp": {
+      "caption": "Identity Provider",
+      "description": "This object describes details about the Identity Provider used.",
+      "type": "idp"
+    },
+    "image": {
+      "caption": "Image",
+      "description": "The image used as a template to run a container or virtual machine.",
+      "type": "image"
+    },
+    "imei": {
+      "caption": "IMEI",
+      "description": "The International Mobile Equipment Identity that is associated with the device.",
+      "type": "string_t",
+      "@deprecated": {
+        "message": "Use the <code>imei_list</code> attribute instead.",
+        "since": "1.4.0",
+        "superseded_by": [
+          "imei_list"
+        ]
+      }
+    },
+    "imei_list": {
+      "caption": "IMEI List",
+      "description": "The International Mobile Equipment Identity values that are associated with the device.",
+      "type": "string_t",
+      "is_array": true
+    },
+    "impact": {
+      "caption": "Impact",
+      "description": "The impact , normalized to the caption of the impact_id value. In the case of 'Other', it is defined by the event source.",
+      "type": "string_t"
+    },
+    "impact_id": {
+      "caption": "Impact ID",
+      "description": "The normalized impact of the incident or finding. Per NIST, this is the magnitude of harm that can be expected to result from the consequences of unauthorized disclosure, modification, destruction, or loss of information or information system availability.",
+      "sibling": "impact",
+      "source": "impact value; impact level",
+      "type": "integer_t",
+      "enum": {
+        "0": {
+          "caption": "Unknown",
+          "description": "The normalized impact is unknown."
+        },
+        "1": {
+          "caption": "Low",
+          "description": "The magnitude of harm is low."
+        },
+        "2": {
+          "caption": "Medium",
+          "description": "The magnitude of harm is moderate."
+        },
+        "3": {
+          "caption": "High",
+          "description": "The magnitude of harm is high."
+        },
+        "4": {
+          "caption": "Critical",
+          "description": "The magnitude of harm is high and the scope is widespread."
+        },
+        "99": {
+          "caption": "Other",
+          "description": "The impact is not mapped. See the <code>impact</code> attribute, which contains a data source specific value."
+        }
+      },
+      "references": [
+        {
+          "description": "NIST SP 800-172 from FIPS 199",
+          "url": "https://doi.org/10.6028/NIST.FIPS.199"
+        },
+        {
+          "description": "NIST Computer Security Resource Center",
+          "url": "https://doi.org/10.6028/NIST.FIPS.199"
+        }
+      ]
+    },
+    "impact_score": {
+      "caption": "Impact Score",
+      "description": "The impact as an integer value of the finding, valid range 0-100.",
+      "type": "integer_t"
+    },
+    "imported_symbols": {
+      "caption": "Imported Symbols",
+      "description": "A list of symbols imported by the executable file.",
+      "type": "string_t",
+      "is_array": true
+    },
+    "injection_type": {
+      "caption": "Injection Type",
+      "description": "The process injection method, normalized to the caption of the injection_type_id value. In the case of 'Other', it is defined by the event source.",
+      "type": "string_t"
+    },
+    "injection_type_id": {
+      "caption": "Injection Type ID",
+      "description": "The normalized identifier of the process injection method.",
+      "sibling": "injection_type",
+      "type": "integer_t",
+      "enum": {
+        "0": {
+          "caption": "Unknown",
+          "description": "The injection type is unknown."
+        },
+        "1": {
+          "caption": "Remote Thread"
+        },
+        "2": {
+          "caption": "Load Library"
+        },
+        "3": {
+          "caption": "Queue APC"
+        },
+        "4": {
+          "caption": "Ptrace",
+          "description": "The actor injected code using the process trace system call, for example by attaching to the target process and writing to its memory or registers with <code>PTRACE_POKETEXT</code>, <code>PTRACE_POKEDATA</code> or <code>PTRACE_SETREGS</code>."
+        },
+        "99": {
+          "caption": "Other",
+          "description": "The injection type is not mapped. See the <code>injection_type</code> attribute, which contains a data source specific value."
+        }
+      },
+      "references": [
+        {
+          "description": "ptrace(2), process trace system call",
+          "url": "https://man7.org/linux/man-pages/man2/ptrace.2.html"
+        }
+      ]
+    },
+    "input_schema_fingerprint": {
+      "caption": "Input Schema Fingerprint",
+      "description": "The fingerprint identifying the declared input contract (schema) of a capability, by reference rather than by value.",
+      "type": "fingerprint"
+    },
+    "instance_uid": {
+      "caption": "Instance ID",
+      "description": "The unique identifier of a VM instance.",
+      "type": "string_t"
+    },
+    "integrity": {
+      "caption": "Integrity",
+      "description": "The process integrity level, normalized to the caption of the integrity_id value. In the case of 'Other', it is defined by the event source (Windows only).",
+      "type": "string_t"
+    },
+    "integrity_id": {
+      "caption": "Integrity Level",
+      "description": "The normalized identifier of the process integrity level (Windows only).",
+      "sibling": "integrity",
+      "type": "integer_t",
+      "enum": {
+        "0": {
+          "caption": "Unknown",
+          "description": "The integrity level is unknown."
+        },
+        "1": {
+          "caption": "Untrusted"
+        },
+        "2": {
+          "caption": "Low"
+        },
+        "3": {
+          "caption": "Medium"
+        },
+        "4": {
+          "caption": "High"
+        },
+        "5": {
+          "caption": "System"
+        },
+        "6": {
+          "caption": "Protected"
+        },
+        "99": {
+          "caption": "Other",
+          "description": "The integrity level is not mapped. See the <code>integrity</code> attribute, which contains a data source specific value."
+        }
+      }
+    },
+    "interface_name": {
+      "caption": "Network Interface Name",
+      "description": "The name of the network interface (e.g. eth2).",
+      "type": "string_t"
+    },
+    "interface_uid": {
+      "caption": "Network Interface ID",
+      "description": "The unique identifier of the network interface.",
+      "type": "string_t"
+    },
+    "intermediate_ips": {
+      "caption": "Intermediate IP Addresses",
+      "description": "The intermediate IP Addresses. For example, the IP addresses in the HTTP X-Forwarded-For header.",
+      "type": "ip_t",
+      "is_array": true
+    },
+    "internal_name": {
+      "caption": "Internal Name",
+      "description": "The name by which a resource identifies itself internally. See specific usage.",
+      "type": "string_t"
+    },
+    "invoked_by": {
+      "caption": "Invoked by",
+      "description": "The name of the service that invoked the activity as described in the event.",
+      "type": "string_t"
+    },
+    "ip": {
+      "caption": "IP Address",
+      "description": "The IP address, in either IPv4 or IPv6 format.",
+      "type": "ip_t"
+    },
+    "is_alert": {
+      "caption": "Alert",
+      "description": "Indicates that the event is considered to be an alertable signal.",
+      "type": "boolean_t"
+    },
+    "is_backed_up": {
+      "caption": "Back Ups Configured",
+      "description": "Indicates whether the device or resource has a backup enabled, such as an automated snapshot or a cloud backup. For example, this is indicated by the <code>cloudBackupEnabled</code> value within JAMF Pro mobile devices or the registration of an AWS ARN with the AWS Backup service.",
+      "type": "boolean_t"
+    },
+    "is_compliant": {
+      "caption": "Compliant Device",
+      "description": "The event occurred on a compliant device.",
+      "type": "boolean_t"
+    },
+    "is_declared_incident": {
+      "caption": "Declared Incident",
+      "description": "Indicates that the Finding (or Incident Finding) is declared to be an incident, subject to the meaning of incident to an organization.",
+      "type": "boolean_t"
+    },
+    "is_deleted": {
+      "caption": "Deleted",
+      "description": "Indicates if the entity was deleted. See specific usage.",
+      "type": "boolean_t"
+    },
+    "is_destructive": {
+      "caption": "Destructive",
+      "description": "Indicates that an operation or capability may perform destructive updates. See specific usage.",
+      "type": "boolean_t"
+    },
+    "is_elevated": {
+      "caption": "Elevated",
+      "description": "Indicates that the object has elevated privileges. See specific usage.",
+      "type": "boolean_t"
+    },
+    "is_encrypted": {
+      "caption": "Encrypted",
+      "description": "Indicates if the entity was encrypted. See specific usage.",
+      "type": "boolean_t"
+    },
+    "is_hidden": {
+      "caption": "Hidden",
+      "description": "Indicates that the object is hidden. See specific usage.",
+      "type": "boolean_t"
+    },
+    "is_idempotent": {
+      "caption": "Idempotent",
+      "description": "Indicates that repeated invocations with the same arguments have no additional effect. See specific usage.",
+      "type": "boolean_t"
+    },
+    "is_managed": {
+      "caption": "Managed Device",
+      "description": "The event occurred on a managed device.",
+      "type": "boolean_t"
+    },
+    "is_mfa": {
+      "caption": "Multi Factor Authentication",
+      "description": "Indicates whether Multi Factor Authentication was used during authentication.",
+      "type": "boolean_t"
+    },
+    "is_mobile_account_active": {
+      "caption": "Mobile Account Active",
+      "description": "Indicates whether the device has an active mobile account. For example, this is indicated by the <code>itunesStoreAccountActive</code> value within JAMF Pro mobile devices.",
+      "type": "boolean_t"
+    },
+    "is_open_world": {
+      "caption": "Open World",
+      "description": "Indicates interaction with an open world of external entities rather than a closed domain. See specific usage.",
+      "type": "boolean_t"
+    },
+    "is_personal": {
+      "caption": "Personal Device",
+      "description": "The event occurred on a personal device.",
+      "type": "boolean_t"
+    },
+    "is_public": {
+      "caption": "Public",
+      "description": "Determination of the public accessibility. See specific usage.",
+      "type": "boolean_t"
+    },
+    "is_readonly": {
+      "caption": "Read-Only",
+      "description": "Indicates that an object cannot be modified. See specific usage",
+      "type": "boolean_t"
+    },
+    "is_remote": {
+      "caption": "Remote",
+      "description": "The indication of whether the session is remote.",
+      "type": "boolean_t"
+    },
+    "is_shared": {
+      "caption": "Shared Device",
+      "description": "The event occurred on a shared device.",
+      "type": "boolean_t"
+    },
+    "is_supervised": {
+      "caption": "Supervised Device",
+      "description": "The event occurred on a supervised device. Devices that are supervised are typically mobile devices managed by a Mobile Device Management solution and are restricted from specific behaviors such as Apple AirDrop.",
+      "type": "boolean_t"
+    },
+    "is_suspected_breach": {
+      "caption": "Suspected Breach",
+      "description": "A determination based on analytics as to whether a potential breach was found.",
+      "type": "boolean_t"
+    },
+    "is_system": {
+      "caption": "System",
+      "description": "The indication of whether the object is part of the operating system.",
+      "type": "boolean_t"
+    },
+    "is_truncated": {
+      "caption": "Is Truncated",
+      "description": "Indicates that an attribute has been truncated. See specific usage.",
+      "type": "boolean_t"
+    },
+    "is_trusted": {
+      "caption": "Trusted Device",
+      "description": "The event occurred on a trusted device.",
+      "type": "boolean_t"
+    },
+    "is_vpn": {
+      "caption": "VPN Session",
+      "description": "The indication of whether the session is a VPN session.",
+      "type": "boolean_t"
+    },
+    "isp": {
+      "caption": "ISP Name",
+      "description": "The name of the Internet Service Provider (ISP).",
+      "type": "string_t"
+    },
+    "isp_org": {
+      "caption": "ISP Org",
+      "description": "The organization name of the Internet Service Provider (ISP). This represents the parent organization or company that owns/operates the ISP. For example, Comcast Corporation would be the ISP org for Xfinity internet service. This attribute helps identify the ultimate provider when ISPs operate under different brand names.",
+      "type": "string_t"
+    },
+    "issuer": {
+      "caption": "Issuer Details",
+      "description": "The identifier of the issuer. See specific usage.",
+      "type": "string_t"
+    },
+    "issuer_uid": {
+      "caption": "Issuer ID",
+      "description": "The unique identifier of the entity that issued an object. See specific usage.",
+      "type": "string_t"
+    },
+    "ja4_fingerprint_list": {
+      "caption": "JA4+ Fingerprints",
+      "description": "A list of the JA4+ network fingerprints.",
+      "type": "ja4_fingerprint",
+      "is_array": true
+    },
+    "job": {
+      "caption": "Job",
+      "description": "The object provides information about a scheduled job or a task.",
+      "type": "job"
+    },
+    "kill_chain": {
+      "caption": "Kill Chain",
+      "description": "The Kill Chain provides a detailed description of each phase and its associated activities within the broader context of a cyber attack.",
+      "type": "kill_chain_phase",
+      "references": [
+        {
+          "description": "Cyber Kill Chain®",
+          "url": "https://www.lockheedmartin.com/en-us/capabilities/cyber/cyber-kill-chain.html"
+        }
+      ],
+      "is_array": true
+    },
+    "labels": {
+      "caption": "Labels",
+      "description": "The list of labels attached to an entity. See specific usage.",
+      "type": "string_t",
+      "is_array": true
+    },
+    "lang": {
+      "caption": "Language",
+      "description": "The two letter lower case language codes, as defined by ISO 639-1. For example: <code>en</code> (English), <code>de</code> (German), or <code>fr</code> (French).",
+      "type": "string_t",
+      "references": [
+        {
+          "description": "ISO 639-1",
+          "url": "https://en.wikipedia.org/wiki/ISO_639-1"
+        }
+      ]
+    },
+    "last_seen_time": {
+      "caption": "Last Seen",
+      "description": "The most recent detection time of the activity or object. See specific usage.",
+      "type": "timestamp_t"
+    },
+    "latency": {
+      "caption": "Latency",
+      "description": "The HTTP response latency measured in milliseconds.",
+      "type": "integer_t"
+    },
+    "launch_type": {
+      "caption": "Launch Type",
+      "description": "The specific type of <code>Launch</code> activity, normalized to the caption of the <code>launch_type_id</code> value. In the case of <code>Other</code> it is defined by the event source.",
+      "type": "string_t"
+    },
+    "launch_type_id": {
+      "caption": "Launch Type ID",
+      "description": "The normalized identifier for the specific type of <code>Launch</code> activity.",
+      "sibling": "launch_type",
+      "type": "integer_t",
+      "enum": {
+        "0": {
+          "caption": "Unknown",
+          "description": "The launch type is unknown or not specified."
+        },
+        "1": {
+          "caption": "Spawn",
+          "description": "Denotes that the <code>Launch</code> event represents atomic creation of a new process on Windows. This launch type ID may also be used to represent both steps of Unix process creation in a single <code>Launch</code> event."
+        },
+        "2": {
+          "caption": "Fork",
+          "description": "Denotes that the <code>Launch</code> event represents the \"fork\" step of Unix process creation, where a process creates a clone of itself in a parent-child relationship. WSL1 pico processes on Windows also use the 2-step Unix model."
+        },
+        "3": {
+          "caption": "Exec",
+          "description": "Denotes that the <code>Launch</code> event represents the \"exec\" step of Unix process creation, where a process replaces its executable image, command line, and environment. WSL1 pico processes on Windows also use the 2-step Unix model."
+        },
+        "99": {
+          "caption": "Other",
+          "description": "The launch type is not mapped. See the <code>launch_type</code> attribute, which contains a data source specific value."
+        }
+      },
+      "references": [
+        {
+          "description": "fork() man page",
+          "url": "https://www.man7.org/linux/man-pages/man2/fork.2.html"
+        },
+        {
+          "description": "execve() man page",
+          "url": "https://www.man7.org/linux/man-pages/man2/execve.2.html"
+        }
+      ]
+    },
+    "ldap_person": {
+      "caption": "LDAP Person",
+      "description": "The additional LDAP attributes that describe a person.",
+      "type": "ldap_person"
+    },
+    "length": {
+      "caption": "Response Length",
+      "description": "The HTTP response length, in number of bytes.",
+      "type": "integer_t"
+    },
+    "likelihood": {
+      "caption": "Likelihood",
+      "description": "The likelihood, normalized to the caption of the <code>likelihood_id</code> value. In the case of 'Other', it is defined by the event source.",
+      "type": "string_t"
+    },
+    "likelihood_id": {
+      "caption": "Likelihood ID",
+      "description": "The normalized likelihood of the finding, representing a subjective assessment of the probability that the reported threat activity will occur or succeed.",
+      "sibling": "likelihood",
+      "source": "likelihood of occurrence",
+      "type": "integer_t",
+      "enum": {
+        "0": {
+          "caption": "Unknown",
+          "description": "The normalized likelihood is unknown."
+        },
+        "1": {
+          "caption": "Very Low",
+          "description": "The probability that the reported threat activity will occur or succeed is very low."
+        },
+        "2": {
+          "caption": "Low",
+          "description": "The probability that the reported threat activity will occur or succeed is low."
+        },
+        "3": {
+          "caption": "Moderate",
+          "description": "The probability that the reported threat activity will occur or succeed is moderate."
+        },
+        "4": {
+          "caption": "High",
+          "description": "The probability that the reported threat activity will occur or succeed is high."
+        },
+        "5": {
+          "caption": "Very High",
+          "description": "The probability that the reported threat activity will occur or succeed is very high."
+        },
+        "99": {
+          "caption": "Other",
+          "description": "The likelihood is not mapped to the defined enum values. See the <code>likelihood</code> attribute, which contains a data source specific value."
+        }
+      },
+      "references": [
+        {
+          "description": "NIST SP 800-30 Rev. 1, Guide for Conducting Risk Assessments",
+          "url": "https://doi.org/10.6028/NIST.SP.800-30r1"
+        },
+        {
+          "description": "NIST Computer Security Resource Center",
+          "url": "https://csrc.nist.gov/glossary/term/likelihood"
+        }
+      ]
+    },
+    "likelihood_score": {
+      "caption": "Likelihood Score",
+      "description": "The likelihood score as reported by the event source.",
+      "type": "integer_t"
+    },
+    "lineage": {
+      "caption": "Lineage",
+      "description": "The lineage of the process, represented by a list of paths for each ancestor process. For example: <code>['/usr/sbin/sshd', '/usr/bin/bash', '/usr/bin/whoami']</code>.",
+      "type": "file_path_t",
+      "is_array": true
+    },
+    "loaded_modules": {
+      "caption": "Loaded Modules",
+      "description": "The list of loaded module names.",
+      "type": "string_t",
+      "is_array": true
+    },
+    "location": {
+      "caption": "Geo Location",
+      "description": "The detailed geographical location usually associated with an IP address.",
+      "type": "location"
+    },
+    "log_facility": {
+      "caption": "Log Facility",
+      "description": "The syslog facility, normalized to the caption of the <code>log_facility_id</code> value. In the case of 'Other', it is defined by the event source.",
+      "type": "string_t"
+    },
+    "log_facility_id": {
+      "caption": "Log Facility ID",
+      "description": "The facility of the source syslog message, identifying the originating subsystem that generated it. The facility is independent of severity and is not recoverable from <code>severity_id</code>. A relay may rewrite or regenerate a message, so this reflects the source (original) facility rather than a value guaranteed to be stable across hops, and it should be populated only when the source is syslog or an equivalent facility mapping is unambiguous. There is no <code>Unknown</code> value: <code>0</code> is the kernel (<code>kern</code>) facility, so an absent or malformed PRI must not be mapped to <code>0</code>; use <code>99</code> (Other) for a known nonstandard or source-defined facility.",
+      "sibling": "log_facility",
+      "type": "integer_t",
+      "enum": {
+        "0": {
+          "caption": "kern",
+          "description": "Kernel messages."
+        },
+        "1": {
+          "caption": "user",
+          "description": "User-level messages."
+        },
+        "2": {
+          "caption": "mail",
+          "description": "Mail system."
+        },
+        "3": {
+          "caption": "daemon",
+          "description": "System daemons."
+        },
+        "4": {
+          "caption": "auth",
+          "description": "Security and authorization messages."
+        },
+        "5": {
+          "caption": "syslog",
+          "description": "Messages generated internally by the syslog process."
+        },
+        "6": {
+          "caption": "lpr",
+          "description": "Line printer subsystem."
+        },
+        "7": {
+          "caption": "news",
+          "description": "Network news subsystem."
+        },
+        "8": {
+          "caption": "uucp",
+          "description": "UUCP subsystem."
+        },
+        "9": {
+          "caption": "cron",
+          "description": "Clock daemon."
+        },
+        "10": {
+          "caption": "authpriv",
+          "description": "Security and authorization messages, distinguished from facility 4 by convention and conventionally reserved for privileged access."
+        },
+        "11": {
+          "caption": "ftp",
+          "description": "FTP daemon."
+        },
+        "12": {
+          "caption": "ntp",
+          "description": "NTP subsystem."
+        },
+        "13": {
+          "caption": "audit",
+          "description": "Log audit."
+        },
+        "14": {
+          "caption": "console",
+          "description": "Console messages, per the RFC 5427 SyslogFacility mapping. RFC 5424 Table 1 lists facility 14 as 'log alert'."
+        },
+        "15": {
+          "caption": "cron2",
+          "description": "A second cron or clock daemon facility used by some systems such as Solaris, distinct from facility 9, per the RFC 5427 SyslogFacility mapping. RFC 5424 Table 1 lists facility 15 as 'clock daemon'."
+        },
+        "16": {
+          "caption": "local0",
+          "description": "Local use 0."
+        },
+        "17": {
+          "caption": "local1",
+          "description": "Local use 1."
+        },
+        "18": {
+          "caption": "local2",
+          "description": "Local use 2."
+        },
+        "19": {
+          "caption": "local3",
+          "description": "Local use 3."
+        },
+        "20": {
+          "caption": "local4",
+          "description": "Local use 4."
+        },
+        "21": {
+          "caption": "local5",
+          "description": "Local use 5."
+        },
+        "22": {
+          "caption": "local6",
+          "description": "Local use 6."
+        },
+        "23": {
+          "caption": "local7",
+          "description": "Local use 7."
+        },
+        "99": {
+          "caption": "Other",
+          "description": "The facility is not mapped. See the <code>log_facility</code> attribute, which contains a data source specific value."
+        }
+      },
+      "references": [
+        {
+          "description": "RFC 5424, Section 6.2.1, Syslog Message Facility (numeric facility range)",
+          "url": "https://datatracker.ietf.org/doc/html/rfc5424#section-6.2.1"
+        },
+        {
+          "description": "RFC 5427, SyslogFacility textual convention (canonical facility label-to-code mapping)",
+          "url": "https://datatracker.ietf.org/doc/html/rfc5427"
+        }
+      ],
+      "suppress_checks": [
+        "enum_convention"
+      ]
+    },
+    "log_format": {
+      "caption": "Log Format",
+      "description": "The format of data in the log. See specific usage.",
+      "type": "string_t"
+    },
+    "log_level": {
+      "caption": "Log Level",
+      "description": "The log specific level at which an event was generated. See specific usage.",
+      "type": "string_t"
+    },
+    "log_name": {
+      "caption": "Log Name",
+      "description": "The log name. See specific usage.",
+      "type": "string_t"
+    },
+    "log_provider": {
+      "caption": "Log Provider",
+      "description": "The logging provider or logging service that logged the event. See specific usage.",
+      "type": "string_t"
+    },
+    "log_source": {
+      "caption": "Log Source",
+      "description": "The log where the data originated. See specific usage.",
+      "type": "string_t"
+    },
+    "log_version": {
+      "caption": "Log Version",
+      "description": "The log version. See specific usage.",
+      "type": "string_t"
+    },
+    "logged_time": {
+      "caption": "Logged Time",
+      "description": "The time when a system in the event pipeline collected and logged the event. See specific usage.",
+      "type": "timestamp_t"
+    },
+    "loggers": {
+      "caption": "Loggers",
+      "description": "An array of Logger objects that describe the pipeline of devices and logging products between the event source and its eventual destination. Note, this attribute can be used when there is a complex end-to-end path of event flow and/or to track the chain of custody of the data.",
+      "type": "logger",
+      "is_array": true
+    },
+    "mac": {
+      "caption": "MAC Address",
+      "description": "The Media Access Control (MAC) address that is associated with the network interface.",
+      "type": "mac_t"
+    },
+    "mac_vendor": {
+      "caption": "MAC Vendor",
+      "description": "The vendor or manufacturer of the network interface controller (NIC) identified from the MAC address. For example: <code>Apple, Inc.</code>, <code>Intel Corporate</code>.",
+      "type": "string_t",
+      "references": [
+        {
+          "description": "IEEE Registration Authority",
+          "url": "https://standards.ieee.org/products-programs/regauth/"
+        }
+      ]
+    },
+    "malware": {
+      "caption": "Malware",
+      "description": "A list of Malware objects, describing details about the identified malware.",
+      "type": "malware",
+      "is_array": true
+    },
+    "malware_scan_info": {
+      "caption": "Malware Scan Info",
+      "description": "Describes details about the scan job that identified malware on the target system.",
+      "type": "malware_scan_info"
+    },
+    "meid": {
+      "caption": "MEID",
+      "description": "The Mobile Equipment Identifier. It's a unique number that identifies a Code Division Multiple Access (CDMA) mobile device.",
+      "type": "string_t"
+    },
+    "message": {
+      "caption": "Message",
+      "description": "The descriptive message associated with the event or object. See specific usage.",
+      "type": "string_t"
+    },
+    "message_context": {
+      "caption": "Message Context",
+      "description": "Communication context for AI system interactions including protocols, roles, clients, and session information for MCP and other AI communication systems.",
+      "type": "message_context"
+    },
+    "metadata": {
+      "caption": "Metadata",
+      "description": "The metadata object describes the event producer, schema version, and processing information. Producers and mappers <b>must</b> populate <code>metadata.product</code> to identify the data source, and <code>metadata.version</code> to indicate the OCSF schema version used. Consumers rely on this to interpret the event correctly.",
+      "type": "metadata"
+    },
+    "mime_type": {
+      "caption": "MIME type",
+      "description": "The Multipurpose Internet Mail Extensions (MIME) type of the data, if applicable.  See specific usage.",
+      "type": "string_t"
+    },
+    "mitigation": {
+      "caption": "MITRE Mitigation",
+      "description": "The Mitigation object describes the MITRE ATT&CK® or ATLAS™ Mitigation ID and/or name that is associated to an attack.",
+      "type": "mitigation",
+      "references": [
+        {
+          "description": "ATT&CK® Matrix",
+          "url": "https://attack.mitre.org"
+        },
+        {
+          "description": "ATLAS™ Matrix",
+          "url": "https://atlas.mitre.org/matrices/ATLAS"
+        }
+      ]
+    },
+    "model": {
+      "caption": "Model",
+      "description": "The model name of an entity. See specific usage.",
+      "type": "string_t"
+    },
+    "modified_time": {
+      "caption": "Modified Time",
+      "description": "The time when the object was last modified. See specific usage.",
+      "type": "timestamp_t"
+    },
+    "modifier": {
+      "caption": "Modifier",
+      "description": "The user that last modified the object associated with the event. See specific usage.",
+      "type": "user"
+    },
+    "module": {
+      "caption": "Module",
+      "description": "The module that pertains to the event.",
+      "type": "module"
+    },
+    "name": {
+      "caption": "Name",
+      "description": "The name of the entity. See specific usage.",
+      "type": "string_t"
+    },
+    "namespace": {
+      "caption": "Namespace",
+      "description": "The namespace is useful in merger or acquisition situations. For example, when similar entities exist that you need to keep separate.",
+      "type": "string_t"
+    },
+    "namespace_pid": {
+      "caption": "Namespace PID",
+      "description": "If running under a process namespace (such as in a container), the process identifier within that process namespace.",
+      "type": "integer_t"
+    },
+    "network_interfaces": {
+      "caption": "Network Interfaces",
+      "description": "The physical or virtual network interfaces that are associated with the device, one for each unique MAC address/IP address/hostname/name combination.<p><b>Note:</b> The first element of the array is the network information that pertains to the event.</p>",
+      "type": "network_interface",
+      "is_array": true
+    },
+    "network_scope": {
+      "caption": "Network Scope",
+      "description": "Indicates whether the endpoint resides inside the customer’s network, outside on the Internet, or if its location relative to the customer’s network cannot be determined. The value is normalized to the caption of the <code>network_scope_id</code>.",
+      "type": "string_t"
+    },
+    "network_scope_id": {
+      "caption": "Network Scope ID",
+      "description": "The normalized identifier of the endpoint’s network scope. The normalized network scope identifier indicates whether the endpoint resides inside the customer’s network, outside on the Internet, or if its location relative to the customer’s network cannot be determined.",
+      "sibling": "network_scope",
+      "type": "integer_t",
+      "enum": {
+        "0": {
+          "caption": "Unknown",
+          "description": "Unknown whether this endpoint resides within the customer’s network."
+        },
+        "1": {
+          "caption": "Internal",
+          "description": "The endpoint resides inside the customer’s network."
+        },
+        "2": {
+          "caption": "External",
+          "description": "The endpoint is on the Internet or otherwise external to the customer’s network."
+        },
+        "99": {
+          "caption": "Other",
+          "description": "The network scope is not mapped. See the <code>network_scope</code> attribute, which contains a data source specific value."
+        }
+      }
+    },
+    "notes": {
+      "caption": "Notes",
+      "description": "Additional notes related to the event or object. See specific usage.",
+      "type": "note",
+      "is_array": true
+    },
+    "observables": {
+      "caption": "Observables",
+      "description": "The observables array surfaces key indicators and entities from the event or finding in a single, consistent location for downstream correlation and detection. Each entry references an attribute path within the event (e.g., <code>src_endpoint.ip</code>) along with its type and value, enabling consumers to extract IOCs without parsing the full event structure.",
+      "type": "observable",
+      "references": [
+        {
+          "description": "OCSF Observables FAQ",
+          "url": "https://github.com/ocsf/ocsf-docs/blob/main/articles/defining-and-using-observables.md"
+        }
+      ],
+      "is_array": true
+    },
+    "operation": {
+      "caption": "Operation",
+      "description": "Verb/Operation associated with the request",
+      "type": "string_t"
+    },
+    "org": {
+      "caption": "Organization",
+      "description": "Organization and org unit relevant to the event or object. See specific usage.",
+      "type": "organization"
+    },
+    "original_event_uid": {
+      "caption": "Original Event ID",
+      "description": "The unique identifier assigned to the event in its original logging system before transformation to OCSF format. This field preserves the source system's native event identifier, enabling traceability back to the raw log entry. For example, a Windows Event Record ID, a syslog message ID, a Splunk _cd value, or a database transaction log sequence number.",
+      "type": "string_t"
+    },
+    "original_time": {
+      "caption": "Original Time",
+      "description": "The original event time as reported by the event source, preserved as a pass-through string in its native format (e.g., Syslog timestamp, Windows event time). This is not normalized to <code>timestamp_t</code> - the normalized equivalent is the base event <code>time</code> attribute. Omit if the event is generated rather than collected via logs.",
+      "type": "string_t"
+    },
+    "os": {
+      "caption": "OS",
+      "description": "The endpoint operating system.",
+      "type": "os"
+    },
+    "os_machine_uuid": {
+      "caption": "OS Machine UUID",
+      "description": "The operating system assigned Machine ID. In Windows, this is the value stored at the registry path: <code>HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Cryptography\\MachineGuid</code>. In Linux, this is stored in the file: <code>/etc/machine-id</code>.",
+      "type": "uuid_t"
+    },
+    "osint": {
+      "caption": "OSINT",
+      "description": "The OSINT (Open Source Intelligence) object contains details related to an indicator such as the indicator itself, related indicators, geolocation, registrar information, subdomains, analyst commentary, and other contextual information. This information can be used to further enrich a detection or finding by providing decisioning support to other analysts and engineers.",
+      "type": "osint",
+      "is_array": true
+    },
+    "output_schema_fingerprint": {
+      "caption": "Output Schema Fingerprint",
+      "description": "The fingerprint identifying the declared output contract (schema) of a capability, by reference rather than by value.",
+      "type": "fingerprint"
+    },
+    "owner": {
+      "caption": "Owner",
+      "description": "The user that owns the file/object.",
+      "type": "user"
+    },
+    "parent_folder": {
+      "caption": "Parent Folder",
+      "description": "The parent folder in which the file resides. For example: <code>c:\\windows\\system32</code>",
+      "type": "string_t"
+    },
+    "parent_process": {
+      "caption": "Parent Process",
+      "description": "The parent process of this process object. It is recommended to only populate this field for the top-level process object, to prevent deep nesting. Additional ancestry information can be supplied in the <code>ancestry</code> attribute.",
+      "type": "process",
+      "references": [
+        {
+          "description": "Guidance on Representing Process Parentage",
+          "url": "https://github.com/ocsf/ocsf-docs/blob/main/articles/representing-process-parentage.md"
+        }
+      ]
+    },
+    "parent_uid": {
+      "caption": "Parent Unique ID",
+      "description": "The unique identifier of an object's parent object. See specific usage.",
+      "type": "string_t"
+    },
+    "path": {
+      "caption": "Path",
+      "description": "The path that pertains to the event or object. See specific usage.",
+      "type": "string_t"
+    },
+    "peripheral_devices": {
+      "caption": "Peripheral Device",
+      "description": "A set of peripheral devices. See specific usage.",
+      "type": "peripheral_device",
+      "is_array": true
+    },
+    "permission_result": {
+      "caption": "Permission Result",
+      "description": "The outcome of a permission check, normalized to the caption of the <code>permission_result_id</code> value. In the case of 'Other', it is defined by the event source.",
+      "type": "string_t"
+    },
+    "permission_result_id": {
+      "caption": "Permission Result ID",
+      "description": "The normalized outcome of a permission check. See specific usage.",
+      "sibling": "permission_result",
+      "type": "integer_t",
+      "enum": {
+        "0": {
+          "caption": "Unknown",
+          "description": "The permission check outcome could not be determined, so the authorization state of the operation is not established."
+        },
+        "99": {
+          "caption": "Other",
+          "description": "The permission result is not mapped. See the <code>permission_result</code> attribute, which contains a data source specific value."
+        }
+      }
+    },
+    "phone_number": {
+      "caption": "Phone Number",
+      "description": "The number associated with the phone.",
+      "type": "string_t"
+    },
+    "physical_site": {
+      "caption": "Physical Site",
+      "description": "The physical site where the activity occurred, and the location within it.",
+      "type": "physical_site"
+    },
+    "pid": {
+      "observable": 15,
+      "caption": "Process ID",
+      "description": "The process identifier, as reported by the operating system. Process ID (PID) is a number used by the operating system to uniquely identify an active process.",
+      "type": "integer_t"
+    },
+    "policy": {
+      "caption": "Policy",
+      "description": "Describes details of a policy. See specific usage.",
+      "type": "policy"
+    },
+    "pool": {
+      "caption": "Pool",
+      "description": "An unordered collection of resources. See specific usage.",
+      "type": "group"
+    },
+    "port": {
+      "caption": "Port",
+      "description": "The TCP/UDP port number associated with a connection. See specific usage.",
+      "type": "port_t"
+    },
+    "priority": {
+      "caption": "Priority",
+      "description": "The priority, normalized to the caption of the priority_id value. In the case of 'Other', it is defined by the event source.",
+      "type": "string_t"
+    },
+    "priority_id": {
+      "caption": "Priority ID",
+      "description": "The normalized priority. Priority identifies the relative importance of the incident or finding. It is a measurement of urgency.",
+      "sibling": "priority",
+      "type": "integer_t",
+      "enum": {
+        "0": {
+          "caption": "Unknown",
+          "description": "No priority is assigned."
+        },
+        "1": {
+          "caption": "Low",
+          "description": "Application or personal procedure is unusable, where a workaround is available or a repair is possible."
+        },
+        "2": {
+          "caption": "Medium",
+          "description": "Non-critical function or procedure is unusable or hard to use causing operational disruptions with no direct impact on a service's availability. A workaround is available."
+        },
+        "3": {
+          "caption": "High",
+          "description": "Critical functionality or network access is interrupted, degraded or unusable, having a severe impact on services availability. No acceptable alternative is possible."
+        },
+        "4": {
+          "caption": "Critical",
+          "description": "Interruption making a critical functionality inaccessible or a complete network interruption causing a severe impact on services availability. There is no possible alternative."
+        },
+        "99": {
+          "caption": "Other",
+          "description": "The priority is not normalized."
+        }
+      }
+    },
+    "process": {
+      "caption": "Process",
+      "description": "The process object.",
+      "type": "process"
+    },
+    "processed_time": {
+      "caption": "Processed Time",
+      "description": "The time when the event was processed by an intermediate system, such as an ETL pipeline or event processor. See specific usage.",
+      "type": "timestamp_t"
+    },
+    "product": {
+      "caption": "Product",
+      "description": "The product that reported the event.",
+      "type": "product"
+    },
+    "product_uid": {
+      "caption": "Product Identifier",
+      "description": "Unique Identifier of a product.",
+      "type": "string_t",
+      "@deprecated": {
+        "message": "Use the <code>product.uid</code> attribute instead.",
+        "since": "1.4.0",
+        "superseded_by": [
+          "product.uid"
+        ]
+      }
+    },
+    "profiles": {
+      "caption": "Profiles",
+      "description": "The list of profiles used to create the event.  Profiles should be referenced by their <code>name</code> attribute for core profiles, or <code>extension/name</code> for profiles from extensions.",
+      "type": "string_t",
+      "is_array": true
+    },
+    "programmatic_credentials": {
+      "caption": "Programmatic Credentials",
+      "description": "Details about the programmatic credential (API key, service account key, access token, certificate). See specific usage.",
+      "type": "programmatic_credential",
+      "is_array": true
+    },
+    "proxy_endpoint": {
+      "caption": "Proxy Endpoint",
+      "description": "The proxy (server) in a network connection.",
+      "type": "network_proxy"
+    },
+    "ptid": {
+      "caption": "Process Thread ID",
+      "description": "The identifier of the process thread associated with the event, as returned by the operating system.",
+      "type": "long_t"
+    },
+    "query": {
+      "caption": "DNS Query",
+      "description": "The Domain Name System (DNS) query.",
+      "type": "dns_query"
+    },
+    "query_info": {
+      "caption": "Query Info",
+      "description": "The query info object holds information related to data access within a datastore. To access, manipulate, delete, or retrieve data from a datastore, a database query must be written using a specific syntax.",
+      "type": "query_info"
+    },
+    "query_string": {
+      "caption": "HTTP Query String",
+      "description": "The query portion of the URL. For example: the query portion of the URL <code>http://www.example.com/search?q=bad&sort=date</code> is <code>q=bad&sort=date</code>.",
+      "type": "string_t"
+    },
+    "raw_data": {
+      "caption": "Raw Data",
+      "description": "The original event/finding data as received from the source, before normalization into OCSF. Populate this with the verbatim log line, JSON payload, or other native format for forensic and debugging purposes. This field is not intended for structured querying - use the normalized OCSF attributes instead.",
+      "type": "string_t"
+    },
+    "raw_data_hash": {
+      "caption": "Raw Data Hash",
+      "description": "A fingerprint (hash) of the <code>raw_data</code> content. Use this to verify the integrity of the original event data or to deduplicate events.",
+      "type": "fingerprint"
+    },
+    "raw_data_size": {
+      "caption": "Raw Data Size",
+      "description": "The size of the original event data (as captured in <code>raw_data</code>) in bytes, before OCSF normalization. Useful for metering and capacity planning.",
+      "type": "long_t"
+    },
+    "received_time": {
+      "caption": "Received Time",
+      "description": "The time when an event was received. See specific usage.",
+      "type": "timestamp_t"
+    },
+    "referrer": {
+      "caption": "HTTP Referrer",
+      "description": "The request header that identifies the address of the previous web page, which is linked to the current web page or resource being requested.",
+      "type": "string_t"
+    },
+    "region": {
+      "caption": "Region",
+      "description": "The name or the code of a region. See specific usage.",
+      "type": "string_t"
+    },
+    "related_analytics": {
+      "caption": "Related Analytics",
+      "description": "Describes analytics related to the analytic of a finding or detection as identified by the security product.",
+      "type": "analytic",
+      "is_array": true
+    },
+    "related_events": {
+      "caption": "Related Events/Findings",
+      "description": "Describes events and/or other findings related to the finding as identified by the security product. Note that these events may or may not be in OCSF.",
+      "type": "related_event",
+      "is_array": true
+    },
+    "related_events_count": {
+      "caption": "Related Events/Findings Count",
+      "description": "Number of related events or findings.",
+      "type": "integer_t"
+    },
+    "remediation": {
+      "caption": "Remediation Guidance",
+      "description": "Describes the recommended remediation steps to address identified issue(s).",
+      "type": "remediation"
+    },
+    "reporter": {
+      "caption": "Reporter",
+      "description": "The entity from which an event or finding was first reported. See specific usage.",
+      "type": "reporter"
+    },
+    "request": {
+      "caption": "API Request Details",
+      "description": "General Purpose API Request Object. See specific usage",
+      "type": "request"
+    },
+    "requested_permissions": {
+      "caption": "Requested Permissions",
+      "description": "The permissions mask. See specific usage.",
+      "type": "integer_t"
+    },
+    "resolved_time": {
+      "caption": "Resolved Time",
+      "description": "The time a finding, incident or activity was resolved. See specific usage.",
+      "type": "timestamp_t"
+    },
+    "resource_relationship": {
+      "caption": "Resource Relationship",
+      "description": "Describes entities related to the resource, using a graph structure. See specific usage.",
+      "type": "graph"
+    },
+    "resource_type": {
+      "caption": "Resource Type",
+      "description": "The resource type as defined by the event source.",
+      "type": "string_t"
+    },
+    "resources": {
+      "caption": "Resources Array",
+      "description": "Describes details about resources that were affected by the activity/event.",
+      "type": "resource_details",
+      "is_array": true
+    },
+    "response": {
+      "caption": "API Response Details",
+      "description": "General Purpose API Response Object. See specific usage.",
+      "type": "response"
+    },
+    "risk_details": {
+      "caption": "Risk Details",
+      "description": "Describes the risk associated with the finding.",
+      "type": "string_t"
+    },
+    "risk_level": {
+      "caption": "Risk Level",
+      "description": "The risk level, normalized to the caption of the risk_level_id value.",
+      "type": "string_t"
+    },
+    "risk_level_id": {
+      "caption": "Risk Level ID",
+      "description": "The normalized risk level id.",
+      "sibling": "risk_level",
+      "type": "integer_t",
+      "enum": {
+        "0": {
+          "caption": "Info"
+        },
+        "1": {
+          "caption": "Low"
+        },
+        "2": {
+          "caption": "Medium"
+        },
+        "3": {
+          "caption": "High"
+        },
+        "4": {
+          "caption": "Critical"
+        },
+        "99": {
+          "caption": "Other",
+          "description": "The risk level is not mapped. See the <code>risk_level</code> attribute, which contains a data source specific value."
+        }
+      },
+      "suppress_checks": [
+        "enum_convention"
+      ]
+    },
+    "risk_score": {
+      "caption": "Risk Score",
+      "description": "The risk score as reported by the event source.",
+      "type": "integer_t"
+    },
+    "sandbox": {
+      "caption": "Sandbox",
+      "description": "The name of the containment jail (i.e., sandbox). For example, hardened_ps, high_security_ps, oracle_ps, netsvcs_ps, or default_ps.",
+      "type": "string_t"
+    },
+    "sbom": {
+      "caption": "Software Bill Of Materials",
+      "description": "The Software Bill of Materials (SBOM) object describes the characteristics of a generated SBOM for a software package.",
+      "type": "sbom"
+    },
+    "scheme": {
+      "caption": "Scheme",
+      "description": "The scheme portion of the URL. For example: <code>http</code>, <code>https</code>, <code>ftp</code>, or <code>sftp</code>.",
+      "type": "string_t"
+    },
+    "scopes": {
+      "caption": "Scopes",
+      "description": "Scopes define the specific permissions or actions that the client is allowed to perform on behalf of the user. Each scope represents a different set of permissions, and the user can selectively grant or deny access to specific scopes during the authorization process.",
+      "type": "string_t",
+      "is_array": true
+    },
+    "script": {
+      "caption": "Script",
+      "description": "The script object.",
+      "type": "script"
+    },
+    "security_descriptor": {
+      "caption": "Security Descriptor",
+      "description": "The object security descriptor.",
+      "type": "string_t"
+    },
+    "sequence": {
+      "caption": "Sequence Number",
+      "description": "Sequence number of the event. The sequence number is a value available in some events, to make the exact ordering of events unambiguous, regardless of the event time precision.",
+      "type": "integer_t"
+    },
+    "serialization": {
+      "caption": "Serialization",
+      "description": "The canonical serialization or signing-envelope scheme used to produce the deterministic byte sequence that was signed, e.g. <code>JCS</code> (RFC 8785). Normalized to the captions of the <code>serialization_id</code> values.",
+      "type": "string_t"
+    },
+    "serialization_id": {
+      "caption": "Serialization ID",
+      "description": "The normalized identifier of the canonical serialization or signing-envelope scheme used to produce the signed byte sequence. A verifier must apply the same scheme to reproduce the signing input.",
+      "sibling": "serialization",
+      "type": "integer_t"
+    },
+    "service": {
+      "caption": "Service",
+      "description": "The service that pertains to the event.",
+      "type": "service"
+    },
+    "session": {
+      "caption": "Session",
+      "description": "The authenticated user or service session.",
+      "type": "session"
+    },
+    "severity": {
+      "caption": "Severity",
+      "description": "The event/finding severity label, normalized to the caption of the <code>severity_id</code> value. When <code>severity_id</code> is <code>99</code> (Other), this attribute <b>must</b> contain the source-specific severity label. For all other values, this should match the caption defined for that <code>severity_id</code> enum value (e.g., <code>\"High\"</code> for <code>severity_id: 4</code>).",
+      "type": "string_t"
+    },
+    "severity_id": {
+      "caption": "Severity ID",
+      "description": "<p>The normalized identifier of the event/finding severity.</p>The normalized severity is a measurement the effort and expense required to manage and resolve an event or incident. Smaller numerical values represent lower impact events, and larger numerical values represent higher impact events.",
+      "sibling": "severity",
+      "type": "integer_t",
+      "enum": {
+        "0": {
+          "caption": "Unknown",
+          "description": "The event/finding severity is unknown."
+        },
+        "1": {
+          "caption": "Informational",
+          "description": "Informational message. No action required."
+        },
+        "2": {
+          "caption": "Low",
+          "description": "The user decides if action is needed."
+        },
+        "3": {
+          "caption": "Medium",
+          "description": "Action is required but the situation is not serious at this time."
+        },
+        "4": {
+          "caption": "High",
+          "description": "Action is required immediately."
+        },
+        "5": {
+          "caption": "Critical",
+          "description": "Action is required immediately and the scope is broad."
+        },
+        "6": {
+          "caption": "Fatal",
+          "description": "An error occurred but it is too late to take remedial action."
+        },
+        "99": {
+          "caption": "Other",
+          "description": "The event/finding severity is not mapped. See the <code>severity</code> attribute, which contains a data source specific value."
+        }
+      }
+    },
+    "shannon_entropy": {
+      "caption": "Shannon Entropy",
+      "description": "The Shannon entropy absolute value. For file content, with an alphabet size of 256, the measure is bits per byte over the distribution of byte values, ranging from <code>0.0</code> to <code>8.0</code>. For domain names, with an alphabet size of 37 (26 characters, 10 numbers, hyphen), the maximum value is 5.2. For files, values close to maximum indicate content that is compressed, encrypted, or packed, while plain text and uncompressed data typically score lower. For domain names, a high entropy can be indicative of automated generation by malware or a phishing kit.",
+      "type": "float_t",
+      "references": [
+        {
+          "description": "Shannon, C. E. (1948). A Mathematical Theory of Communication. Bell System Technical Journal, 27(3), 379-423.",
+          "url": "https://doi.org/10.1002/j.1538-7305.1948.tb01338.x"
+        },
+        {
+          "description": "Lyda, R. and Hamrock, J. (2007). Using Entropy Analysis to Find Encrypted and Packed Malware. IEEE Security and Privacy, 5(2), 40-45. Computes entropy in bits per byte over file content.",
+          "url": "https://doi.org/10.1109/MSP.2007.48"
+        }
+      ]
+    },
+    "signature": {
+      "caption": "Digital Signature",
+      "description": "The digital signature of the file.",
+      "type": "digital_signature"
+    },
+    "signatures": {
+      "caption": "Digital Signatures",
+      "description": "A collection of <code>Digital Signature</code> objects.",
+      "type": "digital_signature",
+      "is_array": true
+    },
+    "size": {
+      "caption": "Size",
+      "description": "The size of data, in bytes.",
+      "type": "long_t"
+    },
+    "source": {
+      "caption": "Source",
+      "description": "The source, when used with source_id, is normalized to the caption of the source_id value. In the case of 'Other', it is defined by the event source. See specific usage.",
+      "type": "string_t"
+    },
+    "source_id": {
+      "caption": "Source ID",
+      "description": "The normalized identifier of the source. See specific usage.",
+      "sibling": "source",
+      "type": "integer_t",
+      "enum": {
+        "0": {
+          "caption": "Unknown",
+          "description": "The source is unknown."
+        },
+        "99": {
+          "caption": "Other",
+          "description": "The source is not mapped. See the <code>source</code> attribute, which contains a data source specific value."
+        }
+      }
+    },
+    "src_endpoint": {
+      "caption": "Source Endpoint",
+      "description": "The network source endpoint.",
+      "type": "network_endpoint"
+    },
+    "src_url": {
+      "caption": "Source URL",
+      "description": "The URL pointing towards the source of an entity. See specific usage.",
+      "type": "url_t"
+    },
+    "start_time": {
+      "caption": "Start Time",
+      "description": "The start time of a time period. See specific usage.",
+      "type": "timestamp_t"
+    },
+    "status": {
+      "caption": "Status",
+      "description": "The status label, normalized to the caption of the <code>status_id</code> value. When <code>status_id</code> is <code>99</code> (Other), this attribute <b>must</b> contain a source-specific status label. See specific usage.",
+      "type": "string_t"
+    },
+    "status_code": {
+      "caption": "Status Code",
+      "description": "The source-specific status or error code. This preserves the original code for detailed troubleshooting beyond what <code>status_id</code> conveys. See specific usage.",
+      "type": "string_t"
+    },
+    "status_detail": {
+      "caption": "Status Detail",
+      "description": "Additional context about the outcome, beyond the normalized <code>status_id</code> and source-specific <code>status_code</code>. See specific usage.",
+      "type": "string_t"
+    },
+    "status_id": {
+      "caption": "Status ID",
+      "description": "The normalized status identifier. See specific usage.",
+      "sibling": "status",
+      "type": "integer_t",
+      "enum": {
+        "0": {
+          "caption": "Unknown",
+          "description": "The status is unknown."
+        },
+        "99": {
+          "caption": "Other",
+          "description": "The status is not mapped. See the <code>status</code> attribute, which contains a data source specific value."
+        }
+      }
+    },
+    "stop_reason": {
+      "caption": "Stop Reason",
+      "description": "The reason an operation stopped, normalized to the caption of the <code>stop_reason_id</code> value. In the case of 'Other', it is defined by the event source.",
+      "type": "string_t"
+    },
+    "stop_reason_id": {
+      "caption": "Stop Reason ID",
+      "description": "The normalized reason an operation stopped.",
+      "sibling": "stop_reason",
+      "type": "integer_t",
+      "enum": {
+        "0": {
+          "caption": "Unknown",
+          "description": "The completion ended without the producer being able to determine why, so the state of the operation at termination is not established."
+        },
+        "1": {
+          "caption": "End of Turn",
+          "description": "The model reached the end of its turn: it completed its response naturally or emitted a configured stop sequence, and is not waiting on anything further."
+        },
+        "2": {
+          "caption": "Token Limit",
+          "description": "The completion was truncated by a token or length limit before the model finished, so the response is incomplete."
+        },
+        "3": {
+          "caption": "Tool Use",
+          "description": "The completion paused to invoke a tool. The turn is not finished; the model expects the tool result and will continue."
+        },
+        "4": {
+          "caption": "Session Stop",
+          "description": "The completion ended because the session or connection carrying it terminated - for example the caller cancelled, the client disconnected, or the transport closed - rather than because the model reached a stopping point. The session state at termination is therefore known, which distinguishes this from <code>Unknown</code> and lets a consumer decide whether the operation needs investigation or can simply be reclaimed."
+        },
+        "5": {
+          "caption": "Content Filter",
+          "description": "The completion was stopped by a safety, policy, or content moderation mechanism rather than by the model reaching a stopping point or by the caller. This includes a refusal raised by a safety classifier and a guardrail intervening on the request or the response."
+        },
+        "6": {
+          "caption": "Sub-Agent Stop",
+          "description": "The completion ended because the sub-agent performing it was stopped - the parent agent terminated the child, the child's task was cancelled, or the sub-agent's budget or step limit was exhausted - rather than because the model reached a stopping point. Distinct from <code>Session Stop</code>, which is the session or transport carrying the completion terminating. Not for use on an event that itself records a sub-agent stopping; on such an event this attribute records why that sub-agent stopped."
+        },
+        "99": {
+          "caption": "Other",
+          "description": "The stop reason is not mapped. See the <code>stop_reason</code> attribute, which contains a data source specific value."
+        }
+      }
+    },
+    "storage_class": {
+      "caption": "Storage Class",
+      "description": "The storage class of the entity. See specific usage.",
+      "type": "string_t"
+    },
+    "sub_technique": {
+      "caption": "MITRE Sub-technique",
+      "description": "The Sub-technique object describes the MITRE ATT&CK® or ATLAS™ Sub-technique ID and/or name associated to an attack.",
+      "type": "sub_technique",
+      "references": [
+        {
+          "description": "ATT&CK® Matrix",
+          "url": "https://attack.mitre.org"
+        },
+        {
+          "description": "ATLAS™ Matrix",
+          "url": "https://atlas.mitre.org/matrices/ATLAS"
+        }
+      ]
+    },
+    "subdomain": {
+      "caption": "Subdomain",
+      "description": "The subdomain portion of the URL. For example: <code>sub</code> in <code>https://sub.example.com</code> or <code>sub2.sub1</code> in <code>https://sub2.sub1.example.com</code>.",
+      "type": "string_t"
+    },
+    "subnet": {
+      "caption": "Subnet",
+      "description": "The subnet mask.",
+      "type": "subnet_t"
+    },
+    "subnet_uid": {
+      "caption": "Subnet UID",
+      "description": "The unique identifier of a virtual subnet.",
+      "type": "string_t"
+    },
+    "svc_name": {
+      "caption": "Service Name",
+      "description": "The service name in service-to-service connections. For example, AWS VPC logs the pkt-src-aws-service and pkt-dst-aws-service fields identify the connection is coming from or going to an AWS service.",
+      "type": "string_t"
+    },
+    "tactic": {
+      "caption": "MITRE Tactic",
+      "description": "The Tactic object describes the Tactic ID and/or name associated to an attack.",
+      "type": "tactic",
+      "references": [
+        {
+          "description": "ATT&CK® Matrix",
+          "url": "https://attack.mitre.org"
+        },
+        {
+          "description": "ATLAS™ Matrix",
+          "url": "https://atlas.mitre.org/matrices/ATLAS"
+        }
+      ]
+    },
+    "tactics": {
+      "caption": "Tactics",
+      "description": "The Tactics associated with the attack technique.",
+      "type": "tactic",
+      "@deprecated": {
+        "message": "Use the <code>tactic</code> attribute instead.",
+        "since": "1.1.0",
+        "superseded_by": [
+          "tactic"
+        ]
+      },
+      "references": [
+        {
+          "description": "ATT&CK® Matrix",
+          "url": "https://attack.mitre.org/wiki/ATT&CK_Matrix"
+        }
+      ],
+      "is_array": true
+    },
+    "tags": {
+      "caption": "Tags",
+      "description": "The list of tags; <code>{key:value}</code> pairs attached to an entity. A Tag may be used to categorize, filter, and search for entities. For e.g. <code>\"Environment\": \"Production\"</code>, <code>\"Owner\": \"007\"</code>. See specific usage.",
+      "type": "key_value_object",
+      "is_array": true
+    },
+    "task_uid": {
+      "caption": "Task UID",
+      "description": "The unique identifier of a long-running task, correlating an originating call with subsequent task lifecycle events.",
+      "type": "string_t"
+    },
+    "technique": {
+      "caption": "MITRE Technique",
+      "description": "The Technique object describes the MITRE ATT&CK® or ATLAS™ Technique ID and/or name associated to an attack.",
+      "type": "technique",
+      "references": [
+        {
+          "description": "ATT&CK® Matrix",
+          "url": "https://attack.mitre.org"
+        },
+        {
+          "description": "ATLAS™ Matrix",
+          "url": "https://atlas.mitre.org/matrices/ATLAS"
+        }
+      ]
+    },
+    "tenant_uid": {
+      "caption": "Tenant UID",
+      "description": "The unique tenant identifier.",
+      "type": "string_t"
+    },
+    "terminal": {
+      "caption": "Terminal",
+      "description": "The Pseudo Terminal. Ex: the tty or pts value.",
+      "type": "string_t"
+    },
+    "terminated_time": {
+      "caption": "Terminated Time",
+      "description": "The time when the entity was terminated. See specific usage.",
+      "type": "timestamp_t"
+    },
+    "terminating_signal": {
+      "caption": "Terminating Signal",
+      "description": "The name of the signal that terminated the process, or that was sent to terminate it, normalized to the caption of the <code>terminating_signal_id</code> value. In the case of 'Other', it is defined by the event source.",
+      "type": "string_t"
+    },
+    "terminating_signal_id": {
+      "caption": "Terminating Signal ID",
+      "description": "The normalized identifier of the signal that terminated the process, or that was sent to terminate it. Signals are defined by POSIX and are used on Unix-like operating systems. The values follow the Linux signal numbers on x86 and ARM processors. Signal numbers differ between processor architectures and operating systems, so on other platforms the signal is mapped by its name. Only the POSIX signals whose default action is to terminate the process are listed; any other signal maps to 'Other'.",
+      "sibling": "terminating_signal",
+      "type": "integer_t",
+      "enum": {
+        "0": {
+          "caption": "Unknown",
+          "description": "The signal is unknown."
+        },
+        "1": {
+          "caption": "SIGHUP",
+          "description": "Hangup. The controlling terminal was closed or its controlling process ended."
+        },
+        "2": {
+          "caption": "SIGINT",
+          "description": "Terminal interrupt signal, for example Ctrl+C."
+        },
+        "3": {
+          "caption": "SIGQUIT",
+          "description": "Terminal quit signal. The process ends with a core dump."
+        },
+        "4": {
+          "caption": "SIGILL",
+          "description": "Illegal instruction. The process ends with a core dump."
+        },
+        "5": {
+          "caption": "SIGTRAP",
+          "description": "Trace or breakpoint trap. The process ends with a core dump."
+        },
+        "6": {
+          "caption": "SIGABRT",
+          "description": "Process abort signal, for example from <code>abort()</code>. The process ends with a core dump."
+        },
+        "7": {
+          "caption": "SIGBUS",
+          "description": "Access to an undefined portion of a memory object. The process ends with a core dump."
+        },
+        "8": {
+          "caption": "SIGFPE",
+          "description": "Erroneous arithmetic operation. The process ends with a core dump."
+        },
+        "9": {
+          "caption": "SIGKILL",
+          "description": "Kill signal. It cannot be caught or ignored."
+        },
+        "10": {
+          "caption": "SIGUSR1",
+          "description": "User-defined signal 1."
+        },
+        "11": {
+          "caption": "SIGSEGV",
+          "description": "Invalid memory reference. The process ends with a core dump."
+        },
+        "12": {
+          "caption": "SIGUSR2",
+          "description": "User-defined signal 2."
+        },
+        "13": {
+          "caption": "SIGPIPE",
+          "description": "Write on a pipe with no one to read it."
+        },
+        "14": {
+          "caption": "SIGALRM",
+          "description": "Alarm clock."
+        },
+        "15": {
+          "caption": "SIGTERM",
+          "description": "Termination signal. This is the default signal sent to ask a process to end."
+        },
+        "24": {
+          "caption": "SIGXCPU",
+          "description": "CPU time limit exceeded. The process ends with a core dump."
+        },
+        "25": {
+          "caption": "SIGXFSZ",
+          "description": "File size limit exceeded. The process ends with a core dump."
+        },
+        "26": {
+          "caption": "SIGVTALRM",
+          "description": "Virtual timer expired."
+        },
+        "31": {
+          "caption": "SIGSYS",
+          "description": "Bad system call. The process ends with a core dump."
+        },
+        "99": {
+          "caption": "Other",
+          "description": "The signal is not mapped. See the <code>terminating_signal</code> attribute, which contains an event source specific value, for example a real-time signal."
+        }
+      },
+      "references": [
+        {
+          "description": "signal(7), overview of signals and signal numbers by architecture",
+          "url": "https://man7.org/linux/man-pages/man7/signal.7.html"
+        },
+        {
+          "description": "POSIX signal.h, standard signals and their default actions",
+          "url": "https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/signal.h.html"
+        }
+      ]
+    },
+    "ticket": {
+      "caption": "Ticket",
+      "description": "The linked ticket in the ticketing system.",
+      "type": "ticket"
+    },
+    "tickets": {
+      "caption": "Tickets",
+      "description": "The associated ticket(s) in the ticketing system. Each ticket contains details like ticket ID, status, etc.",
+      "type": "ticket",
+      "is_array": true
+    },
+    "tid": {
+      "caption": "Thread ID",
+      "description": "The identifier of the thread associated with the event, as returned by the operating system.",
+      "type": "integer_t",
+      "@deprecated": {
+        "message": "<code>tid</code> is deprecated in favor of <code>ptid</code>. <code>ptid</code> has type <code>long_t</code> which can accommodate the thread identifiers returned by all platforms (e.g. 64-bit on MacOS).",
+        "since": "1.6.0",
+        "superseded_by": [
+          "ptid"
+        ]
+      }
+    },
+    "time": {
+      "caption": "Event Time",
+      "description": "The normalized event occurrence time. See specific usage.",
+      "type": "timestamp_t"
+    },
+    "timezone_offset": {
+      "caption": "Timezone Offset",
+      "description": "The number of minutes that the reported event <code>time</code> is ahead or behind UTC, in the range -1,080 to +1,080. This allows consumers to reconstruct the local time at the event source. For example, US Eastern Standard Time is <code>-300</code>. Populate this when the source provides local time zone information.",
+      "type": "integer_t"
+    },
+    "title": {
+      "caption": "Title",
+      "description": "The title of an entity. See specific usage.",
+      "type": "string_t"
+    },
+    "tls": {
+      "caption": "TLS",
+      "description": "The Transport Layer Security (TLS) attributes.",
+      "type": "tls"
+    },
+    "token": {
+      "caption": "Token",
+      "description": "The Token object is the base object for representing tokens, API keys, and authentication credentials. This object provides common attributes for all token types and can be used directly in API activity events to represent API tokens (type_id: 7) or client tokens (type_id: 6) such as Okta API tokens or Microsoft Entra ID Application Registration client secrets. The base <code>token</code> object is also extended by <code>authentication_token</code> for protocol-specific authentication tokens in authentication events. Note: Use <code>authentication_token</code> (which extends <code>token</code>) for protocol-specific authentication tokens (Kerberos, OIDC, SAML) in authentication events, and <code>programmatic_credential</code> for tracking credential lifecycle and usage patterns.",
+      "type": "token"
+    },
+    "total_queued_duration": {
+      "caption": "Total Queued Duration",
+      "description": "The amount of time an event spent in a queue awaiting processing.",
+      "type": "timespan"
+    },
+    "trace": {
+      "caption": "Trace",
+      "description": "The information about the trace. See specific usage.",
+      "type": "trace"
+    },
+    "traits": {
+      "caption": "Traits",
+      "description": "The traits that describe characteristics, features of an entity. See specific usage.",
+      "type": "trait",
+      "is_array": true
+    },
+    "transaction_uid": {
+      "caption": "Transaction UID",
+      "description": "The unique identifier of the transaction.",
+      "type": "string_t"
+    },
+    "transformation_info_list": {
+      "caption": "Transformation Info",
+      "description": "An array of transformation info that describes the mappings or transforms applied to the data.",
+      "type": "transformation_info",
+      "is_array": true
+    },
+    "transmit_time": {
+      "caption": "Transmission Time",
+      "description": "The event transmission time from one device to another.  See specific usage.",
+      "type": "timestamp_t"
+    },
+    "transport": {
+      "caption": "Transport",
+      "description": "The transport, normalized to the caption of the <code>transport_id</code> value. In the case of 'Other', it is defined by the event source. See specific usage.",
+      "sibling": "transport_id",
+      "type": "string_t"
+    },
+    "transport_id": {
+      "caption": "Transport ID",
+      "description": "The normalized identifier of the transport binding used to reach a serving system. See specific usage.",
+      "sibling": "transport",
+      "type": "integer_t",
+      "enum": {
+        "0": {
+          "caption": "Unknown",
+          "description": "The transport is unknown."
+        },
+        "99": {
+          "caption": "Other",
+          "description": "The transport is not mapped. See the <code>transport</code> attribute, which contains a data source specific value."
+        }
+      }
+    },
+    "type": {
+      "caption": "Type",
+      "description": "The type of an object or value, normalized to the caption of the type_id value. In the case of 'Other', it is defined by the event source. See specific usage.",
+      "type": "string_t"
+    },
+    "type_id": {
+      "caption": "Type ID",
+      "description": "The normalized type identifier of an object. See specific usage.",
+      "sibling": "type",
+      "type": "integer_t",
+      "enum": {
+        "0": {
+          "caption": "Unknown",
+          "description": "The type is unknown."
+        },
+        "99": {
+          "caption": "Other",
+          "description": "The type is not mapped. See the <code>type</code> attribute, which contains a data source specific value."
+        }
+      }
+    },
+    "type_name": {
+      "caption": "Type Name",
+      "description": "The event/finding type name, combining the class and activity (e.g., <code>\"Detection Finding: Create\"</code>). The value must match the <code>class_name</code> and <code>activity_name</code> joined by <code>\": \"</code>.",
+      "type": "string_t"
+    },
+    "type_uid": {
+      "caption": "Type ID",
+      "description": "The event/finding type ID. It identifies the event's semantics and structure. Producers and mappers <b>must</b> compute this as <code>class_uid * 100 + activity_id</code>. It uniquely identifies the combination of event class and activity across the entire schema. For example, <code>Detection Finding: Create</code> is <code>200401</code>.",
+      "sibling": "type_name",
+      "type": "long_t"
+    },
+    "types": {
+      "caption": "Types",
+      "description": "The type/s of an entity. See specific usage.",
+      "type": "string_t",
+      "is_array": true
+    },
+    "udid": {
+      "caption": "Unique Device Identifier",
+      "description": "The Apple assigned Unique Device Identifier (UDID). For iOS, iPadOS, tvOS, watchOS and visionOS devices, this is the UDID. For macOS devices, it is the Provisioning UDID. For example: <code>00008020-008D4548007B4F26</code>",
+      "type": "string_t",
+      "references": [
+        {
+          "description": "Apple Wiki",
+          "url": "https://theapplewiki.com/wiki/UDID"
+        }
+      ]
+    },
+    "uid": {
+      "caption": "Unique ID",
+      "description": "The unique identifier. See specific usage.",
+      "type": "string_t"
+    },
+    "uid_alt": {
+      "caption": "Alternate ID",
+      "description": "The alternate unique identifier. See specific usage.",
+      "type": "string_t"
+    },
+    "uid_numeric": {
+      "caption": "Numeric Unique ID",
+      "description": "The unique identifier in numeric form. See specific usage.",
+      "type": "long_t"
+    },
+    "unmapped": {
+      "caption": "Unmapped Data",
+      "description": "A container for source-specific attributes that do not map to any defined OCSF attribute. Use this to preserve valuable source data that would otherwise be lost during normalization. The keys and values are specific to the event source. <p><b>Note: </b>Consumers should not rely on a stable structure within this field. The preferred approach to unmapped attributes is to create a custom extension with the desired structure.</p>",
+      "type": "object",
+      "references": [
+        {
+          "description": "Schema FAQ: When should I use the unmapped attribute?",
+          "url": "https://github.com/ocsf/ocsf-docs/blob/main/faqs/schema-faq.md#when-should-i-use-the-unmapped-attribute"
+        },
+        {
+          "description": "OCSF Extensions",
+          "url": "https://github.com/ocsf/ocsf-schema/blob/main/CONTRIBUTING.md#ocsf-extensions"
+        }
+      ]
+    },
+    "untruncated_size": {
+      "caption": "Untruncated Size",
+      "description": "The size in bytes of an attribute before truncation. See specific usage.",
+      "type": "integer_t"
+    },
+    "uri": {
+      "caption": "URI",
+      "description": "A Uniform Resource Identifier (URI) is a string of characters that identifies a resource on the Internet. URIs can identify physical resources, like webpages and documents. See specific usage.",
+      "type": "url_t",
+      "references": [
+        {
+          "description": "RFC 3986",
+          "url": "https://datatracker.ietf.org/doc/html/rfc3986"
+        }
+      ]
+    },
+    "url": {
+      "caption": "URL",
+      "description": "The URL object that pertains to the event or object. See specific usage.",
+      "type": "url"
+    },
+    "url_string": {
+      "caption": "URL String",
+      "description": "The URL string. See RFC 1738. For example: <code>http://www.example.com/download/trouble.exe</code>.",
+      "type": "url_t"
+    },
+    "user": {
+      "caption": "User",
+      "description": "The user that pertains to the event or object.",
+      "type": "user"
+    },
+    "user_agent": {
+      "observable": 16,
+      "caption": "HTTP User-Agent",
+      "description": "The request header that identifies the operating system and web browser.",
+      "type": "string_t"
+    },
+    "uuid": {
+      "caption": "UUID",
+      "description": "The universally unique identifier. See specific usage.",
+      "type": "uuid_t"
+    },
+    "value": {
+      "caption": "Value",
+      "description": "The value associated to an attribute. See specific usage.",
+      "type": "string_t"
+    },
+    "vendor_attributes": {
+      "caption": "Vendor Attributes",
+      "description": "The Vendor Attributes object can be used to represent values of attributes populated by the Vendor/Finding Provider. It can help distinguish between the vendor-provided values and consumer-updated values, of key attributes like <code>severity_id</code>.<br>The original finding producer should not populate this object. It should be populated by consuming systems that support data mutability.",
+      "type": "vendor_attributes"
+    },
+    "vendor_name": {
+      "caption": "Vendor Name",
+      "description": "The name of the vendor. See specific usage.",
+      "type": "string_t"
+    },
+    "verdict": {
+      "caption": "Verdict",
+      "description": "The verdict assigned to an Incident finding.",
+      "type": "string_t"
+    },
+    "verdict_id": {
+      "caption": "Verdict ID",
+      "description": "The normalized verdict of an Incident.",
+      "sibling": "verdict",
+      "type": "integer_t",
+      "enum": {
+        "0": {
+          "caption": "Unknown",
+          "description": "The type is unknown."
+        },
+        "1": {
+          "caption": "False Positive",
+          "description": "The incident is a false positive."
+        },
+        "2": {
+          "caption": "True Positive",
+          "description": "The incident is a true positive."
+        },
+        "3": {
+          "caption": "Disregard",
+          "description": "The incident can be disregarded as it is unimportant, an error or accident."
+        },
+        "4": {
+          "caption": "Suspicious",
+          "description": "The incident is suspicious."
+        },
+        "5": {
+          "caption": "Benign",
+          "description": "The incident is benign."
+        },
+        "6": {
+          "caption": "Test",
+          "description": "The incident is a test."
+        },
+        "7": {
+          "caption": "Insufficient Data",
+          "description": "The incident has insufficient data to make a verdict."
+        },
+        "8": {
+          "caption": "Security Risk",
+          "description": "The incident is a security risk."
+        },
+        "9": {
+          "caption": "Managed Externally",
+          "description": "The incident remediation or required actions are managed externally."
+        },
+        "10": {
+          "caption": "Duplicate",
+          "description": "The incident is a duplicate."
+        },
+        "99": {
+          "caption": "Other",
+          "description": "The type is not mapped. See the <code>type</code> attribute, which contains a data source specific value."
+        }
+      }
+    },
+    "version": {
+      "caption": "Version",
+      "description": "The version that pertains to the event or object. See specific usage.",
+      "type": "string_t"
+    },
+    "vlan_uid": {
+      "caption": "VLAN",
+      "description": "The Virtual LAN identifier.",
+      "type": "string_t"
+    },
+    "volume": {
+      "caption": "Volume",
+      "description": "The volume on the storage device where the file is located. See specific usage.",
+      "type": "string_t"
+    },
+    "vpc_uid": {
+      "caption": "VPC UID",
+      "description": "The unique identifier of the Virtual Private Cloud (VPC).",
+      "type": "string_t"
+    },
+    "vulnerabilities": {
+      "caption": "Vulnerabilities",
+      "description": "This object describes vulnerabilities reported in a security finding.",
+      "type": "vulnerability",
+      "is_array": true
+    },
+    "wifi": {
+      "caption": "Wireless Network",
+      "description": "The wireless network attributes.",
+      "type": "wifi"
+    },
+    "working_directory": {
+      "caption": "Working Directory",
+      "description": "The working directory of a process.",
+      "type": "string_t"
+    },
+    "x_forwarded_for": {
+      "caption": "X-Forwarded-For",
+      "description": "The X-Forwarded-For header identifying the originating IP address(es) of a client connecting to a web server through an HTTP proxy or a load balancer.",
+      "type": "ip_t",
+      "is_array": true
+    },
+    "xattributes": {
+      "caption": "Extended Attributes",
+      "description": "Attributes not present in the schema that extend the class or object. See specific usage.",
+      "type": "object"
+    },
+    "zone": {
+      "caption": "Network Zone",
+      "description": "The network zone or LAN segment. See specific usage.",
+      "type": "string_t"
+    }
+  },
+  "types": {
+    "caption": "Data Types",
+    "description": "The data types available in OCSF. Each data type specifies constraints in the form regular expressions, max lengths or value limits. Implementers of OCSF should ensure they abide to these constraints.",
+    "attributes": {
+      "boolean_t": {
+        "caption": "Boolean",
+        "description": "Boolean value. One of <code>true</code> or <code>false</code>.",
+        "values": [
+          false,
+          true
+        ]
+      },
+      "bytestring_t": {
+        "caption": "Byte String",
+        "description": "Base 64 encoded immutable byte sequence. Traditional Base 64 is preferred but publishers may use URL-safe Base 64 when known to be acceptable to consumers. These encodings are described in RFC 4648.",
+        "regex": "^(?:(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)|(?:[A-Za-z0-9_-]{4})*(?:[A-Za-z0-9_-]{2}==|[A-Za-z0-9_-]{3}=))?$",
+        "type": "string_t",
+        "type_name": "String",
+        "references": [
+          {
+            "description": "RFC 4648",
+            "url": "https://www.rfc-editor.org/rfc/rfc4648.html"
+          }
+        ]
+      },
+      "datetime_t": {
+        "caption": "Datetime",
+        "description": "The Internet Date/Time format as defined in RFC 3339. For example:<br><code>2024-09-10T23:20:50.520Z</code>,<br><code>2024-09-10 23:20:50.520789Z</code>.",
+        "regex": "^\\d{4}-\\d{2}-\\d{2}[Tt ]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?([Zz]|[\\+-]\\d{2}:\\d{2})?$",
+        "type": "string_t",
+        "type_name": "String",
+        "references": [
+          {
+            "description": "RFC 3339",
+            "url": "https://www.rfc-editor.org/rfc/rfc3339.html"
+          }
+        ]
+      },
+      "email_t": {
+        "observable": 5,
+        "caption": "Email Address",
+        "description": "Email address. For example:<br><code>john_doe@example.com</code>.",
+        "regex": "^[a-zA-Z0-9!#$%&'*+/=?^_`{|}~.-]+@[a-zA-Z0-9-]+\\.[a-zA-Z0-9-.]+$",
+        "type": "string_t",
+        "type_name": "String"
+      },
+      "file_hash_t": {
+        "observable": 8,
+        "caption": "Hash",
+        "description": "Fingerprint. A value, in any format, that maps an arbitrarily large data item to a much shorter string that uniquely identifies the original data. Examples include cryptographic hashing of a file, code signing, and Network Protocol Fingerprinting (NPF).<p><b>Note about name.</b> The type name <code>file_hash_t</code> and the caption &quot;Hash&quot; are used for legacy reasons. This type has been generalized from a file hash to a general fingerprint. The existing type name and caption were retained for backwards compatibility.",
+        "type": "string_t",
+        "type_name": "String"
+      },
+      "file_name_t": {
+        "observable": 7,
+        "caption": "File Name",
+        "description": "File name. For example:<br><code>text-file.txt</code>.",
+        "type": "string_t",
+        "type_name": "String"
+      },
+      "file_path_t": {
+        "observable": 45,
+        "caption": "File Path",
+        "description": "The full path to the file. For example:<br><code>c:\\windows\\system32\\svchost.exe</code>.",
+        "type": "string_t",
+        "type_name": "String"
+      },
+      "float_t": {
+        "caption": "Float",
+        "description": "Real floating-point value. For example:<br><code>3.14</code>."
+      },
+      "hostname_t": {
+        "observable": 1,
+        "caption": "Hostname",
+        "description": "Unique name assigned to a device connected to a computer network. It may be a fully qualified domain name (FQDN). For example:<br><code>r2-d2.example.com.</code>,<br><code>mx.example.com</code>",
+        "type": "string_t",
+        "type_name": "String"
+      },
+      "integer_t": {
+        "caption": "Integer",
+        "description": "Signed integer value."
+      },
+      "ip_t": {
+        "max_len": 45,
+        "observable": 2,
+        "caption": "IP Address",
+        "description": "Internet Protocol address (IP address), in either IPv4 or IPv6 format. For example:<br><code>192.168.200.24</code>, <br> <code>2001:0db8:85a3:0000:0000:8a2e:0370:7334</code>.",
+        "regex": "((^\\s*((([0-9]|[1-9][0-9]|1[0-9]{2}|2[0-4][0-9]|25[0-5])\\.){3}([0-9]|[1-9][0-9]|1[0-9]{2}|2[0-4][0-9]|25[0-5]))\\s*$)|(^\\s*((([0-9A-Fa-f]{1,4}:){7}([0-9A-Fa-f]{1,4}|:))|(([0-9A-Fa-f]{1,4}:){6}(:[0-9A-Fa-f]{1,4}|((25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)(\\.(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)){3})|:))|(([0-9A-Fa-f]{1,4}:){5}(((:[0-9A-Fa-f]{1,4}){1,2})|:((25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)(\\.(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)){3})|:))|(([0-9A-Fa-f]{1,4}:){4}(((:[0-9A-Fa-f]{1,4}){1,3})|((:[0-9A-Fa-f]{1,4})?:((25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)(\\.(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)){3}))|:))|(([0-9A-Fa-f]{1,4}:){3}(((:[0-9A-Fa-f]{1,4}){1,4})|((:[0-9A-Fa-f]{1,4}){0,2}:((25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)(\\.(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)){3}))|:))|(([0-9A-Fa-f]{1,4}:){2}(((:[0-9A-Fa-f]{1,4}){1,5})|((:[0-9A-Fa-f]{1,4}){0,3}:((25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)(\\.(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)){3}))|:))|(([0-9A-Fa-f]{1,4}:){1}(((:[0-9A-Fa-f]{1,4}){1,6})|((:[0-9A-Fa-f]{1,4}){0,4}:((25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)(\\.(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)){3}))|:))|(:(((:[0-9A-Fa-f]{1,4}){1,7})|((:[0-9A-Fa-f]{1,4}){0,5}:((25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)(\\.(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)){3}))|:)))(%.+)?\\s*$))",
+        "type": "string_t",
+        "type_name": "String"
+      },
+      "json_t": {
+        "caption": "JSON",
+        "description": "Embedded JSON value. A value can be a string, or a number, or true or false or null, or an object or an array. These structures can be nested.",
+        "references": [
+          {
+            "description": "JSON",
+            "url": "https://www.json.org"
+          }
+        ]
+      },
+      "long_t": {
+        "caption": "Long",
+        "description": "8-byte long, signed integer value."
+      },
+      "mac_t": {
+        "max_len": 32,
+        "observable": 3,
+        "caption": "MAC Address",
+        "description": "Media Access Control (MAC) address. For example:<br><code>18:36:F3:98:4F:9A</code>.",
+        "regex": "^([0-9A-Fa-f]{2}[:-]){5}([0-9A-Fa-f]{2})$",
+        "type": "string_t",
+        "type_name": "String"
+      },
+      "port_t": {
+        "observable": 11,
+        "caption": "Port",
+        "description": "The TCP/UDP port number. For example:<br><code>80</code>,<br><code>22</code>.",
+        "type": "integer_t",
+        "type_name": "Integer",
+        "range": [
+          0,
+          65535
+        ]
+      },
+      "process_name_t": {
+        "observable": 9,
+        "caption": "Process Name",
+        "description": "Process name. For example:<br><code>Notepad</code>.",
+        "type": "string_t",
+        "type_name": "String"
+      },
+      "resource_uid_t": {
+        "observable": 10,
+        "caption": "Resource UID",
+        "description": "Resource unique identifier. For example, S3 Bucket name or EC2 Instance ID.",
+        "type": "string_t",
+        "type_name": "String"
+      },
+      "string_t": {
+        "caption": "String",
+        "description": "UTF-8 encoded byte sequence."
+      },
+      "subnet_t": {
+        "max_len": 42,
+        "observable": 12,
+        "caption": "Subnet",
+        "description": "The subnet represented in a CIDR notation, using the format network_address/prefix_length. The network_address can be in either IPv4 or IPv6 format. The prefix length indicates the number of bits used for the network portion, and the remaining bits are available for host addresses within that subnet. For example:<br><code>192.168.1.0/24</code>,<br><code>2001:0db8:85a3:0000::/64</code>",
+        "type": "string_t",
+        "type_name": "String"
+      },
+      "timestamp_t": {
+        "caption": "Timestamp",
+        "description": "The timestamp format is the number of milliseconds since the Epoch 01/01/1970 00:00:00 UTC. For example:<br><code>1618524549901</code>.",
+        "type": "long_t",
+        "type_name": "Long"
+      },
+      "url_t": {
+        "observable": 6,
+        "caption": "URL String",
+        "description": "Uniform Resource Locator (URL) string. For example:<br><code>http://www.example.com/download/trouble.exe</code>.",
+        "type": "string_t",
+        "type_name": "String"
+      },
+      "username_t": {
+        "observable": 4,
+        "caption": "User Name",
+        "description": "User name. For example:<br><code>john_doe</code>.",
+        "type": "string_t",
+        "type_name": "String"
+      },
+      "uuid_t": {
+        "caption": "UUID",
+        "description": "128-bit universal unique identifier. For example:<br><code>123e4567-e89b-12d3-a456-426614174000</code>.",
+        "regex": "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}",
+        "type": "string_t",
+        "type_name": "String"
+      }
+    }
+  }
+}

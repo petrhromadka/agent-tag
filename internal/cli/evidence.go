@@ -17,6 +17,7 @@ import (
 	"github.com/petrhromadka/agent-tag/internal/evidence"
 	"github.com/petrhromadka/agent-tag/internal/launchlog"
 	"github.com/petrhromadka/agent-tag/internal/marker"
+	"github.com/petrhromadka/agent-tag/internal/siemfmt"
 	"github.com/petrhromadka/agent-tag/internal/store"
 	"github.com/petrhromadka/agent-tag/internal/tag"
 	"github.com/petrhromadka/agent-tag/internal/telemetry/launches"
@@ -67,6 +68,7 @@ func (a *App) evidenceExport(args []string) int {
 	actionLog := fs.String("action-log", "", "the action log (default: actions.jsonl next to the launch log)")
 	gatewayLog := fs.String("gateway-log", "", "a gateway log to include (a gateway has no default location)")
 	keyRef := fs.String("key", "", "owner key to sign the manifest with (default: this machine's device key, else the only owner key)")
+	siem := fs.String("format", "", "also write the events of the logs in the window as SIEM events into the bundle (events/): "+siemfmt.Formats+" (docs/siem-formats.md)")
 	allowBroken := fs.Bool("allow-broken", false, "export a log whose chain does not verify, marked as broken in the manifest, instead of refusing")
 	asJSON := a.jsonFlag(fs)
 	pos, code, ok := a.parse(fs, args)
@@ -76,6 +78,15 @@ func (a *App) evidenceExport(args []string) int {
 	if len(pos) != 0 || *out == "" {
 		a.errorf("evidence export needs --out <directory>")
 		return exitUsage
+	}
+	var siemFormat siemfmt.Format
+	if *siem != "" {
+		f, err := siemfmt.ParseFormat(*siem)
+		if err != nil {
+			a.errorf("--format: %v", err)
+			return exitUsage
+		}
+		siemFormat = f
 	}
 	var from, to time.Time
 	var err error
@@ -126,7 +137,7 @@ func (a *App) evidenceExport(args []string) int {
 		return exitInvalid
 	}
 	host, _ := os.Hostname()
-	job := a.bundleExtras(s)
+	job := a.bundleExtras(s, siemFormat)
 	m, err := evidence.Export(evidence.ExportOptions{
 		Out: *out, Logs: logs, Since: from, Until: to, Signer: sg, Trusted: trusted, AllowBroken: *allowBroken,
 		Host: host, Tool: "agent-tag " + a.Version, Now: time.Now(), Extra: job,
@@ -163,7 +174,7 @@ func (a *App) evidenceExport(args []string) int {
 
 // bundleExtras adds the reconcile output, the tags the records name and the
 // keys that verify them to a bundle.
-func (a *App) bundleExtras(s *store.Store) func(dir string, segs map[string]string) ([]string, []string, []string, error) {
+func (a *App) bundleExtras(s *store.Store, siem siemfmt.Format) func(dir string, segs map[string]string) ([]string, []string, []string, error) {
 	return func(dir string, segs map[string]string) (tags, missing, notes []string, err error) {
 		ids := map[string]bool{}
 		for _, seg := range segs {
@@ -232,6 +243,12 @@ func (a *App) bundleExtras(s *store.Store) func(dir string, segs map[string]stri
 			notes = append(notes, fmt.Sprintf("%d tags the records name are not in this machine's tag store (tags of other owners)", len(missing)))
 		}
 		rn, err := a.bundleReconcile(s, dir, segs)
+		if err == nil && siem != "" {
+			var en []string
+			if en, err = a.bundleEvents(dir, segs, siem); err == nil {
+				rn = append(rn, en...)
+			}
+		}
 		return tags, missing, append(notes, rn...), err
 	}
 }
@@ -271,6 +288,28 @@ func (a *App) bundleReconcile(s *store.Store, dir string, segs map[string]string
 		return nil, err
 	}
 	return nil, evidence.WriteFile(dir, "reconcile/"+outMD, md.Bytes())
+}
+
+// bundleEvents writes the events of the bundle's log segments in a SIEM format
+// into the bundle: what 'audit export' writes for the same records.
+func (a *App) bundleEvents(dir string, segs map[string]string, f siemfmt.Format) ([]string, error) {
+	in := siemInputs{launch: segs[launchlog.ChainName], action: segs[audit.ChainName], gateway: segs["gateway"]}
+	events, skipped, err := a.siemEvents(in, nil)
+	if err != nil {
+		return nil, err
+	}
+	var buf bytes.Buffer
+	if err := siemfmt.Write(&buf, f, events, siemfmt.Options{Version: a.Version}); err != nil {
+		return nil, err
+	}
+	if err := evidence.WriteFile(dir, "events/"+f.FileName(), buf.Bytes()); err != nil {
+		return nil, err
+	}
+	var notes []string
+	if skipped > 0 {
+		notes = append(notes, fmt.Sprintf("%d log lines were no records and are not in events/%s", skipped, f.FileName()))
+	}
+	return notes, nil
 }
 
 // evidenceVerifyJSON is the --json output of evidence verify.

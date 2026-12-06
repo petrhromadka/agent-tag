@@ -28,7 +28,7 @@ connector configuration file (default: connectors.json in the state directory)
 device name for events that name none (osqueryi output)
 .TP
 \fB\-\-format\fR \fIstring\fR
-what to print on stdout without \-\-out: md, json, csv or otlp, the verdicts as OpenTelemetry log records (\-\-json is \-\-format json) (default md)
+what to print on stdout without \-\-out: md, json, csv, otlp (the verdicts as OpenTelemetry log records), or ocsf, cef or leef (one SIEM event per agent and per finding, docs/siem\-formats.md); \-\-json is \-\-format json (default md)
 .TP
 \fB\-\-frameworks\fR
 add a frameworks column (MITRE ATLAS and OWASP ids, space separated) to the CSV lookup table; the JSON always has them

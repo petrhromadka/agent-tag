@@ -31,6 +31,9 @@ also apply this allow\-list file (repeatable); its signing key must be one you t
 \fB\-\-catalog\fR \fIstring\fR
 agent catalog file (default: the built\-in catalog, catalog/agents.json)
 .TP
+\fB\-\-cef\fR \fIstring\fR
+write the verdicts and findings as CEF lines to this file ('\-' for stdout)
+.TP
 \fB\-\-compare\fR \fIstring\fR
 an earlier report (a scan or reconcile JSON file, or a fleet directory of snapshots): the report then says what changed since: new untagged agents, new foreign tags, tags that started failing, hosts that went silent
 .TP
@@ -58,11 +61,17 @@ print the result as JSON on stdout (no colour, stable keys); errors then go to s
 \fB\-\-launcher\fR \fIvalue\fR
 also accept this agent\-tag build as a genuine launcher: a file or sha256:<hex> (repeatable)
 .TP
+\fB\-\-leef\fR \fIstring\fR
+write the verdicts and findings as LEEF 2.0 lines to this file ('\-' for stdout)
+.TP
 \fB\-\-md\fR \fIstring\fR
 write the Markdown report to this file ('\-' for stdout)
 .TP
 \fB\-\-me\fR \fIvalue\fR
 count tags of this key as mine: a fingerprint or short key id (repeatable; default: the owner keys in your store)
+.TP
+\fB\-\-ocsf\fR \fIstring\fR
+write the verdicts and findings as OCSF 1.10 events (JSON lines, docs/siem\-formats.md) to this file ('\-' for stdout)
 .TP
 \fB\-\-otlp\fR \fIstring\fR
 write the verdicts as OpenTelemetry log records (OTLP JSON, one export request on one line) to this file ('\-' for stdout)

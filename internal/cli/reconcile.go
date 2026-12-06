@@ -19,6 +19,7 @@ import (
 	"github.com/petrhromadka/agent-tag/internal/launchlog"
 	"github.com/petrhromadka/agent-tag/internal/reconcile"
 	"github.com/petrhromadka/agent-tag/internal/registry"
+	"github.com/petrhromadka/agent-tag/internal/siemfmt"
 	"github.com/petrhromadka/agent-tag/internal/store"
 	"github.com/petrhromadka/agent-tag/internal/tag"
 	"github.com/petrhromadka/agent-tag/internal/telemetry"
@@ -135,7 +136,7 @@ func (a *App) reconcile(args []string) int {
 	device := fs.String("device", "", "device name for events that name none (osqueryi output)")
 	out := fs.String("out", "", "write "+outJSON+", "+outCSV+" and "+outMD+" into this directory")
 	jsonl := fs.String("jsonl", "", "append one agent-verdict record per agent of every run (JSON lines, the format of the launch log) to this file, for a log shipper such as the Wazuh agent; '-' prints them on stdout instead of the report")
-	format := fs.String("format", "md", "what to print on stdout without --out: md, json, csv or otlp, the verdicts as OpenTelemetry log records (--json is --format json)")
+	format := fs.String("format", "md", "what to print on stdout without --out: md, json, csv, otlp (the verdicts as OpenTelemetry log records), or "+siemfmt.Formats+" (one SIEM event per agent and per finding, docs/siem-formats.md); --json is --format json")
 	conns := fs.String("connectors", "", "connector configuration file (default: connectors.json in the state directory)")
 	stateDir := fs.String("state", "", "where --from keeps checkpoints and pulled events (default: connector-state in the state directory)")
 	lookback := fs.String("lookback", "24h", "with --from: how much telemetry history the verdicts cover (e.g. 24h, 7d)")
@@ -163,11 +164,11 @@ func (a *App) reconcile(args []string) int {
 		fs.Usage()
 		return exitUsage
 	}
-	if *format != "md" && *format != "json" && *format != "csv" && *format != "otlp" {
-		a.errorf("--format must be md, json, csv or otlp")
+	if *format != "md" && *format != "json" && *format != "csv" && *format != "otlp" && !siemfmt.Is(*format) {
+		a.errorf("--format must be md, json, csv, otlp, or %s", siemfmt.Formats)
 		return exitUsage
 	}
-	if *jsonl == "-" && (*format == "json" || *format == "otlp" || *out != "") {
+	if *jsonl == "-" && (*format == "json" || *format == "otlp" || siemfmt.Is(*format) || *out != "") {
 		a.failf("write the records to a file with --jsonl <file>", "--jsonl - prints on stdout, as --json does, and cannot go with --out either")
 		return exitUsage
 	}
@@ -500,6 +501,9 @@ func (j *reconcileJob) write(rep *reconcile.Report, brief bool) error {
 		case "otlp":
 			return rep.WriteOTLP(a.Stdout, a.Version, time.Now())
 		}
+		if f, err := siemfmt.ParseFormat(j.format); err == nil {
+			return rep.WriteSIEM(a.Stdout, f, time.Now(), a.Version)
+		}
 		return rep.WriteMarkdown(a.Stdout)
 	}
 	if err := os.MkdirAll(j.out, 0o755); err != nil { //nolint:gosec // the report directory is meant to be handed on: to a ticket, a colleague or a web server
@@ -516,6 +520,13 @@ func (j *reconcileJob) write(rep *reconcile.Report, brief bool) error {
 			write func(io.Writer) error
 		}{outOTLP, func(w io.Writer) error { return rep.WriteOTLP(w, a.Version, time.Now()) }})
 		files = append(files, outOTLP)
+	}
+	if f, err := siemfmt.ParseFormat(j.format); err == nil {
+		writers = append(writers, struct {
+			name  string
+			write func(io.Writer) error
+		}{f.FileName(), func(w io.Writer) error { return rep.WriteSIEM(w, f, time.Now(), a.Version) }})
+		files = append(files, f.FileName())
 	}
 	for _, w := range writers {
 		if err := writeOutput(filepath.Join(j.out, w.name), w.write); err != nil {

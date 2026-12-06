@@ -23,6 +23,7 @@ const auditUsage = `Usage: agent-tag audit verify|seal|import [flags]
   agent-tag audit verify [<log>...] [flags]
   agent-tag audit seal [<log>...] [flags]
   agent-tag audit import otel:<file> [flags]
+  agent-tag audit export --format ocsf|cef|leef [flags]
 
 verify checks the hash chain and the signed checkpoints of the launch log, the action log and the
 gateway log, and reports the first broken link, a missing tail and a checkpoint signed by a key you
@@ -30,7 +31,9 @@ do not trust. seal writes a checkpoint now, so that the records written so far a
 waiting for the next one. import reads the OTLP JSON log file of an agent that exports OpenTelemetry events (Claude Code, Codex)
 and appends its tool decisions, tool results and prompts to the action log, the records 'agent-tag
 hook' would have written, marked source otel. Prompt text, tool arguments, tool output and error
-messages are never copied. Run 'agent-tag help audit verify', 'audit seal' or 'audit import' for the flags.
+messages are never copied. export writes the launch, action and gateway logs and the approvals as SIEM events
+(OCSF 1.10, CEF or LEEF 2.0; docs/siem-formats.md). Run 'agent-tag help audit verify', 'audit seal', 'audit import' or
+'audit export' for the flags.
 
 Example:
   agent-tag audit verify
@@ -49,11 +52,13 @@ func (a *App) audit(args []string) int {
 		return a.auditSeal(args[1:])
 	case "import":
 		return a.auditImport(args[1:])
+	case "export":
+		return a.auditExport(args[1:])
 	case "-h", "--help", "help":
 		fmt.Fprint(a.Stdout, auditUsage)
 		return exitOK
 	}
-	a.errorf("audit: unknown subcommand %q (want verify, seal or import)", args[0])
+	a.errorf("audit: unknown subcommand %q (want verify, seal, import or export)", args[0])
 	fmt.Fprint(a.Stderr, auditUsage)
 	return exitUsage
 }

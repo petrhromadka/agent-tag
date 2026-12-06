@@ -12,8 +12,10 @@ Writes a bundle into a new directory: logs/ (the records of the window, a contig
 chain), checkpoints/, reconcile/ (the reconcile report of those records), tags/ and trust/ (the tags
 the records name and the keys that verify them), revocations/, and manifest.json, which lists every
 file with its SHA\-256 and is signed with this machine's device key (or the owner key). A log whose
-chain does not verify is refused unless \-\-allow\-broken is given. The bundle is for an auditor or a
-ticket; it holds what the logs hold (with \-\-record\-args the action log holds arguments in clear).
+chain does not verify is refused unless \-\-allow\-broken is given. \-\-format ocsf, cef or leef adds
+events/ with the SIEM events of the window ('audit export' writes the same). The bundle is for an
+auditor or a ticket; it holds what the logs hold (with \-\-record\-args the action log holds arguments
+in clear).
 .SH OPTIONS
 .TP
 \fB\-\-action\-log\fR \fIstring\fR
@@ -21,6 +23,9 @@ the action log (default: actions.jsonl next to the launch log)
 .TP
 \fB\-\-allow\-broken\fR
 export a log whose chain does not verify, marked as broken in the manifest, instead of refusing
+.TP
+\fB\-\-format\fR \fIstring\fR
+also write the events of the logs in the window as SIEM events into the bundle (events/): ocsf, cef or leef (docs/siem\-formats.md)
 .TP
 \fB\-\-gateway\-log\fR \fIstring\fR
 a gateway log to include (a gateway has no default location)
