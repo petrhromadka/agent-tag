@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/petrhromadka/agent-tag/security/advisories/new
+    about: Report a vulnerability privately. Do not open a public issue for it. See SECURITY.md.
+  - name: Documentation
+    url: https://github.com/petrhromadka/agent-tag/blob/main/docs/README.md
+    about: The documentation index. Getting started, the CLI reference, limits and every feature page.
+  - name: Getting started and troubleshooting
+    url: https://github.com/petrhromadka/agent-tag/blob/main/SUPPORT.md
+    about: Where to look first, and what to include when you ask. "agent-tag doctor" checks your setup.
