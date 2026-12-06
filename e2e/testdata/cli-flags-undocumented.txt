@@ -1,0 +1,111 @@
+# Flags that a command of agent-tag accepts and docs/reference/cli.md does not name on the row of that
+# command, one "<command> <flag>" per line. e2e TestCLIReferenceMatchesHelp keeps this list honest in
+# both directions: a new flag must be on its row of the page or on this list, and a line goes when the
+# page documents the flag. Regenerate with AGENT_TAG_UPDATE_CLI_BASELINE=1 go test ./e2e -run TestCLIReference
+allow --agent
+allow --all-users
+allow --allow-list
+allow --catalog
+allow --path
+allow --project
+approve --dir
+approve --key
+attach --identity-aud
+attach --identity-iss
+attach --identity-keys
+attach --identity-profile
+attach --identity-token
+bom --launch-log
+catalog --attach
+catalog --catalog
+catalog --class
+dashboard --approvals
+export passport --key
+export passport --launch-log
+export sig-agent-card --expected-user-agent
+export sig-agent-card --ips-uri
+export sig-agent-card --product-token
+export sig-agent-card --rate-control
+export sig-agent-card --rate-expectation
+export sig-agent-card --robots-compliance
+export sig-agent-card --targeted-content
+export verify --status-list
+gateway --approvals
+gateway --authz-prefix
+gateway --identity-aud
+gateway --identity-iss
+gateway --identity-keys
+gateway --identity-profile
+gateway --max-age
+gateway --max-body
+gateway --max-nonces
+gateway --me
+gateway --pub
+gateway --reload
+gateway --require-identity-token
+gateway --revocations
+gateway --session-header
+gateway --trust-forwarded
+init --any-host
+init --any-user
+init --interactive
+init --org-trust
+init --purpose
+integrate --header
+inventory --catalog
+inventory baseline --agent
+inventory baseline --all-users
+inventory baseline --allow-list
+inventory baseline --catalog
+inventory baseline --path
+inventory baseline --project
+inventory diff --agent
+inventory diff --all-users
+inventory diff --allow-list
+inventory diff --catalog
+inventory diff --path
+inventory diff --project
+list --max-pattern
+receipt issue --key
+receipt issue --no-status
+receipt issue --pub
+receipt issue --revocations
+receipt list --pub
+receipt list --revocations
+reconcile --catalog
+reconcile --device
+reconcile --frameworks
+reconcile --gateway-log
+reconcile --hash-file
+reconcile --launcher-signer
+reconcile --lookback
+reconcile --overlap
+reconcile --pub
+reconcile --revocations
+reconcile --state
+reconcile --until
+report --agent
+report --all-users
+report --allow-list
+report --catalog
+report --launcher
+report --me
+report --path
+report --project
+revoke --key
+revoke --status-out
+scan --all-users
+scan --path
+ssf clear --config
+ssf emit --config
+ssf flush --config
+ssf jwks --config
+ssf receive --config
+ssf status --config
+ssf verify --config
+top --approvals
+verify --identity-aud
+verify --identity-iss
+verify --identity-keys
+verify --identity-profile
+verify --identity-token

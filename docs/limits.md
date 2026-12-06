@@ -1144,3 +1144,41 @@ What `agent-tag ssf`, and the events `revoke` and `watch --enforce` send (v59), 
     front of it. A push needs `--bearer` to be accepted from anything but the same machine.
 11. **The browser views were checked at two widths only** (1280 and 390 pixels, light and dark); no other
     browser than Chrome was used.
+
+## Executable docs
+
+What the test of the quick start pages and of the CLI reference (v67, [Development](development.md#executable-docs)) does not do.
+
+1. **Four pages, and parts of one.** Only "Try it in 60 seconds" and "Quick start" of the README,
+   `getting-started.md` and `onboarding.md` are run (and `quickstart.md` once it exists). The other pages
+   with commands (`install.md`, `doctor.md`, `scan.md`, `report.md`, the integration pages) are not, and
+   a block there can drift unnoticed.
+2. **Skipped blocks are skipped.** `go install`, the `install.sh` download, `docker compose`, `agent-tag top`,
+   the interactive `agent-tag init` and the installation of the completion scripts need the network, Docker,
+   a terminal or the shell's own directories. A reason stands in front of each, and CI covers some of them
+   elsewhere (the installer jobs, the demo lab, `TestCompletionScriptsParse`); the commands are not run as
+   the page shows them.
+3. **Shown output is a subsequence.** A line that the page shows and the command does not print fails; a
+   line that the command prints and the page does not show does not. A page that drops a warning, or
+   forgets a new output line, stays green. Placeholders hide the value of an id, a time and a path, so a
+   wrong format of a time that still looks like one passes.
+4. **A terminal transcript is checked by its non-interactive twin.** The step-by-step `init` in the
+   onboarding page is compared with `init --yes` and the same answers; the prompts and what was typed are
+   not compared.
+5. **The commands run against the binary with one account.** The state is a fresh directory, nothing is
+   pulled from a registry, no gateway, EDR or agent product is involved, and the stand-in for the agent
+   is the test binary under the name `claude` or `sh -c "echo hello"`. A page that works only with a real agent
+   is not caught.
+6. **The reverse check of the CLI reference has a baseline.** The page says it lists the main flags, so the
+   flags it leaves out are `e2e/testdata/cli-flags-undocumented.txt` (about a hundred). The test makes the
+   list shrink or stay, never grow unnoticed; it does not say which of them a reader needs. Flags named in
+   a description, and the flags of a `[scan options]` or `[run options]` row, count as documented. A
+   flag that the page names in prose outside the table is not seen.
+7. **A flag on the right row is not a flag with the right meaning.** The check finds a renamed or removed
+   flag and a new one that is not listed, not a description that no longer matches what the flag does.
+8. **The `init` transcript is not compared on Windows.** Its output names Unix paths, a file mode and the hook
+   files of Linux and macOS, and Windows prints other ones (`%USERPROFILE%\.claude\settings.json`, "readable by your
+   account"). The command runs there and must succeed; the shown text is compared on Linux and macOS only. Elsewhere
+   the test maps the Windows profile directory and macOS's `~/Library/Application Support` to the `~/.config` the
+   pages show, so the shown paths are true on Linux only, and the other two are the same page read through a
+   mapping.

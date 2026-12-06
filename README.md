@@ -32,6 +32,7 @@ You need [Go 1.26 or newer](https://go.dev/dl/) to build from source, as below; 
 installers that need no Go (see [Install, verify and rebuild](docs/install.md)). The same commands
 work on Linux, macOS and Windows.
 
+<!-- doctest: run fresh skip=go,top -->
 ```sh
 go install github.com/petrhromadka/agent-tag/cmd/agent-tag@latest
 agent-tag init --owner "Platform team" --yes     # an owner key, trust and a first tag, in one command
@@ -48,6 +49,7 @@ same step by step.
 table](#what-agent-tag-can-do) lists after it (the **Since** column says which) is on `main` only
 until the next release; to try it, install `main` instead:
 
+<!-- doctest: skip builds main from the Go module proxy, needs the network -->
 ```sh
 go install github.com/petrhromadka/agent-tag/cmd/agent-tag@main
 ```
@@ -57,6 +59,7 @@ in a minute each (tag a session, verify and scan, reconcile sample EDR telemetry
 fake model API), and the [demo lab](docs/demo-lab.md) starts the gateway, a fake model endpoint and a
 sample agent in containers with one command:
 
+<!-- doctest: skip needs Docker; CI builds and runs the demo lab in its own job -->
 ```sh
 docker compose -f deploy/demo/compose.yaml up --build
 ```
@@ -115,6 +118,7 @@ The 60 seconds above, one command at a time (two minutes), with what each one pr
 commands work on Linux, macOS and Windows (PowerShell or cmd), and you need the same
 [Go 1.26 or newer](https://go.dev/dl/).
 
+<!-- doctest: run fresh skip=go -->
 ```sh
 go install github.com/petrhromadka/agent-tag/cmd/agent-tag@latest
 agent-tag keygen
@@ -128,6 +132,7 @@ directory to your `PATH` if `agent-tag` is not found. `go install ...@latest` is
 `issue` prints the tag id; use it below. The line after it is the signed token, which is a
 replayable credential (see below): keep it out of logs and chat.
 
+<!-- doctest: output -->
 ```text
 issued agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815 (expires 2027-03-04T14:58:44Z)
 eyJhbGciOiJFZERTQSIs...
@@ -137,6 +142,7 @@ To install the release binary instead of building from source, the installer che
 release's `SHA256SUMS` and refuses on a mismatch (Windows, Homebrew, Scoop and the gateway image are
 in the [install guide](docs/install.md)):
 
+<!-- doctest: skip downloads the release installer, needs the network; CI tests install.sh in its own jobs -->
 ```sh
 curl -fsSLO https://github.com/petrhromadka/agent-tag/releases/latest/download/install.sh && sh install.sh
 ```
@@ -144,16 +150,19 @@ curl -fsSLO https://github.com/petrhromadka/agent-tag/releases/latest/download/i
 Launch an agent under the tag, with your own tag id. Without an agent installed, any command works
 (`-- sh -c "echo hello"` on Linux and macOS, `-- cmd /c echo hello` on Windows):
 
+<!-- doctest: run -->
 ```sh
 agent-tag run --tag agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815 -- claude
 ```
 
 While the agent runs, from another terminal:
 
+<!-- doctest: run agent -->
 ```sh
 agent-tag list      # running tagged agents, each launcher process checked
 ```
 
+<!-- doctest: output -->
 ```text
 TAG ID                                                  OWNER          AGENT        COMMAND  LAUNCH  PID    STARTED               STATE
 agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815  Platform team  release-bot  claude   run     41234  2026-12-05T17:38:45Z  running
@@ -161,6 +170,7 @@ agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815  Platform team  release-b
 
 Revoke the tag and `run` refuses it from then on, on every machine that has your new list:
 
+<!-- doctest: run exit=125 -->
 ```sh
 agent-tag revoke agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815 --reason "agent retired"
 agent-tag run --tag agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815 -- claude
@@ -267,6 +277,7 @@ numbers are steps of the [roadmap](docs/roadmap.md), not versions you can instal
 | Fleet view with history (v47) | `main` | `agent-tag snapshot` from every host and `agent-tag dashboard --fleet <dir>`: one page for the fleet, one per host, verdicts per day, what changed between two moments. | [Fleet view](docs/fleet.md) |
 | Install and reproducible builds (v21, v22) | `v0.35.0` | Release binaries rebuild byte for byte (CI builds twice and compares); `install.sh` and `install.ps1` verify the download against `SHA256SUMS`; Homebrew and Scoop templates; a distroless gateway image. | [Install](docs/install.md) |
 | Community files (v33) | `v0.35.0` | Contributing guide, security policy, code of conduct, support and governance notes, issue forms, a pull request template and a changelog. | [Contributing](CONTRIBUTING.md), [Security](SECURITY.md), [Changelog](CHANGELOG.md) |
+| Executable docs (v67) | `main` | The commands and shown output of this page's quick start, [Getting started](docs/getting-started.md) and [Onboarding](docs/onboarding.md), and the flags of the CLI reference, are run and compared against the binary by a test in CI. | [Development](docs/development.md#executable-docs) |
 
 Every command and flag is in the [CLI reference](docs/reference/cli.md). The whole documentation is
 indexed in [docs/README.md](docs/README.md).

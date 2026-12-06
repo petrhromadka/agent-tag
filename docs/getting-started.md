@@ -11,6 +11,7 @@ agent-tag is one static binary. The latest release is
 has installers that check the download against its `SHA256SUMS`. To build it from source instead
 (Go 1.26 or newer):
 
+<!-- doctest: skip builds from the Go module proxy, needs the network -->
 ```sh
 go install github.com/petrhromadka/agent-tag/cmd/agent-tag@latest
 ```
@@ -27,6 +28,7 @@ in the [CLI reference](reference/cli.md#state).
 
 Create an owner key and a tag, then launch an agent under it:
 
+<!-- doctest: run -->
 ```sh
 agent-tag keygen
 # created owner key 56475aa75463
@@ -52,6 +54,7 @@ command instead of `claude`, for example `-- sh -c 'echo hello'` (Linux and macO
 
 While the agent runs, from another terminal:
 
+<!-- doctest: run agent -->
 ```sh
 agent-tag list                  # running tagged agents, each launcher process checked
 agent-tag list --tags           # all tags you issued and their status
@@ -63,6 +66,7 @@ agent-tag verify agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815
 Revoke a tag; from then on `verify` and `run` refuse it on machines that have your new
 revocation list:
 
+<!-- doctest: run exit=125 -->
 ```sh
 agent-tag revoke agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815 --reason "agent retired"
 agent-tag run --tag agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815 -- claude

@@ -6,6 +6,7 @@ same text for every command. This page covers all three.
 
 ## agent-tag init
 
+<!-- doctest: skip asks its questions on a terminal; the next block is the same run, with the answers of the page as flags -->
 ```sh
 agent-tag init
 ```
@@ -13,6 +14,7 @@ agent-tag init
 In a terminal it asks a few questions and walks through five steps, each with one line that says what
 it does:
 
+<!-- doctest: output unix cmd: agent-tag init --yes --owner "Platform team" --agent claude-code --kind claude-code --attach auto -->
 ```text
 agent-tag init - set up builder on build-1
 state directory: /home/builder/.config/agent-tag
@@ -71,6 +73,7 @@ documentation and has not been tested against live agents ([Limits](limits.md#te
 init asks questions only on a terminal. Anywhere else it refuses to guess and exits 2 unless you
 pass `--yes`, which takes the flags and the defaults:
 
+<!-- doctest: run -->
 ```sh
 agent-tag init --yes --owner "Platform team" --agent release-bot --kind claude-code
 agent-tag init --yes --owner "Platform team" --attach auto     # also write hooks for the agents found
@@ -102,6 +105,7 @@ agent name or binding is a new tag under the same key. Several keys in the store
 
 ## Shell completion
 
+<!-- doctest: skip writes into the shell's own completion directories; e2e TestCompletionScriptsParse loads every script into its shell -->
 ```sh
 mkdir -p ~/.local/share/bash-completion/completions
 agent-tag completion bash > ~/.local/share/bash-completion/completions/agent-tag
@@ -131,14 +135,19 @@ editing them.
 command: a usage line, a description, every flag in an aligned table and an example that a test runs
 against the real flag set, so it cannot go stale.
 
+<!-- doctest: output cmd: agent-tag help verify -->
 ```text
 $ agent-tag help verify
 Usage: agent-tag verify <tag>
 
-Check a tag: signature, expiry, host restriction, revocation and, with --exe, the executable bindings. ...
+Check a tag: signature, expiry, host, revocation.
+
+Checks a tag: signature, expiry, host restriction, revocation and, with --exe, the executable
+bindings. ...
 
 Flags:
-  --exe string         also check the tag's executable bindings against this program (a path or a command name)
+  --exe string  also check the tag's executable bindings against this program (a path
+                or a command name)
   ...
 
 Example:
