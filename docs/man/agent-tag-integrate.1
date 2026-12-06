@@ -3,7 +3,7 @@
 agent\-tag\-integrate \- print the hook and wrapper configuration for an agent
 .SH SYNOPSIS
 .B agent\-tag
-integrate <agent> \-\-tag <id> [\-\-managed] [\-\-fail\-closed] [\-\-os linux|darwin|windows] [\-\-bin <path>] [\-\-header] [\-\-out <dir>]
+integrate <agent> \-\-tag <id> [\-\-managed] [\-\-fail\-closed] [\-\-audit [\-\-record\-args]] [\-\-os linux|darwin|windows] [\-\-bin <path>] [\-\-header] [\-\-out <dir>]
 .SH DESCRIPTION
 .PP
 Agents: claude\-code, codex, gemini\-cli, copilot\-cli, cursor, opencode, goose, crush, kiro, qwen\-code, cline, amp, droid, kimi\-cli, mistral\-vibe, antigravity, windsurf
@@ -11,6 +11,9 @@ Agents: claude\-code, codex, gemini\-cli, copilot\-cli, cursor, opencode, goose,
 Prints the hook configuration that runs 'agent\-tag attach' in the agent's session, and what
 the agent can enforce. The output follows vendor documentation and is not tested live.
 .SH OPTIONS
+.TP
+\fB\-\-audit\fR
+also add the agent's tool\-call hooks, which run 'agent\-tag hook' to record every tool call in the action log (agents without tool hooks are refused)
 .TP
 \fB\-\-bin\fR \fIstring\fR
 absolute path of agent\-tag on the target machines (default: this executable)
@@ -35,6 +38,9 @@ target operating system: linux, darwin or windows (default: the system agent\-ta
 .TP
 \fB\-\-out\fR \fIstring\fR
 write the files into this directory instead of printing them
+.TP
+\fB\-\-record\-args\fR
+with \-\-audit: record the tool arguments in clear (default: a SHA\-256 digest and a short summary only)
 .TP
 \fB\-\-tag\fR \fIstring\fR
 tag id to attach (required); its key id and agent name are read from the signed tag when it is known

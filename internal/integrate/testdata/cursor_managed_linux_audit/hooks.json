@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "hooks": {
+    "postToolUse": [
+      {
+        "command": "'/usr/local/bin/agent-tag' hook postToolUse --agent cursor --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+        "timeout": 10
+      }
+    ],
+    "postToolUseFailure": [
+      {
+        "command": "'/usr/local/bin/agent-tag' hook postToolUseFailure --agent cursor --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+        "timeout": 10
+      }
+    ],
+    "preToolUse": [
+      {
+        "command": "'/usr/local/bin/agent-tag' hook preToolUse --agent cursor --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+        "timeout": 10
+      }
+    ],
+    "sessionStart": [
+      {
+        "command": "'/usr/local/bin/agent-tag' attach --agent cursor --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+        "timeout": 30
+      }
+    ]
+  }
+}

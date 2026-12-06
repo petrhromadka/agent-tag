@@ -38,6 +38,7 @@ func (r *Report) WriteHTML(w io.Writer) error {
 		r.htmlEntities(&b, "hosts", "By host", "Host", r.Hosts, "Owners", "where the agents run")
 		r.htmlTimeline(&b)
 		r.htmlTraffic(&b)
+		r.htmlToolCalls(&b)
 		r.htmlVerified(&b)
 	}
 	r.htmlInputs(&b)
@@ -76,6 +77,9 @@ func (r *Report) htmlHeader(b *strings.Builder) {
 	}
 	if r.Traffic != nil {
 		b.WriteString("<a href=\"#traffic\">Model API traffic</a>")
+	}
+	if r.ToolCalls != nil && !r.GatewayOnly {
+		b.WriteString("<a href=\"#tool-calls\">Tool calls</a>")
 	}
 	if !r.GatewayOnly {
 		b.WriteString("<a href=\"#verified\">Verified</a>")
@@ -419,6 +423,64 @@ func (r *Report) htmlTraffic(b *strings.Builder) {
 		b.WriteString("</ul>\n")
 	}
 	b.WriteString("</section>\n")
+}
+
+func (r *Report) htmlToolCalls(b *strings.Builder) {
+	t := r.ToolCalls
+	if t == nil {
+		return
+	}
+	b.WriteString("<section id=\"tool-calls\" aria-labelledby=\"h-tool-calls\">\n<h2 id=\"h-tool-calls\">Tool calls</h2>\n")
+	b.WriteString("<p class=\"sub\">What the agents' own tool hooks recorded, joined with the launches by the reconciler. The arguments are not shown.</p>\n")
+	fmt.Fprintf(b, "<ul class=\"stats\"><li><span class=\"n\">%d</span><span class=\"l\">tool calls</span></li><li><span class=\"n\">%d</span><span class=\"l\">launches</span></li><li><span class=\"n\">%d</span><span class=\"l\">failed</span></li><li><span class=\"n\">%d</span><span class=\"l\">without a launch id</span></li></ul>\n",
+		t.Calls, len(t.Launches), t.Failed, t.Unattributed)
+	if len(t.Tools) > 0 {
+		var parts []string
+		for _, tc := range t.Tools {
+			parts = append(parts, fmt.Sprintf("<strong>%d</strong> %s", tc.Count, esc(tc.Tool)))
+		}
+		fmt.Fprintf(b, "<p class=\"verdict-line\">Most called: %s.</p>\n", strings.Join(parts, ", "))
+	}
+	if len(t.MCPServers) > 0 {
+		fmt.Fprintf(b, "<p class=\"verdict-line\">MCP servers called: %s.</p>\n", esc(strings.Join(t.MCPServers, ", ")))
+	}
+	if len(t.Launches) > 0 {
+		b.WriteString("<div class=\"scroll\"><table class=\"compact tcalls\">\n<thead><tr><th scope=\"col\">Agent</th><th scope=\"col\">Host</th><th scope=\"col\">Verdict</th><th scope=\"col\" class=\"num\">Calls</th><th scope=\"col\" class=\"num\">Failed</th><th scope=\"col\">Tools</th><th scope=\"col\">Last call</th></tr></thead>\n<tbody>\n")
+		for i, l := range t.Launches {
+			if i == maxListed {
+				fmt.Fprintf(b, "<tr><td colspan=\"7\" class=\"more\">and %d more</td></tr>\n", len(t.Launches)-maxListed)
+				break
+			}
+			fmt.Fprintf(b, "<tr><td class=\"t-agent nowrap\">%s</td><td class=\"t-host nowrap\">%s</td><td class=\"t-verdict\"><span class=\"badge %s\">%s</span></td><td class=\"num t-n\" data-label=\"calls\">%d</td><td class=\"num t-n\" data-label=\"failed\">%s</td><td class=\"t-tools\">%s</td><td class=\"nowrap t-time\">%s</td></tr>\n",
+				esc(nz(l.Agent, shortID(l.LaunchID))), esc(deviceOr(l.Device)), verdictClass(l.Verdict), esc(l.Verdict), l.Calls, esc(dash(l.Failed)), esc(toolList(l.Tools, 5)), esc(timeText(l.Last)))
+		}
+		b.WriteString("</tbody></table></div>\n")
+	}
+	if len(t.Findings) > 0 {
+		b.WriteString("<h3>Findings</h3>\n<ul class=\"findings\">\n")
+		for _, f := range t.Findings {
+			class := "g-invalid"
+			if f.Finding == reconcile.FindingActionHostMismatch {
+				class = "g-untagged"
+			}
+			fmt.Fprintf(b, "<li><span class=\"badge %s\">%s</span> <code>%s</code> %s</li>\n", class, esc(f.Finding), esc(shortID(f.LaunchID)), esc(sentence(f.Detail)))
+		}
+		b.WriteString("</ul>\n")
+	}
+	b.WriteString("</section>\n")
+}
+
+// verdictClass is the badge class of a reconciler verdict.
+func verdictClass(verdict string) string {
+	switch verdict {
+	case reconcile.ClaimInvalid:
+		return groupClass(GroupInvalid)
+	case reconcile.Untagged:
+		return groupClass(GroupUntagged)
+	case reconcile.OtherOwner:
+		return groupClass(GroupOther)
+	}
+	return groupClass(GroupVerified)
 }
 
 func (r *Report) htmlVerified(b *strings.Builder) {

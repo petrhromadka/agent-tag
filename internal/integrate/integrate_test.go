@@ -70,6 +70,23 @@ func goldenCases() []goldenCase {
 			}
 		}
 	}
+	// The tool hooks of --audit: every agent that has them, per user and
+	// managed on Linux and per user on Windows, and the arguments in clear
+	// for Claude Code.
+	for _, c := range append([]goldenCase(nil), cases...) {
+		sup, _ := SupportFor(c.Agent)
+		if !sup.Tools.Supported() || c.FailClosed || c.OS == "darwin" || (c.OS == "windows" && c.Managed) {
+			continue
+		}
+		c.Audit = true
+		c.name += "_audit"
+		cases = append(cases, c)
+		if c.Agent == ClaudeCode && !c.Managed && c.OS == "linux" {
+			c.RecordArgs = true
+			c.name += "_recordargs"
+			cases = append(cases, c)
+		}
+	}
 	return cases
 }
 

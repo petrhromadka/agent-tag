@@ -41,11 +41,12 @@ func TestCLISurface(t *testing.T) {
 			out, errs, code := e.do(c, "-h")
 			// A command that only dispatches to subcommands (export, card) lists them
 			// and has no flags of its own.
-			if code != 0 || !strings.Contains(out+errs, "Usage") || (c != "export" && c != "card" && !strings.Contains(out+errs, "-home")) {
+			if code != 0 || !strings.Contains(out+errs, "Usage") || (c != "export" && c != "card" && c != "hook" && !strings.Contains(out+errs, "-home")) {
 				t.Errorf("%s -h: exit %d, want 0 with a usage and the flags\nstdout: %.200s\nstderr: %.300s", c, code, out, errs)
 			}
-			// attach never fails its agent: it exits 0 on bad input by design.
-			if c != "attach" {
+			// attach and hook never fail their agent: they exit 0 on bad input by design
+			// (an agent reads exit status 2 of a hook as "block").
+			if c != "attach" && c != "hook" {
 				if _, errs, code := e.do(c, "--no-such-flag"); code != 2 || !strings.Contains(errs, "no-such-flag") {
 					t.Errorf("%s --no-such-flag: exit %d, stderr %.200q, want exit 2 naming the flag", c, code, errs)
 				}

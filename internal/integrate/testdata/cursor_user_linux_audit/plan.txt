@@ -1,0 +1,45 @@
+== ~/.cursor/hooks.json
+{
+  "version": 1,
+  "hooks": {
+    "postToolUse": [
+      {
+        "command": "'/usr/local/bin/agent-tag' hook postToolUse --agent cursor --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+        "timeout": 10
+      }
+    ],
+    "postToolUseFailure": [
+      {
+        "command": "'/usr/local/bin/agent-tag' hook postToolUseFailure --agent cursor --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+        "timeout": 10
+      }
+    ],
+    "preToolUse": [
+      {
+        "command": "'/usr/local/bin/agent-tag' hook preToolUse --agent cursor --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+        "timeout": 10
+      }
+    ],
+    "sessionStart": [
+      {
+        "command": "'/usr/local/bin/agent-tag' attach --agent cursor --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+        "timeout": 30
+      }
+    ]
+  }
+}
+install: Merge it into the existing hooks.json.
+
+== Cursor: what this enforces
+enforced: no
+Not enforceable. The system file has the highest priority, but sessionStart is fire-and-forget (it never blocks, even with failClosed), users with administrator rights can remove the file, and sessionStart is not dispatched in ACP or cloud agents. An attached Cursor session is a claim, not a gate. This follows the vendor's documentation as read on 2026-12-04; it has not been tested against a live installation.
+
+notes:
+- The Cursor editor's agent runs inside the editor, so attach (with --agent cursor, which is not a catalog kind) attaches to the nearest non-shell process above the hook: the editor process, or cursor-agent (kind cursor-agent) when the command line agent runs the hook. Issue the tag with --launch attach (any kind) or with both --launch attach:cursor and --launch attach:cursor-agent.
+- Cursor runs hook commands through a POSIX shell on Linux and macOS and PowerShell on Windows.
+- Fail-closed is not available: its sessionStart hook is fire-and-forget and never blocks.
+- Vendor pages now also describe a renamed product and a new terminal app with another hook layout (unverified).
+- Cursor has no client-side OpenTelemetry, so no attributes are set.
+- Tool hooks (--audit): '/usr/local/bin/agent-tag hook' runs on preToolUse, postToolUse, postToolUseFailure and appends one record per tool call to the action log, actions.jsonl next to the launch log (docs/audit.md). It observes only: it never blocks a call, writes nothing to stdout and always exits 0. Vendor documentation: https://docs.grok.com/build/agents-window/hooks (the page cursor.com/docs/agent/hooks redirects to). The tool-hook events and their input follow the vendors' documentation as read on 2026-12-06; they have not been tested against a live installation.
+- The action log holds a SHA-256 digest of each tool call's arguments and a short summary (the command's first word, the file path, the web host, the MCP server and tool), not the arguments. Add --record-args to record them in clear.
+- Limit: The tool hook input names a conversation, not a session; the vendor documents the hooks of the editor Agents Window, and the terminal app now has another layout (Grok Build, ~/.grok/hooks).

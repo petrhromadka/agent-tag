@@ -173,3 +173,17 @@ published yet: build from source. What is planned next, and why, is in the [road
     a Web Bot Auth verifier or an MCP authorization server that resolves Client ID Metadata
     Documents. `publish` writes the files; whoever serves them must answer `200` at the `client_id`
     URL without a redirect, and the directory with its media type.
+20. **The action log is self-reported and shows only what a hook sees.** `agent-tag hook` records
+    the tool calls that an agent's own PreToolUse and PostToolUse hooks (or the vendors'
+    equivalents) report, into a file the account owns: code running as you can edit, delete or
+    forge it, and `reconcile --action-log` can only check that its launch ids and tags belong to
+    launches it can verify. A tool call the vendor does not report to hooks (server-side tools, a
+    subagent, a command a tool starts, a hook-less agent, a `--yolo` or `--safe-mode` run) is not
+    in it, and a hook of a user's own settings can be removed like the attach hook (limit 3), so a
+    missing record is no evidence that nothing happened. By default it holds a SHA-256 digest of
+    the arguments and a first word, not the arguments, and that cannot say what a command did; the
+    digest of an easy-to-guess argument can be reversed; with `--record-args` the log holds
+    commands, file contents and URLs in clear, secrets included. The hook only observes: it blocks
+    nothing, and it fails open, so a hook that cannot start loses its record silently. The hook
+    inputs follow the vendors' documentation of 2026-12-06 and are **not tested against live
+    agents** (see [Action audit](audit.md#limits)).

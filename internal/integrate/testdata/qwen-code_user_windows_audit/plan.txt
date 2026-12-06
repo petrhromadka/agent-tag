@@ -1,0 +1,71 @@
+== %USERPROFILE%\.qwen\settings.json
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "name": "agent-tag-posttooluse",
+            "command": "& 'C:\\Program Files\\agent-tag\\agent-tag.exe' hook PostToolUse --agent qwen-code --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+            "shell": "powershell",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "name": "agent-tag-posttoolusefailure",
+            "command": "& 'C:\\Program Files\\agent-tag\\agent-tag.exe' hook PostToolUseFailure --agent qwen-code --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+            "shell": "powershell",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "name": "agent-tag-pretooluse",
+            "command": "& 'C:\\Program Files\\agent-tag\\agent-tag.exe' hook PreToolUse --agent qwen-code --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+            "shell": "powershell",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "name": "agent-tag",
+            "command": "& 'C:\\Program Files\\agent-tag\\agent-tag.exe' attach --agent qwen-code --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef",
+            "shell": "powershell",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}
+install: Merge it into the existing settings.json.
+
+== Qwen Code: what this enforces
+enforced: no
+Not enforceable. The system settings file overrides user and project settings and its hooks load regardless of folder trust, but a user can start Qwen Code with --safe-mode or --bare (both turn hooks off), point QWEN_CODE_SYSTEM_SETTINGS_PATH at another file, move QWEN_HOME, or set disableAllHooks in the user settings. An attached Qwen Code session is a claim, not a gate. This follows the vendor's documentation as read on 2026-12-05; it has not been tested against a live installation.
+
+notes:
+- Qwen Code has no binary of its own: it is a node process (npm) or a private node running qwen-code/lib/cli.js (standalone install), which the catalog finds by command line.
+- The hook sets "shell" explicitly (bash, or powershell on Windows) because the default shell per OS is not documented.
+- Fail-closed is not available: its SessionStart hook cannot block the session.
+- Qwen Code honours OTEL_RESOURCE_ATTRIBUTES when its telemetry is enabled (telemetry.enabled); set it in the environment that starts Qwen Code: agent_tag.id=agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef,agent_tag.kid=56475aa75463474c0285df5dbf2bcab7,gen_ai.agent.id=agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef,gen_ai.agent.name=claude
+- Tool hooks (--audit): 'C:\Program Files\agent-tag\agent-tag.exe hook' runs on PreToolUse, PostToolUse, PostToolUseFailure and appends one record per tool call to the action log, actions.jsonl next to the launch log (docs/audit.md). It observes only: it never blocks a call, writes nothing to stdout and always exits 0. Vendor documentation: https://qwenlm.github.io/qwen-code-docs/en/users/features/hooks/. The tool-hook events and their input follow the vendors' documentation as read on 2026-12-06; they have not been tested against a live installation.
+- The action log holds a SHA-256 digest of each tool call's arguments and a short summary (the command's first word, the file path, the web host, the MCP server and tool), not the arguments. Add --record-args to record them in clear.
+- Limit: The hook input of an MCP tool and the inner shape of the result are not documented; --safe-mode and --bare turn hooks off.

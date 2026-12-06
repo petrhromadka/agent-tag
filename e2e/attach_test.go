@@ -28,8 +28,10 @@ const attachBudget = time.Second
 // hookSpec is one hook an agent runs: the command and the JSON it writes on
 // the command's stdin.
 type hookSpec struct {
-	Args  []string `json:"args"`
-	Input string   `json:"input"`
+	Args []string `json:"args"`
+	// Input is the hook input; "@file:<path>" reads it from a file instead
+	// (an environment variable cannot carry megabytes).
+	Input string `json:"input"`
 }
 
 type hookResult struct {
@@ -59,6 +61,15 @@ func hookRunner() int {
 		var out, errb bytes.Buffer
 		c := exec.Command(h.Args[0], h.Args[1:]...)
 		c.Stdin = strings.NewReader(h.Input)
+		if path, ok := strings.CutPrefix(h.Input, "@file:"); ok {
+			f, err := os.Open(path)
+			if err != nil {
+				fmt.Fprintln(os.Stderr, "E2E_HOOKS:", err)
+				return 3
+			}
+			defer f.Close()
+			c.Stdin = f
+		}
 		c.Stdout, c.Stderr = &out, &errb
 		began := time.Now()
 		err := c.Run()

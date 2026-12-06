@@ -51,6 +51,9 @@ agent-tag list
 The launch log has an `attach` record with the agent's process id and start time and Claude
 Code's session id. Reconcile your EDR export to verify it (see [Reconcile](#reconcile)).
 
+Besides the session-start hook, `integrate --audit` adds the agent's tool hooks, which run `agent-tag
+hook` before and after every tool call and write an action log ([Action audit](audit.md)).
+
 ## How attach works
 
 1. **Hook input.** `attach` reads the first JSON value the agent writes on the hook's stdin (at

@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/petrhromadka/agent-tag/internal/reconcile"
 )
 
 // WriteMarkdown writes the report as Markdown with the sections of the HTML
@@ -74,11 +76,13 @@ func (r *Report) WriteMarkdown(w io.Writer) error {
 
 	if r.GatewayOnly {
 		r.mdTraffic(&b)
+		r.mdToolCalls(&b)
 	} else {
 		r.mdEntities(&b, "By owner", "Owner", r.Owners)
 		r.mdEntities(&b, "By host", "Host", r.Hosts)
 		r.mdTimeline(&b)
 		r.mdTraffic(&b)
+		r.mdToolCalls(&b)
 		ok := r.OK()
 		fmt.Fprintf(&b, "## Verified agents (%d)\n\n", len(ok))
 		if len(ok) == 0 {
@@ -230,6 +234,59 @@ func (r *Report) mdTraffic(b *strings.Builder) {
 		}
 		b.WriteString("\n")
 	}
+}
+
+func (r *Report) mdToolCalls(b *strings.Builder) {
+	t := r.ToolCalls
+	if t == nil {
+		return
+	}
+	b.WriteString("## Tool calls\n\n")
+	fmt.Fprintf(b, "%d tool call%s by %d launch%s as the agents' own hooks recorded them (%d failed, %d record%s without a launch id). The arguments are not shown.", t.Calls, plural(t.Calls, "", "s"),
+		len(t.Launches), plural(len(t.Launches), "", "es"), t.Failed, t.Unattributed, plural(t.Unattributed, "", "s"))
+	if len(t.MCPServers) > 0 {
+		fmt.Fprintf(b, " MCP servers called: %s.", mdText(strings.Join(t.MCPServers, ", ")))
+	}
+	b.WriteString("\n\n")
+	if len(t.Tools) > 0 {
+		var parts []string
+		for _, tc := range t.Tools {
+			parts = append(parts, fmt.Sprintf("%s %d", mdText(tc.Tool), tc.Count))
+		}
+		fmt.Fprintf(b, "Most called: %s.\n\n", strings.Join(parts, ", "))
+	}
+	if len(t.Launches) > 0 {
+		b.WriteString("| Agent | Host | Owner | Verdict | Calls | Failed | Tools | MCP servers | Last call |\n| --- | --- | --- | --- | ---: | ---: | --- | --- | --- |\n")
+		for i, l := range t.Launches {
+			if i == maxListed {
+				fmt.Fprintf(b, "\nand %d more launches: see the JSON the report was built from.\n", len(t.Launches)-maxListed)
+				break
+			}
+			fmt.Fprintf(b, "| %s | %s | %s | %s | %d | %s | %s | %s | %s |\n", mdText(nz(l.Agent, shortID(l.LaunchID))), mdText(deviceOr(l.Device)), mdText(nz(l.Owner, "-")),
+				mdText(l.Verdict), l.Calls, dash(l.Failed), mdText(toolList(l.Tools, 5)), mdText(strings.Join(l.MCPServers, ", ")), timeText(l.Last))
+		}
+		b.WriteString("\n")
+	}
+	if len(t.Findings) > 0 {
+		b.WriteString("Findings:\n\n")
+		for _, f := range t.Findings {
+			fmt.Fprintf(b, "- **%s** `%s`: %s\n", mdText(f.Finding), mdCode(shortID(f.LaunchID)), mdText(sentence(f.Detail)))
+		}
+		b.WriteString("\n")
+	}
+}
+
+// toolList lists the tools with their counts, the n most called.
+func toolList(tools []reconcile.ToolCount, n int) string {
+	parts := make([]string, 0, n+1)
+	for i, tc := range tools {
+		if i == n {
+			parts = append(parts, fmt.Sprintf("+%d more", len(tools)-n))
+			break
+		}
+		parts = append(parts, fmt.Sprintf("%s %d", tc.Tool, tc.Count))
+	}
+	return strings.Join(parts, ", ")
 }
 
 // mdText escapes text for a Markdown table cell or paragraph. Telemetry is

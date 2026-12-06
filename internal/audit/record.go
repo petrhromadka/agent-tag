@@ -1,0 +1,251 @@
+// Package audit records what an agent does: one JSON line per tool call, as
+// the agent's own PreToolUse and PostToolUse hooks (and the vendors'
+// equivalents) report it to 'agent-tag hook'. The action log sits next to the
+// launch log, and each record carries the tag id, the launch id and the
+// agent's session id, so that an auditor can join what an agent did to who
+// launched it ('agent-tag reconcile --action-log'). The record format is
+// defined in docs/audit.md and docs/schema/action-record.schema.json.
+//
+// Arguments never appear in a record unless the hook was told to record them:
+// the record holds a SHA-256 digest of the canonical arguments and a short
+// summary that names the command's first word, the file path, the web host or
+// the MCP server and tool.
+package audit
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"time"
+	"unicode"
+	"unicode/utf8"
+)
+
+// EnvPath overrides the action log file.
+const EnvPath = "AGENT_TAG_ACTION_LOG"
+
+// Version is the record format version.
+const Version = 1
+
+// FileName is the action log's file name, next to the launch log.
+const FileName = "actions.jsonl"
+
+// maxSize is the size at which the log is rotated to "<path>.1".
+const maxSize = 10 << 20
+
+// Phases of a tool call: the hook that runs before the tool and the hook that
+// runs after it.
+const (
+	Pre  = "pre"
+	Post = "post"
+)
+
+// Decisions. 'agent-tag hook' observes: it never blocks a tool call, so every
+// record says Allow. Deny and Ask are reserved for an approval policy that
+// would block or hold a call; this version writes neither.
+const (
+	Allow = "allow"
+	Deny  = "deny"
+	Ask   = "ask"
+)
+
+// Statuses of a finished tool call (post records only).
+const (
+	StatusOK      = "ok"
+	StatusError   = "error"
+	StatusUnknown = "unknown"
+)
+
+// Tool classes: what kind of thing the tool does, as far as its name and
+// arguments say.
+const (
+	ClassShell = "shell"
+	ClassFile  = "file"
+	ClassMCP   = "mcp"
+	ClassWeb   = "web"
+	ClassOther = "other"
+)
+
+// Notes (Record.Truncated) say which parts of a record were cut or could not
+// be read.
+const (
+	NoteInput     = "input"      // the hook input was larger than the limit or not JSON; only what was readable is here
+	NoteArgs      = "args"       // the recorded arguments (--record-args) were cut
+	NoteSummary   = "summary"    // the summary was cut
+	NoteTool      = "tool"       // the tool name was cut
+	NoteDigestRaw = "digest-raw" // the arguments could not be canonicalized; the digest covers their raw bytes
+)
+
+// Limits on what one record holds, in bytes.
+const (
+	MaxTool    = 128
+	MaxSummary = 256
+	MaxID      = 256
+	MaxArgs    = 4096
+)
+
+// Record is one line of the action log. Times are RFC 3339 UTC with
+// sub-second precision.
+type Record struct {
+	V     int    `json:"v"`
+	Time  string `json:"time"`
+	Phase string `json:"phase"`
+	// Event is the event name as the agent calls it ("PreToolUse",
+	// "preToolUse", "BeforeTool", "tool.execute.before"), when the hook
+	// was given one.
+	Event string `json:"event,omitempty"`
+	// Kind is the agent's catalog kind or integrate name (claude-code,
+	// codex, cursor, ...).
+	Kind string `json:"kind,omitempty"`
+	Host string `json:"host,omitempty"`
+	// TagID and LaunchID join the record to the launch that started or
+	// attached to the agent: they come from the agent's environment ('run',
+	// 'wrap') or from the attach marker of the session. Both are claims
+	// until 'reconcile' checks them against the launch.
+	TagID     string `json:"tag_id,omitempty"`
+	LaunchID  string `json:"launch_id,omitempty"`
+	SessionID string `json:"session_id,omitempty"`
+	// CallID is the agent's own id of the tool call, when it gives one: it
+	// pairs the pre and the post record.
+	CallID string `json:"call_id,omitempty"`
+	Tool   string `json:"tool"`
+	Class  string `json:"tool_class,omitempty"`
+	// MCPServer and MCPTool are set for a tool of an MCP server.
+	MCPServer string `json:"mcp_server,omitempty"`
+	MCPTool   string `json:"mcp_tool,omitempty"`
+	// ArgsSHA256 is the SHA-256 of the canonical arguments (see Canonical),
+	// ArgsBytes their length. A digest of arguments that are easy to guess
+	// ("ls") is easy to reverse: it is a fingerprint, not a secret.
+	ArgsSHA256 string `json:"args_sha256,omitempty"`
+	ArgsBytes  int    `json:"args_bytes,omitempty"`
+	// Summary is the command's first word, the file path, the web host, or
+	// "<server>/<tool>" for MCP.
+	Summary string `json:"summary,omitempty"`
+	// Args are the arguments in clear, only with 'hook --record-args', cut
+	// at MaxArgs bytes.
+	Args string `json:"args,omitempty"`
+	// Decision is Allow, Deny or Ask: what the hook decided. Status and
+	// ExitCode say how a finished tool call ended (post records).
+	Decision  string   `json:"decision"`
+	Status    string   `json:"status,omitempty"`
+	ExitCode  *int     `json:"exit_code,omitempty"`
+	Truncated []string `json:"truncated,omitempty"`
+}
+
+// Path returns $AGENT_TAG_ACTION_LOG, or actions.jsonl next to the launch
+// log's directory (".../agent-tag/actions.jsonl" for the default
+// directories).
+func Path(markerDir string) string {
+	if v := os.Getenv(EnvPath); v != "" {
+		return v
+	}
+	return filepath.Join(filepath.Dir(markerDir), FileName)
+}
+
+// Append writes r as one line. The file is created with mode 0600 (and its
+// directory with 0700) and rotated once it exceeds 10 MiB. Concurrent hooks
+// (an agent runs tool calls in parallel) do not interleave lines: a record is
+// one write.
+func Append(path string, r Record) error {
+	r.V = Version
+	line, err := json.Marshal(r)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	if fi, err := os.Stat(path); err == nil && fi.Size() >= maxSize {
+		if err := os.Rename(path, path+".1"); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+	} else if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o600)
+	if err != nil {
+		return err
+	}
+	if _, err := f.Write(append(line, '\n')); err != nil {
+		f.Close()
+		return err
+	}
+	return f.Close()
+}
+
+var (
+	launchIDRe = regexp.MustCompile(`^[0-9a-f]{32}$`)
+	tagIDRe    = regexp.MustCompile(`^agt2?_[0-9a-f]+_[0-9a-f]+$`)
+	digestRe   = regexp.MustCompile(`^[0-9a-f]{64}$`)
+)
+
+// ValidLaunchID reports whether s is a launch id: 32 lowercase hex digits.
+func ValidLaunchID(s string) bool { return launchIDRe.MatchString(s) }
+
+// ValidTagID reports whether s has the shape of a tag id.
+func ValidTagID(s string) bool { return tagIDRe.MatchString(s) }
+
+// Decode parses and validates one line of an action log. It is strict about
+// the shape, so a reader (reconcile, report, a dashboard) never has to
+// handle a record that is not what this package writes: a line that is not a
+// record, of another version, or with an out-of-range member is an error.
+func Decode(line []byte) (Record, time.Time, error) {
+	var r Record
+	if err := json.Unmarshal(line, &r); err != nil {
+		return r, time.Time{}, fmt.Errorf("not an action record: %w", err)
+	}
+	if r.V != Version {
+		return r, time.Time{}, fmt.Errorf("unsupported action record version %d", r.V)
+	}
+	at, err := time.Parse(time.RFC3339Nano, r.Time)
+	if err != nil {
+		return r, at, fmt.Errorf("time: %w", err)
+	}
+	switch {
+	case r.Phase != Pre && r.Phase != Post:
+		return r, at, fmt.Errorf("unknown phase %q", r.Phase)
+	case r.Decision != Allow && r.Decision != Deny && r.Decision != Ask:
+		return r, at, fmt.Errorf("unknown decision %q", r.Decision)
+	case r.Tool == "":
+		return r, at, errors.New("no tool name")
+	case r.LaunchID != "" && !ValidLaunchID(r.LaunchID):
+		return r, at, fmt.Errorf("launch_id %q is not 32 lowercase hex digits", r.LaunchID)
+	case r.TagID != "" && !ValidTagID(r.TagID):
+		return r, at, fmt.Errorf("tag_id %q is not a tag id", r.TagID)
+	case r.ArgsSHA256 != "" && !digestRe.MatchString(r.ArgsSHA256):
+		return r, at, fmt.Errorf("args_sha256 %q is not 64 lowercase hex digits", r.ArgsSHA256)
+	case r.Status != "" && r.Status != StatusOK && r.Status != StatusError && r.Status != StatusUnknown:
+		return r, at, fmt.Errorf("unknown status %q", r.Status)
+	}
+	return r, at, nil
+}
+
+// Clean makes text from an agent safe for a log line that people and log
+// shippers read: invalid UTF-8, control characters (a newline would forge a
+// log line, an escape sequence would drive a terminal) and format characters
+// (bidirectional overrides, zero-width characters) are dropped, and the result
+// is cut at max bytes on a character boundary. It reports whether it cut.
+func Clean(s string, max int) (string, bool) {
+	var b strings.Builder
+	cut := false
+	for i, w := 0, 0; i < len(s); i += w {
+		r, size := utf8.DecodeRuneInString(s[i:])
+		w = size
+		if r == utf8.RuneError {
+			continue // invalid UTF-8, which a JSON decoder has already turned into U+FFFD
+		}
+		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) || r == ' ' || r == ' ' {
+			continue
+		}
+		if b.Len()+size > max {
+			cut = true
+			break
+		}
+		b.WriteRune(r)
+	}
+	return b.String(), cut
+}

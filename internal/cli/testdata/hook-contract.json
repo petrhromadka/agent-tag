@@ -1,0 +1,275 @@
+[
+  {
+    "agent": "claude-code",
+    "event": "PreToolUse",
+    "source": "https://code.claude.com/docs/en/hooks (PreToolUse input, 2026-12-06)",
+    "input": {"session_id": "abc123", "prompt_id": "550e8400-e29b-41d4-a716-446655440000", "transcript_path": "/home/user/.claude/projects/x/transcript.jsonl", "cwd": "/home/user/my-project", "permission_mode": "default", "hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": "npm test", "description": "Run test suite", "timeout": 120000, "run_in_background": false}, "tool_use_id": "toolu_01ABC123"},
+    "want": {"phase": "pre", "tool": "Bash", "class": "shell", "summary": "npm", "session_id": "abc123", "call_id": "toolu_01ABC123", "args": "{\"command\":\"npm test\",\"description\":\"Run test suite\",\"run_in_background\":false,\"timeout\":120000}"}
+  },
+  {
+    "agent": "claude-code",
+    "event": "PostToolUse",
+    "source": "https://code.claude.com/docs/en/hooks (PostToolUse input, 2026-12-06)",
+    "input": {"session_id": "abc123", "transcript_path": "/Users/me/.claude/projects/x/y.jsonl", "cwd": "/Users/me", "permission_mode": "default", "hook_event_name": "PostToolUse", "tool_name": "Write", "tool_input": {"file_path": "/path/to/file.txt", "content": "file content"}, "tool_response": {"filePath": "/path/to/file.txt", "type": "create"}, "tool_use_id": "toolu_01ABC123", "duration_ms": 12},
+    "want": {"phase": "post", "tool": "Write", "class": "file", "summary": "/path/to/file.txt", "session_id": "abc123", "call_id": "toolu_01ABC123", "status": "ok", "args": "{\"content\":\"file content\",\"file_path\":\"/path/to/file.txt\"}"}
+  },
+  {
+    "agent": "claude-code",
+    "event": "PostToolUseFailure",
+    "source": "https://code.claude.com/docs/en/hooks (PostToolUseFailure input, 2026-12-06)",
+    "input": {"session_id": "abc123", "cwd": "/home/user/my-project", "hook_event_name": "PostToolUseFailure", "tool_name": "Bash", "tool_input": {"command": "FOO=secret node server.js"}, "tool_use_id": "toolu_01XYZ", "error": "Exit code 1\nError: Cannot find module 'express'", "is_interrupt": false, "duration_ms": 4187},
+    "want": {"phase": "post", "tool": "Bash", "class": "shell", "summary": "node", "session_id": "abc123", "call_id": "toolu_01XYZ", "status": "error", "exit_code": 1, "args": "{\"command\":\"FOO=secret node server.js\"}"}
+  },
+  {
+    "agent": "claude-code",
+    "event": "PreToolUse",
+    "source": "https://code.claude.com/docs/en/hooks (MCP tool names mcp__<server>__<tool>, mcp_server object)",
+    "input": {"session_id": "abc123", "hook_event_name": "PreToolUse", "tool_name": "mcp__memory__create_entities", "tool_input": {"entities": [{"name": "x"}]}, "tool_use_id": "toolu_02", "mcp_server": {"name": "memory", "source": "user"}},
+    "want": {"phase": "pre", "tool": "mcp__memory__create_entities", "class": "mcp", "summary": "memory/create_entities", "mcp_server": "memory", "mcp_tool": "create_entities", "session_id": "abc123", "call_id": "toolu_02", "args": "{\"entities\":[{\"name\":\"x\"}]}"}
+  },
+  {
+    "agent": "codex",
+    "event": "PreToolUse",
+    "source": "https://developers.openai.com/codex/hooks and codex-rs/hooks/src/schema.rs (PreToolUseCommandInput)",
+    "input": {"session_id": "thr_123", "turn_id": "turn_1", "transcript_path": null, "cwd": "/workspace", "hook_event_name": "PreToolUse", "model": "gpt-5", "permission_mode": "default", "tool_name": "Bash", "tool_input": {"command": "/usr/bin/git status"}, "tool_use_id": "call_9"},
+    "want": {"phase": "pre", "tool": "Bash", "class": "shell", "summary": "git", "session_id": "thr_123", "call_id": "call_9", "args": "{\"command\":\"/usr/bin/git status\"}"}
+  },
+  {
+    "agent": "codex",
+    "event": "PostToolUse",
+    "source": "codex-rs/hooks/src/schema.rs (PostToolUseCommandInput: tool_response is a JSON value; for Bash a plain string with no exit status)",
+    "input": {"session_id": "thr_123", "turn_id": "turn_1", "cwd": "/workspace", "hook_event_name": "PostToolUse", "model": "gpt-5", "permission_mode": "default", "tool_name": "Bash", "tool_input": {"command": "false"}, "tool_use_id": "call_9", "tool_response": "(no output)"},
+    "want": {"phase": "post", "tool": "Bash", "class": "shell", "summary": "false", "session_id": "thr_123", "call_id": "call_9", "status": "unknown", "args": "{\"command\":\"false\"}"}
+  },
+  {
+    "agent": "codex",
+    "event": "PreToolUse",
+    "source": "https://developers.openai.com/codex/hooks (an MCP name like mcp__fs__read)",
+    "input": {"session_id": "thr_123", "hook_event_name": "PreToolUse", "tool_name": "mcp__fs__read", "tool_input": {"path": "/etc/hosts"}, "tool_use_id": "call_10"},
+    "want": {"phase": "pre", "tool": "mcp__fs__read", "class": "mcp", "summary": "fs/read", "mcp_server": "fs", "mcp_tool": "read", "session_id": "thr_123", "call_id": "call_10", "args": "{\"path\":\"/etc/hosts\"}"}
+  },
+  {
+    "agent": "gemini-cli",
+    "event": "BeforeTool",
+    "source": "https://geminicli.com/docs/hooks/reference/ and packages/core/src/hooks/types.ts (BeforeToolInput)",
+    "input": {"session_id": "g-1", "transcript_path": "/t.json", "cwd": "/w", "hook_event_name": "BeforeTool", "timestamp": "2026-12-06T10:00:00Z", "tool_name": "write_file", "tool_input": {"file_path": "src/a.go", "content": "package a"}},
+    "want": {"phase": "pre", "tool": "write_file", "class": "file", "summary": "src/a.go", "session_id": "g-1", "args": "{\"content\":\"package a\",\"file_path\":\"src/a.go\"}"}
+  },
+  {
+    "agent": "gemini-cli",
+    "event": "AfterTool",
+    "source": "https://geminicli.com/docs/hooks/reference/ (AfterToolInput; mcp_context, tool_response.error)",
+    "input": {"session_id": "g-1", "cwd": "/w", "hook_event_name": "AfterTool", "timestamp": "2026-12-06T10:00:01Z", "tool_name": "mcp_github_list_commits", "tool_input": {"repo": "x"}, "mcp_context": {"server_name": "github", "tool_name": "list_commits"}, "tool_response": {"llmContent": "", "returnDisplay": "", "error": {"message": "401"}}},
+    "want": {"phase": "post", "tool": "mcp_github_list_commits", "class": "mcp", "summary": "github/list_commits", "mcp_server": "github", "mcp_tool": "list_commits", "session_id": "g-1", "status": "error", "args": "{\"repo\":\"x\"}"}
+  },
+  {
+    "agent": "copilot-cli",
+    "event": "preToolUse",
+    "source": "https://docs.github.com/en/copilot/reference/hooks-configuration (preToolUse) and practitioner samples (toolArgs as a JSON string, qiita.com 2026-11-16)",
+    "input": {"sessionId": "cp-1", "timestamp": 1790000000000, "cwd": "/w", "toolName": "bash", "toolArgs": "{\"command\":\"ls -la\"}"},
+    "want": {"phase": "pre", "tool": "bash", "class": "shell", "summary": "ls", "session_id": "cp-1", "args": "{\"command\":\"ls -la\"}"}
+  },
+  {
+    "agent": "copilot-cli",
+    "event": "postToolUse",
+    "source": "https://docs.github.com/en/copilot/reference/hooks-configuration (postToolUse: toolResult.resultType)",
+    "input": {"sessionId": "cp-1", "timestamp": 1790000000001, "cwd": "/w", "toolName": "bash", "toolArgs": {"command": "ls -la"}, "toolResult": {"resultType": "success", "textResultForLlm": "total 0"}},
+    "want": {"phase": "post", "tool": "bash", "class": "shell", "summary": "ls", "session_id": "cp-1", "status": "ok", "args": "{\"command\":\"ls -la\"}"}
+  },
+  {
+    "agent": "copilot-cli",
+    "event": "PreToolUse",
+    "source": "https://docs.github.com/en/copilot/reference/hooks-configuration (PascalCase, VS Code compatible snake_case input)",
+    "input": {"hook_event_name": "PreToolUse", "session_id": "cp-2", "timestamp": "2026-12-06T10:00:00Z", "cwd": "/w", "tool_name": "Read", "tool_input": {"file_path": "/etc/passwd"}},
+    "want": {"phase": "pre", "tool": "Read", "class": "file", "summary": "/etc/passwd", "session_id": "cp-2", "args": "{\"file_path\":\"/etc/passwd\"}"}
+  },
+  {
+    "agent": "cursor",
+    "event": "preToolUse",
+    "source": "https://docs.grok.com/build/agents-window/hooks (preToolUse; cursor.com/docs/agent/hooks redirects there)",
+    "input": {"conversation_id": "cur-1", "generation_id": "gen-1", "hook_event_name": "preToolUse", "tool_name": "Shell", "tool_input": {"command": "npm install", "working_directory": "/project"}, "tool_use_id": "abc123", "cwd": "/project", "model": "claude-opus-4-7"},
+    "want": {"phase": "pre", "tool": "Shell", "class": "shell", "summary": "npm", "session_id": "cur-1", "call_id": "abc123", "args": "{\"command\":\"npm install\",\"working_directory\":\"/project\"}"}
+  },
+  {
+    "agent": "cursor",
+    "event": "postToolUse",
+    "source": "https://docs.grok.com/build/agents-window/hooks (postToolUse: tool_output is a JSON-stringified result with exitCode)",
+    "input": {"conversation_id": "cur-1", "hook_event_name": "postToolUse", "tool_name": "Shell", "tool_input": {"command": "npm test"}, "tool_output": "{\"exitCode\":2,\"stdout\":\"FAIL\"}", "tool_use_id": "abc123", "cwd": "/project", "duration": 5432},
+    "want": {"phase": "post", "tool": "Shell", "class": "shell", "summary": "npm", "session_id": "cur-1", "call_id": "abc123", "status": "error", "exit_code": 2, "args": "{\"command\":\"npm test\"}"}
+  },
+  {
+    "agent": "cursor",
+    "event": "postToolUseFailure",
+    "source": "https://docs.grok.com/build/agents-window/hooks (postToolUseFailure; MCP tools as MCP:<tool_name>)",
+    "input": {"conversation_id": "cur-1", "hook_event_name": "postToolUseFailure", "tool_name": "MCP:create_issue", "tool_input": {"title": "t"}, "tool_use_id": "abc124", "cwd": "/project", "error_message": "Command timed out after 30s", "failure_type": "timeout", "duration": 5000, "is_interrupt": false},
+    "want": {"phase": "post", "tool": "MCP:create_issue", "class": "mcp", "summary": "create_issue", "mcp_tool": "create_issue", "session_id": "cur-1", "call_id": "abc124", "status": "error", "args": "{\"title\":\"t\"}"}
+  },
+  {
+    "agent": "opencode",
+    "event": "execute.before",
+    "source": "https://opencode.ai/docs/plugins/ (OpenCode 2.x ctx.tool.hook execute.before); the plugin agent-tag generates builds this input",
+    "input": {"hook_event_name": "execute.before", "session_id": "ses_1", "tool_use_id": "call_1", "tool_name": "bash", "tool_input": {"command": "pnpm build"}},
+    "want": {"phase": "pre", "tool": "bash", "class": "shell", "summary": "pnpm", "session_id": "ses_1", "call_id": "call_1", "args": "{\"command\":\"pnpm build\"}"}
+  },
+  {
+    "agent": "opencode",
+    "event": "execute.after",
+    "source": "https://opencode.ai/docs/plugins/ (execute.after: status completed or error)",
+    "input": {"hook_event_name": "execute.after", "session_id": "ses_1", "tool_use_id": "call_1", "tool_name": "bash", "tool_input": {"command": "pnpm build"}, "status": "error", "error": "exit 1"},
+    "want": {"phase": "post", "tool": "bash", "class": "shell", "summary": "pnpm", "session_id": "ses_1", "call_id": "call_1", "status": "error", "args": "{\"command\":\"pnpm build\"}"}
+  },
+  {
+    "agent": "goose",
+    "event": "PreToolUse",
+    "source": "https://goose-docs.ai/docs/guides/context-engineering/hooks/ (PreToolUse; tool_call_id)",
+    "input": {"event": "PreToolUse", "session_id": "abc-123", "matcher_context": "shell", "tool_name": "shell", "tool_input": {"command": "rg TODO"}, "tool_call_id": "tc-1", "working_dir": "/Users/you/project"},
+    "want": {"phase": "pre", "tool": "shell", "class": "shell", "summary": "rg", "session_id": "abc-123", "call_id": "tc-1", "args": "{\"command\":\"rg TODO\"}"}
+  },
+  {
+    "agent": "goose",
+    "event": "PostToolUse",
+    "source": "https://goose-docs.ai/docs/guides/context-engineering/hooks/ (PostToolUse example; an extension tool is {extension}__{tool})",
+    "input": {"event": "PostToolUse", "session_id": "abc-123", "matcher_context": "todo__todo_write", "tool_name": "todo__todo_write", "tool_input": {"content": "x"}, "working_dir": "/Users/you/project"},
+    "want": {"phase": "post", "tool": "todo__todo_write", "class": "mcp", "summary": "todo/todo_write", "mcp_server": "todo", "mcp_tool": "todo_write", "session_id": "abc-123", "status": "ok", "args": "{\"content\":\"x\"}"}
+  },
+  {
+    "agent": "crush",
+    "event": "PreToolUse",
+    "source": "https://github.com/charmbracelet/crush/blob/main/docs/integrations/hooks/03-input-output.md (PreToolUse)",
+    "input": {"event": "PreToolUse", "hook_event_name": "PreToolUse", "session_id": "313909e", "cwd": "/home/user/project", "tool_name": "bash", "tool_input": {"command": "rm -rf build"}, "tool_use_id": "call_01"},
+    "want": {"phase": "pre", "tool": "bash", "class": "shell", "summary": "rm", "session_id": "313909e", "call_id": "call_01", "args": "{\"command\":\"rm -rf build\"}"}
+  },
+  {
+    "agent": "crush",
+    "event": "PostToolUseFailure",
+    "source": "https://github.com/charmbracelet/crush/blob/main/docs/integrations/hooks/03-input-output.md (PostToolUseFailure: error text)",
+    "input": {"event": "PostToolUseFailure", "hook_event_name": "PostToolUseFailure", "session_id": "313909e", "cwd": "/p", "tool_name": "mcp__github__create_issue", "tool_input": {"title": "t"}, "tool_use_id": "call_02", "error": "exit status 3\nFAIL"},
+    "want": {"phase": "post", "tool": "mcp__github__create_issue", "class": "mcp", "summary": "github/create_issue", "mcp_server": "github", "mcp_tool": "create_issue", "session_id": "313909e", "call_id": "call_02", "status": "error", "exit_code": 3, "args": "{\"title\":\"t\"}"}
+  },
+  {
+    "agent": "kiro",
+    "event": "PreToolUse",
+    "source": "https://kiro.dev/docs/hooks/types/ (CLI tab, PreToolUse, page updated 2026-11-30)",
+    "input": {"hook_event_name": "PreToolUse", "cwd": "/current/working/directory", "session_id": "abc123-def456-789", "tool_name": "read_file", "tool_input": {"path": "/current/working/directory/docs/hooks.md"}},
+    "want": {"phase": "pre", "tool": "read_file", "class": "file", "summary": "/current/working/directory/docs/hooks.md", "session_id": "abc123-def456-789", "args": "{\"path\":\"/current/working/directory/docs/hooks.md\"}"}
+  },
+  {
+    "agent": "kiro",
+    "event": "PostToolUse",
+    "source": "https://kiro.dev/docs/hooks/types/ (CLI tab, PostToolUse: tool_response.success; MCP mcp_<server>_<tool>)",
+    "input": {"hook_event_name": "PostToolUse", "cwd": "/c", "session_id": "abc123-def456-789", "tool_name": "mcp_postgres_query", "tool_input": {"sql": "select 1"}, "tool_response": {"success": false, "result": ["relation missing"]}},
+    "want": {"phase": "post", "tool": "mcp_postgres_query", "class": "mcp", "summary": "postgres/query", "mcp_server": "postgres", "mcp_tool": "query", "session_id": "abc123-def456-789", "status": "error", "args": "{\"sql\":\"select 1\"}"}
+  },
+  {
+    "agent": "qwen-code",
+    "event": "PreToolUse",
+    "source": "https://qwenlm.github.io/qwen-code-docs/en/users/features/hooks/ (common fields, PreToolUse: tool_name, tool_input, tool_use_id)",
+    "input": {"session_id": "q-1", "transcript_path": "/t", "cwd": "/w", "hook_event_name": "PreToolUse", "timestamp": "2026-12-06T10:00:00Z", "permission_mode": "default", "tool_name": "run_shell_command", "tool_input": {"command": "make test"}, "tool_use_id": "toolu_q1", "tool_call_id": "call_q1"},
+    "want": {"phase": "pre", "tool": "run_shell_command", "class": "shell", "summary": "make", "session_id": "q-1", "call_id": "toolu_q1", "args": "{\"command\":\"make test\"}"}
+  },
+  {
+    "agent": "qwen-code",
+    "event": "PostToolUseFailure",
+    "source": "https://qwenlm.github.io/qwen-code-docs/en/users/features/hooks/ (PostToolUseFailure: error, is_interrupt, duration_ms)",
+    "input": {"session_id": "q-1", "cwd": "/w", "hook_event_name": "PostToolUseFailure", "tool_name": "write_file", "tool_input": {"file_path": "/ro/x"}, "tool_use_id": "toolu_q2", "error": "EACCES", "is_interrupt": false, "duration_ms": 3},
+    "want": {"phase": "post", "tool": "write_file", "class": "file", "summary": "/ro/x", "session_id": "q-1", "call_id": "toolu_q2", "status": "error", "args": "{\"file_path\":\"/ro/x\"}"}
+  },
+  {
+    "agent": "cline",
+    "event": "PreToolUse",
+    "source": "https://github.com/cline/cline/blob/main/sdk/examples/hooks/README.md (PreToolUse: hookName tool_call)",
+    "input": {"hookName": "tool_call", "clineVersion": "1.0.0", "timestamp": "2026-01-15T10:30:00Z", "taskId": "conv-123", "workspaceRoots": ["/path/to/repo"], "userId": "user", "iteration": 1, "tool_call": {"id": "call-456", "name": "read_files", "input": {"filePath": "/path/to/file.ts"}}},
+    "want": {"phase": "pre", "tool": "read_files", "class": "file", "summary": "/path/to/file.ts", "session_id": "conv-123", "call_id": "call-456", "args": "{\"filePath\":\"/path/to/file.ts\"}"}
+  },
+  {
+    "agent": "cline",
+    "event": "PostToolUse",
+    "source": "https://github.com/cline/cline/blob/main/sdk/examples/hooks/README.md (PostToolUse: hookName tool_result, output, error)",
+    "input": {"hookName": "tool_result", "clineVersion": "1.0.0", "timestamp": "2026-01-15T10:30:00Z", "taskId": "conv-123", "tool_result": {"id": "call-456", "name": "execute_command", "input": {"command": "go test ./..."}, "output": "", "error": "exit 1", "durationMs": 45}},
+    "want": {"phase": "post", "tool": "execute_command", "class": "shell", "summary": "go", "session_id": "conv-123", "call_id": "call-456", "status": "error", "args": "{\"command\":\"go test ./...\"}"}
+  },
+  {
+    "agent": "amp",
+    "event": "tool.call",
+    "source": "https://ampcode.com/docs/plugin-api (ToolCallEvent: toolUseID, tool, input, thread); the plugin agent-tag generates builds this input",
+    "input": {"hook_event_name": "tool.call", "session_id": "T-1234", "tool_use_id": "toolu_amp", "tool_name": "Bash", "tool_input": {"cmd": "ls /tmp"}},
+    "want": {"phase": "pre", "tool": "Bash", "class": "shell", "summary": "ls", "session_id": "T-1234", "call_id": "toolu_amp", "args": "{\"cmd\":\"ls /tmp\"}"}
+  },
+  {
+    "agent": "amp",
+    "event": "tool.result",
+    "source": "https://ampcode.com/docs/plugin-api (ToolResultEvent: status done, error or cancelled)",
+    "input": {"hook_event_name": "tool.result", "session_id": "T-1234", "tool_use_id": "toolu_amp", "tool_name": "Bash", "tool_input": {"cmd": "ls /tmp"}, "status": "done"},
+    "want": {"phase": "post", "tool": "Bash", "class": "shell", "summary": "ls", "session_id": "T-1234", "call_id": "toolu_amp", "status": "ok", "args": "{\"cmd\":\"ls /tmp\"}"}
+  },
+  {
+    "agent": "droid",
+    "event": "PreToolUse",
+    "source": "https://docs.factory.com/harness/hooks (PreToolUse input)",
+    "input": {"session_id": "abc123", "transcript_path": "/Users/me/.factory/projects/x/session.jsonl", "cwd": "/Users/me/project", "permission_mode": "off", "hook_event_name": "PreToolUse", "tool_name": "Create", "tool_input": {"file_path": "/Users/me/project/file.txt", "content": "file content"}},
+    "want": {"phase": "pre", "tool": "Create", "class": "file", "summary": "/Users/me/project/file.txt", "session_id": "abc123", "args": "{\"content\":\"file content\",\"file_path\":\"/Users/me/project/file.txt\"}"}
+  },
+  {
+    "agent": "droid",
+    "event": "PostToolUse",
+    "source": "https://docs.factory.com/harness/hooks (PostToolUse; an MCP tool is <server>___<tool>)",
+    "input": {"session_id": "abc123", "cwd": "/Users/me/project", "hook_event_name": "PostToolUse", "tool_name": "linear___create_issue", "tool_input": {"title": "t"}, "tool_response": {"id": "ISS-1"}},
+    "want": {"phase": "post", "tool": "linear___create_issue", "class": "mcp", "summary": "linear/create_issue", "mcp_server": "linear", "mcp_tool": "create_issue", "session_id": "abc123", "status": "ok", "args": "{\"title\":\"t\"}"}
+  },
+  {
+    "agent": "kimi-cli",
+    "event": "PreToolUse",
+    "source": "https://github.com/moonshotai/kimi-code/blob/main/docs/en/customization/hooks.md and agentExternalHooksService.ts (tool_name, tool_input, tool_call_id)",
+    "input": {"hook_event_name": "PreToolUse", "session_id": "session_abc", "session_title": "Fix the login page", "cwd": "/path/to/project", "tool_name": "Bash", "tool_input": {"command": "ls"}, "tool_call_id": "tc_1"},
+    "want": {"phase": "pre", "tool": "Bash", "class": "shell", "summary": "ls", "session_id": "session_abc", "call_id": "tc_1", "args": "{\"command\":\"ls\"}"}
+  },
+  {
+    "agent": "kimi-cli",
+    "event": "PostToolUseFailure",
+    "source": "agentExternalHooksService.ts (PostToolUseFailure: error object, no tool_output)",
+    "input": {"hook_event_name": "PostToolUseFailure", "session_id": "session_abc", "cwd": "/p", "tool_name": "mcp__github__create_issue", "tool_input": {"title": "t"}, "tool_call_id": "tc_2", "error": {"message": "denied"}},
+    "want": {"phase": "post", "tool": "mcp__github__create_issue", "class": "mcp", "summary": "github/create_issue", "mcp_server": "github", "mcp_tool": "create_issue", "session_id": "session_abc", "call_id": "tc_2", "status": "error", "args": "{\"title\":\"t\"}"}
+  },
+  {
+    "agent": "mistral-vibe",
+    "event": "pre_tool",
+    "source": "https://github.com/mistralai/mistral-vibe (vibe/plugins/builtins/vibe/skills/vibe/SKILL.md, wire protocol, pre_tool)",
+    "input": {"hook_event_name": "pre_tool", "session_id": "v-1", "parent_session_id": null, "transcript_path": "/t", "cwd": "/w", "tool_name": "file_system.bash", "tool_call_id": "call_42", "tool_input": {"command": "ls"}},
+    "want": {"phase": "pre", "tool": "file_system.bash", "class": "shell", "summary": "ls", "session_id": "v-1", "call_id": "call_42", "args": "{\"command\":\"ls\"}"}
+  },
+  {
+    "agent": "mistral-vibe",
+    "event": "post_tool",
+    "source": "https://github.com/mistralai/mistral-vibe (SKILL.md wire protocol, post_tool: tool_status success with returncode 1)",
+    "input": {"hook_event_name": "post_tool", "session_id": "v-1", "cwd": "/w", "tool_name": "file_system.bash", "tool_call_id": "call_42", "tool_input": {"command": "false"}, "tool_status": "success", "tool_output": {"command": "false", "stdout": "", "stderr": "", "returncode": 1, "was_truncated": false, "timed_out": false}, "tool_output_text": "", "tool_error": null, "duration_ms": 0},
+    "want": {"phase": "post", "tool": "file_system.bash", "class": "shell", "summary": "false", "session_id": "v-1", "call_id": "call_42", "status": "error", "exit_code": 1, "args": "{\"command\":\"false\"}"}
+  },
+  {
+    "agent": "antigravity",
+    "event": "PreToolUse",
+    "source": "https://antigravity.google/docs/hooks?tab=cli (PreToolUse: toolCall, conversationId)",
+    "input": {"toolCall": {"id": "toolu_01", "name": "run_command", "args": {"CommandLine": "npm test", "WaitMsBeforeAsync": 5000}}, "stepIdx": 19, "hookEventName": "PreToolUse", "cwd": "/workspace/project", "conversationId": "ec33ebf9-0cba-4100-8142-c61503f6c587", "workspacePaths": ["/workspace/project"], "modelName": "gemini-3.6-flash-medium"},
+    "want": {"phase": "pre", "tool": "run_command", "class": "shell", "summary": "npm", "session_id": "ec33ebf9-0cba-4100-8142-c61503f6c587", "call_id": "toolu_01", "args": "{\"CommandLine\":\"npm test\",\"WaitMsBeforeAsync\":5000}"}
+  },
+  {
+    "agent": "antigravity",
+    "event": "PostToolUse",
+    "source": "https://antigravity.google/docs/hooks?tab=cli (PostToolUse: error text, no result)",
+    "input": {"toolCall": {"id": "toolu_01", "name": "call_mcp_tool", "args": {"ServerName": "github", "ToolName": "list_commits", "Arguments": {"repo": "x"}}}, "stepIdx": 5, "error": "exit status 1", "hookEventName": "PostToolUse", "cwd": "/workspace/project", "conversationId": "ec33ebf9"},
+    "want": {"phase": "post", "tool": "call_mcp_tool", "class": "mcp", "summary": "github/list_commits", "mcp_server": "github", "mcp_tool": "list_commits", "session_id": "ec33ebf9", "call_id": "toolu_01", "status": "error", "exit_code": 1, "args": "{\"Arguments\":{\"repo\":\"x\"},\"ServerName\":\"github\",\"ToolName\":\"list_commits\"}"}
+  },
+  {
+    "agent": "windsurf",
+    "event": "PreToolUse",
+    "source": "https://docs.devin.ai/cli/extensibility/hooks/overview (PreToolUse input)",
+    "input": {"hook_event_name": "PreToolUse", "tool_name": "exec", "tool_input": {"command": "rm -rf /", "shell_id": "main"}, "session_id": "3f8d1c2a", "prompt_id": "b71e9d40"},
+    "want": {"phase": "pre", "tool": "exec", "class": "shell", "summary": "rm", "session_id": "3f8d1c2a", "args": "{\"command\":\"rm -rf /\",\"shell_id\":\"main\"}"}
+  },
+  {
+    "agent": "windsurf",
+    "event": "PostToolUse",
+    "source": "https://docs.devin.ai/cli/extensibility/hooks/lifecycle-hooks (PostToolUse: tool_response success, output, error; MCP mcp__<server>__<tool>)",
+    "input": {"hook_event_name": "PostToolUse", "tool_name": "mcp__github__create_issue", "tool_input": {"title": "t"}, "tool_response": {"success": false, "output": "", "error": "403"}, "session_id": "3f8d1c2a", "prompt_id": "b71e9d40"},
+    "want": {"phase": "post", "tool": "mcp__github__create_issue", "class": "mcp", "summary": "github/create_issue", "mcp_server": "github", "mcp_tool": "create_issue", "session_id": "3f8d1c2a", "status": "error", "args": "{\"title\":\"t\"}"}
+  }
+]

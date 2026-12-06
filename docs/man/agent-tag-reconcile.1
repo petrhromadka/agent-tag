@@ -15,6 +15,9 @@ agents run untagged. \-\-input reads exported files (formats: defender, elastic,
 logs) and \-\-push sends the verdicts to its targets (see docs/connectors.md).
 .SH OPTIONS
 .TP
+\fB\-\-action\-log\fR \fIvalue\fR
+join this action log (JSON lines of 'agent\-tag hook', actions.jsonl) with the launches, to show the tool calls of each (repeatable; '\-' reads stdin)
+.TP
 \fB\-\-catalog\fR \fIstring\fR
 agent catalog file (default: the built\-in catalog, catalog/agents.json)
 .TP

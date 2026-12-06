@@ -1,0 +1,29 @@
+.TH AGENT\-TAG\-HOOK 1 "" "agent-tag" "agent-tag manual"
+.SH NAME
+agent\-tag\-hook \- record an agent's tool call in the action log, from its tool hooks
+.SH SYNOPSIS
+.B agent\-tag
+hook <pre|post|event> [\-\-agent <kind>] [\-\-tag <id>] [\-\-record\-args]
+.SH DESCRIPTION
+.PP
+Run from an agent's tool hooks ('agent\-tag integrate <agent> \-\-audit' prints the configuration).
+Reads the hook input on stdin and appends one record per tool call to the action log. It never
+blocks a tool call, writes nothing to stdout and always exits 0.
+.SH OPTIONS
+.TP
+\fB\-\-agent\fR \fIstring\fR
+the agent the hook belongs to, as a catalog kind (claude\-code, codex, cursor, ...): selects how its hook input is read
+.TP
+\fB\-\-record\-args\fR
+also record the tool arguments in clear (default: a SHA\-256 digest and a short summary only)
+.TP
+\fB\-\-tag\fR \fIstring\fR
+the tag id to record when the agent's environment and the attach marker name none
+.SH EXAMPLES
+.nf
+.RS
+agent\-tag hook pre \-\-agent claude\-code
+.RE
+.fi
+.SH SEE ALSO
+.BR agent\-tag (1)

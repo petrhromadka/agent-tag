@@ -141,3 +141,105 @@ func TestPlansAreComplete(t *testing.T) {
 		}
 	}
 }
+
+// Every catalog agent states whether it has tool-call hooks: an agent that has
+// them names the vendor documentation and the events, an agent that has none
+// says why, and an agent without any hook or plugin cannot have tool hooks
+// generated for it.
+func TestToolHooksTable(t *testing.T) {
+	supported := 0
+	for _, s := range Supports() {
+		tl := s.Tools
+		switch {
+		case tl.Supported():
+			supported++
+			if !s.Hooked() {
+				t.Errorf("%s: tool hooks without an attach hook to generate them next to", s.Kind)
+			}
+			if !strings.HasPrefix(tl.Source, "https://") || tl.Note == "" || len(tl.Post) == 0 {
+				t.Errorf("%s: tool hooks need a documentation URL, their limits and an after-tool event: %+v", s.Kind, tl)
+			}
+			seen := map[string]bool{}
+			for _, e := range tl.Events() {
+				if seen[e] || e == "" {
+					t.Errorf("%s: event %q is empty or listed twice", s.Kind, e)
+				}
+				seen[e] = true
+			}
+		default:
+			if tl.Note == "" || tl.Source != "" || tl.Pre != "" || len(tl.Post) > 0 {
+				t.Errorf("%s: an agent without tool hooks says why, and nothing else: %+v", s.Kind, tl)
+			}
+			if s.Hooked() {
+				t.Errorf("%s: has an attach hook and no tool hooks: say what its documentation lacks, or add them", s.Kind)
+			}
+		}
+	}
+	if supported != 17 {
+		t.Errorf("%d agents have tool hooks, want 17 (every hooked agent)", supported)
+	}
+}
+
+// 'integrate --audit' puts one command per tool event into the generated
+// files, with the tag, the agent and (only on request) --record-args, for
+// every agent that has tool hooks, and refuses the others; without --audit
+// nothing of it is generated.
+func TestAuditPlans(t *testing.T) {
+	for _, s := range Supports() {
+		if s.Integrate == "" {
+			o := supportOptions(ClaudeCode, "linux", false)
+			o.Agent, o.Audit = s.Kind, true
+			if _, err := Generate(o); err == nil {
+				t.Errorf("%s: --audit for an agent without a hook was accepted", s.Kind)
+			}
+			continue
+		}
+		for _, osName := range []string{"linux", "darwin", "windows"} {
+			for _, record := range []bool{false, true} {
+				o := supportOptions(s.Integrate, osName, false)
+				o.Audit, o.RecordArgs = true, record
+				plan, err := Generate(o)
+				if err != nil {
+					t.Errorf("%s %s: %v", s.Integrate, osName, err)
+					continue
+				}
+				var joined strings.Builder
+				for _, f := range plan.Files {
+					joined.Write(f.Content)
+				}
+				text := joined.String()
+				for _, e := range s.Tools.Events() {
+					if !strings.Contains(text, e) {
+						t.Errorf("%s %s: the event %s is not in the generated files", s.Integrate, osName, e)
+					}
+				}
+				if strings.Count(text, "hook") < len(s.Tools.Events()) || !strings.Contains(text, testTag) {
+					t.Errorf("%s %s: too few tool hook commands, or no tag", s.Integrate, osName)
+				}
+				if got := strings.Contains(text, "--record-args"); got != record {
+					t.Errorf("%s %s: --record-args in the files is %v, want %v", s.Integrate, osName, got, record)
+				}
+				if !strings.Contains(strings.Join(plan.Notes, "\n"), "Tool hooks (--audit)") {
+					t.Errorf("%s %s: no note about the tool hooks", s.Integrate, osName)
+				}
+				plain, _ := Generate(supportOptions(s.Integrate, osName, false))
+				for _, f := range plain.Files {
+					if strings.Contains(string(f.Content), "ToolUse") || strings.Contains(string(f.Content), "BeforeTool") || strings.Contains(string(f.Content), "tool.") {
+						t.Errorf("%s %s: tool hooks in a plan that did not ask for --audit", s.Integrate, osName)
+					}
+				}
+				if sup := supportOptions(s.Integrate, osName, true); s.Machine && !(s.Integrate == Crush && osName == "windows") {
+					sup.Audit = true
+					if _, err := Generate(sup); err != nil {
+						t.Errorf("%s %s managed: %v", s.Integrate, osName, err)
+					}
+				}
+			}
+		}
+	}
+	o := supportOptions(ClaudeCode, "linux", false)
+	o.RecordArgs = true
+	if _, err := Generate(o); err == nil || !strings.Contains(err.Error(), "--record-args needs --audit") {
+		t.Errorf("--record-args without --audit: %v", err)
+	}
+}

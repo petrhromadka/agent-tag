@@ -1,0 +1,51 @@
+== %USERPROFILE%\.kiro\hooks\agent-tag.json
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "agent-tag-sessionstart",
+      "trigger": "SessionStart",
+      "action": {
+        "type": "command",
+        "command": "\"C:\\Program Files\\agent-tag\\agent-tag.exe\" attach --agent kiro --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef"
+      },
+      "timeout": 30,
+      "enabled": true
+    },
+    {
+      "name": "agent-tag-pretooluse",
+      "trigger": "PreToolUse",
+      "action": {
+        "type": "command",
+        "command": "\"C:\\Program Files\\agent-tag\\agent-tag.exe\" hook PreToolUse --agent kiro --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef"
+      },
+      "timeout": 10,
+      "enabled": true
+    },
+    {
+      "name": "agent-tag-posttooluse",
+      "trigger": "PostToolUse",
+      "action": {
+        "type": "command",
+        "command": "\"C:\\Program Files\\agent-tag\\agent-tag.exe\" hook PostToolUse --agent kiro --tag agt2_56475aa75463474c0285df5dbf2bcab7_0123456789abcdef"
+      },
+      "timeout": 10,
+      "enabled": true
+    }
+  ]
+}
+install: Place it in the global hooks directory; it runs next to workspace hooks.
+
+== Kiro CLI: what this enforces
+enforced: no
+Nothing is enforced: this is a user hook file, which the user can edit, set "enabled": false in, or sidestep with another agent profile; a hook that fails or times out fails open. Kiro has no administrator-owned hook level. This follows the vendor's documentation as read on 2026-12-05; it has not been tested against a live installation.
+
+notes:
+- Kiro CLI 3 is the single kiro-cli binary. The Kiro IDE is another product (Kiro.exe on Windows), and its SessionStart hooks were reported not to run, so it is not covered.
+- The hook shell of Kiro CLI 3 is not documented (2.x used bash -c on Unix and cmd /C on Windows); the command line is quoted for that.
+- SessionStart cannot block. --fail-closed adds the same attach on UserPromptSubmit, where exit status 2 blocks the prompt (Kiro CLI 3.7 or later).
+- kiro-cli --v2 runs the old harness, where only hooks inside an agent profile fire.
+- Kiro documents no OpenTelemetry in the client, so no attributes are set.
+- Tool hooks (--audit): 'C:\Program Files\agent-tag\agent-tag.exe hook' runs on PreToolUse, PostToolUse and appends one record per tool call to the action log, actions.jsonl next to the launch log (docs/audit.md). It observes only: it never blocks a call, writes nothing to stdout and always exits 0. Vendor documentation: https://kiro.dev/docs/hooks/types/. The tool-hook events and their input follow the vendors' documentation as read on 2026-12-06; they have not been tested against a live installation.
+- The action log holds a SHA-256 digest of each tool call's arguments and a short summary (the command's first word, the file path, the web host, the MCP server and tool), not the arguments. Add --record-args to record them in clear.
+- Limit: MCP tools show as mcp_<server>_<tool> with single underscores, which cannot be split reliably; the input names no tool call id.

@@ -154,6 +154,18 @@ time{margin-left:0;flex-basis:100%}
 .stack .c-verdict,.stack .c-owner{grid-column:2;grid-row:1;text-align:right;font-size:13px}
 .stack .c-agent{grid-column:1/-1;grid-row:2;font-weight:600}
 .stack .c-host{grid-column:1/-1;grid-row:3;color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+.tcalls thead{display:none}
+.tcalls,.tcalls tbody{display:block}
+.tcalls tr{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 16px;padding:10px 0;border-bottom:1px solid var(--line)}
+.tcalls tbody tr:last-child{border-bottom:0}
+.tcalls td{display:block;border:0;padding:0;text-align:left}
+.tcalls .t-agent{flex:1 1 0;min-width:0;font-weight:600}
+.tcalls .t-verdict{flex:none;text-align:right}
+.tcalls .t-host{flex:0 0 100%;order:1;color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+.tcalls .t-n{order:2;font-size:14px}
+.tcalls .t-n:before{content:attr(data-label) " ";color:var(--muted);font-size:12.5px;font-weight:400}
+.tcalls .t-tools{flex:0 0 100%;order:3;font-size:13px;overflow-wrap:anywhere}
+.tcalls .t-time{flex:0 0 100%;order:4;color:var(--muted);font-size:12.5px}
 .entity thead{display:none}
 .entity,.entity tbody{display:block}
 .entity tr{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 18px;padding:10px 0;border-bottom:1px solid var(--line)}

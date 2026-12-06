@@ -18,11 +18,15 @@ const claudeSchema = "https://json.schemastore.org/claude-code-settings.json"
 
 func claudePlan(o Options) (*Plan, error) {
 	h := hook{Type: "command", Command: o.Bin, Args: o.attachArgs(ClaudeCode), Timeout: hookTimeout}
+	ev := events(o.FailClosed, h)
+	o.addToolHooks(ev, func(e string) hook {
+		return hook{Type: "command", Command: o.Bin, Args: o.toolArgs(ClaudeCode, e), Timeout: toolHookTimeout}
+	})
 	content, err := marshal(claudeSettings{
 		Schema:                claudeSchema,
 		AllowManagedHooksOnly: o.Managed,
 		Env:                   claudeEnv{OTel: o.otelValue(), Header: o.Header},
-		Hooks:                 events(o.FailClosed, h),
+		Hooks:                 ev,
 	})
 	if err != nil {
 		return nil, err
@@ -63,6 +67,7 @@ func claudePlan(o Options) (*Plan, error) {
 	} else {
 		p.Notes = append(p.Notes, "VS Code extension: its claudeCode.claudeProcessWrapper setting takes a single executable and a .cmd wrapper may not start (Node refuses to spawn batch files without a shell), so no wrapper is generated. The SessionStart hook above also covers the extension, which runs the same claude binary.")
 	}
+	p.Notes = append(p.Notes, o.auditNotes()...)
 	return p, nil
 }
 
