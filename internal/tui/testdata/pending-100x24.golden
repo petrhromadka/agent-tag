@@ -1,4 +1,4 @@
- agent-tag top  │ × 3/7 accounted for         1 Agents   2 Launch log   3 Activity   4 Approvals 3
+ agent-tag top  × 3/7 accounted for           1 Agents   2 Launch log   3 Activity   4 Approvals 3
  3 pending, 1 approved                                 /home/alice/.local/state/agent-tag/approvals
   ASKED        STATE       WHERE    WHAT                                 RULE                 TIMES
 ▶ 11:59:20     ⏸ pending   hook     Bash: git push origin main --force…  git-push                 3

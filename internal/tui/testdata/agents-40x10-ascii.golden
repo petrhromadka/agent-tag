@@ -1,0 +1,10 @@
+ agent-tag top  x 3/7        1  2 3 4:3
+ + 2   ~ 1   x 2   ! 2     sort verdict
+  VERDICTv    AGENT         PID   UPTIME
+> x invalid   relea...     5002   14m00s
+  x invalid   evil         6002    3h00m
+  ! untagged  Claud...     7001    1d02h
+  ! untagged  Aider        7420      48s
+  ~ other     audit...     6001    5m07s
+           n: 1 note | scanned 12:00:00
+ j/k select             ? help  q quit

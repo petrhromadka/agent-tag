@@ -1,0 +1,20 @@
+ agent-tag top  × 3/7 accounted for    1 Agents   2  3  4:3
+ ┌─ agent-tag top: keys ──────────────────────────────────┐
+ │ Verdicts                                               │
+▶│ ✓ mine        a tag of your key holds                  │
+ │ ○ verified    a tag of a key you trust holds           │
+ │ ◇ other       a tag of another trusted owner holds     │
+ │ × invalid     it claims a tag, and the claim does not… │
+ │ ! untagged    a known agent with no agent-tag launcher │
+ │ Move                                                   │
+ │ ↑ ↓  j k      select a row; PgUp PgDn page             │
+─│ Enter  d      full detail of the row                   │─
+ │ Find                                                   │
+ │ f             filter the rows                          │
+ │ /             search; Esc clears it                    │
+ │ Screen                                                 │
+ │ q             quit                                     │
+ ├────────────────────────────────────────────────────────┤
+ │ any key closes, q quits                                │
+ └─ … 7 more keys on a taller screen ─────────────────────┘
+ ↑↓ select  Enter detail  / search          ? help  q quit

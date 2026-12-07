@@ -599,7 +599,7 @@ func (m *Model) runeKey(r rune) Action {
 			m.sortBy = (m.sortBy + 1) % numSorts
 			m.sortRev = false
 			m.reselect(i)
-			m.notice = "sorted by " + sortNames[m.sortBy]
+			m.notice = "sort " + sortNames[m.sortBy]
 		}
 	case 'S':
 		if m.tab == tabAgents {

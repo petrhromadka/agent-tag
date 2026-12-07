@@ -1,0 +1,10 @@
+ agent-tag top  × 3/7        1  2 3 4:3
+ ┌─ agent-tag top: keys ──────────────┐
+ │ ↑ ↓  j k      select a row; PgUp … │E
+▶│ Tab  1 2 3 4  switch tabs          │s
+ │ Enter  d      full detail of the … │m
+ │ f             filter the rows      │h
+ │ /             search; Esc clears … │s
+ │ q             quit                 │s
+ └─ … 11 more ────────────────────────┘
+ ↑↓ select              ? help  q quit

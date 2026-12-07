@@ -1,4 +1,4 @@
- agent-tag top  │ × 3/7 accounted for         1 Agents   2 Launch log   3 Activity   4 Approvals 3
+ agent-tag top  × 3/7 accounted for           1 Agents   2 Launch log   3 Activity   4 Approvals 3
  ✓ 2 mine   ◇ 1 other   × 2 invalid   ! 2 untagged   ▚▚▚▚▚▚▚░░░░░░░▒▒▒███████          sort verdict
   VERDICT▾    AGENT        OWNER          PURPOSE / REASON        TAG                 PID   UPTIME
 ▶ × invalid   release-bot  Platform team  Not a genuine launcher  agt2_56475aa7…     5002   14m00s

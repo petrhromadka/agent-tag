@@ -91,6 +91,7 @@ Linux, macOS and Windows.
 | v80 | Approvals and response, joined: a tool call held by a `require_approval` rule shows "Waiting for a person", "Approved until ...", "Expired" or "Used" on the activity timeline with the request id, rule, message and the whole redacted call, never "Denied" (only deny rules deny); the Approvals page names the tag's owner and agent and links to the launch's timeline, and the timeline links back to the row; the agent page gets a "Respond" card with copyable `respond` and `revoke` commands; framework ids link out (done) | Finding 5 and 26 of the UI review: the same request was "Denied" on one page and "Waiting" on the other, and an invalid claim had no next step |
 | v77 | Honest data states: no zero time (an empty fleet has no newest report), restarted untagged agents counted as "restarted" and not as new plus resolved, "clock ahead (7 h)" for gateway times in the future, "as of HH:MM:SS" and dimmed data when the dashboard stops answering, "Nothing to look at yet" on an account with no agents, and the count and reason of the gateway lines `top` skipped (done) | A dashboard that showed Go's zero time as "739955d ago", the same restarted agents as new and resolved at once, requests "in 7h" with no warning, "scanned just now" after the server was gone, a green check for an account that had checked nothing, and an empty gateway view for a log whose 1,000 lines were skipped |
 | v81 | Dense logs and a timeline that starts high: a Comfortable and Compact switch for the Gateway log, the Launch log and Hosts (a row of about 30 pixels, so 25 gateway requests fit a 1,280x900 window instead of 6), the day of the Launch log and the header of each table staying while the rows scroll, columns with nothing in them left out (and said so), `/api/gateway?summary=1` (about 500 bytes) for the Overview and the count in the navigation instead of the newest thousand requests, a page that polls for its own data at the pace its data changes, the sources of the timeline that are not recorded folded into the strip (one press shows how to record each), and the time zone on hover of every absolute time (done) | A Gateway page of 7,673 pixels with 64-pixel rows and a header that left the window, an Overview that downloaded 180 KB of requests it never showed every five seconds, three teaching cards that pushed the first event of a timeline below the fold, and times with no zone next to pages that count days in UTC |
+| v82 | `top` on small terminals: the posture of the machine is on the first row at any width (the sentence, then `× 3/7 accounted for`, then `× 3/7`, with the device name cut or left out first and the tabs shortened to their digits), the agents table keeps the whole name of an agent (14 columns) and drops the tag, the purpose and the owner before it cuts a name, the footer drops its hints by rank and keeps `?` and `q` last, the help is as wide as its longest line, leads with the legend of the verdicts on a short screen and always lists `q quit`, the notes box counts the notes it cannot show (`… 964 more`), a selected row keeps the color of its verdict in the reverse-video themes, the "terminal too small" message fits any width, and gateway finding rows line up under their headers (done) | The title bar lost the posture at 80, 60 and 40 columns while 27 columns of it were free, two agents looked the same (`release-…`) while the tag column was kept, 36 of 1,000 notes with no count, a help that lost `q` at 60x20 and the legend at 80x24, a selected invalid row drawn as red blocks on a grey bar, and a too-small message that was itself cut |
 | v79 | Plain-word vocabulary and component rules: `internal/ui/reasons.go` is the one table of reason and finding codes and their words, generated into the dashboard's `reasons.js` and a table in `docs/dashboard.md`, and read by the report and `top`, so a code is a tooltip, a `<code>` or a bracket in a detail line and never the text of a page; "Claim invalid" on every chip, tile and heading; `top` tabs named Agents, Launch log, Activity timeline and Approvals like the navigation (with short forms in a narrow terminal), and the old `#/log`, `#/pending`, `#/reconcile` and `#/activity/<id>` addresses still open; one filter bar (`AT.filterBar`) on Agents, Tags, Launch log, Hosts and Gateway; the link, stat tile and chart rules; the Launch log and Overview charts pick their bin from the span of the data and label the tallest bar; the Overview's approvals card lists only what waits (done) | Findings 12, 13, 22, 23 and 24 of the UI review: `launcher-not-genuine` beside "Not a genuine launcher", three kinds of filter bar, "Invalid" and "Claim invalid" for one verdict, one 15-minute block for two minutes of launches, and an Overview approvals card that said what the Approvals page said |
 | v39 | MCP, skill, hook and rules-file inventory with artifact hashes, a signed allow-list published through the registry, and drift: `agent-tag inventory`, `allow`, `scan --inventory` (done) | Agent inventory that stopped at the process: no view of the MCP servers, skills, hooks and rules files an agent loads, no hash of the artifact itself, no way to say which are approved, and no finding for a hook a repository plants |
 | v42 | Tamper-evident logs and an evidence bundle: `seq` and `prev` on the launch, action and gateway logs, signed checkpoints, `agent-tag audit verify`, `evidence export` and `evidence verify` (done) | Logs that anyone with the account could edit, delete, reorder or cut off without a trace; no way to hand an auditor the logs, the reconcile output and the tags as one file that checks offline |
@@ -2042,6 +2043,42 @@ owner-binding vocabulary.
 - Not done: see [Tool scope in limits](limits.md#tool-scope). No script-file or shell glob reading, `apply_patch` paths unread,
   the hook is fail-open without a verifiable tag, a call to a tool that opens files by itself is judged by its text only, no
   Cedar, CEL or AuthZEN, and nothing here has run against a live agent.
+
+### v82: `top` on small terminals
+
+The UI review of 2026-12-06 (findings 15, 16, 17 and 27) captured `top` at 140x40, 100x30, 80x24, 60x20, 40x10 and 24x6
+and found that the smaller the terminal, the less it said about the machine: the title bar spent its width on the
+device name and dropped the posture, a narrow table kept the tag and cut the name of the agent, the help and the notes
+overlay lost what mattered without saying so, and a selected invalid row was a grey bar with red blocks.
+
+- **Posture first** (`header` in `internal/tui/view.go`). The title bar picks, from the widest to the narrowest, the first
+  plan that fits: the sentence, then its short form (`× 3/7 accounted for`), each in front of tabs with the long names
+  (`Launch log`, `Activity timeline`), the short ones (`Activity`, `Log`), the inactive tabs without padding, the active
+  tab named and the others as digits, and last the symbol and the count (`× 3/7`) with digits only. The device name takes
+  what is left, cut to fit, or goes. Waiting approvals stay on the tab (`4:3`). This replaces the plan v79 had added
+  (which still lost the posture at 80 columns).
+- **Column priorities.** `AGENT` keeps 14 columns and `OWNER` 10 (a column whose content is narrower keeps only that);
+  the order in which columns go is the tag, the purpose, the owner. When nothing is left to drop, the columns give up
+  down to 8 instead of pushing `UPTIME` off the screen. The summary line loses the verdict words before it is cut.
+- **Overlays.** The help is chosen by rank for the rows it has: everything when it all fits, else the legend of the verdicts
+  first and then the keys by rank (`q quit` is rank 0, the keys that move, open, filter and search next), with the count of
+  the keys left out on the bottom edge. Long descriptions have shorter forms, and the box is as wide as its longest line
+  (two columns from 120 columns, as wide as they need; it was a fixed 116). The notes box shows whole notes only and its
+  bottom edge says `… 964 more` (`... 964 more` in ASCII).
+- **Footer and status line.** Each hint has a rank; the footer shows them in order while they fit, never a lesser one while a
+  greater one is gone, and `? help  q quit` always. The status line drops `every 3s` and then the time of the scan before it
+  would cut the count of notes. The notice after `s` says `sort agent`, as the summary line does.
+- **Selection.** In a theme that highlights with reverse video the selected row is one bar, and the verdict (the first run of
+  colored cells) keeps its color; the shaded themes keep every color as before.
+- **Too small.** Below 40x6 the message is the whole sentence, a shorter one, or the sentence wrapped over the rows, never cut.
+- **Gateway findings.** The kind of a finding is under `AGENT`, its launch under `OWNER` and its text where the counts are.
+- **Tests:** golden screens at 80x24, 60x20, 40x10 (Unicode and ASCII), 24x6 and 30x5 and the help at 80x24, 60x20 and 40x10;
+  the posture on the first row at every width from 40 to 140 in both charsets; whole names at 80x24 (a 14-character name
+  among them); 1,000 notes ending in `… 964 more`; `q quit` in the help at seven sizes; the footer's order at every width
+  from 40 to 110; the verdict color of a selected row; and `TestTopOnA80x24Terminal`, which drives the real binary on a
+  pseudo-terminal of 80x24.
+- Not done: see [limits](limits.md#top-on-small-terminals-v82). Only the Agents tab was reworked for width: the Log, Activity,
+  Pending and gateway tables keep their own column rules. No terminal other than a Linux pseudo-terminal and tmux was tried.
 
 ### v81: Dense logs and timeline first
 

@@ -1,0 +1,10 @@
+ agent-tag top  × 3/7        1  2 3 4:3
+ ✓ 2   ◇ 1   × 2   ! 2     sort verdict
+  VERDICT▾    AGENT         PID   UPTIME
+▶ × invalid   release…     5002   14m00s
+  × invalid   evil         6002    3h00m
+  ! untagged  Claude …     7001    1d02h
+  ! untagged  Aider        7420      48s
+  ◇ other     audit-b…     6001    5m07s
+           n: 1 note · scanned 12:00:00
+ ↑↓ select              ? help  q quit

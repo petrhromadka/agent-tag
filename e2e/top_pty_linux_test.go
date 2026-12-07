@@ -5,6 +5,7 @@ package e2e
 import (
 	"bytes"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -152,6 +153,70 @@ func TestTopOnATerminal(t *testing.T) {
 		return strings.HasSuffix(strings.TrimRight(out, "\r\n"), "\x1b[?25h\x1b[?1049l")
 	}
 	waitFor(t, "top to show the cursor and leave the alternate screen", func() bool { return restored(p.output()) })
+}
+
+// ansiEscape matches the escape sequences a terminal acts on.
+var ansiEscape = regexp.MustCompile(`\x1b\[[0-9;?]*[A-Za-z]`)
+
+// TestTopOnA80x24Terminal drives the real binary in the default size of a terminal window:
+// the posture of the machine is on the top row, the agents show their names whole, the help
+// leads with the legend and keeps q quit, and the footer keeps ? and q.
+func TestTopOnA80x24Terminal(t *testing.T) {
+	bin := buildBinary(t)
+	e := newEnv(t, bin)
+	_, genuine, _ := topScenario(t, e)
+
+	p := openPTY(t, 24, 80)
+	c := e.cmd("top", "--interval", "1s", "--theme", "ansi", "--charset", "unicode")
+	c.Stdin, c.Stdout, c.Stderr = p.slave, p.slave, p.slave
+	c.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Setctty: true}
+	if err := c.Start(); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- c.Wait() }()
+	t.Cleanup(func() { _ = c.Process.Kill() })
+
+	plain := func() string { return ansiEscape.ReplaceAllString(p.output(), "") }
+	p.waitFor(t, "the alternate screen", func(o string) bool { return strings.Contains(o, "\x1b[?1049h") })
+	// The posture sentence or its short form, then the genuine launch under its whole name.
+	p.waitFor(t, "the posture on the top row", func(string) bool { return strings.Contains(plain(), "accounted for") })
+	// A busy machine has more agents than rows: search for the pid.
+	if _, err := p.master.WriteString("/" + itoa(genuine) + "\r"); err != nil {
+		t.Fatal(err)
+	}
+	p.waitFor(t, "the genuine launch with its name and pid", func(string) bool {
+		return regexp.MustCompile(`mine +release-bot +\S.* ` + itoa(genuine) + ` `).MatchString(plain())
+	})
+	p.waitFor(t, "the footer with q quit", func(string) bool { return strings.Contains(plain(), "? help  q quit") })
+
+	if _, err := p.master.WriteString("?"); err != nil {
+		t.Fatal(err)
+	}
+	p.waitFor(t, "the help with the legend", func(o string) bool {
+		return strings.Contains(o, "agent-tag top: keys") && strings.Contains(plain(), "Verdicts")
+	})
+	if !regexp.MustCompile(`q {2,}quit`).MatchString(plain()) {
+		t.Errorf("the help at 80x24 should list q quit:\n%s", plain())
+	}
+	if _, err := p.master.WriteString("x"); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := p.master.WriteString("q"); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Errorf("top exited with %v after q", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("top did not quit on q")
+	}
+	waitFor(t, "top to show the cursor and leave the alternate screen", func() bool {
+		return strings.HasSuffix(strings.TrimRight(p.output(), "\r\n"), "\x1b[?25h\x1b[?1049l")
+	})
 }
 
 // TestTopQuitsOnSIGTERMAndRestoresTheTerminal checks that a terminated top

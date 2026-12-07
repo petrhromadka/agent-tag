@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -435,14 +436,23 @@ func (p *painter) wrapLine(l dline, vw int) []detailRow {
 	return rows
 }
 
-// status draws the line above the help bar: the search being typed, an
-// error, the last key's message and the state of the refresh.
-func (p *painter) status() {
+// segsWidth is the cells the runs of text take.
+func segsWidth(ss []seg) int {
+	n := 0
+	for _, s := range ss {
+		n += Width(s.s)
+	}
+	return n
+}
+
+// statusRight is the right side of the status line: the notes of the last scan, the
+// state of the refresh. A higher tier leaves out more words of it.
+func (p *painter) statusRight(tier int) []seg {
 	m := p.m
-	y := p.h - 2
-	ls := &m.lists[m.list()]
-	// The right side first, so the left side gives way to it.
 	var right []seg
+	scanned := func(rest string) {
+		right = append(right, seg{"scanned " + m.fetched.Format("15:04:05") + rest, p.th.Dim})
+	}
 	switch {
 	case !m.loaded:
 	case m.err != "":
@@ -452,20 +462,38 @@ func (p *painter) status() {
 		right = append(right, seg{"paused", p.th.Warn.bold()}, seg{p.sep() + "last scan " + m.fetched.Format("15:04:05"), p.th.Dim})
 	case m.fetching:
 		right = append(right, seg{"scanning", p.th.Dim})
-	default:
-		right = append(right, seg{"scanned " + m.fetched.Format("15:04:05") + p.sep() + "every " + m.opt.Interval.String(), p.th.Dim})
+	case tier == 0:
+		scanned(p.sep() + "every " + m.opt.Interval.String())
+	case tier == 1:
+		scanned("")
 	}
 	if notes := len(m.data.Notes); notes > 0 && m.err == "" {
 		word := " notes"
 		if notes == 1 {
 			word = " note"
 		}
-		right = append([]seg{{"n: " + strconv.Itoa(notes) + word, p.th.Warn}, {p.sep(), p.th.Dim}}, right...)
+		lead := []seg{{"n: " + strconv.Itoa(notes) + word, p.th.Warn}}
+		if len(right) > 0 {
+			lead = append(lead, seg{p.sep(), p.th.Dim})
+		}
+		right = append(lead, right...)
 	}
-	rw := 0
-	for _, s := range right {
-		rw += Width(s.s)
+	return right
+}
+
+// status draws the line above the help bar: the search being typed, an
+// error, the last key's message and the state of the refresh.
+func (p *painter) status() {
+	m := p.m
+	y := p.h - 2
+	ls := &m.lists[m.list()]
+	// The right side first, so the left side gives way to it. On a narrow screen it loses its
+	// words one by one: the refresh interval, then the time of the scan; the notes stay.
+	right := p.statusRight(0)
+	for tier := 1; tier <= 2 && segsWidth(right) > p.w-2; tier++ {
+		right = p.statusRight(tier)
 	}
+	rw := segsWidth(right)
 	if rw > 0 {
 		p.right(y, right...)
 	}
@@ -485,10 +513,16 @@ func (p *painter) status() {
 	}
 }
 
-type hint struct{ key, text string }
+// hint is a key of the help bar and the words next to it. A lower pri stays on a narrow
+// screen longer; the hints that do not fit are left out, the others keep their order.
+type hint struct {
+	key, text string
+	pri       int
+}
 
-// helpBar draws the keys that work now; the ones that do not fit are left
-// out from the end, ? and q always stay.
+// helpBar draws the keys that work now. On a narrow screen the hints with the highest pri
+// go first (moving, then Enter, search, filter and sort stay longest); ? and q stay to the
+// end: they are the way to the full list and out.
 func (p *painter) helpBar() {
 	m := p.m
 	y := p.h - 1
@@ -500,36 +534,50 @@ func (p *painter) helpBar() {
 	var items []hint
 	switch {
 	case m.searching:
-		items = []hint{{"Enter", "apply"}, {"Esc", "clear"}, {arrows, "move"}}
+		items = []hint{{enter, "apply", 1}, {"Esc", "clear", 2}, {arrows, "move", 3}}
 	case m.zoom:
-		items = []hint{{arrows, "scroll"}, {"[ ]", "prev/next"}, {enter, "back"}, {"t", "theme"}, {"n", "notes"}}
+		items = []hint{{arrows, "scroll", 1}, {"[ ]", "prev/next", 3}, {enter, "back", 2}, {"t", "theme", 5}, {"n", "notes", 4}}
 	case m.tab == tabAgents:
-		items = []hint{{arrows, "select"}, {enter, "detail"}, {"s", "sort"}, {"f", "filter"}, {"/", "search"}, {"Tab", "log"}, {"p", "pause"}, {"r", "refresh"}, {"t", "theme"}}
+		items = []hint{{arrows, "select", 1}, {enter, "detail", 2}, {"s", "sort", 5}, {"f", "filter", 4}, {"/", "search", 3}, {"Tab", "log", 6}, {"p", "pause", 8}, {"r", "refresh", 7}, {"t", "theme", 9}}
 	case m.tab == tabActivity:
-		items = []hint{{arrows, "select"}, {enter, "detail"}, {"f", "filter"}, {"/", "search"}, {"Tab", "pending"}, {"p", "pause"}, {"r", "refresh"}, {"t", "theme"}}
+		items = []hint{{arrows, "select", 1}, {enter, "detail", 2}, {"f", "filter", 4}, {"/", "search", 3}, {"Tab", "pending", 5}, {"p", "pause", 7}, {"r", "refresh", 6}, {"t", "theme", 8}}
 	case m.tab == tabPending:
-		items = []hint{{arrows, "select"}, {enter, "detail"}, {"f", "filter"}, {"/", "search"}, {"Tab", "agents"}, {"p", "pause"}, {"r", "refresh"}, {"t", "theme"}}
+		items = []hint{{arrows, "select", 1}, {enter, "detail", 2}, {"f", "filter", 4}, {"/", "search", 3}, {"Tab", "agents", 5}, {"p", "pause", 7}, {"r", "refresh", 6}, {"t", "theme", 8}}
 	default:
-		items = []hint{{arrows, "select"}, {enter, "detail"}, {"f", "filter"}, {"/", "search"}, {"Tab", "activity"}, {"p", "pause"}, {"r", "refresh"}, {"t", "theme"}}
+		items = []hint{{arrows, "select", 1}, {enter, "detail", 2}, {"f", "filter", 4}, {"/", "search", 3}, {"Tab", "activity", 5}, {"p", "pause", 8}, {"r", "refresh", 7}, {"t", "theme", 9}}
 		if m.opt.Gateway {
-			items = append(items[:4:4], append([]hint{{"g", "gateway"}}, items[4:]...)...)
+			items = append(items[:4:4], append([]hint{{"g", "gateway", 3}}, items[4:]...)...)
 			if m.gwView {
-				items = append(items[:5:5], append([]hint{{"u", "use"}}, items[5:]...)...)
+				items = append(items[:5:5], append([]hint{{"u", "use", 4}}, items[5:]...)...)
 			}
 		}
 	}
-	tail := []hint{{"?", "help"}, {"q", "quit"}}
-	x := 1
+	tail := []hint{{"?", "help", 0}, {"q", "quit", 0}}
 	reserved := 0
 	for _, t := range tail {
 		reserved += Width(t.key) + 1 + Width(t.text) + 2
 	}
-	for _, it := range items {
-		wi := Width(it.key) + 1 + Width(it.text) + 2
-		if x+wi+reserved > p.w {
-			break
+	// The hints that fit, most important first.
+	order := make([]int, len(items))
+	for i := range order {
+		order[i] = i
+	}
+	sort.SliceStable(order, func(a, b int) bool { return items[order[a]].pri < items[order[b]].pri })
+	shown := make([]bool, len(items))
+	used := 1
+	for _, i := range order {
+		wi := Width(items[i].key) + 1 + Width(items[i].text) + 2
+		if used+wi+reserved > p.w {
+			break // a hint never shows while one that matters more does not
 		}
-		x = p.segs(x, y, seg{it.key, p.th.Key}, seg{" " + it.text, p.th.Hint}) + 2
+		shown[i] = true
+		used += wi
+	}
+	x := 1
+	for i, it := range items {
+		if shown[i] {
+			x = p.segs(x, y, seg{it.key, p.th.Key}, seg{" " + it.text, p.th.Hint}) + 2
+		}
 	}
 	x = max(x, p.w-reserved)
 	for _, t := range tail {
@@ -537,14 +585,48 @@ func (p *painter) helpBar() {
 	}
 }
 
-// box draws a framed text box centered on the screen.
-func (p *painter) box(title string, lines []seg2, width int) {
-	p.boxCols(title, lines, nil, width, "")
+// seg2 is one line of a box: a key (or a plain text) and the words after it.
+type seg2 struct {
+	key, text     string
+	keySt, textSt Style
+	col           int    // the text's column in the box, 0: right after the key
+	alt           string // a shorter text for a narrow box
+	pri           int    // help: 0 stays on the shortest screen, a higher number goes sooner
+	grp           int    // help: lines with the same non-zero grp stay or go together
+	head          bool   // help: the heading of a section
+}
+
+// width is the cells the line takes.
+func (l seg2) width() int {
+	w := Width(l.key)
+	if l.text != "" {
+		w = max(w+1, l.col) + Width(l.text)
+	}
+	return w
+}
+
+// fitWidth is the width of a box around the lines: the widest of them (or of the title
+// and the foot) and the frame with a cell of margin on each side, no wider than the screen.
+func (p *painter) fitWidth(title, foot string, lines ...[]seg2) int {
+	inner := max(Width(title)+2, Width(foot))
+	for _, ls := range lines {
+		for _, l := range ls {
+			inner = max(inner, l.width())
+		}
+	}
+	return min(inner+4, p.w-2)
+}
+
+// box draws a framed text box centered on the screen, as wide as its lines.
+func (p *painter) box(title string, lines []seg2, more string) {
+	p.boxCols(title, lines, nil, p.fitWidth(title, "", lines), "", more)
 }
 
 // boxCols draws a framed box in the middle of the screen: one column of lines,
-// or two side by side when right is given, and a footer line under them.
-func (p *painter) boxCols(title string, left, right []seg2, width int, foot string) {
+// or two side by side when right is given, and a footer line under them. When
+// more is not empty, the lines did not all fit: it is written on the bottom
+// edge ("… 964 more"), where it does not take a line of its own.
+func (p *painter) boxCols(title string, left, right []seg2, width int, foot, more string) {
 	width = min(width, p.w-2)
 	rows := max(len(left), len(right))
 	extra := 2
@@ -570,7 +652,10 @@ func (p *painter) boxCols(title string, left, right []seg2, width int, foot stri
 	p.put(x0+width-1, y0, tr, p.th.Rule)
 	p.put(x0, y0+height-1, bl, p.th.Rule)
 	p.put(x0+width-1, y0+height-1, br, p.th.Rule)
-	p.put(x0+2, y0, " "+title+" ", p.th.Title)
+	p.put(x0+2, y0, Truncate(" "+title+" ", width-4, p.ascii), p.th.Title)
+	if more != "" {
+		p.put(x0+2, y0+height-1, Truncate(" "+more+" ", width-4, p.ascii), p.th.Warn)
+	}
 	body := height - extra
 	colW := width - 4
 	if right != nil {
@@ -582,7 +667,11 @@ func (p *painter) boxCols(title string, left, right []seg2, width int, foot stri
 			x := p.put(cx, y0+1+i, Truncate(l.key, colW, p.ascii), l.keySt)
 			if l.text != "" {
 				tx := max(x+1, cx+l.col)
-				p.put(tx, y0+1+i, Truncate(l.text, max(0, cx+colW-tx), p.ascii), l.textSt)
+				text := l.text
+				if l.alt != "" && tx+Width(text) > cx+colW {
+					text = l.alt
+				}
+				p.put(tx, y0+1+i, Truncate(text, max(0, cx+colW-tx), p.ascii), l.textSt)
 			}
 		}
 	}
@@ -601,76 +690,205 @@ func (p *painter) boxCols(title string, left, right []seg2, width int, foot stri
 	}
 }
 
-type seg2 struct {
-	key, text     string
-	keySt, textSt Style
-	col           int // the text's column in the box, 0: right after the key
+// ellipsis is the sign of text that goes on.
+func (p *painter) ellipsis() string {
+	if p.ascii {
+		return "..."
+	}
+	return "…"
+}
+
+// pickHelp chooses the lines of the help that fit in body rows. A screen with room for all
+// of them shows all, in their order. A shorter one keeps the lines by pri (q quit last of
+// all to go), with the legend of the verdicts first: it is the one thing the screen does not
+// say. It returns the lines to draw and how many were left out.
+func pickHelp(sections [][]seg2, body int) ([]seg2, int) {
+	total := 0
+	for _, s := range sections {
+		total += len(s)
+	}
+	if total <= body {
+		var all []seg2
+		for _, s := range sections {
+			all = append(all, s...)
+		}
+		return all, 0
+	}
+	// The legend goes first.
+	order := make([][]seg2, 0, len(sections))
+	for _, s := range sections {
+		if len(s) > 1 && s[1].grp != 0 {
+			order = append([][]seg2{s}, order...)
+		} else {
+			order = append(order, s)
+		}
+	}
+	type unit struct {
+		sec   int
+		lines []int
+		pri   int
+	}
+	var units []unit
+	for si, s := range order {
+		for i := 1; i < len(s); i++ {
+			if g := s[i].grp; g != 0 && len(units) > 0 && units[len(units)-1].sec == si && s[units[len(units)-1].lines[0]].grp == g {
+				u := &units[len(units)-1]
+				u.lines = append(u.lines, i)
+				continue
+			}
+			units = append(units, unit{si, []int{i}, s[i].pri})
+		}
+	}
+	sort.SliceStable(units, func(a, b int) bool { return units[a].pri < units[b].pri })
+	// Headings help to read a long list; on a short one they only cost lines.
+	headings := body >= 12
+	keep := make([]map[int]bool, len(order))
+	used := 0
+	for _, u := range units {
+		cost := len(u.lines)
+		if headings && keep[u.sec] == nil {
+			cost++
+		}
+		if used+cost > body {
+			continue
+		}
+		if keep[u.sec] == nil {
+			keep[u.sec] = map[int]bool{}
+		}
+		for _, i := range u.lines {
+			keep[u.sec][i] = true
+		}
+		used += cost
+	}
+	var out []seg2
+	left := 0
+	for si, s := range order {
+		if keep[si] == nil {
+			left += len(s) - 1
+			continue
+		}
+		if headings {
+			out = append(out, s[0])
+		}
+		for i := 1; i < len(s); i++ {
+			if keep[si][i] {
+				out = append(out, s[i])
+			} else {
+				left++
+			}
+		}
+	}
+	return out, left
 }
 
 func (p *painter) helpBox() {
 	th := p.th
-	k := func(key, text string) seg2 {
-		return seg2{key: key, text: text, keySt: th.Key, textSt: th.Normal, col: 14}
+	k := func(pri int, key, text, alt string) seg2 {
+		return seg2{key: key, text: text, alt: alt, keySt: th.Key, textSt: th.Normal, col: 14, pri: pri}
 	}
-	head := func(s string) seg2 { return seg2{key: s, keySt: th.Dim.bold()} }
+	head := func(s string) seg2 { return seg2{key: s, keySt: th.Dim.bold(), head: true} }
 	arrows := "↑ ↓  j k"
 	if p.ascii {
 		arrows = "j k"
 	}
-	moveFind := []seg2{
+	move := []seg2{
 		head("Move"),
-		k(arrows, "select a row; PgUp PgDn page, Home End jump"),
-		k("Tab  1 2 3 4", "Agents, Launch log, Activity timeline and Approvals tabs"),
-		k("Enter  d", "full detail of the selected row; [ ] step through rows"),
+		k(1, arrows, "select a row; PgUp PgDn page, Home End jump", "select a row; PgUp PgDn page"),
+		k(2, "Tab  1 2 3 4", "Agents, Launch log, Activity timeline and Approvals tabs", "switch tabs"),
+		k(1, "Enter  d", "full detail of the selected row; [ ] step through rows", "full detail of the row"),
+	}
+	find := []seg2{
 		head("Find"),
-		k("s  S", "sort the agents by the next column; reverse it"),
-		k("f", "filter by verdict, kind (log), tool class (activity) or state (pending)"),
-		k("/", "search; Esc clears the search and the filter"),
-		k("g  u", "Log tab: gateway view; u: quota use and refusals"),
+		k(2, "s  S", "sort the agents by the next column; reverse it", "sort by the next column"),
+		k(1, "f", "filter by verdict, kind, tool class or state", "filter the rows"),
+		k(1, "/", "search; Esc clears the search and the filter", "search; Esc clears it"),
+		k(3, "g  u", "Log tab: gateway view; u: quota use and refusals", "gateway view; u: quota use"),
 	}
 	screen := []seg2{
 		head("Screen"),
-		k("p  r", "pause the refresh; refresh now"),
-		k("+  -", "refresh faster or slower"),
-		k("t", "next color theme (NO_COLOR picks mono)"),
-		k("n", "notes of the last scan; Ctrl-L redraws"),
-		k("q", "quit"),
-		head("Verdicts"),
+		k(2, "p  r", "pause the refresh; refresh now", ""),
+		k(3, "+  -", "refresh faster or slower", ""),
+		k(3, "t", "next color theme (NO_COLOR picks mono)", "next color theme"),
+		k(2, "n", "notes of the last scan; Ctrl-L redraws", "notes of the last scan"),
+		k(0, "q", "quit", ""),
 	}
+	legend := []seg2{head("Verdicts")}
 	for c := Class(0); c < numClasses; c++ {
-		screen = append(screen, seg2{key: c.Symbol(p.ascii) + " " + c.Label(), text: c.Meaning(), keySt: th.Badge[c], textSt: th.Normal, col: 14})
+		l := seg2{key: c.Symbol(p.ascii) + " " + c.Label(), text: c.Meaning(), keySt: th.Badge[c], textSt: th.Normal, col: 14, pri: 2, grp: 1}
+		legend = append(legend, l)
 	}
 	foot := "any key closes, q quits" + p.sep() + "line 2 draws the fleet, worst first"
 	// Two columns side by side when the screen is wide enough for them, else one.
-	if p.w >= 120 && p.h >= len(screen)+6 {
-		for i := range moveFind {
-			moveFind[i].col = 12
-		}
-		p.boxCols("agent-tag top: keys", moveFind, screen, 116, foot)
+	if p.w >= 120 && p.h >= len(legend)+len(screen)+6 {
+		moveFind := append(append([]seg2(nil), move...), find...)
+		right := append(append([]seg2(nil), screen...), legend...)
+		// As wide as the wider column needs: two of them, the frame and the cells between.
+		width := 2*max(p.fitWidth("", "", moveFind)-4, p.fitWidth("", "", right)-4) + 7
+		p.boxCols("agent-tag top: keys", moveFind, right, max(width, p.fitWidth("agent-tag top: keys", foot)), foot, "")
 		return
 	}
-	p.boxCols("agent-tag top: keys", append(moveFind, screen...), nil, 76, foot)
+	// The foot goes on a screen with no room to spare, and then the title carries the word for q.
+	extra := 4
+	if p.h < 14 {
+		extra = 2
+		foot = ""
+	}
+	body := p.h - 2 - extra
+	lines, left := pickHelp([][]seg2{move, find, screen, legend}, body)
+	more := ""
+	if left > 0 {
+		more = p.ellipsis() + " " + strconv.Itoa(left) + " more keys on a taller screen"
+		if p.w < 50 {
+			more = p.ellipsis() + " " + strconv.Itoa(left) + " more"
+		}
+	}
+	if Width(foot)+4 > p.w-2 {
+		foot = "any key closes, q quits"
+	}
+	width := p.fitWidth("agent-tag top: keys", foot, lines)
+	p.boxCols("agent-tag top: keys", lines, nil, width, foot, more)
 }
 
+// notesBox lists the notes of the last scan, as many as the screen holds; the bottom edge
+// counts the rest ("… 964 more").
 func (p *painter) notesBox() {
 	m := p.m
 	var lines []seg2
-	add := func(st Style, s string) {
+	notes := 0 // whole notes in lines
+	add := func(st Style, s string) bool {
+		var ls []seg2
 		for i, l := range Wrap(Sanitize(s), min(76, p.w-2)-6) {
 			if i > 0 {
 				l = "  " + l
 			}
-			lines = append(lines, seg2{key: l, keySt: st})
+			ls = append(ls, seg2{key: l, keySt: st})
 		}
+		body := p.h - 4
+		if len(lines)+len(ls) > body && len(lines) > 0 {
+			return false
+		}
+		lines = append(lines, ls...)
+		return true
 	}
 	if m.err != "" {
 		add(p.th.Err, "refresh failed: "+m.err)
 	}
 	for _, n := range m.data.Notes {
-		add(p.th.Normal, n)
+		if !add(p.th.Normal, n) {
+			break
+		}
+		notes++
+	}
+	more := ""
+	if left := len(m.data.Notes) - notes; left > 0 {
+		more = p.ellipsis() + " " + strconv.Itoa(left) + " more"
 	}
 	if len(lines) == 0 {
 		add(p.th.Dim, "No notes: the last scan had nothing to report.")
 	}
-	p.box("notes of the last scan (any key closes)", lines, 78)
+	title := "notes of the last scan (any key closes)"
+	if Width(title)+6 > p.w-2 {
+		title = "notes (any key closes)"
+	}
+	p.box(title, lines, more)
 }

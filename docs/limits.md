@@ -1534,3 +1534,22 @@ What the shared vocabulary and the filter bar do not do.
    v82 item); the tab labels fall back to "Log" and "Activity" first.
 8. **Old addresses are aliases, not redirects.** `#/log` opens the Launch log and keeps `#/log` in the address bar.
 
+## `top` on small terminals (v82)
+
+What the reworked small-terminal layout of [`top`](top.md#small-terminals) does not do.
+
+1. **Only the Agents tab chooses columns by what matters.** The Log, Activity, Pending and gateway tables use the older rule (every column has a
+   minimum and a few go in a fixed order); at 60 columns they may still cut a name that the Agents tab would keep. The gateway finding rows are
+   lined up under the headers; their text is cut at the edge as before.
+2. **The help is ranked by hand.** The rank of each key is a number in `view_detail.go`; a new key needs one.
+   On a very short screen (6 to 9 rows) the box lists only the keys that move, open, filter and search, and `q`, and counts the rest.
+3. **The tabs lose their names below about 90 columns.** The active tab keeps its name, the others show their digit (and the Approvals count). The names
+   are in the help and in the footer's `Tab` hint; a person who has not read them has to press `?` once.
+4. **The device name goes first.** At 100 columns the title bar shows no device name when the posture and the long tab names take the room; the
+   machine's name is in the plain table and the detail pane's `process` line, not in a narrow title bar.
+5. **A name of 14 columns is the limit.** A longer agent name is cut with `…` at 80 columns, as before; widening the column would push out the
+   owner. The full name is in the detail pane and `/` still searches it.
+6. **Selection on a terminal with no reverse video.** `TERM=dumb` and `NO_COLOR` use the `mono` theme, where the selected row is reverse video as
+   it was; only terminals that ignore SGR 7 would show no highlight (the `▶` marker still shows).
+7. **Not checked outside Linux.** The pseudo-terminal test runs on Linux; the Windows console host and macOS Terminal were not looked at for the
+   new layouts (the golden files are the same on all three systems in CI, which checks the layout, not how a console draws it).

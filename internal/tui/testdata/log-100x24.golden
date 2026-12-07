@@ -1,4 +1,4 @@
- agent-tag top  │ × 3/7 accounted for         1 Agents   2 Launch log   3 Activity   4 Approvals 3
+ agent-tag top  × 3/7 accounted for           1 Agents   2 Launch log   3 Activity   4 Approvals 3
  6 launch log records            g gateway view · /home/alice/.local/state/agent-tag/launches.jsonl
   TIME         EVENT         VERDICT     AGENT        OWNER              PID  DETAIL
 ▶ 11:59:12     agent-start   ! untagged  Aider        –                 7420  no launcher
@@ -21,4 +21,4 @@
 
 
                                                             n: 1 note · scanned 12:00:00 · every 3s
- ↑↓ select  Enter detail  f filter  / search  g gateway  Tab activity  p pause      ? help  q quit
+ ↑↓ select  Enter detail  f filter  / search  g gateway  Tab activity  r refresh    ? help  q quit

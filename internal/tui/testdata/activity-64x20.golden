@@ -1,4 +1,4 @@
- agent-tag top   1 Agents   2 Log   3 Activity   4 Approvals 3
+ agent-tag top  × 3/7 accounted for     1  2   3 Activity   4:3
  10 tool calls   1 failed   1 refused   2 prompts     hook 7 ·…
   TIME         AGENT       TOOL        WHAT        RESULT
 ▶ 11:59:55     release-b…  Bash        go          running

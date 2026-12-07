@@ -1,4 +1,4 @@
- agent-tag top  │ × 0/7 accounted for         1 Agents   2 Launch log   3 Activity   4 Approvals 3
+ agent-tag top  × 0/7 accounted for           1 Agents   2 Launch log   3 Activity   4 Approvals 3
  ✓ 2 mine   ◇ 1 other   × 2 invalid   ! 2 untagged   ⚠ 3 lapsed   ▚▚▚▚▚░░░░░▒▒█████    sort verdict
   VERDICT▾    AGENT        OWNER          PURPOSE / REASON         TAG                 PID   UPTIME
 ▶ ✓ mine      release-bot  Platform team  Tag revoked: reported    agt2_56475aa7…     4243    2h14m
