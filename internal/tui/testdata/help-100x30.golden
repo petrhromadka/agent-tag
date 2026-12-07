@@ -1,30 +1,30 @@
- agent-tag top  │ × 3/7 accounted for         1 Agents   2 Launch log   3 Activity   4 Approvals 3
+ agent-tag top  × 3/7 accounted for           1 Agents   2 Launch log   3 Activity   4 Approvals 3
  ✓ 2 mine   ◇ 1 other   × 2 invalid   ! 2 untagged   ▚▚▚▚▚▚▚░░░░░░░▒▒▒███████          sort verdict
-  VERDICT▾  ┌─ agent-tag top: keys ────────────────────────────────────────────────────┐D   UPTIME
-▶ × invalid │ Move                                                                     │2   14m00s
-  × invalid │ ↑ ↓  j k      select a row; PgUp PgDn page, Home End jump                │2    3h00m
-  ! untagged│ Tab  1 2 3 4  Agents, Launch log, Activity timeline and Approvals tabs   │1    1d02h
-  ! untagged│ Enter  d      full detail of the selected row; [ ] step through rows     │0      48s
-  ◇ other   │ Find                                                                     │1    5m07s
-  ✓ mine    │ s  S          sort the agents by the next column; reverse it             │3    2h14m
-  ✓ mine    │ f             filter by verdict, kind (log), tool class (activity) or s… │0   31m00s
-            │ /             search; Esc clears the search and the filter               │
-            │ g  u          Log tab: gateway view; u: quota use and refusals           │
-            │ Screen                                                                   │
-            │ p  r          pause the refresh; refresh now                             │
-            │ +  -          refresh faster or slower                                   │
-─ detail ───│ t             next color theme (NO_COLOR picks mono)                     │────── 1/7 ─
-  verdict   │ n             notes of the last scan; Ctrl-L redraws                     │
-  why       │ q             quit                                                       │ (sha256
-            │ Verdicts                                                                 │nown
-            │ ✓ mine        a tag of your key holds                                    │
-  atlas     │ ○ verified    a tag of a key you trust holds                             │
-  mitigate  │ ◇ other       a tag of another trusted owner holds                       │
-  owasp     │ × invalid     it claims a tag, and the claim does not hold               │es;
-            │ ! untagged    a known agent with no agent-tag launcher                   │
-  tag       ├──────────────────────────────────────────────────────────────────────────┤
-  owner     │ any key closes, q quits · line 2 draws the fleet, worst first            │
-  process   └──────────────────────────────────────────────────────────────────────────┘ (1001)
+  VERDICT▾   ┌─ agent-tag top: keys ──────────────────────────────────────────────────┐ID   UPTIME
+▶ × invalid  │ Move                                                                   │02   14m00s
+  × invalid  │ ↑ ↓  j k      select a row; PgUp PgDn page, Home End jump              │02    3h00m
+  ! untagged │ Tab  1 2 3 4  Agents, Launch log, Activity timeline and Approvals tabs │01    1d02h
+  ! untagged │ Enter  d      full detail of the selected row; [ ] step through rows   │20      48s
+  ◇ other    │ Find                                                                   │01    5m07s
+  ✓ mine     │ s  S          sort the agents by the next column; reverse it           │43    2h14m
+  ✓ mine     │ f             filter by verdict, kind, tool class or state             │20   31m00s
+             │ /             search; Esc clears the search and the filter             │
+             │ g  u          Log tab: gateway view; u: quota use and refusals         │
+             │ Screen                                                                 │
+             │ p  r          pause the refresh; refresh now                           │
+             │ +  -          refresh faster or slower                                 │
+─ detail ────│ t             next color theme (NO_COLOR picks mono)                   │─────── 1/7 ─
+  verdict   ×│ n             notes of the last scan; Ctrl-L redraws                   │
+  why       N│ q             quit                                                     │g (sha256
+            f│ Verdicts                                                               │known
+            a│ ✓ mine        a tag of your key holds                                  │
+  atlas     A│ ○ verified    a tag of a key you trust holds                           │
+  mitigate  A│ ◇ other       a tag of another trusted owner holds                     │
+  owasp     A│ × invalid     it claims a tag, and the claim does not hold             │ies;
+            L│ ! untagged    a known agent with no agent-tag launcher                 │
+  tag       a├────────────────────────────────────────────────────────────────────────┤
+  owner     P│ any key closes, q quits · line 2 draws the fleet, worst first          │
+  process   c└────────────────────────────────────────────────────────────────────────┘r (1001)
             … 3 more lines: Enter shows all
                                                             n: 1 note · scanned 12:00:00 · every 3s
  ↑↓ select  Enter detail  s sort  f filter  / search  Tab log  p pause  r refresh   ? help  q quit

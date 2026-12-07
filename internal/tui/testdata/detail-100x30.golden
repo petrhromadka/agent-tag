@@ -1,4 +1,4 @@
- agent-tag top  │ × 3/7 accounted for         1 Agents   2 Launch log   3 Activity   4 Approvals 3
+ agent-tag top  × 3/7 accounted for           1 Agents   2 Launch log   3 Activity   4 Approvals 3
  ✓ 2 mine   ◇ 1 other   × 2 invalid   ! 2 untagged   ▚▚▚▚▚▚▚░░░░░░░▒▒▒███████          sort verdict
 ─ detail (Enter or Esc goes back) ──────────────────────────────────────────────────────────── 1/7 ─
   verdict   × invalid  it claims a tag, and the claim does not hold (claim-invalid)

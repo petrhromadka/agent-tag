@@ -29,7 +29,7 @@ The [help overlay](img/top/top-help.png) on a wide terminal.
 ## The Agents tab
 
 ```text
- agent-tag top  │ × 3/7 accounted for         1 Agents   2 Launch log   3 Activity   4 Approvals 3
+ agent-tag top  × 3/7 accounted for           1 Agents   2 Launch log   3 Activity   4 Approvals 3
  ✓ 2 mine   ◇ 1 other   × 2 invalid   ! 2 untagged   ▚▚▚▚▚▚▚░░░░░░░▒▒▒███████          sort verdict
   VERDICT▾    AGENT        OWNER          PURPOSE / REASON        TAG                 PID   UPTIME
 ▶ × invalid   release-bot  Platform team  Not a genuine launcher  agt2_56475aa7…     5002   14m00s
@@ -64,7 +64,9 @@ The [help overlay](img/top/top-help.png) on a wide terminal.
 - **The title bar** says in one sentence whether every agent is accounted for, worst first: how
   many agents run on a tag that lapsed since the launch, else how many claims do not hold, else how
   many agents have no tag, else `all N accounted for`, with the count of agents whose valid tag
-  still holds (a narrow terminal keeps the count, or drops the sentence).
+  still holds. A narrow terminal keeps it: the sentence gives way to its short form (`× 3/7 accounted
+  for`) and then to the symbol and the count (`× 3/7`), the tabs lose their names, and the device name
+  is cut or left out first of all ([small terminals](#small-terminals)).
 - **The summary line** counts the agents by verdict. The symbols and words are the whole story
   without colors: `✓` mine, `○` verified (a key you trust that is not yours; the count shows when
   there is one), `◇` other trusted owner, `×` invalid claim, `!` untagged. Next to
@@ -86,7 +88,7 @@ The [help overlay](img/top/top-help.png) on a wide terminal.
   processes the agent started as a tree. Enter shows it full screen:
 
 ```text
- agent-tag top  │ × 3/7 accounted for         1 Agents   2 Launch log   3 Activity   4 Approvals 3
+ agent-tag top  × 3/7 accounted for           1 Agents   2 Launch log   3 Activity   4 Approvals 3
  ✓ 2 mine   ◇ 1 other   × 2 invalid   ! 2 untagged   ▚▚▚▚▚▚▚░░░░░░░▒▒▒███████          sort verdict
 ─ detail (Enter or Esc goes back) ──────────────────────────────────────────────────────────── 1/7 ─
   verdict   × invalid  it claims a tag, and the claim does not hold (claim-invalid)
@@ -123,13 +125,14 @@ The [help overlay](img/top/top-help.png) on a wide terminal.
   as processes it could not read, or "forwarding: 12 behind (splunk)" when an event sink of
   [`agent-tag forward`](connectors.md#event-targets-agent-tag-forward) has records waiting that
   nothing is sending, or has stopped at a chain break. `n` shows them.
-- **The help bar** lists the keys that work now. It shortens on a narrow terminal, and `?` and
-  `q` always stay.
+- **The help bar** lists the keys that work now. On a narrow terminal it drops the least useful hint
+  first (theme, pause, refresh, the other tab, sort, filter, search, Enter), never one while a more
+  useful one is gone, and `?` and `q` always stay.
 
 A claim that does not hold, selected:
 
 ```text
- agent-tag top  │ × 3/7 accounted for         1 Agents   2 Launch log   3 Activity   4 Approvals 3
+ agent-tag top  × 3/7 accounted for           1 Agents   2 Launch log   3 Activity   4 Approvals 3
  ✓ 2 mine   ◇ 1 other   × 2 invalid   ! 2 untagged   ▚▚▚▚░░░░▒▒████    sort verdict · filter: other
   VERDICT▾    AGENT        OWNER          PURPOSE / REASON        TAG                 PID   UPTIME
 ▶ ◇ other     audit-bot    Acme Security  dependency audit        agt2_660e45fd…     6001    5m07s
@@ -165,16 +168,16 @@ On a narrow terminal the table drops the tag, then the purpose, then the owner c
 detail pane wraps:
 
 ```text
- agent-tag top   1 Agents   2 Log   3 Activity   4 Approvals 3
+ agent-tag top  × 3/7 accounted for        1 Agents   2  3  4:3
  ✓ 2 mine   ◇ 1 other   × 2 invalid   ! 2 untagged     sort ve…
-  VERDICT▾    AGENT      OWNER      PURPOSE        PID   UPTIME
-▶ × invalid   release-…  Platform…  Not a ge…     5002   14m00s
-  × invalid   evil       Platform…  Wrong pr…     6002    3h00m
-  ! untagged  Claude C…  –          –             7001    1d02h
-  ! untagged  Aider      –          –             7420      48s
-  ◇ other     audit-bot  Acme Sec…  dependen…     6001    5m07s
-  ✓ mine      release-…  Platform…  release …     4243    2h14m
-  ✓ mine      review-b…  Platform…  pull req…     5120   31m00s
+  VERDICT▾    AGENT        OWNER              PID   UPTIME
+▶ × invalid   release-bot  Platform team     5002   14m00s
+  × invalid   evil         Platform team     6002    3h00m
+  ! untagged  Claude Code  –                 7001    1d02h
+  ! untagged  Aider        –                 7420      48s
+  ◇ other     audit-bot    Acme Security     6001    5m07s
+  ✓ mine      release-bot  Platform team     4243    2h14m
+  ✓ mine      review-bot   Platform team     5120   31m00s
 ─ detail ───────────────────────────────────────────────── 1/7 ─
   verdict   × invalid  it claims a tag, and the claim does not
             hold (claim-invalid)
@@ -184,7 +187,7 @@ detail pane wraps:
             f0000ffff0000) is not a known agent-tag build
             … 16 more lines: Enter shows all
                         n: 1 note · scanned 12:00:00 · every 3s
- ↑↓ select  Enter detail  s sort  f filter      ? help  q quit
+ ↑↓ select  Enter detail  f filter  / search    ? help  q quit
 ```
 
 The detail pane shows the identities the tag links as `identity: linked spiffe <id>  [verified]`,
@@ -204,7 +207,7 @@ logged and alerted), `revoked: denied` (watch may not end an agent of another ac
 time and the record's explanation.
 
 ```text
- agent-tag top  │ × 0/7 accounted for         1 Agents   2 Launch log   3 Activity   4 Approvals 3
+ agent-tag top  × 0/7 accounted for           1 Agents   2 Launch log   3 Activity   4 Approvals 3
  ✓ 2 mine   ◇ 1 other   × 2 invalid   ! 2 untagged   ⚠ 3 lapsed   ▚▚▚▚▚░░░░░▒▒█████    sort verdict
   VERDICT▾    AGENT        OWNER          PURPOSE / REASON         TAG                 PID   UPTIME
 ▶ ✓ mine      release-bot  Platform team  Tag revoked: reported    agt2_56475aa7…     4243    2h14m
@@ -237,7 +240,7 @@ time and the record's explanation.
 ```
 
 ```text
- agent-tag top  │ × 0/7 accounted for         1 Agents   2 Launch log   3 Activity   4 Approvals 3
+ agent-tag top  × 0/7 accounted for           1 Agents   2 Launch log   3 Activity   4 Approvals 3
  ✓ 2 mine   ◇ 1 other   × 2 invalid   ! 2 untagged   ⚠ 3 lapsed   ▚▚▚▚▚░░░░░▒▒█████    sort verdict
 ─ detail (Enter or Esc goes back) ──────────────────────────────────────────────────────────── 1/7 ─
   verdict   ✓ mine  the claim held when the agent started, and its tag no longer holds (verified)
@@ -273,7 +276,7 @@ The Launch log tab shows the `enforced` records next to the others; their VERDIC
 outcome:
 
 ```text
- agent-tag top  │ × 0/7 accounted for         1 Agents   2 Launch log   3 Activity   4 Approvals 3
+ agent-tag top  × 0/7 accounted for           1 Agents   2 Launch log   3 Activity   4 Approvals 3
  9 launch log records            g gateway view · /home/alice/.local/state/agent-tag/launches.jsonl
   TIME         EVENT         VERDICT     AGENT        OWNER              PID  DETAIL
 ▶ 11:59:48     enforced      denied      gemini       Acme Security     6001  Tag revoked: denied …
@@ -296,7 +299,7 @@ outcome:
 
 
                                                             n: 1 note · scanned 12:00:00 · every 3s
- ↑↓ select  Enter detail  f filter  / search  g gateway  Tab activity  p pause      ? help  q quit
+ ↑↓ select  Enter detail  f filter  / search  g gateway  Tab activity  r refresh    ? help  q quit
 ```
 
 ## The Approvals tab
@@ -309,7 +312,7 @@ or on the machine that has the approver key. It reads the approvals directory (`
 default `$AGENT_TAG_APPROVALS` or `approvals/` next to the action log) every refresh.
 
 ```text
- agent-tag top  │ × 3/7 accounted for         1 Agents   2 Launch log   3 Activity   4 Approvals 3
+ agent-tag top  × 3/7 accounted for           1 Agents   2 Launch log   3 Activity   4 Approvals 3
  3 pending, 1 approved                                 /home/alice/.local/state/agent-tag/approvals
   ASKED        STATE       WHERE    WHAT                                 RULE                 TIMES
 ▶ 11:59:20     ⏸ pending   hook     Bash: git push origin main --force…  git-push                 3
@@ -339,7 +342,7 @@ default `$AGENT_TAG_APPROVALS` or `approvals/` next to the action log) every ref
 Enter shows a request in full:
 
 ```text
- agent-tag top  │ × 3/7 accounted for         1 Agents   2 Launch log   3 Activity   4 Approvals 3
+ agent-tag top  × 3/7 accounted for           1 Agents   2 Launch log   3 Activity   4 Approvals 3
  3 pending, 1 approved                                 /home/alice/.local/state/agent-tag/approvals
 ─ detail (Enter or Esc goes back) ──────────────────────────────────────────────────────────── 1/4 ─
   state     ⏸ pending  the hook refused the call until a person approves it
@@ -385,7 +388,7 @@ exit status, and the `agent-start`, `agent-change`, `agent-stop` and `enforced` 
 log: running `top` next to `watch` is fine. `--launch-log FILE` shows another file.
 
 ```text
- agent-tag top  │ × 3/7 accounted for         1 Agents   2 Launch log   3 Activity   4 Approvals 3
+ agent-tag top  × 3/7 accounted for           1 Agents   2 Launch log   3 Activity   4 Approvals 3
  6 launch log records            g gateway view · /home/alice/.local/state/agent-tag/launches.jsonl
   TIME         EVENT         VERDICT     AGENT        OWNER              PID  DETAIL
 ▶ 11:59:12     agent-start   ! untagged  Aider        –                 7420  no launcher
@@ -408,7 +411,7 @@ log: running `top` next to `watch` is fine. `--launch-log FILE` shows another fi
 
 
                                                             n: 1 note · scanned 12:00:00 · every 3s
- ↑↓ select  Enter detail  f filter  / search  g gateway  Tab activity  p pause      ? help  q quit
+ ↑↓ select  Enter detail  f filter  / search  g gateway  Tab activity  r refresh    ? help  q quit
 ```
 
 `f` filters the records by kind (launch, watch, refused), `/` searches them, Enter shows a
@@ -418,7 +421,7 @@ artifact that no allow-list approves; one it let through is a `config` record wi
 were.
 
 ```text
- agent-tag top  │ × 3/7 accounted for         1 Agents   2 Launch log   3 Activity   4 Approvals 3
+ agent-tag top  × 3/7 accounted for           1 Agents   2 Launch log   3 Activity   4 Approvals 3
  8 launch log records            g gateway view · /home/alice/.local/state/agent-tag/launches.jsonl
   TIME         EVENT         VERDICT     AGENT        OWNER              PID  DETAIL
 ▶ 11:59:20     refused       × refused   ci-bot       Platform team        –  Configuration gate: …
@@ -441,7 +444,7 @@ were.
 
 
                                                             n: 1 note · scanned 12:00:00 · every 3s
- ↑↓ select  Enter detail  f filter  / search  g gateway  Tab activity  p pause      ? help  q quit
+ ↑↓ select  Enter detail  f filter  / search  g gateway  Tab activity  r refresh    ? help  q quit
 ```
 
 
@@ -460,12 +463,12 @@ counted: when every line of the log was skipped the view says `1000 lines skippe
 log empty.
 
 ```text
- agent-tag top  │ × 3/7 accounted for            1 Agents   2 Gateway   3 Activity   4 Approvals 3
+ agent-tag top  × 3/7 accounted for     1 Agents   2 Gateway   3 Activity timeline   4 Approvals 3
  2 launches, 1 finding, 12 requests without a launch id                  u quota use · g launch log
-  VERDICT     AGENT        OWNER             REQ     FWD     REJ  LAST         LAUNCH
-▶ ! finding   unknown-launch  deadbeef  the gateway saw 4 requests of a launch no launch log or te…
-  ✓ mine      release-bot  Platform team     148     146       2  11:59:20     0f3a9c5e
-  ◇ other     audit-bot    Acme Security       9       9       0  11:57:00     ! a771b0c2
+  VERDICT     AGENT           OWNER             REQ     FWD     REJ  LAST         LAUNCH
+▶ ! finding   unknown-launch  deadbeef       the gateway saw 4 requests of a launch no launch log …
+  ✓ mine      release-bot     Platform team     148     146       2  11:59:20     0f3a9c5e
+  ◇ other     audit-bot       Acme Security       9       9       0  11:57:00     ! a771b0c2
 
 
 
@@ -500,7 +503,7 @@ gateway. Tokens are only counted for requests a token quota applies to, from the
 of the response.
 
 ```text
- agent-tag top  │ × 3/7 accounted for            1 Agents   2 Gateway   3 Activity   4 Approvals 3
+ agent-tag top  × 3/7 accounted for     1 Agents   2 Gateway   3 Activity timeline   4 Approvals 3
  3 quota uses, 3 refusal reasons, 842k tokens in, 170k out (3 unread)     u launches · g launch log
   QUOTA         AGENT        REQUESTS          TOKENS TODAY           REFUSED  WOULD  LAST
 ▶ daily-tokens  release-bot  –                 ████████ 1.01M/1M            2      –  11:59:20
@@ -536,7 +539,7 @@ the tool, its class, what it was about (the program of a shell command, a file p
 MCP server and tool), the result and how long the tool ran.
 
 ```text
- agent-tag top  │ × 3/7 accounted for         1 Agents   2 Launch log   3 Activity   4 Approvals 3
+ agent-tag top  × 3/7 accounted for           1 Agents   2 Launch log   3 Activity   4 Approvals 3
  10 tool calls   1 failed   1 refused   2 prompts                         hook 7 · otel 4 · 2 files
   TIME         SRC    AGENT        TOOL               CLASS   WHAT               RESULT        TOOK
 ▶ 11:59:55     hook   release-bot  Bash               shell   go                 running          –
@@ -575,7 +578,7 @@ Enter shows a call in full: the decision, the agent and its verdict, the tag, th
 ids, and the launch id that joins it to the launch log, the gateway log and the EDR telemetry.
 
 ```text
- agent-tag top  │ × 3/7 accounted for         1 Agents   2 Launch log   3 Activity   4 Approvals 3
+ agent-tag top  × 3/7 accounted for           1 Agents   2 Launch log   3 Activity   4 Approvals 3
  10 tool calls   1 failed   1 refused   2 prompts                         hook 7 · otel 4 · 2 files
 ─ detail (Enter or Esc goes back) ─────────────────────────────────────────────────────────── 2/12 ─
   call      mcp__memory__create_entities · class mcp · summary memory/create_entities
@@ -614,7 +617,7 @@ detail of the agent, one line per matcher: what the owner allowed and denied. It
 read from the signed tag, shown after the signature verified.
 
 ```text
- agent-tag top  │ × 3/7 accounted for         1 Agents   2 Launch log   3 Activity   4 Approvals 3
+ agent-tag top  × 3/7 accounted for           1 Agents   2 Launch log   3 Activity   4 Approvals 3
  ✓ 2 mine   ◇ 1 other   × 2 invalid   ! 2 untagged   ▚▚▚▚░░░▒▒████    sort verdict · search: "4243"
 ─ detail (Enter or Esc goes back) ──────────────────────────────────────────────────────────── 1/1 ─
   verdict   ✓ mine  a tag of your key holds (verified)
@@ -655,7 +658,7 @@ failed (`paths.deny`), whose scope it is (the tag, a receipt, or a rule of the h
 value, redacted and cut.
 
 ```text
- agent-tag top  │ × 3/7 accounted for         1 Agents   2 Launch log   3 Activity   4 Approvals 3
+ agent-tag top  × 3/7 accounted for           1 Agents   2 Launch log   3 Activity   4 Approvals 3
  3 tool calls   1 refused   1 would be refused                                     hook 3 · 2 files
   TIME         SRC    AGENT        TOOL      CLASS   WHAT          RESULT        TOOK
 ▶ 11:59:50     hook   release-bot  Bash      shell   cat           running          –
@@ -688,7 +691,7 @@ value, redacted and cut.
 ```
 
 ```text
- agent-tag top  │ × 3/7 accounted for         1 Agents   2 Launch log   3 Activity   4 Approvals 3
+ agent-tag top  × 3/7 accounted for           1 Agents   2 Launch log   3 Activity   4 Approvals 3
  3 tool calls   1 refused   1 would be refused                                     hook 3 · 2 files
 ─ detail (Enter or Esc goes back) ──────────────────────────────────────────────────────────── 3/3 ─
   call      Bash · class shell · summary cat
@@ -737,6 +740,128 @@ What it reads, and what it does not:
 - The tab keeps the last 3000 calls. A record is a claim of the endpoint: the tab shows what an
   agent's hook or export said, not what it did around them ([limits](audit.md#limits)).
 
+## Small terminals
+
+The title bar, the table, the overlays and the footer are built from the narrowest terminal that works
+(40 columns by 6 rows) up, and each gives way in a fixed order, so that what tells you whether a machine is
+in order is the last thing to go.
+
+| What | In order, the first to go first |
+| --- | --- |
+| Title bar | the device name (cut, then left out), the tab names (`Activity timeline` to `Activity`, `Launch log` to `Log`, the padding, then all but the active tab's name, then only digits; the Approvals count stays), the sentence of the posture (short form, then symbol and count) |
+| Agents table | the tag (the detail pane has it), the purpose, the owner; the agent name keeps 14 columns and the owner 10 before another column goes, and shrinks to 8 only when nothing else is left |
+| Summary line | the verdict words (symbols and counts stay) |
+| Status line | `every 3s`, then the time of the scan; the count of notes stays |
+| Footer | theme, pause, refresh, the other tab, sort, filter, search, Enter; never `?` and `q` |
+| Help | the keys with the lowest rank (themes, the gateway keys, the speed of the refresh); the legend of the verdicts moves to the top; the box is as wide as its longest line |
+| Notes | the notes that do not fit; the bottom edge says how many (`… 964 more`) |
+
+At 80x24, the size of a terminal window, the name of every agent shows whole (up to 14 columns) and the
+posture is on the first row:
+
+```text
+ agent-tag top  on build-1  │ × 3/7 accounted for          1 Agents   2  3  4:3
+ ✓ 2 mine   ◇ 1 other   × 2 invalid   ! 2 untagged   ▚▚▚░░░▒███    sort verdict
+  VERDICT▾    AGENT        OWNER          PURPOSE / REASON         PID   UPTIME
+▶ × invalid   release-bot  Platform team  Not a genuine laun…     5002   14m00s
+  × invalid   evil         Platform team  Wrong program           6002    3h00m
+  ! untagged  Claude Code  –              –                       7001    1d02h
+  ! untagged  Aider        –              –                       7420      48s
+  ◇ other     audit-bot    Acme Security  dependency audit        6001    5m07s
+  ✓ mine      release-bot  Platform team  release automation      4243    2h14m
+  ✓ mine      review-bot   Platform team  pull request review     5120   31m00s
+
+
+─ detail ───────────────────────────────────────────────────────────────── 1/7 ─
+  verdict   × invalid  it claims a tag, and the claim does not hold
+            (claim-invalid)
+  why       Not a genuine launcher (launcher-not-genuine): the launcher
+            /tmp/x/agent-tag (sha256
+            ffff0000ffff0000ffff0000ffff0000ffff0000ffff0000ffff0000ffff0000)
+            is not a known agent-tag build
+  atlas     AML.T0074 Masquerading
+  mitigate  AML.M0013 Code Signing; AML.M0014 Verify AI Artifacts
+            … 11 more lines: Enter shows all
+                                        n: 1 note · scanned 12:00:00 · every 3s
+ ↑↓ select  Enter detail  s sort  f filter  / search  Tab log   ? help  q quit
+```
+
+At 60x20, the size of a split pane:
+
+```text
+ agent-tag top  × 3/7 accounted for    1 Agents   2  3  4:3
+ ✓ 2 mine   ◇ 1 other   × 2 invalid   ! 2 untagged
+  VERDICT▾    AGENT        OWNER              PID   UPTIME
+▶ × invalid   release-bot  Platform team     5002   14m00s
+  × invalid   evil         Platform team     6002    3h00m
+  ! untagged  Claude Code  –                 7001    1d02h
+  ! untagged  Aider        –                 7420      48s
+  ◇ other     audit-bot    Acme Security     6001    5m07s
+  ✓ mine      release-bot  Platform team     4243    2h14m
+  ✓ mine      review-bot   Platform team     5120   31m00s
+─ detail ───────────────────────────────────────────── 1/7 ─
+  verdict   × invalid  it claims a tag, and the claim does
+            not hold (claim-invalid)
+  why       Not a genuine launcher (launcher-not-genuine):
+            the launcher /tmp/x/agent-tag (sha256
+            ffff0000ffff0000ffff0000ffff0000ffff0000ffff000
+            0ffff0000ffff0000) is not a known agent-tag
+            … 18 more lines: Enter shows all
+                    n: 1 note · scanned 12:00:00 · every 3s
+ ↑↓ select  Enter detail  / search          ? help  q quit
+```
+
+At 40x10, the least that works:
+
+```text
+ agent-tag top  × 3/7        1  2 3 4:3
+ ✓ 2   ◇ 1   × 2   ! 2     sort verdict
+  VERDICT▾    AGENT         PID   UPTIME
+▶ × invalid   release…     5002   14m00s
+  × invalid   evil         6002    3h00m
+  ! untagged  Claude …     7001    1d02h
+  ! untagged  Aider        7420      48s
+  ◇ other     audit-b…     6001    5m07s
+           n: 1 note · scanned 12:00:00
+ ↑↓ select              ? help  q quit
+```
+
+The help of a small screen leads with the legend of the verdicts, keeps `q quit`, and says how many keys
+it left out:
+
+```text
+ agent-tag top  × 3/7 accounted for    1 Agents   2  3  4:3
+ ┌─ agent-tag top: keys ──────────────────────────────────┐
+ │ Verdicts                                               │
+▶│ ✓ mine        a tag of your key holds                  │
+ │ ○ verified    a tag of a key you trust holds           │
+ │ ◇ other       a tag of another trusted owner holds     │
+ │ × invalid     it claims a tag, and the claim does not… │
+ │ ! untagged    a known agent with no agent-tag launcher │
+ │ Move                                                   │
+ │ ↑ ↓  j k      select a row; PgUp PgDn page             │
+─│ Enter  d      full detail of the row                   │─
+ │ Find                                                   │
+ │ f             filter the rows                          │
+ │ /             search; Esc clears it                    │
+ │ Screen                                                 │
+ │ q             quit                                     │
+ ├────────────────────────────────────────────────────────┤
+ │ any key closes, q quits                                │
+ └─ … 7 more keys on a taller screen ─────────────────────┘
+ ↑↓ select  Enter detail  / search          ? help  q quit
+```
+
+Below 40 columns or 6 rows the screen says so, and fits the message to the width:
+
+```text
+terminal too small:
+24x6, 40x6 needed
+```
+
+In a theme that highlights the selected row with reverse video (`ansi`, `contrast`, `mono`) the row is one bar and
+the verdict is the one colored cell on it; the other themes shade the row and keep every color.
+
 ## Keys
 
 Press `?` in the interface for this list. On a terminal 120 columns wide or more it shows in two
@@ -761,33 +886,33 @@ columns; any key closes it.
 | `q` `Ctrl-C` | Quit. A `SIGTERM` or a closed terminal also quits and restores the terminal. |
 
 ```text
- agent-tag top  │ × 3/7 accounted for         1 Agents   2 Launch log   3 Activity   4 Approvals 3
+ agent-tag top  × 3/7 accounted for           1 Agents   2 Launch log   3 Activity   4 Approvals 3
  ✓ 2 mine   ◇ 1 other   × 2 invalid   ! 2 untagged   ▚▚▚▚▚▚▚░░░░░░░▒▒▒███████          sort verdict
-  VERDICT▾  ┌─ agent-tag top: keys ────────────────────────────────────────────────────┐D   UPTIME
-▶ × invalid │ Move                                                                     │2   14m00s
-  × invalid │ ↑ ↓  j k      select a row; PgUp PgDn page, Home End jump                │2    3h00m
-  ! untagged│ Tab  1 2 3 4  Agents, Launch log, Activity timeline and Approvals tabs   │1    1d02h
-  ! untagged│ Enter  d      full detail of the selected row; [ ] step through rows     │0      48s
-  ◇ other   │ Find                                                                     │1    5m07s
-  ✓ mine    │ s  S          sort the agents by the next column; reverse it             │3    2h14m
-  ✓ mine    │ f             filter by verdict, kind (log), tool class (activity) or s… │0   31m00s
-            │ /             search; Esc clears the search and the filter               │
-            │ g  u          Log tab: gateway view; u: quota use and refusals           │
-            │ Screen                                                                   │
-            │ p  r          pause the refresh; refresh now                             │
-            │ +  -          refresh faster or slower                                   │
-─ detail ───│ t             next color theme (NO_COLOR picks mono)                     │────── 1/7 ─
-  verdict   │ n             notes of the last scan; Ctrl-L redraws                     │
-  why       │ q             quit                                                       │ (sha256
-            │ Verdicts                                                                 │nown
-            │ ✓ mine        a tag of your key holds                                    │
-  atlas     │ ○ verified    a tag of a key you trust holds                             │
-  mitigate  │ ◇ other       a tag of another trusted owner holds                       │
-  owasp     │ × invalid     it claims a tag, and the claim does not hold               │es;
-            │ ! untagged    a known agent with no agent-tag launcher                   │
-  tag       ├──────────────────────────────────────────────────────────────────────────┤
-  owner     │ any key closes, q quits · line 2 draws the fleet, worst first            │
-  process   └──────────────────────────────────────────────────────────────────────────┘ (1001)
+  VERDICT▾   ┌─ agent-tag top: keys ──────────────────────────────────────────────────┐ID   UPTIME
+▶ × invalid  │ Move                                                                   │02   14m00s
+  × invalid  │ ↑ ↓  j k      select a row; PgUp PgDn page, Home End jump              │02    3h00m
+  ! untagged │ Tab  1 2 3 4  Agents, Launch log, Activity timeline and Approvals tabs │01    1d02h
+  ! untagged │ Enter  d      full detail of the selected row; [ ] step through rows   │20      48s
+  ◇ other    │ Find                                                                   │01    5m07s
+  ✓ mine     │ s  S          sort the agents by the next column; reverse it           │43    2h14m
+  ✓ mine     │ f             filter by verdict, kind, tool class or state             │20   31m00s
+             │ /             search; Esc clears the search and the filter             │
+             │ g  u          Log tab: gateway view; u: quota use and refusals         │
+             │ Screen                                                                 │
+             │ p  r          pause the refresh; refresh now                           │
+             │ +  -          refresh faster or slower                                 │
+─ detail ────│ t             next color theme (NO_COLOR picks mono)                   │─────── 1/7 ─
+  verdict   ×│ n             notes of the last scan; Ctrl-L redraws                   │
+  why       N│ q             quit                                                     │g (sha256
+            f│ Verdicts                                                               │known
+            a│ ✓ mine        a tag of your key holds                                  │
+  atlas     A│ ○ verified    a tag of a key you trust holds                           │
+  mitigate  A│ ◇ other       a tag of another trusted owner holds                     │
+  owasp     A│ × invalid     it claims a tag, and the claim does not hold             │ies;
+            L│ ! untagged    a known agent with no agent-tag launcher                 │
+  tag       a├────────────────────────────────────────────────────────────────────────┤
+  owner     P│ any key closes, q quits · line 2 draws the fleet, worst first          │
+  process   c└────────────────────────────────────────────────────────────────────────┘r (1001)
             … 3 more lines: Enter shows all
                                                             n: 1 note · scanned 12:00:00 · every 3s
  ↑↓ select  Enter detail  s sort  f filter  / search  Tab log  p pause  r refresh   ? help  q quit

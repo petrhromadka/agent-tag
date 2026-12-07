@@ -1,4 +1,4 @@
- agent-tag top  on laptop  │ no agents          1 Agents   2 Launch log   3 Activity   4 Approvals
+ agent-tag top  no agents running      1 Agents   2 Launch log   3 Activity timeline   4 Approvals
  0 tool calls
   TIME         SRC    AGENT  TOOL  CLASS   WHAT  RESULT        TOOK
 

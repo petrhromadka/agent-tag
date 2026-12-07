@@ -190,14 +190,3 @@ func (p *painter) pendingSummary() (left string, info []string) {
 	}
 	return left, info
 }
-
-// approvalsTabLabel is the label of the Approvals tab (the dashboard's page of
-// the same name); it carries the number of requests that wait for a person, so
-// that it shows from the other tabs.
-func (p *painter) approvalsTabLabel(name string) string {
-	label := " 4 " + name + " "
-	if n := p.m.pendingCount(); n > 0 {
-		label = " 4 " + name + " " + strconv.Itoa(n) + " "
-	}
-	return label
-}

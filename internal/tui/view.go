@@ -40,11 +40,33 @@ func (m *Model) View(now time.Time) *Canvas {
 	c := NewCanvas(m.w, m.h)
 	p := &painter{m: m, c: c, th: m.th, w: m.w, h: m.h, ascii: m.ascii, now: now}
 	if m.w < minW || m.h < minH {
-		p.put(0, 0, Truncate("terminal too small: "+strconv.Itoa(minW)+"x"+strconv.Itoa(minH)+" needed", m.w, m.ascii), p.th.Warn)
+		p.tooSmall()
 		return c
 	}
 	p.draw()
 	return c
+}
+
+// tooSmall draws the message of a terminal below the minimum size. It fits: the full
+// sentence if the width allows it, else a shorter one, else the same words over as many
+// lines as there are.
+func (p *painter) tooSmall() {
+	need := strconv.Itoa(minW) + "x" + strconv.Itoa(minH)
+	have := strconv.Itoa(p.w) + "x" + strconv.Itoa(p.h)
+	full := "terminal too small: " + have + ", " + need + " needed"
+	for _, text := range []string{full, "terminal too small, need " + need} {
+		if Width(text) <= p.w {
+			p.put(0, 0, text, p.th.Warn)
+			return
+		}
+	}
+	lines := Wrap(full, p.w)
+	if len(lines) > p.h {
+		lines = []string{"need " + need}
+	}
+	for i, l := range lines {
+		p.put(0, i, Truncate(l, p.w, p.ascii), p.th.Warn)
+	}
 }
 
 func (p *painter) put(x, y int, s string, st Style) int { return p.c.Put(x, y, s, st) }
@@ -146,62 +168,169 @@ func (p *painter) onBar(st Style) Style {
 	return st
 }
 
-// header draws the band on top: the title, the device, the posture (one
-// sentence on whether every agent is accounted for) and the tabs.
+// tabLabel is one tab of the header band.
+type tabLabel struct {
+	text string
+	on   bool
+}
+
+// tabNames are the names of the tabs, the ones the dashboard's navigation and pages use
+// (Agents, Launch log - Gateway on the gateway view -, Activity timeline, Approvals), longest
+// first: a narrow terminal gets the shorter forms, "Activity" and then "Log" as well.
+func (p *painter) tabNames(set int) [4]string {
+	logWord := "Launch log"
+	if p.m.gwView {
+		logWord = "Gateway"
+	}
+	switch set {
+	case 0:
+		return [4]string{"Agents", logWord, "Activity timeline", "Approvals"}
+	case 1:
+		return [4]string{"Agents", logWord, "Activity", "Approvals"}
+	}
+	if p.m.gwView {
+		return [4]string{"Agents", "Gateway", "Activity", "Approvals"}
+	}
+	return [4]string{"Agents", "Log", "Activity", "Approvals"}
+}
+
+// tabNameSets is the number of forms tabNames has.
+const tabNameSets = 3
+
+// tabsAt returns the tabs of the header at a density: 0 names every tab and
+// pads it, 1 names every tab and drops the padding of the inactive ones,
+// 2 names the active tab only, 3 shows the digits. set picks the names (see tabNames).
+// The Approvals tab always keeps its count, so that requests waiting for a person show
+// from every tab.
+func (p *painter) tabsAt(set, tier int) []tabLabel {
+	m := p.m
+	names := p.tabNames(set)
+	active := []bool{m.tab == tabAgents, m.tab == tabLog, m.tab == tabActivity, m.tab == tabPending}
+	count := ""
+	if n := m.pendingCount(); n > 0 {
+		count = strconv.Itoa(n)
+	}
+	out := make([]tabLabel, len(names))
+	for i, name := range names {
+		digit := strconv.Itoa(i + 1)
+		var text string
+		switch {
+		case tier == 0:
+			text = " " + digit + " " + name + " "
+			if i == 3 && count != "" {
+				text = " " + digit + " " + name + " " + count + " "
+			}
+		case tier == 1 && !active[i]:
+			text = digit + " " + name
+			if i == 3 && count != "" {
+				text += " " + count
+			}
+		case tier == 1 || tier == 2 && active[i]:
+			text = " " + digit + " " + name + " "
+			if i == 3 && count != "" {
+				text = " " + digit + " " + name + " " + count + " "
+			}
+		case active[i]:
+			text = " " + digit + " "
+			if i == 3 && count != "" {
+				text = " " + digit + ":" + count + " "
+			}
+		default:
+			text = digit
+			if i == 3 && count != "" {
+				text += ":" + count
+			}
+		}
+		out[i] = tabLabel{text, active[i]}
+	}
+	return out
+}
+
+// tabsWidth is the width of the tabs with gap cells between two of them and one
+// at the right edge.
+func tabsWidth(tabs []tabLabel, gap int) int {
+	n := 1 - gap
+	for _, t := range tabs {
+		n += Width(t.text) + gap
+	}
+	return n
+}
+
+// header draws the band on top: the title, the posture (one sentence on
+// whether every agent is accounted for), the device and the tabs. When the
+// width is short, the posture keeps its place and the rest gives way: the
+// device name is cut or left out first, then the tabs lose their names, and
+// the posture shrinks to its short form and to "x 4/7" last.
 func (p *painter) header() {
 	m := p.m
 	p.c.Fill(0, 0, p.w, 1, p.th.Bar)
-	tabs := p.tabs()
-	n := 0
-	for _, t := range tabs {
-		n += Width(t.label) + 1
+	const title = "agent-tag top"
+	long, short, ultra, pst := p.posture()
+	type plan struct {
+		text      string
+		set, tier int
 	}
-	tabX := max(0, p.w-n)
-	x := p.segs(1, 0, seg{"agent-tag top", p.onBar(p.th.Title)})
-	// The posture is the line of the band that matters, so the device name
-	// gives way to it: the long posture and the device if both fit, else the
-	// short posture and the device, else the posture alone.
-	avail := tabX - x - 4
-	text, st := "", p.th.Dim
-	dev := Sanitize(m.data.Device)
-	if dev != "" {
-		dev = Truncate("on "+dev, 24, p.ascii)
-	}
-	devW := 0
-	if dev != "" {
-		devW = Width(dev) + 2
-	}
-	if long, short, pst := p.posture(); long != "" {
-		st = pst
-		sep := Width(p.sepBar())
-		for _, c := range []struct {
-			t   string
-			dev bool
-		}{{long, true}, {short, true}, {long, false}, {short, false}} {
-			need := sep + Width(c.t)
-			if c.dev {
-				need += devW
-			}
-			if need <= avail {
-				text = c.t
-				if !c.dev {
-					dev = ""
-				}
-				break
+	// From the widest to the narrowest. Every tab keeps its name as long as it can, and the
+	// sentence goes before a tab name does: first the sentence, then its short form, in front of
+	// tabs with the long names (Launch log, Activity timeline), the short ones (Activity, Log) and
+	// no padding; then the same with the name of the active tab only, and last the symbol and the
+	// count (x 3/7) with digits only.
+	named := [][2]int{{0, 0}, {1, 0}, {2, 0}, {2, 1}}
+	var plans []plan
+	if long == "" {
+		for _, st := range append(named, [2]int{2, 2}) {
+			plans = append(plans, plan{"", st[0], st[1]})
+		}
+		plans = append(plans, plan{"", 2, 3})
+	} else {
+		for _, text := range []string{long, short} {
+			for _, st := range named {
+				plans = append(plans, plan{text, st[0], st[1]})
 			}
 		}
+		plans = append(plans, plan{long, 2, 2}, plan{short, 2, 2}, plan{ultra, 2, 2}, plan{ultra, 2, 3})
 	}
-	if dev != "" {
-		room := avail
-		if text != "" {
-			room -= Width(p.sepBar()) + Width(text) + 2
+	// The first plan that fits; the last one, the least, when none does.
+	chosen := plans[len(plans)-1]
+	for _, pl := range plans {
+		tabs := p.tabsAt(pl.set, pl.tier)
+		end := 1 + Width(title)
+		if pl.text != "" {
+			end += 2 + Width(pl.text)
 		}
-		if room >= Width("on x") {
-			x = p.put(x+2, 0, Truncate(dev, room, p.ascii), p.onBar(p.th.Dim))
+		if end+2 <= p.w-tabsWidth(tabs, p.tabGap(pl.tier)) {
+			chosen = pl
+			break
 		}
 	}
-	if text != "" {
-		p.put(x+2, 0, p.sepBar()+text, p.onBar(st))
+	tabs := p.tabsAt(chosen.set, chosen.tier)
+	gap := p.tabGap(chosen.tier)
+	tabX := max(0, p.w-tabsWidth(tabs, gap))
+	x := p.segs(1, 0, seg{title, p.onBar(p.th.Title)})
+	if x > tabX {
+		// Not even the title fits beside the tabs: the tabs are cut, not the title.
+		tabX = x
+	}
+	// The posture keeps its place; the device takes what is left of the room, cut to fit, or goes.
+	postureW := Width(chosen.text)
+	free := tabX - 2 - (x + 2 + postureW)
+	if postureW == 0 {
+		free = tabX - 2 - (x + 2)
+	}
+	if dev := Sanitize(m.data.Device); dev != "" {
+		shift := 0
+		if postureW > 0 {
+			shift = 4 // the cells between the device, the separator and the posture
+		}
+		if w := min(Width("on "+dev), free-shift); w >= 6 {
+			x = p.put(x+2, 0, Truncate("on "+dev, w, p.ascii), p.onBar(p.th.Dim))
+			if postureW > 0 {
+				x = p.put(x+2, 0, p.sepBar(), p.onBar(p.th.Dim)) - 2
+			}
+		}
+	}
+	if postureW > 0 {
+		p.put(x+2, 0, chosen.text, p.onBar(pst))
 	}
 	x = tabX
 	for _, t := range tabs {
@@ -209,45 +338,16 @@ func (p *painter) header() {
 		if t.on {
 			st = p.th.TabOn
 		}
-		x = p.put(x, 0, t.label, st) + 1
+		x = p.put(x, 0, t.text, st) + gap
 	}
 }
 
-// tab is one tab of the header: its label and whether it is the one showing.
-type tab struct {
-	label string
-	on    bool
-}
-
-// tabs are the tab labels of the header. They carry the names the dashboard's
-// navigation and pages use: Agents, Launch log (Gateway on the gateway view),
-// Activity timeline and Approvals. A terminal too narrow for the long names
-// to leave the title and the posture room gets the shorter forms: first
-// "Activity", then "Log" as well.
-func (p *painter) tabs() []tab {
-	m := p.m
-	logWord := "Launch log"
-	if m.gwView {
-		logWord = "Gateway"
+// tabGap is the space between two tabs: the padded forms get one cell, the tight ones two.
+func (p *painter) tabGap(tier int) int {
+	if tier == 1 || tier == 2 {
+		return 2
 	}
-	forms := [][3]string{
-		{logWord, "Activity timeline", "Approvals"},
-		{logWord, "Activity", "Approvals"},
-		{map[bool]string{true: "Gateway", false: "Log"}[m.gwView], "Activity", "Approvals"},
-	}
-	var tabs []tab
-	for _, f := range forms {
-		tabs = []tab{{" 1 Agents ", m.tab == tabAgents}, {" 2 " + f[0] + " ", m.tab == tabLog}, {" 3 " + f[1] + " ", m.tab == tabActivity}, {p.approvalsTabLabel(f[2]), m.tab == tabPending}}
-		n := 0
-		for _, t := range tabs {
-			n += Width(t.label) + 1
-		}
-		// "agent-tag top  on <device>  | <posture>" needs about 44 columns to say anything.
-		if p.w-n >= 44 {
-			break
-		}
-	}
-	return tabs
+	return 1
 }
 
 func (p *painter) sepBar() string {
@@ -259,11 +359,12 @@ func (p *painter) sepBar() string {
 
 // posture is the header's verdict on the whole machine, worst first, in the
 // style of the verdict it is about: the same sentence the dashboard leads with,
-// and a short form for a narrow terminal.
-func (p *painter) posture() (long, short string, st Style) {
+// a short form for a narrow terminal and the shortest, the verdict symbol and
+// the count of agents accounted for ("× 4/7"), for the narrowest.
+func (p *painter) posture() (long, short, ultra string, st Style) {
 	m := p.m
 	if !m.loaded || m.err != "" && len(m.data.Agents) == 0 {
-		return "", "", p.th.Dim
+		return "", "", "", p.th.Dim
 	}
 	n := counts(m.data.Agents)
 	total := len(m.data.Agents)
@@ -279,30 +380,31 @@ func (p *painter) posture() (long, short string, st Style) {
 			accounted++
 		}
 	}
-	tally := strconv.Itoa(accounted) + "/" + strconv.Itoa(total) + " accounted for"
+	ratio := strconv.Itoa(accounted) + "/" + strconv.Itoa(total)
+	tally := ratio + " accounted for"
 	switch {
 	case total == 0:
-		return "no agents running", "no agents", p.th.Dim
+		return "no agents running", "no agents", "0", p.th.Dim
 	case lapses > 0:
 		sym := ClassInvalid.Symbol(p.ascii) + " "
-		return sym + plural(lapses, "agent on a lapsed tag", "agents on lapsed tags") + p.sep() + tally, sym + tally, p.th.Badge[ClassInvalid]
+		return sym + plural(lapses, "agent on a lapsed tag", "agents on lapsed tags") + p.sep() + tally, sym + tally, sym + ratio, p.th.Badge[ClassInvalid]
 	case n[ClassInvalid] > 0:
 		verb := " do not hold"
 		if n[ClassInvalid] == 1 {
 			verb = " does not hold"
 		}
 		sym := ClassInvalid.Symbol(p.ascii) + " "
-		return sym + plural(n[ClassInvalid], "claim", "claims") + verb + p.sep() + tally, sym + tally, p.th.Badge[ClassInvalid]
+		return sym + plural(n[ClassInvalid], "claim", "claims") + verb + p.sep() + tally, sym + tally, sym + ratio, p.th.Badge[ClassInvalid]
 	case n[ClassUntagged] > 0:
 		verb := " have no tag"
 		if n[ClassUntagged] == 1 {
 			verb = " has no tag"
 		}
 		sym := ClassUntagged.Symbol(p.ascii) + " "
-		return sym + plural(n[ClassUntagged], "agent", "agents") + verb + p.sep() + tally, sym + tally, p.th.Badge[ClassUntagged]
+		return sym + plural(n[ClassUntagged], "agent", "agents") + verb + p.sep() + tally, sym + tally, sym + ratio, p.th.Badge[ClassUntagged]
 	}
 	sym := ClassMine.Symbol(p.ascii) + " "
-	return sym + "all " + strconv.Itoa(total) + " accounted for", sym + tally, p.th.Badge[ClassMine]
+	return sym + "all " + strconv.Itoa(total) + " accounted for", sym + tally, sym + ratio, p.th.Badge[ClassMine]
 }
 
 // gauge draws the fleet as a bar of w cells, each class its share in its own
@@ -379,12 +481,23 @@ func (p *painter) summary() {
 	switch p.m.list() {
 	case listAgents:
 		n := counts(m.data.Agents)
+		// The counts with the names of the verdicts; on a narrow screen the symbols and the numbers.
+		named := 1
+		for c := Class(0); c < numClasses; c++ {
+			if c != ClassVerified || n[c] > 0 {
+				named += Width(c.Symbol(p.ascii)+" "+strconv.Itoa(n[c])+" "+c.Label()) + 3
+			}
+		}
 		x := 1
 		for c := Class(0); c < numClasses; c++ {
 			if c == ClassVerified && n[c] == 0 {
 				continue // the class of a key you trust and do not own is rare: it shows when there is one
 			}
-			x = p.segs(x, 1, seg{c.Symbol(p.ascii) + " " + strconv.Itoa(n[c]) + " " + c.Label(), p.th.Class[c]}) + 3
+			text := c.Symbol(p.ascii) + " " + strconv.Itoa(n[c])
+			if named <= p.w {
+				text += " " + c.Label()
+			}
+			x = p.segs(x, 1, seg{text, p.th.Class[c]}) + 3
 		}
 		if k := lapsed(m.data.Agents); k > 0 {
 			sym := "⚠"
@@ -478,6 +591,7 @@ type colSpec struct {
 	fixed int // width when not flexible (> 0)
 	flex  bool
 	right bool
+	floor int // narrowest it can be squeezed to when even the minimums do not fit (0: min)
 	need  int // widest content, for flexible columns
 	w     int // the width chosen
 }
@@ -487,6 +601,13 @@ type colSpec struct {
 // the space left). Columns listed in dropOrder disappear, in that order,
 // while the rest does not fit. It returns the columns kept.
 func layout(cols []colSpec, avail int, dropOrder []int) []colSpec {
+	// A column whose content is narrower than its minimum needs only the content.
+	cols = append([]colSpec(nil), cols...)
+	for i := range cols {
+		if cols[i].flex && cols[i].need > 0 && cols[i].need < cols[i].min {
+			cols[i].min = cols[i].need
+		}
+	}
 	keep := make([]bool, len(cols))
 	for i := range keep {
 		keep[i] = true
@@ -512,6 +633,13 @@ func layout(cols []colSpec, avail int, dropOrder []int) []colSpec {
 			break
 		}
 		keep[d] = false
+	}
+	// With every droppable column gone and still no room, the flexible columns give up
+	// what they can, the last of them first (the first holds the name that tells rows apart).
+	for i := len(cols) - 1; i >= 0 && need() > avail; i-- {
+		if cols[i].flex && keep[i] && cols[i].floor > 0 && cols[i].floor < cols[i].min {
+			cols[i].min = max(cols[i].floor, cols[i].min-(need()-avail))
+		}
 	}
 	var out []colSpec
 	space := avail
@@ -596,8 +724,11 @@ func (ls *listState) scrollTo(rows int) {
 	}
 }
 
-// marker draws the selection marker and, for the selected row, the
-// highlight.
+// selected draws the selection marker and the highlight of the selected row.
+// A theme that highlights by reverse video would turn every colored cell of the
+// row into a block of its color (the verdict, the owner and the reason of an
+// invalid claim, in red, over a grey bar). So the row is one bar, and only
+// the first colored run, the verdict, keeps its color, as the badge of the row.
 func (p *painter) selected(y int) {
 	mark := "▶"
 	if p.ascii {
@@ -605,8 +736,22 @@ func (p *painter) selected(y int) {
 	}
 	p.put(0, y, mark, p.th.Normal.bold())
 	sel := p.th.Sel
+	const (
+		before = iota // no colored cell yet
+		inside        // in the first colored run
+		after         // past it
+	)
+	state := before
 	p.c.Restyle(0, y, p.w, func(s Style) Style {
 		if sel.Reverse {
+			switch colored := s.FG != Default; {
+			case colored && state != after:
+				state = inside
+			case colored:
+				s.FG = Default
+			case state == inside:
+				state = after
+			}
 			s.Reverse = true
 		}
 		if sel.BG != Default && sel.BG != 0 {
@@ -643,7 +788,15 @@ func (p *painter) empty(y, h int, lines ...string) {
 	}
 }
 
-// agentList draws the agents table.
+// What the narrow columns of the agents table keep before another column goes: the name of an agent
+// is what tells two rows apart (a name of up to 14 cells shows whole), the owner is next.
+const (
+	agentMin = 14
+	ownerMin = 10
+)
+
+// agentList draws the agents table. The columns go in a fixed order when the screen
+// is narrow: the tag (it is in the detail), then the purpose, then the owner.
 func (p *painter) agentList(y0, listH int) {
 	m := p.m
 	rows := m.agents()
@@ -655,8 +808,8 @@ func (p *painter) agentList(y0, listH int) {
 	ls.scrollTo(n)
 	cols := []colSpec{
 		{title: "VERDICT", fixed: 10},
-		{title: "AGENT", flex: true, min: 8},
-		{title: "OWNER", flex: true, min: 8},
+		{title: "AGENT", flex: true, min: agentMin, floor: 8},
+		{title: "OWNER", flex: true, min: ownerMin, floor: 8},
 		{title: "PURPOSE / REASON", flex: true, min: 8},
 		{title: "TAG", fixed: 14},
 		{title: "PID", fixed: 7, right: true},
@@ -1015,6 +1168,10 @@ func (p *painter) gatewayList(y0, listH int) {
 			cols[1].need = max(cols[1].need, Width(Sanitize(l.Agent)))
 			cols[2].need = max(cols[2].need, Width(Sanitize(l.Owner)))
 		}
+		if f := r.finding; f != nil {
+			cols[1].need = max(cols[1].need, Width(Sanitize(f.Finding)))
+			cols[2].need = max(cols[2].need, Width(shortLaunch(f.LaunchID)))
+		}
 	}
 	for i := range cols {
 		cols[i].need = max(cols[i].need, Width(cols[i].title))
@@ -1045,8 +1202,23 @@ func (p *painter) gatewayList(y0, listH int) {
 		if r.finding != nil {
 			f := r.finding
 			x := p.segs(2, y, seg{Pad("! finding", 10, false, p.ascii), p.th.Warn.bold()})
-			x = p.segs(x+2, y, seg{Sanitize(f.Finding), p.th.Warn}, seg{"  " + shortLaunch(f.LaunchID), p.th.Dim})
-			p.put(x+2, y, Truncate(Sanitize(f.Detail), max(0, p.w-x-3), p.ascii), p.th.Normal)
+			// The kind sits under AGENT, the launch under OWNER, the detail where the counts are.
+			pos := map[string][2]int{}
+			cx := 2
+			for _, c := range cols {
+				pos[c.title] = [2]int{cx, c.w}
+				cx += c.w + 2
+			}
+			a, o := pos["AGENT"], pos["OWNER"]
+			if a[1] > 0 && o[1] > 0 {
+				p.put(a[0], y, Truncate(Sanitize(f.Finding), a[1], p.ascii), p.th.Warn)
+				p.put(o[0], y, Truncate(shortLaunch(f.LaunchID), o[1], p.ascii), p.th.Dim)
+				dx := o[0] + o[1] + 2
+				p.put(dx, y, Truncate(Sanitize(f.Detail), max(0, p.w-dx-1), p.ascii), p.th.Normal)
+			} else {
+				x = p.segs(x+2, y, seg{Sanitize(f.Finding), p.th.Warn}, seg{"  " + shortLaunch(f.LaunchID), p.th.Dim})
+				p.put(x+2, y, Truncate(Sanitize(f.Detail), max(0, p.w-x-3), p.ascii), p.th.Normal)
+			}
 		} else {
 			x := 2
 			for _, c := range cols {

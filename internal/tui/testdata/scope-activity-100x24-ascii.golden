@@ -1,4 +1,4 @@
- agent-tag top  │ × 3/7 accounted for         1 Agents   2 Launch log   3 Activity   4 Approvals 3
+ agent-tag top  × 3/7 accounted for           1 Agents   2 Launch log   3 Activity   4 Approvals 3
  3 tool calls   1 refused   1 would be refused                                     hook 3 · 2 files
   TIME         SRC    AGENT        TOOL      CLASS   WHAT          RESULT        TOOK
 ▶ 11:59:50     hook   release-bot  Bash      shell   cat           running          –
