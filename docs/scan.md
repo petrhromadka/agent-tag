@@ -303,6 +303,7 @@ fleets that run osquery. Add it to the `packs` of your osquery configuration:
 | `agent_tag_launchers` | all | processes that claim a tag as a launcher does (`run`, `wrap` or `attach` and a tag id on the command line), and processes named agent-tag, with their SHA-256 and the tag id |
 | `agent_tag_environment` | Linux, macOS | processes with `AGENT_TAG_ID` in their environment (an agent `run` or `wrap` started and everything it starts), with `AGENT_TAG_LAUNCH_ID` |
 | `agent_tag_markers_linux`, `_darwin`, `_windows` | one each | marker files in the default marker directories, with the tag id and pid from the file name |
+| `agent_tag_enforced` | Linux | the `enforced` records of [`watch --enforce` and `enforce`](#enforce-revocation-that-reaches-running-agents) (action `report` or `stop`, outcome, reason, tag id, agent pid), read from the `syslog` table: see [below](#enforced-records-in-osquery) |
 
 Everything the pack returns is a claim: osquery cannot check signatures. A launcher is genuine
 only when its `sha256` is a build you trust; compare it with your `launcher_hashes`, or export
@@ -310,6 +311,24 @@ only when its `sha256` is a build you trust; compare it with your `launcher_hash
 reads the image, command line and environment of other accounts' processes only as root, which
 is how osqueryd runs. The marker queries cover the default directories only, not a marker
 directory moved with `$XDG_STATE_HOME` or `$AGENT_TAG_MARKER_DIR`.
+
+The description of every query ends with `Framework ids:` and the MITRE ATLAS and OWASP ids of its
+entry in `rules/frameworks.json` ([threat model](threat-model.md)); `go run ./cmd/rulegen` writes
+them and `go test ./rules -run Frameworks` checks them.
+
+### Enforced records in osquery
+
+osquery 5.24.1 has no table that reads the lines of a file (there is no `file_lines`), and the launch
+log is a file, so `agent_tag_enforced` reads the records from the `syslog` event table, which has to be
+switched on: `agent-tag forward --to syslog` with `format: cef` sends the launch log to rsyslog,
+rsyslog writes each message to osquery's pipe (`/var/osquery/syslog_pipe`, an `ompipe` action with the
+`OsqueryCsvFormat` template from [osquery's syslog page](https://github.com/osquery/osquery/blob/master/docs/wiki/deployment/syslog.md)),
+and `osqueryd` runs with `--enable_syslog --disable_events=false`. Without that the query returns no
+rows. An enforcement record is a CEF message with the name `enforcement:report` or `enforcement:stop`
+([formats](siem-formats.md)); the query cuts `action`, `outcome`, `reason`, `tag_id` (`cs1`),
+`agent_pid` (`spid`) and `agent` (`sproc`) out of it. `outcome` `failed` or `denied` is the row to
+page on: the agent still runs. The record is the tracker's own, and anything that can write to syslog
+can forge one.
 
 ## Wazuh
 
@@ -335,8 +354,10 @@ built-in JSON decoder decodes the lines; no decoder of its own is possible (see
 | 100815 | 12 | the claim is forged or stolen: the launcher is not genuine, the binding or signature does not match (T1036) |
 | 100816 | 12 | the tag is revoked (T1550.001) |
 | 100817 | 8 | the tag is expired or not yet valid (T1550.001) |
-| 100818 | 8 | enforcement (`watch --enforce`, `enforce`): a running agent's tag no longer holds and the agent was stopped or reported (T1550.001) |
+| 100818 | 8 | enforcement (`watch --enforce`, `enforce`): a running agent's tag no longer holds; the base rule, which alone fires for report mode (`reported`) (T1550.001) |
 | 100819 | 12 | enforcement could not stop it (`failed`, `denied`): the agent still runs (T1550.001) |
+| 100821 | 10 | enforcement stopped the agent (`terminated`, `killed`) (T1550.001) |
+| 100822 | 3 | enforcement had nothing to stop (`gone`, `skipped`) |
 | 100820 | 12 | any record of a tag id in the CDB list of revoked tags (T1550.001) |
 | 100830-100833 | 11, 6, 3, 4 | a record of a launch by the verdict in the CDB list `agent-tag-verdicts` the [`wazuh-cdb` connector](connectors/wazuh.md) pushes |
 | 100840-100850 | 5 to 12 | gateway log records, by the verdict of the launch proof ([Gateway](gateway.md)) |
@@ -404,11 +425,14 @@ What CI checks:
   for the platform runs with `osqueryi --json` while a genuine launch runs. The agents query
   returns the stub with its claimed tag, its hash and its launcher; the launchers query the
   launcher with the tag and its hash; on Linux the environment query the stub's `AGENT_TAG_ID`.
-  The Windows marker query has not run on Windows.
+  The Windows marker query has not run on Windows. `agent_tag_enforced` runs on Linux against an
+  empty `syslog` table (the table is not switched on in CI); its extraction of the fields was checked
+  by hand against the CEF line of `internal/siemfmt/testdata/golden/enforcement-stop.cef`.
 - **Wazuh** (Linux; `scripts/validate-wazuh.sh`): in a `wazuh/wazuh-manager` 4.14.11 container,
   `wazuh-logtest` decodes every sample line of
   [rules/wazuh/testdata/logtest.txt](../rules/wazuh/testdata/logtest.txt) and every event a real
-  agent-tag wrote (launches, refusals, `watch`, `scan --jsonl`, a gateway) with the JSON decoder, and
+  agent-tag wrote (launches, refusals, `watch`, `enforce` and `enforce --stop` on an agent whose
+  tag was revoked while it ran, `scan --jsonl`, a gateway) with the JSON decoder, and
   fires its rule at its level with its MITRE ids; the manager's log collector reads the same events
   from the files `deploy/wazuh/agent.conf` names into `alerts.json`; the `wazuh-cdb` connector pushes
   verdicts through the real API; the active response stops an untagged stub agent. `go test ./rules`

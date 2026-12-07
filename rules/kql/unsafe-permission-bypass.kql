@@ -24,8 +24,9 @@
 // launcher passes the filter, and an agent that a shim or a wrapper script starts is judged by its
 // parent. rules/kql/verdicts/unsafe-mode.externaldata.kql and unsafe-mode.watchlist.kql read the
 // verdicts of `agent-tag reconcile` instead and drop exactly the verified launches. A short flag
-// (-y) counts only as a whole argument; a flag in quotes (--permission-mode "bypassPermissions")
-// and a flag spelled as an environment variable or a settings key are not seen. Some agents (Amp,
+// (-y) counts only as a whole argument; a value in quotes (--permission-mode "bypassPermissions") is
+// matched, quotes that carry a backslash and a flag spelled as an environment variable or a settings
+// key are not seen. Some agents (Amp,
 // Cline CLI, Roo Code CLI, Goose, Qwen Code) approve tools by default, so a missing flag is not a
 // safe signal. Sysmon and other sensors that record no command line cannot feed it.
 //
@@ -63,21 +64,37 @@ DeviceProcessEvents
     ((FileName in~ ("claude", "claude.exe") or (FileName in~ (Interpreters) and CmdNorm has_any ("@anthropic-ai/claude-code")))
         and (ProcessCommandLine contains "--dangerously-skip-permissions"
         or ProcessCommandLine contains "--permission-mode bypassPermissions"
-        or ProcessCommandLine contains "--permission-mode=bypassPermissions"))
+        or ProcessCommandLine contains "--permission-mode=bypassPermissions"
+        or ProcessCommandLine contains "--permission-mode \"bypassPermissions\""
+        or ProcessCommandLine contains "--permission-mode=\"bypassPermissions\""
+        or ProcessCommandLine contains "--permission-mode 'bypassPermissions'"
+        or ProcessCommandLine contains "--permission-mode='bypassPermissions'"))
     // Codex CLI
     or ((FileName in~ ("codex", "codex.exe") or (FileName in~ (Interpreters) and CmdNorm has_any ("@openai/codex")))
         and (ProcessCommandLine contains "--dangerously-bypass-approvals-and-sandbox"
         or ProcessCommandLine contains "--yolo"
         or ProcessCommandLine contains "--sandbox danger-full-access"
         or ProcessCommandLine contains "--sandbox=danger-full-access"
+        or ProcessCommandLine contains "--sandbox \"danger-full-access\""
+        or ProcessCommandLine contains "--sandbox=\"danger-full-access\""
+        or ProcessCommandLine contains "--sandbox 'danger-full-access'"
+        or ProcessCommandLine contains "--sandbox='danger-full-access'"
         or ProcessCommandLine contains "--config sandbox_mode=danger-full-access"
         or ProcessCommandLine contains "--config=sandbox_mode=danger-full-access"
-        or ProcessCommandLine matches regex @"(^|\s)(-s danger-full-access|-c sandbox_mode=danger-full-access)(\s|$)"))
+        or ProcessCommandLine contains "--config \"sandbox_mode=danger-full-access\""
+        or ProcessCommandLine contains "--config=\"sandbox_mode=danger-full-access\""
+        or ProcessCommandLine contains "--config 'sandbox_mode=danger-full-access'"
+        or ProcessCommandLine contains "--config='sandbox_mode=danger-full-access'"
+        or ProcessCommandLine matches regex @"(^|\s)(-s danger-full-access|-s ""danger-full-access""|-s 'danger-full-access'|-c sandbox_mode=danger-full-access|-c ""sandbox_mode=danger-full-access""|-c 'sandbox_mode=danger-full-access')(\s|$)"))
     // Gemini CLI
     or ((FileName in~ ("gemini", "gemini.exe") or (FileName in~ (Interpreters) and CmdNorm has_any ("@google/gemini-cli")))
         and (ProcessCommandLine contains "--yolo"
         or ProcessCommandLine contains "--approval-mode yolo"
         or ProcessCommandLine contains "--approval-mode=yolo"
+        or ProcessCommandLine contains "--approval-mode \"yolo\""
+        or ProcessCommandLine contains "--approval-mode=\"yolo\""
+        or ProcessCommandLine contains "--approval-mode 'yolo'"
+        or ProcessCommandLine contains "--approval-mode='yolo'"
         or ProcessCommandLine matches regex @"(^|\s)(-y)(\s|$)"))
     // GitHub Copilot CLI
     or ((FileName in~ ("copilot", "copilot.exe") or (FileName in~ (Interpreters) and CmdNorm has_any ("@github/copilot")))
@@ -98,6 +115,10 @@ DeviceProcessEvents
         or ProcessCommandLine contains "--yolo"
         or ProcessCommandLine contains "--sandbox disabled"
         or ProcessCommandLine contains "--sandbox=disabled"
+        or ProcessCommandLine contains "--sandbox \"disabled\""
+        or ProcessCommandLine contains "--sandbox=\"disabled\""
+        or ProcessCommandLine contains "--sandbox 'disabled'"
+        or ProcessCommandLine contains "--sandbox='disabled'"
         or ProcessCommandLine matches regex @"(^|\s)(-f)(\s|$)"))
     // Crush
     or ((FileName in~ ("crush", "crush.exe") or (FileName in~ (Interpreters) and CmdNorm has_any ("@charmland/crush", "run-crush.js")))
@@ -113,28 +134,56 @@ DeviceProcessEvents
         and (ProcessCommandLine contains "--yolo"
         or ProcessCommandLine contains "--approval-mode yolo"
         or ProcessCommandLine contains "--approval-mode=yolo"
+        or ProcessCommandLine contains "--approval-mode \"yolo\""
+        or ProcessCommandLine contains "--approval-mode=\"yolo\""
+        or ProcessCommandLine contains "--approval-mode 'yolo'"
+        or ProcessCommandLine contains "--approval-mode='yolo'"
         or ProcessCommandLine matches regex @"(^|\s)(-y)(\s|$)"))
     // Windsurf (Devin Desktop and Devin CLI)
     or ((FileName in~ ("devin", "devin.exe") or (FileName in~ (Interpreters) and CmdNorm has_any ("extensions/windsurf/devin/bin/devin", ".local/bin/devin")))
         and (ProcessCommandLine contains "--permission-mode dangerous"
         or ProcessCommandLine contains "--permission-mode=dangerous"
+        or ProcessCommandLine contains "--permission-mode \"dangerous\""
+        or ProcessCommandLine contains "--permission-mode=\"dangerous\""
+        or ProcessCommandLine contains "--permission-mode 'dangerous'"
+        or ProcessCommandLine contains "--permission-mode='dangerous'"
         or ProcessCommandLine contains "--permission-mode yolo"
         or ProcessCommandLine contains "--permission-mode=yolo"
+        or ProcessCommandLine contains "--permission-mode \"yolo\""
+        or ProcessCommandLine contains "--permission-mode=\"yolo\""
+        or ProcessCommandLine contains "--permission-mode 'yolo'"
+        or ProcessCommandLine contains "--permission-mode='yolo'"
         or ProcessCommandLine contains "--permission-mode bypass"
-        or ProcessCommandLine contains "--permission-mode=bypass"))
+        or ProcessCommandLine contains "--permission-mode=bypass"
+        or ProcessCommandLine contains "--permission-mode \"bypass\""
+        or ProcessCommandLine contains "--permission-mode=\"bypass\""
+        or ProcessCommandLine contains "--permission-mode 'bypass'"
+        or ProcessCommandLine contains "--permission-mode='bypass'"))
     // Droid
     or ((FileName in~ ("droid", "droid.exe") or (FileName in~ (Interpreters) and CmdNorm has_any ("node_modules/droid/bin/droid", "@factory/cli-")))
         and (ProcessCommandLine contains "--skip-permissions-unsafe"
         or ProcessCommandLine contains "--auto high"
-        or ProcessCommandLine contains "--auto=high"))
+        or ProcessCommandLine contains "--auto=high"
+        or ProcessCommandLine contains "--auto \"high\""
+        or ProcessCommandLine contains "--auto=\"high\""
+        or ProcessCommandLine contains "--auto 'high'"
+        or ProcessCommandLine contains "--auto='high'"))
     // Mistral Vibe
     or ((FileName in~ ("vibe-rs", "vibe-rs.exe"))
         and (ProcessCommandLine contains "--auto-approve"
         or ProcessCommandLine contains "--yolo"
         or ProcessCommandLine contains "--approval-policy auto-approve"
         or ProcessCommandLine contains "--approval-policy=auto-approve"
+        or ProcessCommandLine contains "--approval-policy \"auto-approve\""
+        or ProcessCommandLine contains "--approval-policy=\"auto-approve\""
+        or ProcessCommandLine contains "--approval-policy 'auto-approve'"
+        or ProcessCommandLine contains "--approval-policy='auto-approve'"
         or ProcessCommandLine contains "--agent auto-approve"
-        or ProcessCommandLine contains "--agent=auto-approve"))
+        or ProcessCommandLine contains "--agent=auto-approve"
+        or ProcessCommandLine contains "--agent \"auto-approve\""
+        or ProcessCommandLine contains "--agent=\"auto-approve\""
+        or ProcessCommandLine contains "--agent 'auto-approve'"
+        or ProcessCommandLine contains "--agent='auto-approve'"))
     // Kimi Code CLI
     or ((FileName in~ ("kimi", "kimi.exe", "kimi-legacy", "kimi-legacy.exe") or (FileName in~ (Interpreters) and CmdNorm has_any ("@moonshot-ai/kimi-code", ".kimi-code/bin/kimi", "kimi_cli")))
         and (ProcessCommandLine contains "--auto"
@@ -146,21 +195,41 @@ DeviceProcessEvents
     ((FileName in~ ("claude", "claude.exe") or (FileName in~ (Interpreters) and CmdNorm has_any ("@anthropic-ai/claude-code")))
         and (ProcessCommandLine contains "--permission-mode acceptEdits"
         or ProcessCommandLine contains "--permission-mode=acceptEdits"
+        or ProcessCommandLine contains "--permission-mode \"acceptEdits\""
+        or ProcessCommandLine contains "--permission-mode=\"acceptEdits\""
+        or ProcessCommandLine contains "--permission-mode 'acceptEdits'"
+        or ProcessCommandLine contains "--permission-mode='acceptEdits'"
         or ProcessCommandLine contains "--permission-mode auto"
-        or ProcessCommandLine contains "--permission-mode=auto"))
+        or ProcessCommandLine contains "--permission-mode=auto"
+        or ProcessCommandLine contains "--permission-mode \"auto\""
+        or ProcessCommandLine contains "--permission-mode=\"auto\""
+        or ProcessCommandLine contains "--permission-mode 'auto'"
+        or ProcessCommandLine contains "--permission-mode='auto'"))
     // Codex CLI
     or ((FileName in~ ("codex", "codex.exe") or (FileName in~ (Interpreters) and CmdNorm has_any ("@openai/codex")))
         and (ProcessCommandLine contains "--ask-for-approval never"
         or ProcessCommandLine contains "--ask-for-approval=never"
+        or ProcessCommandLine contains "--ask-for-approval \"never\""
+        or ProcessCommandLine contains "--ask-for-approval=\"never\""
+        or ProcessCommandLine contains "--ask-for-approval 'never'"
+        or ProcessCommandLine contains "--ask-for-approval='never'"
         or ProcessCommandLine contains "--approve-for-me"
         or ProcessCommandLine contains "--full-auto"
         or ProcessCommandLine contains "--config approval_policy=never"
         or ProcessCommandLine contains "--config=approval_policy=never"
-        or ProcessCommandLine matches regex @"(^|\s)(-a never|-c approval_policy=never)(\s|$)"))
+        or ProcessCommandLine contains "--config \"approval_policy=never\""
+        or ProcessCommandLine contains "--config=\"approval_policy=never\""
+        or ProcessCommandLine contains "--config 'approval_policy=never'"
+        or ProcessCommandLine contains "--config='approval_policy=never'"
+        or ProcessCommandLine matches regex @"(^|\s)(-a never|-a ""never""|-a 'never'|-c approval_policy=never|-c ""approval_policy=never""|-c 'approval_policy=never')(\s|$)"))
     // Gemini CLI
     or ((FileName in~ ("gemini", "gemini.exe") or (FileName in~ (Interpreters) and CmdNorm has_any ("@google/gemini-cli")))
         and (ProcessCommandLine contains "--approval-mode auto_edit"
-        or ProcessCommandLine contains "--approval-mode=auto_edit"))
+        or ProcessCommandLine contains "--approval-mode=auto_edit"
+        or ProcessCommandLine contains "--approval-mode \"auto_edit\""
+        or ProcessCommandLine contains "--approval-mode=\"auto_edit\""
+        or ProcessCommandLine contains "--approval-mode 'auto_edit'"
+        or ProcessCommandLine contains "--approval-mode='auto_edit'"))
     // GitHub Copilot CLI
     or ((FileName in~ ("copilot", "copilot.exe") or (FileName in~ (Interpreters) and CmdNorm has_any ("@github/copilot")))
         and (ProcessCommandLine contains "--allow-all-tools"
@@ -170,8 +239,16 @@ DeviceProcessEvents
     or ((FileName in~ ("agy", "agy.exe"))
         and (ProcessCommandLine contains "--mode accept-edits"
         or ProcessCommandLine contains "--mode=accept-edits"
+        or ProcessCommandLine contains "--mode \"accept-edits\""
+        or ProcessCommandLine contains "--mode=\"accept-edits\""
+        or ProcessCommandLine contains "--mode 'accept-edits'"
+        or ProcessCommandLine contains "--mode='accept-edits'"
         or ProcessCommandLine contains "--mode auto"
-        or ProcessCommandLine contains "--mode=auto"))
+        or ProcessCommandLine contains "--mode=auto"
+        or ProcessCommandLine contains "--mode \"auto\""
+        or ProcessCommandLine contains "--mode=\"auto\""
+        or ProcessCommandLine contains "--mode 'auto'"
+        or ProcessCommandLine contains "--mode='auto'"))
     // OpenCode
     or ((FileName in~ ("opencode", "opencode.exe", "opencode2", "opencode2.exe") or (FileName in~ (Interpreters) and CmdNorm has_any ("opencode-ai", "@opencode/cli")))
         and (ProcessCommandLine contains "--auto"))
@@ -191,13 +268,21 @@ DeviceProcessEvents
         and (ProcessCommandLine contains "--yolo"
         or ProcessCommandLine contains "--auto-approve true"
         or ProcessCommandLine contains "--auto-approve=true"
+        or ProcessCommandLine contains "--auto-approve \"true\""
+        or ProcessCommandLine contains "--auto-approve=\"true\""
+        or ProcessCommandLine contains "--auto-approve 'true'"
+        or ProcessCommandLine contains "--auto-approve='true'"
         or ProcessCommandLine contains "--zen"
         or ProcessCommandLine matches regex @"(^|\s)(-y|-z)(\s|$)"))
     // Continue
     or ((FileName in~ ("continue-binary", "continue-binary.exe") or (FileName in~ (Interpreters) and CmdNorm has_any ("@continuedev/cli/dist/cn.js")))
         and (ProcessCommandLine contains "--auto"
         or ProcessCommandLine contains "--allow *"
-        or ProcessCommandLine contains "--allow=*"))
+        or ProcessCommandLine contains "--allow=*"
+        or ProcessCommandLine contains "--allow \"*\""
+        or ProcessCommandLine contains "--allow=\"*\""
+        or ProcessCommandLine contains "--allow '*'"
+        or ProcessCommandLine contains "--allow='*'"))
     // Kiro CLI
     or ((FileName in~ ("kiro-cli", "kiro-cli.exe", "kiro-cli-chat", "kiro-cli-term"))
         and (ProcessCommandLine contains "--trust-tools"))
@@ -205,27 +290,59 @@ DeviceProcessEvents
     or (((FileName in~ (Interpreters) and CmdNorm has_any ("@qwen-code/qwen-code", "qwen-code/lib/cli.js", ".local/lib/qwen-code/", "qwen-code/node/")))
         and (ProcessCommandLine contains "--approval-mode auto-edit"
         or ProcessCommandLine contains "--approval-mode=auto-edit"
+        or ProcessCommandLine contains "--approval-mode \"auto-edit\""
+        or ProcessCommandLine contains "--approval-mode=\"auto-edit\""
+        or ProcessCommandLine contains "--approval-mode 'auto-edit'"
+        or ProcessCommandLine contains "--approval-mode='auto-edit'"
         or ProcessCommandLine contains "--approval-mode auto"
         or ProcessCommandLine contains "--approval-mode=auto"
+        or ProcessCommandLine contains "--approval-mode \"auto\""
+        or ProcessCommandLine contains "--approval-mode=\"auto\""
+        or ProcessCommandLine contains "--approval-mode 'auto'"
+        or ProcessCommandLine contains "--approval-mode='auto'"
         or ProcessCommandLine contains "--allowed-tools"))
     // Windsurf (Devin Desktop and Devin CLI)
     or ((FileName in~ ("devin", "devin.exe") or (FileName in~ (Interpreters) and CmdNorm has_any ("extensions/windsurf/devin/bin/devin", ".local/bin/devin")))
         and (ProcessCommandLine contains "--permission-mode accept-edits"
         or ProcessCommandLine contains "--permission-mode=accept-edits"
+        or ProcessCommandLine contains "--permission-mode \"accept-edits\""
+        or ProcessCommandLine contains "--permission-mode=\"accept-edits\""
+        or ProcessCommandLine contains "--permission-mode 'accept-edits'"
+        or ProcessCommandLine contains "--permission-mode='accept-edits'"
         or ProcessCommandLine contains "--permission-mode smart"
         or ProcessCommandLine contains "--permission-mode=smart"
+        or ProcessCommandLine contains "--permission-mode \"smart\""
+        or ProcessCommandLine contains "--permission-mode=\"smart\""
+        or ProcessCommandLine contains "--permission-mode 'smart'"
+        or ProcessCommandLine contains "--permission-mode='smart'"
         or ProcessCommandLine contains "--permission-mode autonomous"
-        or ProcessCommandLine contains "--permission-mode=autonomous"))
+        or ProcessCommandLine contains "--permission-mode=autonomous"
+        or ProcessCommandLine contains "--permission-mode \"autonomous\""
+        or ProcessCommandLine contains "--permission-mode=\"autonomous\""
+        or ProcessCommandLine contains "--permission-mode 'autonomous'"
+        or ProcessCommandLine contains "--permission-mode='autonomous'"))
     // Droid
     or ((FileName in~ ("droid", "droid.exe") or (FileName in~ (Interpreters) and CmdNorm has_any ("node_modules/droid/bin/droid", "@factory/cli-")))
         and (ProcessCommandLine contains "--auto low"
         or ProcessCommandLine contains "--auto=low"
+        or ProcessCommandLine contains "--auto \"low\""
+        or ProcessCommandLine contains "--auto=\"low\""
+        or ProcessCommandLine contains "--auto 'low'"
+        or ProcessCommandLine contains "--auto='low'"
         or ProcessCommandLine contains "--auto medium"
-        or ProcessCommandLine contains "--auto=medium"))
+        or ProcessCommandLine contains "--auto=medium"
+        or ProcessCommandLine contains "--auto \"medium\""
+        or ProcessCommandLine contains "--auto=\"medium\""
+        or ProcessCommandLine contains "--auto 'medium'"
+        or ProcessCommandLine contains "--auto='medium'"))
     // Mistral Vibe
     or ((FileName in~ ("vibe-rs", "vibe-rs.exe"))
         and (ProcessCommandLine contains "--approval-policy smart-approve"
         or ProcessCommandLine contains "--approval-policy=smart-approve"
+        or ProcessCommandLine contains "--approval-policy \"smart-approve\""
+        or ProcessCommandLine contains "--approval-policy=\"smart-approve\""
+        or ProcessCommandLine contains "--approval-policy 'smart-approve'"
+        or ProcessCommandLine contains "--approval-policy='smart-approve'"
         or ProcessCommandLine contains "--smart-approve"))
     // Kimi Code CLI
     or ((FileName in~ ("kimi", "kimi.exe", "kimi-legacy", "kimi-legacy.exe") or (FileName in~ (Interpreters) and CmdNorm has_any ("@moonshot-ai/kimi-code", ".kimi-code/bin/kimi", "kimi_cli")))

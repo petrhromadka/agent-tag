@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 
 	"github.com/petrhromadka/agent-tag/internal/framework"
@@ -21,8 +22,11 @@ import (
 // `tags` (atlas.aml.t0074, owasp.agentic2026.asi03, ...), a Wazuh file as an
 // XML comment, an Elastic rule as a `threat` member in the ATLAS framework
 // and as tags. A file that has no block yet gets one at a fixed place on the
-// first run. The osquery pack and the Sysmon configuration have no place for
-// them: docs/threat-model.md lists their ids.
+// first run. The Sysmon configuration has no place for
+// them: docs/threat-model.md lists the ids of the Sysmon configuration. The
+// osquery pack has a place after all: the description of each query ends with a
+// sentence that lists the ids of its entry, "osquery/agent-tag.conf#<query>"
+// (see rewriteOsqueryFrameworks).
 
 // frameworksID is the block id of the framework ids of a rule file.
 const frameworksID = "frameworks"
@@ -458,4 +462,45 @@ func rewriteElasticFrameworks(file, text string, fw *framework.Data) (string, er
 		lines[i] = writeObject(out)
 	}
 	return strings.Join(lines, "\n"), nil
+}
+
+// osqueryFrameworksMark starts the generated sentence at the end of the
+// description of an osquery query.
+const osqueryFrameworksMark = " Framework ids: "
+
+// osqueryQuery matches a query of the osquery pack up to the end of its
+// description string: the query name, then the description with its text.
+var osqueryQuery = regexp.MustCompile(`(?s)("(agent_tag_[a-z_]+)": \{.*?"description": ")((?:[^"\\]|\\.)*)(")`)
+
+// rewriteOsqueryFrameworks writes the framework ids of every query of the osquery
+// pack at the end of its description, from the entry "osquery/agent-tag.conf#<query>":
+// "... Framework ids: AML.T0103 AML.M0024 ASI10." A sentence from an earlier run is
+// replaced, so the result does not depend on how often it runs. A query without an
+// entry is an error: every query of the pack carries at least one id.
+func rewriteOsqueryFrameworks(text string, fw *framework.Data) (string, error) {
+	var firstErr error
+	n := 0
+	out := osqueryQuery.ReplaceAllStringFunc(text, func(m string) string {
+		p := osqueryQuery.FindStringSubmatch(m)
+		name, desc := p[2], p[3]
+		n++
+		entry, ok := fw.Rule("osquery/agent-tag.conf#" + name)
+		if !ok || entry.IsZero() {
+			if firstErr == nil {
+				firstErr = fmt.Errorf("osquery query %q has no entry %q with ids in rules/frameworks.json", name, "osquery/agent-tag.conf#"+name)
+			}
+			return m
+		}
+		if i := strings.Index(desc, osqueryFrameworksMark); i >= 0 {
+			desc = desc[:i]
+		}
+		return p[1] + desc + osqueryFrameworksMark + strings.Join(entry.IDs(), " ") + "." + p[4]
+	})
+	if firstErr != nil {
+		return "", firstErr
+	}
+	if n == 0 {
+		return "", errors.New("the osquery pack has no query to write framework ids to")
+	}
+	return out, nil
 }

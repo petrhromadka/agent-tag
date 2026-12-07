@@ -197,7 +197,7 @@ func (d *Document) Payload() ([]byte, error) {
 	if err := enc.Encode(obj); err != nil {
 		return nil, err
 	}
-	out, err := passport.Canonicalize(buf.Bytes())
+	out, err := passport.CanonicalizeNumbers(buf.Bytes())
 	if err != nil {
 		return nil, fmt.Errorf("canonicalize the card: %w", err)
 	}

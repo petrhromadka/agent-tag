@@ -95,6 +95,13 @@ func detached(stub string, args ...string) *exec.Cmd {
 	return exec.Command(stub, append([]string{"detach", "--"}, args...)...)
 }
 
+// detachedRaw is detached with the arguments joined by spaces and handed over as the command line
+// as written, quotes included, the way cmd.exe starts a program on Windows. Elsewhere they are
+// split at spaces.
+func detachedRaw(stub, program, args string) *exec.Cmd {
+	return exec.Command(stub, "detach-raw", "--", program, args)
+}
+
 // scanReport is the part of 'agent-tag scan --json' the tests check.
 type scanReport struct {
 	Counts struct {

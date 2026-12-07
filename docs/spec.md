@@ -2207,7 +2207,8 @@ is the SHA-256 of its JCS form (RFC 8785). With `--config <file>` the digest is 
 agent framework's own configuration object instead; the draft says it SHOULD include the system
 instructions, the tool allow-list and the agent's own policy, which agent-tag cannot see. A
 canonicalizer MUST refuse numbers that are not integers up to 2^53-1 instead of guessing the
-ECMAScript number format; the reference one does.
+ECMAScript number format; the reference one does. (The A2A Agent Card of section 15.8 is
+canonicalized by another function that does implement that format.)
 
 The build digest of the draft (section 4.3 there) is the SHA-256 of the JCS form of `agent_build`.
 
@@ -2409,9 +2410,11 @@ in its top-level `signatures` array, each `{"protected": ..., "signature": ...}`
 library (`a2acrypto`) define it:
 
 - **Payload.** The card without its top-level `signatures`, in the RFC 8785 canonical form
-  The canonicalizer takes integers up to 2^53-1 and refuses any other number: RFC 8785 formats
-  those as ECMAScript does, which is not implemented, and a signature over bytes another
-  implementation computes differently would never verify there. A standard card has no such number.
+  Numbers are written the way ECMAScript's Number-to-string does (RFC 8785 section 3.2.2.3): the
+  shortest digits that read back to the same IEEE 754 double, plain form from 1e-6 up to 1e21 and an
+  exponent form outside it (`1e+21`, `1.5e-7`), `-0` as `0`; `2.50` and `250e-2` are `2.5` in the payload.
+  An integer above 2^53-1 is rounded to the double a JSON consumer reads, and a number outside the double
+  range is refused. The vectors of RFC 8785 Appendix B are in the tests.
   Like the reference library, agent-tag signs the card as written: A2A asks the author to leave
   out members with default values (empty strings, arrays and objects) before canonicalizing, and
   only the author knows which `optional` members were set on purpose. `card sign` and `card verify`

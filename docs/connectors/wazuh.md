@@ -127,7 +127,7 @@ The rules are in [rules/wazuh/agent-tag_rules.xml](../../rules/wazuh/agent-tag_r
 | Family | Rules | Records |
 | --- | --- | --- |
 | Launcher | 100801-100806 | `start`, `stop`, `attach`, `refused` of `run`, `wrap`, `attach` (self-reported) |
-| Verdicts of the endpoint | 100810-100819 | `agent-start`, `agent-change`, `agent-stop` of `watch`; `agent-verdict` of `scan` and `reconcile`; `enforced` of `watch` (the enforce flag) and `agent-tag enforce` |
+| Verdicts of the endpoint | 100810-100822 | `agent-start`, `agent-change`, `agent-stop` of `watch`; `agent-verdict` of `scan` and `reconcile`; `enforced` of `watch` (the enforce flag) and `agent-tag enforce` |
 | Revoked tag ids | 100820 | any record of a tag id in the list `agent-tag-revoked` |
 | Reconcile verdict list | 100830-100833 | records of a launch id in the list `agent-tag-verdicts` |
 | Gateway | 100840-100850 | one record per request of `agent-tag gateway` |
@@ -138,11 +138,11 @@ stores from level 3):
 
 | Level | Meaning | Rules | MITRE |
 | --- | --- | --- | --- |
-| 3-4 | An agent that checks out, or an event worth keeping | 100801, 100803, 100810, 100832, 100833 | none |
+| 3-4 | An agent that checks out, or an event worth keeping (an enforcement that had nothing to stop, 100822) | 100801, 100803, 100810, 100822, 100832, 100833 | none |
 | 5 | A foreign agent: a trusted tag of another owner | 100811, 100842 | none |
 | 6-7 | An agent without a tag, a refused launch, a gateway request without a launch proof or with an out-of-date one | 100804, 100813, 100843, 100848, 100850 (policy denial, 6), 100831 | T1059 for an untagged agent (100813) |
-| 8-9 | A tag that is out of date (expired, not yet valid); an agent that enforcement stopped or reported; a gateway that cannot verify a proof | 100817, 100818, 100849 | T1550.001 for 100817 and 100818 |
-| 10-11 | A claim that does not hold | 100805, 100812, 100845, 100830 | T1550.001 for a refused revoked or expired tag (100805), T1036 for the others |
+| 8-9 | A tag that is out of date (expired, not yet valid); an agent that enforcement only reported (report mode); a gateway that cannot verify a proof | 100817, 100818, 100849 | T1550.001 for 100817 and 100818 |
+| 10-11 | A claim that does not hold; an agent that enforcement stopped | 100805, 100812, 100821, 100845, 100830 | T1550.001 for a refused revoked or expired tag (100805) and for a stop (100821), T1036 for the others |
 | 12 | A forged, stolen, replayed or revoked tag; five refused launches in ten minutes; an agent that enforcement could not stop | 100806, 100815, 100816, 100819, 100820, 100846, 100847 | T1036 (forged), T1550.001 (revoked, replayed, refused five times) |
 
 The mapping is the closest technique of what the evidence is, not a claim that ATT&CK describes AI

@@ -348,6 +348,15 @@ func TestEveryRuleFileIsMapped(t *testing.T) {
 			}
 			return nil
 		}
+		if strings.HasSuffix(rel, ".conf") {
+			// An osquery pack has one entry per query, "osquery/agent-tag.conf#<query>".
+			for _, q := range osqueryNames(t, path) {
+				if _, ok := d.Rule(rel + "#" + q); !ok {
+					t.Errorf("osquery query %q of %s has no entry %q in rules/frameworks.json", q, rel, rel+"#"+q)
+				}
+			}
+			return nil
+		}
 		_, mapped := d.Rule(rel)
 		_, support := d.Support[rel]
 		switch {
@@ -369,11 +378,15 @@ func TestEveryRuleFileIsMapped(t *testing.T) {
 		}
 		if id != "" {
 			found := false
-			for _, got := range elasticRuleIDs(t, filepath.Join(rulesDir, filepath.FromSlash(file))) {
+			ids := elasticRuleIDs
+			if strings.HasSuffix(file, ".conf") {
+				ids = osqueryNames
+			}
+			for _, got := range ids(t, filepath.Join(rulesDir, filepath.FromSlash(file))) {
 				found = found || got == id
 			}
 			if !found {
-				t.Errorf("rules entry %q: the file has no rule with that rule_id", k)
+				t.Errorf("rules entry %q: the file has no rule or query with that id", k)
 			}
 		}
 	}
@@ -382,6 +395,27 @@ func TestEveryRuleFileIsMapped(t *testing.T) {
 			t.Errorf("support entry %q names a file that does not exist", k)
 		}
 	}
+}
+
+// osqueryNames returns the names of the queries of an osquery pack.
+func osqueryNames(t *testing.T, path string) []string {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var pack struct {
+		Queries map[string]json.RawMessage `json:"queries"`
+	}
+	if err := json.Unmarshal(b, &pack); err != nil {
+		t.Fatalf("%s: %v", path, err)
+	}
+	var names []string
+	for q := range pack.Queries {
+		names = append(names, q)
+	}
+	sort.Strings(names)
+	return names
 }
 
 func elasticRuleIDs(t *testing.T, path string) []string {
