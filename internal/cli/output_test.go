@@ -125,6 +125,11 @@ var (
 	reTime  = regexp.MustCompile(`\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ`)
 	// The entry of a tag in the status list is drawn at random.
 	reEntry = regexp.MustCompile(`entry \d+`)
+	// The doctor names the signed list that the clock is furthest behind. The
+	// revocation list and the status list are signed one after the other by a
+	// single command, so which of the two is later depends on whether a second
+	// boundary falls between them.
+	reClockList = regexp.MustCompile(`but status list `)
 )
 
 // normalize replaces what differs between runs (ids, keys, times, paths) by
@@ -139,6 +144,7 @@ func (sb *sandbox) normalize(s string) string {
 	s = reHex12.ReplaceAllString(s, strings.Repeat("k", 12))
 	s = reTime.ReplaceAllString(s, "0000-00-00T00:00:00Z")
 	s = reEntry.ReplaceAllString(s, "entry N")
+	s = reClockList.ReplaceAllString(s, "but revocation list ")
 	return s
 }
 

@@ -3,8 +3,10 @@ package gateway
 import (
 	"encoding/json"
 	"io"
+	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/petrhromadka/agent-tag/internal/chain"
 )
@@ -172,7 +174,7 @@ type LogRecord struct {
 
 // setResult copies the verdict and claims of a verification.
 func (l *LogRecord) setResult(r Result) {
-	l.Verdict, l.Reason, l.Detail = r.Verdict, r.Reason, r.Detail
+	l.Verdict, l.Reason, l.Detail = r.Verdict, r.Reason, encodeLogDetail(r.Detail)
 	if r.OK() {
 		m := r.Mine
 		l.Mine = &m
@@ -181,6 +183,42 @@ func (l *LogRecord) setResult(r Result) {
 	l.LaunchID, l.Launch, l.Host, l.Device, l.Delegation, l.LaunchKey = r.LaunchID, r.Launch, r.Host, r.Device, r.Delegation, r.LaunchKey
 	l.Receipt, l.Chain, l.ChainDepth, l.SubAgent = r.Receipt, r.Chain, r.ChainDepth, r.SubAgent
 	l.IdentityToken, l.IdentityID, l.IdentityProfile = r.IdentityLink, r.IdentityID, r.IdentityProfile
+}
+
+// maxLogDetail is the most bytes of a verification's detail that a log record
+// holds.
+const maxLogDetail = 1024
+
+// encodeLogDetail makes the detail of a verification fit a log record. The
+// detail is prose that can quote what the client sent (the character a
+// malformed signature field stopped at, a name from a claim), so the log holds
+// a bounded copy: at most maxLogDetail bytes, cut at a character boundary, and
+// a control character or a byte that is not UTF-8 is written as %XX, so a line
+// break cannot forge a second record in a line-oriented sink. The client's own
+// refusal message keeps the full detail. CodeQL go/clear-text-logging reports
+// the detail because it traces it to a request header (docs/limits.md).
+func encodeLogDetail(v string) string {
+	const upperHex = "0123456789ABCDEF"
+	var sb strings.Builder
+	for i := 0; i < len(v); {
+		r, n := utf8.DecodeRuneInString(v[i:])
+		if r == utf8.RuneError && n == 1 || r < 0x20 || r == 0x7f {
+			if sb.Len()+3 > maxLogDetail {
+				break
+			}
+			sb.WriteByte('%')
+			sb.WriteByte(upperHex[v[i]>>4])
+			sb.WriteByte(upperHex[v[i]&15])
+			i++
+			continue
+		}
+		if sb.Len()+n > maxLogDetail {
+			break
+		}
+		sb.WriteString(v[i : i+n])
+		i += n
+	}
+	return sb.String()
 }
 
 // Logger receives one record per request. Implementations must be safe for
