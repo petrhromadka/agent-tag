@@ -193,10 +193,10 @@ func (r *Report) htmlEgress(b *strings.Builder) {
 		for _, f := range fs {
 			verdict := "<span class=\"empty-note\">none</span>"
 			if f.Verdict != "" {
-				verdict = "<span class=\"badge " + verdictClass(f.Verdict) + "\">" + esc(f.Verdict) + "</span>"
+				verdict = "<span class=\"badge " + verdictClass(f.Verdict) + "\">" + esc(verdictWord(f.Verdict)) + "</span>"
 			}
-			fmt.Fprintf(b, "<tr><td class=\"t-verdict\"><span class=\"badge %s\">%s</span></td><td class=\"t-host\">%s</td><td class=\"t-agent\">%s</td><td class=\"t-verdict\">%s</td><td class=\"num t-n\" data-label=\"events\">%d</td><td class=\"t-time nowrap\">%s</td></tr>\n",
-				egressClass(f.Finding), esc(f.Finding), esc(nz(f.Device, nz(f.Client, "-"))), esc(egressWho(f)), verdict, f.Events, esc(nz(f.Last, "-")))
+			fmt.Fprintf(b, "<tr><td class=\"t-verdict\">%s</td><td class=\"t-host\">%s</td><td class=\"t-agent\">%s</td><td class=\"t-verdict\">%s</td><td class=\"num t-n\" data-label=\"events\">%d</td><td class=\"t-time nowrap\">%s</td></tr>\n",
+				findingBadge(egressClass(f.Finding), f.Finding), esc(nz(f.Device, nz(f.Client, "-"))), esc(egressWho(f)), verdict, f.Events, esc(nz(f.Last, "-")))
 			fmt.Fprintf(b, "<tr class=\"t-detail\"><td colspan=\"6\">%s%s</td></tr>\n", esc(sentence(f.Detail)), fwInline(f.Frameworks))
 		}
 		b.WriteString("</tbody></table></div>\n")
@@ -237,7 +237,7 @@ func (r *Report) mdEgress(b *strings.Builder) {
 		}
 		fmt.Fprintf(b, "### %s\n\n| Finding | Device | Who | Verdict | Events | Last seen | Frameworks |\n| --- | --- | --- | --- | ---: | --- | --- |\n", mdText(h))
 		for _, f := range by[h] {
-			fmt.Fprintf(b, "| %s | %s | %s | %s | %d | %s | %s |\n", mdText(f.Finding), mdText(nz(f.Device, nz(f.Client, "-"))), mdText(egressWho(f)), mdText(nz(f.Verdict, "none")), f.Events, mdText(nz(f.Last, "-")), mdFrameworks(f.Frameworks))
+			fmt.Fprintf(b, "| %s | %s | %s | %s | %d | %s | %s |\n", findingMD(f.Finding), mdText(nz(f.Device, nz(f.Client, "-"))), mdText(egressWho(f)), mdText(verdictWord(f.Verdict)), f.Events, mdText(nz(f.Last, "-")), mdFrameworks(f.Frameworks))
 		}
 		b.WriteString("\n")
 	}

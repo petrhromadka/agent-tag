@@ -184,6 +184,14 @@ body {
 
 a { color: var(--accent); text-underline-offset: 2px; text-decoration-thickness: 1px; }
 a:hover { text-decoration-thickness: 2px; color: var(--accent-hover); }
+/* Links (docs/dashboard.md#components): a link in a sentence is underlined. A link to a list ("All agents →", a card
+   head link, a.go) is not, and neither is the name of a row (a bold link in the text colour: the row's chevron
+   and the hover say that it opens). Nothing is underlined blue in a table. */
+.card-head a, .section-head a, .ov-more a, a.go { text-decoration: none; }
+a.go { font-weight: 600; }
+.card-head a:hover, .section-head a:hover, .ov-more a:hover, a.go:hover { text-decoration: underline; }
+.cell-first a, .cell-main a, .fl-host a, .fl-hostlink, .fl-row-t a { color: var(--text); text-decoration: none; font-weight: 650; }
+.cell-first a:hover, .cell-main a:hover, .fl-host a:hover, .fl-hostlink:hover, .fl-row-t a:hover { color: var(--accent-hover); text-decoration: underline; }
 
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-sm); }
 main:focus, h1:focus { outline: none; }
@@ -271,6 +279,7 @@ a.tile:active { background: var(--surface-2); }
 .tile-n { font-size: var(--fs-3xl); line-height: 1.1; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .tile-l { display: flex; align-items: center; gap: 6px; margin-top: var(--sp-1); color: var(--muted); font-weight: 500; }
 .tile-l svg { color: var(--tile-ink, var(--muted)); flex: none; }
+.tile.is-zero .tile-n, .fl-tile.is-zero .fl-tile-n { color: var(--muted); }
 .tile-sub { margin-top: 2px; color: var(--muted); font-size: var(--fs-sm); }
 .tile[data-cat="mine"] { --tile: var(--mine-bar); --tile-ink: var(--mine-ink); }
 .tile[data-cat="verified"] { --tile: var(--verified-bar); --tile-ink: var(--verified-ink); }
@@ -717,7 +726,7 @@ main > .page-head:only-child::after { content: ""; flex-basis: 100%; height: 120
   html { font-size: 11pt; }
   body { background: #fff; color: #000; font-size: 10.5pt; min-height: 0; display: block; }
   .skip, .toolbar, .toasts, .expand, .copy, .tabs, .hint, .btn, noscript, .page-head-actions,
-  .agent-bar .bar-row:first-child, .chips, .search, .keys, .f-toggle, .sort svg, .more, .l-more, .gw-pills, .gw-barbtn svg { display: none !important; }
+  .chips, .search, .keys, .f-toggle, .sort svg, .more, .l-more, .gw-pills, .gw-barbtn svg { display: none !important; }
   .sort { font: inherit; }
   main { padding: 10pt 0 0; max-width: none; }
   .card, .tile, .stat { box-shadow: none; border-color: #999; break-inside: avoid; background: #fff; }

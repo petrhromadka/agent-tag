@@ -1,7 +1,39 @@
-/* agent-tag dashboard: the phone filter disclosure (AT.filterToggle in core.js).
-   Loaded last, so these rules win over the per-page toolbar rules. On a wide screen the button is hidden
-   and every control stays where its page put it. Under 720px the search box and the result count stay in
-   view and the controls that fold (.f-fold) open behind the "Filters" button. */
+/* agent-tag dashboard: the filter bar, one component for every list page (Agents, Tags, Launch log, Hosts, Gateway).
+   AT.filterBar in core.js builds it; the page decides what goes in. Row 1 is the search box and the selects of the
+   dimensions with many values (label above, sentence case). Row 2 is the chips of the dimensions with up to six
+   values, each under a small label, with counts. Row 3 is the count and "Clear filters" on the left, and what changes
+   the view rather than the rows (Group by, Sort by, the density) on the right.
+   Loaded last, so these rules win over the per-page rules. Under 720px the search box and the count stay in view
+   and the controls that fold (.f-fold) open behind the "Filters" button (AT.filterToggle). */
+
+.fbar { display: grid; gap: 10px; margin-bottom: var(--sp-3); }
+.fbar [hidden] { display: none !important; }
+.fbar-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; min-width: 0; }
+.fbar-main .search { flex: 1 1 240px; max-width: 360px; min-width: 0; }
+.fbar-chips { align-items: center; gap: 8px 22px; }
+.fbar-foot { align-items: center; justify-content: space-between; min-height: 36px; }
+.fbar-sum { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; min-width: 0; }
+.fbar-sum .count { margin: 0; flex: 0 1 auto; }
+.fbar-end { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin-left: auto; }
+
+/* a select with its label: above the control for a filter, beside it for a view control */
+.f-sel { display: flex; flex-direction: column; gap: 3px; flex: 0 1 152px; min-width: 0; }
+.f-sel label { color: var(--muted); font-size: var(--fs-xs); font-weight: 600; }
+.f-sel select {
+  height: 36px; width: 100%; min-width: 0; font: inherit; font-size: var(--fs-sm); color: var(--text);
+  background: var(--surface); border: 1px solid var(--border-strong); border-radius: 8px; padding: 0 8px; text-overflow: ellipsis; cursor: pointer;
+}
+.f-sel select:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.f-view { flex: 0 1 auto; flex-direction: row; align-items: center; gap: 8px; }
+.f-view select { width: auto; min-width: 130px; max-width: 220px; }
+.f-view label { font-size: var(--fs-sm); }
+.f-phone { display: none; }
+
+/* a chip group with its label */
+.f-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; }
+.f-chips-l { color: var(--muted); font-size: var(--fs-xs); font-weight: 600; margin-right: 2px; }
+
+.f-clear { height: 32px; }
 
 .f-toggle { display: none; }
 .f-toggle svg { flex: none; }
@@ -12,26 +44,29 @@
 .f-n[hidden] { display: none; }
 .f-toggle[aria-expanded="true"] { background: var(--accent-soft); border-color: var(--accent); }
 
-.sortby { display: none; }
-
 @media screen and (max-width: 720px) {
   .f-toggle { display: inline-flex; flex: none; height: 40px; padding: 0 var(--sp-4); }
   .f-fold:not(.f-open) { display: none !important; }
   .f-fold.f-open { animation: none; }
+  .f-phone.f-open { display: flex; }
 
   /* the search box and the button share a row; the panel opens under them */
-  .toolbar > .search, .bar-row > .search, .tg-bar > .search { flex: 1 1 180px; min-width: 0; max-width: none; }
+  .fbar-main { align-items: center; }
+  .fbar-main .search { flex: 1 1 180px; max-width: none; }
   .f-toggle ~ .f-fold { flex: 1 1 100%; }
-  .l-sel.f-fold { flex: 1 1 calc(50% - 8px); }
-  .tg-fsel label { text-transform: none; letter-spacing: 0; font-weight: 600; }
-  .bar-row .f-fold.groupby, .tg-fsel.f-fold { flex: 1 1 100%; }
-  .help-btn.f-fold { flex: none; margin-left: 0; }
-  .tg-fsel.f-fold { flex-basis: calc(50% - 8px); }
-  .tg-fsel.f-fold.f-open.narrow-only { display: flex; }
-  .sortby { display: inline-flex; }
-  .groupby select, .tg-fsel select, .l-sel select, .gw-sel select { height: 40px; }
-  .groupby { justify-content: space-between; }
-  .groupby select { flex: 1; max-width: 14em; }
+  .f-sel.f-fold { flex: 1 1 calc(50% - 8px); }
+  .f-sel select { height: 40px; width: 100%; max-width: none; }
+  .f-view.f-fold { flex: 1 1 100%; justify-content: space-between; }
+  .f-view select { flex: 1; max-width: 14em; width: auto; }
+  .f-chips.f-fold { flex: 1 1 100%; }
+  .fbar-foot { gap: 8px; }
+  .fbar-sum { flex: 1 1 100%; }
+  .fbar-end { margin-left: 0; }
+  .f-clear { height: 40px; }
   .search input { height: 40px; }
   .search svg { top: 12px; }
+}
+
+@media print {
+  .fbar { display: none !important; }
 }

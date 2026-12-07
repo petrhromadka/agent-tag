@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/petrhromadka/agent-tag/internal/framework"
+	"github.com/petrhromadka/agent-tag/internal/ui"
 )
 
 // Class is the verdict class of an agent, as 'top' groups them: the five
@@ -176,15 +177,40 @@ type Enforced struct {
 func (a *Agent) enforceWord() string {
 	switch {
 	case a.Enforce != nil:
-		reason := a.Enforce.Reason
-		if strings.HasPrefix(reason, "ssf:") {
-			reason = "SSF: " + strings.TrimPrefix(reason, "ssf:") // a received Shared Signals event
-		}
-		return reason + ": " + a.Enforce.Outcome
+		return enforceReason(a.Enforce.Reason) + ": " + a.Enforce.Outcome
 	case a.Lapse != "" && a.Class != ClassInvalid:
-		return a.Lapse + ": not enforced"
+		return enforceReason(a.Lapse) + ": not enforced"
 	}
 	return ""
+}
+
+// enforceReason is the words for the reason an agent's tag no longer holds
+// (internal/ui/reasons.go): "Tag revoked", not "revoked". An agent that the
+// policy stops for being untagged keeps the verdict word.
+func enforceReason(code string) string {
+	if code == "untagged" {
+		return "Untagged"
+	}
+	return ui.ReasonTitle(code)
+}
+
+// reasonWords is a reason for a detail line: its words and, in brackets,
+// the code, which is what the JSON and the logs say. A text that is not a
+// code (the cause of a refused launch) stays as it is.
+func reasonWords(code string) string {
+	title := ui.ReasonTitle(code)
+	if code == "" || title == code || strings.ContainsAny(code, " \t") {
+		return code
+	}
+	return title + " (" + code + ")"
+}
+
+// enforceReasonWords is enforceReason with the code in brackets, for a detail line.
+func enforceReasonWords(code string) string {
+	if code == "untagged" {
+		return "Untagged"
+	}
+	return reasonWords(code)
 }
 
 // TreeNode is a process below an agent.

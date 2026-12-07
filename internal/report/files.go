@@ -123,8 +123,8 @@ func (r *Report) htmlFiles(b *strings.Builder) {
 			fmt.Fprintf(b, "<tr><td colspan=\"6\" class=\"more\">and %d more</td></tr>\n", len(f.Findings)-maxListed)
 			break
 		}
-		fmt.Fprintf(b, "<tr><td class=\"t-verdict\"><span class=\"badge %s\">%s</span></td><td class=\"t-tools\">%s</td><td class=\"t-host\">%s</td><td class=\"t-agent\">%s</td><td class=\"num t-n\" data-label=\"events\">%d</td><td class=\"t-time nowrap\">%s</td></tr>\n",
-			fileFindingClass(x.Finding), esc(x.Finding), esc(x.Reason), esc(nz(x.Device, "-")), esc(fileProc(x)), x.Events, esc(nz(x.Last, "-")))
+		fmt.Fprintf(b, "<tr><td class=\"t-verdict\">%s</td><td class=\"t-tools\">%s</td><td class=\"t-host\">%s</td><td class=\"t-agent\">%s</td><td class=\"num t-n\" data-label=\"events\">%d</td><td class=\"t-time nowrap\">%s</td></tr>\n",
+			fileFindingBadge(x.Finding), reasonHTML(x.Reason), esc(nz(x.Device, "-")), esc(fileProc(x)), x.Events, esc(nz(x.Last, "-")))
 		fmt.Fprintf(b, "<tr class=\"t-detail\"><td colspan=\"6\">%s%s</td></tr>\n", esc(sentence(x.Detail)), fwInline(x.Frameworks))
 	}
 	b.WriteString("</tbody></table></div>\n</section>\n")
@@ -148,7 +148,10 @@ func (r *Report) mdFiles(b *strings.Builder) {
 			fmt.Fprintf(b, "\nand %d more findings: see the JSON the report was built from.\n", len(f.Findings)-maxListed)
 			break
 		}
-		fmt.Fprintf(b, "| %s | %s | %s | %s | `%s` | %d | %s | %s |\n", mdText(x.Finding), mdText(x.Reason), mdText(nz(x.Device, "-")), mdText(fileProc(x)), mdCode(x.Path), x.Events, mdText(nz(x.Last, "-")), mdFrameworks(x.Frameworks))
+		fmt.Fprintf(b, "| %s | %s | %s | %s | `%s` | %d | %s | %s |\n", findingMD(x.Finding), reasonMD(x.Reason), mdText(nz(x.Device, "-")), mdText(fileProc(x)), mdCode(x.Path), x.Events, mdText(nz(x.Last, "-")), mdFrameworks(x.Frameworks))
 	}
 	b.WriteString("\n")
 }
+
+// fileFindingBadge is the badge of a file finding: its words, its code as the tooltip.
+func fileFindingBadge(finding string) string { return findingBadge(fileFindingClass(finding), finding) }

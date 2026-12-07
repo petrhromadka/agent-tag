@@ -215,26 +215,25 @@
     const search = searchBox('Search tags', 'Search id, owner, agent, key…', st.q, (v) => { st.q = v; draw(); });
     const searchInput = search.querySelector('input');
     const selects = {};
-    function fsel(name, label, onChange, narrowOnly) {
-      const id = 'f-' + name;
-      const sel = h('select', { id, class: 'input' });
+    function fsel(name, label, onChange, o) {
+      const sel = h('select', { id: 'f-' + name, class: 'input' });
       sel.addEventListener('change', () => { onChange(sel.value); draw(); });
       selects[name] = sel;
-      return h('div', { class: 'tg-fsel' + (narrowOnly ? ' narrow-only' : '') }, h('label', { for: id, text: label }), sel);
+      return AT.filterSelect(label, sel, o);
     }
     const fsels = [
       fsel('status', 'Status', (v) => { st.status = v; }),
       fsel('owner', 'Owner', (v) => { st.owner = v; }),
       fsel('kid', 'Key', (v) => { st.kid = v; }),
-      fsel('source', 'Source', (v) => { st.source = v; }),
-      fsel('group', 'Group by', (v) => { st.group = v; }),
-      fsel('sort', 'Sort by', (v) => { st.sort = v; st.dir = 'asc'; }, true)];
-    const folds = AT.filterToggle(fsels);
-    const bar = h('div', { class: 'toolbar tg-bar' }, search, folds.el, fsels);
+      fsel('source', 'Source', (v) => { st.source = v; })];
+    const views = [
+      fsel('group', 'Group by', (v) => { st.group = v; }, { view: true }),
+      fsel('sort', 'Sort by', (v) => { st.sort = v; st.dir = 'asc'; }, { view: true, phoneOnly: true })];
     const count = h('p', { class: 'count', role: 'status', 'aria-live': 'polite' });
-    const clear = h('button', { type: 'button', class: 'btn', text: 'Clear filters', hidden: true });
-    clear.addEventListener('click', () => { Object.assign(st, { q: '', status: '', owner: '', kid: '', source: '', group: '' }); searchInput.value = ''; draw(); });
-    const meta = h('div', { class: 'tg-meta' }, count, clear);
+    const folds = AT.filterBar({ search, selects: fsels, views, count,
+      onClear: () => { Object.assign(st, { q: '', status: '', owner: '', kid: '', source: '' }); searchInput.value = ''; draw(); } });
+    const bar = folds.el;
+    const clear = folds.clear;
 
     // tags table
     const tagHeading = h('h2', { id: 'h-tl', text: 'Tags' });
@@ -259,7 +258,7 @@
       h('p', { class: 'tg-note', text: 'These ids are on a verified revocation list, but this machine holds no tag file for them. They stay blocked: an agent that shows one fails verification.' }), revBody);
     const revNone = h('p', { class: 'muted small tg-none', hidden: true });
 
-    root.append(head.el, tiles, legend, bar, meta, tagCard, revCard, revNone);
+    root.append(head.el, tiles, legend, bar, tagCard, revCard, revNone);
 
     // ---------- state in the URL ----------
 
@@ -370,13 +369,12 @@
         setText(tile.n, String(n));
         setText(tile.hintEl, key === 'revoked' && orphans.length ? tile.hint + ', ' + orphans.length + ' with no tag here' : tile.hint);
         tile.b.setAttribute('aria-pressed', String(st.status === key));
+        tile.b.classList.toggle('is-zero', n === 0);
       }
       updateFilters(rows, orphans);
       for (const th of ths) th._update();
       const shown = rows.filter((r) => keep(r, q));
-      const active = !!(st.q || st.status || st.owner || st.kid || st.source || st.group);
-      clear.hidden = !active;
-      folds.setActive([st.status, st.owner, st.kid, st.source, st.group].filter(Boolean).length);
+      folds.setActive([st.q, st.status, st.owner, st.kid, st.source].filter(Boolean).length);
       const keyN = new Set(rows.map((r) => kid12(r.t))).size, ownerN = new Set(rows.map((r) => r.t.owner)).size;
       setText(head.sub, !rows.length && !orphans.length ? 'No tags yet.' : plural(rows.length, 'tag') + ' from ' + plural(ownerN, 'owner') + ' and ' + plural(keyN, 'key') + '.' + (orphans.length ? ' ' + plural(orphans.length, 'revoked id') + ' with no tag on this machine.' : ''));
       syncHash();

@@ -117,14 +117,6 @@ main:has(.error-box) .gw:not(:has(.card.empty))::before {
 
 /* ---- requests ---- */
 
-.gw-toolbar { margin-bottom: 10px; }
-.gw-sels { display: flex; flex-wrap: wrap; gap: 8px 12px; }
-.gw-sel { display: flex; align-items: center; gap: 6px; }
-.gw-sel label { color: var(--muted); font-size: var(--fs-note); font-weight: 600; }
-.gw-sel select {
-  font: inherit; font-size: var(--fs-sm); color: var(--text); height: 32px; max-width: 16em;
-  background: var(--surface); border: 1px solid var(--border-strong); border-radius: 8px; padding: 0 8px;
-}
 .gw-chip-refused[aria-pressed="false"] { border-color: var(--invalid-bar); }
 .gw-pills { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin-bottom: 10px; }
 .gw-pill {
@@ -167,10 +159,6 @@ tbody tr.gw-refused td { background: color-mix(in srgb, var(--traffic-refused-bg
   .gw-barbtn { min-height: 40px; }
   .gw-btn { min-height: 40px; padding: 0 16px; }
   .gw-cmd { white-space: pre-wrap; overflow-wrap: anywhere; }
-  .gw-sels { width: 100%; }
-  .gw-sel { flex: 1 1 100%; }
-  .gw-sel select { flex: 1; max-width: none; height: 40px; }
-  .gw-sel label { min-width: 4.5em; }
   .gw-pill button { width: 32px; height: 32px; }
   .gw-bars-strip { height: 72px; gap: 1px; }
   .gw-scale { font-size: var(--fs-xs); }

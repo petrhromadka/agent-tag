@@ -9,6 +9,7 @@ import (
 
 	"github.com/petrhromadka/agent-tag/internal/framework"
 	"github.com/petrhromadka/agent-tag/internal/reconcile"
+	"github.com/petrhromadka/agent-tag/internal/ui"
 )
 
 // maxListed caps the rows of the long tables. The totals above them always
@@ -207,7 +208,7 @@ func (r *Report) htmlAttention(b *strings.Builder) {
 func card(a *Agent) string {
 	row := &a.Row
 	var b strings.Builder
-	fmt.Fprintf(&b, "<li class=\"card %s\">\n<div class=\"card-head\"><span class=\"badge %s\">%s</span>", groupClass(a.Group), groupClass(a.Group), esc(badgeText(a)))
+	fmt.Fprintf(&b, "<li class=\"card %s\">\n<div class=\"card-head\"><span class=\"badge %s\"%s>%s</span>", groupClass(a.Group), groupClass(a.Group), titleAttr(a.Row.Reason), esc(badgeText(a)))
 	fmt.Fprintf(&b, "<strong class=\"who\">%s</strong><span class=\"where\">on <b>%s</b></span><time>%s</time></div>\n", esc(AgentLabel(row)), esc(deviceOr(row.Device)), esc(timeText(row.Start)))
 	if d := cardDetail(a); d != "" {
 		fmt.Fprintf(&b, "<p class=\"detail\">%s</p>\n", esc(d))
@@ -248,11 +249,27 @@ func card(a *Agent) string {
 	return b.String()
 }
 
+// titleAttr is ` title="code"` for an element whose words stand for a code, or nothing.
+func titleAttr(code string) string {
+	if code == "" {
+		return ""
+	}
+	return " title=\"" + esc(code) + "\""
+}
+
+// badgeMD is badgeText for a Markdown table: the code of a reason follows its words.
+func badgeMD(a *Agent) string {
+	if a.Group == GroupInvalid && a.Row.Reason != "" {
+		return "Claim invalid: " + reasonMD(a.Row.Reason)
+	}
+	return mdText(badgeText(a))
+}
+
 func badgeText(a *Agent) string {
 	switch a.Group {
 	case GroupInvalid:
 		if a.Row.Reason != "" {
-			return "Claim invalid: " + a.Row.Reason
+			return "Claim invalid: " + ui.ReasonTitle(a.Row.Reason)
 		}
 		return "Claim invalid"
 	case GroupUntagged:
@@ -451,7 +468,7 @@ func (r *Report) htmlTraffic(b *strings.Builder) {
 			if i > 0 {
 				b.WriteString(", ")
 			}
-			fmt.Fprintf(b, "<strong>%d</strong> %s", t.Verdicts[k], esc(k))
+			fmt.Fprintf(b, "<strong>%d</strong> %s", t.Verdicts[k], esc(verdictWord(k)))
 		}
 		b.WriteString(".</p>\n")
 	}
@@ -468,7 +485,7 @@ func (r *Report) htmlTraffic(b *strings.Builder) {
 	if len(t.Findings) > 0 {
 		b.WriteString("<h3>Findings</h3>\n<ul class=\"findings\">\n")
 		for _, f := range t.Findings {
-			fmt.Fprintf(b, "<li><span class=\"badge %s\">%s</span> <code>%s</code> %s%s</li>\n", findingClass(f.Finding), esc(f.Finding), esc(shortID(f.LaunchID)), esc(sentence(f.Detail)), fwInline(f.Frameworks))
+			fmt.Fprintf(b, "<li>%s <code>%s</code> %s%s</li>\n", findingBadge(findingClass(f.Finding), f.Finding), esc(shortID(f.LaunchID)), esc(sentence(f.Detail)), fwInline(f.Frameworks))
 		}
 		b.WriteString("</ul>\n")
 	}
@@ -502,7 +519,7 @@ func (r *Report) htmlToolCalls(b *strings.Builder) {
 				break
 			}
 			fmt.Fprintf(b, "<tr><td class=\"t-agent nowrap\">%s</td><td class=\"t-host nowrap\">%s</td><td class=\"t-verdict\"><span class=\"badge %s\">%s</span></td><td class=\"nowrap\">%s</td><td class=\"num t-n\" data-label=\"calls\">%d</td><td class=\"num t-n\" data-label=\"failed\">%s</td><td class=\"t-tools\">%s</td><td class=\"nowrap t-time\">%s</td></tr>\n",
-				esc(nz(l.Agent, shortID(l.LaunchID))), esc(deviceOr(l.Device)), verdictClass(l.Verdict), esc(l.Verdict), esc(nz(strings.Join(l.Sources, ", "), "-")), l.Calls, esc(dash(l.Failed)), esc(toolList(l.Tools, 5)), esc(timeText(l.Last)))
+				esc(nz(l.Agent, shortID(l.LaunchID))), esc(deviceOr(l.Device)), verdictClass(l.Verdict), esc(verdictWord(l.Verdict)), esc(nz(strings.Join(l.Sources, ", "), "-")), l.Calls, esc(dash(l.Failed)), esc(toolList(l.Tools, 5)), esc(timeText(l.Last)))
 		}
 		b.WriteString("</tbody></table></div>\n")
 	}
@@ -513,7 +530,7 @@ func (r *Report) htmlToolCalls(b *strings.Builder) {
 			if f.Finding == reconcile.FindingActionHostMismatch || f.Finding == reconcile.FindingUnauditedSession {
 				class = "g-untagged"
 			}
-			fmt.Fprintf(b, "<li><span class=\"badge %s\">%s</span> <code>%s</code> %s%s</li>\n", class, esc(f.Finding), esc(shortID(f.LaunchID)), esc(sentence(f.Detail)), fwInline(f.Frameworks))
+			fmt.Fprintf(b, "<li>%s <code>%s</code> %s%s</li>\n", findingBadge(class, f.Finding), esc(shortID(f.LaunchID)), esc(sentence(f.Detail)), fwInline(f.Frameworks))
 		}
 		b.WriteString("</ul>\n")
 	}

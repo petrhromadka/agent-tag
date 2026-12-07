@@ -8,6 +8,7 @@ import (
 
 	"github.com/petrhromadka/agent-tag/internal/fleet"
 	"github.com/petrhromadka/agent-tag/internal/reconcile"
+	"github.com/petrhromadka/agent-tag/internal/ui"
 )
 
 // compare fills r.Diff with what changed from the earlier reports of c to the
@@ -56,6 +57,14 @@ func changeRows(list []fleet.Change, cols ...func(fleet.Change) string) [][]stri
 	return rows
 }
 
+// reasonCell is the words for the reason of a change; the JSON of the diff keeps the code.
+func reasonCell(code string) string {
+	if code == "" {
+		return "-"
+	}
+	return ui.ReasonTitle(code)
+}
+
 func hostCell(c fleet.Change) string {
 	if c.OnNewHost {
 		return c.Host + " (new host)"
@@ -97,7 +106,7 @@ func diffSections(d *fleet.Diff) []diffSection {
 	}
 	add(diffSection{ID: "failing", Title: "Tags that started failing", Tone: "bad", Sub: "A claim that holds in the earlier report and fails now, or a new claim that fails.",
 		Cols: []string{"Host", "Agent", "Tag", "Reason", "Before"}, More: d.More["now_failing"],
-		Rows: changeRows(d.NowFailing, hostCell, agentCell, tagCell, func(c fleet.Change) string { return nz(c.Reason, "-") }, sinceCell)}, len(d.NowFailing))
+		Rows: changeRows(d.NowFailing, hostCell, agentCell, tagCell, func(c fleet.Change) string { return reasonCell(c.Reason) }, sinceCell)}, len(d.NowFailing))
 	add(diffSection{ID: "untagged", Title: "New untagged agents", Tone: "warn", Sub: "Known agents that run with no tag and were not in the earlier report.",
 		Cols: []string{"Host", "Agent", "Process", "Before"}, More: d.More["new_untagged"],
 		Rows: changeRows(d.NewUntagged, hostCell, agentCell, func(c fleet.Change) string { return nz(c.Process, "-") }, sinceCell)}, len(d.NewUntagged))
@@ -125,7 +134,7 @@ func diffSections(d *fleet.Diff) []diffSection {
 		})}, len(d.ResolvedUntagged))
 	add(diffSection{ID: "stopped", Title: "Tags that stopped failing", Tone: "good", Sub: "Claims that failed in the earlier report and hold, or are gone, now.",
 		Cols: []string{"Host", "Agent", "Tag", "Reason"}, More: d.More["stopped_failing"],
-		Rows: changeRows(d.StoppedFailing, hostCell, agentCell, tagCell, func(c fleet.Change) string { return nz(c.Reason, "-") })}, len(d.StoppedFailing))
+		Rows: changeRows(d.StoppedFailing, hostCell, agentCell, tagCell, func(c fleet.Change) string { return reasonCell(c.Reason) })}, len(d.StoppedFailing))
 	return out
 }
 

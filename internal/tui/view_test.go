@@ -103,7 +103,7 @@ func TestGatewayUseDetailAndColumns(t *testing.T) {
 		t.Fatalf("the use view lists quotas, then refusals: %+v", rows)
 	}
 	s := screen(m)
-	for _, want := range []string{"QUOTA", "TOKENS TODAY", "daily-tokens", "1.01M/1M", "4/60", "quota-exceeded", "5 would be refused"} {
+	for _, want := range []string{"QUOTA", "TOKENS TODAY", "daily-tokens", "1.01M/1M", "4/60", "Quota used up", "5 would be refused"} {
 		if !strings.Contains(s, want) {
 			t.Errorf("no %q in\n%s", want, s)
 		}

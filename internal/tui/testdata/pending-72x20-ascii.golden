@@ -1,4 +1,4 @@
- agent-tag top  on bu...   1 Agents   2 Log   3 Activity   4 Pending 3
+ agent-tag top  on ...   1 Agents   2 Log   3 Activity   4 Approvals 3
  3 pending, 1 approved     /home/alice/.local/state/agent-tag/approvals
   ASKED        STATE       WHERE    WHAT            RULE          TIMES
 > 11:59:20     ! pending   hook     Bash: git p...  git-push          3

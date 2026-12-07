@@ -148,7 +148,8 @@ a.ov-row:hover .ov-row-go { color: var(--text); }
 .ov-trend-sum { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-4); margin-bottom: var(--sp-3); font-size: var(--fs-sm); }
 .ov-trend-sum strong { font-size: var(--fs-xl); font-weight: 700; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
 .ov-ts.bad strong { color: var(--invalid-ink); }
-.ov-chart { height: 96px; }
+.ov-chart { height: 96px; position: relative; }
+.ov-ymax { position: absolute; left: 0; top: -2px; padding: 0 4px; font-size: var(--fs-xs); line-height: 14px; color: var(--muted); background: var(--surface); border-radius: 4px; font-variant-numeric: tabular-nums; pointer-events: none; }
 .ov-bars { display: block; width: 100%; height: 96px; overflow: visible; }
 .ov-grid-line { stroke: var(--border); stroke-width: 1; stroke-dasharray: 2 4; vector-effect: non-scaling-stroke; }
 .ov-bar { fill: var(--accent); opacity: 0.85; }

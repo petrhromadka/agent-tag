@@ -59,7 +59,7 @@ func (r *Report) WriteMarkdown(w io.Writer) error {
 					detail = strings.TrimSpace(detail + " **" + mdText(findingLabel(f)) + ":** " + mdText(oneLine(f.Detail)) + ".")
 				}
 				fmt.Fprintf(&b, "| %s | %s | %s | %s | %s (pid %d) | %s | %s | %s |\n",
-					mdText(badgeText(&a)), mdText(AgentLabel(row)), mdText(deviceOr(row.Device)), timeText(row.Start), mdText(nz(row.Name, "unknown")), row.PID, mdText(row.Owner), mdFrameworks(row.Frameworks), detail)
+					badgeMD(&a), mdText(AgentLabel(row)), mdText(deviceOr(row.Device)), timeText(row.Start), mdText(nz(row.Name, "unknown")), row.PID, mdText(row.Owner), mdFrameworks(row.Frameworks), detail)
 			}
 			b.WriteString("\n")
 		}
@@ -225,7 +225,7 @@ func (r *Report) mdTraffic(b *strings.Builder) {
 	if len(t.Verdicts) > 0 {
 		var parts []string
 		for _, k := range sortedKeysInt(t.Verdicts) {
-			parts = append(parts, fmt.Sprintf("%d %s", t.Verdicts[k], mdText(k)))
+			parts = append(parts, fmt.Sprintf("%d %s", t.Verdicts[k], mdText(verdictWord(k))))
 		}
 		fmt.Fprintf(b, " Gateway verdicts: %s.", strings.Join(parts, ", "))
 	}
@@ -243,7 +243,7 @@ func (r *Report) mdTraffic(b *strings.Builder) {
 	if len(t.Findings) > 0 {
 		b.WriteString("Findings:\n\n")
 		for _, f := range t.Findings {
-			fmt.Fprintf(b, "- **%s** `%s`: %s\n", mdText(f.Finding), mdCode(shortID(f.LaunchID)), mdText(sentence(f.Detail)))
+			fmt.Fprintf(b, "- **%s** `%s`: %s\n", findingMD(f.Finding), mdCode(shortID(f.LaunchID)), mdText(sentence(f.Detail)))
 		}
 		b.WriteString("\n")
 	}
@@ -276,14 +276,14 @@ func (r *Report) mdToolCalls(b *strings.Builder) {
 				break
 			}
 			fmt.Fprintf(b, "| %s | %s | %s | %s | %s | %d | %s | %s | %s | %s |\n", mdText(nz(l.Agent, shortID(l.LaunchID))), mdText(deviceOr(l.Device)), mdText(nz(l.Owner, "-")),
-				mdText(l.Verdict), mdText(nz(strings.Join(l.Sources, ", "), "-")), l.Calls, dash(l.Failed), mdText(toolList(l.Tools, 5)), mdText(strings.Join(l.MCPServers, ", ")), timeText(l.Last))
+				mdText(verdictWord(l.Verdict)), mdText(nz(strings.Join(l.Sources, ", "), "-")), l.Calls, dash(l.Failed), mdText(toolList(l.Tools, 5)), mdText(strings.Join(l.MCPServers, ", ")), timeText(l.Last))
 		}
 		b.WriteString("\n")
 	}
 	if len(t.Findings) > 0 {
 		b.WriteString("Findings:\n\n")
 		for _, f := range t.Findings {
-			fmt.Fprintf(b, "- **%s** `%s`: %s\n", mdText(f.Finding), mdCode(shortID(f.LaunchID)), mdText(sentence(f.Detail)))
+			fmt.Fprintf(b, "- **%s** `%s`: %s\n", findingMD(f.Finding), mdCode(shortID(f.LaunchID)), mdText(sentence(f.Detail)))
 		}
 		b.WriteString("\n")
 	}

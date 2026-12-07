@@ -2,7 +2,7 @@ package tui
 
 import "strconv"
 
-// The Pending tab: the tool calls and gateway routes that a require_approval
+// The Approvals tab (the Pending views of docs/approvals.md): the tool calls and gateway routes that a require_approval
 // rule holds until a person approves them. The screen never approves: each
 // row shows the command that does, as text to copy, as 'top' shows the
 // revoke command of an agent whose tag lapsed.
@@ -191,12 +191,13 @@ func (p *painter) pendingSummary() (left string, info []string) {
 	return left, info
 }
 
-// pendingTabLabel is the label of the Pending tab; it carries the number of
-// requests that wait for a person, so that it shows from the other tabs.
-func (p *painter) pendingTabLabel() string {
-	label := " 4 Pending "
+// approvalsTabLabel is the label of the Approvals tab (the dashboard's page of
+// the same name); it carries the number of requests that wait for a person, so
+// that it shows from the other tabs.
+func (p *painter) approvalsTabLabel(name string) string {
+	label := " 4 " + name + " "
 	if n := p.m.pendingCount(); n > 0 {
-		label = " 4 Pending " + strconv.Itoa(n) + " "
+		label = " 4 " + name + " " + strconv.Itoa(n) + " "
 	}
 	return label
 }

@@ -20,33 +20,8 @@
 
   // ---------- what a verdict reason means ----------
 
-  // Reason codes of docs/reconcile.md, each with a short title and a plain explanation.
-  const REASONS = {
-    'launcher-not-genuine': ['The launcher is not a genuine agent-tag build',
-      'The process that claims this tag does not run a known agent-tag build: its image hash is not a vouched build and it has no valid signature of an accepted publisher. Anyone can write "run --tag <id>" on a command line, so this is what a fake launcher looks like. Treat it as impersonation until you can explain it.'],
-    'unknown-tag': ['The tag is not known here',
-      'The tag id is in no registry or store that was read, or it is signed by a key you do not trust. Check that the registry you verify against is the right one, or whether the agent belongs to someone else.'],
-    'bad-signature': ['The tag signature does not verify',
-      'A signed tag on the command line is malformed or its signature does not check out. The tag was altered or made up.'],
-    'expired': ['The tag had expired',
-      'The tag was no longer valid when the process started. Issue a new tag, or stop using the old one.'],
-    'not-yet-valid': ['The tag was not valid yet',
-      'The process started before the tag became valid. Check the clock of the device and the issue time of the tag.'],
-    'revoked': ['The tag was revoked',
-      'The tag was revoked before this process started, so the owner no longer stands behind it. A revocation after the start is only a note.'],
-    'binding-mismatch:host': ['The tag is bound to other devices',
-      'The device that ran this process is not among the hosts the tag is bound to. The tag may have been copied to another machine.'],
-    'binding-mismatch:user': ['The tag is bound to other accounts',
-      'The account that ran this process is not among the users the tag is bound to. Someone else used the tag.'],
-    'binding-mismatch:exe': ['The tag is bound to a different program',
-      'The image that was launched does not match the program the tag is bound to. This is what a stolen tag looks like when it is put on another binary.'],
-    'binding-mismatch:mode': ['The tag does not allow this permission mode',
-      'The agent was started with a flag that skips or lowers its permission prompts (bypass or auto-approve), and the tag\'s modes binding does not allow it. Issue the tag with --mode, or stop using the flag.'],
-    'binding-mismatch:launch': ['The tag does not allow this way of launching',
-      'The tag allows only certain launch modes (run, wrap or attach), and this process was started another way.'],
-    'replay': ['A signed request was replayed',
-      'The gateway saw the same signed request twice. A genuine launch signs each request only once.'],
-  };
+  // The reason codes of docs/reconcile.md have their words in one table (internal/ui/reasons.go, reasons.js): a short
+  // title and a plain explanation. AT.reasonTitle and AT.reasonText read it; the code itself stays in tooltips and <code>.
 
   const VERDICT_WHY = {
     'mine': ['Valid tag of your own key', 'A genuine agent-tag launcher started it with a tag that is signed with your key and is in date, not revoked, and bound to this device and account.'],
@@ -64,9 +39,7 @@
       return ['The tag held at the launch and no longer does',
         'A genuine agent-tag launcher started this agent with a valid tag, and the tag has been revoked or has expired since. The agent keeps running: verification at the launch cannot stop it. "agent-tag watch --enforce=stop" ends such agents.'];
     }
-    if (r && REASONS[r]) return REASONS[r];
-    if (r.startsWith('binding-mismatch')) return ['The tag does not match how this process runs', 'The tag is bound to something this process does not match (' + r + ').'];
-    if (r) return [r, 'The verdict check failed with this reason. See docs/reconcile.md for the list of reasons.'];
+    if (r) return [AT.reasonTitle(r), AT.reasonText(r) || 'The verdict check failed with this reason. See docs/reconcile.md for the list of reasons.'];
     return VERDICT_WHY[cat];
   }
 
@@ -307,7 +280,7 @@
   }
 
   function summaryText(a, cat) {
-    const lines = [(a.name || '?') + ' (pid ' + a.pid + ') on ' + (a.device || '?'), 'Verdict: ' + CAT[cat].label + (a.reason ? ' (' + a.reason + ')' : '')];
+    const lines = [(a.name || '?') + ' (pid ' + a.pid + ') on ' + (a.device || '?'), 'Verdict: ' + CAT[cat].label + (a.reason ? ' (' + AT.reasonTitle(a.reason) + ', reason code ' + a.reason + ')' : '')];
     const add = (k, v) => { if (v) lines.push(k + ': ' + v); };
     add('Detail', a.detail); for (const f of a.findings || []) add('Finding', f.finding + (f.mode ? ' (' + f.mode + (f.allowed ? ', allowed' : '') + ')' : '') + ': ' + f.detail); add('Frameworks', frameworkIDs(a).join(' ')); const enf = enforceInfo(a); if (enf) add('Enforcement', enf.label); add('Tag', a.tag_id); add('Owner', a.owner); add('Agent', a.agent); add('Account', accountName(a)); add('Listens', listenText(a));
     for (const [k, v] of Object.entries(a.links || {})) if (ID_LINKS[k]) add('Linked identity (' + ID_LINKS[k][1] + ')', v + ' [' + linkState(a, k, v) + ']');
@@ -382,7 +355,7 @@
 
     const chipEls = new Map();
     const chipBox = h('div', { class: 'chips', role: 'group', 'aria-label': 'Filter by verdict' });
-    for (const it of [{ key: '', label: 'All' }, ...CATS.map((c) => ({ key: c.key, label: c.short, icon: c.icon }))]) {
+    for (const it of [{ key: '', label: 'All' }, ...CATS.map((c) => ({ key: c.key, label: c.label, icon: c.icon }))]) {
       const n = h('span', { class: 'n', text: '0' });
       const b = h('button', { type: 'button', class: 'chip', 'data-cat': it.key || null, 'aria-pressed': 'false' }, it.icon ? icon(it.icon, 13) : null, it.label, ' ', n);
       b.addEventListener('click', () => { st.cat = it.key; limit = PAGE; draw(); syncHash(); });
@@ -394,7 +367,7 @@
     const groupSel = h('select', { id: groupId, name: 'group' }, GROUP_OPTIONS.concat(opts.devices ? [['device', 'Device']] : []).map(([v, l]) => h('option', { value: v, text: l })));
     groupSel.value = st.group;
     groupSel.addEventListener('change', () => { st.group = groupSel.value; limit = PAGE; draw(); syncHash(); });
-    const groupBox = h('div', { class: 'groupby' }, h('label', { for: groupId, text: 'Group by' }), groupSel);
+    const groupBox = AT.filterSelect('Group by', groupSel, { view: true });
 
     const count = h('p', { class: 'count', role: 'status', 'aria-live': 'polite' });
 
@@ -408,10 +381,12 @@
     const sortSel = h('select', { id: sortId, name: 'sort' }, Object.entries(SORT_LABELS).concat(opts.devices ? [['device', 'Device']] : []).map(([v, l]) => h('option', { value: v, text: l })));
     sortSel.value = st.sort;
     sortSel.addEventListener('change', () => { st.sort = sortSel.value; st.dir = DESC_FIRST[st.sort] ? 'desc' : 'asc'; draw(); syncHash(); });
-    const sortBox = h('div', { class: 'groupby sortby' }, h('label', { for: sortId, text: 'Sort by' }), sortSel);
+    const sortBox = AT.filterSelect('Sort by', sortSel, { view: true, phoneOnly: true });
 
-    const folds = AT.filterToggle([groupBox, sortBox, chipBox]);
-    const bar = h('div', { class: 'agent-bar' }, h('div', { class: 'bar-row' }, search, folds.el, groupBox, sortBox), h('div', { class: 'bar-row' }, chipBox, count));
+    const folds = AT.filterBar({ search, chips: [AT.filterChips('Verdict', chipBox)], views: [groupBox, sortBox], count,
+      onClear: () => { st.q = ''; st.cat = ''; input.value = ''; limit = PAGE; draw(); syncHash(); } });
+    const bar = folds.el;
+    bar.classList.add('agent-bar');
 
     const goneEl = h('div', { class: 'gone', role: 'status', hidden: true });
 
@@ -491,12 +466,11 @@
     }
 
     function fillRow(rec, a, cat, mark) {
-      const why = explain(a, cat);
       const enf = enforceInfo(a);
       const first = td('Verdict', [
         h('div', { class: 'vline' }, badge(cat), mark ? h('span', { class: 'mark', 'data-kind': mark.kind, text: mark.kind === 'new' ? 'New' : 'Was ' + CAT[mark.from].label }) : null),
         enf ? h('div', { class: 'cell-enf' }, tone(enf.tone, enf.state[0].toUpperCase() + enf.state.slice(1), enf.text)) : null,
-        a.reason ? h('div', { class: 'cell-reason', title: why[0], text: a.reason }) : enf ? h('div', { class: 'cell-reason cell-prose', text: enf.why + ' since the launch' }) : null], 'cell-first');
+        a.reason ? AT.reasonEl(a.reason, 'cell-reason') : enf ? h('div', { class: 'cell-reason cell-prose', text: enf.why + ' since the launch' }) : null], 'cell-first');
       rec.agoEl = h('div', { class: 'cell-sub', text: ago(a.start) });
       const acc = accountName(a);
       const cells = [first,
@@ -575,7 +549,7 @@
       g.btn.replaceChildren(...[h('span', { class: 'gchev' }, icon('chevron', 16)),
         st.group === 'verdict' ? badge(id) : h('span', { class: 'group-name', text: spec.name(id) }),
         h('span', { class: 'group-count', text: plural(members.length, 'agent') }),
-        st.group === 'verdict' ? null : h('span', { class: 'group-mix' }, CATS.filter((c) => per[c.key]).map((c) => badge(c.key, per[c.key] + ' ' + c.short.toLowerCase())))].filter(Boolean));
+        st.group === 'verdict' ? null : h('span', { class: 'group-mix' }, CATS.filter((c) => per[c.key]).map((c) => badge(c.key, per[c.key] + ' ' + c.label.toLowerCase())))].filter(Boolean));
       g.btn.setAttribute('aria-label', (open ? 'Collapse ' : 'Expand ') + spec.label.toLowerCase() + ' ' + spec.name(id) + ', ' + plural(members.length, 'agent'));
     }
 
@@ -650,7 +624,7 @@
       }
       if (groupSel.value !== st.group) groupSel.value = st.group;
       if (sortSel.value !== st.sort) sortSel.value = st.sort;
-      folds.setActive((st.cat ? 1 : 0) + (st.group !== 'none' ? 1 : 0));
+      folds.setActive((st.cat ? 1 : 0) + (st.q ? 1 : 0));
       const text = view.length === agents.length ? plural(agents.length, 'agent') : 'Showing ' + view.length + ' of ' + agents.length;
       if (count.textContent !== text) count.textContent = text;
 

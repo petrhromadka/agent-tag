@@ -195,4 +195,4 @@ These are in [limits](limits.md) too.
   the resource attributes `run` set; `reconcile --input otel:`, `audit import` (once, then again
   with nothing added) and `reconcile --format otlp` are run on the real binary, a second launch with
   no export is the `unaudited-session` finding.
-- **Terminal**: golden screens of the Activity tab ([top](top.md#the-activity-tab)).
+- **Terminal**: golden screens of the Activity timeline tab ([top](top.md#the-activity-timeline-tab)).

@@ -60,7 +60,7 @@ func TestExamples(t *testing.T) {
 			"(launch log)", "Done.",
 		}},
 		{"05-revoke-a-running-agent.sh", []string{
-			"are still running", "revoked agt2_", "revoked: r", "the tag was revoked at",
+			"are still running", "revoked agt2_", "Tag revoke", "the tag was revoked at",
 			"reason=revoked action=report outcome=reported",
 			"reason=revoked action=stop outcome=terminated",
 			": gone", "is not the revocation's to stop: still running", "Done.",

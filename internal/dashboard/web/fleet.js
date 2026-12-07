@@ -350,7 +350,7 @@
     function tilesEl(over) {
       const hs = over.hosts, t = over.totals, w = over.hosts_with;
       const mk = (cat, label, n, sub, href, ic) => {
-        const a = h(href ? 'a' : 'div', { class: 'fl-tile', 'data-cat': cat || null, href: href || null },
+        const a = h(href ? 'a' : 'div', { class: 'fl-tile' + (n === 0 ? ' is-zero' : ''), 'data-cat': cat || null, href: href || null },
           h('div', { class: 'fl-tile-n', text: num(n) }),
           h('div', { class: 'fl-tile-l' }, ic === 'host' ? hostIcon(14) : ic ? icon(ic, 14) : null, label),
           sub ? h('div', { class: 'fl-tile-s', text: sub }) : null);
@@ -396,7 +396,7 @@
 
       const tbl = h('div', { class: 'fl-tabletbl', hidden: !table },
         h('table', { class: 'dense' }, h('caption', { class: 'sr-only', text: 'The fleet at the end of each day' }),
-          h('thead', {}, h('tr', {}, ['Day', 'Hosts', 'Quiet', 'Reports', 'Invalid', 'Untagged', 'Other', 'Verified', 'Mine'].map((c, i) => h('th', { scope: 'col', class: i ? 'ta-r' : null, text: c })))),
+          h('thead', {}, h('tr', {}, ['Day', 'Hosts', 'Quiet', 'Reports', 'Claim invalid', 'Untagged', 'Other owner', 'Verified', 'Mine'].map((c, i) => h('th', { scope: 'col', class: i ? 'ta-r' : null, text: c })))),
           h('tbody', {}, days.slice().reverse().map((d) => h('tr', {}, h('th', { scope: 'row', text: fmtDay(d.day) }),
             [d.hosts, d.quiet, d.reports, d.invalid, d.untagged, d.other, d.verified, d.mine].map((v) => h('td', { class: 'ta-r', text: num(v) })))))));
       const toggle = button(table ? 'Hide the table' : 'Show as a table', () => {
@@ -442,8 +442,8 @@
       const tally = { total: c.sessions, invalid: c.claim_invalid, untagged: c.untagged, other: c.other_owner, verified: c.verified - c.mine, mine: c.mine };
       const sessionRows = c.rows.map((r) => h('li', {}, h('div', { class: 'fl-row fl-cloud-row' },
         h('span', { class: 'fl-row-t' }, r.agent || 'unknown agent'),
-        h('span', { class: 'fl-row-n fl-cloud-v' }, badge(r.verdict === 'verified' && r.mine ? 'mine' : r.verdict, r.verdict)),
-        h('span', { class: 'fl-row-s', text: [r.repos || 'no repository named', r.requester ? 'asked by ' + r.requester : '', r.reason, r.owner ? 'tag of ' + r.owner : ''].filter(Boolean).join(' · ') }))));
+        h('span', { class: 'fl-row-n fl-cloud-v' }, badge(r.verdict === 'verified' && r.mine ? 'mine' : r.verdict)),
+        h('span', { class: 'fl-row-s', text: [r.repos || 'no repository named', r.requester ? 'asked by ' + r.requester : '', r.reason ? AT.reasonTitle(r.reason) : '', r.owner ? 'tag of ' + r.owner : ''].filter(Boolean).join(' · ') }))));
       const repoRows = c.repo_rows.map((r) => h('li', {}, h('div', { class: 'fl-row' },
         h('span', { class: 'fl-row-t', text: r.repo }),
         h('span', { class: 'fl-row-n' }, num(r.sessions), h('small', { text: r.sessions === 1 ? 'session' : 'sessions' })),
@@ -463,7 +463,7 @@
       const rows = over.worst.map((r) => h('li', {}, h('a', { class: 'fl-row', href: hostHref(r.key) },
         h('span', { class: 'fl-row-t', text: r.name }), mix(r), h('span', { class: 'fl-row-s' }, counts(r)))));
       return card('h-worst', 'Hosts to look at first', 'Invalid claims first, then untagged and other owners.',
-        h('a', { href: '#/hosts?v=attention', text: 'All ' + num(over.hosts.attention) }),
+        h('a', { class: 'go', href: '#/hosts?v=attention', text: 'All ' + num(over.hosts.attention) + ' →' }),
         rows.length ? h('ul', { class: 'fl-rows' }, rows) : h('p', { class: 'fl-empty', text: 'No reporting host has an agent that needs a look.' }));
     }
 
@@ -481,7 +481,7 @@
         h('span', { class: 'fl-row-t', text: r.name }), h('span', { class: 'fl-row-n' }, staleChip('silent')),
         h('span', { class: 'fl-row-s', text: 'last report ' + ago(r.last_seen) + ' · ' + plural(r.total, 'agent') + (attention(r) ? ', ' + attention(r) + ' needed a look' : '') }))));
       return card('h-silent', 'Gone quiet', 'Hosts with no report within ' + windowText(over.window) + ', longest first.',
-        hs.silent > over.silent.length ? h('a', { href: '#/hosts?stale=silent', text: 'All ' + num(hs.silent) }) : null,
+        hs.silent > over.silent.length ? h('a', { class: 'go', href: '#/hosts?stale=silent', text: 'All ' + num(hs.silent) + ' →' }) : null,
         rows.length ? h('ul', { class: 'fl-rows' }, rows) : h('p', { class: 'fl-empty', text: 'Every host has reported within ' + windowText(over.window) + '.' }));
     }
 
@@ -503,7 +503,7 @@
         : h('p', { class: 'fl-empty', text: 'Nothing changed since the end of ' + fmtDay(from) + '.' });
       const restarted = n(d.restarted_untagged || []);
       const note = restarted ? h('p', { class: 'fl-hint', text: plural(restarted, 'untagged agent') + ' restarted (not counted as new).' }) : null;
-      return card('h-recent', 'Since yesterday', 'What changed since the end of ' + fmtDay(from) + ' (UTC).', h('a', { href: '#/changes', text: 'Compare any two days' }), body, note);
+      return card('h-recent', 'Since yesterday', 'What changed since the end of ' + fmtDay(from) + ' (UTC).', h('a', { class: 'go', href: '#/changes', text: 'Compare any two days →' }), body, note);
     }
 
     function problemsCard(over) {
@@ -667,7 +667,8 @@
       return h('div', {}, h('div', { text: c.agent + (c.count > 1 ? ' (' + c.count + ' processes)' : '') }),
         h('div', { class: 'fl-chg-s mono', text: [c.process && c.process !== c.agent ? c.process : '', c.tag_id ? shortId(c.tag_id) : ''].filter(Boolean).join(' · ') }));
     }
-    const was = (b) => (b ? 'was ' + b.replace(/-/g, ' ') : 'was not there');
+    const word = (b) => (AT.CAT[b] ? AT.CAT[b].label.toLowerCase() : b.replace(/-/g, ' '));
+    const was = (b) => (b ? 'was ' + word(b) : 'was not there');
     function hostRowCells(c) {
       return [h('div', {}, hostLink(c.key, c.name)),
         h('div', { class: 'fl-chg-s', text: 'last report ' + clock(c.last_seen) + ' (' + ago(c.last_seen) + ')' }),
@@ -678,7 +679,7 @@
       const m = diff.more || {};
       return [
         diff.now_failing.length ? list('failing', 'Tags that started failing', 'A claim that held before and fails now, or a new claim that fails.', 'bad', diff.now_failing, m.now_failing,
-          (c) => [hostCell(c), agentCell(c), h('div', {}, c.reason ? tone('bad', c.reason) : null, h('div', { class: 'fl-chg-s', text: was(c.before) }))]) : null,
+          (c) => [hostCell(c), agentCell(c), h('div', {}, c.reason ? tone('bad', AT.reasonTitle(c.reason), c.reason) : null, h('div', { class: 'fl-chg-s', text: was(c.before) }))]) : null,
         diff.new_untagged.length ? list('untagged', 'New untagged agents', 'Known agents that run with no tag and were not there before.', 'warn', diff.new_untagged, m.new_untagged,
           (c) => [hostCell(c), agentCell(c), h('div', { class: 'fl-chg-s', text: was(c.before) })]) : null,
         diff.new_foreign.length ? list('foreign', 'New foreign tags', 'Valid tags of another owner that the host did not show before.', 'other', diff.new_foreign, m.new_foreign,
@@ -687,9 +688,9 @@
         diff.added_hosts.length ? list('added', 'New hosts', 'Hosts that had never reported at the first moment.', 'info', diff.added_hosts, m.added_hosts, hostRowCells) : null,
         diff.returned.length ? list('returned', 'Hosts that came back', 'Hosts that had gone silent at the first moment and report again.', 'info', diff.returned, m.returned, hostRowCells) : null,
         diff.resolved_untagged.length ? list('fixed', 'Untagged agents that are gone or tagged now', 'Untagged at the first moment, not any more.', 'good', diff.resolved_untagged, m.resolved_untagged,
-          (c) => [hostCell(c), agentCell(c), h('div', { class: 'fl-chg-s', text: c.before ? 'now ' + c.before.replace(/-/g, ' ') : 'no longer running' })]) : null,
+          (c) => [hostCell(c), agentCell(c), h('div', { class: 'fl-chg-s', text: c.before ? 'now ' + word(c.before) : 'no longer running' })]) : null,
         diff.stopped_failing.length ? list('stopped', 'Tags that stopped failing', 'Claims that failed at the first moment and hold, or are gone, at the second.', 'good', diff.stopped_failing, m.stopped_failing,
-          (c) => [hostCell(c), agentCell(c), h('div', { class: 'fl-chg-s', text: c.reason || '' })]) : null,
+          (c) => [hostCell(c), agentCell(c), h('div', { class: 'fl-chg-s', text: c.reason ? AT.reasonTitle(c.reason) : '' })]) : null,
       ].filter(Boolean);
     }
 

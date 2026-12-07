@@ -1512,3 +1512,25 @@ What the shared table of colours and glyphs ([the dashboard](dashboard.md#the-ve
 7. **Old screenshots.** `docs/img/top/*.png`, `docs/assets` and the report screenshots in `docs/img` were taken before this change; the text
    screens of `top.md` and `top-demo.cast` were regenerated and a test keeps them equal to the golden files, the images were not.
 8. **No print preview.** The report's print scheme reuses the light tokens; it was reasoned about and not checked with print emulation.
+
+## Plain words and components (v79)
+
+What the shared vocabulary and the filter bar do not do.
+
+1. **A code you type is still a code.** Search boxes match the code as well as the words (`launcher-not-genuine` finds the row), the JSON,
+   the JSON of every command, the notes under `top --once` and the logs keep the codes. Only the screens (dashboard, report, `top`) say words.
+2. **The test looks for codes with a hyphen or a colon.** A one-word code (`expired`, `revoked`, `untagged`) is an ordinary word and may stand in
+   a page; `auto-approve` is a finding code and also a flag a sentence names, and is left out of the scan. A code that is a plain word on a
+   page where the word is wrong would not be found.
+3. **A code not in the table is humanised.** `device-not-listed` reads "Device not listed" until someone adds a row; the test for the table catches
+   codes in the code, not codes in data written by a newer version.
+4. **The filter bar's selects have no type-ahead list.** A select with hundreds of owners is a long native list; the search box is the way to find one.
+5. **Chart bins come from the data you have loaded.** The Launch log and Overview charts choose their bin from the span of the loaded
+   records: a log with one record a month ago and a burst now has thin bars at the burst and a lot of empty space before it. The checks ran on
+   data of minutes and a few days; the choice for a span of months is a table of sizes (1 s to 1 day), not looked at in a browser.
+6. **The Overview's approvals card is a summary.** It shows three requests and a count of the rest; the Approvals page has the commands and
+   the history. A request that was approved is on the Approvals page only.
+7. **`top` at 64 columns.** With the longer tab names the header drops the device name at 100 columns and the posture words at 64 (a
+   v82 item); the tab labels fall back to "Log" and "Activity" first.
+8. **Old addresses are aliases, not redirects.** `#/log` opens the Launch log and keeps `#/log` in the address bar.
+

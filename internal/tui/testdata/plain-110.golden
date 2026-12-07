@@ -1,12 +1,12 @@
 7 agents on build-1: 2 mine, 1 other, 2 invalid, 2 untagged
 3 requests waiting for an approval: agent-tag approve --list
-VERDICT     AGENT        OWNER          PURPOSE / REASON      TAG                 PID   UPTIME
-× invalid   release-bot  Platform team  launcher-not-genuine  agt2_56475aa7…     5002   14m00s
-× invalid   evil         Platform team  binding-mismatch:exe  agt2_56475aa7…     6002    3h00m
-! untagged  Claude Code  –              –                     –                  7001    1d02h
-! untagged  Aider        –              –                     –                  7420      48s
-◇ other     audit-bot    Acme Security  dependency audit      agt2_660e45fd…     6001    5m07s
-✓ mine      release-bot  Platform team  release automation    agt2_56475aa7…     4243    2h14m
-✓ mine      review-bot   Platform team  pull request review   agt2_56475aa7…     5120   31m00s
+VERDICT     AGENT        OWNER          PURPOSE / REASON        TAG                 PID   UPTIME
+× invalid   release-bot  Platform team  Not a genuine launcher  agt2_56475aa7…     5002   14m00s
+× invalid   evil         Platform team  Wrong program           agt2_56475aa7…     6002    3h00m
+! untagged  Claude Code  –              –                       –                  7001    1d02h
+! untagged  Aider        –              –                       –                  7420      48s
+◇ other     audit-bot    Acme Security  dependency audit        agt2_660e45fd…     6001    5m07s
+✓ mine      release-bot  Platform team  release automation      agt2_56475aa7…     4243    2h14m
+✓ mine      review-bot   Platform team  pull request review     agt2_56475aa7…     5120   31m00s
 invalid: pid 5002 release-bot - launcher-not-genuine: the launcher /tmp/x/agent-tag (sha256 ffff0000ffff0000ffff0000ffff0000ffff0000ffff0000ffff0000ffff0000) is not a known agent-tag build
 invalid: pid 6002 evil - binding-mismatch:exe: the launched process runs /tmp/x/evil (sha256:e1e1...; signature not recorded); the tag allows sha256:c1c1...

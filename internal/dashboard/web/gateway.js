@@ -22,45 +22,12 @@
   const decOf = (r) => DECISIONS[r.decision] || { group: 'error', label: r.decision, icon: 'bang', tone: 'warn' };
   const GROUPS = [{ key: '', label: 'All' }, { key: 'ok', label: 'Let through' }, { key: 'refused', label: 'Refused' }, { key: 'error', label: 'Errors' }];
 
-  // What each reason of a claim-invalid verdict means (docs/gateway.md).
-  const REASONS = {
-    'malformed': 'The proof fields are incomplete or cannot be read.',
-    'digest-mismatch': 'The body does not match the digest the request signed.',
-    'stale': 'The signature is older than the gateway allows, or dated in the future.',
-    'unknown-tag': 'The tag is unknown, or signed by a key the gateway does not trust.',
-    'bad-signature': 'The signature of the tag does not verify.',
-    'expired': 'The tag had expired.',
-    'not-yet-valid': 'The tag was not valid yet.',
-    'revoked': 'The tag is revoked.',
-    'binding-mismatch:host': 'The host of the launch is not among the hosts the tag is bound to.',
-    'binding-mismatch:launch': 'The tag does not allow the way the launch was started.',
-    'binding-mismatch:mode': 'The tag does not allow the permission mode the agent was started in.',
-    'revocations-stale': 'The owner revocation list is older than the gateway accepts.',
-    'launch-cert-invalid': 'The launch certificate does not verify, or is for another tag.',
-    'launch-cert-expired': 'The launch certificate expired, often a long session whose renewal stopped.',
-    'delegation-invalid': 'The device delegation does not verify.',
-    'delegation-expired': 'The device delegation expired.',
-    'delegation-revoked': 'The device delegation is revoked.',
-    'undelegated-device': 'A device signed with no delegation that covers this tag and host.',
-    'signature-invalid': 'The request signature does not verify with the key of the launch.',
-    'replay': 'A captured request was sent again: its nonce was already used.',
-    'nonce-cache-full': 'The gateway cannot track nonces right now, so it refuses.',
-    'verifier-unavailable': 'The gateway has no usable trust data, so it cannot decide.',
-  };
-
-  // Why the gateway answered itself instead of forwarding (the Agent-Tag-Deny-Reason field).
-  const DENY = {
-    'untagged': 'No proof was presented, and the gateway requires one.',
-    'policy-denied': 'A deny rule matched, or no allow rule did.',
-    'quota-exceeded': 'A request or token quota was used up (HTTP 429; Retry-After says when to try again).',
-    'no-route': 'The path is not one of the routes of the gateway.',
-    'body-too-large': 'The request body is larger than --max-body.',
-    'body-unreadable': 'The request body could not be read in full.',
-    'bad-path': 'The path has a . or .. segment, or cannot be forwarded.',
-    'upstream-error': 'The gateway could not reach the model provider (HTTP 502).',
-  };
-  const denyMean = (k) => DENY[k] || REASONS[k] || '';
+  // What each reason of a failed proof and each reason the gateway answered itself means is in the one table of
+  // internal/ui/reasons.go (reasons.js); the code stays in a tooltip and in a <code> in the detail of a request.
+  const reasonMean = (code) => AT.reasonText(code);
   const denyKey = (r) => (r.deny_reason || '') + '|' + (r.deny_rule || '');
+  // The words of a verdict key; the key itself ('claim-invalid') is not shown.
+  const verdictWord = (k) => (CAT[k] ? CAT[k].label : k === 'none' ? 'No verdict' : k);
 
   const FIELDS = [
     ['Decision', [['decision', 'Decision'], ['status', 'Status'], ['mode', 'Mode'], ['verdict', 'Verdict'], ['reason', 'Reason'], ['detail', 'Detail'], ['mine', 'Mine'],
@@ -179,7 +146,7 @@
     // ---------- summary ----------
 
     function tile(cat, ic, n, label, sub, title) {
-      return h('div', { class: 'tile gw-tile', 'data-cat': cat }, h('div', { class: 'tile-n', text: n }),
+      return h('div', { class: 'tile gw-tile' + (n === 0 ? ' is-zero' : ''), 'data-cat': cat }, h('div', { class: 'tile-n', text: n }),
         h('div', { class: 'tile-l' }, ic ? icon(ic, 14) : null, label), h('div', { class: 'cell-sub', title: title || null, text: sub || ' ' }));
     }
 
@@ -217,10 +184,12 @@
         const on = st[kind] === key;
         const fill = h('span', { class: 'fill', 'data-cat': cat || null });
         fill.style.width = Math.max(2, (n / max) * 100) + '%';
+        const mean = typeof meaning === 'function' ? meaning(key) : meaning && meaning[key];
         const label = h('button', { type: 'button', class: 'gw-barbtn', 'aria-pressed': String(on), 'data-fk': kind + '-' + key,
-          title: 'Show only requests with this ' + kind, onclick: () => { const turnOn = st[kind] !== key; setFilter(kind, key); if (turnOn) shell.requests.scrollIntoView({ block: 'start' }); } }, CAT[key] ? icon(CAT[key].icon, 13) : null, h('span', { text: key }));
+          title: 'Show only requests with this ' + kind, onclick: () => { const turnOn = st[kind] !== key; setFilter(kind, key); if (turnOn) shell.requests.scrollIntoView({ block: 'start' }); } }, CAT[key] ? icon(CAT[key].icon, 13) : null, h('span', { text: kind === 'reason' ? AT.reasonTitle(key) : verdictWord(key) }));
+        if (kind === 'reason') label.title = 'Show only requests with this reason (' + key + ')';
         return h('li', {}, label, h('span', { class: 'track' }, fill), h('span', { class: 'v num' }, n, h('span', { class: 'pct', text: ' ' + pct(n, total) })),
-          meaning && meaning[key] ? h('div', { class: 'cell-sub gw-mean', text: meaning[key] }) : null);
+          mean ? h('div', { class: 'cell-sub gw-mean', text: mean }) : null);
       }));
     }
 
@@ -235,7 +204,7 @@
         h('section', { class: 'card', 'aria-labelledby': 'gw-hv' }, h('div', { class: 'card-head' }, h('h2', { id: 'gw-hv', text: 'Verdicts' }), h('span', { class: 'small muted', text: 'Whole log. Press one to filter the requests.' })),
           h('div', { class: 'card-body' }, vs.length ? barList(vs, g.requests, 'verdict', VERDICTS) : h('p', { class: 'muted', text: 'No verdicts.' }))),
         h('section', { class: 'card', 'aria-labelledby': 'gw-hr' }, h('div', { class: 'card-head' }, h('h2', { id: 'gw-hr', text: 'Why proofs failed' }), h('span', { class: 'small muted', text: plural(rtotal, 'request') + ' with a reason' })),
-          h('div', { class: 'card-body' }, rs.length ? [barList(shownR, rtotal, 'reason', REASONS),
+          h('div', { class: 'card-body' }, rs.length ? [barList(shownR, rtotal, 'reason', reasonMean),
             rs.length > RMAX ? h('button', { type: 'button', class: 'gw-btn', 'data-fk': 'reasons-more', onclick: () => { showAllReasons = !showAllReasons; renderBreakdown(); refocus('reasons-more'); }, text: showAllReasons ? 'Show fewer reasons' : 'Show all ' + rs.length + ' reasons' }) : null]
             : h('p', { class: 'muted', text: 'No proof failed. Requests without a proof have the verdict untagged, not a reason.' }))));
     }
@@ -255,14 +224,14 @@
         const on = st.deny === key;
         const fill = h('span', { class: 'fill', 'data-cat': d.refused ? 'claim-invalid' : 'untagged' });
         fill.style.width = Math.max(2, ((d.refused + d.observed) / max) * 100) + '%';
-        const name = h('span', { class: 'gw-denyname' }, h('span', { text: d.reason }), d.rule ? h('span', { class: 'gw-rule mono', text: d.rule }) : null);
+        const name = h('span', { class: 'gw-denyname' }, h('span', { title: d.reason, text: AT.reasonTitle(d.reason) }), d.rule ? h('span', { class: 'gw-rule mono', text: d.rule }) : null);
         const label = d.refused
           ? h('button', { type: 'button', class: 'gw-barbtn', 'aria-pressed': String(on), 'data-fk': 'deny-' + key, title: 'Show only these refusals',
             onclick: () => { const turnOn = st.deny !== key; setFilter('deny', key); if (turnOn) shell.requests.scrollIntoView({ block: 'start' }); } }, icon('x', 13), name)
           : h('span', { class: 'gw-barbtn gw-barstatic' }, icon('bang', 13), name);
         const v = h('span', { class: 'v num' }, d.refused ? d.refused + ' refused' : '', d.refused && d.observed ? h('br') : null,
           d.observed ? h('span', { class: 'pct', text: d.observed + ' would be refused' }) : null);
-        const mean = denyMean(d.reason) + (d.observed && !d.refused ? ' Observe mode lets these through and only logs them.' : '');
+        const mean = reasonMean(d.reason) + (d.observed && !d.refused ? ' Observe mode lets these through and only logs them.' : '');
         return h('li', {}, label, h('span', { class: 'track' }, fill), v, mean ? h('div', { class: 'cell-sub gw-mean', text: mean }) : null);
       });
       shell.denials.replaceChildren(h('section', { class: 'card', 'aria-labelledby': 'gw-hd' },
@@ -390,17 +359,18 @@
     function select(label, key) {
       const sel = h('select', { id: 'gw-f-' + key, 'data-fk': 'sel-' + key });
       sel.addEventListener('change', () => { st[key] = sel.value; limit = PAGE; syncControls(); draw(); });
-      return { sel, el: h('div', { class: 'gw-sel' }, h('label', { for: 'gw-f-' + key, text: label }), sel) };
+      return { sel, el: AT.filterSelect(label, sel) };
     }
 
-    function fillSelect(c, key, counts, any, noneLabel) {
+    function fillSelect(c, key, counts, any, noneLabel, word) {
+      const say = (k) => (k === NONE ? noneLabel : word ? word(k) : k);
       const items = [...counts].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0])));
-      const opts = [['', any], ...items.map(([k, n]) => [k, (k === NONE ? noneLabel : k) + ' (' + n + ')'])];
-      if (st[key] && !opts.some((o) => o[0] === st[key])) opts.push([st[key], (st[key] === NONE ? noneLabel : st[key]) + ' (0)']);
+      const opts = [['', any], ...items.map(([k, n]) => [k, say(k) + ' (' + n + ')'])];
+      if (st[key] && !opts.some((o) => o[0] === st[key])) opts.push([st[key], say(st[key]) + ' (0)']);
       const sig = JSON.stringify(opts);
       if (c.sig !== sig) {
         c.sig = sig;
-        c.sel.replaceChildren(...opts.map(([v, l]) => h('option', { value: v, text: l })));
+        c.sel.replaceChildren(...opts.map(([v, l]) => h('option', { value: v, title: v || null, text: l })));
       }
       c.sel.value = st[key];
     }
@@ -412,8 +382,8 @@
         for (const r of recs) if (matches(r, skip)) { const k = fn(r); m.set(k, (m.get(k) || 0) + 1); }
         return m;
       };
-      fillSelect(shell.selVerdict, 'verdict', tally((r) => r.verdict || 'none', 'verdict'), 'All verdicts');
-      fillSelect(shell.selReason, 'reason', new Map([...tally((r) => r.reason || '', 'reason')].filter((e) => e[0])), 'All reasons');
+      fillSelect(shell.selVerdict, 'verdict', tally((r) => r.verdict || 'none', 'verdict'), 'All verdicts', undefined, verdictWord);
+      fillSelect(shell.selReason, 'reason', new Map([...tally((r) => r.reason || '', 'reason')].filter((e) => e[0])), 'All reasons', undefined, AT.reasonTitle);
       fillSelect(shell.selAgent, 'agent', tally((r) => r.agent || NONE, 'agent'), 'All agents', 'no agent');
       const counts = { '': 0, ok: 0, refused: 0, error: 0 };
       for (const r of recs) if (matches(r, 'decision')) { counts[''] ++; counts[decOf(r).group]++; }
@@ -434,11 +404,11 @@
     function activePills() {
       const out = [];
       const add = (k, text) => out.push(h('span', { class: 'gw-pill' }, text, h('button', { type: 'button', 'aria-label': 'Remove filter ' + text, 'data-fk': 'pill-' + k, onclick: () => setFilter(k, st[k]) }, icon('x', 12))));
-      if (st.verdict) add('verdict', 'verdict ' + st.verdict);
-      if (st.reason) add('reason', 'reason ' + st.reason);
-      if (st.agent) add('agent', 'agent ' + (st.agent === NONE ? 'none' : st.agent));
-      if (st.launch) add('launch', 'launch ' + (st.launch === NONE ? 'none' : shortId(st.launch)));
-      if (st.deny) add('deny', 'refused ' + st.deny.replace('|', st.deny.endsWith('|') ? '' : ' · '));
+      if (st.verdict) add('verdict', 'Verdict: ' + verdictWord(st.verdict));
+      if (st.reason) add('reason', 'Reason: ' + AT.reasonTitle(st.reason));
+      if (st.agent) add('agent', 'Agent: ' + (st.agent === NONE ? 'none' : st.agent));
+      if (st.launch) add('launch', 'Launch: ' + (st.launch === NONE ? 'none' : shortId(st.launch)));
+      if (st.deny) add('deny', 'Refused: ' + AT.reasonTitle(st.deny.split('|')[0]) + (st.deny.endsWith('|') ? '' : ' · ' + st.deny.split('|')[1]));
       return out;
     }
 
@@ -460,12 +430,16 @@
           if (k === 'request_bytes' || k === 'response_bytes') v = bytes(v) + ' (' + v + ' bytes)';
           else if (k === 'duration_ms') v = v + ' ms';
           else if (k === 'mine') v = v ? 'yes, a tag of the gateway keys' : 'no';
-          else if (k === 'reason' && REASONS[v]) v = v + ' - ' + REASONS[v];
-          else if (k === 'deny_reason' && denyMean(v)) v = v + ' - ' + denyMean(v);
+          else if (k === 'verdict') v = verdictWord(v);
           else if (k === 'retry_after') v = v + ' s';
           else if (k === 'quota_use') v = (v || []).map(useText).join('; ');
           else if (k === 'tokens_in' || k === 'tokens_out') v = Number(v).toLocaleString();
           else if (k === 'status' && v === 0) continue;
+          if (k === 'reason' || k === 'deny_reason') {
+            // The words first, what it means, and the code itself in a <code> for anyone who greps a log.
+            kv.push(h('dt', { text: label }), h('dd', {}, h('strong', { text: AT.reasonTitle(r[k]) }), reasonMean(r[k]) ? ' - ' + reasonMean(r[k]) : '', ' ', AT.reasonCode(r[k])));
+            continue;
+          }
           kv.push(h('dt', { text: label }), h('dd', { class: MONO.has(k) ? 'mono' : null }, String(v), k === 'tag_id' || k === 'launch_id' ? copyButton(r[k], label.toLowerCase()) : null));
         }
         return h('div', {}, h('h3', { text: title }), h('dl', { class: 'kv' }, kv));
@@ -485,7 +459,7 @@
       { key: 'time', label: 'Time', always: true,
         cell: (r) => td('Time', [timeEl(r.time), AT.subAgo(r.time)], 'nowrap') },
       { key: 'verdict', label: 'Verdict', has: (r) => !!(r.verdict || r.reason),
-        cell: (r) => { const c = td('Verdict', [verdictBadge(r.verdict), r.reason ? h('div', { class: 'cell-reason', text: r.reason }) : null]); if (r.reason) c.title = r.reason; return c; } },
+        cell: (r) => { const c = td('Verdict', [verdictBadge(r.verdict), r.reason ? AT.reasonEl(r.reason, 'cell-reason') : null]); if (r.reason) c.title = r.reason; return c; } },
       { key: 'agent', label: 'Agent', has: (r) => !!(r.tag_id || r.agent),
         cell: (r) => (r.tag_id || r.agent
           ? td('Agent', [h('div', { class: 'cell-main' }, r.agent || r.owner || shortId(r.tag_id), r.agent && r.owner ? h('span', { class: 'gw-owner', text: ' · ' + r.owner }) : null),
@@ -520,10 +494,9 @@
       const total = data.records.length;
       shell.count.textContent = rows.length === total ? plural(total, 'request') + ' loaded' : 'Showing ' + rows.length + ' of ' + total + ' loaded requests';
       const pills = activePills();
-      shell.pills.replaceChildren(...(pills.length ? [...pills, h('button', { type: 'button', class: 'gw-btn', 'data-fk': 'pills-clear', text: 'Clear filters',
-        onclick: () => { st.verdict = st.reason = st.agent = st.launch = st.deny = st.decision = ''; st.q = ''; shell.search.value = ''; limit = PAGE; syncControls(); draw(); } })] : []));
+      shell.pills.replaceChildren(...pills);
       shell.pills.hidden = !pills.length;
-      shell.folds.setActive([st.decision, st.verdict, st.reason, st.agent, st.launch, st.deny].filter(Boolean).length);
+      shell.folds.setActive([st.q, st.decision, st.verdict, st.reason, st.agent, st.launch, st.deny].filter(Boolean).length);
       renderStrip(rows);
       renderBars();
 
@@ -581,9 +554,9 @@
       const selVerdict = select('Verdict', 'verdict');
       const selReason = select('Reason', 'reason');
       const selAgent = select('Agent', 'agent');
-      const sels = h('div', { class: 'gw-sels' }, selVerdict.el, selReason.el, selAgent.el);
-      const folds = AT.filterToggle([chips.el, sels]);
-      const bar = h('div', { class: 'toolbar gw-toolbar' }, sb, folds.el, chips.el, sels, count);
+      const folds = AT.filterBar({ search: sb, selects: [selVerdict.el, selReason.el, selAgent.el], chips: [AT.filterChips('Decision', chips.el)], count, end: [AT.densityToggle()],
+        onClear: () => { st.verdict = st.reason = st.agent = st.launch = st.deny = st.decision = ''; st.q = ''; shell.search.value = ''; limit = PAGE; syncControls(); draw(); } });
+      const bar = folds.el;
       shell = {
         chips, count, bar, folds, search: sb.querySelector('input'),
         selVerdict, selReason, selAgent,
@@ -600,7 +573,7 @@
         table: h('div', {}),
       };
       shell.requests = h('section', { class: 'gw-requests', 'aria-labelledby': 'gw-h-req' },
-        h('div', { class: 'gw-reqhead' }, h('h2', { class: 'gw-h2', id: 'gw-h-req', tabindex: '-1', text: 'Requests' }), AT.densityToggle()), bar, shell.pills, shell.note, shell.hiddenCols, h('div', { class: 'card' }, shell.table));
+        h('div', { class: 'gw-reqhead' }, h('h2', { class: 'gw-h2', id: 'gw-h-req', tabindex: '-1', text: 'Requests' })), bar, shell.pills, shell.note, shell.hiddenCols, h('div', { class: 'card' }, shell.table));
       slot.replaceChildren(shell.clock, shell.tiles, h('section', { class: 'card', 'aria-labelledby': 'gw-ht' },
         h('div', { class: 'card-head' }, h('h2', { id: 'gw-ht', text: 'Requests over time' })), shell.strip), shell.breakdown, shell.denials, shell.quotas, shell.launches, shell.requests);
     }

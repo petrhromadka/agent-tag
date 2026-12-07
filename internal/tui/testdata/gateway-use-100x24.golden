@@ -1,12 +1,12 @@
- agent-tag top  on build-1                         1 Agents   2 Gateway   3 Activity   4 Pending 3
+ agent-tag top  │ × 3/7 accounted for            1 Agents   2 Gateway   3 Activity   4 Approvals 3
  3 quota uses, 3 refusal reasons, 842k tokens in, 170k out (3 unread)     u launches · g launch log
   QUOTA         AGENT        REQUESTS          TOKENS TODAY           REFUSED  WOULD  LAST
 ▶ daily-tokens  release-bot  –                 ████████ 1.01M/1M            2      –  11:59:20
   per-tag-rpm   release-bot  ███████░ 4/60     –                            –      5  11:59:20
   per-tag-rpm   audit-bot    █░░░░░░░ 51/60    –                            –      –  11:57:00
-  ✗ refused   quota-exceeded  daily-tokens                                                2 refused
-  ✗ refused   untagged                                                                   12 refused
-  ! observed  quota-exceeded  per-tag-rpm                                        5 would be refused
+  ✗ refused   Quota used up  daily-tokens                                                 2 refused
+  ✗ refused   No tag                                                                     12 refused
+  ! observed  Quota used up  per-tag-rpm                                         5 would be refused
 
 
 
