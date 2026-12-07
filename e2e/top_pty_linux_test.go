@@ -186,7 +186,7 @@ func TestTopOnA80x24Terminal(t *testing.T) {
 		t.Fatal(err)
 	}
 	p.waitFor(t, "the genuine launch with its name and pid", func(string) bool {
-		return regexp.MustCompile(`mine +release-bot +\S.* `+itoa(genuine)+` `).MatchString(plain())
+		return regexp.MustCompile(`mine +release-bot +\S.* ` + itoa(genuine) + ` `).MatchString(plain())
 	})
 	p.waitFor(t, "the footer with q quit", func(string) bool { return strings.Contains(plain(), "? help  q quit") })
 

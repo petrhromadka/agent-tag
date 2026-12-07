@@ -194,9 +194,6 @@ func (p *painter) tabNames(set int) [4]string {
 	return [4]string{"Agents", "Log", "Activity", "Approvals"}
 }
 
-// tabNameSets is the number of forms tabNames has.
-const tabNameSets = 3
-
 // tabsAt returns the tabs of the header at a density: 0 names every tab and
 // pads it, 1 names every tab and drops the padding of the inactive ones,
 // 2 names the active tab only, 3 shows the digits. set picks the names (see tabNames).
