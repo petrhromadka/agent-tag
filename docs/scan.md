@@ -167,7 +167,7 @@ The records are launch log lines (spec section 7.5), version 1, with these membe
 
 | Member | Meaning |
 | --- | --- |
-| `event` | `agent-start`, `agent-change` or `agent-stop`; with `--enforce` also `enforced` (below) |
+| `event` | `agent-start`, `agent-change` or `agent-stop`; with `--enforce` also `enforced` and `enforce-suspended` (below) |
 | `time` | when watch saw the change |
 | `host` | the host name |
 | `agent_pid`, `agent_start` | the agent process |
@@ -176,7 +176,7 @@ The records are launch log lines (spec section 7.5), version 1, with these membe
 | `verdict`, `reason`, `detail`, `mine` | the verdict, as in reconcile |
 | `tag_id`, `kid`, `owner`, `agent`, `kind`, `purpose`, `launch` | the claimed tag and launch mode, when there is one |
 | `launcher_pid`, `launcher_start`, `launch_id` | the launcher, or the attach process of an attach |
-| `action`, `outcome`, `pids` | `enforced` records only: see [Enforce](#enforce-revocation-that-reaches-running-agents) |
+| `action`, `outcome`, `pids` | `enforced` and `enforce-suspended` records only: see [Enforce](#enforce-revocation-that-reaches-running-agents) |
 
 ## Enforce: revocation that reaches running agents
 
@@ -241,6 +241,21 @@ A record is written once per agent, reason and outcome: a report-mode watch that
 agent every interval says it once, and a restarted watch reads its earlier `enforced` records back.
 `denied` and `failed` are the exceptions that matter: they are the agents you must act on yourself,
 and `agent-tag enforce` exits 1 when it meets one.
+
+**Circuit breaker.** Stopping a process cannot be undone, and the verdicts come from a clock and from
+lists that can be wrong in bulk. In stop mode one pass therefore stops at most `--max-stops N` agents
+(default 10, `0` for no limit): the rest are not touched, they are found again by the next pass, and
+an `enforce-suspended` record with `reason` `max-stops` and `outcome` `limited` says how many were held
+back (`pids` are theirs). Separately, when three or more agents turn expired in one pass and they are
+more than half of the verified agents on the machine, nothing at all is stopped in that pass, because
+that is what a clock that jumped ahead looks like (a virtual machine resumed from a snapshot, a wrong
+`date`): the `enforce-suspended` record has `reason` `clock-jump` and `outcome` `suspended`, and the
+detail says how many of how many. Fix the clock; if the tags really expired together, renew them, or
+run with `--no-clock-guard`. A watch writes the record once while the condition goes on, and again
+when it changes; `agent-tag enforce --stop` writes it on every run and exits 1. Report mode stops
+nothing and is not limited. The findings of an [emergency halt](halt.md) are never held back: a
+person ordered them. The record goes to the launch log, `--alert-exec` and `--notify` like an
+`enforced` one. It is not in the SIEM formats, `top` or the dashboard yet ([Limits](limits.md), limit 7).
 
 **The machine policy.** `policy.json` can set `"enforce": "report"` or `"enforce": "stop"` and
 `"untagged": "stop"` ([Machine policy](reference/policy.md)). A command line can raise the

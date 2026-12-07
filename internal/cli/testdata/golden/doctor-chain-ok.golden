@@ -1,0 +1,2 @@
+Log chains
+  pass  action log chain        $TMP/actions.jsonl: 6 records, seq 1 to 6, links intact; last checkpoint 26h ago covers the last record

@@ -111,7 +111,9 @@ but they are **not tested against live vendor APIs**; see [gateway](gateway.md).
      desktop user's session, not a service's.
    - **A wrong clock decides.** The expiry of a tag is compared with this machine's clock; a clock
      set far ahead makes every tag look expired, and `--enforce=stop` ends the agents. Keep
-     `--enforce=report` first, and `agent-tag doctor` checks the clock.
+     `--enforce=report` first, and `agent-tag doctor` checks the clock. A circuit breaker limits the damage
+     (below, "Quick wins"): one pass stops at most `--max-stops` agents (10), and none when more than half
+     of the verified agents turn expired in that pass. It does not make a wrong clock right.
 8. **Privacy.** Tags carry owner and purpose, readable by EDR administrators, by anyone you give
    the tag to and, if you send the header, by every endpoint that receives it. Everyone who can
    read a registry sees owner, agent, purpose and bindings of every tag in it, including expired
@@ -212,8 +214,8 @@ but they are **not tested against live vendor APIs**; see [gateway](gateway.md).
 22. **Gateway quotas are best effort.** Buckets and token counts are in memory, per gateway
     process, and the day is the UTC day: a restart empties them and several gateways do not share
     them. The token budget is soft (the request that crosses it completes), and counts only what the
-    `usage` object of a response says; a stream without a usage event, a compressed or oversized
-    body and an error add nothing and are counted `unknown`. With `--authz` only the request rate is
+    `usage` object of a response says; a stream without a usage event, a body compressed with
+    anything but gzip or deflate, an oversized body and an error add nothing and are counted `unknown`. With `--authz` only the request rate is
     enforced. Tokens are not money. The OpenAI and Anthropic body fields and the LiteLLM hook follow
     the vendors' documentation, not a live account; the identity headers can be trusted by the
     upstream only if nothing but the gateway can send them.
@@ -385,7 +387,7 @@ not show. These add to the limits above; they do not replace them.
   them. 14,000 reports (500 hosts, 30 days) answer in about a second after a first read of a second
   or two and about 50 MB of memory; at the limit of 200,000 files the first read takes
   a minute or more and the rest is not read at all, which the Fleet page says. Compressed files
-  (`.gz`) are not read. Keep fewer snapshots (`find -mtime +N -delete`) rather than more hardware.
+  (`.json.gz`, `.jsonl.gz`) are read since the quick wins (below), up to the same 64 MiB once decompressed. Keep fewer snapshots (`find -mtime +N -delete`) rather than more hardware.
 - **Not tested in a live fleet.** The tests run the real binary on one machine and a generated
   fleet; `snapshot` was run on Linux. The macOS (`ioreg`) and Windows (`MachineGuid`) readers of
   the machine id build and are exercised by CI only as far as it runs them; no rsync, share or CI
@@ -1585,3 +1587,36 @@ What the dark, phone, privacy and print changes of [the report](report.md) do no
    (one card taller than a page) is cut wherever it must be.
 8. **Host names stay whole only on a window of 721 pixels or more.** On a phone a long host name may still break at a hyphen, because a line of 300
    pixels cannot hold it.
+
+## Quick wins (QW1-QW3)
+
+What the log chain check of `doctor`, the gzip input and the circuit breaker of `--enforce=stop` do not do.
+
+1. **`doctor` does not find a gateway log.** The gateway writes where `--log` says, so a gateway log is checked only when it is named with
+   `doctor --gateway-log <file>`. A gateway that logs to standard output has no chain file to check. The check reads the whole log (every rotated
+   file) on every run, which on a log of a few hundred megabytes takes seconds; it is not run by `top` or the dashboard.
+2. **A checkpoint's age is a fact, not a verdict.** `doctor` says how old the last checkpoint is and warns only when records come after it. A
+   gateway that was stopped a week ago has an old checkpoint that covers everything, and passes. Whoever holds the signing key can rewrite the log
+   and sign it again; the check says what `audit verify` says about the chain and no more ([Tamper-evident logs](audit.md#tamper-evident-logs)).
+3. **A log written before the chain is a pass.** Records without `seq` and `prev` are "unchained", as in `audit verify`, which is not an error.
+4. **gzip only.** `.zst`, `.br`, `.bz2`, `.xz` and `.zip` are not read. Gzip is told by its first two bytes, not by the name: a plain text file
+   that happens to start with them is read as gzip and fails. The fleet directory takes `.gz` files whose name before it is `.json`, `.jsonl`,
+   `.ndjson` or `.log`, up to 64 MiB once decompressed; `report`, `scan`, `top --action-log`, `dashboard --report` and `--gateway-log` read plain files
+   only, as before.
+5. **Several gzip members are one file, a cut-off stream is an error.** A truncated `.json.gz` in a fleet directory is named in the problems of the
+   Fleet page and skipped; `reconcile` stops with the error for that input.
+6. **The gateway still asks the upstream for an uncompressed body.** It removes `Accept-Encoding` on requests a token budget applies to, so only an
+   upstream that compresses anyway (a proxy in front of it) sends gzip or deflate. A response in `br` or `zstd`, or a list of encodings, is counted
+   `unknown` as before. A JSON body that decompresses to more than 8 MiB, and a stream to more than 64 MiB, are counted `unknown`; the gateway passes the
+   compressed bytes on in every case and spends the CPU of decoding a copy.
+7. **The breaker counts agents, not minutes.** `--max-stops` is a limit per pass, so a watch with `--interval 10s` and the default of 10 ends at most
+   60 agents a minute, not 10 in all: it slows a mass stop down enough to read the `enforce-suspended` record, it does not end it. The clock guard
+   needs three agents and more than half of the verified agents to expire in one pass: two agents whose tags were issued together and expire together
+   are stopped (that is the enforcer working), and so are agents when the clock jumped and fewer than half of the tags are past their expiry. Seven of
+   ten agents on a real, simultaneous expiry are held until their tags are renewed or `--no-clock-guard` is given. Neither check compares the clock with
+   a time source: `doctor` still only checks it against what the machine recorded.
+8. **Findings of a halt are exempt, others are not.** The breaker also holds back revoked agents and the agents an SSF event revokes; it never holds
+   back an emergency halt. A real, large revocation (50 agents of a retired project) needs `--max-stops 0` or a few passes.
+9. **The `enforce-suspended` record is in the launch log, the alerts and the output of `watch` and `enforce` only.** It is not an event of the SIEM
+   formats (`audit export`, `forward`), a row of `top` or the dashboard, and `rules/` has no rule for it. A person who reads those sees the agents
+   that were not stopped as agents on a lapsed tag that nobody acted on.

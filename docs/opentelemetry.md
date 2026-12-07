@@ -24,8 +24,11 @@ agent-tag top --otel-log claude.otlp.jsonl              # tab 3, Activity
 
 `otel:<file>` reads **OTLP JSON logs**: one `ExportLogsServiceRequest` per line, which is what the
 OpenTelemetry Collector's [file exporter](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/exporter/fileexporter/README.md)
-writes with its default `format: json` and no compression (its `otlpjsonfile` receiver reads the
-same). Protobuf files, compressed files and a pretty-printed single document are not read: a line
+writes with its default `format: json` (its `otlpjsonfile` receiver reads the
+same). The file may be gzip-compressed (`compression: gzip` of the exporter, a `.gz` file, or a stream on
+standard input): what starts with the gzip magic number is read as the file it holds, several members in a
+row as one, and a file cut off in the middle is an error, not a short file. Protobuf files, zstd and other
+compression and a pretty-printed single document are not read: a line
 that is not an export request is skipped and listed under the report's input problems.
 
 ### Getting the file

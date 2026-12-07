@@ -613,7 +613,9 @@ func (a *App) watch(args []string) int {
 			"(run 'agent-tag pull' on a schedule to keep them current): an agent whose tag was revoked, expired,\n"+
 			"is not yet valid or fails a binding gets an 'enforced' record and, with --alert-exec or --notify, an\n"+
 			"alert. --enforce=stop also ends it and its processes (SIGTERM, then SIGKILL after --grace). The\n"+
-			"machine policy can set enforce: stop; a command line cannot lower it.\n\nFlags:\n")
+			"machine policy can set enforce: stop; a command line cannot lower it. A pass of stop ends at most\n"+
+			"--max-stops agents and none when most of the verified agents turned expired at once (a clock\n"+
+			"jump); an enforce-suspended record says so.\n\nFlags:\n")
 		a.endUsage(fs)
 	}
 	interval := fs.Duration("interval", 10*time.Second, "time between scans (at least 1s)")
@@ -842,7 +844,7 @@ func watchRecord(row *reconcile.Row, device string, now time.Time) launchlog.Rec
 // "2026-12-04T10:00:05Z agent-start claude (pid 4243): verified, mine, tag
 // agt2_... of Platform team".
 func describeWatch(r launchlog.Record) string {
-	if r.Event == launchlog.Enforced {
+	if r.Event == launchlog.Enforced || r.Event == launchlog.EnforceSuspended {
 		return describeEnforced(r)
 	}
 	when := r.Time

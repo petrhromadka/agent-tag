@@ -1,0 +1,3 @@
+Log chains
+  warn  action log chain        $TMP/actions.jsonl: 8 records, seq 1 to 8, links intact; last checkpoint 26h ago covers seq 5, so the 2 records after it are not attested
+                                fix: run 'agent-tag audit seal' to sign the end of the log (a machine with a device key or one owner key also writes checkpoints on its own)

@@ -759,6 +759,8 @@
     "authzen-error": "Operational: the AuthZEN policy decision point could not be asked, or its answer was not a decision, and the policy says on_error deny. It is an outage of that service, not a finding about the agent.",
     "verifier-unavailable": "Operational: the gateway could not load its trust material and refuses everything. That is an outage, not an attack.",
     "halted": "Operator control: a person ordered every agent (or one owner's agents) stopped with 'agent-tag halt'. It is the response to a threat, not a finding about the agent, so it maps to none.",
+    "clock-jump": "Operator control: the enforcer held back every stop because most of the verified agents turned expired in one pass, which is what a clock that jumped ahead looks like. It is a safety stop of agent-tag's own enforcement, not a finding about an agent, so it maps to none.",
+    "max-stops": "Operator control: the enforcer stopped as many agents in one pass as --max-stops allows and held the rest for the next pass. It limits agent-tag's own enforcement, it is not a finding about an agent, so it maps to none.",
     "no-verdict": "Says how an egress-unattributed finding was reached (the process is known and no agent verdict covers it); the finding carries the ids.",
     "process-not-in-telemetry": "Says how an egress-unattributed finding was reached (the network telemetry names a process the process telemetry does not have); the finding carries the ids.",
     "device-has-no-accepted-agent": "Says how an egress-unattributed finding was reached (a network log without processes: no agent with a valid verdict ran on the device); the finding carries the ids.",

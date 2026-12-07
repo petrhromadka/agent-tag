@@ -151,8 +151,11 @@ func ParseUsage(body []byte) (Usage, bool) {
 type usageTap struct {
 	rc     io.ReadCloser
 	stream bool
-	unread bool  // the response cannot be read (compressed, not JSON or a stream)
-	length int64 // Content-Length of a JSON response; 0 when not known
+	unread bool  // the response cannot be read (compressed with an encoding the gateway does not decode, not JSON or a stream)
+	length int64 // Content-Length of a JSON response; 0 when not known (and for a compressed one)
+	// inf decodes a gzip or deflate response as it passes; the compressed
+	// bytes go on to the client as they are.
+	inf *inflater
 
 	// charge, when set, is called with the tokens that are new since the last
 	// call, as soon as they are known: when the usage event of a stream has
@@ -182,14 +185,19 @@ func newUsageTap(resp *http.Response, charge func(int64)) *usageTap {
 	}
 	t := &usageTap{rc: resp.Body, charge: charge, length: max(resp.ContentLength, 0)}
 	ct := strings.ToLower(resp.Header.Get("Content-Type"))
+	enc := resp.Header.Get("Content-Encoding")
 	switch {
-	case resp.Header.Get("Content-Encoding") != "" && !strings.EqualFold(resp.Header.Get("Content-Encoding"), "identity"):
-		t.unread = true
+	case enc != "" && !strings.EqualFold(enc, "identity") && inflateKind(enc) == "":
+		t.unread = true // br, zstd, several encodings: not decoded
 	case strings.Contains(ct, "text/event-stream"):
 		t.stream = true
 	case strings.Contains(ct, "json"):
 	default:
 		t.unread = true
+	}
+	if kind := inflateKind(enc); kind != "" && !t.unread {
+		t.length = 0 // the length of the compressed body says nothing about the decoded one
+		t.inf = newInflater(kind, t.feedDecoded)
 	}
 	resp.Body = t
 	return t
@@ -198,12 +206,44 @@ func newUsageTap(resp *http.Response, charge func(int64)) *usageTap {
 func (t *usageTap) Read(p []byte) (int, error) {
 	n, err := t.rc.Read(p)
 	if n > 0 && !t.unread {
-		t.feed(p[:n])
+		if t.inf != nil {
+			t.inf.push(p[:n])
+		} else {
+			t.feed(p[:n])
+		}
+	}
+	if err == io.EOF && t.inf != nil {
+		t.endInflate()
 	}
 	return n, err
 }
 
-func (t *usageTap) Close() error { return t.rc.Close() }
+func (t *usageTap) Close() error {
+	if t.inf != nil {
+		t.inf.stop()
+	}
+	return t.rc.Close()
+}
+
+// feedDecoded is what the decoder of a compressed response gives its decoded
+// bytes to. It returns false to stop decoding: a JSON body past what is kept
+// can no longer be read.
+func (t *usageTap) feedDecoded(p []byte) bool {
+	t.feed(p)
+	return t.stream || !t.over
+}
+
+// endInflate is called when the response body has been read to its end: the
+// decoder is stopped, and a JSON body that was decoded whole is read now, so
+// that its tokens are charged before the client has the last bytes.
+func (t *usageTap) endInflate() {
+	t.inf.stop()
+	if !t.stream && !t.over && !t.parsed {
+		t.parsed = true
+		t.u, t.found = ParseUsage(t.buf)
+		t.settle()
+	}
+}
 
 func (t *usageTap) feed(p []byte) {
 	if !t.stream {
@@ -285,6 +325,9 @@ func (t *usageTap) settle() {
 func (t *usageTap) Result() (Usage, bool) {
 	if t == nil || t.unread {
 		return Usage{}, false
+	}
+	if t.inf != nil {
+		t.inf.stop() // a body that was not read to its end: nothing decodes after this
 	}
 	if t.stream {
 		if len(t.line) > 0 && !t.lineOver { // a last line without a newline

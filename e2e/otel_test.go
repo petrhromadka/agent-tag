@@ -2,6 +2,7 @@ package e2e
 
 import (
 	"bytes"
+	"compress/gzip"
 	"encoding/json"
 	"net/url"
 	"os"
@@ -249,6 +250,33 @@ func TestAuditOTel(t *testing.T) {
 	}
 	if viaLog.Actions == nil || len(viaLog.Actions.Launches) != 1 || viaLog.Actions.Launches[0].Calls != l.Calls || viaLog.Actions.Launches[0].Prompts != l.Prompts {
 		t.Errorf("the imported log gives other calls than the OTLP file: %+v", viaLog.Actions)
+	}
+
+	// The same OTLP file, compressed: the same report and the same action records.
+	gzOTLP := otlp + ".gz"
+	var zbuf bytes.Buffer
+	zw := gzip.NewWriter(&zbuf)
+	if _, err := zw.Write(readFile(t, otlp)); err != nil {
+		t.Fatal(err)
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(gzOTLP, zbuf.Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	plainJSON := analyst.mustDo(append(append([]string(nil), args...), "--format", "json")...)
+	gzArgs := append(append([]string(nil), base...), "--input", "otel:"+gzOTLP)
+	gzJSON := analyst.mustDo(append(gzArgs, "--format", "json")...)
+	if got := strings.ReplaceAll(gzJSON, "claude.otlp.jsonl.gz", "claude.otlp.jsonl"); got != plainJSON {
+		t.Errorf("reconcile of the compressed OTLP file differs from the plain one:\n--- compressed\n%s\n--- plain\n%s", got, plainJSON)
+	}
+	gzLog := filepath.Join(dir, "imported-gz.jsonl")
+	if out := analyst.mustDo("audit", "import", "otel:"+gzOTLP, "--log", gzLog); !strings.Contains(out, "imported 4 action records") {
+		t.Errorf("audit import of the compressed file said %q", out)
+	}
+	if !bytes.Equal(readFile(t, gzLog), imported) {
+		t.Errorf("audit import of the compressed OTLP file wrote other records than the plain file:\n%s\n%s", readFile(t, gzLog), imported)
 	}
 
 	// The verdicts as OTLP JSON log records.

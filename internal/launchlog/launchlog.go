@@ -89,6 +89,22 @@ const (
 	OutcomeSkipped    = "skipped"    // not signalled: this agent-tag process runs inside it
 )
 
+// EnforceSuspended is the event type of the circuit breaker of --enforce=stop
+// (docs/enforce.md): a pass stopped less than it found. Reason says why
+// (clock-jump: most verified agents turned expired in one pass, so nothing
+// was stopped; max-stops: more agents fail than --max-stops lets one pass
+// stop, so the rest wait for the next pass), Action is stop, Outcome says
+// what was done about the agents that were held back, and Detail has the
+// numbers. It names no agent: the agents that were held get an enforced
+// record when they are stopped.
+const EnforceSuspended = "enforce-suspended"
+
+// Outcomes of an enforce-suspended record.
+const (
+	OutcomeSuspended = "suspended" // nothing was stopped in the pass
+	OutcomeLimited   = "limited"   // the pass stopped as many as --max-stops allows, and the rest wait
+)
+
 // Events of the Shared Signals side (docs/shared-signals.md). An ssf-emit
 // record says that a Security Event Token was handed to a receiver (Outcome:
 // delivered, queued, written or failed; Reason the event, Action the delivery

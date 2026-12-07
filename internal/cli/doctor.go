@@ -62,6 +62,8 @@ type doctorRun struct {
 	checks   []doctorCheck
 	// offline leaves the event sinks alone: no probe of their endpoints.
 	offline bool
+	// gatewayLogs are the gateway logs named with --gateway-log.
+	gatewayLogs []string
 	// hooked are the agents whose attach hook doctor found, by kind.
 	hooked map[string]bool
 	// evidence are times the machine has recorded that the clock must not
@@ -97,7 +99,7 @@ func (r *doctorRun) fail(name, fix, format string, args ...any) {
 func (a *App) doctor(args []string) int {
 	fs, home := a.flags("doctor")
 	fs.Usage = func() {
-		fmt.Fprint(a.Stderr, "Usage: agent-tag doctor [--json] [--strict] [--offline] [--home <dir>]\n\n"+
+		fmt.Fprint(a.Stderr, "Usage: agent-tag doctor [--json] [--strict] [--offline] [--gateway-log <file>]... [--home <dir>]\n\n"+
 			"Checks this machine's agent-tag setup and prints a checklist: your keys and their permissions,\n"+
 			"the trust bundle and machine policy, how fresh the pulled registries and revocation lists are,\n"+
 			"whether the attach hooks are installed for the agents found here, whether their managed settings\n"+
@@ -110,6 +112,8 @@ func (a *App) doctor(args []string) int {
 	asJSON := a.jsonFlag(fs)
 	strict := fs.Bool("strict", false, "exit with status 1 on warnings too")
 	offline := fs.Bool("offline", false, "do not contact the event sinks of 'agent-tag forward' (their cursors are still read)")
+	var gwLogs multi
+	fs.Var(&gwLogs, "gateway-log", "also check the hash chain of this gateway log (the file 'agent-tag gateway --log' writes; repeatable)")
 	pos, code, ok := a.parse(fs, args)
 	if !ok {
 		return code
@@ -122,7 +126,7 @@ func (a *App) doctor(args []string) int {
 	if !ok {
 		return exitInvalid
 	}
-	r := &doctorRun{a: a, s: s, now: time.Now(), lookPath: exec.LookPath, offline: *offline}
+	r := &doctorRun{a: a, s: s, now: time.Now(), lookPath: exec.LookPath, offline: *offline, gatewayLogs: gwLogs}
 	if a.doctorNow != nil {
 		r.now = a.doctorNow()
 	}
@@ -171,6 +175,7 @@ func (r *doctorRun) run() {
 	r.managedSettings()
 	r.section = "Launch log"
 	r.launchLog()
+	r.logChains()
 	r.section = "Wazuh"
 	r.wazuh()
 	r.forwarding()

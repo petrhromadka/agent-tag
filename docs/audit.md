@@ -297,6 +297,10 @@ reads `launches.jsonl.1`, `.2` and so on before it (a rotated file that is missi
 Writers take a lock on `<log>.lock`, so parallel hooks and launchers keep one chain, and a writer
 finds the end of the chain by reading the last line of the file, not the whole log.
 
+`agent-tag doctor` runs the same check on the launch log and the action log (and on each gateway log
+named with `--gateway-log`) every time it is run: a break shows as `chain broken at seq N` with a
+`fix:` line, and a tail that no checkpoint covers as a warning ([doctor](doctor.md)).
+
 ### Checkpoints
 
 A chain alone cannot show that its end was cut off: whoever deletes the last records leaves a

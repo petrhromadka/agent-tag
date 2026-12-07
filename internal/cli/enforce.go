@@ -61,6 +61,9 @@ type enforceFlags struct {
 	grace     *time.Duration
 	alertExec *string
 	notify    *bool
+	// maxStops and noClockGuard are the circuit breaker of stop mode.
+	maxStops     *int
+	noClockGuard *bool
 }
 
 func addEnforceFlags(fs *flag.FlagSet, oneShot bool) *enforceFlags {
@@ -73,6 +76,8 @@ func addEnforceFlags(fs *flag.FlagSet, oneShot bool) *enforceFlags {
 	}
 	f.grace = fs.Duration("grace", defaultGrace, "with stop: how long an agent has to exit after SIGTERM before it is killed (no effect on Windows)")
 	f.alertExec = fs.String("alert-exec", "", "run this program for every enforced record, with the record as one JSON line on stdin (no shell; 10 s limit)")
+	f.maxStops = fs.Int("max-stops", enforce.DefaultMaxStops, "with stop: the most agents one pass ends (the rest wait for the next pass, and an enforce-suspended record says so); 0 for no limit")
+	f.noClockGuard = fs.Bool("no-clock-guard", false, "with stop: do not refuse to stop anything when more than half of the verified agents turn expired in one pass (what a clock that jumped ahead looks like)")
 	f.notify = fs.Bool("notify", false, "show a desktop notification for every enforced record (notify-send, osascript or PowerShell; needs the desktop user's session)")
 	return f
 }
@@ -93,6 +98,11 @@ type enforcer struct {
 	signals func() ssf.State
 	alert   string
 	notify  bool
+	// guard is the circuit breaker of stop mode; suspended is the key of the
+	// last suspension a watch recorded, so that one that goes on is recorded
+	// once.
+	guard     enforce.Guard
+	suspended string
 	// seen is the last (reason, outcome) recorded per agent, so that a watch
 	// records an agent once.
 	seen       map[watchKey]seenEnforce
@@ -143,6 +153,11 @@ func (a *App) newEnforcer(asked enforce.Mode, f *enforceFlags, dedupe bool) (*en
 		a.errorf("--grace must not be negative")
 		return nil, exitUsage, false
 	}
+	if *f.maxStops < 0 {
+		a.errorf("--max-stops must not be negative (0 is no limit)")
+		return nil, exitUsage, false
+	}
+	e.guard = enforce.Guard{MaxStops: *f.maxStops, NoClockGuard: *f.noClockGuard}
 	if e.alert != "" {
 		if _, err := exec.LookPath(e.alert); err != nil {
 			a.errorf("--alert-exec: %v", err)
@@ -169,16 +184,19 @@ func (e *enforcer) seed(recs []launchlog.Record, device string) {
 	}
 }
 
+// enforceItem is one agent the enforcer acts on in a pass.
+type enforceItem struct {
+	f   enforce.Finding
+	key watchKey
+	job *enforce.Job
+	res enforce.Result
+}
+
 // apply judges the agents of a scan and returns the enforced records, which
 // it has already acted on (stopped the agents, in stop mode) but not
 // written. A watch records an agent once for each reason and outcome.
 func (e *enforcer) apply(res *scanResult, device string) []launchlog.Record {
-	type item struct {
-		f   enforce.Finding
-		key watchKey
-		job *enforce.Job
-		res enforce.Result
-	}
+	type item = enforceItem
 	byPID := map[int]proc.Info{}
 	for _, p := range res.snap.Procs {
 		byPID[p.PID] = p
@@ -228,7 +246,15 @@ func (e *enforcer) apply(res *scanResult, device string) []launchlog.Record {
 		}
 	}
 	if len(items) == 0 {
+		e.suspended = ""
 		return nil
+	}
+	var suspension *launchlog.Record
+	if e.mode == enforce.ModeStop {
+		items, suspension = e.guardPass(res, items, device)
+	}
+	if len(items) == 0 {
+		return e.suspensionRecords(suspension)
 	}
 	var jobs []*enforce.Job
 	for _, it := range items {
@@ -270,7 +296,64 @@ func (e *enforcer) apply(res *scanResult, device string) []launchlog.Record {
 		e.seen[it.key] = seenEnforce{rec.Reason, rec.Outcome}
 		out = append(out, rec)
 	}
-	return out
+	return append(out, e.suspensionRecords(suspension)...)
+}
+
+// guardPass applies the circuit breaker to the findings of a pass in stop
+// mode: it returns the items that may be stopped and, when some are held
+// back, the enforce-suspended record that says so.
+func (e *enforcer) guardPass(res *scanResult, items []*enforceItem, device string) ([]*enforceItem, *launchlog.Record) {
+	verified := 0
+	for i := range res.rep.Processes {
+		if enforce.Verified(&res.rep.Processes[i]) {
+			verified++
+		}
+	}
+	findings := make([]enforce.Finding, len(items))
+	for i, it := range items {
+		findings[i] = it.f
+	}
+	_, s := e.guard.Check(findings, verified)
+	if s == nil {
+		e.suspended = ""
+		return items, nil
+	}
+	held := map[*reconcile.Row]bool{}
+	for _, f := range s.Held {
+		held[f.Row] = true
+	}
+	var keep []*enforceItem
+	var pids []int
+	for _, it := range items {
+		if held[it.f.Row] {
+			pids = append(pids, it.f.Row.PID)
+			continue
+		}
+		keep = append(keep, it)
+	}
+	key := fmt.Sprintf("%s|%d", s.Reason, len(s.Held))
+	if e.dedupe && key == e.suspended {
+		return keep, nil // a suspension that goes on was recorded when it began
+	}
+	e.suspended = key
+	rec := launchlog.Record{
+		Time: marker.Precise(time.Now()), Host: device, Event: launchlog.EnforceSuspended,
+		Reason: s.Reason, Action: launchlog.ActionStop, Pids: pids, Detail: s.Detail,
+	}
+	if s.Reason == enforce.ReasonClockJump {
+		rec.Outcome = launchlog.OutcomeSuspended
+	} else {
+		rec.Outcome = launchlog.OutcomeLimited
+	}
+	return keep, &rec
+}
+
+// suspensionRecords is the record of a suspension as a list of records.
+func (e *enforcer) suspensionRecords(r *launchlog.Record) []launchlog.Record {
+	if r == nil {
+		return nil
+	}
+	return []launchlog.Record{*r}
 }
 
 // haltFinding is the finding for a tagged agent that an emergency halt order
@@ -365,6 +448,9 @@ func runAlert(program string, rec launchlog.Record) error {
 
 // notifyText is the title and body of the desktop notification of a record.
 func notifyText(r launchlog.Record) (title, body string) {
+	if r.Event == launchlog.EnforceSuspended {
+		return "agent-tag held back from stopping agents", oneLine(r.Detail)
+	}
 	switch r.Outcome {
 	case launchlog.OutcomeTerminated, launchlog.OutcomeKilled:
 		title = "agent-tag stopped an agent"
@@ -397,6 +483,9 @@ func describeEnforced(r launchlog.Record) string {
 	if t, err := time.Parse(time.RFC3339Nano, r.Time); err == nil {
 		when = t.UTC().Format(time.RFC3339)
 	}
+	if r.Event == launchlog.EnforceSuspended {
+		return fmt.Sprintf("%s %s: %s, %s (%s)", when, r.Event, r.Reason, r.Outcome, r.Action)
+	}
 	s := fmt.Sprintf("%s %s %s (pid %d): %s, %s (%s)", when, r.Event, enforcedName(r), r.AgentPID, r.Reason, r.Outcome, r.Action)
 	if r.TagID != "" {
 		s += ", tag " + r.TagID
@@ -416,8 +505,9 @@ func (a *App) enforceCmd(args []string) int {
 			"appended to the launch log as an 'enforced' record). Nothing is stopped unless --stop is given, or\n"+
 			"the machine policy says enforce: stop. With --stop, the agent and the processes it started get\n"+
 			"SIGTERM, and SIGKILL after --grace (Windows: TerminateProcess). Untagged agents are never touched\n"+
-			"unless the machine policy says untagged: stop. Pull the registries first ('agent-tag pull') so\n"+
-			"that the revocations are current.\n\nFlags:\n")
+			"unless the machine policy says untagged: stop. A pass ends at most --max-stops agents and none when\n"+
+			"most of the verified agents turned expired at once (a clock that jumped ahead). Pull the registries\n"+
+			"first ('agent-tag pull') so that the revocations are current.\n\nFlags:\n")
 		a.endUsage(fs)
 	}
 	asJSON := a.jsonFlag(fs)
@@ -463,7 +553,7 @@ func (a *App) enforceCmd(args []string) int {
 	a.newSSFWatch(t.store).emit(res, nil, recs)
 	code = exitOK
 	for _, r := range recs {
-		if r.Outcome == launchlog.OutcomeDenied || r.Outcome == launchlog.OutcomeFailed {
+		if r.Outcome == launchlog.OutcomeDenied || r.Outcome == launchlog.OutcomeFailed || r.Event == launchlog.EnforceSuspended {
 			code = exitInvalid
 		}
 	}

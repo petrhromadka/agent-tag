@@ -2,6 +2,9 @@ package gateway
 
 import (
 	"bytes"
+	"compress/flate"
+	"compress/gzip"
+	"compress/zlib"
 	"io"
 	"net/http"
 	"os"
@@ -187,5 +190,171 @@ func TestUsageIsChargedBeforeTheClientHasIt(t *testing.T) {
 				t.Errorf("%s: charged %v, want %v", c.name, charged, c.want)
 			}
 		}
+	}
+}
+
+// encode compresses body as the Content-Encoding enc says.
+func encode(t *testing.T, enc string, body []byte) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	var w io.WriteCloser
+	switch enc {
+	case "gzip", "x-gzip":
+		w = gzip.NewWriter(&buf)
+	case "deflate": // the zlib format, as RFC 9110 defines it
+		w = zlib.NewWriter(&buf)
+	case "raw-deflate": // what some servers send under that name
+		var err error
+		if w, err = flate.NewWriter(&buf, flate.DefaultCompression); err != nil {
+			t.Fatal(err)
+		}
+	default:
+		t.Fatalf("encoding %q", enc)
+	}
+	if _, err := w.Write(body); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+// tappedEncoded is tapped for a response with a Content-Encoding.
+func tappedEncoded(t *testing.T, contentType, encoding string, body []byte, chunk int) (Usage, bool, []byte) {
+	t.Helper()
+	resp := &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {contentType}, "Content-Encoding": {encoding}}, Body: io.NopCloser(bytes.NewReader(body)), ContentLength: int64(len(body))}
+	tap := newUsageTap(resp, nil)
+	var out bytes.Buffer
+	buf := make([]byte, chunk)
+	for {
+		n, err := resp.Body.Read(buf)
+		out.Write(buf[:n])
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	u, ok := tap.Result()
+	if err := resp.Body.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return u, ok, out.Bytes()
+}
+
+// A gzip or deflate response gives the usage the plain one gives, whatever
+// the size of the pieces it is read in, and goes on to the client as it is.
+func TestUsageOfCompressedResponses(t *testing.T) {
+	for _, c := range []struct {
+		file, ct string
+		want     Usage
+	}{
+		{"openai_chat_usage.json", "application/json", Usage{In: 19, Out: 7}},
+		{"openai_chat_stream.sse", "text/event-stream; charset=utf-8", Usage{In: 21, Out: 5}},
+		{"anthropic_message_usage.json", "application/json", Usage{In: 150, Out: 80}},
+		{"anthropic_stream.sse", "text/event-stream", Usage{In: 180, Out: 42}},
+		{"openai_responses_stream.sse", "text/event-stream", Usage{In: 33, Out: 14}},
+		{"gemini_generate.json", "application/json; charset=UTF-8", Usage{In: 11, Out: 18}},
+		{"gemini_stream_array.json", "application/json", Usage{In: 11, Out: 6}},
+	} {
+		plain := fixture(t, c.file)
+		for _, enc := range []string{"gzip", "x-gzip", "deflate", "raw-deflate"} {
+			wire := encode(t, enc, plain)
+			header := strings.TrimPrefix(enc, "raw-")
+			for _, chunk := range []int{1, 5, 4096} {
+				u, ok, out := tappedEncoded(t, c.ct, header, wire, chunk)
+				if !ok || u != c.want {
+					t.Errorf("%s as %s (chunks of %d): %+v ok=%v, want %+v", c.file, enc, chunk, u, ok, c.want)
+				}
+				if !bytes.Equal(out, wire) {
+					t.Errorf("%s as %s: the tap changed the body", c.file, enc)
+				}
+			}
+		}
+	}
+}
+
+func TestUsageOfCompressedResponsesUnknownCases(t *testing.T) {
+	body := fixture(t, "anthropic_message_usage.json")
+	for _, enc := range []string{"br", "zstd", "gzip, br", "compress"} {
+		if _, ok, out := tappedEncoded(t, "application/json", enc, body, 64); ok || !bytes.Equal(out, body) {
+			t.Errorf("an encoding of %q is passed on and its usage is unknown (ok=%v)", enc, ok)
+		}
+	}
+	wire := encode(t, "gzip", body)
+	if _, ok, out := tappedEncoded(t, "application/json", "gzip", wire[:len(wire)/2], 16); ok || !bytes.Equal(out, wire[:len(wire)/2]) {
+		t.Errorf("a gzip body cut off before its end is unknown (ok=%v)", ok)
+	}
+	if _, ok, _ := tappedEncoded(t, "application/json", "gzip", []byte("not gzip at all, but said to be"), 8); ok {
+		t.Error("a body that is not gzip is unknown")
+	}
+	// A body that decompresses to more than the gateway reads is unknown, and
+	// the decoder stops instead of filling the memory.
+	big := append([]byte(`{"pad":"`), bytes.Repeat([]byte("x"), maxUsageBody+10)...)
+	big = append(big, []byte(`","usage":{"input_tokens":1,"output_tokens":2}}`)...)
+	bomb := encode(t, "gzip", big)
+	if _, ok, out := tappedEncoded(t, "application/json", "gzip", bomb, 1<<12); ok || !bytes.Equal(out, bomb) {
+		t.Errorf("a compressed JSON body over the cap is passed on and counted unknown (ok=%v)", ok)
+	}
+}
+
+// The tokens of a compressed stream are charged when the chunk that carries
+// them has been read, before the client has it, as they are for a plain one.
+func TestCompressedUsageIsChargedBeforeTheClientHasIt(t *testing.T) {
+	var events [][]byte
+	for _, e := range []string{
+		"event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"usage\":{\"input_tokens\":100,\"output_tokens\":1}}}\n\n",
+		"event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"delta\":{\"text\":\"hi\"}}\n\n",
+		"event: message_delta\ndata: {\"type\":\"message_delta\",\"usage\":{\"output_tokens\":42}}\n\n",
+	} {
+		events = append(events, []byte(e))
+	}
+	// One flushed gzip chunk per event, as a server that compresses a stream writes it.
+	var wire bytes.Buffer
+	zw := gzip.NewWriter(&wire)
+	var sizes []int
+	for _, e := range events {
+		if _, err := zw.Write(e); err != nil {
+			t.Fatal(err)
+		}
+		if err := zw.Flush(); err != nil {
+			t.Fatal(err)
+		}
+		sizes = append(sizes, wire.Len())
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	pr, pw := io.Pipe()
+	resp := &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {"text/event-stream"}, "Content-Encoding": {"gzip"}}, Body: pr, ContentLength: -1}
+	var charged int64
+	tap := newUsageTap(resp, func(n int64) { charged += n })
+	go func() {
+		prev := 0
+		for _, end := range sizes {
+			_, _ = pw.Write(wire.Bytes()[prev:end])
+			prev = end
+		}
+		_, _ = pw.Write(wire.Bytes()[prev:])
+		_ = pw.Close()
+	}()
+	var seen []int64
+	buf := make([]byte, 1<<16)
+	for {
+		n, err := resp.Body.Read(buf)
+		if n > 0 {
+			seen = append(seen, charged)
+		}
+		if err != nil {
+			break
+		}
+	}
+	if u, ok := tap.Result(); !ok || u != (Usage{In: 100, Out: 42}) || charged != 142 {
+		t.Errorf("usage %+v ok=%v charged=%d", u, ok, charged)
+	}
+	if len(seen) < 3 || seen[0] != 101 || seen[len(seen)-1] != 142 {
+		t.Errorf("tokens charged as each chunk was read: %v, want 101 from the first and 142 at the last", seen)
 	}
 }

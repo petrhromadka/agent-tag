@@ -8,6 +8,7 @@ package e2e
 
 import (
 	"bytes"
+	"compress/gzip"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -33,6 +34,21 @@ type usageUpstream struct {
 	srv  *httptest.Server
 	mu   sync.Mutex
 	reqs []seenReq
+	// gzip makes the upstream compress every body, whatever the request
+	// asks for, as an upstream behind a compressing proxy does.
+	gzip bool
+}
+
+// write sends a body, gzip-compressed when the upstream is set to.
+func (u *usageUpstream) write(w http.ResponseWriter, body []byte) {
+	if !u.gzip {
+		_, _ = w.Write(body)
+		return
+	}
+	w.Header().Set("Content-Encoding", "gzip")
+	zw := gzip.NewWriter(w)
+	_, _ = zw.Write(body)
+	_ = zw.Close()
 }
 
 func readFixture(t *testing.T, name string) []byte {
@@ -58,16 +74,16 @@ func newUsageUpstream(t *testing.T) *usageUpstream {
 		switch {
 		case strings.HasSuffix(r.URL.Path, "/stream"):
 			w.Header().Set("Content-Type", "text/event-stream")
-			_, _ = w.Write(stream)
+			u.write(w, stream)
 		case strings.HasSuffix(r.URL.Path, "/stream-nousage"):
 			w.Header().Set("Content-Type", "text/event-stream")
-			_, _ = io.WriteString(w, "data: {\"choices\":[{\"delta\":{\"content\":\"hi\"}}]}\n\ndata: [DONE]\n\n")
+			u.write(w, []byte("data: {\"choices\":[{\"delta\":{\"content\":\"hi\"}}]}\n\ndata: [DONE]\n\n"))
 		case strings.HasSuffix(r.URL.Path, "/chat/completions"):
 			w.Header().Set("Content-Type", "application/json")
-			_, _ = w.Write(chat)
+			u.write(w, chat)
 		default:
 			w.Header().Set("Content-Type", "application/json")
-			_, _ = w.Write(messages)
+			u.write(w, messages)
 		}
 	}))
 	t.Cleanup(u.srv.Close)
@@ -273,6 +289,37 @@ func TestGatewayQuotas(t *testing.T) {
 			`agent_tag_gateway_tokens_total{owner="`+ownerName+`",direction="input"} 450`,
 			`agent_tag_gateway_tokens_total{owner="`+ownerName+`",direction="output"} 240`,
 			`agent_tag_gateway_quota_denials_total{rule="daily",limit="tokens",enforced="true"} 1`)
+	})
+
+	t.Run("a gzip upstream counts the same tokens as a plain one", func(t *testing.T) {
+		f := newGWFixture(t, bin)
+		up := newUsageUpstream(t)
+		up.gzip = true
+		pol := writePolicy(t, `{"version":1,"quotas":[{"id":"daily","tokens_per_day":500}]}`)
+		gw := startGateway(t, f.e, up.srv.URL, "require", "--policy", pol)
+		// The same three responses as above (230 tokens each), compressed, then a stream (222).
+		for i := 1; i <= 3; i++ {
+			if status, _, body := post(t, f.valid(gw.url+"/anthropic/v1/messages", []byte(postBody))); status != 200 || !bytes.HasPrefix(body, []byte{0x1f, 0x8b}) { // the client gets the compressed body as it is
+				t.Fatalf("request %d: %d %q", i, status, body)
+			}
+		}
+		status, hdr, body := post(t, f.valid(gw.url+"/anthropic/v1/messages", []byte(postBody)))
+		wantDeny(t, "the request over the budget", status, hdr, body, 429, "quota-exceeded", "verified", "daily")
+		recs := quotaRecords(t, gw, 4)
+		for i, want := range []int64{230, 460, 690} {
+			r := recs[i]
+			if r.Usage != "read" || r.TokensIn != 150 || r.TokensOut != 80 || len(r.QuotaUse) != 1 || r.QuotaUse[0].TokensUsed != want {
+				t.Errorf("record %d: %+v", i+1, r)
+			}
+		}
+		f2 := newGWFixture(t, bin)
+		gw2 := startGateway(t, f2.e, up.srv.URL, "require", "--policy", writePolicy(t, `{"version":1,"quotas":[{"id":"daily","tokens_per_day":100000}]}`))
+		if status, _, body := post(t, f2.valid(gw2.url+"/anthropic/v1/stream", []byte(postBody))); status != 200 || !bytes.HasPrefix(body, []byte{0x1f, 0x8b}) {
+			t.Fatalf("stream: %d %q", status, body)
+		}
+		if r := quotaRecords(t, gw2, 1)[0]; r.Usage != "read" || r.TokensIn != 180 || r.TokensOut != 42 || r.QuotaUse[0].TokensUsed != 222 {
+			t.Errorf("the compressed stream: %+v", r)
+		}
 	})
 
 	t.Run("streams count from the final usage event, otherwise as unknown", func(t *testing.T) {
