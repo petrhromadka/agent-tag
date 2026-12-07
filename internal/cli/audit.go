@@ -98,6 +98,11 @@ func (a *App) auditImport(args []string) int {
 		defer f.Close()
 		rd = f
 	}
+	rd, err := telemetry.Decompress(rd, 0)
+	if err != nil {
+		a.errorf("%s: %v", file, err)
+		return exitInvalid
+	}
 	type item struct {
 		at  time.Time
 		rec audit.Record

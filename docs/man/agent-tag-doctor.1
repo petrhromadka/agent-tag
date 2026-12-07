@@ -3,7 +3,7 @@
 agent\-tag\-doctor \- check this machine's setup and print a fix for each problem
 .SH SYNOPSIS
 .B agent\-tag
-doctor [\-\-json] [\-\-strict] [\-\-offline] [\-\-home <dir>]
+doctor [\-\-json] [\-\-strict] [\-\-offline] [\-\-gateway\-log <file>]... [\-\-home <dir>]
 .SH DESCRIPTION
 .PP
 Checks this machine's agent\-tag setup and prints a checklist: your keys and their permissions,
@@ -14,6 +14,9 @@ written (and, on a machine with a Wazuh agent, collected by it), for each event 
 when it last accepted events and how far behind it is, and whether the clock is sane. Every warning and failure comes with a fix.
 Exit status 1 when a check fails (with \-\-strict, also when one warns).
 .SH OPTIONS
+.TP
+\fB\-\-gateway\-log\fR \fIvalue\fR
+also check the hash chain of this gateway log (the file 'agent\-tag gateway \-\-log' writes; repeatable)
 .TP
 \fB\-\-home\fR \fIstring\fR
 state directory (default $AGENT_TAG_HOME or the user config dir)

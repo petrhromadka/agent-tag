@@ -15,7 +15,9 @@ With \-\-enforce it also checks every running agent against the revocations and 
 (run 'agent\-tag pull' on a schedule to keep them current): an agent whose tag was revoked, expired,
 is not yet valid or fails a binding gets an 'enforced' record and, with \-\-alert\-exec or \-\-notify, an
 alert. \-\-enforce=stop also ends it and its processes (SIGTERM, then SIGKILL after \-\-grace). The
-machine policy can set enforce: stop; a command line cannot lower it.
+machine policy can set enforce: stop; a command line cannot lower it. A pass of stop ends at most
+\-\-max\-stops agents and none when most of the verified agents turned expired at once (a clock
+jump); an enforce\-suspended record says so.
 .SH OPTIONS
 .TP
 \fB\-\-alert\-exec\fR \fIstring\fR
@@ -42,8 +44,14 @@ print the result as JSON on stdout (no colour, stable keys); errors then go to s
 \fB\-\-launcher\fR \fIvalue\fR
 also accept this agent\-tag build as a genuine launcher: a file or sha256:<hex> (repeatable)
 .TP
+\fB\-\-max\-stops\fR \fIint\fR
+with stop: the most agents one pass ends (the rest wait for the next pass, and an enforce\-suspended record says so); 0 for no limit (default 10)
+.TP
 \fB\-\-me\fR \fIvalue\fR
 count tags of this key as mine: a fingerprint or short key id (repeatable; default: the owner keys in your store)
+.TP
+\fB\-\-no\-clock\-guard\fR
+with stop: do not refuse to stop anything when more than half of the verified agents turn expired in one pass (what a clock that jumped ahead looks like)
 .TP
 \fB\-\-notify\fR
 show a desktop notification for every enforced record (notify\-send, osascript or PowerShell; needs the desktop user's session)

@@ -11,8 +11,9 @@ An agent whose tag was revoked, expired, is not yet valid or fails a binding is 
 appended to the launch log as an 'enforced' record). Nothing is stopped unless \-\-stop is given, or
 the machine policy says enforce: stop. With \-\-stop, the agent and the processes it started get
 SIGTERM, and SIGKILL after \-\-grace (Windows: TerminateProcess). Untagged agents are never touched
-unless the machine policy says untagged: stop. Pull the registries first ('agent\-tag pull') so
-that the revocations are current.
+unless the machine policy says untagged: stop. A pass ends at most \-\-max\-stops agents and none when
+most of the verified agents turned expired at once (a clock that jumped ahead). Pull the registries
+first ('agent\-tag pull') so that the revocations are current.
 .SH OPTIONS
 .TP
 \fB\-\-alert\-exec\fR \fIstring\fR
@@ -33,8 +34,14 @@ print the result as JSON on stdout (no colour, stable keys); errors then go to s
 \fB\-\-launcher\fR \fIvalue\fR
 also accept this agent\-tag build as a genuine launcher: a file or sha256:<hex> (repeatable)
 .TP
+\fB\-\-max\-stops\fR \fIint\fR
+with stop: the most agents one pass ends (the rest wait for the next pass, and an enforce\-suspended record says so); 0 for no limit (default 10)
+.TP
 \fB\-\-me\fR \fIvalue\fR
 count tags of this key as mine: a fingerprint or short key id (repeatable; default: the owner keys in your store)
+.TP
+\fB\-\-no\-clock\-guard\fR
+with stop: do not refuse to stop anything when more than half of the verified agents turn expired in one pass (what a clock that jumped ahead looks like)
 .TP
 \fB\-\-notify\fR
 show a desktop notification for every enforced record (notify\-send, osascript or PowerShell; needs the desktop user's session)

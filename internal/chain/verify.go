@@ -93,7 +93,9 @@ type Result struct {
 	// highest record number one covers; Unattested counts the records after it.
 	Checkpoints int    `json:"checkpoints"`
 	AttestedSeq uint64 `json:"attested_seq,omitempty"`
-	Unattested  int    `json:"unattested"`
+	// AttestedAt is the signing time of the checkpoint that covers AttestedSeq (RFC 3339).
+	AttestedAt string `json:"attested_at,omitempty"`
+	Unattested int    `json:"unattested"`
 	// Signers are the fingerprints of the keys that signed checkpoints.
 	Signers []string  `json:"signers,omitempty"`
 	Breaks  []Finding `json:"breaks"`
@@ -396,6 +398,7 @@ func (v *verifier) checkpoints() error {
 	var signers []string
 	byCovers := map[uint64]string{}
 	var maxCovers uint64
+	var maxTime string
 	signerSet := map[string]bool{}
 	for _, r := range refs {
 		c := r.c
@@ -451,7 +454,9 @@ func (v *verifier) checkpoints() error {
 			continue // a record the chain walk already reported missing
 		}
 		v.res.Checkpoints++
-		maxCovers = max(maxCovers, c.Covers)
+		if c.Covers >= maxCovers {
+			maxCovers, maxTime = c.Covers, c.Time
+		}
 	}
 	if v.res.Chained == 0 {
 		return nil
@@ -459,6 +464,7 @@ func (v *verifier) checkpoints() error {
 	sort.Strings(signers)
 	v.res.Signers = signers
 	v.res.AttestedSeq = maxCovers
+	v.res.AttestedAt = maxTime
 	for i := range v.entries {
 		e := &v.entries[i]
 		if e.f.Chained() && e.f.Seq > maxCovers && (!e.parsed || e.f.Event != EventCheckpoint) {

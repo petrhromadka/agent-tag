@@ -540,7 +540,10 @@ func (j *reconcileJob) readInput(r *reconcile.Reconciler, in input) error {
 		defer f.Close()
 		rd, name = f, filepath.Base(in.file)
 	}
-	var err error
+	rd, err := telemetry.Decompress(rd, 0)
+	if err != nil {
+		return fmt.Errorf("%s %s: %w", in.format, in.file, err)
+	}
 	switch {
 	case in.cloud:
 		ci := r.AddCloud(in.format, name)
@@ -593,6 +596,10 @@ func (j *reconcileJob) readGateway(r *reconcile.Reconciler, file string) error {
 		defer f.Close()
 		rd, name = f, filepath.Base(file)
 	}
+	rd, err := telemetry.Decompress(rd, 0)
+	if err != nil {
+		return fmt.Errorf("%s %s: %w", reconcile.GatewayFormat, file, err)
+	}
 	if err := r.ReadGatewayLog(rd, name); err != nil {
 		return fmt.Errorf("%s %s: %w", reconcile.GatewayFormat, file, err)
 	}
@@ -609,6 +616,10 @@ func (j *reconcileJob) readActionLog(r *reconcile.Reconciler, file string) error
 		}
 		defer f.Close()
 		rd, name = f, filepath.Base(file)
+	}
+	rd, err := telemetry.Decompress(rd, 0)
+	if err != nil {
+		return fmt.Errorf("%s %s: %w", reconcile.ActionFormat, file, err)
 	}
 	if err := r.ReadActionLog(rd, name); err != nil {
 		return fmt.Errorf("%s %s: %w", reconcile.ActionFormat, file, err)

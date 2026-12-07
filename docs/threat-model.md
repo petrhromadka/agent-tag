@@ -240,8 +240,10 @@ findings. A code the table lists as *none* has no id on purpose and says why.
 | `base-url-variable` | none | Says how a relay-candidate finding was reached (a base-URL variable on a command line); the finding carries the ids. | | | | | |
 | `body-unreadable` | none | Operational: the request body could not be read (a dropped connection). | | | | | |
 | `client-not-in-telemetry` | none | Says how an egress-unattributed finding was reached (a client address that no telemetry names); the finding carries the ids. | | | | | |
+| `clock-jump` | none | Operator control: the enforcer held back every stop because most of the verified agents turned expired in one pass, which is what a clock that jumped ahead looks like. It is a safety stop of agent-tag's own enforcement, not a finding about an agent, so it maps to none. | | | | | |
 | `device-has-no-accepted-agent` | none | Says how an egress-unattributed finding was reached (a network log without processes: no agent with a valid verdict ran on the device); the finding carries the ids. | | | | | |
 | `halted` | none | Operator control: a person ordered every agent (or one owner's agents) stopped with 'agent-tag halt'. It is the response to a threat, not a finding about the agent, so it maps to none. | | | | | |
+| `max-stops` | none | Operator control: the enforcer stopped as many agents in one pass as --max-stops allows and held the rest for the next pass. It limits agent-tag's own enforcement, it is not a finding about an agent, so it maps to none. | | | | | |
 | `model-api-path` | none | Says how a relay-candidate finding was reached (a request on a model API path); the finding carries the ids. | | | | | |
 | `no-route` | none | Operational: the gateway has no upstream for the path. It says nothing about an adversary. | | | | | |
 | `no-verdict` | none | Says how an egress-unattributed finding was reached (the process is known and no agent verdict covers it); the finding carries the ids. | | | | | |

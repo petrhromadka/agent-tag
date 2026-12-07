@@ -206,7 +206,7 @@ Whatever the verdict, the request that goes upstream has no `Signature`, `Signat
 `anthropic-version`, `anthropic-beta`, session fields) and the body pass unchanged. Two things are
 opt-in and happen only after a valid proof: `--upstream-identity` adds the verified owner and tag
 (see [Upstream identity](#upstream-identity)), and a token quota asks the upstream for an
-uncompressed body (`Accept-Encoding` is removed from requests that a token budget applies to, see
+readable body (`Accept-Encoding` is removed from requests that a token budget applies to, see
 [Quotas](#quotas)).
 
 ## The log
@@ -446,7 +446,7 @@ warning (its endpoints have no authentication: restrict it by network) and no `/
 | `agent_tag_gateway_denials_total` | counter | `reason` | Requests the gateway answered itself with a refusal or an error, by the `Agent-Tag-Deny-Reason` (see [Refusals](#refusals)). |
 | `agent_tag_gateway_quota_denials_total` | counter | `rule`, `limit`, `enforced` | Requests that used up a [quota](#quotas): `limit` is `requests` or `tokens`; `enforced` is `false` in observe mode. |
 | `agent_tag_gateway_tokens_total` | counter | `owner`, `direction` | Tokens read from the `usage` objects of responses to requests a token quota applies to; `direction` is `input` or `output`. |
-| `agent_tag_gateway_usage_unknown_total` | counter | `route` | Successful responses to those requests whose usage could not be read (a stream without a usage event, a compressed or oversized body). |
+| `agent_tag_gateway_usage_unknown_total` | counter | `route` | Successful responses to those requests whose usage could not be read (a stream without a usage event, a body in an encoding other than gzip or deflate, an oversized body). |
 | `agent_tag_gateway_upstream_identity_total` | counter | `via` | Requests that carried the [verified identity](#upstream-identity) upstream. |
 | `agent_tag_gateway_request_bytes_total`, `agent_tag_gateway_response_bytes_total` | counter | | Body bytes. |
 | `agent_tag_gateway_requests_in_flight` | gauge | | Requests being served now (the probes and the scrape are not counted). |
@@ -750,8 +750,11 @@ rules let through:
   A reload keeps them, and a changed limit applies to the buckets that exist. At most 50,000
   buckets are kept; idle ones are dropped first.
 - **Token counting needs a readable body.** For a request a token budget applies to, the gateway
-  removes `Accept-Encoding` before it forwards, so the upstream answers uncompressed. A compressed
-  response is passed on and counted `unknown`.
+  removes `Accept-Encoding` before it forwards, so the upstream answers uncompressed. An upstream
+  that compresses anyway (a gzip or deflate `Content-Encoding`, alone) is read on the way: the
+  gateway decodes a copy to find the usage, as it does for a plain body, and passes the compressed
+  bytes on untouched. A JSON body that decompresses to more than 8 MiB (as for a plain one), a stream that decompresses to more than
+  64 MiB, another encoding (`br`, `zstd`, a list) or a damaged stream is passed on and counted `unknown`.
 - **With `--authz`** the endpoint sees only the request. It enforces `requests_per_minute`;
   a `tokens_per_day` budget is never charged (tell your front proxy's own accounting, or LiteLLM's
   budgets, to count tokens).
@@ -905,7 +908,7 @@ State these to the people who rely on the gateway.
 - **Quotas are per gateway process and in memory.** A restart empties the buckets and the day's
   token counts, and several gateways do not share them. The token budget is soft (the request
   that crosses it completes) and counts only what the `usage` object of a response says: a stream
-  that ends without a usage event, a compressed or oversized body and an error add nothing (they
+  that ends without a usage event, a body in an encoding other than gzip or deflate, an oversized body and an error add nothing (they
   are counted as `unknown`). The day is the UTC day. Tokens are not a measure of money: prices
   differ by model, and the gateway does not know them.
 - **A quota limits an identity, not a person.** An agent that can launch with another tag of its

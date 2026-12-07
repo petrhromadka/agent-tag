@@ -43,8 +43,18 @@ const (
 	futureSlack = 36 * time.Hour
 )
 
-// reportExt are the file extensions that can hold a report or a log.
+// reportExt are the file extensions that can hold a report or a log, and
+// isReport tells whether a file name has one, compressed with gzip (".gz") or
+// not.
 var reportExt = map[string]bool{".json": true, ".jsonl": true, ".ndjson": true, ".log": true}
+
+func isReport(name string) bool {
+	name = strings.ToLower(name)
+	if ext := filepath.Ext(name); ext == ".gz" {
+		name = strings.TrimSuffix(name, ext)
+	}
+	return reportExt[filepath.Ext(name)]
+}
 
 // stamp finds the time that 'agent-tag snapshot' puts in a file name, and the
 // common ISO forms other writers use.
@@ -201,7 +211,7 @@ func (ix *Index) Refresh(now time.Time) (*Model, error) {
 			return nil
 		}
 		// Only regular files: a link could point anywhere on the machine.
-		if !d.Type().IsRegular() || strings.HasPrefix(d.Name(), ".") || !reportExt[strings.ToLower(filepath.Ext(d.Name()))] {
+		if !d.Type().IsRegular() || strings.HasPrefix(d.Name(), ".") || !isReport(d.Name()) {
 			ignored++
 			return nil
 		}
@@ -330,7 +340,16 @@ func readLimited(path string) ([]byte, error) {
 		return nil, err
 	}
 	defer f.Close()
-	data, err := io.ReadAll(io.LimitReader(f, MaxFileBytes+1))
+	// A gzip file is read as the file it holds, whatever its name: the
+	// limit is on what it decompresses to.
+	rd, err := telemetry.Decompress(f, MaxFileBytes)
+	if err != nil {
+		return nil, err
+	}
+	data, err := io.ReadAll(io.LimitReader(rd, MaxFileBytes+1))
+	if errors.Is(err, telemetry.ErrTooLarge) {
+		return nil, fmt.Errorf("decompresses to more than %d MiB", MaxFileBytes>>20)
+	}
 	if err != nil {
 		return nil, err
 	}

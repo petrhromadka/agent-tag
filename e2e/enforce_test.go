@@ -327,6 +327,56 @@ func TestEnforceOnce(t *testing.T) {
 	}
 }
 
+// TestEnforceMaxStops is the circuit breaker of 'enforce --stop': with two
+// revoked agents and --max-stops 1 one pass ends one agent, says in an
+// enforce-suspended record that the other waits (and exits 1), and the next
+// pass ends the other.
+func TestEnforceMaxStops(t *testing.T) {
+	f := newEnforceFixture(t)
+	a := startTree(t, f.owner, f.id, f.claude, f.child, false)
+	b := startTree(t, f.owner, f.id, f.claude, f.child, false)
+	f.revoke()
+
+	pass := func() (enforced, suspended []launchRecord, code int) {
+		out, errs, code := f.analyst.do("enforce", "--stop", "--max-stops", "1", "--grace", "1s", "--json")
+		var recs []launchRecord
+		if err := json.Unmarshal([]byte(out), &recs); err != nil {
+			t.Fatalf("enforce --json: %v\nstdout: %s\nstderr: %s", err, out, errs)
+		}
+		for _, r := range recs {
+			if r.Event == "enforce-suspended" {
+				suspended = append(suspended, r)
+			} else {
+				enforced = append(enforced, r)
+			}
+		}
+		return enforced, suspended, code
+	}
+	enforced, suspended, code := pass()
+	if len(enforced) != 1 || len(suspended) != 1 || code != 1 {
+		t.Fatalf("first pass: %d enforced records, %d enforce-suspended, exit %d; want 1, 1, 1", len(enforced), len(suspended), code)
+	}
+	if s := suspended[0]; s.Reason != "max-stops" || s.Outcome != "limited" || s.Action != "stop" || len(s.Pids) != 1 || !strings.Contains(s.Detail, "--max-stops is 1") {
+		t.Errorf("enforce-suspended record: %+v", s)
+	}
+	first, second := a, b
+	if enforced[0].AgentPID == b.pid {
+		first, second = b, a
+	}
+	waitFor(t, "the first agent to be gone", first.gone)
+	if !second.alive() {
+		t.Errorf("the second agent (pid %d) was ended although --max-stops is 1", second.pid)
+	}
+	if suspended[0].Pids[0] != second.pid {
+		t.Errorf("the record holds back pid %v, want %d", suspended[0].Pids, second.pid)
+	}
+	enforced, suspended, code = pass()
+	if len(enforced) != 1 || enforced[0].AgentPID != second.pid || len(suspended) != 0 || code != 0 {
+		t.Fatalf("second pass: %+v, %d enforce-suspended, exit %d", enforced, len(suspended), code)
+	}
+	waitFor(t, "the second agent to be gone", second.gone)
+}
+
 // TestEnforcePolicy shows what the machine policy adds: enforce: stop makes
 // 'enforce' end agents without --stop, and untagged: stop puts untagged
 // agents in scope. The scan reads a catalog of its own that knows only the
