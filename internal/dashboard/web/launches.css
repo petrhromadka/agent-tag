@@ -2,19 +2,8 @@
 
 .l-more[hidden], .l-btn[hidden], .l-legend li[hidden], .l-detail[hidden], .l-newtag, .l-activity[hidden], .l-days[hidden] { display: none; }
 
-/* ---- filters ---- */
+/* ---- filters (the bar itself is the .fbar of filters.css) ---- */
 
-.l-bar { align-items: flex-end; }
-.l-sel { display: flex; flex-direction: column; gap: 2px; flex: 0 1 190px; min-width: 0; }
-.l-sel label { font-size: var(--fs-xs); font-weight: 600; color: var(--muted); }
-.l-sel select {
-  width: 100%; height: 36px; font: inherit; color: var(--text);
-  background: var(--surface); border: 1px solid var(--border-strong); border-radius: 8px;
-  padding: 0 8px; text-overflow: ellipsis;
-}
-.l-sel select:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
-.l-bar .search { flex: 1 1 240px; }
-.l-bar + .l-bar { align-items: center; }
 .l-watch[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); font-weight: 600; }
 .l-watch[aria-pressed="true"] .n { color: var(--text); }
 
@@ -125,11 +114,8 @@
 /* ---- narrow screens ---- */
 
 @media (max-width: 720px) {
-  .l-sel { flex: 1 1 28%; }
-  .l-sel select { height: 40px; font-size: 14px; padding: 0 4px 0 8px; }
   .l-summary { font-size: var(--fs-sm); }
   .l-who .tagid { display: block; margin: 0; }
-  .l-bar .search { flex-basis: 100%; }
   .l-btn { height: 40px; }
   .l-activity { padding: 12px 12px 10px; }
   .l-day-head { padding-left: 0; }

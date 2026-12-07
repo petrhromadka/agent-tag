@@ -182,11 +182,8 @@ func (r *Report) htmlCloud(b *strings.Builder) {
 				fmt.Fprintf(b, "<tr><td colspan=\"8\" class=\"more\">and %d more</td></tr>\n", len(c.Sessions)-maxListed)
 				break
 			}
-			verdict := esc(s.Verdict)
-			reason := ""
-			if s.Reason != "" {
-				reason = "<span class=\"reason\">" + esc(s.Reason) + "</span>"
-			}
+			verdict := esc(verdictWord(s.Verdict))
+			reason := reasonHTML(s.Reason)
 			mine := ""
 			if s.Mine {
 				mine = " <span class=\"mine\">mine</span>"
@@ -232,12 +229,9 @@ func (r *Report) htmlCloud(b *strings.Builder) {
 			}
 			verdict, class := "attributed", "g-other"
 			if cm.Verdict != "" {
-				verdict, class = cm.Verdict, verdictClass(cm.Verdict)
+				verdict, class = verdictWord(cm.Verdict), verdictClass(cm.Verdict)
 			}
-			reason := ""
-			if cm.Reason != "" {
-				reason = "<span class=\"reason\">" + esc(cm.Reason) + "</span>"
-			}
+			reason := reasonHTML(cm.Reason)
 			verdict = esc(verdict)
 			sha := cm.Commit
 			if len(sha) > 12 {
@@ -256,7 +250,7 @@ func (r *Report) htmlCloud(b *strings.Builder) {
 				class = "g-invalid"
 			}
 			who := nz(f.Session, shortID(f.Commit))
-			fmt.Fprintf(b, "<li><span class=\"badge %s\">%s</span> <code>%s</code> %s: %s%s</li>\n", class, esc(f.Finding), esc(who), esc(f.Actor), esc(sentence(f.Detail)), fwInline(f.Frameworks))
+			fmt.Fprintf(b, "<li>%s <code>%s</code> %s: %s%s</li>\n", findingBadge(class, f.Finding), esc(who), esc(f.Actor), esc(sentence(f.Detail)), fwInline(f.Frameworks))
 		}
 		b.WriteString("</ul>\n")
 	}
@@ -298,11 +292,11 @@ func (r *Report) mdCloud(b *strings.Builder) {
 				fmt.Fprintf(b, "\nand %d more sessions.\n", len(c.Sessions)-maxListed)
 				break
 			}
-			verdict := s.Verdict
+			verdict := verdictWord(s.Verdict)
 			if s.Mine {
 				verdict += " (mine)"
 			}
-			fmt.Fprintf(b, "| %s | %s | %s | %s | %s | %s | %d | %s | `%s` | %s |\n", mdText(nz(s.Actor, "unknown agent")), mdText(verdict), mdText(s.Reason),
+			fmt.Fprintf(b, "| %s | %s | %s | %s | %s | %s | %d | %s | `%s` | %s |\n", mdText(nz(s.Actor, "unknown agent")), mdText(verdict), reasonMD(s.Reason),
 				mdText(strings.Join(s.Repos, ", ")), mdText(strings.Join(trimPrefixes(s.Requesters, "github-user:"), ", ")), mdText(s.Evidence), s.Events+s.Commits,
 				mdText(nz(s.Owner, "-")), mdCode(nz(s.Session, "none")), mdFrameworks(s.Frameworks))
 		}
@@ -322,7 +316,7 @@ func (r *Report) mdCloud(b *strings.Builder) {
 	if len(c.Findings) > 0 {
 		b.WriteString("Findings:\n\n")
 		for _, f := range c.Findings {
-			fmt.Fprintf(b, "- **%s** `%s` %s: %s\n", mdText(f.Finding), mdCode(nz(f.Session, shortID(f.Commit))), mdText(f.Actor), mdText(sentence(f.Detail)))
+			fmt.Fprintf(b, "- **%s** `%s` %s: %s\n", findingMD(f.Finding), mdCode(nz(f.Session, shortID(f.Commit))), mdText(f.Actor), mdText(sentence(f.Detail)))
 		}
 		b.WriteString("\n")
 	}

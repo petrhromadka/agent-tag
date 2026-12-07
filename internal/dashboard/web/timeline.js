@@ -59,13 +59,18 @@
     return ev.tool || 'tool';
   }
 
+  // reasonDetail is a reason for a detail panel: its words, then the code in a <code>.
+  function reasonDetail(code) {
+    return code ? [h('strong', { text: AT.reasonTitle(code) }), ' ', AT.reasonCode(code)] : '';
+  }
+
   function gatewaySummary(ev) {
     const parts = [];
     if (ev.forwarded) parts.push(ev.forwarded + ' forwarded');
     if (ev.rejected) parts.push(ev.rejected + ' refused');
     if (ev.errors) parts.push(plural(ev.errors, 'error'));
     if (ev.would_deny) parts.push(ev.would_deny + ' would be refused');
-    const why = Object.entries(ev.reasons || {}).sort((a, b) => b[1] - a[1]).slice(0, 2).map((r) => r[0]);
+    const why = Object.entries(ev.reasons || {}).sort((a, b) => b[1] - a[1]).slice(0, 2).map((r) => AT.reasonTitle(r[0]));
     return parts.join(', ') + (why.length ? ': ' + why.join(', ') : '');
   }
 
@@ -148,7 +153,7 @@
       case 'verdict': {
         if (!ev.verdict) return null;
         const cat = AT.catOf({ verdict: ev.verdict, mine: ev.mine });
-        return AT.badge(cat, AT.CAT[cat].short);
+        return AT.badge(cat);
       }
       case 'launch': return ev.tone === 'bad' ? tone('bad', ev.reason === 'config' ? 'Refused: config' : 'Refused') : ev.event === 'config-findings' ? tone('warn', 'Config') : ev.tone === 'warn' ? tone('warn', 'Non-zero exit') : null;
       case 'config': return ev.event === 'changed' ? tone('bad', 'Changed') : ev.event === 'new' ? tone('warn', 'New') : ev.event === 'removed' ? tone('neutral', 'Removed') : null;
@@ -255,10 +260,10 @@
       case 'gateway':
         pairs.push(['Minute', ev.minute ? h('time', { datetime: ev.minute, text: minuteFmt.format(new Date(ev.minute)) }) : ''], ['Requests', String(ev.requests)], ['Forwarded', String(ev.forwarded || 0)], ['Refused', String(ev.rejected || 0)],
           ['Errors', String(ev.errors || 0)], ['Would be refused', ev.would_deny ? String(ev.would_deny) : ''], ['Bytes', AT.bytes(ev.bytes || 0)]);
-        if (ev.reasons) extra = [h('h4', { text: 'Reasons' }), h('ul', { class: 'tl-reasons' }, Object.entries(ev.reasons).sort((a, b) => b[1] - a[1]).map((r) => h('li', {}, h('span', { class: 'num', text: r[1] + '×' }), ' ', h('span', { text: r[0] }))))];
+        if (ev.reasons) extra = [h('h4', { text: 'Reasons' }), h('ul', { class: 'tl-reasons' }, Object.entries(ev.reasons).sort((a, b) => b[1] - a[1]).map((r) => h('li', {}, h('span', { class: 'num', text: r[1] + '×' }), ' ', AT.reasonEl(r[0], 'tl-reason'))))];
         break;
       case 'verdict':
-        pairs.push(['Verdict', ev.verdict ? AT.badge(AT.catOf({ verdict: ev.verdict, mine: ev.mine })) : ''], ['Reason', ev.reason], ['Tag', ev.tag_id, true], ['Detail', ev.summary]);
+        pairs.push(['Verdict', ev.verdict ? AT.badge(AT.catOf({ verdict: ev.verdict, mine: ev.mine })) : ''], ['Reason', reasonDetail(ev.reason)], ['Tag', ev.tag_id, true], ['Detail', ev.summary]);
         break;
       case 'launch':
         if (ev.reason === 'config') {
@@ -266,10 +271,10 @@
           extra = h('p', { class: 'muted small', text: 'Approve what you trust with agent-tag allow, signed with a key this machine trusts; agent-tag inventory lists every artifact.' });
           break;
         }
-        pairs.push(['Event', ev.event], ['Reason', ev.reason], ['Command', ev.summary, true], ['Launch', ev.detail], ['Tag', ev.tag_id, true]);
+        pairs.push(['Event', ev.event], ['Reason', reasonDetail(ev.reason)], ['Command', ev.summary, true], ['Launch', ev.detail], ['Tag', ev.tag_id, true]);
         break;
       case 'enforce':
-        pairs.push(['Reason', ev.reason], ['Action', ev.action], ['Outcome', ev.outcome], ['Process ids', (ev.pids || []).join(', ')], ['Detail', ev.summary]);
+        pairs.push(['Reason', reasonDetail(ev.reason)], ['Action', ev.action], ['Outcome', ev.outcome], ['Process ids', (ev.pids || []).join(', ')], ['Detail', ev.summary]);
         break;
       case 'process':
         pairs.push(['Process id', ev.pid ? String(ev.pid) : ''], ['Name', ev.summary], ['Depth', ev.depth >= 0 ? String(ev.depth + 1) + ' below the agent' : 'the agent itself']);

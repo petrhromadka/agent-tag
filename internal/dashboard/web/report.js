@@ -10,20 +10,7 @@
   const DAY = 24 * 3600 * 1000;
   const MAKE_REPORT = 'agent-tag reconcile --input edr:export.json --format json > reconcile.json\nagent-tag dashboard --report reconcile.json';
 
-  // What each claim-invalid reason means, in one line (docs/reconcile.md).
-  const REASONS = {
-    'launcher-not-genuine': 'The process that claims the tag is not a known agent-tag build: a fake launcher.',
-    'unknown-tag': 'The tag is in no registry you read, or it is signed by a key you do not trust.',
-    'bad-signature': 'The signed tag is malformed or its signature does not verify.',
-    'expired': 'The tag had expired when the process started.',
-    'not-yet-valid': 'The tag was not valid yet when the process started.',
-    'revoked': 'The tag was revoked before the process started.',
-    'binding-mismatch:host': 'The device is not among the hosts the tag is bound to.',
-    'binding-mismatch:user': 'The account is not among the users the tag is bound to.',
-    'binding-mismatch:exe': 'The program that ran is not the one the tag is bound to: a stolen tag.',
-    'binding-mismatch:launch': 'The tag does not allow how it was applied (run, wrap or attach).',
-    'binding-mismatch:mode': 'The tag does not allow the permission mode the agent was started in (bypass or auto-approve).',
-  };
+  // What each claim-invalid reason means is in the one table of internal/ui/reasons.go (AT.reasonTitle, AT.reasonText).
   const REASON_FALLBACK = 'The claim fails the check this reason names.';
 
   const LLM_FINDINGS = {
@@ -107,7 +94,7 @@
       const first = h('div', { class: 'tile rp-tile' }, h('div', { class: 'tile-n', text: counts.all }),
         h('div', { class: 'tile-l', text: 'Agents' }), h('div', { class: 'cell-sub', text: plural(devs, 'device') }));
       return h('div', { class: 'tiles rp-tiles' }, first, CATS.map((c) =>
-        h('div', { class: 'tile rp-tile', 'data-cat': c.key }, h('div', { class: 'tile-n', text: counts[c.key] || 0 }),
+        h('div', { class: 'tile rp-tile' + (counts[c.key] ? '' : ' is-zero'), 'data-cat': c.key }, h('div', { class: 'tile-n', text: counts[c.key] || 0 }),
           h('div', { class: 'tile-l' }, icon(c.icon, 14), c.label), h('div', { class: 'cell-sub', text: c.help }))));
     }
 
@@ -129,8 +116,10 @@
         byReason.set(a.reason || '', g);
       }
       for (const [reason, g] of [...byReason].sort((a, b) => b[1].n - a[1].n || a[0].localeCompare(b[0]))) {
-        rows.push({ key: 'reason-' + reason, badge: badge('claim-invalid', reason || 'no reason given'), n: g.n,
-          text: REASONS[reason] || REASON_FALLBACK, note: g.mine ? plural(g.mine, 'claim') + ' of your own key' : '',
+        const rb = badge('claim-invalid', reason ? AT.reasonTitle(reason) : 'No reason given');
+        if (reason) rb.title = reason;
+        rows.push({ key: 'reason-' + reason, badge: rb, n: g.n,
+          text: AT.reasonText(reason) || REASON_FALLBACK, note: g.mine ? plural(g.mine, 'claim') + ' of your own key' : '',
           show: { cat: 'claim-invalid', reason, posing: false } });
       }
       const untagged = list.filter((a) => catOf(a) === 'untagged').length;
@@ -217,13 +206,13 @@
       };
       const table = h('div', { class: 'table-wrap' }, h('table', { class: 'rp-devs' }, h('caption', { class: 'sr-only', text: 'Agents per device, devices with the most invalid claims first' }),
         h('thead', {}, h('tr', {}, h('th', { scope: 'col', text: 'Device' }), h('th', { scope: 'col', class: 'ta-r', text: 'Agents' }),
-          CATS.map((c) => h('th', { scope: 'col', class: 'ta-r', text: c.short })))),
+          CATS.map((c) => h('th', { scope: 'col', class: 'ta-r', text: c.label })))),
         h('tbody', {}, shown.map((g) => {
           const on = view.device === g.name;
           const b = h('button', { type: 'button', class: 'rp-btn rp-dev', 'aria-pressed': String(on), 'data-fk': 'dev-' + g.name,
             'aria-label': (on ? 'Showing only ' : 'Show only ') + g.name, title: g.name, text: g.name, onclick: () => setDevice(g.name) });
           return h('tr', { class: on ? 'rp-on' : null }, td('Device', b, 'cell-first'), td('Agents', h('span', { class: 'num', text: g.total }), 'ta-r'),
-            cats.map((k, i) => td(CATS[i].short, num(g, k), g[k] ? 'ta-r' : 'ta-r is-empty')));
+            cats.map((k, i) => td(CATS[i].label, num(g, k), g[k] ? 'ta-r' : 'ta-r is-empty')));
         }))));
       const more = rows.length > LIMIT
         ? h('div', { class: 'card-body rp-more' }, h('button', { type: 'button', class: 'rp-btn', 'data-fk': 'dev-more', onclick: () => { showAllDevices = !showAllDevices; render(); },
@@ -238,7 +227,7 @@
       if (view.device) bits.push('device ' + view.device);
       if (view.posing) bits.push('claims your key');
       else if (view.cat) bits.push(CAT[view.cat].label.toLowerCase());
-      if (view.reason) bits.push('reason ' + view.reason);
+      if (view.reason) bits.push(AT.reasonTitle(view.reason).toLowerCase());
       return bits;
     }
 
@@ -247,7 +236,7 @@
       return card('h-lw', 'Launchers without an agent process', 'A launcher whose launched process is not in the telemetry. The tag is still checked.', null,
         h('div', { class: 'table-wrap' }, h('table', {}, h('caption', { class: 'sr-only', text: 'Launchers without an agent process' }), th(['Verdict', 'Device', 'Process', 'Tag', 'Started']),
           h('tbody', {}, launchers.map((l) => h('tr', {},
-            td('Verdict', [catBadge(catOf(l)), l.reason ? h('div', { class: 'cell-reason', text: l.reason }) : null, l.detail ? h('div', { class: 'cell-sub', text: l.detail }) : null,
+            td('Verdict', [catBadge(catOf(l)), l.reason ? AT.reasonEl(l.reason, 'cell-reason') : null, l.detail ? h('div', { class: 'cell-sub', text: l.detail }) : null,
               l.claims_my_key && catOf(l) === 'claim-invalid' ? h('div', { class: 'cell-reason rp-posing' }, icon('bang', 13), 'Claims your key') : null], 'cell-first'),
             td('Device', l.device, 'nowrap'),
             td('Process', [h('div', { class: 'cell-main', text: l.name || '?' }), h('div', { class: 'cell-sub', text: 'pid ' + l.pid })]),
@@ -287,10 +276,10 @@
               h('div', { class: 'cell-sub mono', title: l.launch_id, text: shortId(l.launch_id) }),
               multi || (l.hosts && l.hosts.some((x) => x !== l.device)) ? h('div', { class: 'cell-sub', text: [...new Set([multi ? l.device : '', ...(l.hosts || [])].filter(Boolean))].join(' · ') }) : null,
               l.findings && l.findings.length ? h('div', { class: 'cell-reason' }, l.findings.map((f) => tone('warn', f))) : null], 'cell-first'),
-            td('Agent verdict', l.verdict ? [catBadge(l.verdict), l.reason ? h('div', { class: 'cell-reason', text: l.reason }) : null] : h('span', { class: 'muted', text: 'unknown' })),
+            td('Agent verdict', l.verdict ? [catBadge(l.verdict), l.reason ? AT.reasonEl(l.reason, 'cell-reason') : null] : h('span', { class: 'muted', text: 'unknown' })),
             td('Requests', [h('span', { class: 'num', text: l.requests }),
               h('div', { class: 'cell-sub' }, l.forwarded + ' through', l.rejected ? [' · ', h('strong', { class: 'rp-refused', text: l.rejected + ' refused' })] : '', l.errors ? ' · ' + l.errors + ' errors' : '')]),
-            td('Gateway saw', Object.entries(l.gateway_verdicts || {}).map(([k, n]) => h('span', { class: 'rp-pair nowrap', text: k + ' ' + n }))),
+            td('Gateway saw', Object.entries(l.gateway_verdicts || {}).map(([k, n]) => h('span', { class: 'rp-pair nowrap', text: (CAT[k] ? CAT[k].label : AT.reasonTitle(k)) + ' ' + n }))),
             td('Sent / received', h('span', { class: 'num nowrap', text: bytes(l.request_bytes) + ' / ' + bytes(l.response_bytes) })),
             td('Last request', [timeEl(l.last), AT.subAgo(l.last)])))))));
         if (launches.length > 200) parts.push(h('div', { class: 'card-body small muted', text: 'The first 200 of ' + launches.length + ' launches are shown.' }));

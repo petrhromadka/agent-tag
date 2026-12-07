@@ -20,6 +20,7 @@
   const hourFmt = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
 
   const HOUR = 3600 * 1000;
+  const MIN = 60 * 1000;
   const DAY = 24 * HOUR;
   const SOON_DAYS = 14; // a tag that expires within this many days is flagged
   const ATTN_MAX = 7;
@@ -28,26 +29,8 @@
   const MAP_MAX = 600;  // squares drawn on the agent map; the rest are counted
   const ACCOUNTED = ['mine', 'verified', 'other-owner'];
 
-  const REASONS = {
-    'launcher-not-genuine': 'The launcher is not a genuine agent-tag build',
-    'unknown-tag': 'The tag is not known to this machine',
-    'bad-signature': 'The tag signature does not verify',
-    expired: 'The tag has expired',
-    revoked: 'The tag is revoked',
-    'not-yet-valid': 'The tag is not valid yet',
-  };
-  const BOUND_TO = { host: 'another host', user: 'another account', exe: 'another program', launch: 'another way of launching' };
-
-  function reasonText(r) {
-    if (!r) return '';
-    if (REASONS[r]) return REASONS[r];
-    if (r.startsWith('ssf:')) return 'SSF: ' + r.slice(4);
-    if (r.startsWith('binding-mismatch:')) {
-      const kind = r.slice('binding-mismatch:'.length);
-      return 'The tag is bound to ' + (BOUND_TO[kind] || 'something else');
-    }
-    return r;
-  }
+  // The words for a reason code are the one table of internal/ui/reasons.go.
+  const reasonText = (r) => AT.reasonTitle(r);
 
   // The report and the gateway log are optional: a 404 means the dashboard was started without them.
   function optional(path) {
@@ -239,7 +222,7 @@
       if (r.event === 'refused') sub.push(reasonText(r.reason) || 'Refused to start');
       else if (r.event === 'stop') sub.push(r.exit_code != null ? 'exit code ' + r.exit_code : 'stopped');
       else if (r.event === 'enforced') sub.push(reasonText(r.reason), r.outcome + (r.action ? ' (' + r.action + ')' : ''));
-      else if (r.event.startsWith('agent-')) sub.push(r.verdict ? r.verdict + (r.reason ? ': ' + reasonText(r.reason) : '') : '');
+      else if (r.event.startsWith('agent-')) sub.push(r.verdict ? (CAT[r.verdict] ? CAT[r.verdict].label : r.verdict) + (r.reason ? ': ' + reasonText(r.reason) : '') : '');
       else sub.push(r.owner || '', r.launch && r.launch !== 'run' ? r.launch : '');
       return { event: r.event, time: r.time, title: who, sub: sub.filter(Boolean).join(' · '), n: 1 };
     }
@@ -249,23 +232,38 @@
   // refusals per hour. partial says the records returned do not reach back a whole day.
   function trendModel(launches, now) {
     if (!launches) return null;
-    const hours = Array.from({ length: 24 }, () => ({ starts: 0, refused: 0 }));
-    const from = now - DAY;
-    let starts = 0, refused = 0, oldest = now;
+    // The window is the data's own span, up to 24 hours, and the bin is the smallest of these that draws at most 48
+    // bars: two minutes of launches are not one block of an hour.
+    let oldest = now;
+    for (const r of launches.records) {
+      const t = parse(r.time);
+      if (t && t.getTime() < oldest) oldest = t.getTime();
+    }
+    const partial = launches.records.length < launches.total && oldest > now - DAY;
+    const span = partial ? DAY : Math.min(DAY, Math.max(10 * MIN, now - oldest));
+    const size = [MIN, 5 * MIN, 15 * MIN, 30 * MIN, HOUR].find((s) => span / s <= 48) || HOUR;
+    const n = Math.max(12, Math.ceil(span / size));
+    const from = now - n * size;
+    const bins = Array.from({ length: n }, () => ({ starts: 0, refused: 0 }));
+    let starts = 0, refused = 0;
     for (const r of launches.records) {
       const t = parse(r.time);
       if (!t) continue;
       const ms = t.getTime();
-      if (ms < oldest) oldest = ms;
       if (ms < from || ms > now) continue;
-      const i = Math.min(23, Math.floor((ms - from) / HOUR));
-      if (r.event === 'start' || r.event === 'attach') { hours[i].starts++; starts++; }
-      else if (r.event === 'refused') { hours[i].refused++; refused++; }
+      const i = Math.min(n - 1, Math.floor((ms - from) / size));
+      if (r.event === 'start' || r.event === 'attach') { bins[i].starts++; starts++; }
+      else if (r.event === 'refused') { bins[i].refused++; refused++; }
     }
     let peak = -1, peakN = 0;
-    hours.forEach((b, i) => { if (b.starts + b.refused > peakN) { peakN = b.starts + b.refused; peak = i; } });
-    const partial = launches.records.length < launches.total && oldest > from;
-    return { hours, starts, refused, peak, peakN, partial, from, oldest, records: launches.records.length };
+    bins.forEach((b, i) => { if (b.starts + b.refused > peakN) { peakN = b.starts + b.refused; peak = i; } });
+    return { hours: bins, n, size, starts, refused, peak, peakN, partial, from, oldest, records: launches.records.length };
+  }
+
+  // spanLabel names a stretch back from now on the axis: "24h ago", "90 min", "30 s".
+  function spanLabel(ms, ago) {
+    const t = ms < 90 * 1000 ? Math.round(ms / 1000) + ' s' : ms < 90 * MIN ? Math.round(ms / MIN) + ' min' : Math.round(ms / HOUR) + 'h';
+    return ago ? t + ' ago' : t;
   }
 
   // ---------- small DOM pieces ----------
@@ -385,6 +383,7 @@
     const trendSum = h('div', { class: 'ov-trend-sum' }, skeleton(50));
     const chart = h('div', { class: 'ov-chart' });
     const axis = h('div', { class: 'ov-axis', 'aria-hidden': 'true' }, ['24h ago', '18h', '12h', '6h', 'now'].map((t) => h('span', { text: t })));
+    const binName = (size) => (size >= HOUR ? 'hour' : size === MIN ? 'minute' : size / MIN + ' minutes');
     const trendNote = h('p', { class: 'ov-trend-note muted', hidden: true });
     const actList = h('ul', { class: 'ov-list ov-feed' });
     const actMsg = h('div', { class: 'ov-empty', hidden: true });
@@ -468,7 +467,8 @@
         mapMore.textContent = '+' + (cells.length - MAP_MAX).toLocaleString() + ' more';
         mapCells.setAttribute('aria-label', s.total ? 'Agent map of ' + plural(s.total, 'agent') + ': ' + CATS.filter((c) => s.counts[c.key]).map((c) => s.counts[c.key] + ' ' + c.label.toLowerCase()).join(', ') : 'No agents running');
         map.hidden = !s.total;
-        legend.replaceChildren(...CATS.map((c) => h('li', { 'data-zero': s.counts[c.key] ? '0' : '1' },
+        // A verdict no agent has is not in the legend ("Verified 0" says nothing a person needs).
+        legend.replaceChildren(...CATS.filter((c) => s.counts[c.key]).map((c) => h('li', {},
           h('a', { href: '#/agents?cat=' + c.key, 'aria-label': c.label + ': ' + plural(s.counts[c.key], 'agent') + '. Show in Agents.' },
             h('span', { class: 'ov-sw', 'data-cat': c.key, 'aria-hidden': 'true' }), c.label, h('span', { class: 'ov-legend-n', text: s.counts[c.key] })))),
           s.lapsed.length ? h('li', {}, h('a', { href: '#/agents?q=enforce', 'aria-label': plural(s.lapsed.length, 'agent') + ' on a tag that lapsed since the launch. Show in Agents.' },
@@ -517,7 +517,7 @@
 
       // activity
       const tm = trendModel(d.launches, now);
-      trendR.set(tm && { ...tm, from: Math.floor(tm.from / HOUR) }, () => drawTrend(tm));
+      trendR.set(tm && { ...tm, from: Math.floor(tm.from / tm.size) }, () => drawTrend(tm));
       const recent = activityModel(d.launches, d.tags);
       const items = recent && recent.length ? recent : [];
       syncList(actList, items, (r) => r.event + '|' + r.time + '|' + r.title, (r) => h('li', { class: 'ov-ev' },
@@ -537,13 +537,16 @@
       // approvals
       const ap = d.approvals;
       const apReqs = ap && ap.requests ? ap.requests : [];
-      appr.el.hidden = !apReqs.length;
-      apprR.set(apReqs, () => {
-        const shown = apReqs.slice(0, APPR_MAX);
-        apprList.replaceChildren(...shown.map((r) => AT.approvalRow(r)));
-        const more = apReqs.length - shown.length;
-        apprMore.hidden = more <= 0;
-        if (more > 0) apprMore.replaceChildren(h('a', { href: '#/approvals', text: plural(more, 'more request') + ' in Approvals' }));
+      // Only what waits for a person: the approvals in force are on the Approvals page, and one line here says how many.
+      const waiting = apReqs.filter((r) => r.state !== 'approved');
+      const inForce = apReqs.length - waiting.length;
+      appr.el.hidden = !waiting.length;
+      apprR.set([waiting, inForce], () => {
+        const shown = waiting.slice(0, APPR_MAX);
+        apprList.replaceChildren(...shown.map((r) => AT.approvalRow(r, { compact: true })));
+        const more = waiting.length - shown.length;
+        apprMore.hidden = more <= 0 && !inForce;
+        apprMore.replaceChildren(h('a', { href: '#/approvals', text: [more > 0 ? plural(more, 'more request') + ' waiting' : '', inForce ? plural(inForce, 'approval') + ' in force' : ''].filter(Boolean).join(' · ') + ' · Approvals' }));
       });
       setTitle(appr, ap && ap.pending ? 'Approvals (' + ap.pending + ' waiting)' : 'Approvals');
 
@@ -577,30 +580,32 @@
         return;
       }
       const stat = (n, label, cls) => h('span', { class: 'ov-ts ' + (cls || '') }, h('strong', { text: n.toLocaleString() }), ' ' + label);
-      const peakAt = tm.peak >= 0 ? new Date(tm.from + tm.peak * HOUR) : null;
+      const peakAt = tm.peak >= 0 ? new Date(tm.from + tm.peak * tm.size) : null;
+      const whole = tm.n * tm.size;
+      axis.replaceChildren(...[1, 0.75, 0.5, 0.25].map((f, i) => h('span', { text: spanLabel(whole * f, i === 0) })), h('span', { text: 'now' }));
       trendSum.replaceChildren(...[stat(tm.starts, tm.starts === 1 ? 'launch' : 'launches'), stat(tm.refused, 'refused', tm.refused ? 'bad' : ''),
-        peakAt ? h('span', { class: 'ov-ts muted', title: window.ATTime.full(peakAt) }, 'busiest from ' + hourFmt.format(peakAt)) : h('span', { class: 'ov-ts muted', text: 'none in the last 24 hours' })]);
-      const W = 480, H = 96, gap = 4, bw = (W - gap * 23) / 24;
+        peakAt ? h('span', { class: 'ov-ts muted', title: window.ATTime.full(peakAt) }, 'busiest from ' + hourFmt.format(peakAt)) : h('span', { class: 'ov-ts muted', text: 'none in the last ' + spanLabel(whole).replace(/^(\d+)h$/, '$1 hours') })]);
+      const W = 480, H = 96, gap = tm.n > 36 ? 2 : 4, bw = (W - gap * (tm.n - 1)) / tm.n;
       const max = Math.max(1, ...tm.hours.map((b) => b.starts + b.refused));
       const g = svg('svg', { viewBox: '0 0 ' + W + ' ' + H, preserveAspectRatio: 'none', class: 'ov-bars', role: 'img',
-        'aria-label': 'Launches per hour over the last 24 hours: ' + plural(tm.starts, 'launch', 'launches') + ', ' + tm.refused + ' refused' + (peakAt ? ', busiest hour from ' + hourFmt.format(peakAt) : '') + '.' });
+        'aria-label': 'Launches per ' + binName(tm.size) + ' over the last ' + spanLabel(whole).replace(/^(\d+)h$/, '$1 hours') + ': ' + plural(tm.starts, 'launch', 'launches') + ', ' + tm.refused + ' refused' + (peakAt ? ', busiest ' + binName(tm.size) + ' from ' + hourFmt.format(peakAt) : '') + '.' });
       for (let i = 1; i < 4; i++) g.append(svg('line', { x1: 0, x2: W, y1: (H * i) / 4, y2: (H * i) / 4, class: 'ov-grid-line' }));
       tm.hours.forEach((b, i) => {
         const x = i * (bw + gap);
         const total = b.starts + b.refused;
         const hAll = total ? Math.max(3, (total / max) * (H - 4)) : 0;
         const hRef = total ? (hAll * b.refused) / total : 0;
-        const from = new Date(tm.from + i * HOUR);
+        const from = new Date(tm.from + i * tm.size);
         const grp = svg('g', {});
         const tip = svg('title', {});
         tip.textContent = hourFmt.format(from) + ' ' + window.ATTime.zoneShort(from) + ': ' + plural(b.starts, 'launch', 'launches') + (b.refused ? ', ' + b.refused + ' refused' : '');
         grp.append(tip, svg('rect', { x, y: 0, width: bw, height: H, class: 'ov-bar-hit' }));
         if (!total) grp.append(svg('rect', { x, y: H - 2, width: bw, height: 2, rx: 1, class: 'ov-bar-zero' }));
-        if (b.starts) grp.append(svg('rect', { x, y: H - hAll + hRef, width: bw, height: hAll - hRef, rx: 2, class: 'ov-bar' + (i === 23 ? ' now' : '') }));
+        if (b.starts) grp.append(svg('rect', { x, y: H - hAll + hRef, width: bw, height: hAll - hRef, rx: 2, class: 'ov-bar' + (i === tm.n - 1 ? ' now' : '') }));
         if (b.refused) grp.append(svg('rect', { x, y: H - hAll, width: bw, height: Math.max(2, hRef), rx: 2, class: 'ov-bar-ref' }));
         g.append(grp);
       });
-      chart.replaceChildren(g);
+      chart.replaceChildren(g, h('span', { class: 'ov-ymax', 'aria-hidden': 'true', title: 'The tallest bar: ' + plural(max, 'launch', 'launches') + ' in one ' + binName(tm.size), text: String(max) }));
       trendNote.hidden = !tm.partial;
       if (tm.partial) trendNote.textContent = 'From the newest ' + tm.records.toLocaleString() + ' records, which reach back to ' + AT.clock(new Date(tm.oldest).toISOString()) + '.';
     }
@@ -635,7 +640,7 @@
     const findings = (c.claim_invalid || 0) + (c.untagged || 0);
     return h('div', {},
       h('p', { class: 'ov-src-line' }, h('span', { class: 'ov-src-file', title: r.file }, icon('file', 13), basename(r.file)), h('span', { class: 'muted' }, 'written ', rel(r.modified))),
-      miniStats([['neutral', 'Agents', c.agents || 0], ['bad', 'Invalid', c.claim_invalid || 0], ['warn', 'Untagged', c.untagged || 0], ['neutral', 'Devices', c.devices || 0]]),
+      miniStats([['neutral', 'Agents', c.agents || 0], ['bad', 'Claim invalid', c.claim_invalid || 0], ['warn', 'Untagged', c.untagged || 0], ['neutral', 'Devices', c.devices || 0]]),
       h('p', { class: 'ov-src-verdict' }, findings ? tone(c.claim_invalid ? 'bad' : 'warn', plural(findings, 'finding')) : tone('good', 'No findings'),
         ' ', h('span', { class: 'muted', text: plural(c.events || 0, 'event') + ' from ' + plural((r.inputs || []).length, 'input') })));
   }

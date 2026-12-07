@@ -7,10 +7,6 @@ html:has(.agent-card) { scroll-padding-top: calc(var(--top-h) + 56px); }
 
 /* ---- toolbar ---- */
 
-.agent-bar { margin-bottom: 12px; display: grid; gap: 10px; }
-.bar-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
-.bar-row .search { flex: 1 1 320px; max-width: 480px; }
-.bar-row .count { margin-left: auto; }
 .agent-bar .search input { padding-right: 34px; }
 .agent-bar .search .slash {
   position: absolute; right: 9px; top: 7px; min-width: 20px; height: 22px; padding: 0 5px; text-align: center;
@@ -34,12 +30,6 @@ html:has(.agent-card) { scroll-padding-top: calc(var(--top-h) + 56px); }
   .chip[data-cat="untagged"] svg { color: var(--untagged-bar); }
 }
 .chip.is-zero:not([aria-pressed="true"]) { color: var(--muted); }
-
-.groupby { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); }
-.groupby select {
-  height: 36px; font: inherit; color: var(--text); background: var(--surface);
-  border: 1px solid var(--border-strong); border-radius: 8px; padding: 0 8px;
-}
 
 kbd {
   font: var(--fs-xs)/18px var(--mono); padding: 0 6px; color: var(--text); background: var(--surface-2);
@@ -84,8 +74,7 @@ kbd {
 /* The id is cut once, in the middle, by the script (its two ends tell tags of one owner apart): the column keeps room for it. */
 .agent-card td .tagid { display: block; }
 @media (min-width: 721px) { .agent-card td[data-label="Tag"] { min-width: 19ch; } }
-.agent-card .cell-first .cell-reason { font-family: var(--mono); font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.agent-card .cell-first .cell-reason.cell-prose { font-family: inherit; font-size: var(--fs-sm); white-space: normal; }
+.agent-card .cell-first .cell-reason { font-size: var(--fs-sm); color: var(--muted); }
 .agent-card td[data-label="Account"] .cv > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* between a phone and a wide screen the launch mode (almost always "run") gives its room to the others */
@@ -223,11 +212,6 @@ tbody tr.detail td { padding: 16px 18px 18px; }
 }
 
 @media (max-width: 720px) {
-  .bar-row .search { flex-basis: 100%; max-width: none; }
-  .groupby { flex: 1 1 0; }
-  .groupby select { flex: 1; height: 40px; }
-  .bar-row .count { flex: 1; margin-left: 0; }
-
   html:has(.agent-card) { scroll-padding-top: 108px; }
   .agent-card thead th { position: static; }
   .agent-card table { table-layout: auto; }

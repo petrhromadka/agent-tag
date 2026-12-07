@@ -5,6 +5,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/petrhromadka/agent-tag/internal/ui"
 )
 
 // Minimum screen size; a smaller one gets a message instead of a broken
@@ -149,32 +151,57 @@ func (p *painter) onBar(st Style) Style {
 func (p *painter) header() {
 	m := p.m
 	p.c.Fill(0, 0, p.w, 1, p.th.Bar)
-	second := "Log"
-	if m.gwView {
-		second = "Gateway"
-	}
-	tabs := []struct {
-		label string
-		on    bool
-	}{{" 1 Agents ", m.tab == tabAgents}, {" 2 " + second + " ", m.tab == tabLog}, {" 3 Activity ", m.tab == tabActivity}, {p.pendingTabLabel(), m.tab == tabPending}}
+	tabs := p.tabs()
 	n := 0
 	for _, t := range tabs {
 		n += Width(t.label) + 1
 	}
 	tabX := max(0, p.w-n)
 	x := p.segs(1, 0, seg{"agent-tag top", p.onBar(p.th.Title)})
-	if dev := Sanitize(m.data.Device); dev != "" {
-		x = p.put(x+2, 0, Truncate("on "+dev, max(0, tabX-x-4), p.ascii), p.onBar(p.th.Dim))
+	// The posture is the line of the band that matters, so the device name
+	// gives way to it: the long posture and the device if both fit, else the
+	// short posture and the device, else the posture alone.
+	avail := tabX - x - 4
+	text, st := "", p.th.Dim
+	dev := Sanitize(m.data.Device)
+	if dev != "" {
+		dev = Truncate("on "+dev, 24, p.ascii)
 	}
-	if long, short, st := p.posture(); long != "" {
-		room := tabX - x - 4 - Width(p.sepBar())
-		text := long
-		if Width(text) > room {
-			text = short
+	devW := 0
+	if dev != "" {
+		devW = Width(dev) + 2
+	}
+	if long, short, pst := p.posture(); long != "" {
+		st = pst
+		sep := Width(p.sepBar())
+		for _, c := range []struct {
+			t   string
+			dev bool
+		}{{long, true}, {short, true}, {long, false}, {short, false}} {
+			need := sep + Width(c.t)
+			if c.dev {
+				need += devW
+			}
+			if need <= avail {
+				text = c.t
+				if !c.dev {
+					dev = ""
+				}
+				break
+			}
 		}
-		if Width(text) <= room {
-			p.put(x+2, 0, p.sepBar()+text, p.onBar(st))
+	}
+	if dev != "" {
+		room := avail
+		if text != "" {
+			room -= Width(p.sepBar()) + Width(text) + 2
 		}
+		if room >= Width("on x") {
+			x = p.put(x+2, 0, Truncate(dev, room, p.ascii), p.onBar(p.th.Dim))
+		}
+	}
+	if text != "" {
+		p.put(x+2, 0, p.sepBar()+text, p.onBar(st))
 	}
 	x = tabX
 	for _, t := range tabs {
@@ -184,6 +211,43 @@ func (p *painter) header() {
 		}
 		x = p.put(x, 0, t.label, st) + 1
 	}
+}
+
+// tab is one tab of the header: its label and whether it is the one showing.
+type tab struct {
+	label string
+	on    bool
+}
+
+// tabs are the tab labels of the header. They carry the names the dashboard's
+// navigation and pages use: Agents, Launch log (Gateway on the gateway view),
+// Activity timeline and Approvals. A terminal too narrow for the long names
+// to leave the title and the posture room gets the shorter forms: first
+// "Activity", then "Log" as well.
+func (p *painter) tabs() []tab {
+	m := p.m
+	logWord := "Launch log"
+	if m.gwView {
+		logWord = "Gateway"
+	}
+	forms := [][3]string{
+		{logWord, "Activity timeline", "Approvals"},
+		{logWord, "Activity", "Approvals"},
+		{map[bool]string{true: "Gateway", false: "Log"}[m.gwView], "Activity", "Approvals"},
+	}
+	var tabs []tab
+	for _, f := range forms {
+		tabs = []tab{{" 1 Agents ", m.tab == tabAgents}, {" 2 " + f[0] + " ", m.tab == tabLog}, {" 3 " + f[1] + " ", m.tab == tabActivity}, {p.approvalsTabLabel(f[2]), m.tab == tabPending}}
+		n := 0
+		for _, t := range tabs {
+			n += Width(t.label) + 1
+		}
+		// "agent-tag top  on <device>  | <posture>" needs about 44 columns to say anything.
+		if p.w-n >= 44 {
+			break
+		}
+	}
+	return tabs
 }
 
 func (p *painter) sepBar() string {
@@ -698,7 +762,7 @@ func (p *painter) purpose(a *Agent) string {
 	case a.enforceWord() != "":
 		return Sanitize(a.enforceWord())
 	case a.Class == ClassInvalid && a.Reason != "":
-		return Sanitize(a.Reason)
+		return Sanitize(ui.ReasonTitle(a.Reason))
 	case a.Purpose != "":
 		return Sanitize(a.Purpose)
 	}
@@ -794,20 +858,20 @@ func eventDetail(e *Event, ascii bool) string {
 			parts = append(parts, "exit "+strconv.Itoa(e.Exit))
 		}
 	case "refused":
-		parts = append(parts, e.Reason)
+		parts = append(parts, ui.ReasonTitle(e.Reason))
 		if e.Detail != "" {
 			parts = append(parts, e.Detail)
 		}
 	case "config":
-		parts = append(parts, e.Reason, e.Detail)
+		parts = append(parts, ui.ReasonTitle(e.Reason), e.Detail)
 	case "enforced":
-		parts = append(parts, e.Reason, e.Outcome+" ("+e.Action+")")
+		parts = append(parts, enforceReason(e.Reason), e.Outcome+" ("+e.Action+")")
 		if e.TagID != "" {
 			parts = append(parts, "tag "+ShortID(e.TagID, ascii))
 		}
 	case "agent-start", "agent-change", "agent-stop":
 		if e.Reason != "" {
-			parts = append(parts, e.Reason)
+			parts = append(parts, ui.ReasonTitle(e.Reason))
 		}
 		if e.TagID != "" {
 			parts = append(parts, "tag "+ShortID(e.TagID, ascii))

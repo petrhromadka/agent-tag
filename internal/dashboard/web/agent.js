@@ -29,7 +29,7 @@
     return h('ol', { class: 'ag-timeline' }, recs.slice().reverse().map((r) => h('li', { 'data-event': r.event },
       h('span', { class: 'ag-tl-dot', 'aria-hidden': 'true' }),
       h('span', { class: 'ag-tl-text' }, h('strong', { text: r.event }), ' ',
-        h('span', { class: 'muted', text: [r.agent, r.owner, r.reason, r.exit_code != null ? 'exit code ' + r.exit_code : ''].filter(Boolean).join(' · ') })),
+        h('span', { class: 'muted', text: [r.agent, r.owner, r.reason ? AT.reasonTitle(r.reason) : '', r.exit_code != null ? 'exit code ' + r.exit_code : ''].filter(Boolean).join(' · ') })),
       timeEl(r.time))));
   }
 

@@ -10,7 +10,7 @@
 
 (() => {
   const AT = window.AT;
-  const { h, icon, tone, parse, ago, timeEl, shortId, plural, api, root, pageHead, emptyState } = AT;
+  const { h, icon, tone, parse, ago, timeEl, shortId, plural, api, root, pageHead, emptyState, copyButton } = AT;
 
   const SURFACE = { hook: 'Tool call', gateway: 'Gateway route' };
 
@@ -41,7 +41,8 @@
   }
 
   // A request row. Pending rows end with the approve command; approved rows say until when.
-  function requestRow(r) {
+  function requestRow(r, opts) {
+    const compact = !!(opts && opts.compact);
     const approved = r.state === 'approved';
     const now = Date.now();
     const meta = [];
@@ -72,12 +73,14 @@
         r.once ? ' · one use' : '', r.approved_by ? ' · approver key ' + r.approved_by : ''));
     } else {
       if (r.previous) lines.push(h('span', { class: 'ap-prev muted', text: 'An earlier approval no longer counts: ' + r.previous + '.' }));
-      lines.push(AT.cmdBlock(r.command + ' --ttl 10m', 'the approve command'));
+      // The Overview lists a waiting request in two lines and a button; the Approvals page shows the command itself.
+      if (compact) lines.push(h('span', { class: 'ap-copyline' }, copyButton(r.command + ' --ttl 10m', 'the approve command'), h('span', { class: 'muted small', text: 'agent-tag approve ' + shortId(r.request) })));
+      else lines.push(AT.cmdBlock(r.command + ' --ttl 10m', 'the approve command'));
     }
     // #/approvals?r=<request id> (a link from the timeline) lands on this row.
-    return h('li', { class: 'ap-row', id: 'ap-' + r.request, tabindex: '-1', 'data-state': r.state, 'data-surface': r.surface, 'data-target': r.request === targetId() ? '' : null },
+    return h('li', { class: 'ap-row' + (compact ? ' ap-compact' : ''), id: compact ? null : 'ap-' + r.request, tabindex: '-1', 'data-state': r.state, 'data-surface': r.surface, 'data-target': r.request === targetId() ? '' : null },
       h('div', { class: 'ap-badges' }, state, h('span', { class: 'ap-surface muted', text: SURFACE[r.surface] || r.surface })),
-      h('div', { class: 'ap-text' }, lines, asked));
+      h('div', { class: 'ap-text' }, lines, compact ? null : asked));
   }
 
   function howTo(dir) {

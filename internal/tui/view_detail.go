@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/petrhromadka/agent-tag/internal/framework"
+	"github.com/petrhromadka/agent-tag/internal/ui"
 )
 
 // labelW is the width of the label column of the detail pane.
@@ -50,7 +51,7 @@ func (p *painter) agentDetail(a *Agent) []dline {
 	}
 	out = append(out, dline{label: "verdict", badge: a.Class.Symbol(p.ascii) + " " + a.Class.Label(), badgeSt: p.th.Badge[a.Class],
 		value: meaning + " " + verdictWord(a), st: n})
-	if why := p.join(a.Reason, a.Detail); why != "" {
+	if why := p.join(reasonWords(a.Reason), a.Detail); why != "" {
 		st := n
 		if a.Class == ClassInvalid {
 			st = p.th.Class[ClassInvalid]
@@ -194,7 +195,7 @@ func (p *painter) enforceLines(a *Agent) []dline {
 		if strings.HasPrefix(e.Reason, "ssf:") && e.Detail != "" {
 			// A received Shared Signals event: the detail already says "SSF: session-revoked from <issuer>".
 			out = append(out, dline{label: "because", value: Sanitize(e.Detail), st: p.th.Normal})
-		} else if v := p.join(Sanitize(e.Reason), Sanitize(e.Detail)); v != "" {
+		} else if v := p.join(Sanitize(enforceReasonWords(e.Reason)), Sanitize(e.Detail)); v != "" {
 			out = append(out, dline{label: "because", value: strings.Replace(v, p.sep(), ": ", 1), st: p.th.Normal})
 		}
 		return out
@@ -232,8 +233,8 @@ func (p *painter) eventDetail(e *Event) []dline {
 		out = append(out, dline{label: "verdict", badge: e.Class.Symbol(p.ascii) + " " + e.Class.Label(), badgeSt: p.th.Badge[e.Class], value: e.Class.Meaning() + " " + verdictWord(&Agent{Verdict: e.Verdict}), st: n})
 	}
 	if e.Kind == "refused" {
-		out = append(out, dline{label: "why", value: p.join(e.Reason, e.Detail), st: p.th.Class[ClassInvalid]})
-	} else if why := p.join(e.Reason, e.Detail); why != "" {
+		out = append(out, dline{label: "why", value: p.join(reasonWords(e.Reason), e.Detail), st: p.th.Class[ClassInvalid]})
+	} else if why := p.join(reasonWords(e.Reason), e.Detail); why != "" {
 		out = append(out, dline{label: "why", value: strings.Replace(why, p.sep(), ": ", 1), st: n})
 	}
 	if e.Kind == "enforced" {
@@ -296,7 +297,7 @@ func (p *painter) gatewayDetail(r gwRow) []dline {
 	l := r.launch
 	var out []dline
 	if l.HasClass {
-		out = append(out, dline{label: "verdict", badge: l.Class.Symbol(p.ascii) + " " + l.Class.Label(), badgeSt: p.th.Badge[l.Class], value: p.join(l.Class.Meaning(), l.Reason), st: n})
+		out = append(out, dline{label: "verdict", badge: l.Class.Symbol(p.ascii) + " " + l.Class.Label(), badgeSt: p.th.Badge[l.Class], value: p.join(l.Class.Meaning(), ui.ReasonTitle(l.Reason)), st: n})
 	} else {
 		out = append(out, dline{label: "verdict", value: "the launch is not in the telemetry or the launch log", st: p.th.Warn})
 	}
@@ -619,7 +620,7 @@ func (p *painter) helpBox() {
 	moveFind := []seg2{
 		head("Move"),
 		k(arrows, "select a row; PgUp PgDn page, Home End jump"),
-		k("Tab  1 2 3 4", "Agents, Log, Activity and Pending tabs"),
+		k("Tab  1 2 3 4", "Agents, Launch log, Activity timeline and Approvals tabs"),
 		k("Enter  d", "full detail of the selected row; [ ] step through rows"),
 		head("Find"),
 		k("s  S", "sort the agents by the next column; reverse it"),

@@ -38,17 +38,7 @@ button.tile[aria-pressed="true"] {
 }
 .tg-legend-list dd { margin: 0; color: var(--muted); }
 
-/* ---- filters ---- */
-
-.tg-bar { align-items: flex-end; }
-.tg-bar .search { flex: 1 1 240px; max-width: 340px; }
-.tg-fsel { display: flex; flex-direction: column; gap: 3px; flex: 0 1 auto; min-width: 0; }
-.tg-fsel label { color: var(--muted); font-size: var(--fs-xs); font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase; }
-.tg-fsel select { max-width: 220px; min-width: 120px; padding-right: 6px; cursor: pointer; }
-.tg-fsel select:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
-.tg-fsel.narrow-only { display: none; }
-.tg-meta { display: flex; align-items: center; gap: 12px; margin: 0 0 10px; min-height: 32px; }
-.tg-meta .count { margin: 0; }
+/* ---- filters: the bar is the .fbar of filters.css ---- */
 
 /* ---- table ---- */
 
@@ -126,12 +116,6 @@ tbody.tg-group + tbody.tg-group { border-top: 0; }
 
 @media (max-width: 720px) {
   .tg-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .tg-bar { align-items: stretch; }
-  .tg-bar .search { max-width: none; flex-basis: 100%; }
-  .tg-fsel { flex: 1 1 calc(50% - 8px); }
-  .tg-fsel select { max-width: none; width: 100%; }
-  .tg-fsel.narrow-only { display: flex; }
-  .tg-meta { flex-wrap: wrap; }
   .tg-legend-list { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .tg-legend-list dd { margin-bottom: 8px; }
   .tg-group-row th { display: block; }

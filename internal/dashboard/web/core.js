@@ -23,6 +23,7 @@
 //   errorBox(err)                     the load error banner (class error-box; the router removes it).
 //   skeleton(kind, n)                 loading placeholder. kind: lines (default), tiles, rows, card.
 //   toolbar(...kids)                  filter row: searchBox, chipGroup, button, count, .toolbar-end.
+//   filterBar({search, selects, chips, count, views, end, onClear})   the one filter bar of the list pages (see its section); filterSelect(label, select, {view}) and filterChips(label, el) make its parts.
 //   filterToggle(foldEls)             {el, setActive(n)}: the "Filters" button of a phone. Put el next to the search box; the
 //                                     elements in foldEls stay where they are on wide screens and fold away under 720px.
 //   button(label, onClick, {primary, ghost, icon, href, title})   .btn button or link.
@@ -131,11 +132,11 @@
   // The five kinds of agent, worst first. "Verified" in the reconciler
   // includes the agents that are mine; the dashboard splits them.
   const CATS = [
-    { key: 'claim-invalid', label: 'Claim invalid', short: 'Invalid', icon: 'x', help: 'Claims a tag it has no right to' },
-    { key: 'untagged', label: 'Untagged', short: 'Untagged', icon: 'bang', help: 'A known agent that runs with no tag' },
-    { key: 'other-owner', label: 'Other owner', short: 'Other owner', icon: 'diamond', help: 'A valid tag of another trusted owner' },
-    { key: 'verified', label: 'Verified', short: 'Verified', icon: 'ring', help: 'A valid tag of a key you trust' },
-    { key: 'mine', label: 'Mine', short: 'Mine', icon: 'check', help: 'A valid tag of your own key' },
+    { key: 'claim-invalid', label: 'Claim invalid', icon: 'x', help: 'Claims a tag it has no right to' },
+    { key: 'untagged', label: 'Untagged', icon: 'bang', help: 'A known agent that runs with no tag' },
+    { key: 'other-owner', label: 'Other owner', icon: 'diamond', help: 'A valid tag of another trusted owner' },
+    { key: 'verified', label: 'Verified', icon: 'ring', help: 'A valid tag of a key you trust' },
+    { key: 'mine', label: 'Mine', icon: 'check', help: 'A valid tag of your own key' },
   ];
   const CAT = Object.fromEntries(CATS.map((c, i) => [c.key, { ...c, rank: i }]));
 
@@ -163,14 +164,61 @@
     gone: ['', 'gone first', 'It exited before it was signalled.'],
     skipped: ['warn', 'skipped', 'The agent-tag process that enforces runs inside it, so it was not stopped.'],
   };
-  const ENFORCE_WHY = { revoked: 'Revoked', expired: 'Expired', 'not-yet-valid': 'Not yet valid', untagged: 'Untagged' };
+  // ---------- reasons ----------
+
+  // The words for a reason code (internal/ui/reasons.go, written into reasons.js): a short title for a chip, a
+  // cell or a row, and a sentence for a detail panel. The code is for a tooltip (reasonEl) and for a <code> in
+  // a detail panel (reasonCode); a screen does not ask a person to know it. A code that is not in the table
+  // reads as plain words, never as the code: "device-not-listed" is "Device not listed".
+  const REASON_ROWS = window.ATReasons || {};
+
+  function reasonHumanize(code) {
+    const s = String(code).replace(/[-_]+/g, ' ').replace(/:\s*/g, ': ').trim();
+    return s.charAt(0).toUpperCase() + s.slice(1);
+  }
+
+  function reasonRow(code) {
+    if (!code) return null;
+    if (REASON_ROWS[code]) return REASON_ROWS[code];
+    if (code.startsWith('ssf:')) return REASON_ROWS.ssf || null;
+    if (code.startsWith('config:')) return REASON_ROWS.config || null;
+    if (code.startsWith('binding-mismatch')) return ['Does not match its tag', 'The tag is bound to something this process does not match.'];
+    return null;
+  }
+
+  function reasonTitle(code) {
+    if (!code) return '';
+    if (/\s/.test(code)) return code; // a sentence (the cause of a refused launch), not a code
+    if (code.startsWith('ssf:')) return 'Shared Signals: ' + reasonHumanize(code.slice(4)).toLowerCase();
+    const r = reasonRow(code);
+    return r ? r[0] : reasonHumanize(code);
+  }
+
+  function reasonText(code) {
+    const r = reasonRow(code);
+    return r ? r[1] : '';
+  }
+
+  // reasonEl: the title of a reason as text, with the code in the tooltip.
+  function reasonEl(code, cls) {
+    return h('span', { class: cls || 'reason', title: code, text: reasonTitle(code) });
+  }
+
+  // reasonCode: the code itself, for the detail of a row. Always a <code>.
+  function reasonCode(code) {
+    return h('code', { class: 'reason-code', text: code });
+  }
+
+  // The same for a finding code (a badge or a row title): AT.findingTitle, AT.findingText.
+  const FINDING_ROWS = window.ATFindings || {};
+  const findingTitle = (code) => (FINDING_ROWS[code] ? FINDING_ROWS[code][0] : code ? reasonHumanize(code) : '');
+  const findingText = (code) => (FINDING_ROWS[code] ? FINDING_ROWS[code][1] : '');
 
   function enforceWhy(reason) {
     if (!reason) return 'Not valid';
-    if (ENFORCE_WHY[reason]) return ENFORCE_WHY[reason];
-    // A Shared Signals event that this machine received: "ssf:session-revoked" reads "SSF: session-revoked".
-    if (reason.startsWith('ssf:')) return 'SSF: ' + reason.slice(4);
-    return reason.startsWith('binding-mismatch') ? 'Binding mismatch' : reason;
+    // The verdict word, not the gateway's "No tag": an agent that the policy puts in scope for being untagged.
+    if (reason === 'untagged') return 'Untagged';
+    return reasonTitle(reason);
   }
 
   // enforceInfo describes the enforcement state of an agent row for a badge: null when its tag holds.
@@ -317,13 +365,16 @@
 
   // route reads the hash: #/<page>[/<argument>][?<filters>]. #/agent/<launch id> is the activity timeline of a
   // launch (the page of a running agent is #/agent?k=...).
+  const ALIASES = { log: 'launches', 'launch-log': 'launches', pending: 'approvals', reconcile: 'report', activity: 'agent', 'activity-timeline': 'agent', gw: 'gateway' };
   function route() {
     const hash = location.hash.replace(/^#\/?/, '');
     const [path, query] = hash.split('?');
     const [seg, rest] = path.split('/');
     let arg = rest || '';
     try { arg = decodeURIComponent(arg); } catch (e) { arg = ''; }
-    let name = AT.routes[seg] ? seg : 'overview';
+    // Older and plainer names of the pages stay good as addresses: #/log and #/launch-log are the Launch log, #/pending the
+    // Approvals, #/reconcile the Reconcile report, #/activity the Activity timeline of a launch (#/activity/<launch id>).
+    let name = AT.routes[ALIASES[seg] || seg] ? ALIASES[seg] || seg : 'overview';
     if (name === 'agent' && arg) name = 'timeline';
     return { name, arg, params: new URLSearchParams(query || '') };
   }
@@ -490,11 +541,60 @@
     };
   }
 
+  // ---------- the filter bar ----------
+
+  // One component for the list pages (Agents, Tags, Launch log, Hosts, Gateway): the same rows in the same
+  // places, so a person who has used one has used them all.
+  //
+  //   search     the search box (searchBox(), or the agents' own)         row 1, first
+  //   selects    filterSelect()s: one for each dimension with many values  row 1, label above in sentence case
+  //   chips      filterChips()s: a dimension of up to six values, counts   row 2
+  //   count      the result count (p.count), left of the footer           row 3
+  //   views      filterSelect(..., {view: true}): Group by, Sort by         row 3, right
+  //   end        more controls of the footer: the density toggle            row 3, right
+  //   onClear    what "Clear filters" does; the button shows while setActive(n) has n > 0
+  //
+  // A phone folds the selects, chips and views behind one "Filters" button (filterToggle). Returns
+  // {el, setActive(n), clear} where clear is the "Clear filters" button (hidden while no filter is on).
+  function filterSelect(label, sel, o) {
+    if (!sel.id) sel.id = 'fs-' + Math.random().toString(36).slice(2, 8);
+    const opt = o || {};
+    return h('div', { class: 'f-sel' + (opt.view ? ' f-view' : '') + (opt.phoneOnly ? ' f-phone' : ''), 'data-f': opt.key || null },
+      h('label', { for: sel.id, text: label }), sel);
+  }
+
+  // filterChips puts a chip group (chipGroup().el or one of a page's own) under a small label.
+  function filterChips(label, el, ...more) {
+    return h('div', { class: 'f-chips' }, h('span', { class: 'f-chips-l', text: label }), el, more);
+  }
+
+  function filterBar(o) {
+    const selects = (o.selects || []).filter(Boolean);
+    const chips = (o.chips || []).filter(Boolean);
+    const views = (o.views || []).filter(Boolean);
+    const toggle = filterToggle([...selects, ...chips, ...views]);
+    const clear = h('button', { type: 'button', class: 'btn f-clear', hidden: true, text: 'Clear filters' });
+    if (o.onClear) clear.addEventListener('click', o.onClear);
+    const rows = [h('div', { class: 'fbar-row fbar-main' }, o.search, toggle.el, selects)];
+    if (chips.length) rows.push(h('div', { class: 'fbar-row fbar-chips' }, chips));
+    rows.push(h('div', { class: 'fbar-row fbar-foot' }, h('div', { class: 'fbar-sum' }, o.count, clear), h('div', { class: 'fbar-end' }, views, o.end || [])));
+    return {
+      el: h('div', { class: 'fbar' }, rows),
+      clear,
+      toggle,
+      setActive(n) {
+        toggle.setActive(n);
+        clear.hidden = !n;
+      },
+    };
+  }
+
   function statTile(o) {
     const kids = [h('div', { class: 'tile-n', text: o.value }),
       h('div', { class: 'tile-l' }, o.icon ? icon(o.icon, 14) : null, o.label),
       o.sub ? h('div', { class: 'tile-sub', text: o.sub }) : null];
-    const attrs = { class: 'tile', 'data-cat': o.cat || null, title: o.title };
+    // A tile that counts nothing is quiet: its number is muted, so the tiles with something in them stand out.
+    const attrs = { class: 'tile' + (Number(o.value) === 0 ? ' is-zero' : ''), 'data-cat': o.cat || null, title: o.title };
     return o.href ? h('a', { ...attrs, href: o.href }, kids) : h('div', attrs, kids);
   }
 
@@ -800,6 +900,9 @@
     button,
     toolbar,
     filterToggle,
+    filterSelect,
+    filterChips,
+    filterBar,
     statTile,
     meter,
     sparkline,
@@ -810,6 +913,12 @@
     toast,
     navCount,
     noticeIcon,
+    reasonTitle,
+    reasonText,
+    reasonEl,
+    reasonCode,
+    findingTitle,
+    findingText,
     pageKeys: [],
   };
 })();

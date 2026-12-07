@@ -105,9 +105,10 @@
       const sortId = 'host-sort';
       const sortSel = h('select', { id: sortId }, Object.keys(SORT_LABEL).map((k) => h('option', { value: k, text: SORT_LABEL[k], selected: k === view.sort })));
       sortSel.addEventListener('change', () => { view.sort = sortSel.value; view.dir = 'asc'; renderList(); });
-      const sortBox = h('div', { class: 'groupby sortby' }, h('label', { for: sortId, text: 'Sort by' }), sortSel);
-      const toggle = AT.filterToggle([verdicts.el, stales.el, sortBox]);
-      const toolbar = h('div', { class: 'fl-toolbar' }, search, toggle.el, verdicts.el, stales.el, sortBox, count, AT.densityToggle());
+      const sortBox = AT.filterSelect('Sort by', sortSel, { view: true, phoneOnly: true });
+      const toggle = AT.filterBar({ search, chips: [AT.filterChips('Verdict', verdicts.el), AT.filterChips('Last report', stales.el)], views: [sortBox], count, end: [AT.densityToggle()],
+        onClear: () => { view.q = ''; view.v = ''; view.stale = ''; view.limit = PAGE; search.querySelector('input').value = ''; renderList(); } });
+      const toolbar = toggle.el;
 
       const cols = [['host', 'Host'], ['seen', 'Last report'], ['status', 'Status'], ['attention', 'Verdicts'], ['spark', '14 days'], ['gw', 'Gateway']];
       const heads = cols.map(([c, label]) => (SORTS[c] ? sortHeader(c, label, view, (col) => {
@@ -157,7 +158,7 @@
       for (const th of list.heads) if (th._update) th._update();
       list.sortSel.value = view.sort;
       list.count.textContent = rows.length === hosts.length ? plural(hosts.length, 'host') : rows.length + ' of ' + plural(hosts.length, 'host');
-      list.toggle.setActive((view.v ? 1 : 0) + (view.stale ? 1 : 0));
+      list.toggle.setActive((view.q ? 1 : 0) + (view.v ? 1 : 0) + (view.stale ? 1 : 0));
       // A column that no host has anything in (no host sent gateway traffic) is left out, and the page says so.
       const noGw = !hosts.some((r) => r.has_gateway);
       list.table.classList.toggle('no-gw', noGw);
@@ -203,7 +204,7 @@
       const agentTable = agents.length ? h('div', { class: 'table-wrap' }, h('table', {}, h('caption', { class: 'sr-only', text: 'Agents in the newest report of the host' }),
         h('thead', {}, h('tr', {}, ['Verdict', 'Agent', 'Process', 'Owner and tag', 'Account'].map((c) => h('th', { scope: 'col', text: c })))),
         h('tbody', {}, agents.slice(0, 300).map((a) => h('tr', {},
-          td('Verdict', [badge(a.verdict), a.reason ? h('div', { class: 'cell-reason', text: a.reason }) : null], 'cell-first'),
+          td('Verdict', [badge(a.verdict), a.reason ? AT.reasonEl(a.reason, 'cell-reason') : null], 'cell-first'),
           td('Agent', h('div', { class: 'cell-main', text: a.agent })),
           td('Process', [h('div', { text: a.process || '' }), h('div', { class: 'cell-sub', text: 'pid ' + a.pid })]),
           td('Owner and tag', [h('div', { text: a.owner || '' }), a.tag_id ? h('div', { class: 'cell-sub tagid', title: a.tag_id, text: shortId(a.tag_id) }) : null]),

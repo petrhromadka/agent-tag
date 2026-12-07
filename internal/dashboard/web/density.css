@@ -46,7 +46,7 @@
   html[data-density="compact"] .gw-table .badge { flex: none; }
   html[data-density="compact"] .gw-table .expand { width: 24px; height: 24px; }
   html[data-density="compact"] .gw-reqhead { margin-bottom: 8px; }
-  html[data-density="compact"] .gw-toolbar { margin-bottom: 6px; }
+  html[data-density="compact"] .fbar { gap: 6px; margin-bottom: 8px; }
 
   /* ---------- Launch log: the rows of a day ---------- */
 

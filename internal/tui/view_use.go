@@ -3,6 +3,8 @@ package tui
 import (
 	"strconv"
 	"strings"
+
+	"github.com/petrhromadka/agent-tag/internal/ui"
 )
 
 // The use view of the gateway tab: how much of each quota a tag has used,
@@ -143,7 +145,7 @@ func (p *painter) gatewayUseList(y0, listH int) {
 				head, hst = "! observed", p.th.Warn
 			}
 			x := p.segs(2, y, seg{Pad(head, 10, false, p.ascii), hst})
-			x = p.segs(x+2, y, seg{Sanitize(d.Reason), p.th.Normal})
+			x = p.segs(x+2, y, seg{Sanitize(ui.ReasonTitle(d.Reason)), p.th.Normal})
 			if d.Rule != "" {
 				x = p.segs(x+2, y, seg{Sanitize(d.Rule), p.th.Dim})
 			}
@@ -232,7 +234,7 @@ func (p *painter) useDetail(r gwRow) []dline {
 	n := p.th.Normal
 	if d := r.denial; d != nil {
 		out := []dline{
-			{label: "refusals", badge: p.refusedSymbol() + " refused", badgeSt: p.th.Class[ClassInvalid], value: Sanitize(d.Reason), st: n},
+			{label: "refusals", badge: p.refusedSymbol() + " refused", badgeSt: p.th.Class[ClassInvalid], value: Sanitize(reasonWords(d.Reason)), st: n},
 		}
 		if d.Rule != "" {
 			out = append(out, dline{label: "rule", value: Sanitize(d.Rule), st: n})

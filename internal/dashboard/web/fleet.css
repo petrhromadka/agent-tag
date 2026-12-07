@@ -147,9 +147,6 @@ a.fl-row:focus-visible { outline-offset: -3px; border-radius: 0; }
 
 /* ---- the hosts table ---- */
 
-.fl-toolbar { display: flex; flex-wrap: wrap; gap: 10px var(--sp-3); align-items: center; margin-bottom: var(--sp-3); }
-.fl-toolbar .chips { margin-right: 4px; }
-.fl-toolbar-sep { width: 1px; height: 24px; background: var(--border-strong); margin: 0 4px; }
 .fl-host { display: block; min-width: 0; }
 /* a host name breaks at its dots, not at the hyphen of host-0202 */
 .fl-host a { font-weight: 650; white-space: nowrap; }
@@ -222,7 +219,6 @@ a.fl-row:focus-visible { outline-offset: -3px; border-radius: 0; }
   .fl-chart text { font-size: 14px; }
   .fl-chartbar .chips { margin-left: 0; }
   .fl-chartfoot .btn { margin-left: 0; }
-  .fl-toolbar-sep { display: none; }
   .fl-pick select { min-width: 0; width: 100%; }
   .fl-pick > div { flex: 1 1 calc(50% - 12px); min-width: 9em; }
   .fl-pick .chips { margin-left: 0; flex: 1 1 100%; }

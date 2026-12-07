@@ -263,7 +263,7 @@ notification failed. Neither alert changes what enforcement does.
 **Where it shows.** `top` and the dashboard show the state on every agent whose tag no longer holds,
 before and after watch acted: `Revoked · not enforced` (nothing acts on it yet), `reported`,
 `stopped`, `not permitted`, `still running` ([Top](top.md#enforcement-state),
-[Dashboard](dashboard.md#enforcement-state)). The `enforced` records are in the Log tab and the Launch
+[Dashboard](dashboard.md#enforcement-state)). The `enforced` records are in the Launch log tab and the Launch
 log page.
 
 ![The dashboard's detail of an agent that runs on a revoked tag](img/enforce/agents-enforce-light.png)

@@ -1,10 +1,10 @@
- agent-tag top  on build-1  │ × 0/7 accounted for      1 Agents   2 Log   3 Activity   4 Pending 3
+ agent-tag top  │ × 0/7 accounted for         1 Agents   2 Launch log   3 Activity   4 Approvals 3
  ✓ 2 mine   ◇ 1 other   × 2 invalid   ! 2 untagged   ⚠ 3 lapsed   ▚▚▚▚▚░░░░░▒▒█████    sort verdict
 ─ detail (Enter or Esc goes back) ──────────────────────────────────────────────────────────── 1/7 ─
   verdict   ✓ mine  the claim held when the agent started, and its tag no longer holds (verified)
   enforce   reported (report mode) 2026-12-05 11:59:20
-  because   revoked: the tag was revoked at 2026-12-05T11:58:30Z, while the agent runs; report
-            mode: the agent was not stopped
+  because   Tag revoked (revoked): the tag was revoked at 2026-12-05T11:58:30Z, while the agent
+            runs; report mode: the agent was not stopped
   tag       agt2_56475aa75463474c0285df5dbf2bcab7_9f2c41d07be3a815
   owner     Platform team · agent release-bot · for release automation
   process   claude pid 4243 · started 2026-12-05 09:46:00 (2h14m ago) · account builder (1001)

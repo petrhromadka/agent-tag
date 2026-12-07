@@ -23,7 +23,7 @@
   }
 
   function launchSub(r) {
-    return [r.tag_id ? shortId(r.tag_id) : '', r.launch && r.launch !== 'run' ? r.launch : '', r.reason, r.verdict].filter(Boolean).join(' · ') || r.command || '';
+    return [r.tag_id ? shortId(r.tag_id) : '', r.launch && r.launch !== 'run' ? r.launch : '', r.reason ? AT.reasonTitle(r.reason) : '', r.verdict ? (CAT[r.verdict] ? CAT[r.verdict].label : r.verdict) : ''].filter(Boolean).join(' · ') || r.command || '';
   }
 
   // ---------- time and number formatting ----------
@@ -165,13 +165,18 @@
       title: recv ? 'A Shared Signals event (a Security Event Token) that this machine received.' : 'A Shared Signals event (a Security Event Token) that agent-tag sent to a receiver.' };
   }
 
+  // reasonDetail is a reason for a detail panel: its words, then the code in a <code>.
+  function reasonDetail(code) {
+    return code ? [h('strong', { text: AT.reasonTitle(code) }), ' ', AT.reasonCode(code)] : '';
+  }
+
   // describe says how a row looks: badge, outcome text and the second line.
   function describe(it, now) {
     const m = it.m;
     if (it.kind === 'refused') return { label: 'Refused', tone: 'bad', ic: 'x', out: '', line2: m.reason || 'no reason recorded', refused: true };
     if (it.kind === 'enforced') {
       const e = ENFORCED[m.outcome] || { label: m.outcome || 'Enforced', tone: 'warn', ic: 'bang', text: '' };
-      return { label: e.label, tone: e.tone, ic: e.ic, out: m.action ? m.action + ' mode' : '', line2: [ssfReason(m.reason) && m.detail ? m.detail : m.reason, m.agent_pid ? 'pid ' + m.agent_pid : ''].filter(Boolean).join(' · '), enforced: true, title: e.text };
+      return { label: e.label, tone: e.tone, ic: e.ic, out: m.action ? m.action + ' mode' : '', line2: [ssfReason(m.reason) && m.detail ? m.detail : AT.reasonTitle(m.reason), m.agent_pid ? 'pid ' + m.agent_pid : ''].filter(Boolean).join(' · '), enforced: true, title: e.text };
     }
     if (it.kind === 'config') {
       const n = Math.max(m.config_total || 0, (m.config || []).length);
@@ -179,7 +184,7 @@
       return { label: 'Config gate', tone: 'warn', ic: 'bang', out: plural(n, 'artifact') + ' on no allow-list', line2: first ? first.scope + ' ' + first.kind + ' ' + first.name + ' (' + first.source + ')' : 'config', title: 'The launch went ahead (gate ' + (m.gate || 'report') + '); these artifacts of the agent\'s configuration are on no allow-list of a trusted owner.' };
     }
     if (it.kind === 'attach') return { label: 'Attached', tone: 'other', ic: 'diamond', out: m.agent_pid ? 'to pid ' + m.agent_pid : '', line2: m.command || m.kind || '' };
-    if (it.kind === 'watch') return { label: WATCH_LABEL[it.rec.event] || it.rec.event, tone: '', ic: 'ring', out: '', line2: [m.reason, m.agent_pid ? 'pid ' + m.agent_pid : ''].filter(Boolean).join(' · '), watch: true };
+    if (it.kind === 'watch') return { label: WATCH_LABEL[it.rec.event] || it.rec.event, tone: '', ic: 'ring', out: '', line2: [AT.reasonTitle(m.reason), m.agent_pid ? 'pid ' + m.agent_pid : ''].filter(Boolean).join(' · '), watch: true };
     if (it.kind === 'ssf') return ssfDescribe(it.rec);
     if (it.kind === 'other') return { label: it.rec.event, tone: '', ic: 'ring', out: '', line2: m.command || '' };
     const line2 = m.command || [basename(m.exe_path), m.kind].filter(Boolean).join(' ');
@@ -249,14 +254,14 @@
     if (it.kind === 'enforced') {
       const e = ENFORCED[m.outcome] || { text: '' };
       when.push(['Outcome', h('strong', { text: m.outcome || 'unknown' })], ['What it means', e.text],
-        ['Mode', m.action], ['Why', m.reason], ['Explanation', m.detail], ['Verdict at the launch', verdictBadge(m)], ['Processes', (m.pids || []).length ? 'pid ' + m.pids.join(', ') : '']);
+        ['Mode', m.action], ['Why', reasonDetail(m.reason)], ['Explanation', m.detail], ['Verdict at the launch', verdictBadge(m)], ['Processes', (m.pids || []).length ? 'pid ' + m.pids.join(', ') : '']);
     }
     if (it.kind === 'ssf') {
       const recv = m.event === 'ssf-receive';
       when.push(['Outcome', h('strong', { text: m.outcome || 'unknown' })], ['Event', m.reason], [recv ? 'Transmitter' : 'Receiver', recv ? m.issuer : m.receiver, { mono: true }],
         [recv ? 'Received by' : 'Delivery', m.action], ['Explanation', m.detail], ['SET id (jti)', m.jti, { mono: true, copy: m.jti, what: 'jti' }]);
     }
-    if (it.kind === 'watch') when.push(['Verdict', verdictBadge(m)], ['Reason', m.reason], ['Explanation', m.detail], ['Mine', m.mine ? 'yes, a tag of one of your keys' : '']);
+    if (it.kind === 'watch') when.push(['Verdict', verdictBadge(m)], ['Reason', reasonDetail(m.reason)], ['Explanation', m.detail], ['Mine', m.mine ? 'yes, a tag of one of your keys' : '']);
     if (it.kind !== 'ssf') when.push(['Launch mode', m.launch || (it.kind === 'watch' ? '' : 'run')], ['Gateway', m.gateway, { mono: true }]);
     if (it.kind !== 'watch' && it.kind !== 'ssf') when.push(['Launch ID', m.launch_id, { mono: true, copy: m.launch_id, what: 'launch id' }]);
     if (m.launch_id) when.push(['Activity', h('a', { href: '#/agent/' + encodeURIComponent(m.launch_id), text: 'Open the activity timeline' })]);
@@ -292,15 +297,36 @@
 
   // ---------- activity strip ----------
 
-  function bucketSize(span) { return span <= 12 * HOUR ? 15 * MIN : span <= 10 * DAY ? HOUR : DAY; }
+  // The bin is chosen from the span of the data, not fixed: the smallest of these that draws at most MAX_BINS bars.
+  // Two minutes of data are 5 second bars, not one block of 15 minutes; a month of data is days.
+  const BIN_SIZES = [1e3, 5e3, 15e3, 30e3, MIN, 5 * MIN, 15 * MIN, HOUR, 6 * HOUR, DAY];
+  const MAX_BINS = 96;
+  const MIN_BINS = 24;
+  function bucketSize(span) {
+    for (const s of BIN_SIZES) if (span / s <= MAX_BINS) return s;
+    return DAY;
+  }
 
   function bucketBase(t0, size) {
     const a = new Date(t0);
-    if (size === DAY) a.setHours(0, 0, 0, 0);
-    else if (size === HOUR) a.setMinutes(0, 0, 0);
-    else a.setMinutes(Math.floor(a.getMinutes() / 15) * 15, 0, 0);
+    if (size >= DAY) a.setHours(0, 0, 0, 0);
+    else if (size >= HOUR) a.setHours(Math.floor(a.getHours() / (size / HOUR)) * (size / HOUR), 0, 0, 0);
+    else if (size >= MIN) a.setMinutes(Math.floor(a.getMinutes() / (size / MIN)) * (size / MIN), 0, 0);
+    else a.setSeconds(Math.floor(a.getSeconds() / (size / 1e3)) * (size / 1e3), 0);
     return a.getTime();
   }
+
+  // binUnit names one bin for the sentence under the chart.
+  function binUnit(size) {
+    if (size >= DAY) return 'day';
+    if (size === HOUR) return 'hour';
+    if (size > HOUR) return size / HOUR + ' hours';
+    if (size === MIN) return 'minute';
+    if (size > MIN) return size / MIN + ' minutes';
+    return size === 1e3 ? 'second' : size / 1e3 + ' seconds';
+  }
+  const secondFmt = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', second: '2-digit' });
+  const binFmt = (size) => (size >= DAY ? dayLabelFmt : size < MIN ? secondFmt : bucketFmt);
 
   function svg(tag, attrs, ...kids) {
     const el = document.createElementNS(SVG_NS, tag);
@@ -310,7 +336,8 @@
   }
 
   function spanText(span) {
-    if (span < HOUR) return Math.max(1, Math.round(span / MIN)) + ' minutes';
+    if (span < MIN) return Math.max(1, Math.round(span / 1e3)) + ' seconds';
+    if (span < HOUR) return plural(Math.max(1, Math.round(span / MIN)), 'minute');
     if (span < DAY) return plural(Math.round(span / HOUR), 'hour');
     return plural(Math.round(span / DAY), 'day');
   }
@@ -345,7 +372,7 @@
       sel.addEventListener('change', () => { st[key] = sel.value; draw(); });
       let sig = '';
       sels[key] = {
-        el: h('div', { class: 'l-sel' }, h('label', { for: id, text: label }), sel),
+        el: AT.filterSelect(label, sel),
         set(opts, cur) {
           if (cur && !opts.some((o) => o.value === cur)) opts = opts.concat([{ value: cur, label: cur }]);
           const s = JSON.stringify([opts, cur]);
@@ -359,17 +386,20 @@
     makeSelect('agent', 'Agent');
     makeSelect('owner', 'Owner');
     makeSelect('tag', 'Tag');
-    const chips = chipGroup('Filter by status', [{ key: '', label: 'All' }, { key: 'running', label: 'Running' }, { key: 'ok', label: 'Exit 0' }, { key: 'failed', label: 'Non-zero exit' }, { key: 'refused', label: 'Refused' }, { key: 'attach', label: 'Attached' }, { key: 'enforced', label: 'Enforced' }, { key: 'ssf', label: 'Signals' }],
+    // The outcome of a launch is one dimension of five values; the rarer kinds of record are one select.
+    const chips = chipGroup('Filter by outcome', [{ key: '', label: 'All' }, { key: 'running', label: 'Running' }, { key: 'ok', label: 'Exit 0' }, { key: 'failed', label: 'Non-zero exit' }, { key: 'refused', label: 'Refused' }],
       st.status, (k) => { st.status = k; draw(); });
+    const KINDS = [['attach', 'Attached'], ['enforced', 'Enforced'], ['ssf', 'Shared Signals']];
+    const kindSel = h('select', { id: 'lf-kind' }, h('option', { value: '', text: 'Any record' }), KINDS.map(([v, l]) => h('option', { value: v, text: l })));
+    kindSel.addEventListener('change', () => { st.status = kindSel.value; draw(); });
     const watchN = h('span', { class: 'n', text: '0' });
     const watchBtn = h('button', { type: 'button', class: 'chip l-watch', 'aria-pressed': String(st.watch), title: 'Records written by agent-tag watch: an agent appeared, changed its verdict or is gone' }, 'Watch events ', watchN);
     watchBtn.addEventListener('click', () => { st.watch = !st.watch; draw(); });
-    const clearBtn = h('button', { type: 'button', class: 'l-btn', text: 'Clear filters', hidden: true });
-    clearBtn.addEventListener('click', () => { st.q = ''; st.status = ''; st.agent = ''; st.owner = ''; st.tag = ''; search.querySelector('input').value = ''; draw(); });
     const count = h('p', { class: 'count', role: 'status', 'aria-live': 'polite' });
-    const folds = AT.filterToggle([sels.agent.el, sels.owner.el, sels.tag.el, chips.el, watchBtn]);
-    const bar1 = h('div', { class: 'toolbar l-bar' }, search, folds.el, sels.agent.el, sels.owner.el, sels.tag.el);
-    const bar2 = h('div', { class: 'toolbar l-bar' }, chips.el, watchBtn, clearBtn, count, AT.densityToggle());
+    const folds = AT.filterBar({ search, selects: [sels.agent.el, sels.owner.el, sels.tag.el, AT.filterSelect('Kind of record', kindSel)],
+      chips: [AT.filterChips('Outcome', chips.el, watchBtn)], count, end: [AT.densityToggle()],
+      onClear: () => { st.q = ''; st.status = ''; st.agent = ''; st.owner = ''; st.tag = ''; st.watch = false; search.querySelector('input').value = ''; draw(); } });
+    const bar1 = folds.el;
 
     // activity strip
     const stripSvg = h('div', { class: 'l-strip' });
@@ -392,7 +422,7 @@
       return b;
     });
     const more = h('div', { class: 'l-more', hidden: true }, moreNote, h('div', { class: 'l-morebtns' }, moreBtns), moreErr);
-    root.append(head.el, bar1, bar2, activity, days, empty, more);
+    root.append(head.el, bar1, activity, days, empty, more);
 
     async function loadMore(n, btn) {
       if (loading) return;
@@ -519,7 +549,8 @@
       activity.hidden = false;
       const t0 = ms(all[all.length - 1].time);
       const size = bucketSize(now - t0);
-      const base = bucketBase(t0, size);
+      // never fewer than MIN_BINS bars: a few seconds of data are a few thin bars at the right end, not three fat ones
+      const base = bucketBase(Math.min(t0, now - (MIN_BINS - 1) * size), size);
       const n = Math.min(400, Math.floor((now - base) / size) + 1);
       const b = Array.from({ length: n }, () => ({ run: 0, ref: 0, watch: 0 }));
       let launches = 0, attaches = 0, refused = 0, watch = 0, enforced = 0, signals = 0;
@@ -533,9 +564,9 @@
       let best = 0;
       b.forEach((x, i) => { if (x.run + x.ref > b[best].run + b[best].ref) best = i; });
       const bestN = b[best].run + b[best].ref;
-      const unit = size === DAY ? 'day' : size === HOUR ? 'hour' : '15 minutes';
+      const unit = binUnit(size);
       const parts = [plural(launches, 'launch', 'launches'), attaches ? plural(attaches, 'attach', 'attaches') : '', plural(refused, 'refused launch', 'refused launches'), enforced ? plural(enforced, 'enforcement') : '', signals ? plural(signals, 'signal') : '', st.watch ? plural(watch, 'watch event') : ''].filter(Boolean);
-      const text = 'Last ' + spanText(now - t0) + ': ' + parts.join(', ') + '.' + (bestN ? ' Busiest ' + unit + ': ' + (size === DAY ? dayLabelFmt.format(new Date(base + best * size)) : bucketFmt.format(new Date(base + best * size))) + ' with ' + plural(bestN, 'launch', 'launches') + '.' : '');
+      const text = 'Last ' + spanText(now - t0) + ': ' + parts.join(', ') + '.' + (bestN ? ' Busiest ' + unit + ': ' + binFmt(size).format(new Date(base + best * size)) + ' with ' + plural(bestN, 'launch', 'launches') + '.' : '');
       const sig = JSON.stringify([b, base, size, text, st.watch]);
       legend.querySelector('.l-legend-watch').hidden = !st.watch;
       if (sig === stripSig) return;
@@ -546,7 +577,7 @@
       const W = n * 10;
       const root2 = svg('svg', { viewBox: '0 0 ' + W + ' 100', preserveAspectRatio: 'none', 'aria-hidden': 'true', focusable: 'false' });
       root2.append(svg('line', { class: 'l-base', x1: 0, x2: W, y1: 99.5, y2: 99.5 }));
-      const axisEls = [h('span', { class: 'l-ax l-ax-l', text: (size === DAY ? dayLabelFmt : bucketFmt).format(new Date(base)) })];
+      const axisEls = [h('span', { class: 'l-ax l-ax-l', text: binFmt(size).format(new Date(base)) })];
       for (let m = new Date(base).setHours(24, 0, 0, 0); m < now; m = new Date(m).setHours(24, 0, 0, 0)) {
         const x = ((m - base) / size) * 10;
         if (x <= 0 || x >= W) continue;
@@ -563,7 +594,7 @@
       b.forEach((x, i) => {
         const tot = x.run + x.ref + x.watch;
         if (!tot) return;
-        const g = svg('g', {}, svg('title', {}, document.createTextNode((size === DAY ? dayLabelFmt : bucketFmt).format(new Date(base + i * size)) + ': ' + [x.run ? plural(x.run, 'launch', 'launches') : '', x.ref ? x.ref + ' refused' : '', x.watch ? plural(x.watch, 'watch event') : ''].filter(Boolean).join(', '))));
+        const g = svg('g', {}, svg('title', {}, document.createTextNode(binFmt(size).format(new Date(base + i * size)) + ': ' + [x.run ? plural(x.run, 'launch', 'launches') : '', x.ref ? x.ref + ' refused' : '', x.watch ? plural(x.watch, 'watch event') : ''].filter(Boolean).join(', '))));
         y = 98;
         for (const [k, cls] of [['run', 'l-b-run'], ['ref', 'l-b-ref'], ['watch', 'l-b-watch']]) {
           if (!x[k]) continue;
@@ -591,13 +622,13 @@
         if (it.status) counts[it.status] = (counts[it.status] || 0) + 1;
       }
       chips.update(counts, st.status);
+      kindSel.value = KINDS.some((k) => k[0] === st.status) ? st.status : '';
+      for (const o of kindSel.options) o.textContent = o.value ? KINDS.find((k) => k[0] === o.value)[1] + ' (' + (counts[o.value] || 0) + ')' : 'Any record';
       watchN.textContent = watchCount;
       watchBtn.setAttribute('aria-pressed', String(st.watch));
       watchBtn.disabled = false;
       const rows = base.filter((it) => (it.kind === 'watch' ? st.watch && !st.status : !st.status || it.status === st.status));
-      const filtered = !!(q || st.status || st.agent || st.owner || st.tag);
-      clearBtn.hidden = !filtered;
-      folds.setActive([st.status, st.agent, st.owner, st.tag, st.watch].filter(Boolean).length);
+      folds.setActive([st.q.trim(), st.status, st.agent, st.owner, st.tag, st.watch].filter(Boolean).length);
       const fresh = [...marks.values()].filter((t) => now - t < NEW_MS).length;
       const loaded = data.records.length;
       const pool = items.length - (st.watch ? 0 : items.filter((it) => it.kind === 'watch').length);

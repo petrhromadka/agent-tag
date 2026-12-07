@@ -53,3 +53,8 @@
   .ap-text .cmd > .copy { display: none; }
   .ap-row { break-inside: avoid; }
 }
+
+/* the Overview's list of what waits: two lines and a copy button, no command block */
+.ap-compact { padding-block: 10px; }
+.ap-compact .ap-copyline { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ap-compact .ap-copyline .copy { height: 28px; }

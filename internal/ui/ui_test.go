@@ -221,3 +221,54 @@ func TestSpliceKeepsTheRestOfTheFile(t *testing.T) {
 		t.Error("a file without regions was accepted")
 	}
 }
+
+// TestEveryReasonCodeHasWords: a reason code added to internal/reconcile, internal/enforce or the gateway fails
+// here until reasons.go has its title and sentence, which the dashboard (reasons.js), the report and 'top' then get.
+func TestEveryReasonCodeHasWords(t *testing.T) {
+	codes := map[string]bool{}
+	scan := func(rel string, re *regexp.Regexp) {
+		src := read(t, rel)
+		for _, m := range re.FindAllStringSubmatch(src, -1) {
+			codes[m[1]] = true
+		}
+	}
+	reason := regexp.MustCompile(`(?m)^\s*(?:File)?Reason\w*\s*=\s*"([a-z][a-z:-]*[a-z])"`)
+	for _, f := range []string{"reconcile/reconcile.go", "reconcile/cloud.go", "reconcile/egress.go", "reconcile/files.go", "reconcile/inventory.go", "enforce/enforce.go", "launchlog/launchlog.go"} {
+		scan("internal/"+f, reason)
+	}
+	for _, kind := range []string{"host", "user", "exe", "launch", "mode", "repo", "requester"} {
+		codes["binding-mismatch:"+kind] = true
+	}
+	finding := regexp.MustCompile(`(?m)^\s*Finding\w*\s*=\s*"([a-z][a-z-]*[a-z])"`)
+	findings := map[string]bool{}
+	for _, f := range []string{"reconcile/reconcile.go", "reconcile/actions.go", "reconcile/findings.go", "reconcile/gateway.go", "reconcile/files.go", "reconcile/cloud.go", "reconcile/inventory.go", "reconcile/egress.go"} {
+		for _, m := range finding.FindAllStringSubmatch(read(t, "internal/"+f), -1) {
+			findings[m[1]] = true
+		}
+	}
+	for code := range codes {
+		if code == "binding-mismatch:" { // the prefix the kinds are added to
+			continue
+		}
+		if r, ok := ui.FindReason(code); !ok || r.Title == "" || r.Text == "" {
+			t.Errorf("the reason code %q has no title and sentence in internal/ui/reasons.go", code)
+		}
+		if strings.Contains(ui.ReasonTitle(code), "-") || strings.Contains(ui.ReasonTitle(code), ":") {
+			t.Errorf("the title of %q reads as a code: %q", code, ui.ReasonTitle(code))
+		}
+	}
+	for code := range findings {
+		if ui.FindingText(code) == "" {
+			t.Errorf("the finding code %q has no title and sentence in internal/ui/reasons.go", code)
+		}
+	}
+	if len(codes) < 12 || len(findings) < 15 {
+		t.Errorf("only %d reason codes and %d finding codes were found in the sources: the scan is broken", len(codes), len(findings))
+	}
+	// A code the table does not have still reads as words; a sentence (the cause of a refused launch) is left alone.
+	for in, want := range map[string]string{"device-not-listed": "Device not listed", "ssf:session-revoked": "Shared Signals: session revoked", "tag expired: foo": "tag expired: foo", "": ""} {
+		if got := ui.ReasonTitle(in); got != want {
+			t.Errorf("ReasonTitle(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

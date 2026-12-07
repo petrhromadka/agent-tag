@@ -35,7 +35,7 @@ before you depend on it.
 | Approval | A signed compact JWS (`typ` `agent-tag-approval+jwt`, EdDSA) over the request digest, the tag, a lifetime and a once flag. Stored as `approvals/grants/<request id>.jws`. |
 | `agent-tag approve` | Shows the call, asks to confirm, signs. |
 | Gateway rule | A `require_approval` rule in the [gateway policy](gateway.md#require-approval), with the approval in an `Agent-Tag-Approval` header. |
-| Pending views | A **Pending** tab in [`agent-tag top`](top.md#the-pending-tab) and an **Approvals** page in the [dashboard](dashboard.md). Both are read-only and show the `approve` command as text. The dashboard's [activity timeline](dashboard.md#approvals-on-the-timeline-and-the-respond-card) shows each held call as waiting, approved, expired or used, and links to its request. |
+| Approvals views | An **Approvals** tab in [`agent-tag top`](top.md#the-approvals-tab) and an **Approvals** page in the [dashboard](dashboard.md). Both are read-only and show the `approve` command as text. The dashboard's [activity timeline](dashboard.md#approvals-on-the-timeline-and-the-respond-card) shows each held call as waiting, approved, expired or used, and links to its request. |
 
 The approvals directory is `$AGENT_TAG_APPROVALS`, or `approvals/` next to the action log (the
 directory of the launch log).
@@ -67,7 +67,7 @@ agent-tag integrate claude-code --tag <tag id> --managed --audit --out ./claude
 ```
 
 Read `actions.jsonl` (`approval` is `required` on every call a rule would have held) or the
-**Pending** counts for a week, then change `"mode"` to `"enforce"`.
+**Approvals** counts for a week, then change `"mode"` to `"enforce"`.
 
 ### The hook policy
 
