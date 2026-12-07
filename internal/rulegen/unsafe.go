@@ -442,10 +442,9 @@ func rewriteElasticUnsafe(text string, c *catalog.Catalog) (string, error) {
 // between its markers, which are SQL comments.
 var osqueryUnsafe = regexp.MustCompile(`/\* GENERATED BEGIN unsafe \*/.*?/\* GENERATED END unsafe \*/`)
 
-// osqueryText returns a flag as it is written inside a single-quoted SQL string that sits inside
-// a JSON string of the pack: lower case, a quote doubled, a double quote and a backslash escaped.
-func osqueryText(s string) string {
-	return jsonString(strings.ReplaceAll(strings.ToLower(s), "'", "''"))
+// sqlQuote returns s as the inside of a single-quoted SQL string: lower case, a quote doubled.
+func sqlQuote(s string) string {
+	return strings.ReplaceAll(strings.ToLower(s), "'", "''")
 }
 
 // rewriteOsqueryUnsafe rewrites the agent and flag conditions of the
@@ -474,10 +473,10 @@ func rewriteOsqueryUnsafe(text string, c *catalog.Catalog) (string, error) {
 		long, word := split(a.allPatterns())
 		var flags []string
 		for _, l := range long {
-			flags = append(flags, "instr(lower(p.cmdline), '"+osqueryText(l)+"') > 0")
+			flags = append(flags, "instr(lower(p.cmdline), '"+sqlQuote(l)+"') > 0")
 		}
 		for _, w := range word {
-			flags = append(flags, "instr(' ' || lower(p.cmdline) || ' ', ' "+osqueryText(w)+" ') > 0")
+			flags = append(flags, "instr(' ' || lower(p.cmdline) || ' ', ' "+sqlQuote(w)+" ') > 0")
 		}
 		arms = append(arms, "(("+strings.Join(who, " OR ")+") AND ("+strings.Join(flags, " OR ")+"))")
 	}
@@ -485,5 +484,13 @@ func rewriteOsqueryUnsafe(text string, c *catalog.Catalog) (string, error) {
 	if !osqueryUnsafe.MatchString(text) {
 		return "", errors.New("the agent_tag_unsafe_mode query has no GENERATED BEGIN unsafe marker")
 	}
-	return osqueryUnsafe.ReplaceAllLiteralString(text, body), nil
+	// the pack is JSON: the SQL, with its double quotes, goes into a JSON string (< and > as they are)
+	var enc strings.Builder
+	e := json.NewEncoder(&enc)
+	e.SetEscapeHTML(false)
+	if err := e.Encode(body); err != nil {
+		return "", err
+	}
+	inside := strings.TrimSuffix(enc.String(), "\n")
+	return osqueryUnsafe.ReplaceAllLiteralString(text, inside[1:len(inside)-1]), nil
 }
