@@ -874,7 +874,7 @@ trust problem (or, with connectors, a source or target that failed), and 2 a usa
   documentation as of 2026-12-04. Check the first run against your own data.
 - **Findings read command lines, and only flags.** `unsafe-mode` finds the flags of the catalog as
   they stand in a process's command line, and the environment variables only where the telemetry
-  has them (`scan`, `run`). A flag written in quotes, a flag after `--` that the agent hands on, a
+  has them (`scan`, `run`). A flag whose quotes are escaped, a flag after `--` that the agent hands on, a
   mode set in a settings file and an agent that approves tools by default (Amp, Cline CLI, Goose,
   Qwen Code) give no finding. `lifecycle-ancestor` needs the package manager in the telemetry
   and in the recorded parents; a parent the EDR did not record breaks the chain.

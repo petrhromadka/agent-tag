@@ -93,6 +93,7 @@ Linux, macOS and Windows.
 | v81 | Dense logs and a timeline that starts high: a Comfortable and Compact switch for the Gateway log, the Launch log and Hosts (a row of about 30 pixels, so 25 gateway requests fit a 1,280x900 window instead of 6), the day of the Launch log and the header of each table staying while the rows scroll, columns with nothing in them left out (and said so), `/api/gateway?summary=1` (about 500 bytes) for the Overview and the count in the navigation instead of the newest thousand requests, a page that polls for its own data at the pace its data changes, the sources of the timeline that are not recorded folded into the strip (one press shows how to record each), and the time zone on hover of every absolute time (done) | A Gateway page of 7,673 pixels with 64-pixel rows and a header that left the window, an Overview that downloaded 180 KB of requests it never showed every five seconds, three teaching cards that pushed the first event of a timeline below the fold, and times with no zone next to pages that count days in UTC |
 | v82 | `top` on small terminals: the posture of the machine is on the first row at any width (the sentence, then `× 3/7 accounted for`, then `× 3/7`, with the device name cut or left out first and the tabs shortened to their digits), the agents table keeps the whole name of an agent (14 columns) and drops the tag, the purpose and the owner before it cuts a name, the footer drops its hints by rank and keeps `?` and `q` last, the help is as wide as its longest line, leads with the legend of the verdicts on a short screen and always lists `q quit`, the notes box counts the notes it cannot show (`… 964 more`), a selected row keeps the color of its verdict in the reverse-video themes, the "terminal too small" message fits any width, and gateway finding rows line up under their headers (done) | The title bar lost the posture at 80, 60 and 40 columns while 27 columns of it were free, two agents looked the same (`release-…`) while the tag column was kept, 36 of 1,000 notes with no count, a help that lost `q` at 60x20 and the legend at 80x24, a selected invalid row drawn as red blocks on a grey bar, and a too-small message that was itself cut |
 | v83 | Report polish (dark, phone, privacy, print): the agent timelines are drawn twice, a wide drawing and a narrow one for phones, so their 12 px text stays above 11 px from a 320 pixel window up (it was 7 px), a bar label that does not fit inside a bar goes beside it or shortens to the count, a contrast test (`internal/report/contrast_test.go`) computes every text and bar color of the report in the light, dark and print schemes (and the white label on the untagged and let-through fills, 3.99:1 and 4.40:1, became black), the Inputs table, the Compared line and the input problems of the HTML and Markdown name a file by its base name and never by its absolute path (the JSON keeps the names), "1 launch", "1 request", "1 tool call" and "1 agent" are singular (a golden test covers it), the Markdown has one blank line before every heading and a full stop after each What to do title, a report with refused gateway requests has an entry for them instead of "Nothing stands out", and the print stylesheet keeps every finding, list item and chart whole (checked with Chrome `--print-to-pdf`) (done) | Findings 6, 21 and 28 of the UI review: black axis text on the dark card, a "3 requests, 3 refuse" label cut off, a phone drawing at 7 px, `/home/you/telemetry/reconcile.json` in a file made to be sent around, "1 launches", a title that ran into its text, a missing blank line before a heading, "Nothing stands out" next to 17 refused requests, and a print layout nobody had looked at |
+| QW4 QW5 QW6 QW9 | Quick wins on shipped detection and card features: RFC 8785 number formatting for Agent Cards (v51), the OWASP id lists pinned in `rules/testdata` and the ids in the osquery pack (v45), Wazuh rules and an osquery query for `enforced` records (v40), quoted `--flag "value"` spellings in the generated rules (v41) (done) | A card with a non-integer number that could not be signed; OWASP ids that were typed and never checked; stop and failure records with one Wazuh rule between them and no ids in the osquery pack; a bypass flag in quotes that no rule saw |
 | v79 | Plain-word vocabulary and component rules: `internal/ui/reasons.go` is the one table of reason and finding codes and their words, generated into the dashboard's `reasons.js` and a table in `docs/dashboard.md`, and read by the report and `top`, so a code is a tooltip, a `<code>` or a bracket in a detail line and never the text of a page; "Claim invalid" on every chip, tile and heading; `top` tabs named Agents, Launch log, Activity timeline and Approvals like the navigation (with short forms in a narrow terminal), and the old `#/log`, `#/pending`, `#/reconcile` and `#/activity/<id>` addresses still open; one filter bar (`AT.filterBar`) on Agents, Tags, Launch log, Hosts and Gateway; the link, stat tile and chart rules; the Launch log and Overview charts pick their bin from the span of the data and label the tallest bar; the Overview's approvals card lists only what waits (done) | Findings 12, 13, 22, 23 and 24 of the UI review: `launcher-not-genuine` beside "Not a genuine launcher", three kinds of filter bar, "Invalid" and "Claim invalid" for one verdict, one 15-minute block for two minutes of launches, and an Overview approvals card that said what the Approvals page said |
 | v39 | MCP, skill, hook and rules-file inventory with artifact hashes, a signed allow-list published through the registry, and drift: `agent-tag inventory`, `allow`, `scan --inventory` (done) | Agent inventory that stopped at the process: no view of the MCP servers, skills, hooks and rules files an agent loads, no hash of the artifact itself, no way to say which are approved, and no finding for a hook a repository plants |
 | v42 | Tamper-evident logs and an evidence bundle: `seq` and `prev` on the launch, action and gateway logs, signed checkpoints, `agent-tag audit verify`, `evidence export` and `evidence verify` (done) | Logs that anyone with the account could edit, delete, reorder or cut off without a trace; no way to hand an auditor the logs, the reconcile output and the tags as one file that checks offline |
@@ -761,7 +762,7 @@ Linux, macOS and Windows.
     `--controller-doc` takes the saved document, and without it the check is `skip`.
   - The alias syntax (`agent-tag:<id>`, `entra-agent-id:<guid>`) is agent-tag's: the draft says
     only that aliases are informational. The canonicalizer refuses non-integer numbers instead of
-    implementing ECMAScript number formatting.
+    implementing ECMAScript number formatting (the Agent Card has its own, QW4).
   - `gen_ai.agent.description` and `gen_ai.agent.version` are not set: the purpose of a tag is not
     something to put in a variable every child process reads.
 - Not validated: no Agent Passport relying party exists to present a passport to, SPIRE and Entra
@@ -1681,8 +1682,8 @@ that showed.
   end-to-end tests `TestAgentCard` and `TestSignatureAgentCard` drive the real binary.
   [Limits](limits.md) item 19 says what a card signature does not show.
 - Not done: fetching keys from a `jku` (refused by design), A2A cards signed with other
-  algorithms, ECMAScript number formatting for RFC 8785, and serving the card (a registry is a
-  directory of files).
+  algorithms, and serving the card (a registry is a directory of files). ECMAScript number
+  formatting for RFC 8785 was done later (quick win QW4).
 
 ### v42: Tamper-evident logs and an evidence bundle
 
@@ -2044,6 +2045,52 @@ owner-binding vocabulary.
 - Not done: see [Tool scope in limits](limits.md#tool-scope). No script-file or shell glob reading, `apply_patch` paths unread,
   the hook is fail-open without a verifiable tag, a call to a tool that opens files by itself is judged by its text only, no
   Cedar, CEL or AuthZEN, and nothing here has run against a live agent.
+
+### Quick wins QW4, QW5, QW6 and QW9
+
+Four small items of the round-2 research (`agent-tag-gaps2-features`, section 4), one pull request, none a new command.
+
+- **QW4: RFC 8785 numbers for Agent Cards (v51).** `passport.CanonicalizeNumbers` writes every number as ECMAScript's
+  Number-to-string does (RFC 8785 section 3.2.2.3): the shortest digits that read back to the same double (Go's `'e'`
+  format with precision -1), plain form for 1e-6 up to 1e21 and exponent form outside it (`1e+21`, `1.5e-7`), `-0` as `0`,
+  integers above 2^53-1 rounded to the double a JSON consumer reads. `card.Payload` uses it, so a card with `1.5e-7` or `0.5`
+  is signed and verified, and `2.50`, `2.5` and `250e-2` give one payload. A number outside the double range is refused.
+  `passport.Canonicalize`, which the tag's `agent_build.config` digest and the attestation statements use, still refuses
+  non-integers: the agent passport draft asks a canonicalizer to refuse them. `TestRFC8785AppendixB` runs all 24 number
+  vectors of RFC 8785 Appendix B (bit patterns and text) through the formatter and through the document path;
+  `TestNonIntegerNumbersAreCanonicalized` replaces the refusal test and signs, verifies and re-spells a card.
+- **QW5: the OWASP ids are machine-checked, and the osquery pack carries ids (v45).** `rules/testdata/owasp-agentic-2026.tsv`,
+  `owasp-llm-2025.tsv` and `owasp-nhi-2025.tsv` pin the three lists beside `atlas-v2026.11.tsv` (ids and titles, copied
+  from the OWASP pages named in `rules/testdata/README.md` on 2026-12-07). `go test ./rules -run Frameworks` fails for an
+  item or a coverage entry outside the pinned lists, a changed title, a pinned id the data lacks, and any verdict, reason,
+  finding or rule that names an OWASP id outside them (a mistyped `ASI11` fails). The osquery pack now has one entry per
+  query in `rules/frameworks.json` (`osquery/agent-tag.conf#<query>`, as an Elastic file has one per rule) in place of one for
+  the file, and `go run ./cmd/rulegen` writes `Framework ids: ...` at the end of each query's description;
+  `TestFrameworksOsqueryIDs` checks every description against its entry.
+- **QW6: detection content for `enforced` records (v40).** The report's evidence line was out of date for Wazuh: rules 100818
+  (every record) and 100819 (`failed`, `denied`) already existed from v31-v32. What was missing was a rule for the
+  record that matters most, an agent that was stopped, and anything outside Wazuh. Added: Wazuh 100821 (level 10,
+  `terminated` and `killed`) and 100822 (level 3, `gone` and `skipped`, nothing left to do), each with an
+  `<info type="text">Framework ids: ...</info>` line (`TestFrameworksWazuhEnforcedRules` checks the ids against the data),
+  sample lines for both in `rules/wazuh/testdata/logtest.txt`, and a real scenario in `scripts/wazuh/record-events.sh`: an agent
+  whose tag is revoked while it runs, `enforce` (report) and `enforce --stop`, whose two recorded `enforced` lines the Wazuh
+  CI job must match to 100818 and 100821. osquery: `agent_tag_enforced` reads the CEF enforcement messages of
+  `forward --to syslog` from the `syslog` table ([how](scan.md#enforced-records-in-osquery)); the query was run
+  with osquery 5.24.1 and its fields checked against `enforcement-stop.cef`. There is no `enforce-failed` record: a failed
+  stop is an `enforced` record with the outcome `failed` or `denied`.
+- **QW9: quoted flags in the generated rules (v41).** `UnsafeMode.Patterns` also returns `--flag "value"`, `--flag 'value'`,
+  `--flag="value"` and `--flag='value'` for a flag with a value (and the two space forms for a short flag), so the Sigma,
+  KQL, Elastic (EQL and ES|QL) and osquery rules, which are all written from it, match what cmd.exe and `sh -c` leave on
+  a command line. The generators escape the quotes for their language. `TestUnsafeQuotedCommandLines` reads the flag texts
+  back out of every generated file and applies them to command lines (bare, quoted, `=` form, and values that must not match);
+  `TestUnsafeFlagsAreInEveryRule` covers every pattern of the catalog. The Sysmon job of CI also starts a `claude.exe` with
+  `--permission-mode "bypassPermissions"` as its literal command line (`detach-raw` of the fake launcher) and requires the
+  Windows rule to fire for it.
+- Not done: the Wazuh job, the Sysmon job and the osquery syslog path did not run in this session (no Docker, no Windows host);
+  CI is the first run. No KQL query for `enforced` records: the Kusto emulator test would need fixtures for the `AgentTag_CL`
+  table, which no rule reads yet. Quotes that are escaped themselves (`sh -c "claude --permission-mode \"bypassPermissions\""`)
+  and a flag in an environment variable or a settings file are still not matched. The ECMAScript formatter is checked against
+  the RFC's vectors and not against a JavaScript engine. `Canonicalize` of the passport is not extended.
 
 ### v83: Report polish (dark, phone, privacy, print)
 

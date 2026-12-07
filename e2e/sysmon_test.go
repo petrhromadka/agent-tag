@@ -190,6 +190,9 @@ func TestSysmonChainsaw(t *testing.T) {
 	// shape, the second a start the owner signed for.
 	const bypassFlag = "--dangerously-skip-permissions"
 	unsafeUntagged := s.start("unsafe-untagged", detached(helper, fakeAgent(t, "claude"), bypassFlag))
+	// The same bypass with its value in quotes, as cmd.exe leaves it on the command line.
+	const quotedFlag = `--permission-mode "bypassPermissions"`
+	unsafeQuoted := s.start("unsafe-quoted", detachedRaw(helper, fakeAgent(t, "claude"), quotedFlag))
 	bypassAgent := fakeAgent(t, "claude")
 	bypassID, _ := e.issue("--kind", "claude-code", "--purpose", "e2e", "--ttl", "1h", "--this-user", "--exe-file", bypassAgent, "--mode", "bypass")
 	unsafeVerifiedCmd := e.cmd("run", "--tag", bypassID, "--", bypassAgent, bypassFlag)
@@ -290,6 +293,7 @@ func TestSysmonChainsaw(t *testing.T) {
 		{1, untagged, "the untagged claude"},
 		{1, wrapCmd.Process.Pid, "the wrap launcher"}, {1, wrapped, "the wrapped agent"},
 		{1, unsafeUntagged, "the untagged claude with the bypass flag"},
+		{1, unsafeQuoted, "the untagged claude with the quoted bypass flag"},
 		{1, unsafeVerifiedCmd.Process.Pid, "the launcher of the allowed bypass"}, {1, unsafeVerified, "the claude with the allowed bypass flag"},
 		{1, refusedPID, "the refused launch"},
 		{22, probePID, "the llmprobe DNS query"}, {22, browserPID, "the chrome.exe DNS query"},
@@ -440,6 +444,7 @@ func TestSysmonChainsaw(t *testing.T) {
 	// start that the genuine launcher made for a tag whose modes allow it.
 	unsafeRule := "unsafe-permission-bypass-windows"
 	mustFire(unsafeRule, unsafeUntagged, "claude.exe", "the untagged claude with "+bypassFlag)
+	mustFire(unsafeRule, unsafeQuoted, "claude.exe", "the untagged claude with "+quotedFlag)
 	mustStaySilent(unsafeRule, unsafeVerified, "the claude that a launcher started for a tag that allows the mode")
 	for _, pid := range []int{genuine, wrapped, untagged, forged} {
 		mustStaySilent(unsafeRule, pid, "an agent started without a permission flag")
@@ -480,7 +485,7 @@ func TestSysmonChainsaw(t *testing.T) {
 		for _, p := range []struct {
 			pid  int
 			what string
-		}{{genuinePID, "genuine launcher"}, {genuine, "genuine agent"}, {unsafeUntagged, "untagged claude with the bypass flag"}, {unsafeVerified, "claude with the allowed bypass flag"}, {wrapPID, "wrap launcher"}, {wrapped, "wrapped agent"}, {forgedCmd.Process.Pid, "fake launcher"}, {untagged, "untagged claude"}, {refusedPID, "refused launch"}, {probePID, "llmprobe"}} {
+		}{{genuinePID, "genuine launcher"}, {genuine, "genuine agent"}, {unsafeUntagged, "untagged claude with the bypass flag"}, {unsafeQuoted, "untagged claude with the quoted bypass flag"}, {unsafeVerified, "claude with the allowed bypass flag"}, {wrapPID, "wrap launcher"}, {wrapped, "wrapped agent"}, {forgedCmd.Process.Pid, "fake launcher"}, {untagged, "untagged claude"}, {refusedPID, "refused launch"}, {probePID, "llmprobe"}} {
 			t.Logf("raw Sysmon events of the %s (pid %d):\n%s", p.what, p.pid, sysmonText(p.pid))
 		}
 	}

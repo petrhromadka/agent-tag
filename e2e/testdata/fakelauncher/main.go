@@ -11,7 +11,11 @@
 // Built with -ldflags "-X main.build=<name>", every name is a different
 // file with a different hash. "detach -- <command>" starts the command and
 // exits at once, so that the command runs outside the test's own process
-// tree (which may itself run inside an agent). Without "run" or "detach" as
+// tree (which may itself run inside an agent). "detach-raw -- <program> <arguments>"
+// does the same with the arguments joined by spaces and handed over as the
+// command line as they are, quotes included, the way cmd.exe starts a program on
+// Windows (elsewhere they are split at spaces: no shell is involved). Without
+// "run", "detach" or "detach-raw" as
 // its first argument it is an agent instead (the wrong binary of a
 // stolen-tag launch): it writes its process id to $E2E_OUT and runs until
 // $E2E_STOP exists.
@@ -22,6 +26,7 @@ import (
 	"errors"
 	"os"
 	"os/exec"
+	"strings"
 	"time"
 )
 
@@ -31,6 +36,9 @@ var build = "fake"
 func main() {
 	if len(os.Args) > 1 && (os.Args[1] == "run" || os.Args[1] == "detach") {
 		os.Exit(launch(os.Args[2:], os.Args[1] == "detach"))
+	}
+	if len(os.Args) > 1 && os.Args[1] == "detach-raw" {
+		os.Exit(launchRaw(os.Args[2:]))
 	}
 	os.Exit(agent())
 }
@@ -61,6 +69,25 @@ func launch(args []string, detach bool) int {
 	case errors.As(err, &ee):
 		return ee.ExitCode()
 	case err != nil:
+		return 127
+	}
+	return 0
+}
+
+// launchRaw starts the program after "--" and returns at once. The words after the
+// program are the command line it gets, joined by spaces and left as they are.
+func launchRaw(args []string) int {
+	for i, a := range args {
+		if a == "--" {
+			args = args[i+1:]
+			break
+		}
+	}
+	if len(args) == 0 {
+		return 2
+	}
+	c := rawCommand(args[0], strings.Join(args[1:], " "))
+	if err := c.Start(); err != nil {
 		return 127
 	}
 	return 0

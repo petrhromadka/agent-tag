@@ -293,9 +293,48 @@ func TestDefaults(t *testing.T) {
 	}
 }
 
-func TestNonIntegerNumberIsRefused(t *testing.T) {
-	d := mustParse(t, []byte(`{"name":"a","x":0.5}`))
-	if _, err := d.Payload(); err == nil {
-		t.Error("a number that needs ECMAScript formatting was canonicalized")
+// Numbers are written the way ECMAScript does (RFC 8785 section 3.2.2.3), so a card with a
+// non-integer number is signed and verified, and the spelling of the number in the file does not
+// change the payload.
+func TestNonIntegerNumbersAreCanonicalized(t *testing.T) {
+	if _, err := Parse([]byte(`{"name":"a","x":1e400}`)); err == nil {
+		t.Error("a number outside the double range was parsed")
+	}
+	card := []byte(`{"name":"a","x":1.5e-7,"y":100,"z":[0.5,1E21,2.50,-0.0,0.000001,0.0000001]}`)
+	d := mustParse(t, card)
+	got, err := d.Payload()
+	if err != nil {
+		t.Fatal(err)
+	}
+	const want = `{"name":"a","x":1.5e-7,"y":100,"z":[0.5,1e+21,2.5,0,0.000001,1e-7]}`
+	if string(got) != want {
+		t.Errorf("payload:\n got %s\nwant %s", got, want)
+	}
+
+	priv := seedKey()
+	pub := priv.Public().(ed25519.PublicKey)
+	sig, err := Sign(d, priv, "k", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	signed, err := d.WithSignature(sig)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res := mustParse(t, signed).Verify(trust("k", pub)); len(res) != 1 || res[0].Err != nil {
+		t.Errorf("verify: %+v", res)
+	}
+	// Another spelling of the same numbers has the same payload, so the signature still holds.
+	respelled := strings.NewReplacer("1.5e-7", "0.00000015", "1E21", "1000000000000000000000", "2.50", "2.5").Replace(string(signed))
+	if respelled == string(signed) {
+		t.Fatal("the respelling changed nothing")
+	}
+	if res := mustParse(t, []byte(respelled)).Verify(trust("k", pub)); len(res) != 1 || res[0].Err != nil {
+		t.Errorf("verify respelled: %+v", res)
+	}
+	// A changed number does not.
+	changed := strings.Replace(string(signed), "1.5e-7", "1.6e-7", 1)
+	if res := mustParse(t, []byte(changed)).Verify(trust("k", pub)); len(res) != 1 || res[0].Err == nil {
+		t.Errorf("a changed number verified: %+v", res)
 	}
 }

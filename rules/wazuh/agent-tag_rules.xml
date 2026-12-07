@@ -233,11 +233,12 @@ GENERATED END frameworks -->
     <group>agent_tag_verdict,agent_tag_claim_invalid,agent_tag_stale_tag,</group>
   </rule>
 
-  <!-- Enforcement records of 'agent-tag watch' (the enforce flag) and 'agent-tag enforce': a running agent's tag no longer holds, and what was done about it. -->
+  <!-- Enforcement records of 'agent-tag watch' (the enforce flag) and 'agent-tag enforce': a running agent's tag no longer holds, and what was done about it. The outcome says which of the four rules fires: 100818 report mode (nothing was signalled), 100821 the agent was stopped, 100819 it still runs, 100822 nothing was left to do. The <info> line carries the framework ids of rules/frameworks.json (checked by go test ./rules). -->
   <rule id="100818" level="8">
     <if_sid>100800</if_sid>
     <field name="event">^enforced$</field>
     <description>agent-tag enforcement: $(outcome) ($(action)) pid $(agent_pid) on $(host), $(reason)</description>
+    <info type="text">Framework ids: AML.T0012 AML.M0026 ASI03 NHI1:2025</info>
     <mitre>
       <id>T1550.001</id>
     </mitre>
@@ -248,10 +249,30 @@ GENERATED END frameworks -->
     <if_sid>100818</if_sid>
     <field name="outcome" type="pcre2">^(failed|denied)$</field>
     <description>agent-tag enforcement: pid $(agent_pid) on $(host) still runs after $(action) ($(outcome)), $(reason)</description>
+    <info type="text">Framework ids: AML.T0012 AML.M0026 ASI03 NHI1:2025</info>
     <mitre>
       <id>T1550.001</id>
     </mitre>
     <group>agent_tag_enforced,agent_tag_revoked,</group>
+  </rule>
+
+  <rule id="100821" level="10">
+    <if_sid>100818</if_sid>
+    <field name="outcome" type="pcre2">^(terminated|killed)$</field>
+    <description>agent-tag enforcement: stopped pid $(agent_pid) on $(host) ($(outcome)), $(reason)</description>
+    <info type="text">Framework ids: AML.T0012 AML.M0026 ASI03 NHI1:2025</info>
+    <mitre>
+      <id>T1550.001</id>
+    </mitre>
+    <group>agent_tag_enforced,agent_tag_enforce_stopped,</group>
+  </rule>
+
+  <rule id="100822" level="3">
+    <if_sid>100818</if_sid>
+    <field name="outcome" type="pcre2">^(gone|skipped)$</field>
+    <description>agent-tag enforcement: nothing to stop for pid $(agent_pid) on $(host) ($(outcome)), $(reason)</description>
+    <info type="text">Framework ids: AML.T0012 AML.M0026 ASI03 NHI1:2025</info>
+    <group>agent_tag_enforced,</group>
   </rule>
 
   <rule id="100813" level="7">

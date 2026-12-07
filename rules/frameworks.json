@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "about": "Maps every verdict, verdict reason, finding and detection rule of agent-tag to threat frameworks. A mapping says which technique, risk or mitigation a result is evidence of or answers; it does not say that agent-tag covers that item (docs/threat-model.md has the coverage table). 'go test ./rules ./internal/framework' fails for a code or a rule file without an entry, and for an ATLAS id that is not in the pinned release (rules/testdata/atlas-v2026.11.tsv).",
+  "about": "Maps every verdict, verdict reason, finding and detection rule of agent-tag to threat frameworks. A mapping says which technique, risk or mitigation a result is evidence of or answers; it does not say that agent-tag covers that item (docs/threat-model.md has the coverage table). 'go test ./rules ./internal/framework' fails for a code or a rule file without an entry, for an ATLAS id that is not in the pinned release (rules/testdata/atlas-v2026.11.tsv), and for an OWASP id or title that is not in the pinned lists (rules/testdata/owasp-*.tsv).",
   "sources": {
     "atlas": {
       "name": "MITRE ATLAS",
@@ -1110,13 +1110,69 @@
       "owasp_agentic": ["ASI04", "ASI05"],
       "owasp_llm": ["LLM03:2025"]
     },
-    "osquery/agent-tag.conf": {
-      "why": "Pack of queries: agent processes with their claimed tag, launcher claims, markers and permission bypass flags.",
-      "atlas": ["AML.T0103", "AML.T0073", "AML.T0053"],
-      "atlas_mitigations": ["AML.M0024", "AML.M0026", "AML.M0029"],
-      "owasp_agentic": ["ASI10", "ASI03", "ASI02"],
+    "osquery/agent-tag.conf#agent_tag_agents": {
+      "why": "An AI agent process of the catalog with its claimed tag: an agent that no launcher started is untagged.",
+      "atlas": ["AML.T0103"],
+      "atlas_mitigations": ["AML.M0024", "AML.M0026"],
+      "owasp_agentic": ["ASI10", "ASI03"],
+      "owasp_nhi": ["NHI4:2025"]
+    },
+    "osquery/agent-tag.conf#agent_tag_unsafe_mode": {
+      "why": "An agent started with a permission bypass or auto-approve flag.",
+      "atlas": ["AML.T0053", "AML.T0011.001"],
+      "atlas_mitigations": ["AML.M0029", "AML.M0037"],
+      "owasp_agentic": ["ASI02", "ASI05"],
       "owasp_llm": ["LLM06:2025"],
       "owasp_nhi": ["NHI5:2025"]
+    },
+    "osquery/agent-tag.conf#agent_tag_runner_listeners": {
+      "why": "A local model runner listening on a non-loopback address.",
+      "atlas": ["AML.T0132"],
+      "atlas_mitigations": ["AML.M0024"],
+      "owasp_agentic": ["ASI10"],
+      "owasp_nhi": ["NHI5:2025"]
+    },
+    "osquery/agent-tag.conf#agent_tag_launchers": {
+      "why": "A process that claims a tag the way a launcher does, with its image hash: a launcher that is not a published build.",
+      "atlas": ["AML.T0074"],
+      "atlas_mitigations": ["AML.M0013", "AML.M0014"],
+      "owasp_agentic": ["ASI03", "ASI04"],
+      "owasp_llm": ["LLM03:2025"],
+      "owasp_nhi": ["NHI4:2025"]
+    },
+    "osquery/agent-tag.conf#agent_tag_enforced": {
+      "why": "An enforcement record: a running agent's tag no longer holds (revoked, expired), and what agent-tag did about it.",
+      "atlas": ["AML.T0012"],
+      "atlas_mitigations": ["AML.M0026"],
+      "owasp_agentic": ["ASI03"],
+      "owasp_nhi": ["NHI1:2025"]
+    },
+    "osquery/agent-tag.conf#agent_tag_environment": {
+      "why": "A process whose environment names a tag: inventory of tagged processes, self-reported.",
+      "atlas_mitigations": ["AML.M0024"],
+      "owasp_agentic": ["ASI10"]
+    },
+    "osquery/agent-tag.conf#agent_tag_config_written": {
+      "why": "A process that is not the agent wrote the agent's hooks, MCP servers, skills or rules file.",
+      "atlas": ["AML.T0081", "AML.T0011.001"],
+      "atlas_mitigations": ["AML.M0014", "AML.M0038"],
+      "owasp_agentic": ["ASI04", "ASI05"],
+      "owasp_llm": ["LLM03:2025"]
+    },
+    "osquery/agent-tag.conf#agent_tag_markers_linux": {
+      "why": "Marker file of a running tagged agent (Linux): a start and stop signal.",
+      "atlas_mitigations": ["AML.M0024"],
+      "owasp_agentic": ["ASI10"]
+    },
+    "osquery/agent-tag.conf#agent_tag_markers_darwin": {
+      "why": "Marker file of a running tagged agent (macOS): a start and stop signal.",
+      "atlas_mitigations": ["AML.M0024"],
+      "owasp_agentic": ["ASI10"]
+    },
+    "osquery/agent-tag.conf#agent_tag_markers_windows": {
+      "why": "Marker file of a running tagged agent (Windows): a start and stop signal.",
+      "atlas_mitigations": ["AML.M0024"],
+      "owasp_agentic": ["ASI10"]
     },
     "wazuh/agent-tag_rules.xml": {
       "why": "Rules for the launch log, the verdicts, the gateway log and the active response: every verdict, enforcement and gateway denial agent-tag writes.",

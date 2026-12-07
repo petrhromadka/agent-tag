@@ -183,7 +183,11 @@ type Pattern struct {
 
 // Patterns returns the texts a rule looks for in a command line to find
 // this flag: the long flag alone, or with its value after a space or an
-// equals sign; and the short form, when there is one, as a whole word.
+// equals sign; and the short form, when there is one, as a whole word. A flag
+// with a value also has the spellings with the value in double or single
+// quotes (--permission-mode "bypassPermissions"): a shell that runs
+// sh -c "..." and Windows' cmd.exe leave the quotes on the process's command
+// line, where a rule that looks for the bare value does not see them.
 func (u UnsafeMode) Patterns() []Pattern {
 	var out []Pattern
 	add := func(flag string, word bool) {
@@ -191,11 +195,16 @@ func (u UnsafeMode) Patterns() []Pattern {
 			out = append(out, Pattern{flag, word})
 			return
 		}
-		if word {
-			out = append(out, Pattern{flag + " " + u.Value, true})
-			return
+		out = append(out, Pattern{flag + " " + u.Value, word})
+		if !word {
+			out = append(out, Pattern{flag + "=" + u.Value, false})
 		}
-		out = append(out, Pattern{flag + " " + u.Value, false}, Pattern{flag + "=" + u.Value, false})
+		for _, q := range []string{`"`, `'`} {
+			out = append(out, Pattern{flag + " " + q + u.Value + q, word})
+			if !word {
+				out = append(out, Pattern{flag + "=" + q + u.Value + q, false})
+			}
+		}
 	}
 	add(u.Flag, !strings.HasPrefix(u.Flag, "--"))
 	if u.Short != "" {

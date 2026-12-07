@@ -333,8 +333,11 @@ What the `modes` binding, the `unsafe-mode` finding and the generated rules do n
    catalog (`unsafe_settings`) and are not read yet.
 2. **Some agents approve tools by default.** Amp, Cline CLI, Roo Code CLI, Goose and Qwen Code do
    not ask without a flag, so "no flag" is not "interactive" for them; the catalog states which.
-3. **A quoted flag is not matched** by the rules (`--permission-mode "bypassPermissions"`), and a
-   short flag counts only as a whole argument. Quoting is split correctly by `run` and reconcile.
+3. **A quote that is escaped itself is not matched.** The rules match a value in double or single
+   quotes (`--permission-mode "bypassPermissions"`, `--permission-mode='bypassPermissions'`), as cmd.exe and
+   `sh -c` leave them on a command line. They do not match `sh -c "claude --permission-mode \"bypassPermissions\""`,
+   where the quotes carry a backslash, nor a flag built by a shell variable. A short flag counts only as a
+   whole argument. Quoting is split correctly by `run` and reconcile.
 4. **A tag without `modes` forbids the flags only where a launcher checks.** A verifier from before
    this feature ignores the member (spec section 6.7), and so does a launch `agent-tag` did not make.
    The rules alert on those, as untagged agents with a flag.

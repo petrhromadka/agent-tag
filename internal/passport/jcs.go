@@ -9,6 +9,7 @@ import (
 	"math"
 	"sort"
 	"strconv"
+	"strings"
 	"unicode/utf16"
 	"unicode/utf8"
 )
@@ -19,11 +20,26 @@ import (
 // JSON.stringify does.
 //
 // Numbers are limited to integers a JSON consumer reads exactly (magnitude up
-// to 2^53-1). RFC 8785 formats other numbers like ECMAScript's Number
-// serialization, which this package does not implement; a document that needs
-// it is refused instead of canonicalized wrongly, because a digest over wrong
-// bytes would never match another implementation's.
+// to 2^53-1); any other number is refused, as the agent passport draft asks of
+// a canonicalizer. CanonicalizeNumbers formats every number the way RFC 8785
+// does.
 func Canonicalize(doc []byte) ([]byte, error) {
+	return canonicalize(doc, false)
+}
+
+// CanonicalizeNumbers returns the RFC 8785 form of a JSON document including its
+// non-integer numbers: each number is read as an IEEE 754 double and written the
+// way ECMAScript's Number-to-string conversion does (shortest digits that read
+// back to the same double, exponent only below 1e-6 and from 1e21). Integers
+// above 2^53-1 are rounded to the double a JSON consumer reads, which is what
+// RFC 8785 specifies; a number outside the double range is refused. A2A Agent
+// Cards use this form; the passport and the attestation statements use
+// Canonicalize.
+func CanonicalizeNumbers(doc []byte) ([]byte, error) {
+	return canonicalize(doc, true)
+}
+
+func canonicalize(doc []byte, ecma bool) ([]byte, error) {
 	dec := json.NewDecoder(bytes.NewReader(doc))
 	dec.UseNumber()
 	var v any
@@ -34,7 +50,7 @@ func Canonicalize(doc []byte) ([]byte, error) {
 		return nil, errors.New("not JSON: data after the first value")
 	}
 	var b bytes.Buffer
-	if err := writeJCS(&b, v); err != nil {
+	if err := writeJCS(&b, v, ecma); err != nil {
 		return nil, err
 	}
 	return b.Bytes(), nil
@@ -42,13 +58,21 @@ func Canonicalize(doc []byte) ([]byte, error) {
 
 const maxSafeInt = 1<<53 - 1
 
-func writeJCS(b *bytes.Buffer, v any) error {
+func writeJCS(b *bytes.Buffer, v any, ecma bool) error {
 	switch x := v.(type) {
 	case nil:
 		b.WriteString("null")
 	case bool:
 		b.WriteString(strconv.FormatBool(x))
 	case json.Number:
+		if ecma {
+			f, err := strconv.ParseFloat(x.String(), 64)
+			if err != nil || math.IsInf(f, 0) || math.IsNaN(f) {
+				return fmt.Errorf("number %s: outside the range of an IEEE 754 double", x)
+			}
+			b.WriteString(formatECMANumber(f))
+			return nil
+		}
 		n, err := strconv.ParseInt(x.String(), 10, 64)
 		if err != nil {
 			f, ferr := strconv.ParseFloat(x.String(), 64)
@@ -69,7 +93,7 @@ func writeJCS(b *bytes.Buffer, v any) error {
 			if i > 0 {
 				b.WriteByte(',')
 			}
-			if err := writeJCS(b, e); err != nil {
+			if err := writeJCS(b, e, ecma); err != nil {
 				return err
 			}
 		}
@@ -87,7 +111,7 @@ func writeJCS(b *bytes.Buffer, v any) error {
 			}
 			writeJCSString(b, k)
 			b.WriteByte(':')
-			if err := writeJCS(b, x[k]); err != nil {
+			if err := writeJCS(b, x[k], ecma); err != nil {
 				return err
 			}
 		}
@@ -146,4 +170,60 @@ func writeJCSString(b *bytes.Buffer, s string) {
 		i += size
 	}
 	b.WriteByte('"')
+}
+
+// formatECMANumber writes f as ECMAScript's Number::toString does (ECMA-262
+// section 6.1.6.1.20, which RFC 8785 section 3.2.2.3 adopts): with k the number of
+// shortest round-trip digits and n the decimal exponent such that the value is
+// 0.digits x 10^n, the digits are written in plain form for -6 < n <= 21 and in
+// exponent form otherwise. -0 is "0". f must be finite.
+func formatECMANumber(f float64) string {
+	if f == 0 {
+		return "0"
+	}
+	var out []byte
+	if f < 0 {
+		out = append(out, '-')
+		f = -f
+	}
+	// 'e' with precision -1 gives the shortest digits that round-trip: d.ddde+XX.
+	e := strconv.FormatFloat(f, 'e', -1, 64)
+	mant, exp, _ := strings.Cut(e, "e")
+	digits := strings.Replace(mant, ".", "", 1)
+	x, _ := strconv.Atoi(exp)
+	k, n := len(digits), x+1
+	switch {
+	case k <= n && n <= 21:
+		out = append(out, digits...)
+		out = append(out, strings.Repeat("0", n-k)...)
+	case 0 < n && n <= 21:
+		out = append(out, digits[:n]...)
+		out = append(out, '.')
+		out = append(out, digits[n:]...)
+	case -6 < n && n <= 0:
+		out = append(out, "0."...)
+		out = append(out, strings.Repeat("0", -n)...)
+		out = append(out, digits...)
+	default:
+		out = append(out, digits[0])
+		if k > 1 {
+			out = append(out, '.')
+			out = append(out, digits[1:]...)
+		}
+		out = append(out, 'e')
+		if n-1 < 0 {
+			out = append(out, '-')
+		} else {
+			out = append(out, '+')
+		}
+		out = strconv.AppendInt(out, int64(abs(n-1)), 10)
+	}
+	return string(out)
+}
+
+func abs(i int) int {
+	if i < 0 {
+		return -i
+	}
+	return i
 }

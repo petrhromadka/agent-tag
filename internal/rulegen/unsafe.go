@@ -203,8 +203,8 @@ func trailing(words []string) []string {
 func flagNames(a unsafeAgent) []string {
 	var out []string
 	for _, p := range a.allPatterns() {
-		if strings.Contains(p.Text, "=") {
-			continue // the same flag as its spelling with a space
+		if strings.ContainsAny(p.Text, `="'`) {
+			continue // the same flag as its spelling with a space, without quotes
 		}
 		out = append(out, strings.TrimSpace(p.Text))
 	}
@@ -442,6 +442,12 @@ func rewriteElasticUnsafe(text string, c *catalog.Catalog) (string, error) {
 // between its markers, which are SQL comments.
 var osqueryUnsafe = regexp.MustCompile(`/\* GENERATED BEGIN unsafe \*/.*?/\* GENERATED END unsafe \*/`)
 
+// osqueryText returns a flag as it is written inside a single-quoted SQL string that sits inside
+// a JSON string of the pack: lower case, a quote doubled, a double quote and a backslash escaped.
+func osqueryText(s string) string {
+	return jsonString(strings.ReplaceAll(strings.ToLower(s), "'", "''"))
+}
+
 // rewriteOsqueryUnsafe rewrites the agent and flag conditions of the
 // agent_tag_unsafe_mode query of the osquery pack.
 func rewriteOsqueryUnsafe(text string, c *catalog.Catalog) (string, error) {
@@ -468,10 +474,10 @@ func rewriteOsqueryUnsafe(text string, c *catalog.Catalog) (string, error) {
 		long, word := split(a.allPatterns())
 		var flags []string
 		for _, l := range long {
-			flags = append(flags, "instr(lower(p.cmdline), '"+strings.ToLower(l)+"') > 0")
+			flags = append(flags, "instr(lower(p.cmdline), '"+osqueryText(l)+"') > 0")
 		}
 		for _, w := range word {
-			flags = append(flags, "instr(' ' || lower(p.cmdline) || ' ', ' "+strings.ToLower(w)+" ') > 0")
+			flags = append(flags, "instr(' ' || lower(p.cmdline) || ' ', ' "+osqueryText(w)+" ') > 0")
 		}
 		arms = append(arms, "(("+strings.Join(who, " OR ")+") AND ("+strings.Join(flags, " OR ")+"))")
 	}

@@ -6,7 +6,9 @@
 # It runs a small scenario in a private state directory (the output directory is created, nothing
 # of yours is touched) and writes
 #   launches.jsonl  the launch log: a genuine launch (start, stop), launches refused for a revoked tag, an
-#                   expired tag and a host binding, and the records of 'watch' for an untagged agent
+#                   expired tag and a host binding, the records of 'watch' for an untagged agent, and the
+#                   'enforced' records of 'enforce' for an agent whose tag was revoked while it ran (first
+#                   reported, then stopped)
 #   scan-events.jsonl  'scan --events' while the genuine launch ran: with the launch log it verifies the launch
 #   verdicts.jsonl  'scan --jsonl' of the same untagged agent
 #   gateway.jsonl   the log of a real gateway in front of a stub model API: a signed request, an
@@ -90,6 +92,19 @@ timeout 6 "$bin" watch --interval 1s >/dev/null 2>&1 || true
 : >"$out/verdicts.jsonl"
 "$bin" scan --jsonl "$out/verdicts.jsonl" >/dev/null 2>&1
 
+# Enforcement: an agent that a launcher started, whose tag is revoked while it runs. 'enforce' reports it (an
+# 'enforced' record with the outcome reported), 'enforce --stop' ends it (the outcome terminated or killed).
+# The CDB list of revoked ids was written before, so this tag is not in it and the revoked-id rule stays out.
+enforced="$(issue --owner "Platform team" --agent enforce-bot --kind claude-code --ttl 1h)"
+"$bin" run --tag "$enforced" -- "$out/bin/sleeper" 60 >/dev/null 2>&1 &
+enforce_launcher=$!
+pids+=("$enforce_launcher")
+sleep 2
+"$bin" revoke "$enforced" >/dev/null 2>&1
+"$bin" enforce >/dev/null 2>&1 || true
+"$bin" enforce --stop --grace 2s >/dev/null 2>&1 || true
+wait "$enforce_launcher" 2>/dev/null || true
+
 wait "$genuine" 2>/dev/null || true
 
 # A real gateway in front of a stub model API: a signed request, an unsigned one in observe mode, an unsigned one in require mode.
@@ -140,6 +155,8 @@ expect "100802:2" "$(pick "$out/launches.jsonl" '"event":"stop"' "$launch_id")"
 expect "100820:12:T1550.001" "$(pick "$out/launches.jsonl" '"event":"refused"' "\"tag_id\":\"$revoked\"")"
 expect "100805:10:T1550.001" "$(pick "$out/launches.jsonl" '"event":"refused"' "\"tag_id\":\"$expired\"")"
 expect "100804:7" "$(pick "$out/launches.jsonl" '"event":"refused"' "\"tag_id\":\"$hosted\"")"
+expect "100818:8:T1550.001" "$(pick "$out/launches.jsonl" '"event":"enforced"' "\"tag_id\":\"$enforced\"" '"outcome":"reported"')"
+expect "100821:10:T1550.001" "$(pick "$out/launches.jsonl" '"event":"enforced"' "\"tag_id\":\"$enforced\"" '"action":"stop"' '"outcome":"terminated"')"
 expect "100813:7:T1059" "$(pick "$out/launches.jsonl" '"event":"agent-start"' "\"agent_pid\":$stub,")"
 expect "100813:7:T1059" "$(pick "$out/verdicts.jsonl" '"event":"agent-verdict"' "\"agent_pid\":$stub,")"
 expect "100840:0" "$(pick "$out/gateway.jsonl" '"verdict":"verified"')"

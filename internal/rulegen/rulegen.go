@@ -177,7 +177,9 @@ func Sync(root string, cat *catalog.Catalog, write bool) ([]string, error) {
 				if out, err = rewriteOsquery(out, cat); err == nil {
 					if out, err = rewriteOsqueryUnsafe(out, cat); err == nil {
 						if out, err = rewriteOsqueryRunners(out, cat); err == nil {
-							out, err = rewriteOsqueryConfig(out, cat)
+							if out, err = rewriteOsqueryConfig(out, cat); err == nil {
+								out, err = rewriteOsqueryFrameworks(out, fw)
+							}
 						}
 					}
 				}
@@ -511,7 +513,7 @@ func kqlHosts(c *catalog.Catalog) []string {
 func sigmaList(items []string) []string {
 	out := make([]string, len(items))
 	for i, it := range items {
-		out[i] = "- '" + it + "'"
+		out[i] = "- '" + strings.ReplaceAll(it, "'", "''") + "'"
 	}
 	return out
 }
