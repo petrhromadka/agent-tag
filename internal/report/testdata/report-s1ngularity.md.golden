@@ -25,7 +25,7 @@ Generated 2026-12-06 12:00 UTC. Launches from 2026-12-02 09:00 to 2026-12-02 13:
 
 ## What to do
 
-1. **6 agents without a tag on dev-laptop.example.com** Known agents that no agent-tag launcher started and nothing attached to. Start them through agent-tag so that they carry your tag, or set up the agent's own hook, and stop them if they should not run at all. Run: `agent-tag integrate <agent> --tag <tag id>`
+1. **6 agents without a tag on dev-laptop.example.com.** Known agents that no agent-tag launcher started and nothing attached to. Start them through agent-tag so that they carry your tag, or set up the agent's own hook, and stop them if they should not run at all. Run: `agent-tag integrate <agent> --tag <tag id>`
 
 ## Threat frameworks
 

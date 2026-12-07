@@ -371,7 +371,7 @@ func (r *Report) htmlEntities(b *strings.Builder, id, title, first string, es []
 			fmt.Fprintf(b, "<tr><td colspan=\"8\" class=\"more\">and %d more</td></tr>\n", len(es)-maxListed)
 			break
 		}
-		fmt.Fprintf(b, "<tr><th scope=\"row\" class=\"row-name\">%s<span class=\"others\">%s</span></th><td class=\"num e-total\" data-label=\"agents\">%d</td><td class=\"mixcol\">%s</td>", esc(e.Name), esc(othersLine(otherNoun, e.Others)), e.Total, mixBar(e.Tally, 120, 10))
+		fmt.Fprintf(b, "<tr><th scope=\"row\" class=\"row-name\"><span class=\"nm\">%s</span><span class=\"others\">%s</span></th><td class=\"num e-total\" data-label=\"agents\" data-unit=\"%s\">%d</td><td class=\"mixcol\">%s</td>", esc(e.Name), esc(othersLine(otherNoun, e.Others)), plural(e.Total, "agent", "agents"), e.Total, mixBar(e.Tally, 120, 10))
 		for _, g := range []Group{GroupInvalid, GroupUntagged, GroupOther, GroupVerified} {
 			n := e.Count(g)
 			if n == 0 {
@@ -459,8 +459,8 @@ func (r *Report) htmlTraffic(b *strings.Builder) {
 		src = "from the gateway log"
 	}
 	fmt.Fprintf(b, "<p class=\"sub\">Requests that went through a gateway, %s.</p>\n", src)
-	fmt.Fprintf(b, "<ul class=\"stats\"><li><span class=\"n\">%d</span><span class=\"l\">requests</span></li><li><span class=\"n\">%d</span><span class=\"l\">forwarded</span></li><li><span class=\"n\">%d</span><span class=\"l\">rejected</span></li><li><span class=\"n\">%d</span><span class=\"l\">without a launch id</span></li><li><span class=\"n\">%s</span><span class=\"l\">transferred</span></li></ul>\n",
-		t.Requests, t.Forwarded, t.Rejected, t.Untagged, esc(byteText(t.Bytes)))
+	fmt.Fprintf(b, "<ul class=\"stats\"><li><span class=\"n\">%d</span><span class=\"l\">%s</span></li><li><span class=\"n\">%d</span><span class=\"l\">forwarded</span></li><li><span class=\"n\">%d</span><span class=\"l\">rejected</span></li><li><span class=\"n\">%d</span><span class=\"l\">without a launch id</span></li><li><span class=\"n\">%s</span><span class=\"l\">transferred</span></li></ul>\n",
+		t.Requests, plural(t.Requests, "request", "requests"), t.Forwarded, t.Rejected, t.Untagged, esc(byteText(t.Bytes)))
 	if len(t.Verdicts) > 0 {
 		b.WriteString("<p class=\"verdict-line\">Gateway verdicts: ")
 		keys := sortedKeysInt(t.Verdicts)
@@ -499,8 +499,8 @@ func (r *Report) htmlToolCalls(b *strings.Builder) {
 	}
 	b.WriteString("<section id=\"tool-calls\" aria-labelledby=\"h-tool-calls\">\n<h2 id=\"h-tool-calls\">Tool calls</h2>\n")
 	b.WriteString("<p class=\"sub\">What the agents' own tool hooks and OpenTelemetry export recorded, joined with the launches by the reconciler. The arguments are not shown.</p>\n")
-	fmt.Fprintf(b, "<ul class=\"stats\"><li><span class=\"n\">%d</span><span class=\"l\">tool calls</span></li><li><span class=\"n\">%d</span><span class=\"l\">launches</span></li><li><span class=\"n\">%d</span><span class=\"l\">failed</span></li><li><span class=\"n\">%d</span><span class=\"l\">without a launch id</span></li></ul>\n",
-		t.Calls, len(t.Launches), t.Failed, t.Unattributed)
+	fmt.Fprintf(b, "<ul class=\"stats\"><li><span class=\"n\">%d</span><span class=\"l\">%s</span></li><li><span class=\"n\">%d</span><span class=\"l\">%s</span></li><li><span class=\"n\">%d</span><span class=\"l\">failed</span></li><li><span class=\"n\">%d</span><span class=\"l\">without a launch id</span></li></ul>\n",
+		t.Calls, plural(t.Calls, "tool call", "tool calls"), len(t.Launches), plural(len(t.Launches), "launch", "launches"), t.Failed, t.Unattributed)
 	if len(t.Tools) > 0 {
 		var parts []string
 		for _, tc := range t.Tools {
@@ -568,7 +568,7 @@ func (r *Report) htmlConfigs(b *strings.Builder) {
 	b.WriteString("<p class=\"sub\">The MCP servers, skills, hooks and rules files of the agents, as 'agent-tag inventory' reads them, against the signed allow-lists of trusted owners.</p>\n")
 	for _, c := range r.Configs {
 		if len(r.Configs) > 1 {
-			fmt.Fprintf(b, "<h3>%s</h3>\n", esc(c.Name))
+			fmt.Fprintf(b, "<h3>%s</h3>\n", esc(baseName(c.Name)))
 		}
 		n := c.Counts
 		fmt.Fprintf(b, "<ul class=\"stats\"><li><span class=\"n\">%d</span><span class=\"l\">MCP servers</span></li><li><span class=\"n\">%d</span><span class=\"l\">skills</span></li><li><span class=\"n\">%d</span><span class=\"l\">hooks</span></li><li><span class=\"n\">%d</span><span class=\"l\">rules files</span></li><li><span class=\"n\">%d</span><span class=\"l\">not allow-listed</span></li></ul>\n",
@@ -631,7 +631,7 @@ func (r *Report) htmlInputs(b *strings.Builder) {
 		if s.Kind == "gateway-log" {
 			agents = "&ndash;"
 		}
-		fmt.Fprintf(b, "<tr><th scope=\"row\"><code>%s</code></th><td>%s</td><td class=\"num\">%s</td><td class=\"num\">%d</td></tr>\n", esc(s.Name), esc(s.Kind), agents, s.Events)
+		fmt.Fprintf(b, "<tr><th scope=\"row\"><code>%s</code></th><td>%s</td><td class=\"num\">%s</td><td class=\"num\">%d</td></tr>\n", esc(baseName(s.Name)), esc(s.Kind), agents, s.Events)
 	}
 	b.WriteString("</tbody></table></div>\n")
 	if len(r.Problems) > 0 {
@@ -641,7 +641,7 @@ func (r *Report) htmlInputs(b *strings.Builder) {
 				fmt.Fprintf(b, "<li>and %d more</li>\n", len(r.Problems)-50)
 				break
 			}
-			fmt.Fprintf(b, "<li>%s</li>\n", esc(oneLine(p)))
+			fmt.Fprintf(b, "<li>%s</li>\n", esc(r.shown(p)))
 		}
 		b.WriteString("</ul>\n")
 	}

@@ -72,7 +72,7 @@ func (r *Report) htmlBOMs(b *strings.Builder) {
 	b.WriteString("<p class=\"sub\">The signed bill of materials of each agent ('agent-tag bom'), listing its MCP servers, skills, hooks and rules files by hash, against the configuration read on the same machine.</p>\n")
 	for _, in := range r.BOMs {
 		if len(r.BOMs) > 1 {
-			fmt.Fprintf(b, "<h3>%s</h3>\n", esc(in.Name))
+			fmt.Fprintf(b, "<h3>%s</h3>\n", esc(baseName(in.Name)))
 		}
 		ok, drifted, invalid, skipped := bomCounts(&in.Summary)
 		fmt.Fprintf(b, "<ul class=\"stats\"><li><span class=\"n\">%d</span><span class=\"l\">BOMs</span></li><li><span class=\"n\">%d</span><span class=\"l\">unchanged</span></li><li><span class=\"n\">%d</span><span class=\"l\">drifted</span></li><li><span class=\"n\">%d</span><span class=\"l\">not trusted</span></li>",
@@ -166,7 +166,7 @@ func (r *Report) mdBOMs(b *strings.Builder) {
 	b.WriteString("## Agent BOM drift\n\n")
 	for _, in := range r.BOMs {
 		if len(r.BOMs) > 1 {
-			fmt.Fprintf(b, "### %s\n\n", mdText(in.Name))
+			fmt.Fprintf(b, "### %s\n\n", mdText(baseName(in.Name)))
 		}
 		ok, drifted, invalid, skipped := bomCounts(&in.Summary)
 		fmt.Fprintf(b, "%d agent BOM%s: %d unchanged, **%d drifted**, **%d not trusted**", len(in.Entries), plural(len(in.Entries), "", "s"), ok, drifted, invalid)

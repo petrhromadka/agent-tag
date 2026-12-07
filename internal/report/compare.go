@@ -166,7 +166,7 @@ func diffHeading(r *Report) string {
 	d := r.Diff
 	what := "the earlier report"
 	if len(r.Compared) > 0 {
-		what = strings.Join(r.Compared, ", ")
+		what = strings.Join(comparedNames(r.Compared), ", ")
 	}
 	if len(what) > 120 {
 		what = what[:120] + "..."

@@ -1511,7 +1511,7 @@ What the shared table of colours and glyphs ([the dashboard](dashboard.md#the-ve
    report's), and nothing reads them: the Approvals page, the timeline and the finding rows keep their own colours until v80.
 7. **Old screenshots.** `docs/img/top/*.png`, `docs/assets` and the report screenshots in `docs/img` were taken before this change; the text
    screens of `top.md` and `top-demo.cast` were regenerated and a test keeps them equal to the golden files, the images were not.
-8. **No print preview.** The report's print scheme reuses the light tokens; it was reasoned about and not checked with print emulation.
+8. **Print preview.** The report's print scheme reuses the light tokens; v83 checked it with Chrome's `--print-to-pdf` (see [Report polish](#report-polish-v83)).
 
 ## Plain words and components (v79)
 
@@ -1553,3 +1553,32 @@ What the reworked small-terminal layout of [`top`](top.md#small-terminals) does 
    it was; only terminals that ignore SGR 7 would show no highlight (the `▶` marker still shows).
 7. **Not checked outside Linux.** The pseudo-terminal test runs on Linux; the Windows console host and macOS Terminal were not looked at for the
    new layouts (the golden files are the same on all three systems in CI, which checks the layout, not how a console draws it).
+
+## Report polish (v83)
+
+What the dark, phone, privacy and print changes of [the report](report.md) do not do.
+
+1. **Two drawings per timeline.** The wide and the narrow drawing are both in the file (about 2.5 KB more per agent, at most six agents); the style
+   sheet shows one. A tablet between 391 and 720 pixels gets the narrow drawing at up to 340 pixels wide, not the wide one at a scale where its
+   text would be under 10 px. The text size was measured in Chrome at 320, 390 and 1,280 pixels (10.4 px at 320 before the drawing was cut to 250 units, 11.2 px after),
+   not in Safari or Firefox.
+2. **A label that fits nowhere is the count alone.** `123 calls, 5 refused, 4 failed` becomes `123 calls` with the whole text as its tooltip; the
+   refused and the failed are still the hatched block at the end of the bar and the sentence under the drawing. The width of a label is an
+   estimate (7 units a character for 12 px text), a little more than the real width, not a measurement of the font the reader has.
+3. **Two bars have black label text in the light scheme.** White on the light untagged and let-through fills reaches 3.99:1 and 4.40:1, under 4.5:1,
+   so the summary bar's untagged count, the gateway bar's label and the untagged legend swatch use `--on-bar-dk` (black). The fills themselves are
+   the shared tokens of v78 and are not changed here; a person who wants white on every bar needs a darker fill in `internal/ui/tokens.go`.
+4. **File names, not paths, are hidden; nothing else is.** The HTML and Markdown reports show an input by its base name and rewrite any absolute
+   path in an input problem (`hidePaths`). A path inside the telemetry itself (the executable path of a process, a file a tool call touched) is
+   data of the report, not the name of an input, and is shown as it was recorded. Two inputs of the same name in different directories look the same in
+   the Inputs table; the JSON has both paths.
+5. **The JSON still has the paths.** `sources[].name`, `compared` and the input problems of the JSON report are as given, so that a pipeline can tell
+   two files of one name apart. Do not send the JSON where the HTML would do.
+6. **The refusal entry does not say who.** "N model API requests refused by the gateway" is one entry in What to do for all refusals; it points to the
+   Model API traffic section (owner and verdict counts) and does not name the owner in its title. The gateway's reason for each refusal is in the gateway
+   log and the dashboard, not in the report.
+7. **Print was checked in Chrome only.** `--print-to-pdf` of the report of a synthetic fleet and of the golden report (A4/Letter default page, 72
+   blocks, 0 cut); a marker at the start and end of each block showed on which page it landed. Firefox and Safari were not tried, and a very tall block
+   (one card taller than a page) is cut wherever it must be.
+8. **Host names stay whole only on a window of 721 pixels or more.** On a phone a long host name may still break at a hyphen, because a line of 300
+   pixels cannot hold it.

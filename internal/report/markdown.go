@@ -68,7 +68,8 @@ func (r *Report) WriteMarkdown(w io.Writer) error {
 	r.mdDiff(&b)
 	b.WriteString("## What to do\n\n")
 	for i, a := range r.Actions {
-		fmt.Fprintf(&b, "%d. **%s**", i+1, mdText(a.Title))
+		// The title ends with a full stop inside the bold text, so that the title and its detail read as two sentences.
+		fmt.Fprintf(&b, "%d. **%s**", i+1, mdText(strings.TrimRight(a.Title, ".")+"."))
 		if a.Detail != "" {
 			fmt.Fprintf(&b, " %s", mdText(a.Detail))
 		}
@@ -123,7 +124,7 @@ func (r *Report) WriteMarkdown(w io.Writer) error {
 		if s.Kind == "gateway-log" {
 			agents = ""
 		}
-		fmt.Fprintf(&b, "| `%s` | %s | %s | %d |\n", mdCode(s.Name), s.Kind, agents, s.Events)
+		fmt.Fprintf(&b, "| `%s` | %s | %s | %d |\n", mdCode(baseName(s.Name)), s.Kind, agents, s.Events)
 	}
 	b.WriteString("\n")
 	if len(r.Problems) > 0 {
@@ -133,7 +134,7 @@ func (r *Report) WriteMarkdown(w io.Writer) error {
 				fmt.Fprintf(&b, "- and %d more\n", len(r.Problems)-50)
 				break
 			}
-			fmt.Fprintf(&b, "- %s\n", mdText(oneLine(p)))
+			fmt.Fprintf(&b, "- %s\n", mdText(r.shown(p)))
 		}
 		b.WriteString("\n")
 	}
@@ -221,7 +222,7 @@ func (r *Report) mdTraffic(b *strings.Builder) {
 		return
 	}
 	b.WriteString("## Model API traffic\n\n")
-	fmt.Fprintf(b, "%d requests (%d forwarded, %d rejected, %d without a launch id), %s transferred.", t.Requests, t.Forwarded, t.Rejected, t.Untagged, byteText(t.Bytes))
+	fmt.Fprintf(b, "%d request%s (%d forwarded, %d rejected, %d without a launch id), %s transferred.", t.Requests, plural(t.Requests, "", "s"), t.Forwarded, t.Rejected, t.Untagged, byteText(t.Bytes))
 	if len(t.Verdicts) > 0 {
 		var parts []string
 		for _, k := range sortedKeysInt(t.Verdicts) {
@@ -296,7 +297,7 @@ func (r *Report) mdConfigs(b *strings.Builder) {
 	b.WriteString("## Agent configuration\n\n")
 	for _, c := range r.Configs {
 		if len(r.Configs) > 1 {
-			fmt.Fprintf(b, "### %s\n\n", mdText(c.Name))
+			fmt.Fprintf(b, "### %s\n\n", mdText(baseName(c.Name)))
 		}
 		n := c.Counts
 		fmt.Fprintf(b, "%d agent%s configured: %d MCP server%s, %d skill%s, %d hook%s, %d rules file%s; **%d not allow-listed**.",
