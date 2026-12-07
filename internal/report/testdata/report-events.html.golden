@@ -8,7 +8,7 @@
 <title>Golden fleet report</title>
 <style>
 :root{--bg:#f4f6f8;--card:#fff;--text:#1a2027;--muted:#56616e;--line:#d8dee5;--soft:#eef1f4;
---on-bar:#fff;--shadow:0 1px 2px rgba(20,30,40,.06);
+--on-bar:#fff;--on-bar-dk:#000;--shadow:0 1px 2px rgba(20,30,40,.06);
 --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
 --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--invalid:#8c1616;--invalid-t:#fde2e2;--invalid-f:#d12f2f;--untagged:#6b3a00;--untagged-t:#fdeccb;--untagged-f:#b86e00;--other:#3b2f94;--other-t:#e8e4fb;--other-f:#6552d0;--verified:#0b4d59;--verified-t:#d9eff4;--verified-f:#14788c;--mine:#0b5128;--mine-t:#dcf3e5;--mine-f:#178a49;--neutral:#323a47;--neutral-t:#e8ebf0;--neutral-f:#687386;--traffic-through:#0b5128;--traffic-through-t:#dcf3e5;--traffic-through-f:#178a49;--traffic-refused:#8c1616;--traffic-refused-t:#fde2e2;--traffic-refused-f:#d12f2f;--traffic-error:#6b3a00;--traffic-error-t:#fdeccb;--traffic-error-f:#b86e00;--traffic-would-refuse:#3b2f94;--traffic-would-refuse-t:#e8e4fb;--traffic-would-refuse-f:#6552d0;--sev-high:#8c1616;--sev-high-t:#fde2e2;--sev-high-f:#d12f2f;--sev-medium:#6b3a00;--sev-medium-t:#fdeccb;--sev-medium-f:#b86e00;--sev-low:#3b2f94;--sev-low-t:#e8e4fb;--sev-low-f:#6552d0;--sev-info:#323a47;--sev-info-t:#e8ebf0;--sev-info-f:#687386;}
 @media (prefers-color-scheme:dark){:root{--bg:#0f1318;--card:#171c23;--text:#e7eaee;--muted:#9ba6b2;--line:#2c343e;--soft:#1e252d;
@@ -50,7 +50,7 @@ h3{font-size:15px;margin:22px 0 8px}
 .tile.zero .n{color:var(--muted)}
 .summary-bar{display:flex;gap:2px;height:30px}
 .summary-bar span{min-width:20px;border-radius:3px;color:var(--on-bar);font:700 13px/30px var(--sans);text-align:center;overflow:hidden;background:var(--verified-f)}
-.summary-bar .g-invalid{background:var(--invalid-f)}.summary-bar .g-untagged{background:var(--untagged-f)}.summary-bar .g-other{background:var(--other-f)}
+.summary-bar .g-invalid{background:var(--invalid-f)}.summary-bar .g-untagged{background:var(--untagged-f);color:var(--on-bar-dk)}.summary-bar .g-other{background:var(--other-f)}
 .g-invalid rect,rect.g-invalid{fill:var(--invalid-f)}
 .g-untagged rect,rect.g-untagged{fill:var(--untagged-f)}
 .g-other rect,rect.g-other{fill:var(--other-f)}
@@ -134,9 +134,11 @@ td.g-invalid-c{color:var(--invalid);font-weight:700}td.g-untagged-c{color:var(--
 .tl-meta{color:var(--muted);font-size:13px}
 .tl-facts{margin:2px 0 0;color:var(--muted);font-size:13px}
 .agent-tl{display:block;width:100%;height:auto;max-width:720px}
+.agent-tl.narrow{display:none}
 .agent-tl .axis{fill:var(--muted);font:12px var(--sans)}
 .agent-tl .axis.dim{font-style:italic}
 .agent-tl .axis.on{fill:var(--on-bar);font-weight:600}
+.agent-tl .axis.on.dk{fill:var(--on-bar-dk)}
 .agent-tl .tl-launch{fill:var(--other-f)}
 .agent-tl .tl-calls{fill:var(--other-f)}
 .agent-tl .tl-gw{fill:var(--traffic-through-f)}
@@ -145,7 +147,7 @@ td.g-invalid-c{color:var(--invalid);font-weight:700}td.g-untagged-c{color:var(--
 .legend span{display:inline-flex;align-items:center;gap:6px}
 .sw{width:11px;height:11px;border-radius:2px;display:inline-block}
 .sw{color:var(--on-bar);font:700 9px/11px var(--sans);text-align:center}
-.sw.g-invalid{background:var(--invalid-f)}.sw.g-untagged{background:var(--untagged-f)}.sw.g-other{background:var(--other-f)}.sw.g-verified{background:var(--verified-f)}
+.sw.g-invalid{background:var(--invalid-f)}.sw.g-untagged{background:var(--untagged-f);color:var(--on-bar-dk)}.sw.g-other{background:var(--other-f)}.sw.g-verified{background:var(--verified-f)}
 .stats{list-style:none;margin:0 0 12px;padding:0;display:flex;flex-wrap:wrap;gap:8px 26px}
 .stats li{display:flex;flex-direction:column}
 .stats .n{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
@@ -176,6 +178,9 @@ a:focus-visible{outline:2px solid var(--other-f);outline-offset:2px}
 .badge.g-verified:before,.tile.g-verified .l:before{content:"○";content:"○"/"";margin-right:.4em;font-weight:700}
 .sw.g-verified:before{content:"○";content:"○"/""}
 .mine:before{content:"✓";content:"✓"/"";margin-right:.3em}
+@media screen and (min-width:721px){
+.where b,.c-host,.nm{white-space:nowrap}
+}
 @media screen and (max-width:720px){
 .page{padding:18px 12px 40px}
 h1{font-size:25px}
@@ -184,6 +189,7 @@ section{padding:16px 14px 18px;border-radius:8px}
 .lead{font-size:16.5px}
 time{margin-left:0;flex-basis:100%}
 .timeline.wide{display:none}.timeline.narrow{display:block}
+.agent-tl.wide{display:none}.agent-tl.narrow{display:block;max-width:340px}
 .facts{flex-direction:column}
 .num{padding-right:10px}
 .stack thead{display:none}
@@ -216,7 +222,7 @@ time{margin-left:0;flex-basis:100%}
 .entity th,.entity td{display:block;border:0;padding:0;text-align:left}
 .entity .row-name{flex:1 1 0;min-width:0}
 .entity .e-total{flex:none;text-align:right}
-.entity .e-total:after{content:" agents";color:var(--muted);font-size:12.5px}
+.entity .e-total:after{content:" " attr(data-unit);color:var(--muted);font-size:12.5px}
 .entity .mixcol{flex:0 0 100%;order:1;width:auto;padding:3px 0}
 .entity .mixcol .mix{width:100%;height:10px}
 .entity .dim{display:none}
@@ -231,10 +237,11 @@ body{font-size:11.5pt}
 .page{max-width:none;padding:0}
 nav,.skip{display:none}
 section{box-shadow:none;break-inside:auto;border-radius:0;padding:10px 0 12px;border-width:0 0 1px;margin:0 0 6px}
-.card,tr,figure,.actions li,.tile{break-inside:avoid}
+.card,tr,figure,.actions li,.tile,.finding,.findings li,.problems li,.verdict-line,.stats,.legend,.summary-bar,.fw-chips li,pre,svg{break-inside:avoid}
+.card .findings,.card .finding{break-before:avoid}
 h2,h3{break-after:avoid}
 .scroll{overflow:visible}
-.timeline.wide{display:block!important}.timeline.narrow{display:none!important}
+.timeline.wide,.agent-tl.wide{display:block!important}.timeline.narrow,.agent-tl.narrow{display:none!important}
 
 details>summary:before{display:none}
 a{color:inherit;text-decoration:none}
@@ -423,10 +430,10 @@ a{color:inherit;text-decoration:none}
 <div class="scroll"><table class="entity">
 <thead><tr><th scope="col">Owner</th><th scope="col" class="num">Agents</th><th scope="col" class="mixcol">Mix</th><th scope="col" class="num g-invalid-h">Claim invalid</th><th scope="col" class="num g-untagged-h">Untagged</th><th scope="col" class="num g-other-h">Other owner</th><th scope="col" class="num g-verified-h">Verified</th></tr></thead>
 <tbody>
-<tr><th scope="row" class="row-name">Platform team<span class="others">build-1.example.com, build-2.example.com</span></th><td class="num e-total" data-label="agents">13</td><td class="mixcol"><svg class="mix" viewBox="0 0 120 10" preserveAspectRatio="none" width="120" height="10" role="img" aria-label="8 claim invalid, 5 verified"><rect class="g-invalid" x="0.00" y="0" width="72.35" height="10" rx="1.5"><title>Claim invalid: 8</title></rect><rect class="g-verified" x="73.85" y="0" width="46.15" height="10" rx="1.5"><title>Verified: 5</title></rect></svg></td><td class="num e-g g-invalid-c" data-label="Invalid">8</td><td class="num dim">&ndash;</td><td class="num dim">&ndash;</td><td class="num e-g g-verified-c" data-label="Verified">5</td></tr>
-<tr><th scope="row" class="row-name">(unknown owner)<span class="others">build-1.example.com</span></th><td class="num e-total" data-label="agents">3</td><td class="mixcol"><svg class="mix" viewBox="0 0 120 10" preserveAspectRatio="none" width="120" height="10" role="img" aria-label="3 claim invalid"><rect class="g-invalid" x="0.00" y="0" width="120.00" height="10" rx="1.5"><title>Claim invalid: 3</title></rect></svg></td><td class="num e-g g-invalid-c" data-label="Invalid">3</td><td class="num dim">&ndash;</td><td class="num dim">&ndash;</td><td class="num dim">&ndash;</td></tr>
-<tr><th scope="row" class="row-name">(untagged)<span class="others">build-1.example.com</span></th><td class="num e-total" data-label="agents">2</td><td class="mixcol"><svg class="mix" viewBox="0 0 120 10" preserveAspectRatio="none" width="120" height="10" role="img" aria-label="2 untagged"><rect class="g-untagged" x="0.00" y="0" width="120.00" height="10" rx="1.5"><title>Untagged: 2</title></rect></svg></td><td class="num dim">&ndash;</td><td class="num e-g g-untagged-c" data-label="Untagged">2</td><td class="num dim">&ndash;</td><td class="num dim">&ndash;</td></tr>
-<tr><th scope="row" class="row-name">Data team<span class="others">build-1.example.com</span></th><td class="num e-total" data-label="agents">1</td><td class="mixcol"><svg class="mix" viewBox="0 0 120 10" preserveAspectRatio="none" width="120" height="10" role="img" aria-label="1 other owner"><rect class="g-other" x="0.00" y="0" width="120.00" height="10" rx="1.5"><title>Other owner: 1</title></rect></svg></td><td class="num dim">&ndash;</td><td class="num dim">&ndash;</td><td class="num e-g g-other-c" data-label="Other">1</td><td class="num dim">&ndash;</td></tr>
+<tr><th scope="row" class="row-name"><span class="nm">Platform team</span><span class="others">build-1.example.com, build-2.example.com</span></th><td class="num e-total" data-label="agents" data-unit="agents">13</td><td class="mixcol"><svg class="mix" viewBox="0 0 120 10" preserveAspectRatio="none" width="120" height="10" role="img" aria-label="8 claim invalid, 5 verified"><rect class="g-invalid" x="0.00" y="0" width="72.35" height="10" rx="1.5"><title>Claim invalid: 8</title></rect><rect class="g-verified" x="73.85" y="0" width="46.15" height="10" rx="1.5"><title>Verified: 5</title></rect></svg></td><td class="num e-g g-invalid-c" data-label="Invalid">8</td><td class="num dim">&ndash;</td><td class="num dim">&ndash;</td><td class="num e-g g-verified-c" data-label="Verified">5</td></tr>
+<tr><th scope="row" class="row-name"><span class="nm">(unknown owner)</span><span class="others">build-1.example.com</span></th><td class="num e-total" data-label="agents" data-unit="agents">3</td><td class="mixcol"><svg class="mix" viewBox="0 0 120 10" preserveAspectRatio="none" width="120" height="10" role="img" aria-label="3 claim invalid"><rect class="g-invalid" x="0.00" y="0" width="120.00" height="10" rx="1.5"><title>Claim invalid: 3</title></rect></svg></td><td class="num e-g g-invalid-c" data-label="Invalid">3</td><td class="num dim">&ndash;</td><td class="num dim">&ndash;</td><td class="num dim">&ndash;</td></tr>
+<tr><th scope="row" class="row-name"><span class="nm">(untagged)</span><span class="others">build-1.example.com</span></th><td class="num e-total" data-label="agents" data-unit="agents">2</td><td class="mixcol"><svg class="mix" viewBox="0 0 120 10" preserveAspectRatio="none" width="120" height="10" role="img" aria-label="2 untagged"><rect class="g-untagged" x="0.00" y="0" width="120.00" height="10" rx="1.5"><title>Untagged: 2</title></rect></svg></td><td class="num dim">&ndash;</td><td class="num e-g g-untagged-c" data-label="Untagged">2</td><td class="num dim">&ndash;</td><td class="num dim">&ndash;</td></tr>
+<tr><th scope="row" class="row-name"><span class="nm">Data team</span><span class="others">build-1.example.com</span></th><td class="num e-total" data-label="agents" data-unit="agent">1</td><td class="mixcol"><svg class="mix" viewBox="0 0 120 10" preserveAspectRatio="none" width="120" height="10" role="img" aria-label="1 other owner"><rect class="g-other" x="0.00" y="0" width="120.00" height="10" rx="1.5"><title>Other owner: 1</title></rect></svg></td><td class="num dim">&ndash;</td><td class="num dim">&ndash;</td><td class="num e-g g-other-c" data-label="Other">1</td><td class="num dim">&ndash;</td></tr>
 </tbody></table></div>
 </section>
 <section id="hosts" aria-labelledby="h-hosts">
@@ -435,8 +442,8 @@ a{color:inherit;text-decoration:none}
 <div class="scroll"><table class="entity">
 <thead><tr><th scope="col">Host</th><th scope="col" class="num">Agents</th><th scope="col" class="mixcol">Mix</th><th scope="col" class="num g-invalid-h">Claim invalid</th><th scope="col" class="num g-untagged-h">Untagged</th><th scope="col" class="num g-other-h">Other owner</th><th scope="col" class="num g-verified-h">Verified</th></tr></thead>
 <tbody>
-<tr><th scope="row" class="row-name">build-1.example.com<span class="others">4 owners</span></th><td class="num e-total" data-label="agents">18</td><td class="mixcol"><svg class="mix" viewBox="0 0 120 10" preserveAspectRatio="none" width="120" height="10" role="img" aria-label="10 claim invalid, 2 untagged, 1 other owner, 5 verified"><rect class="g-invalid" x="0.00" y="0" width="65.17" height="10" rx="1.5"><title>Claim invalid: 10</title></rect><rect class="g-untagged" x="66.67" y="0" width="11.83" height="10" rx="1.5"><title>Untagged: 2</title></rect><rect class="g-other" x="80.00" y="0" width="5.17" height="10" rx="1.5"><title>Other owner: 1</title></rect><rect class="g-verified" x="86.67" y="0" width="33.33" height="10" rx="1.5"><title>Verified: 5</title></rect></svg></td><td class="num e-g g-invalid-c" data-label="Invalid">10</td><td class="num e-g g-untagged-c" data-label="Untagged">2</td><td class="num e-g g-other-c" data-label="Other">1</td><td class="num e-g g-verified-c" data-label="Verified">5</td></tr>
-<tr><th scope="row" class="row-name">build-2.example.com<span class="others">Platform team</span></th><td class="num e-total" data-label="agents">1</td><td class="mixcol"><svg class="mix" viewBox="0 0 120 10" preserveAspectRatio="none" width="120" height="10" role="img" aria-label="1 claim invalid"><rect class="g-invalid" x="0.00" y="0" width="120.00" height="10" rx="1.5"><title>Claim invalid: 1</title></rect></svg></td><td class="num e-g g-invalid-c" data-label="Invalid">1</td><td class="num dim">&ndash;</td><td class="num dim">&ndash;</td><td class="num dim">&ndash;</td></tr>
+<tr><th scope="row" class="row-name"><span class="nm">build-1.example.com</span><span class="others">4 owners</span></th><td class="num e-total" data-label="agents" data-unit="agents">18</td><td class="mixcol"><svg class="mix" viewBox="0 0 120 10" preserveAspectRatio="none" width="120" height="10" role="img" aria-label="10 claim invalid, 2 untagged, 1 other owner, 5 verified"><rect class="g-invalid" x="0.00" y="0" width="65.17" height="10" rx="1.5"><title>Claim invalid: 10</title></rect><rect class="g-untagged" x="66.67" y="0" width="11.83" height="10" rx="1.5"><title>Untagged: 2</title></rect><rect class="g-other" x="80.00" y="0" width="5.17" height="10" rx="1.5"><title>Other owner: 1</title></rect><rect class="g-verified" x="86.67" y="0" width="33.33" height="10" rx="1.5"><title>Verified: 5</title></rect></svg></td><td class="num e-g g-invalid-c" data-label="Invalid">10</td><td class="num e-g g-untagged-c" data-label="Untagged">2</td><td class="num e-g g-other-c" data-label="Other">1</td><td class="num e-g g-verified-c" data-label="Verified">5</td></tr>
+<tr><th scope="row" class="row-name"><span class="nm">build-2.example.com</span><span class="others">Platform team</span></th><td class="num e-total" data-label="agents" data-unit="agent">1</td><td class="mixcol"><svg class="mix" viewBox="0 0 120 10" preserveAspectRatio="none" width="120" height="10" role="img" aria-label="1 claim invalid"><rect class="g-invalid" x="0.00" y="0" width="120.00" height="10" rx="1.5"><title>Claim invalid: 1</title></rect></svg></td><td class="num e-g g-invalid-c" data-label="Invalid">1</td><td class="num dim">&ndash;</td><td class="num dim">&ndash;</td><td class="num dim">&ndash;</td></tr>
 </tbody></table></div>
 </section>
 <section id="timeline" aria-labelledby="h-timeline">

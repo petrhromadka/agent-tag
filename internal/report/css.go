@@ -5,7 +5,7 @@ package report
 // dark schemes together; printing always uses the light scheme.
 const css = `
 :root{--bg:#f4f6f8;--card:#fff;--text:#1a2027;--muted:#56616e;--line:#d8dee5;--soft:#eef1f4;
---on-bar:#fff;--shadow:0 1px 2px rgba(20,30,40,.06);
+--on-bar:#fff;--on-bar-dk:#000;--shadow:0 1px 2px rgba(20,30,40,.06);
 --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
 --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;` + tokensLight + `}
 @media (prefers-color-scheme:dark){:root{--bg:#0f1318;--card:#171c23;--text:#e7eaee;--muted:#9ba6b2;--line:#2c343e;--soft:#1e252d;
@@ -47,7 +47,7 @@ h3{font-size:15px;margin:22px 0 8px}
 .tile.zero .n{color:var(--muted)}
 .summary-bar{display:flex;gap:2px;height:30px}
 .summary-bar span{min-width:20px;border-radius:3px;color:var(--on-bar);font:700 13px/30px var(--sans);text-align:center;overflow:hidden;background:var(--verified-f)}
-.summary-bar .g-invalid{background:var(--invalid-f)}.summary-bar .g-untagged{background:var(--untagged-f)}.summary-bar .g-other{background:var(--other-f)}
+.summary-bar .g-invalid{background:var(--invalid-f)}.summary-bar .g-untagged{background:var(--untagged-f);color:var(--on-bar-dk)}.summary-bar .g-other{background:var(--other-f)}
 .g-invalid rect,rect.g-invalid{fill:var(--invalid-f)}
 .g-untagged rect,rect.g-untagged{fill:var(--untagged-f)}
 .g-other rect,rect.g-other{fill:var(--other-f)}
@@ -131,9 +131,11 @@ td.g-invalid-c{color:var(--invalid);font-weight:700}td.g-untagged-c{color:var(--
 .tl-meta{color:var(--muted);font-size:13px}
 .tl-facts{margin:2px 0 0;color:var(--muted);font-size:13px}
 .agent-tl{display:block;width:100%;height:auto;max-width:720px}
+.agent-tl.narrow{display:none}
 .agent-tl .axis{fill:var(--muted);font:12px var(--sans)}
 .agent-tl .axis.dim{font-style:italic}
 .agent-tl .axis.on{fill:var(--on-bar);font-weight:600}
+.agent-tl .axis.on.dk{fill:var(--on-bar-dk)}
 .agent-tl .tl-launch{fill:var(--other-f)}
 .agent-tl .tl-calls{fill:var(--other-f)}
 .agent-tl .tl-gw{fill:var(--traffic-through-f)}
@@ -142,7 +144,7 @@ td.g-invalid-c{color:var(--invalid);font-weight:700}td.g-untagged-c{color:var(--
 .legend span{display:inline-flex;align-items:center;gap:6px}
 .sw{width:11px;height:11px;border-radius:2px;display:inline-block}
 .sw{color:var(--on-bar);font:700 9px/11px var(--sans);text-align:center}
-.sw.g-invalid{background:var(--invalid-f)}.sw.g-untagged{background:var(--untagged-f)}.sw.g-other{background:var(--other-f)}.sw.g-verified{background:var(--verified-f)}
+.sw.g-invalid{background:var(--invalid-f)}.sw.g-untagged{background:var(--untagged-f);color:var(--on-bar-dk)}.sw.g-other{background:var(--other-f)}.sw.g-verified{background:var(--verified-f)}
 .stats{list-style:none;margin:0 0 12px;padding:0;display:flex;flex-wrap:wrap;gap:8px 26px}
 .stats li{display:flex;flex-direction:column}
 .stats .n{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
@@ -164,7 +166,10 @@ details>.scroll,details>.empty-note{margin-top:10px}
 footer{color:var(--muted);font-size:13px;padding:4px 4px 0}
 footer .fine{margin-top:10px}
 a:focus-visible{outline:2px solid var(--other-f);outline-offset:2px}
-` + tokensGlyphs + `@media screen and (max-width:720px){
+` + tokensGlyphs + `@media screen and (min-width:721px){
+.where b,.c-host,.nm{white-space:nowrap}
+}
+@media screen and (max-width:720px){
 .page{padding:18px 12px 40px}
 h1{font-size:25px}
 section{padding:16px 14px 18px;border-radius:8px}
@@ -172,6 +177,7 @@ section{padding:16px 14px 18px;border-radius:8px}
 .lead{font-size:16.5px}
 time{margin-left:0;flex-basis:100%}
 .timeline.wide{display:none}.timeline.narrow{display:block}
+.agent-tl.wide{display:none}.agent-tl.narrow{display:block;max-width:340px}
 .facts{flex-direction:column}
 .num{padding-right:10px}
 .stack thead{display:none}
@@ -204,7 +210,7 @@ time{margin-left:0;flex-basis:100%}
 .entity th,.entity td{display:block;border:0;padding:0;text-align:left}
 .entity .row-name{flex:1 1 0;min-width:0}
 .entity .e-total{flex:none;text-align:right}
-.entity .e-total:after{content:" agents";color:var(--muted);font-size:12.5px}
+.entity .e-total:after{content:" " attr(data-unit);color:var(--muted);font-size:12.5px}
 .entity .mixcol{flex:0 0 100%;order:1;width:auto;padding:3px 0}
 .entity .mixcol .mix{width:100%;height:10px}
 .entity .dim{display:none}
@@ -219,10 +225,11 @@ body{font-size:11.5pt}
 .page{max-width:none;padding:0}
 nav,.skip{display:none}
 section{box-shadow:none;break-inside:auto;border-radius:0;padding:10px 0 12px;border-width:0 0 1px;margin:0 0 6px}
-.card,tr,figure,.actions li,.tile{break-inside:avoid}
+.card,tr,figure,.actions li,.tile,.finding,.findings li,.problems li,.verdict-line,.stats,.legend,.summary-bar,.fw-chips li,pre,svg{break-inside:avoid}
+.card .findings,.card .finding{break-before:avoid}
 h2,h3{break-after:avoid}
 .scroll{overflow:visible}
-.timeline.wide{display:block!important}.timeline.narrow{display:none!important}
+.timeline.wide,.agent-tl.wide{display:block!important}.timeline.narrow,.agent-tl.narrow{display:none!important}
 
 details>summary:before{display:none}
 a{color:inherit;text-decoration:none}

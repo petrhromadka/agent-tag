@@ -1,0 +1,97 @@
+# One launch
+
+Generated 2026-12-06 12:00 UTC. Launches from 2026-12-06 10:00 to 2026-12-06 10:00 UTC.
+
+**1 of 1 agent on 1 host needs a look:** 1 runs untagged.
+
+| Verdict | Agents | Meaning |
+| --- | ---: | --- |
+| Claim invalid | 0 | tag claimed, check failed |
+| Untagged | 1 | known agent, no launcher |
+| Other owner | 0 | valid tag, not your key |
+| Verified | 0 | valid tag |
+| **Total** | **1** | on 1 host |
+
+## Needs attention
+
+| Verdict | Agent | Host | Started | Process | Owner of the tag | Frameworks | Detail |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Untagged | claude | build-host-1 | 2026-12-06 10:00:00 UTC | unknown (pid 100) |  | AML.T0103 AML.M0024 AML.M0026 ASI03 ASI10 NHI4:2025 |  |
+
+## What to do
+
+1. **1 agent without a tag on build-host-1.** Known agents that no agent-tag launcher started and nothing attached to. Start them through agent-tag so that they carry your tag, or set up the agent's own hook, and stop them if they should not run at all. Run: `agent-tag integrate <agent> --tag <tag id>`
+2. **1 model API request refused by the gateway.** The gateway stopped it in require mode, so it did not reach the model API. The Model API traffic section lists the refusals by owner and the gateway verdicts: find out who sent it, and whether that agent should have run under a valid tag.
+3. **2 input problems.** Some telemetry could not be read or placed, so the verdicts above may be incomplete. See Input problems at the end of the report.
+
+## Threat frameworks
+
+The MITRE ATLAS and OWASP ids of what this report found, for audits and tickets. An id says what a result is evidence of, not that agent-tag covers the item: `docs/threat-model.md` has the coverage.
+
+| Framework | Id | Name | Agents | Findings |
+| --- | --- | --- | ---: | ---: |
+| ATLAS technique | `AML.T0103` | Deploy AI Agent | 1 | 0 |
+| ATLAS mitigation | `AML.M0024` | AI Telemetry Logging and Monitoring | 1 | 0 |
+| ATLAS mitigation | `AML.M0026` | Manage AI Agent Service Access | 1 | 0 |
+| OWASP Agentic | `ASI03` | Identity and Privilege Abuse | 1 | 0 |
+| OWASP Agentic | `ASI10` | Rogue Agents | 1 | 0 |
+| OWASP NHI | `NHI4:2025` | Insecure Authentication | 1 | 0 |
+
+## By owner
+
+| Owner | Agents | Claim invalid | Untagged | Other owner | Verified | Requests | Rejected |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| (untagged) | 1 | - | 1 | - | - | 1 | 1 |
+
+## By host
+
+| Host | Agents | Claim invalid | Untagged | Other owner | Verified | Requests | Rejected |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| build-host-1 | 1 | - | 1 | - | - | 1 | 1 |
+
+## Timeline of launches
+
+Agents started per minute (UTC), by verdict.
+
+| Minute | Launches | Chart | Invalid | Untagged | Other | Verified |
+| --- | ---: | --- | ---: | ---: | ---: | ---: |
+| 2026-12-06 10:00 | 1 | `########################` | - | 1 | - | - |
+
+## Model API traffic
+
+1 request (0 forwarded, 1 rejected, 0 without a launch id), 0 B transferred.
+
+| Owner | Requests | Rejected |
+| --- | ---: | ---: |
+| (untagged) | 1 | 1 |
+
+## Tool calls
+
+1 tool call by 1 launch as the agents' own hooks and OpenTelemetry export recorded them (0 failed, 0 records without a launch id). The arguments are not shown.
+
+| Agent | Host | Owner | Verdict | Source | Calls | Failed | Tools | MCP servers | Last call |
+| --- | --- | --- | --- | --- | ---: | ---: | --- | --- | --- |
+| 000000000000 | build-host-1 | - | No verdict | - | 1 | - |  |  | 2026-12-06 10:00:05 UTC |
+
+## Agent timelines
+
+- **claude** (Untagged, launch `000000000000`, build-host-1): Started 2026-12-06 10:00:00 UTC. 1 tool call from 10:00:05 to 10:00:05 UTC. 1 gateway request, 1 refused from 10:00:10 to 10:00:10 UTC.
+
+## Verified agents (0)
+
+No agent verified.
+
+## Inputs
+
+| File | Kind | Agents | Events |
+| --- | --- | ---: | ---: |
+| `reconcile.json` | reconcile | 1 | 0 |
+
+### Input problems
+
+- gateway.jsonl line 2: not a gateway log record
+- edr.ndjson line 4: not an event
+
+---
+
+*Verified* means the launcher is a known agent-tag build, the tag's signature verifies with a trusted key, the tag was valid and not revoked when the process started, and the process matches the tag's bindings, all checked against what the operating system or the EDR recorded. It cannot tell a process from other code that runs as the same account on the same device.

@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -51,8 +53,11 @@ func TestReportDrawsTheTimelinesOfTheTopAgentsAsStaticSVG(t *testing.T) {
 		t.Fatal(err)
 	}
 	h := html.String()
-	if n := strings.Count(h, `<svg class="agent-tl"`); n != maxTimelines {
-		t.Errorf("%d timeline SVGs, want %d", n, maxTimelines)
+	if n := strings.Count(h, `<svg class="agent-tl wide"`); n != maxTimelines {
+		t.Errorf("%d wide timeline SVGs, want %d", n, maxTimelines)
+	}
+	if n := strings.Count(h, `<svg class="agent-tl narrow"`); n != maxTimelines {
+		t.Errorf("%d narrow timeline SVGs, want %d", n, maxTimelines)
 	}
 	for _, want := range []string{`id="timelines"`, `href="#timelines"`, "40 calls, 1 refused, 2 failed", "12 requests, 3 refused", "Tool calls", "Gateway",
 		"not recorded: reconcile --gateway-log gateway.jsonl", "40 tool calls, 2 failed, 1 refused from 10:08:05 to 10:16:00 UTC."} {
@@ -101,5 +106,54 @@ func TestReportWithoutToolCallsOrGatewayHasNoTimelines(t *testing.T) {
 	_ = rep.WriteJSON(&js)
 	if len(rep.Timelines) != 0 || strings.Contains(html.String(), "timelines") || strings.Contains(md.String(), "Agent timelines") || strings.Contains(js.String(), "timelines") {
 		t.Error("a report without tool calls or gateway data has timelines")
+	}
+}
+
+// TestBarLabelsStayInTheirLane: a label goes inside its bar, else to the right, else to the left, and a label that
+// fits nowhere gives way to the count alone, which has the whole label as its tooltip. It never starts left of the
+// plot (over the lane names) or runs out of it.
+func TestBarLabelsStayInTheirLane(t *testing.T) {
+	const minX, maxX = 96.0, 706.0
+	full, short := "123 calls, 5 refused, 4 failed", "123 calls"
+	for _, tc := range []struct {
+		name         string
+		x0, x1       float64
+		wantShort    bool
+		wantInside   bool
+		wantAnchorEn bool
+	}{
+		{"wide bar: inside", 120, 600, false, true, false},
+		{"narrow bar at the start: to the right", 100, 110, false, false, false},
+		{"narrow bar at the end: to the left", 690, 700, false, false, true},
+		{"bar in the middle that fills neither side: the short label, inside", 306, 496, true, true, false},
+	} {
+		var b strings.Builder
+		barLabel(&b, tc.x0, tc.x1, 20, minX, maxX, full, short, "")
+		got := b.String()
+		if tc.wantShort && !strings.Contains(got, ">"+short+"<") {
+			t.Errorf("%s: %s", tc.name, got)
+		}
+		if tc.wantShort != strings.Contains(got, "<title>"+full+"</title>") {
+			t.Errorf("%s: the short label should carry the whole one as its title (want %v): %s", tc.name, tc.wantShort, got)
+		}
+		if tc.wantInside != strings.Contains(got, `class="axis on"`) {
+			t.Errorf("%s: inside = %v, want %v: %s", tc.name, !tc.wantInside, tc.wantInside, got)
+		}
+		if tc.wantAnchorEn != strings.Contains(got, `text-anchor="end"`) {
+			t.Errorf("%s: anchor end = %v, want %v: %s", tc.name, !tc.wantAnchorEn, tc.wantAnchorEn, got)
+		}
+	}
+}
+
+// TestNarrowTimelineHoldsItsLabels: in the phone drawing every label starts inside the 250 units and ends in them.
+func TestNarrowTimelineHoldsItsLabels(t *testing.T) {
+	for _, x0 := range []float64{8, 100, 200, 262} {
+		var b strings.Builder
+		narrowLabel(&b, x0, 40, 250, "1234 calls, 56 refused, 78 failed", "1234 calls")
+		m := regexp.MustCompile(`x="([0-9.]+)"`).FindStringSubmatch(b.String())
+		x, _ := strconv.ParseFloat(m[1], 64)
+		if x < 0 || x+labelWidth("1234 calls, 56 refused, 78 failed") > 250.5 {
+			t.Errorf("a label from a bar at %.0f is drawn at x=%.1f, outside the drawing: %s", x0, x, b.String())
+		}
 	}
 }

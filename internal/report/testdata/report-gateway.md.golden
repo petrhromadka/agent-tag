@@ -33,19 +33,20 @@ Generated 2026-12-06 12:00 UTC. Launches from 2026-12-01 10:01 to 2026-12-01 10:
 
 ## What to do
 
-1. **10 agents claim one of your keys and fail the check** Someone is posing as your agent, or one of your tags was copied. Find the processes below, check how they started, and revoke the tag if it was stolen. Run: `agent-tag revoke <tag id>`
-2. **2 agents launched through a program that is not a known agent-tag build on build-1.example.com** Either the program is a fake launcher that only writes a tag id on its command line, or it is your own build that this verifier does not know. Stop the processes if you do not recognize the build; vouch for it if you do. Run: `agent-tag publish --launcher /path/to/agent-tag`
-3. **1 agent with a tag whose signature does not verify on build-1.example.com** The tag on the command line is malformed or was altered. Treat it as forged.
-4. **4 agents running a valid tag outside its bindings on build-1.example.com, build-2.example.com** The tag is genuine but was used with another host, account, program or launch mode than the one it names. That is what a stolen tag looks like. Find out who started the process and revoke the tag. Run: `agent-tag revoke <tag id>`
-5. **1 agent running under a revoked tag on build-1.example.com** The tag was revoked before these processes started. Stop them and issue a new tag if the agent is still wanted. Run: `agent-tag issue --agent <name> --ttl 30d`
-6. **Gateway traffic from launch 9d9d9d9d9d9d that no launcher record explains** The gateway saw 2 requests under launch id 9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d, and no launch log record or telemetry knows that launch: a valid chain used from a process the endpoint never recorded launching. Check the host named in the gateway log.
-7. **Gateway saw launch 5a5a5a5a5a5a from a host other than the launch's** The gateway recorded the launch on build-1.example.com, the telemetry on build-2.example.com. A launch proof used on another machine is a sign of a copied credential.
-8. **2 agents with a tag this verifier does not know on build-1.example.com** The tag is in no registry that was read, or its key is not trusted. If the owner is a colleague or your organization, pull their registry or trust their key; otherwise the agent is foreign. Run: `agent-tag pull <registry URL>`
-9. **1 agent started outside the validity of its tag on build-1.example.com** The tag had expired (or was not yet valid) when the process started. Issue a fresh tag and start the agent again through it. Run: `agent-tag issue --agent <name> --ttl 30d`
-10. **2 agents without a tag on build-1.example.com** Known agents that no agent-tag launcher started and nothing attached to. Start them through agent-tag so that they carry your tag, or set up the agent's own hook, and stop them if they should not run at all. Run: `agent-tag integrate <agent> --tag <tag id>`
-11. **1 agent under a valid tag of another owner on build-1.example.com** The tags verify, so these are not forgeries, but they are not yours. Check that you meant to trust that owner; if not, remove their key from the trust store. Run: `agent-tag list --tags`
-12. **Launch 7c7c7c7c7c7c was started with a gateway but sent no requests** The launch (launcher pid 12001) says it pointed its agent at https://gw.example.com/anthropic, and no gateway record names launch id 7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c. Check that the agent honors the proxy base URL; one that does not is talking to the vendor directly.
-13. **3 input problems** Some telemetry could not be read or placed, so the verdicts above may be incomplete. See Input problems at the end of the report.
+1. **10 agents claim one of your keys and fail the check.** Someone is posing as your agent, or one of your tags was copied. Find the processes below, check how they started, and revoke the tag if it was stolen. Run: `agent-tag revoke <tag id>`
+2. **2 agents launched through a program that is not a known agent-tag build on build-1.example.com.** Either the program is a fake launcher that only writes a tag id on its command line, or it is your own build that this verifier does not know. Stop the processes if you do not recognize the build; vouch for it if you do. Run: `agent-tag publish --launcher /path/to/agent-tag`
+3. **1 agent with a tag whose signature does not verify on build-1.example.com.** The tag on the command line is malformed or was altered. Treat it as forged.
+4. **4 agents running a valid tag outside its bindings on build-1.example.com, build-2.example.com.** The tag is genuine but was used with another host, account, program or launch mode than the one it names. That is what a stolen tag looks like. Find out who started the process and revoke the tag. Run: `agent-tag revoke <tag id>`
+5. **1 agent running under a revoked tag on build-1.example.com.** The tag was revoked before these processes started. Stop them and issue a new tag if the agent is still wanted. Run: `agent-tag issue --agent <name> --ttl 30d`
+6. **Gateway traffic from launch 9d9d9d9d9d9d that no launcher record explains.** The gateway saw 2 requests under launch id 9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d, and no launch log record or telemetry knows that launch: a valid chain used from a process the endpoint never recorded launching. Check the host named in the gateway log.
+7. **Gateway saw launch 5a5a5a5a5a5a from a host other than the launch's.** The gateway recorded the launch on build-1.example.com, the telemetry on build-2.example.com. A launch proof used on another machine is a sign of a copied credential.
+8. **2 agents with a tag this verifier does not know on build-1.example.com.** The tag is in no registry that was read, or its key is not trusted. If the owner is a colleague or your organization, pull their registry or trust their key; otherwise the agent is foreign. Run: `agent-tag pull <registry URL>`
+9. **1 agent started outside the validity of its tag on build-1.example.com.** The tag had expired (or was not yet valid) when the process started. Issue a fresh tag and start the agent again through it. Run: `agent-tag issue --agent <name> --ttl 30d`
+10. **2 agents without a tag on build-1.example.com.** Known agents that no agent-tag launcher started and nothing attached to. Start them through agent-tag so that they carry your tag, or set up the agent's own hook, and stop them if they should not run at all. Run: `agent-tag integrate <agent> --tag <tag id>`
+11. **1 model API request refused by the gateway.** The gateway stopped it in require mode, so it did not reach the model API. The Model API traffic section lists the refusals by owner and the gateway verdicts: find out who sent it, and whether that agent should have run under a valid tag.
+12. **1 agent under a valid tag of another owner on build-1.example.com.** The tags verify, so these are not forgeries, but they are not yours. Check that you meant to trust that owner; if not, remove their key from the trust store. Run: `agent-tag list --tags`
+13. **Launch 7c7c7c7c7c7c was started with a gateway but sent no requests.** The launch (launcher pid 12001) says it pointed its agent at https://gw.example.com/anthropic, and no gateway record names launch id 7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c. Check that the agent honors the proxy base URL; one that does not is talking to the vendor directly.
+14. **3 input problems.** Some telemetry could not be read or placed, so the verdicts above may be incomplete. See Input problems at the end of the report.
 
 ## Threat frameworks
 
@@ -141,11 +142,11 @@ Findings:
 - **Launched on another host (`host-mismatch`)** `5a5a5a5a5a5a`: The gateway recorded the launch on build-1.example.com, the telemetry on build-2.example.com.
 - **No gateway traffic (`no-gateway-traffic`)** `7c7c7c7c7c7c`: The launch (launcher pid 12001) says it pointed its agent at https://gw.example.com/anthropic, and no gateway record names launch id 7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c.
 
-
 ## Agent timelines
 
 - **release-bot** (Claim invalid, launch `5a5a5a5a5a5a`, build-2.example.com): Started 2026-12-01 10:05:00 UTC. 1 gateway request from 10:05:20 to 10:05:20 UTC.
 - **release-bot** (Verified, launch `1a1a1a1a1a1a`, build-1.example.com): Started 2026-12-01 10:01:00 UTC. 4 gateway requests, 1 refused from 10:01:30 to 10:03:00 UTC.
+
 ## Verified agents (5)
 
 | Started | Agent | Host | Owner | Launch | Purpose |

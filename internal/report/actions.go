@@ -120,6 +120,14 @@ func actions(r *Report) []Action {
 				add(5, 1, "Gateway finding: "+f.Finding, sentence(f.Detail), "")
 			}
 		}
+		// A refusal is the gateway stopping a request: somebody asked for the model without a proof that holds. A report
+		// of such a log never says "nothing stands out"; this entry says who to ask.
+		if n := t.Rejected; n > 0 {
+			add(4, n, fmt.Sprintf("%d model API request%s refused by the gateway", n, plural(n, "", "s")),
+				fmt.Sprintf("The gateway stopped %s in require mode, so %s did not reach the model API. The Model API traffic section lists the refusals by owner and the gateway verdicts: find out who sent %s, and whether that agent should have run under a valid tag.",
+					plural(n, "it", "them"), plural(n, "it", "they"), plural(n, "it", "them")),
+				"")
+		}
 		if n := t.Verdicts["claim-invalid"]; n > 0 && len(t.Findings) == 0 {
 			add(3, n, fmt.Sprintf("%d model API request%s with an invalid proof reached the gateway", n, plural(n, "", "s")),
 				"Look at the gateway log for the reasons; in observe mode these requests were forwarded anyway. Switch the gateway to require mode to stop them.",

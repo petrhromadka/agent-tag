@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">
+<meta name="color-scheme" content="light dark">
+<title>One launch</title>
+<style>
+:root{--bg:#f4f6f8;--card:#fff;--text:#1a2027;--muted:#56616e;--line:#d8dee5;--soft:#eef1f4;
+--on-bar:#fff;--on-bar-dk:#000;--shadow:0 1px 2px rgba(20,30,40,.06);
+--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+--sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--invalid:#8c1616;--invalid-t:#fde2e2;--invalid-f:#d12f2f;--untagged:#6b3a00;--untagged-t:#fdeccb;--untagged-f:#b86e00;--other:#3b2f94;--other-t:#e8e4fb;--other-f:#6552d0;--verified:#0b4d59;--verified-t:#d9eff4;--verified-f:#14788c;--mine:#0b5128;--mine-t:#dcf3e5;--mine-f:#178a49;--neutral:#323a47;--neutral-t:#e8ebf0;--neutral-f:#687386;--traffic-through:#0b5128;--traffic-through-t:#dcf3e5;--traffic-through-f:#178a49;--traffic-refused:#8c1616;--traffic-refused-t:#fde2e2;--traffic-refused-f:#d12f2f;--traffic-error:#6b3a00;--traffic-error-t:#fdeccb;--traffic-error-f:#b86e00;--traffic-would-refuse:#3b2f94;--traffic-would-refuse-t:#e8e4fb;--traffic-would-refuse-f:#6552d0;--sev-high:#8c1616;--sev-high-t:#fde2e2;--sev-high-f:#d12f2f;--sev-medium:#6b3a00;--sev-medium-t:#fdeccb;--sev-medium-f:#b86e00;--sev-low:#3b2f94;--sev-low-t:#e8e4fb;--sev-low-f:#6552d0;--sev-info:#323a47;--sev-info-t:#e8ebf0;--sev-info-f:#687386;}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1318;--card:#171c23;--text:#e7eaee;--muted:#9ba6b2;--line:#2c343e;--soft:#1e252d;
+--on-bar:#0f1318;--shadow:none;--invalid:#ffb9b9;--invalid-t:#4d1a1a;--invalid-f:#ef6b6b;--untagged:#ffd685;--untagged-t:#4a3407;--untagged-f:#f0a92e;--other:#c5bfff;--other-t:#2b2660;--other-f:#8f82f0;--verified:#86dfea;--verified-t:#0f3b43;--verified-f:#3bb6c9;--mine:#8be9b1;--mine-t:#11392a;--mine-f:#3fc47a;--neutral:#cdd3de;--neutral-t:#262d38;--neutral-f:#8a94a6;--traffic-through:#8be9b1;--traffic-through-t:#11392a;--traffic-through-f:#3fc47a;--traffic-refused:#ffb9b9;--traffic-refused-t:#4d1a1a;--traffic-refused-f:#ef6b6b;--traffic-error:#ffd685;--traffic-error-t:#4a3407;--traffic-error-f:#f0a92e;--traffic-would-refuse:#c5bfff;--traffic-would-refuse-t:#2b2660;--traffic-would-refuse-f:#8f82f0;--sev-high:#ffb9b9;--sev-high-t:#4d1a1a;--sev-high-f:#ef6b6b;--sev-medium:#ffd685;--sev-medium-t:#4a3407;--sev-medium-f:#f0a92e;--sev-low:#c5bfff;--sev-low-t:#2b2660;--sev-low-f:#8f82f0;--sev-info:#cdd3de;--sev-info-t:#262d38;--sev-info-f:#8a94a6;}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 var(--sans);-webkit-font-smoothing:antialiased}
+.skip{position:absolute;left:-999px;top:0;background:var(--card);color:var(--text);padding:8px 12px;z-index:9}
+.skip:focus{left:8px;top:8px}
+.page{max-width:980px;margin:0 auto;padding:28px 20px 56px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+header.top{margin-bottom:22px}
+.brand{display:flex;align-items:center;gap:7px;font:600 13px/1 var(--mono);color:var(--muted);letter-spacing:.02em;margin-bottom:14px}
+.title-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}
+h1{font-size:30px;line-height:1.15;margin:0;letter-spacing:-.015em}
+.status{font-size:13px;font-weight:600;padding:4px 11px;border-radius:99px;border:1px solid transparent}
+.status.warn{background:var(--invalid-t);color:var(--invalid);border-color:currentColor}
+.status.ok{background:var(--verified-t);color:var(--verified);border-color:currentColor}
+.status.idle{background:var(--soft);color:var(--muted);border-color:var(--line)}
+.meta{margin:8px 0 0;color:var(--muted);font-size:14px}
+nav{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:16px;font-size:14px}
+nav a{color:var(--muted);text-decoration:none;padding:2px 0;border-bottom:1px solid transparent}
+nav a:hover,nav a:focus-visible{color:var(--text);border-bottom-color:currentColor}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:20px 22px 22px;margin:0 0 18px;box-shadow:var(--shadow)}
+h2{font-size:18px;line-height:1.25;margin:0 0 4px;letter-spacing:-.005em}
+h3{font-size:15px;margin:22px 0 8px}
+.sub{margin:0 0 14px;color:var(--muted);font-size:14px}
+.lead{font-size:18px;line-height:1.4;margin:0 0 16px}
+.empty-note{color:var(--muted);margin:8px 0 0}
+.tiles{list-style:none;margin:0 0 14px;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.tile{border:1px solid var(--line);border-left-width:4px;border-radius:8px;padding:10px 12px 9px;display:flex;flex-direction:column;background:var(--card)}
+.tile .n{font-size:30px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+.tile .l{font-weight:600;font-size:14px;margin-top:2px}
+.tile .note{font-size:12.5px;color:var(--muted)}
+.tile.g-invalid{border-left-color:var(--invalid-f)}.tile.g-invalid .n{color:var(--invalid)}
+.tile.g-untagged{border-left-color:var(--untagged-f)}.tile.g-untagged .n{color:var(--untagged)}
+.tile.g-other{border-left-color:var(--other-f)}.tile.g-other .n{color:var(--other)}
+.tile.g-verified{border-left-color:var(--verified-f)}.tile.g-verified .n{color:var(--verified)}
+.tile.zero .n{color:var(--muted)}
+.summary-bar{display:flex;gap:2px;height:30px}
+.summary-bar span{min-width:20px;border-radius:3px;color:var(--on-bar);font:700 13px/30px var(--sans);text-align:center;overflow:hidden;background:var(--verified-f)}
+.summary-bar .g-invalid{background:var(--invalid-f)}.summary-bar .g-untagged{background:var(--untagged-f);color:var(--on-bar-dk)}.summary-bar .g-other{background:var(--other-f)}
+.g-invalid rect,rect.g-invalid{fill:var(--invalid-f)}
+.g-untagged rect,rect.g-untagged{fill:var(--untagged-f)}
+.g-other rect,rect.g-other{fill:var(--other-f)}
+.g-verified rect,rect.g-verified{fill:var(--verified-f)}
+.cards{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.card{border:1px solid var(--line);border-left-width:4px;border-radius:8px;padding:12px 14px;background:var(--card)}
+.card.g-invalid{border-left-color:var(--invalid-f)}.card.g-untagged{border-left-color:var(--untagged-f)}.card.g-other{border-left-color:var(--other-f)}
+.card-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
+.who{font-size:16px;overflow-wrap:anywhere}
+.where,time{color:var(--muted);font-size:13.5px}
+time{margin-left:auto;font-variant-numeric:tabular-nums}
+.badge{display:inline-block;font-size:12px;font-weight:600;line-height:1.5;padding:1px 8px;border-radius:5px;overflow-wrap:anywhere}
+td .badge{white-space:nowrap}
+.badge.g-invalid{background:var(--invalid-t);color:var(--invalid)}
+.badge.g-untagged{background:var(--untagged-t);color:var(--untagged)}
+.badge.g-other{background:var(--other-t);color:var(--other)}
+.badge.g-verified{background:var(--verified-t);color:var(--verified)}
+.card,.actions li,.findings li,.problems li,.lead{overflow-wrap:anywhere}
+.detail{margin:8px 0 0;font-size:14px}
+.finding{margin:8px 0 0;font-size:14px}
+.finding .badge{background:var(--untagged-t);color:var(--untagged)}
+.finding.allowed .badge{background:var(--soft);color:var(--muted)}
+.fw{margin:8px 0 0;font-size:13px}
+.fw-label{color:var(--muted);margin-right:2px}
+.fw-id{display:inline-block;margin:0 2px 2px 0;padding:0 6px;border-radius:4px;background:var(--soft);color:var(--text);text-decoration:none}
+.findings .fw{margin:0}
+.fw-groups h3{margin:14px 0 6px;font-size:13px;font-weight:600;color:var(--muted)}
+.fw-groups h3:first-child{margin-top:4px}
+.fw-chips{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px 8px}
+.fw-chips li{border:1px solid var(--line);border-radius:6px;background:var(--soft);padding:3px 9px;font-size:13px;overflow-wrap:anywhere}
+.fw-chips code{font-weight:600}
+.fw-chips .n{color:var(--muted);font-size:12px;margin-left:4px}
+.facts{display:flex;flex-wrap:wrap;gap:4px 22px;margin:10px 0 0;font-size:13px}
+.facts>div{display:flex;gap:6px;min-width:0}
+.facts .wide{flex-basis:100%}
+dt{color:var(--muted);flex:none}dd{margin:0;min-width:0;overflow-wrap:anywhere}
+code,pre{font-family:var(--mono);font-size:12.5px}
+code{overflow-wrap:anywhere}
+.actions{margin:12px 0 0;padding:0;list-style:none;counter-reset:a;display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.actions li{counter-increment:a;position:relative;padding:0 0 0 38px}
+.actions li:before{content:counter(a);position:absolute;left:0;top:0;width:26px;height:26px;border-radius:50%;background:var(--soft);color:var(--text);font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center}
+.actions .sev1:before,.actions .sev2:before{background:var(--invalid-t);color:var(--invalid)}
+.actions .sev3:before,.actions .sev4:before{background:var(--untagged-t);color:var(--untagged)}
+.actions .sev5:before{background:var(--other-t);color:var(--other)}
+.actions .sev7:before{background:var(--verified-t);color:var(--verified)}
+.a-title{font-weight:600}
+.actions p{margin:2px 0 0;color:var(--muted);font-size:14px}
+pre{margin:7px 0 0;padding:7px 10px;background:var(--soft);border-radius:6px;overflow-x:auto}
+.scroll{overflow-x:auto;margin:0 -4px;padding:0 4px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:7px 10px 7px 0;text-align:left;vertical-align:middle;border-bottom:1px solid var(--line)}
+thead th{font-size:12.5px;font-weight:600;color:var(--muted);white-space:nowrap}
+tbody th{font-weight:600}
+tbody tr:last-child th,tbody tr:last-child td{border-bottom:0}
+.num{text-align:right;font-variant-numeric:tabular-nums;padding-right:14px}
+.dim{color:var(--muted)}
+.nowrap{white-space:nowrap}
+.mixcol{width:130px}
+.mix{display:block}
+.others{display:block;color:var(--muted);font-size:12.5px;font-weight:400;margin-top:1px}
+td.g-invalid-c{color:var(--invalid);font-weight:700}td.g-untagged-c{color:var(--untagged);font-weight:700}td.g-other-c{color:var(--other);font-weight:700}td.g-verified-c{color:var(--verified)}
+.g-invalid-h{color:var(--invalid)!important}.g-untagged-h{color:var(--untagged)!important}.g-other-h{color:var(--other)!important}.g-verified-h{color:var(--verified)!important}
+.compact td,.compact th{padding-top:6px;padding-bottom:6px}
+.cfg td{overflow-wrap:anywhere;vertical-align:top}.cfg td:first-child{white-space:nowrap}
+.cloud td{vertical-align:top}.cloud tbody tr:not(.t-detail) td{border-bottom:0;padding-bottom:2px}.cloud .t-detail td{padding:0 0 9px;color:var(--muted);font-size:13px}.cloud .t-detail .fw{margin-left:6px}.cloud .t-agent{font-weight:600}.cloud .reason{display:block;margin-top:2px;color:var(--muted);font-size:12.5px;overflow-wrap:anywhere}.cloud-repos td{vertical-align:top}.cloud-commits td{vertical-align:top;overflow-wrap:anywhere}
+.mine{font-size:11.5px;font-weight:600;color:var(--mine);background:var(--mine-t);border-radius:4px;padding:0 5px;margin-left:4px}
+.more{color:var(--muted);font-size:13px;list-style:none}
+.chart{margin:0}
+.chg-bad{color:var(--invalid)}.chg-warn{color:var(--untagged)}.chg-info{color:var(--other)}.chg-good{color:var(--verified)}
+.chg-n{font:600 12.5px var(--sans);color:var(--muted);border:1px solid var(--line);border-radius:99px;padding:1px 8px;margin-left:6px;vertical-align:middle}
+.chg th[scope=row]{font-weight:600}
+.timeline{display:block;width:100%;height:auto}
+.timeline.narrow{display:none}
+.timeline .grid{stroke:var(--line);stroke-width:1}
+.timeline .axis{fill:var(--muted);font:12px var(--sans)}
+.timeline .empty{fill:var(--line)}
+.timeline .bar:hover rect{opacity:.82}
+.tl-cards{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.tl-card{padding:12px 14px 10px}
+.tl-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin-bottom:6px}
+.tl-meta{color:var(--muted);font-size:13px}
+.tl-facts{margin:2px 0 0;color:var(--muted);font-size:13px}
+.agent-tl{display:block;width:100%;height:auto;max-width:720px}
+.agent-tl.narrow{display:none}
+.agent-tl .axis{fill:var(--muted);font:12px var(--sans)}
+.agent-tl .axis.dim{font-style:italic}
+.agent-tl .axis.on{fill:var(--on-bar);font-weight:600}
+.agent-tl .axis.on.dk{fill:var(--on-bar-dk)}
+.agent-tl .tl-launch{fill:var(--other-f)}
+.agent-tl .tl-calls{fill:var(--other-f)}
+.agent-tl .tl-gw{fill:var(--traffic-through-f)}
+.agent-tl .tl-bad{fill:var(--traffic-refused-f);stroke:var(--traffic-refused-f);stroke-width:1}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:6px;font-size:13px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:11px;height:11px;border-radius:2px;display:inline-block}
+.sw{color:var(--on-bar);font:700 9px/11px var(--sans);text-align:center}
+.sw.g-invalid{background:var(--invalid-f)}.sw.g-untagged{background:var(--untagged-f);color:var(--on-bar-dk)}.sw.g-other{background:var(--other-f)}.sw.g-verified{background:var(--verified-f)}
+.stats{list-style:none;margin:0 0 12px;padding:0;display:flex;flex-wrap:wrap;gap:8px 26px}
+.stats li{display:flex;flex-direction:column}
+.stats .n{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.stats .l{font-size:12.5px;color:var(--muted)}
+.verdict-line{margin:0 0 12px;font-size:14px}
+.findings,.problems{margin:0;padding-left:20px;font-size:14px}
+.findings{list-style:none;padding-left:0}
+.findings li{margin:0 0 6px}
+.card .findings{margin-top:8px}
+.facts code{word-break:break-all}
+details>summary{cursor:pointer;list-style:none}
+details>summary::-webkit-details-marker{display:none}
+details>summary h2{display:inline-block}
+details>summary:before{content:"\25B8";display:inline-block;width:1.1em;color:var(--muted);transition:transform .12s}
+details[open]>summary:before{transform:rotate(90deg)}
+details>summary:focus-visible{outline:2px solid var(--other-f);outline-offset:3px;border-radius:4px}
+.count{font-weight:500;color:var(--muted);font-size:15px;margin-left:4px}
+details>.scroll,details>.empty-note{margin-top:10px}
+footer{color:var(--muted);font-size:13px;padding:4px 4px 0}
+footer .fine{margin-top:10px}
+a:focus-visible{outline:2px solid var(--other-f);outline-offset:2px}
+.badge.g-invalid:before,.tile.g-invalid .l:before{content:"×";content:"×"/"";margin-right:.4em;font-weight:700}
+.sw.g-invalid:before{content:"×";content:"×"/""}
+.badge.g-untagged:before,.tile.g-untagged .l:before{content:"!";content:"!"/"";margin-right:.4em;font-weight:700}
+.sw.g-untagged:before{content:"!";content:"!"/""}
+.badge.g-other:before,.tile.g-other .l:before{content:"◇";content:"◇"/"";margin-right:.4em;font-weight:700}
+.sw.g-other:before{content:"◇";content:"◇"/""}
+.badge.g-verified:before,.tile.g-verified .l:before{content:"○";content:"○"/"";margin-right:.4em;font-weight:700}
+.sw.g-verified:before{content:"○";content:"○"/""}
+.mine:before{content:"✓";content:"✓"/"";margin-right:.3em}
+@media screen and (min-width:721px){
+.where b,.c-host,.nm{white-space:nowrap}
+}
+@media screen and (max-width:720px){
+.page{padding:18px 12px 40px}
+h1{font-size:25px}
+section{padding:16px 14px 18px;border-radius:8px}
+.tiles{grid-template-columns:repeat(2,1fr)}
+.lead{font-size:16.5px}
+time{margin-left:0;flex-basis:100%}
+.timeline.wide{display:none}.timeline.narrow{display:block}
+.agent-tl.wide{display:none}.agent-tl.narrow{display:block;max-width:340px}
+.facts{flex-direction:column}
+.num{padding-right:10px}
+.stack thead{display:none}
+.stack,.stack tbody{display:block}
+.stack tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.stack tbody tr:last-child{border-bottom:0}
+.stack td{display:block;border:0;padding:0}
+.stack td.opt{display:none}
+.stack .c-time{grid-column:1;grid-row:1;color:var(--muted);font-size:12.5px}
+.stack .c-verdict,.stack .c-owner{grid-column:2;grid-row:1;text-align:right;font-size:13px}
+.stack .c-agent{grid-column:1/-1;grid-row:2;font-weight:600}
+.stack .c-host{grid-column:1/-1;grid-row:3;color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+.tcalls thead{display:none}
+.tcalls,.tcalls tbody{display:block}
+.tcalls tr{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 16px;padding:10px 0;border-bottom:1px solid var(--line)}
+.tcalls tbody tr:last-child{border-bottom:0}
+.tcalls td{display:block;border:0;padding:0;text-align:left}
+.tcalls .t-agent{flex:1 1 0;min-width:0;font-weight:600}
+.tcalls .t-verdict{flex:none;text-align:right}
+.tcalls .t-host{flex:0 0 100%;order:1;color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+.tcalls .t-n{order:2;font-size:14px}
+.tcalls .t-n:before{content:attr(data-label) " ";color:var(--muted);font-size:12.5px;font-weight:400}
+.tcalls .t-tools{flex:0 0 100%;order:3;font-size:13px;overflow-wrap:anywhere}
+.tcalls .t-time{flex:0 0 100%;order:4;color:var(--muted);font-size:12.5px}
+.cloud tr.t-detail{border-bottom:1px solid var(--line);padding:0 0 9px;margin-top:-6px}.cloud tr:not(.t-detail){border-bottom:0;padding-bottom:4px}.cloud tbody tr:last-child{border-bottom:0}.cloud .t-req,.cloud .t-ev,.cloud .t-owner{flex:0 1 auto;order:2;font-size:13px;color:var(--muted)}.cloud .t-req:before{content:"by ";}.cloud .t-detail td{font-size:13px}
+.entity thead{display:none}
+.entity,.entity tbody{display:block}
+.entity tr{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 18px;padding:10px 0;border-bottom:1px solid var(--line)}
+.entity tbody tr:last-child{border-bottom:0}
+.entity th,.entity td{display:block;border:0;padding:0;text-align:left}
+.entity .row-name{flex:1 1 0;min-width:0}
+.entity .e-total{flex:none;text-align:right}
+.entity .e-total:after{content:" " attr(data-unit);color:var(--muted);font-size:12.5px}
+.entity .mixcol{flex:0 0 100%;order:1;width:auto;padding:3px 0}
+.entity .mixcol .mix{width:100%;height:10px}
+.entity .dim{display:none}
+.entity .e-g{order:2}
+.entity .e-g:before{content:attr(data-label) " ";color:var(--muted);font-size:12.5px;font-weight:400}
+.entity .e-g{font-size:14px}
+}
+@media print{
+:root{--bg:#fff;--card:#fff;--text:#111;--muted:#444;--line:#bbb;--soft:#f0f0f0;--shadow:none;--on-bar:#fff;--invalid:#8c1616;--invalid-t:#fde2e2;--invalid-f:#d12f2f;--untagged:#6b3a00;--untagged-t:#fdeccb;--untagged-f:#b86e00;--other:#3b2f94;--other-t:#e8e4fb;--other-f:#6552d0;--verified:#0b4d59;--verified-t:#d9eff4;--verified-f:#14788c;--mine:#0b5128;--mine-t:#dcf3e5;--mine-f:#178a49;--neutral:#323a47;--neutral-t:#e8ebf0;--neutral-f:#687386;--traffic-through:#0b5128;--traffic-through-t:#dcf3e5;--traffic-through-f:#178a49;--traffic-refused:#8c1616;--traffic-refused-t:#fde2e2;--traffic-refused-f:#d12f2f;--traffic-error:#6b3a00;--traffic-error-t:#fdeccb;--traffic-error-f:#b86e00;--traffic-would-refuse:#3b2f94;--traffic-would-refuse-t:#e8e4fb;--traffic-would-refuse-f:#6552d0;--sev-high:#8c1616;--sev-high-t:#fde2e2;--sev-high-f:#d12f2f;--sev-medium:#6b3a00;--sev-medium-t:#fdeccb;--sev-medium-f:#b86e00;--sev-low:#3b2f94;--sev-low-t:#e8e4fb;--sev-low-f:#6552d0;--sev-info:#323a47;--sev-info-t:#e8ebf0;--sev-info-f:#687386;}
+*{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{font-size:11.5pt}
+.page{max-width:none;padding:0}
+nav,.skip{display:none}
+section{box-shadow:none;break-inside:auto;border-radius:0;padding:10px 0 12px;border-width:0 0 1px;margin:0 0 6px}
+.card,tr,figure,.actions li,.tile,.finding,.findings li,.problems li,.verdict-line,.stats,.legend,.summary-bar,.fw-chips li,pre,svg{break-inside:avoid}
+.card .findings,.card .finding{break-before:avoid}
+h2,h3{break-after:avoid}
+.scroll{overflow:visible}
+.timeline.wide,.agent-tl.wide{display:block!important}.timeline.narrow,.agent-tl.narrow{display:none!important}
+
+details>summary:before{display:none}
+a{color:inherit;text-decoration:none}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the report</a>
+<div class="page">
+<header class="top">
+<div class="brand"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 4h9l7 7v9H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="9" cy="9" r="1.6" fill="currentColor"/></svg>agent-tag</div>
+<div class="title-row"><h1>One launch</h1><span class="status warn">1 needs attention</span></div>
+<p class="meta">Generated 2026-12-06 12:00 UTC &middot; launches from 2026-12-06 10:00 to 2026-12-06 10:00 UTC</p>
+<nav aria-label="Sections"><a href="#attention">Attention</a><a href="#actions">What to do</a><a href="#frameworks">Frameworks</a><a href="#owners">Owners</a><a href="#hosts">Hosts</a><a href="#timeline">Timeline</a><a href="#traffic">Model API traffic</a><a href="#tool-calls">Tool calls</a><a href="#timelines">Agent timelines</a><a href="#verified">Verified</a></nav>
+</header>
+<main id="main">
+<section class="summary" aria-labelledby="h-summary">
+<h2 id="h-summary" class="sr">Summary</h2>
+<p class="lead"><strong>1 of 1</strong> agent on <strong>1</strong> host needs a look: 1 runs untagged.</p>
+<ul class="tiles">
+<li class="tile g-invalid zero"><span class="n">0</span><span class="l">Claim invalid</span><span class="note">tag claimed, check failed</span></li>
+<li class="tile g-untagged"><span class="n">1</span><span class="l">Untagged</span><span class="note">known agent, no launcher</span></li>
+<li class="tile g-other zero"><span class="n">0</span><span class="l">Other owner</span><span class="note">valid tag, not your key</span></li>
+<li class="tile g-verified zero"><span class="n">0</span><span class="l">Verified</span><span class="note">valid tag</span></li>
+</ul>
+<div class="summary-bar" role="img" aria-label="1 untagged"><span class="g-untagged" style="flex:1" title="Untagged: 1">1</span></div>
+</section>
+<section id="attention" aria-labelledby="h-attention">
+<h2 id="h-attention">Needs attention</h2>
+<p class="sub">Worst first: invalid claims, then untagged agents, then agents of other owners.</p>
+<ul class="cards">
+<li class="card g-untagged">
+<div class="card-head"><span class="badge g-untagged">Untagged</span><strong class="who">claude</strong><span class="where">on <b>build-host-1</b></span><time>2026-12-06 10:00:00 UTC</time></div>
+<p class="fw"><span class="fw-label">Frameworks</span> <code class="fw-id" title="Deploy AI Agent">AML.T0103</code> <code class="fw-id" title="AI Telemetry Logging and Monitoring">AML.M0024</code> <code class="fw-id" title="Manage AI Agent Service Access">AML.M0026</code> <code class="fw-id" title="Identity and Privilege Abuse">ASI03</code> <code class="fw-id" title="Rogue Agents">ASI10</code> <code class="fw-id" title="Insecure Authentication">NHI4:2025</code></p>
+<dl class="facts"><div><dt>Process</dt><dd>unknown (pid 100)</dd></div></dl>
+</li>
+</ul>
+</section>
+<section id="actions" aria-labelledby="h-actions">
+<h2 id="h-actions">What to do</h2>
+<ol class="actions">
+<li class="sev4"><div class="a-title">1 agent without a tag on build-host-1</div><p>Known agents that no agent-tag launcher started and nothing attached to. Start them through agent-tag so that they carry your tag, or set up the agent&#39;s own hook, and stop them if they should not run at all.</p><pre><code>agent-tag integrate &lt;agent&gt; --tag &lt;tag id&gt;</code></pre></li>
+<li class="sev4"><div class="a-title">1 model API request refused by the gateway</div><p>The gateway stopped it in require mode, so it did not reach the model API. The Model API traffic section lists the refusals by owner and the gateway verdicts: find out who sent it, and whether that agent should have run under a valid tag.</p></li>
+<li class="sev6"><div class="a-title">2 input problems</div><p>Some telemetry could not be read or placed, so the verdicts above may be incomplete. See Input problems at the end of the report.</p></li>
+</ol>
+</section>
+<section id="frameworks" aria-labelledby="h-frameworks">
+<h2 id="h-frameworks">Threat frameworks</h2>
+<p class="sub">The MITRE ATLAS and OWASP ids of what this report found, for audits and tickets. An id says what a result is evidence of, not that agent-tag covers the item: <code>docs/threat-model.md</code> has the coverage.</p>
+<div class="fw-groups">
+<h3>ATLAS technique</h3>
+<ul class="fw-chips">
+<li><code>AML.T0103</code> Deploy AI Agent <span class="n">1 agent</span></li>
+</ul>
+<h3>ATLAS mitigation</h3>
+<ul class="fw-chips">
+<li><code>AML.M0024</code> AI Telemetry Logging and Monitoring <span class="n">1 agent</span></li>
+<li><code>AML.M0026</code> Manage AI Agent Service Access <span class="n">1 agent</span></li>
+</ul>
+<h3>OWASP Agentic</h3>
+<ul class="fw-chips">
+<li><code>ASI03</code> Identity and Privilege Abuse <span class="n">1 agent</span></li>
+<li><code>ASI10</code> Rogue Agents <span class="n">1 agent</span></li>
+</ul>
+<h3>OWASP NHI</h3>
+<ul class="fw-chips">
+<li><code>NHI4:2025</code> Insecure Authentication <span class="n">1 agent</span></li>
+</ul>
+</div>
+</section>
+<section id="owners" aria-labelledby="h-owners">
+<h2 id="h-owners">By owner</h2>
+<p class="sub">Who the agents belong to. Rows with something to look at come first.</p>
+<div class="scroll"><table class="entity">
+<thead><tr><th scope="col">Owner</th><th scope="col" class="num">Agents</th><th scope="col" class="mixcol">Mix</th><th scope="col" class="num g-invalid-h">Claim invalid</th><th scope="col" class="num g-untagged-h">Untagged</th><th scope="col" class="num g-other-h">Other owner</th><th scope="col" class="num g-verified-h">Verified</th><th scope="col" class="num">Requests</th><th scope="col" class="num">Rejected</th></tr></thead>
+<tbody>
+<tr><th scope="row" class="row-name"><span class="nm">(untagged)</span><span class="others">build-host-1</span></th><td class="num e-total" data-label="agents" data-unit="agent">1</td><td class="mixcol"><svg class="mix" viewBox="0 0 120 10" preserveAspectRatio="none" width="120" height="10" role="img" aria-label="1 untagged"><rect class="g-untagged" x="0.00" y="0" width="120.00" height="10" rx="1.5"><title>Untagged: 1</title></rect></svg></td><td class="num dim">&ndash;</td><td class="num e-g g-untagged-c" data-label="Untagged">1</td><td class="num dim">&ndash;</td><td class="num dim">&ndash;</td><td class="num e-g" data-label="Requests">1</td><td class="num e-g" data-label="Rejected">1</td></tr>
+</tbody></table></div>
+</section>
+<section id="hosts" aria-labelledby="h-hosts">
+<h2 id="h-hosts">By host</h2>
+<p class="sub">Where the agents run. Rows with something to look at come first.</p>
+<div class="scroll"><table class="entity">
+<thead><tr><th scope="col">Host</th><th scope="col" class="num">Agents</th><th scope="col" class="mixcol">Mix</th><th scope="col" class="num g-invalid-h">Claim invalid</th><th scope="col" class="num g-untagged-h">Untagged</th><th scope="col" class="num g-other-h">Other owner</th><th scope="col" class="num g-verified-h">Verified</th><th scope="col" class="num">Requests</th><th scope="col" class="num">Rejected</th></tr></thead>
+<tbody>
+<tr><th scope="row" class="row-name"><span class="nm">build-host-1</span><span class="others">(untagged)</span></th><td class="num e-total" data-label="agents" data-unit="agent">1</td><td class="mixcol"><svg class="mix" viewBox="0 0 120 10" preserveAspectRatio="none" width="120" height="10" role="img" aria-label="1 untagged"><rect class="g-untagged" x="0.00" y="0" width="120.00" height="10" rx="1.5"><title>Untagged: 1</title></rect></svg></td><td class="num dim">&ndash;</td><td class="num e-g g-untagged-c" data-label="Untagged">1</td><td class="num dim">&ndash;</td><td class="num dim">&ndash;</td><td class="num e-g" data-label="Requests">1</td><td class="num e-g" data-label="Rejected">1</td></tr>
+</tbody></table></div>
+</section>
+<section id="timeline" aria-labelledby="h-timeline">
+<h2 id="h-timeline">Timeline of launches</h2>
+<p class="sub">Agents started per minute, by verdict (times in UTC).</p>
+<figure class="chart"><svg class="timeline wide" viewBox="0 0 720 230" role="img" aria-label="Launches per minute from 2026-12-06 10:00 to 2026-12-06 10:00: 1 in total"><line class="grid" x1="34" x2="712" y1="196.0" y2="196.0"/><text class="axis" x="28" y="200.0" text-anchor="end">0</text><line class="grid" x1="34" x2="712" y1="12.0" y2="12.0"/><text class="axis" x="28" y="16.0" text-anchor="end">1</text><g class="bar"><title>2026-12-06 10:00 UTC: 1 launch (1 untagged)</title><rect class="g-untagged" x="351.00" y="12.00" width="44.00" height="183.20"/></g><text class="axis" x="373.0" y="214" text-anchor="middle">10:00 UTC</text></svg><svg class="timeline narrow" viewBox="0 0 340 230" role="img" aria-label="Launches per minute from 2026-12-06 10:00 to 2026-12-06 10:00: 1 in total"><line class="grid" x1="34" x2="332" y1="196.0" y2="196.0"/><text class="axis" x="28" y="200.0" text-anchor="end">0</text><line class="grid" x1="34" x2="332" y1="12.0" y2="12.0"/><text class="axis" x="28" y="16.0" text-anchor="end">1</text><g class="bar"><title>2026-12-06 10:00 UTC: 1 launch (1 untagged)</title><rect class="g-untagged" x="161.00" y="12.00" width="44.00" height="183.20"/></g><text class="axis" x="183.0" y="214" text-anchor="middle">10:00 UTC</text></svg><figcaption class="legend"><span><i class="sw g-verified"></i>Verified</span><span><i class="sw g-other"></i>Other owner</span><span><i class="sw g-untagged"></i>Untagged</span><span><i class="sw g-invalid"></i>Claim invalid</span></figcaption></figure>
+<h3>Latest launches</h3>
+<div class="scroll"><table class="compact stack">
+<thead><tr><th scope="col">Started</th><th scope="col">Verdict</th><th scope="col">Agent</th><th scope="col">Host</th><th scope="col">Owner</th></tr></thead>
+<tbody>
+<tr><td class="nowrap c-time">2026-12-06 10:00:00 UTC</td><td class="c-verdict"><span class="badge g-untagged">Untagged</span></td><td class="c-agent">claude</td><td class="c-host">build-host-1</td><td class="c-owner opt">(untagged)</td></tr>
+</tbody></table></div>
+</section>
+<section id="traffic" aria-labelledby="h-traffic">
+<h2 id="h-traffic">Model API traffic</h2>
+<p class="sub">Requests that went through a gateway, joined with the launches by the reconciler.</p>
+<ul class="stats"><li><span class="n">1</span><span class="l">request</span></li><li><span class="n">0</span><span class="l">forwarded</span></li><li><span class="n">1</span><span class="l">rejected</span></li><li><span class="n">0</span><span class="l">without a launch id</span></li><li><span class="n">0 B</span><span class="l">transferred</span></li></ul>
+<div class="scroll"><table class="compact"><thead><tr><th scope="col">Owner</th><th scope="col" class="num">Requests</th><th scope="col" class="num">Rejected</th></tr></thead><tbody>
+<tr><th scope="row">(untagged)</th><td class="num">1</td><td class="num">1</td></tr>
+</tbody></table></div>
+</section>
+<section id="tool-calls" aria-labelledby="h-tool-calls">
+<h2 id="h-tool-calls">Tool calls</h2>
+<p class="sub">What the agents' own tool hooks and OpenTelemetry export recorded, joined with the launches by the reconciler. The arguments are not shown.</p>
+<ul class="stats"><li><span class="n">1</span><span class="l">tool call</span></li><li><span class="n">1</span><span class="l">launch</span></li><li><span class="n">0</span><span class="l">failed</span></li><li><span class="n">0</span><span class="l">without a launch id</span></li></ul>
+<div class="scroll"><table class="compact tcalls">
+<thead><tr><th scope="col">Agent</th><th scope="col">Host</th><th scope="col">Verdict</th><th scope="col">Source</th><th scope="col" class="num">Calls</th><th scope="col" class="num">Failed</th><th scope="col">Tools</th><th scope="col">Last call</th></tr></thead>
+<tbody>
+<tr><td class="t-agent nowrap">000000000000</td><td class="t-host nowrap">build-host-1</td><td class="t-verdict"><span class="badge g-verified">No verdict</span></td><td class="nowrap">-</td><td class="num t-n" data-label="calls">1</td><td class="num t-n" data-label="failed">-</td><td class="t-tools"></td><td class="nowrap t-time">2026-12-06 10:00:05 UTC</td></tr>
+</tbody></table></div>
+</section>
+<section id="timelines" aria-labelledby="h-timelines">
+<h2 id="h-timelines">Agent timelines</h2>
+<p class="sub">When each launch started, and the span of its tool calls and gateway requests, for the 1 agent that need a look first. The dashboard shows every event of a launch, one by one (<code>agent-tag dashboard</code>, page Agent timeline).</p>
+<ul class="cards tl-cards">
+<li class="card tl-card g-untagged"><div class="tl-head"><strong>claude</strong> <span class="badge g-untagged">Untagged</span> <span class="tl-meta">build-host-1 &middot; launch <code>000000000000</code></span></div>
+<svg class="agent-tl wide" viewBox="0 0 720 122" role="img" aria-label="Timeline of claude: Started 2026-12-06 10:00:00 UTC. 1 tool call from 10:00:05 to 10:00:05 UTC. 1 gateway request, 1 refused from 10:00:10 to 10:00:10 UTC."><text class="axis" x="0" y="25.0">Launch</text><line class="grid" x1="96" x2="706" y1="33.0" y2="33.0"/><path class="tl-launch" d="M96.0 10.0 l6 6 -6 6 -6 -6z"><title>Started 2026-12-06 10:00:00 UTC</title></path><text class="axis" x="108.0" y="25.0" text-anchor="start">started 10:00:00</text><text class="axis" x="0" y="55.0">Tool calls</text><line class="grid" x1="96" x2="706" y1="63.0" y2="63.0"/><rect class="tl-calls" x="401.0" y="41.0" width="4.0" height="16" rx="3"/><text class="axis" x="409.0" y="55.0">1 call</text><text class="axis" x="0" y="85.0">Gateway</text><line class="grid" x1="96" x2="706" y1="93.0" y2="93.0"/><rect class="tl-gw" x="706.0" y="71.0" width="4.0" height="16" rx="3"/><rect class="tl-bad" x="700.0" y="71.0" width="10" height="16" rx="2"/><text class="axis" x="698.0" y="85.0" text-anchor="end">1 request, 1 refused</text><text class="axis" x="96.0" y="112" text-anchor="start">10:00:00 UTC</text><text class="axis" x="401.0" y="112" text-anchor="middle">10:00:05 UTC</text><text class="axis" x="706.0" y="112" text-anchor="end">10:00:10 UTC</text></svg><svg class="agent-tl narrow" viewBox="0 0 250 188" role="img" aria-label="Timeline of claude: Started 2026-12-06 10:00:00 UTC. 1 tool call from 10:00:05 to 10:00:05 UTC. 1 gateway request, 1 refused from 10:00:10 to 10:00:10 UTC."><text class="axis" x="0" y="18.0">Launch</text><line class="grid" x1="8" x2="242" y1="43.0" y2="43.0"/><path class="tl-launch" d="M8.0 24.0 l6 6 -6 6 -6 -6z"><title>Started 2026-12-06 10:00:00 UTC</title></path><text class="axis" x="20.0" y="37.0" text-anchor="start">started 10:00:00</text><text class="axis" x="0" y="58.0">Tool calls</text><line class="grid" x1="8" x2="242" y1="101.0" y2="101.0"/><rect class="tl-calls" x="125.0" y="65.0" width="4.0" height="14" rx="3"/><text class="axis" x="125.0" y="94.0">1 call</text><text class="axis" x="0" y="116.0">Gateway</text><line class="grid" x1="8" x2="242" y1="159.0" y2="159.0"/><rect class="tl-gw" x="242.0" y="123.0" width="4.0" height="14" rx="3"/><rect class="tl-bad" x="236.0" y="123.0" width="10" height="14" rx="2"/><text class="axis" x="110.0" y="152.0">1 request, 1 refused</text><text class="axis" x="0.0" y="178" text-anchor="start">10:00:00</text><text class="axis" x="125.0" y="178" text-anchor="middle">10:00:05</text><text class="axis" x="250.0" y="178" text-anchor="end">10:00:10 UTC</text></svg>
+<p class="tl-facts">Started 2026-12-06 10:00:00 UTC. 1 tool call from 10:00:05 to 10:00:05 UTC. 1 gateway request, 1 refused from 10:00:10 to 10:00:10 UTC.</p></li>
+</ul>
+</section>
+<section id="verified" aria-labelledby="h-verified">
+<details open><summary><h2 id="h-verified">Verified agents <span class="count">0</span></h2></summary>
+<p class="empty-note">No agent verified.</p>
+</details>
+</section>
+<section id="inputs" aria-labelledby="h-inputs">
+<h2 id="h-inputs">Inputs</h2>
+<div class="scroll"><table class="compact"><thead><tr><th scope="col">File</th><th scope="col">Kind</th><th scope="col" class="num">Agents</th><th scope="col" class="num">Events</th></tr></thead><tbody>
+<tr><th scope="row"><code>reconcile.json</code></th><td>reconcile</td><td class="num">1</td><td class="num">0</td></tr>
+</tbody></table></div>
+<h3>Input problems</h3>
+<ul class="problems">
+<li>gateway.jsonl line 2: not a gateway log record</li>
+<li>edr.ndjson line 4: not an event</li>
+</ul>
+</section>
+</main>
+<footer>
+<p><strong>How to read the verdicts.</strong> <em>Verified</em> means the launcher is a known agent-tag build, the tag's signature verifies with a trusted key, the tag was valid and not revoked when the process started, and the process matches the tag's bindings, all checked against what the operating system or the EDR recorded. It cannot tell a process from other code that runs as the same account on the same device.</p>
+<p class="fine">Made with agent-tag. This page is one file: it holds its own styles and charts and loads nothing from the network.</p>
+</footer>
+</div>
+</body>
+</html>

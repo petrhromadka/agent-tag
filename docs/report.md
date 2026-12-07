@@ -128,6 +128,19 @@ by the same facts as a sentence, the Markdown report has them as a list and the 
 `timelines` member. The report only has the totals the reconciler joined, so a bar is a span with a
 count; [the dashboard](dashboard.md#agent-timeline) shows each event of a launch.
 
+![The agent timelines on a desktop in dark mode: lane names, axis times and bar labels in the dark scheme's own colors](img/report-v83-1280-dark-timelines.png)
+
+Each timeline is drawn twice, and the style sheet shows one: a wide drawing (720 units across) for a
+desktop and a narrow one (250 units across) for a phone, where each lane is its name, its bar and its
+label under the bar. One drawing scaled down to a phone would shrink its 12 px text to 7 px; the narrow
+one keeps it above 11 px from a 320 pixel window up. A bar's label goes inside the bar when it fits, to
+its right, or to its left when it ends near the edge of the plot; when it fits in none of them the
+label is the count alone (`123 calls`) and the whole text is its tooltip and the sentence under the
+drawing. The text is the muted color of the page in the dark scheme too; a test (`contrast_test.go`)
+computes the contrast of every text and bar color of the report in the light, dark and print schemes.
+
+![The same timelines on a 390 pixel phone in dark mode](img/report-v83-390-dark-timelines.png)
+
 ## The HTML file
 
 The page is one file, built to stay that way:
@@ -138,7 +151,12 @@ The page is one file, built to stay that way:
 - Every value that came from telemetry is escaped, and bidirectional text controls are removed.
 - It follows the reader's light or dark setting, works from 320 pixels up (tables turn into rows on
   a phone, the timeline into fewer wider bars) and has a print stylesheet: white paper, colors
-  kept, cards and rows not split across pages, the navigation hidden.
+  kept, cards, findings and rows not split across pages, the navigation hidden, and the light colors
+  on white paper whatever the screen of the person who prints prefers (checked with Chrome's
+  `--print-to-pdf`: no finding, card or row is cut by a page break).
+- It names an input by its file name (`reconcile.json`, not `/home/you/telemetry/reconcile.json`), also
+  in the input problems, so that the file can be sent around; the JSON report keeps the names as you
+  gave them.
 - Charts have text twins: every bar has a hover title, the summary counts are numbers, and the
   latest launches are a table.
 - Colors are never the only signal: each verdict has a name next to its color.
