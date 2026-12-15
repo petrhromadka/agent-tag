@@ -216,7 +216,8 @@ the repository (required checks, a merge queue) are not part of the workflow; th
   a merge group is never cancelled. The workflow `lint` cancels superseded runs as it did before.
 - **Timeouts.** Every job has `timeout-minutes`, two to three times the slowest of the last ten runs
   on `main` (December 2026) and at least five minutes: 15 for `reproducible` (which builds the
-  packages again), 12 for a slice of `test`, the release candidate and `release scripts`, 10 for
+  packages again), 12 for a slice of `test`, `KQL` (its pull of the emulator image can stall, and is
+  stopped after three minutes and tried again), the release candidate and `release scripts`, 10 for
   `install-ps1`, `linux packages` and `race`, 8 for the container and Windows jobs, 5 for the quick ones. A hung test
   costs that, not the six hours of GitHub's default.
 - **The race detector** covers the unit tests of every package (the gateway, the sidecar, `watch`
