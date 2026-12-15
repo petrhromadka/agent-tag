@@ -167,12 +167,13 @@ finds every target and mutates each in turn. `--check-docs` fails when a target 
 table above (it runs in the `fuzz` workflow, so a new target cannot go undocumented). `--since BASE`
 keeps only the targets that a change since `BASE` can reach: those whose package's tests build a
 package of this module with a changed file in its directory; a change of `go.mod`, `go.sum` or the
-script, or a `BASE` it cannot compare with, keeps them all. The `fuzz` workflow spreads the targets
-over eight jobs (`--shard K/8`, round robin over the sorted list) and runs each for 15 seconds per
-target on every push and pull request, for the targets the change reaches (a documentation change
-fuzzes nothing), and every target for 5 minutes once a week
-(`workflow_dispatch` takes a time, and a slice of about nine targets has to finish within the
-90-minute job limit, so keep it under 9 minutes). Run all of them for a minute each with
+script, or a `BASE` it cannot compare with, keeps them all. The `fuzz` workflow runs each target
+the change reaches for 15 seconds on every push and pull request (a documentation change fuzzes
+nothing), and every target for 5 minutes once a week. Its `plan` job counts the targets and spreads
+them round robin over the jobs (`--shard K/N`): one job per eight targets, at most eight, for a push
+or pull request, and eight for the weekly run and a run by hand (`workflow_dispatch` takes a time,
+and a slice of about nine targets has to finish within the 90-minute job limit, so keep it under 9
+minutes). Run all of them for a minute each with
 `scripts/fuzz.sh --time 60s`; it takes about as many minutes as there are targets.
 
 The first minutes of the newer targets found three defects, each fixed with its input kept as a

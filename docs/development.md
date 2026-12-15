@@ -173,7 +173,7 @@ the repository (required checks, a merge queue) are not part of the workflow; th
 | `release candidate (six targets, archives, packages, built once)` | `scripts/build-release.sh --packages` for all six targets (binaries, archives, `.deb`, `.rpm`), the packaging templates; uploads the `release-candidate` artifact (`dist/` and `packaging/`) | code changed |
 | `reproducible release build` | `scripts/check-reproducible.sh --packages`: build A with the job's cache, build B in a copy of the tree with an empty cache, compare every byte (packages included), then the control build | code changed (beside the candidate, not after it) |
 | `release candidate and reproducible build agree (two runners)` | the `SHA256SUMS` and `BUILD-INFO` hashes of the candidate and of build A, from the outputs of the two jobs, must be the same | after both |
-| `linux packages (Debian 13, Ubuntu 24.04, Fedora 45, Rocky Linux 9; amd64, and arm64 for Debian and Fedora)` | `scripts/test-packages.sh` in a container of each: install the candidate's `.deb` or `.rpm`, check the files, run it, remove it | after the candidate |
+| `linux packages (amd64; Debian 13, Ubuntu 24.04, Fedora 45, Rocky Linux 9)`, `linux packages (arm64; Debian 13, Fedora 45)` | `scripts/test-packages.sh` in a container of each, side by side: install the candidate's `.deb` or `.rpm`, check the files, run it, remove it | after the candidate |
 | `install.ps1 (powershell, pwsh)` | `scripts/test-install.ps1 -ReleaseDir`: the candidate's Windows binary, installed and refused | after the candidate |
 | `gateway image (distroless)` | the image is built from the candidate's `BUILD-INFO` and its binary is compared with the candidate's | after the candidate |
 | `install.sh`, `wazuh`, `KQL`, `Elastic`, `Sigma`, `RFC 9421`, `Sysmon`, `release scripts`, `demo lab` | as before | code changed |
@@ -188,7 +188,7 @@ the repository (required checks, a merge queue) are not part of the workflow; th
 - **Names do not change.** A job that is skipped reports success under its own name, so a check that
   is required later can still be satisfied by a documentation change. A job with a matrix cannot be
   skipped by a job-level `if` (GitHub reports one check under the unexpanded name, `test (${{ matrix.os }})`,
-  and the real names are never created), so `test`, `install-sh` and `install-ps1` always run, on a
+  and the real names are never created), so `test`, `install-sh` and `linux-packages` always run, on a
   Linux runner, and skip their steps.
 - **Slices.** The end-to-end tests of `e2e/` are one package that runs its tests one after the other
   (about three minutes on Linux and Windows, five on macOS), so `scripts/test-shard.sh` deals its
@@ -203,7 +203,11 @@ the repository (required checks, a merge queue) are not part of the workflow; th
   workflow does not use it.
 - **Fuzzing** (`fuzz.yml`) on a push or pull request mutates only the targets whose package's tests
   build a package that the change touches (`scripts/fuzz.sh --since`); a documentation change fuzzes
-  nothing, a change of `go.mod` everything. The weekly run fuzzes every target.
+  nothing, a change of `go.mod` everything, and a job is started per eight targets, so that a small
+  change takes one runner instead of eight. The weekly run fuzzes every target in eight jobs.
+- **Fewer jobs.** An account runs at most 20 jobs at once (5 on macOS), and every workflow of a pull
+  request draws from that: the Linux packages are tested in one job per architecture (the containers
+  run side by side), `install.ps1` in one job for both PowerShell editions.
 - **Concurrency.** A newer push to a pull request cancels the run in progress; a run of `main` and of
   a merge group is never cancelled. The workflow `lint` cancels superseded runs as it did before.
 - **Timeouts.** Every job has `timeout-minutes`, two to three times the slowest of the last ten runs

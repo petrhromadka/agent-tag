@@ -534,37 +534,28 @@ jobs:
         run: scripts/test-install.sh
 
   # install.ps1 against the release candidate: the Windows binary of the artifact is installed from a
-  # directory and over loopback HTTP, and the refusals are checked (scripts/test-install.ps1). It
-  # has a matrix, so it always runs and skips its steps when the release candidate was not built.
+  # directory and over loopback HTTP, and the refusals are checked (scripts/test-install.ps1), with
+  # Windows PowerShell 5.1 and PowerShell 7. Skipped, with its name, when there is no candidate.
   install-ps1:
-    name: install.ps1 (${{ matrix.shell }})
+    name: install.ps1 (powershell, pwsh)
     needs: release-candidate
-    if: ${{ !cancelled() }}
-    runs-on: ${{ needs.release-candidate.result == 'success' && 'windows-latest' || 'ubuntu-latest' }}
+    if: ${{ !cancelled() && needs.release-candidate.result == 'success' }}
+    runs-on: windows-latest
     timeout-minutes: 10
-    env:
-      RUN_JOBS: ${{ needs.release-candidate.result == 'success' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        shell: [powershell, pwsh]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: env.RUN_JOBS == 'true'
         with:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: env.RUN_JOBS == 'true'
         with:
           name: release-candidate
           path: ${{ runner.temp }}/release-candidate
-      # The shell of a step cannot come from the matrix, so one step per edition.
+      # One job for both editions: each run works in a directory of its own and leaves PATH alone.
       - name: install.ps1 against the release candidate (Windows PowerShell 5.1)
-        if: env.RUN_JOBS == 'true' && matrix.shell == 'powershell'
         shell: powershell
         run: ./scripts/test-install.ps1 -ReleaseDir "$env:RUNNER_TEMP\release-candidate\dist"
       - name: install.ps1 against the release candidate (PowerShell 7)
-        if: env.RUN_JOBS == 'true' && matrix.shell == 'pwsh'
+        if: ${{ !cancelled() }}
         shell: pwsh
         run: ./scripts/test-install.ps1 -ReleaseDir "$env:RUNNER_TEMP\release-candidate\dist"
 
@@ -572,10 +563,11 @@ jobs:
   # Ubuntu, Fedora and Rocky Linux (an older rpm and dnf), put the binary, man pages, completions
   # and license where those systems expect them, run, and remove cleanly (scripts/test-packages.sh).
   # The images are pinned by digest (the multi-platform index, as of 2026-12-06), the arm64 ones run
-  # on GitHub's arm64 runners. It has a matrix, so it always runs and skips its steps when the
-  # release candidate was not built. Nothing is published.
+  # on GitHub's arm64 runners. One job per architecture runs the containers of its images side by
+  # side; the output of each is a group of the log, in the order of the list. It has a matrix, so it
+  # always runs and skips its steps when the release candidate was not built. Nothing is published.
   linux-packages:
-    name: linux packages (${{ matrix.name }})
+    name: linux packages (${{ matrix.arch }}; ${{ matrix.names }})
     needs: release-candidate
     if: ${{ !cancelled() }}
     runs-on: ${{ needs.release-candidate.result == 'success' && matrix.runner || 'ubuntu-latest' }}
@@ -586,24 +578,20 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: Debian 13 amd64
+          - arch: amd64
             runner: ubuntu-latest
-            image: debian:13@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2
-          - name: Debian 13 arm64
+            names: Debian 13, Ubuntu 24.04, Fedora 45, Rocky Linux 9
+            images: >-
+              debian:13@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2
+              ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391
+              fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c
+              rockylinux:9@sha256:03303863808e9cd79f0c58c833db3e5f9cde9f2abe16804a267b05dc54af86e4
+          - arch: arm64
             runner: ubuntu-24.04-arm
-            image: debian:13@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2
-          - name: Ubuntu 24.04 amd64
-            runner: ubuntu-latest
-            image: ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391
-          - name: Fedora 45 amd64
-            runner: ubuntu-latest
-            image: fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c
-          - name: Fedora 45 arm64
-            runner: ubuntu-24.04-arm
-            image: fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c
-          - name: Rocky Linux 9 amd64
-            runner: ubuntu-latest
-            image: rockylinux:9@sha256:03303863808e9cd79f0c58c833db3e5f9cde9f2abe16804a267b05dc54af86e4
+            names: Debian 13, Fedora 45
+            images: >-
+              debian:13@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2
+              fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: env.RUN_JOBS == 'true'
@@ -614,13 +602,30 @@ jobs:
         with:
           name: release-candidate
           path: ${{ runner.temp }}/release-candidate
-      - name: install, check and remove the package in the container
+      - name: install, check and remove the package in a container of each image
         if: env.RUN_JOBS == 'true'
         env:
-          IMAGE: ${{ matrix.image }}
+          IMAGES: ${{ matrix.images }}
         run: |
-          docker run --rm -v "$RUNNER_TEMP/release-candidate/dist:/dist:ro" -v "$PWD/scripts:/scripts:ro" "$IMAGE" \
-            bash /scripts/test-packages.sh /dist
+          logs="$RUNNER_TEMP/package-logs"
+          mkdir -p "$logs"
+          images=()
+          pids=()
+          for image in $IMAGES; do
+            docker run --rm -v "$RUNNER_TEMP/release-candidate/dist:/dist:ro" -v "$PWD/scripts:/scripts:ro" "$image" \
+              bash /scripts/test-packages.sh /dist >"$logs/${#images[@]}.log" 2>&1 &
+            pids+=("$!")
+            images+=("$image")
+          done
+          status=0
+          for i in "${!pids[@]}"; do
+            if wait "${pids[$i]}"; then result=passed; else result=FAILED; status=1; fi
+            echo "::group::${images[$i]%%@*}: $result"
+            cat "$logs/$i.log"
+            echo "::endgroup::"
+            if [ "$result" = FAILED ]; then echo "::error::the package test failed in ${images[$i]%%@*} (the group above has its output)"; fi
+          done
+          exit "$status"
 
   # v22: the gateway image builds from this tree, its binary is byte-identical to the release
   # binary of the release candidate (built by the same script with the same inputs, outside the

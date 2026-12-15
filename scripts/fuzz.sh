@@ -129,7 +129,7 @@ if [ "$matched" -eq 0 ]; then
   exit 1
 fi
 if [ "$index" -eq 0 ]; then
-  echo "fuzz.sh: no fuzz target is reached by the change since $since: nothing to fuzz"
+  echo "fuzz.sh: no fuzz target is reached by the change since $since: nothing to fuzz" >&2
   exit 0
 fi
 if [ "$check" -eq 1 ]; then
