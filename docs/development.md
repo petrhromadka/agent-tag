@@ -205,8 +205,8 @@ the repository (required checks, a merge queue) are not part of the workflow; th
   `integrate`, `managed`, `tui`), of the release, packaging and install machinery or of CI itself,
   `go.mod` or `go.sum`, a file whose name says `darwin`, `macos`, `launchd`, `brew`, `_unix`, `_bsd`
   or `_other`, or a Go file that mentions darwin or has a build constraint for unix or against
-  Windows or Linux. Otherwise the job runs on Linux, skips its steps and reports success under its
-  own name. A push to `main`, the merge queue and the weekly run (`schedule`, Wednesdays) always run
+  Windows or Linux. Otherwise the job (`test-macos`, the steps of `test` through a YAML anchor) is
+  skipped and reports success under its own name, and the coverage merge never waits for it. A push to `main`, the merge queue and the weekly run (`schedule`, Wednesdays) always run
   it, so a macOS failure that a pull request did not run shows on `main` in the run of the merge.
 - **Build cache.** Every job that compiles Go installs it through `.github/actions/go`, with a cache
   of its own (`cache: race`, `cache: test-1`, ...) of `GOCACHE` and `GOMODCACHE`. A push to `main`

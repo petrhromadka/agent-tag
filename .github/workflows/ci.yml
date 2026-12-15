@@ -71,18 +71,16 @@ jobs:
   # scenario in 2 (or the only slice), and in the last slice install.sh (Linux and macOS), the
   # integration configs and the benchmark (Linux).
   #
-  # A pull request runs the macOS job only when the `changes` job says macos=true (a change that can
-  # behave differently on macOS, scripts/ci-changes.sh); otherwise it runs on Linux, skips its steps
-  # and reports success under its own name. A push to main, the merge queue and the weekly run always
-  # run it on macOS.
+  # macOS is the job `test-macos` below, with the same steps (the YAML anchor `test-steps`), so that
+  # it can be skipped on its own and the coverage merge does not wait for it.
   test:
     name: test (${{ matrix.os }}, ${{ matrix.shard }}/${{ matrix.shards }})
     needs: changes
     if: ${{ !cancelled() }}
-    runs-on: ${{ (needs.changes.outputs.code != 'false' && (matrix.os != 'macos-latest' || github.event_name != 'pull_request' || needs.changes.outputs.macos != 'false')) && matrix.os || 'ubuntu-latest' }}
+    runs-on: ${{ needs.changes.outputs.code != 'false' && matrix.os || 'ubuntu-latest' }}
     timeout-minutes: 12
     env:
-      RUN_JOBS: ${{ needs.changes.outputs.code != 'false' && (matrix.os != 'macos-latest' || github.event_name != 'pull_request' || needs.changes.outputs.macos != 'false') }}
+      RUN_JOBS: ${{ needs.changes.outputs.code != 'false' }}
       SHARD: ${{ matrix.shard }}/${{ matrix.shards }}
     strategy:
       fail-fast: false
@@ -94,8 +92,7 @@ jobs:
           - { os: windows-latest, shard: 1, shards: 3 }
           - { os: windows-latest, shard: 2, shards: 3 }
           - { os: windows-latest, shard: 3, shards: 3 }
-          - { os: macos-latest, shard: 1, shards: 1 }
-    steps:
+    steps: &test-steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: env.RUN_JOBS == 'true'
         with:
@@ -203,6 +200,26 @@ jobs:
       - name: benchmark (reconcile 1M events in under a minute)
         if: env.RUN_JOBS == 'true' && runner.os == 'Linux' && matrix.shard == 3
         run: go test -run '^$' -bench BenchmarkReconcile1M -benchtime 1x -benchmem ./internal/reconcile
+
+  # A pull request runs the macOS tests only when the `changes` job says macos=true (a change that can
+  # behave differently on macOS, scripts/ci-changes.sh); otherwise the job is skipped and reports
+  # success under its own name. A push to main, the merge queue and the weekly run always run it. The
+  # one-entry matrix gives the shared steps the `matrix` values they read; the name is plain, so that
+  # a skipped job keeps it.
+  test-macos:
+    name: test (macos-latest, 1/1)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' && (github.event_name != 'pull_request' || needs.changes.outputs.macos != 'false') }}
+    runs-on: macos-latest
+    timeout-minutes: 12
+    env:
+      RUN_JOBS: "true"
+      SHARD: ${{ matrix.shard }}/${{ matrix.shards }}
+    strategy:
+      matrix:
+        include:
+          - { os: macos-latest, shard: 1, shards: 1 }
+    steps: *test-steps
 
   # The coverage of the three Linux slices, merged (scripts/coverage.sh --merge): a table per package
   # in the job summary, and the profile and an HTML report attached to the run. It reads only the
