@@ -81,6 +81,9 @@ jobs:
     timeout-minutes: 12
     env:
       RUN_JOBS: ${{ needs.changes.outputs.code != 'false' }}
+      # The steps read the slice from here, not from the matrix, because test-macos has none.
+      SLICE: ${{ matrix.shard }}
+      SLICES: ${{ matrix.shards }}
       SHARD: ${{ matrix.shard }}/${{ matrix.shards }}
     strategy:
       fail-fast: false
@@ -100,15 +103,15 @@ jobs:
       - uses: ./.github/actions/go
         if: env.RUN_JOBS == 'true'
         with:
-          cache: test-${{ matrix.shard }}
+          cache: test-${{ env.SLICE }}
       - name: gofmt
-        if: env.RUN_JOBS == 'true' && runner.os == 'Linux' && matrix.shard == 1
+        if: env.RUN_JOBS == 'true' && runner.os == 'Linux' && env.SLICE == '1'
         run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
       - name: vet
-        if: env.RUN_JOBS == 'true' && matrix.shard == 1
+        if: env.RUN_JOBS == 'true' && env.SLICE == '1'
         run: go vet ./...
       - name: build
-        if: env.RUN_JOBS == 'true' && matrix.shard == 1
+        if: env.RUN_JOBS == 'true' && env.SLICE == '1'
         run: go build ./...
       # osquery 5.24.1 (2026-10-29) for the osquery pack test (e2e TestOsqueryPack); the SHA-256
       # values are the digests GitHub publishes for the release assets.
@@ -148,7 +151,7 @@ jobs:
       # that the end-to-end tests drive, built with coverage); the `coverage` job merges the three
       # slices and prints a table per package into its job summary. Nothing is uploaded to a
       # coverage service.
-      - name: test (slice ${{ matrix.shard }} of ${{ matrix.shards }})
+      - name: test (slice ${{ env.SLICE }} of ${{ env.SLICES }})
         if: env.RUN_JOBS == 'true'
         shell: bash
         env:
@@ -164,27 +167,27 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: env.RUN_JOBS == 'true' && runner.os == 'Linux'
         with:
-          name: coverage-part-${{ matrix.shard }}
+          name: coverage-part-${{ env.SLICE }}
           path: ${{ runner.temp }}/coverage-part
           retention-days: 1
       # The first run of a new user: init, init again (nothing changes), verify, launch under the tag.
       - name: scripted init (first run, twice, then verify and run)
-        if: env.RUN_JOBS == 'true' && (matrix.shard == 2 || matrix.shards == 1)
+        if: env.RUN_JOBS == 'true' && (env.SLICE == '2' || env.SLICES == '1')
         shell: bash
         run: scripts/validate-init.sh
       - name: man pages are up to date
-        if: env.RUN_JOBS == 'true' && runner.os == 'Linux' && (matrix.shard == 2 || matrix.shards == 1)
+        if: env.RUN_JOBS == 'true' && runner.os == 'Linux' && (env.SLICE == '2' || env.SLICES == '1')
         run: scripts/gen-man.sh --check
       # The whole life of an agent fleet through the real binary on every OS: issue, publish, pull,
       # run, scan, reconcile and report (e2e/fleet_test.go), plus the walk over every command
       # (e2e/surface_test.go). The report it builds is attached, to open in a browser.
       - name: fleet scenario (issue, publish, pull, run, scan, reconcile, report)
-        if: env.RUN_JOBS == 'true' && (matrix.shard == 2 || matrix.shards == 1)
+        if: env.RUN_JOBS == 'true' && (env.SLICE == '2' || env.SLICES == '1')
         env:
           AGENT_TAG_REPORT_DIR: ${{ runner.temp }}/fleet-report
         run: go test ./e2e -run '^(TestFleetScenario|TestReportEscapesTelemetry|TestCLISurface)$' -v -count=1
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always() && env.RUN_JOBS == 'true' && (matrix.shard == 2 || matrix.shards == 1)
+        if: always() && env.RUN_JOBS == 'true' && (env.SLICE == '2' || env.SLICES == '1')
         with:
           name: fleet-report-${{ runner.os }}
           path: ${{ runner.temp }}/fleet-report
@@ -192,20 +195,18 @@ jobs:
       # v22: install.sh against a release built from this tree, from a directory and over loopback
       # HTTP, and its refusals (tampered binary, missing or malformed SHA256SUMS entry).
       - name: install.sh
-        if: env.RUN_JOBS == 'true' && runner.os != 'Windows' && matrix.shard == matrix.shards
+        if: env.RUN_JOBS == 'true' && runner.os != 'Windows' && env.SLICE == env.SLICES
         run: scripts/test-install.sh
       - name: validate generated integration configs
-        if: env.RUN_JOBS == 'true' && runner.os == 'Linux' && matrix.shard == 3
+        if: env.RUN_JOBS == 'true' && runner.os == 'Linux' && env.SLICE == '3'
         run: scripts/validate-integrations.sh
       - name: benchmark (reconcile 1M events in under a minute)
-        if: env.RUN_JOBS == 'true' && runner.os == 'Linux' && matrix.shard == 3
+        if: env.RUN_JOBS == 'true' && runner.os == 'Linux' && env.SLICE == '3'
         run: go test -run '^$' -bench BenchmarkReconcile1M -benchtime 1x -benchmem ./internal/reconcile
 
   # A pull request runs the macOS tests only when the `changes` job says macos=true (a change that can
   # behave differently on macOS, scripts/ci-changes.sh); otherwise the job is skipped and reports
-  # success under its own name. A push to main, the merge queue and the weekly run always run it. The
-  # one-entry matrix gives the shared steps the `matrix` values they read; the name is plain, so that
-  # a skipped job keeps it.
+  # success under its own name. A push to main, the merge queue and the weekly run always run it.
   test-macos:
     name: test (macos-latest, 1/1)
     needs: changes
@@ -214,11 +215,9 @@ jobs:
     timeout-minutes: 12
     env:
       RUN_JOBS: "true"
-      SHARD: ${{ matrix.shard }}/${{ matrix.shards }}
-    strategy:
-      matrix:
-        include:
-          - { os: macos-latest, shard: 1, shards: 1 }
+      SLICE: "1"
+      SLICES: "1"
+      SHARD: 1/1
     steps: *test-steps
 
   # The coverage of the three Linux slices, merged (scripts/coverage.sh --merge): a table per package
