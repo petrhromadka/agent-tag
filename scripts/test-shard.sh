@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Runs one slice of the test suite, so that CI can spread `go test ./...` over several jobs per
-# operating system (docs/development.md#ci). Slice K of N runs the end-to-end tests of e2e/ whose
-# position in the sorted list of top-level tests is K, K+N, K+2N, ...; slice 1 also runs the tests
-# of every other package, at the same time, as `go test ./...` would. Every test is in exactly one
-# slice, and the N slices together are the whole suite.
+# operating system (docs/development.md#ci). The end-to-end tests of e2e/, sorted by name, are dealt
+# round robin; slice 1 also runs the tests of every other package, at the same time, as
+# `go test ./...` would, and so takes one end-to-end test for every two that each other slice takes.
+# Every test is in exactly one slice, and the N slices together are the whole suite.
 #
 #   scripts/test-shard.sh K/N [--cover DIR] [--list]
 #
@@ -48,7 +48,11 @@ if [ "$(grep -c . <<<"$tests")" -ne "$(grep -c . <<<"$names")" ]; then
   die "a func Test line of e2e/ is not of the form 'func TestXxx(t *testing.T) {', so its slice is unknown:
 $(grep -vE '^func Test[A-Za-z0-9_]*\(t \*testing\.T\) \{$' <<<"$tests")"
 fi
-pattern="$(awk -v k="$shard" -v n="$shards" '(NR - 1) % n == k - 1' <<<"$names" | paste -sd '|' -)"
+# Slice 1 also runs every other package, so it takes one test for every two that each other slice
+# takes: the tests are dealt to 2N-1 seats in turn, seat 0 is slice 1, seats 2s-3 and 2s-2 are slice s.
+pattern="$(awk -v k="$shard" -v n="$shards" '
+  { seat = (NR - 1) % (2 * n - 1); s = (seat == 0) ? 1 : int((seat + 1) / 2) + 1 }
+  s == k' <<<"$names" | paste -sd '|' -)"
 [ -n "$pattern" ] || die "slice $shard of $shards has no end-to-end test (there are $(grep -c . <<<"$names"))"
 run="^($pattern)\$"
 if $list; then

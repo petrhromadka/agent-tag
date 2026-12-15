@@ -192,7 +192,8 @@ the repository (required checks, a merge queue) are not part of the workflow; th
   Linux runner, and skip their steps.
 - **Slices.** The end-to-end tests of `e2e/` are one package that runs its tests one after the other
   (about three minutes on Linux and Windows, five on macOS), so `scripts/test-shard.sh` deals its
-  top-level tests, sorted by name, round robin over three jobs on Linux and Windows and two on macOS,
+  top-level tests, sorted by name, round robin over three jobs on Linux and Windows and two on macOS
+  (slice 1, which also runs every other package, takes one test for every two of each other slice),
   whose runners GitHub hands out one at a time when it has few (December 2026: minutes apart); every
   test is in exactly one slice. `scripts/test-shard.sh K/N --list` prints the `-run` pattern of a
   slice, and `go test ./e2e -run "$(scripts/test-shard.sh 2/3 --list)"` runs it locally.
