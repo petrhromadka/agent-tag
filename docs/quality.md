@@ -64,7 +64,9 @@ without a commit.
 The first run found one: GO-2026-6859, a crash of the HTTP/1 server in `net/http` fixed in
 go1.27.4, in a package that the gateway, the dashboard and the registry client all use. The pinned
 toolchain moved from go1.27.3 to go1.27.4 (`go.mod`, the `golang` image in
-`packaging/docker/Dockerfile`, the release documentation in [Install](install.md)). A finding in
+`packaging/docker/Dockerfile`, the release documentation in [Install](install.md)). In December 2026
+five more in the standard library (GO-2026-7037, 7038, 7049, 7051 and 7052: `net/http`,
+`net/http/httputil` and `encoding/json`, fixed in go1.27.5) moved it on to go1.27.5. A finding in
 the toolchain is fixed the same way each time: change the `toolchain` line, the image tag and its
 digest, and the documented version together, because `scripts/build-release.sh` refuses a Go that
 `go.mod` does not name.
