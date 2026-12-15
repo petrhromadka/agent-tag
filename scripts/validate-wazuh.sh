@@ -232,6 +232,7 @@ PY
 }
 dx sh -c 'nohup /usr/local/bin/claude 600 </dev/null >/dev/null 2>&1 &'
 sleep 2
+# shellcheck disable=SC2016 # the loop runs in the container's shell, which expands it
 stub_pid="$(dx sh -c 'for p in /proc/[0-9]*; do if [ "$(readlink "$p/exe" 2>/dev/null)" = /usr/local/bin/claude ]; then echo "${p#/proc/}"; fi; done' | head -n 1)"
 test -n "$stub_pid"
 record="$(dx env AGENT_TAG_HOME=/tmp/agent-tag/home-ar /usr/local/bin/agent-tag scan --jsonl - | grep "\"agent_pid\":$stub_pid," | head -n 1)"

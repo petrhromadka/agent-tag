@@ -104,7 +104,7 @@ An existing install is never touched by a failed run. What this does **not** pro
 For the same source tree, version, commit, `SOURCE_DATE_EPOCH` and Go toolchain,
 `scripts/build-release.sh` produces the same bytes on any machine, in any directory:
 
-- the toolchain is pinned in `go.mod` (`toolchain go1.27.4`) and the script refuses any other;
+- the toolchain is pinned in `go.mod` (`toolchain go1.27.5`) and the script refuses any other;
 - `CGO_ENABLED=0`, `-trimpath` (no build paths), `-buildvcs=false` (no checkout state),
   `-buildid=` (no build cache id), `GOAMD64=v1`, `GOARM64=v8.0`, `-mod=readonly`;
 - the only inputs that vary are three `-X` values: `main.version`, `main.commit` and
@@ -121,9 +121,10 @@ scripts/build-release.sh --version v1.2.3 --commit 18bdfd2b4b7e --epoch 17964334
 job). It builds every target from your checkout, then again from a copy of the tree in another
 directory with an empty build cache, time zone UTC+14, the `C` locale and `umask 077`,
 and compares every file. A third build with another `SOURCE_DATE_EPOCH` has to differ, so that
-the comparison cannot pass because the build date went nowhere. CI builds the six targets once, as
-the release candidate, and has the `reproducible` job rebuild them with `--use-a DIR` and compare
-(see [Development](development.md#ci)).
+the comparison cannot pass because the build date went nowhere. In CI the `reproducible` job runs it
+with `--packages`, on another runner than the release candidate that the other jobs test, and a
+second job compares the hashes of the two (see [Development](development.md#ci)); `--use-a DIR`
+compares with a build you already have.
 
 ```
 check-reproducible: OK, 6 binaries are byte-identical across two independent builds
@@ -324,7 +325,7 @@ machine or in a container, `scripts/build-release.sh` of the same commit must gi
 | `scripts/package-release.sh`, `scripts/mkarchive/`, `packaging/nfpm/` | the archives, `.deb` and `.rpm` of a build ([above](#linux-packages-and-archives)) |
 | `scripts/test-packages.sh` | installs and removes the package in a container (CI: `linux packages`) |
 | `install.sh`, `install.ps1` | the installers |
-| `scripts/test-install.sh`, `scripts/test-install.ps1` | their end-to-end tests (CI: `install-sh`, `install-ps1`) |
+| `scripts/test-install.sh`, `scripts/test-install.ps1` | their end-to-end tests (CI: the last `test` slice on Linux and macOS, `install-ps1`) |
 | `scripts/render-packaging.sh` | fills the package templates from `SHA256SUMS` |
 | `.github/workflows/release.yml`, `scripts/verify-release.sh` | the release workflow and the check of a downloaded release ([Releasing](releasing.md)) |
 | `packaging/homebrew/`, `packaging/scoop/` | the templates |

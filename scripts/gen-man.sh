@@ -25,7 +25,7 @@ case "${1:-}" in
     mkdir -p docs/man
     rm -f docs/man/*.1
     cp "$tmp"/man/*.1 docs/man/
-    echo "wrote $(ls docs/man/*.1 | wc -l | tr -d ' ') man pages to docs/man"
+    echo "wrote $(find docs/man -maxdepth 1 -name '*.1' | wc -l | tr -d ' ') man pages to docs/man"
     ;;
   *)
     echo "usage: scripts/gen-man.sh [--check]" >&2

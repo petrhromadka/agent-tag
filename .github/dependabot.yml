@@ -17,9 +17,12 @@ updates:
           - "golang.org/x/*"
 
   # The workflows pin every action to a commit SHA with its version in a comment; Dependabot
-  # updates both and scripts/lint.sh workflows keeps new ones pinned.
+  # updates both and scripts/lint.sh workflows keeps new ones pinned. The actions of this repository
+  # (.github/actions) pin theirs the same way.
   - package-ecosystem: github-actions
-    directory: /
+    directories:
+      - /
+      - /.github/actions/*
     schedule:
       interval: weekly
       day: monday

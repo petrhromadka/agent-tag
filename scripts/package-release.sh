@@ -9,8 +9,11 @@
 # has the layout and how to install.
 #
 # Usage: scripts/package-release.sh DIR
+#        scripts/package-release.sh --install-nfpm TOOLDIR
 #
-#   DIR   a directory made by scripts/build-release.sh (binaries, SHA256SUMS, BUILD-INFO)
+#   DIR             a directory made by scripts/build-release.sh (binaries, SHA256SUMS, BUILD-INFO)
+#   --install-nfpm  only install the nfpm below into TOOLDIR, for NFPM: scripts/check-reproducible.sh
+#                   builds it once for its builds
 #
 # scripts/build-release.sh --packages runs it. Needs go (the archives are written by the Go
 # standard library, scripts/mkarchive) and gzip. The .deb and .rpm are made by nfpm, version NFPM_VERSION
@@ -26,9 +29,17 @@ NFPM_MODULE="github.com/goreleaser/nfpm/v2/cmd/nfpm"
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 die() { echo "package-release: $*" >&2; exit 1; }
 
+install_nfpm() { # install_nfpm DIR
+  # A version query: go install ignores go.mod and GOFLAGS of this checkout, and go.sum of nfpm
+  # and the checksum database pin every module it builds from.
+  env -u GOFLAGS GOWORK=off GOBIN="$1" go install "$NFPM_MODULE@$NFPM_VERSION" >&2 ||
+    die "could not install nfpm $NFPM_VERSION (needs the network; or set NFPM to the path of a ready one)"
+}
+
 dir=""
 while [ $# -gt 0 ]; do
   case "$1" in
+    --install-nfpm) [ $# -eq 2 ] || die "--install-nfpm needs a directory, and nothing else"; mkdir -p "$2"; install_nfpm "$2"; exit 0 ;;
     -h|--help) sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d;s/^# \{0,1\}//' ; exit 0 ;;
     -*) die "unknown argument: $1 (try --help)" ;;
     *) [ -z "$dir" ] || die "one DIR only"; dir="$1"; shift ;;
@@ -76,10 +87,7 @@ for t in $targets; do case "$t" in linux/*) want_deb_rpm=true ;; esac; done
 nfpm="${NFPM:-}"
 if $want_deb_rpm && [ -z "$nfpm" ]; then
   mkdir "$tmp/tools"
-  # A version query: go install ignores go.mod and GOFLAGS of this checkout, and go.sum of nfpm
-  # and the checksum database pin every module it builds from.
-  env -u GOFLAGS GOWORK=off GOBIN="$tmp/tools" go install "$NFPM_MODULE@$NFPM_VERSION" >&2 ||
-    die "could not install nfpm $NFPM_VERSION (needs the network; or set NFPM to the path of a ready one)"
+  install_nfpm "$tmp/tools"
   nfpm="$tmp/tools/nfpm"
 fi
 if $want_deb_rpm; then

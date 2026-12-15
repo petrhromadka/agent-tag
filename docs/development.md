@@ -20,7 +20,7 @@
 ```sh
 scripts/check.sh      # gofmt, go vet, the documentation link check and all tests; CI runs the same on Linux, Windows and macOS
 scripts/lint.sh       # golangci-lint on three platforms, govulncheck and the workflow checks, with pinned tool versions
-scripts/fuzz.sh       # every fuzz target for 20 s each (--time to change, --shard K/N, --check-docs); `go test` already runs their seeds
+scripts/fuzz.sh       # every fuzz target for 20 s each (--time to change, --shard K/N, --since BASE, --check-docs); `go test` already runs their seeds
 scripts/coverage.sh   # the tests with coverage, merged with the end-to-end binary's, as coverage/cover.html
 ```
 
@@ -143,9 +143,10 @@ repository (see [Documentation](#documentation) below).
   writes ECS events from `/proc`; the lab checks the verdicts, not an EDR.
 - CI builds the release for all six targets once (the `release-candidate` job) and checks the release
   machinery of [Install](install.md) against that build: the `reproducible` job builds every
-  target a second time (`scripts/check-reproducible.sh --use-a`) and requires the same bytes,
-  `install-sh` runs `scripts/test-install.sh` against a release built from the tree, `install-ps1`
-  runs `scripts/test-install.ps1` against the Windows binary of the candidate, and `gateway-image`
+  target twice on another runner (`scripts/check-reproducible.sh --packages`) and requires the same
+  bytes, between its two builds and with the candidate (`same-bytes`), the last `test` slice on Linux
+  and macOS runs `scripts/test-install.sh` against a release built from the tree, `install-ps1` runs
+  `scripts/test-install.ps1` against the Windows binary of the candidate, and `gateway-image`
   builds `packaging/docker/Dockerfile` and compares its binary with the candidate's, and the
   `linux packages` jobs install the candidate's `.deb` and `.rpm` in Debian, Ubuntu, Fedora and
   Rocky Linux containers ([Install](install.md#linux-packages-and-archives)). The
@@ -158,22 +159,25 @@ repository (see [Documentation](#documentation) below).
 ## CI
 
 `.github/workflows/ci.yml` (and `lint.yml`) run on a pull request, on a push to `main` and on a merge
-group, so a merge queue can be switched on later without a change to the workflows. The settings of
+group, so a merge queue can be switched on later without a change to the workflows; `ci.yml` also
+runs once a week on `main`. The settings of
 the repository (required checks, a merge queue) are not part of the workflow; they are the owner's call.
 
 | Job | What it runs | Runs when |
 | --- | --- | --- |
-| `changes` | `scripts/ci-changes.sh`: is every changed file documentation | always (about 10 s) |
+| `changes` | `scripts/ci-changes.sh`: is every changed file documentation (`code`), can a changed file behave differently on macOS (`macos`) | always (about 10 s) |
 | `documentation links` | `go run ./scripts/linkcheck` | always |
 | `tests that read the Markdown` | the packages whose tests name a `.md` file, and the end-to-end tests of the pages and of the CLI reference | only for a documentation-only change |
-| `test (ubuntu-latest, windows-latest, macos-latest)` | gofmt, vet, build, the unit and end-to-end tests (coverage on Linux), the scripted `init`, the fleet scenario | code changed |
+| `test (ubuntu-latest, 1/3 to 3/3)`, `test (windows-latest, 1/3 to 3/3)`, `test (macos-latest, 1/1)` | `scripts/test-shard.sh K/N`: a slice of the end-to-end tests, and in slice 1 the tests of every other package (coverage on Linux); gofmt, vet and build in slice 1, the scripted `init` and the fleet scenario in slice 2, `scripts/test-install.sh` (install.sh) in the last slice on Linux and macOS | code changed |
+| `coverage (linux, merged)` | `scripts/coverage.sh --merge` over the three Linux slices: the table per package in the job summary, the `coverage` artifact | after the tests |
 | `race detector (unit packages, linux)` | `go test -race -count=1` over every package except `e2e` | code changed |
 | `release candidate (six targets, archives, packages, built once)` | `scripts/build-release.sh --packages` for all six targets (binaries, archives, `.deb`, `.rpm`), the packaging templates; uploads the `release-candidate` artifact (`dist/` and `packaging/`) | code changed |
-| `reproducible release build` | `scripts/check-reproducible.sh --use-a`: build B in a copy of the tree with an empty cache, compare every byte (packages included) with the candidate, then the control build | after the candidate |
-| `linux packages (Debian 13, Ubuntu 24.04, Fedora 45, Rocky Linux 9; amd64, and arm64 for Debian and Fedora)` | `scripts/test-packages.sh` in a container of each: install the candidate's `.deb` or `.rpm`, check the files, run it, remove it | after the candidate |
+| `reproducible release build` | `scripts/check-reproducible.sh --packages`: build A with the job's cache, build B in a copy of the tree with an empty cache, compare every byte (packages included), then the control build | code changed (beside the candidate, not after it) |
+| `release candidate and reproducible build agree (two runners)` | the `SHA256SUMS` and `BUILD-INFO` hashes of the candidate and of build A, from the outputs of the two jobs, must be the same | after both |
+| `linux packages (amd64; Debian 13, Ubuntu 24.04, Fedora 45, Rocky Linux 9)`, `linux packages (arm64; Debian 13, Fedora 45)` | `scripts/test-packages.sh` in a container of each, side by side: install the candidate's `.deb` or `.rpm`, check the files, run it, remove it | after the candidate |
 | `install.ps1 (powershell, pwsh)` | `scripts/test-install.ps1 -ReleaseDir`: the candidate's Windows binary, installed and refused | after the candidate |
 | `gateway image (distroless)` | the image is built from the candidate's `BUILD-INFO` and its binary is compared with the candidate's | after the candidate |
-| `install.sh`, `wazuh`, `KQL`, `Elastic`, `Sigma`, `RFC 9421`, `Sysmon`, `release scripts`, `demo lab` | as before | code changed |
+| `wazuh`, `KQL`, `Elastic`, `Sigma`, `RFC 9421`, `Sysmon`, `release scripts`, `demo lab` | as before | code changed |
 
 - **A documentation-only change** is one whose files are all Markdown (other than `CHANGELOG.md`
   and anything under `testdata/`), screenshots under `docs/img` and `docs/assets`, `LICENSE` or an
@@ -185,21 +189,53 @@ the repository (required checks, a merge queue) are not part of the workflow; th
 - **Names do not change.** A job that is skipped reports success under its own name, so a check that
   is required later can still be satisfied by a documentation change. A job with a matrix cannot be
   skipped by a job-level `if` (GitHub reports one check under the unexpanded name, `test (${{ matrix.os }})`,
-  and the real names are never created), so `test`, `install-sh` and `install-ps1` always run, on a
+  and the real names are never created), so `test` and `linux-packages` always run, on a
   Linux runner, and skip their steps.
+- **Slices.** The end-to-end tests of `e2e/` are one package that runs its tests one after the other
+  (about three minutes on Linux and Windows, five on macOS), so `scripts/test-shard.sh` deals its
+  top-level tests, sorted by name, round robin over three jobs on Linux and Windows (slice 1, which
+  also runs every other package, takes one test for every two of each other slice); every test is in
+  exactly one slice. `scripts/test-shard.sh K/N --list` prints the `-run` pattern of a slice, and
+  `go test ./e2e -run "$(scripts/test-shard.sh 2/3 --list)"` runs it locally.
+- **macOS** runs the whole suite in one job (`1/1`). GitHub is short of macOS runners (December
+  2026): the job waited about five minutes for one, a second macOS job waited longer or was cancelled
+  after fifteen minutes without starting ("not acquired", re-run it: nothing in it ran). So a pull
+  request runs the macOS job only when `scripts/ci-changes.sh` says `macos=true`: a changed file of
+  a platform package (`internal/proc`, `codesign`, `hostid`, `safefile`, `policy`, `respond`,
+  `integrate`, `managed`, `tui`), of the release, packaging and install machinery or of CI itself,
+  `go.mod` or `go.sum`, a file whose name says `darwin`, `macos`, `launchd`, `brew`, `_unix`, `_bsd`
+  or `_other`, or a Go file that mentions darwin or has a build constraint for unix or against
+  Windows or Linux. Otherwise the job (`test-macos`, the steps of `test` through a YAML anchor) is
+  skipped and reports success under its own name, and the coverage merge never waits for it. A push to `main`, the merge queue and the weekly run (`schedule`, Wednesdays) always run
+  it, so a macOS failure that a pull request did not run shows on `main` in the run of the merge.
+- **Build cache.** Every job that compiles Go installs it through `.github/actions/go`, with a cache
+  of its own (`cache: race`, `cache: test-1`, ...) of `GOCACHE` and `GOMODCACHE`. A push to `main`
+  saves it under a key that ends with the commit; a pull request and a merge group restore the newest
+  one of `main` and never save, so nothing a pull request builds reaches `main`'s cache. Go checks
+  every cache entry by content, so a cache only saves time and never changes a result. The release
+  workflow does not use it.
+- **Fuzzing** (`fuzz.yml`) on a push or pull request mutates only the targets whose package's tests
+  build a package that the change touches (`scripts/fuzz.sh --since`); a documentation change fuzzes
+  nothing, a change of `go.mod` everything, and a job is started per eight targets, so that a small
+  change takes one runner instead of eight. The weekly run fuzzes every target in eight jobs.
+- **Fewer jobs.** An account runs at most 20 jobs at once (5 on macOS), and every workflow of a pull
+  request draws from that: the Linux packages are tested in one job per architecture (the containers
+  run side by side), `install.ps1` in one job for both PowerShell editions.
 - **Concurrency.** A newer push to a pull request cancels the run in progress; a run of `main` and of
   a merge group is never cancelled. The workflow `lint` cancels superseded runs as it did before.
 - **Timeouts.** Every job has `timeout-minutes`, two to three times the slowest of the last ten runs
-  on `main` (December 2026) and at least five minutes: 15 for `test` and `reproducible` (which builds
-  the packages and nfpm again), 12 for the release candidate and `release scripts`, 10 for
+  on `main` (December 2026) and at least five minutes: 15 for `reproducible` (which builds the
+  packages again), 12 for a slice of `test`, `KQL` (its pull of the emulator image can stall, and is
+  stopped after three minutes and tried again), the release candidate and `release scripts`, 10 for
   `install-ps1`, `linux packages` and `race`, 8 for the container and Windows jobs, 5 for the quick ones. A hung test
   costs that, not the six hours of GitHub's default.
 - **The race detector** covers the unit tests of every package (the gateway, the sidecar, `watch`
   and the dashboard are concurrent). The end-to-end tests drive a separate binary built without
   `-race`, so they are not part of it.
 - **The release candidate** is the output of `scripts/build-release.sh`, built once per run, so a
-  target that does not compile fails there. Run `scripts/check-reproducible.sh --use-a DIR` to
-  check a build you already have; without the flag it builds A itself, as the release workflow does.
+  target that does not compile fails there. The script builds the targets at the same time. Run
+  `scripts/check-reproducible.sh --use-a DIR` to check a build you already have; without the flag it
+  builds A itself, as CI and the release workflow do.
   `scripts/test-install.ps1 -ReleaseDir DIR` installs the Windows binary from such a directory
   instead of building one.
 

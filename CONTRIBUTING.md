@@ -26,7 +26,7 @@ Questions and usage help: [SUPPORT.md](SUPPORT.md). A security problem: [SECURIT
 
 You need:
 
-- **Go.** `go.mod` says `go 1.26.0` and pins `toolchain go1.27.4`. With Go 1.21 or newer the
+- **Go.** `go.mod` says `go 1.26.0` and pins `toolchain go1.27.5`. With Go 1.21 or newer the
   `go` command downloads the pinned toolchain by itself the first time (`GOTOOLCHAIN=auto`, the
   default). Release builds refuse any other compiler, so that a build can be rebuilt by anyone
   ([Install](docs/install.md)).

@@ -72,11 +72,16 @@ diagnostics() {
   docker stats --no-stream "$name" >&2 2>&1 || true
 }
 
-# The first pull is several GB; retry it, a registry hiccup should not fail the run.
+# The first pull is several GB; retry it, a registry hiccup should not fail the run. A pull that
+# stalls (it hung a CI job for six minutes in December 2026) is stopped after three minutes and
+# tried again, where `timeout` exists (GNU coreutils; not on a stock macOS).
+limit=()
+if command -v timeout >/dev/null 2>&1; then limit=(timeout 180); fi
 for attempt in 1 2 3; do
-  if docker pull "$image" >/dev/null; then
+  if ${limit[@]+"${limit[@]}"} docker pull "$image" >/dev/null; then
     break
   fi
+  echo "validate-kql: pulling $image failed or stalled (attempt $attempt)" >&2
   if [ "$attempt" = 3 ]; then
     echo "validate-kql: could not pull $image" >&2
     exit 1
