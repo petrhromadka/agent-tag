@@ -57,25 +57,34 @@ jobs:
             *) echo "code=true" | tee -a "$GITHUB_OUTPUT" ;;
           esac
 
-  # The suite runs in three slices per operating system, in jobs of their own (scripts/test-shard.sh):
-  # the end-to-end tests dealt round robin over the slices, and the tests of every other package in
-  # slice 1. The steps that are not tests are spread over the slices too: vet and build in 1, the
-  # scripted init, the man pages and the fleet scenario in 2, the integration configs and the
-  # benchmark in 3.
+  # The suite runs in slices, in jobs of their own (scripts/test-shard.sh): the end-to-end tests dealt
+  # round robin over the slices, and the tests of every other package in slice 1. Three slices on
+  # Linux and Windows; two on macOS, whose runners come one at a time when GitHub has few of them
+  # (December 2026: minutes apart), so that a run waits for two of them and not for four. The steps
+  # that are not tests are spread over the slices too: vet and build in 1, the scripted init, the man
+  # pages and the fleet scenario in 2, and in the last slice install.sh (Linux and macOS), the
+  # integration configs and the benchmark (Linux).
   test:
-    name: test (${{ matrix.os }}, ${{ matrix.shard }}/3)
+    name: test (${{ matrix.os }}, ${{ matrix.shard }}/${{ matrix.shards }})
     needs: changes
     if: ${{ !cancelled() }}
     runs-on: ${{ needs.changes.outputs.code != 'false' && matrix.os || 'ubuntu-latest' }}
     timeout-minutes: 12
     env:
       RUN_JOBS: ${{ needs.changes.outputs.code != 'false' }}
-      SHARD: ${{ matrix.shard }}
+      SHARD: ${{ matrix.shard }}/${{ matrix.shards }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-        shard: [1, 2, 3]
+        include:
+          - { os: ubuntu-latest, shard: 1, shards: 3 }
+          - { os: ubuntu-latest, shard: 2, shards: 3 }
+          - { os: ubuntu-latest, shard: 3, shards: 3 }
+          - { os: windows-latest, shard: 1, shards: 3 }
+          - { os: windows-latest, shard: 2, shards: 3 }
+          - { os: windows-latest, shard: 3, shards: 3 }
+          - { os: macos-latest, shard: 1, shards: 2 }
+          - { os: macos-latest, shard: 2, shards: 2 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: env.RUN_JOBS == 'true'
@@ -132,7 +141,7 @@ jobs:
       # that the end-to-end tests drive, built with coverage); the `coverage` job merges the three
       # slices and prints a table per package into its job summary. Nothing is uploaded to a
       # coverage service.
-      - name: test (slice ${{ matrix.shard }} of 3)
+      - name: test (slice ${{ matrix.shard }} of ${{ matrix.shards }})
         if: env.RUN_JOBS == 'true'
         shell: bash
         env:
@@ -141,9 +150,9 @@ jobs:
           AGENT_TAG_REQUIRE_SHELLS: ${{ runner.os == 'Windows' && 'pwsh' || 'zsh,fish,pwsh' }}
         run: |
           if [ "$RUNNER_OS" = Linux ]; then
-            scripts/coverage.sh --shard "$SHARD/3" --out "$RUNNER_TEMP/coverage-part"
+            scripts/coverage.sh --shard "$SHARD" --out "$RUNNER_TEMP/coverage-part"
           else
-            scripts/test-shard.sh "$SHARD/3"
+            scripts/test-shard.sh "$SHARD"
           fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: env.RUN_JOBS == 'true' && runner.os == 'Linux'
@@ -173,6 +182,11 @@ jobs:
           name: fleet-report-${{ runner.os }}
           path: ${{ runner.temp }}/fleet-report
           if-no-files-found: ignore
+      # v22: install.sh against a release built from this tree, from a directory and over loopback
+      # HTTP, and its refusals (tampered binary, missing or malformed SHA256SUMS entry).
+      - name: install.sh
+        if: env.RUN_JOBS == 'true' && runner.os != 'Windows' && matrix.shard == matrix.shards
+        run: scripts/test-install.sh
       - name: validate generated integration configs
         if: env.RUN_JOBS == 'true' && runner.os == 'Linux' && matrix.shard == 3
         run: scripts/validate-integrations.sh
@@ -506,32 +520,6 @@ jobs:
           test "$(grep -c . candidate.txt)" -ge 17 || { echo "the candidate's hashes are missing"; cat candidate.txt; exit 1; }
           diff candidate.txt reproduced.txt
           echo "same bytes: $(grep -c . candidate.txt) files"
-
-  # v22: install.sh against a release built from this tree, from a directory and over loopback
-  # HTTP, and its refusals (tampered binary, missing or malformed SHA256SUMS entry).
-  install-sh:
-    name: install.sh (${{ matrix.os }})
-    needs: changes
-    if: ${{ !cancelled() }}
-    runs-on: ${{ needs.changes.outputs.code != 'false' && matrix.os || 'ubuntu-latest' }}
-    timeout-minutes: 6
-    env:
-      RUN_JOBS: ${{ needs.changes.outputs.code != 'false' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: env.RUN_JOBS == 'true'
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/go
-        if: env.RUN_JOBS == 'true'
-        with:
-          cache: install-sh
-      - if: env.RUN_JOBS == 'true'
-        run: scripts/test-install.sh
 
   # install.ps1 against the release candidate: the Windows binary of the artifact is installed from a
   # directory and over loopback HTTP, and the refusals are checked (scripts/test-install.ps1), with

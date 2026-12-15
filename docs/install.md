@@ -325,7 +325,7 @@ machine or in a container, `scripts/build-release.sh` of the same commit must gi
 | `scripts/package-release.sh`, `scripts/mkarchive/`, `packaging/nfpm/` | the archives, `.deb` and `.rpm` of a build ([above](#linux-packages-and-archives)) |
 | `scripts/test-packages.sh` | installs and removes the package in a container (CI: `linux packages`) |
 | `install.sh`, `install.ps1` | the installers |
-| `scripts/test-install.sh`, `scripts/test-install.ps1` | their end-to-end tests (CI: `install-sh`, `install-ps1`) |
+| `scripts/test-install.sh`, `scripts/test-install.ps1` | their end-to-end tests (CI: the last `test` slice on Linux and macOS, `install-ps1`) |
 | `scripts/render-packaging.sh` | fills the package templates from `SHA256SUMS` |
 | `.github/workflows/release.yml`, `scripts/verify-release.sh` | the release workflow and the check of a downloaded release ([Releasing](releasing.md)) |
 | `packaging/homebrew/`, `packaging/scoop/` | the templates |

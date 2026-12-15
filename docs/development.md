@@ -144,9 +144,9 @@ repository (see [Documentation](#documentation) below).
 - CI builds the release for all six targets once (the `release-candidate` job) and checks the release
   machinery of [Install](install.md) against that build: the `reproducible` job builds every
   target twice on another runner (`scripts/check-reproducible.sh --packages`) and requires the same
-  bytes, between its two builds and with the candidate (`same-bytes`),
-  `install-sh` runs `scripts/test-install.sh` against a release built from the tree, `install-ps1`
-  runs `scripts/test-install.ps1` against the Windows binary of the candidate, and `gateway-image`
+  bytes, between its two builds and with the candidate (`same-bytes`), the last `test` slice on Linux
+  and macOS runs `scripts/test-install.sh` against a release built from the tree, `install-ps1` runs
+  `scripts/test-install.ps1` against the Windows binary of the candidate, and `gateway-image`
   builds `packaging/docker/Dockerfile` and compares its binary with the candidate's, and the
   `linux packages` jobs install the candidate's `.deb` and `.rpm` in Debian, Ubuntu, Fedora and
   Rocky Linux containers ([Install](install.md#linux-packages-and-archives)). The
@@ -167,7 +167,7 @@ the repository (required checks, a merge queue) are not part of the workflow; th
 | `changes` | `scripts/ci-changes.sh`: is every changed file documentation | always (about 10 s) |
 | `documentation links` | `go run ./scripts/linkcheck` | always |
 | `tests that read the Markdown` | the packages whose tests name a `.md` file, and the end-to-end tests of the pages and of the CLI reference | only for a documentation-only change |
-| `test (ubuntu-latest, windows-latest, macos-latest; 1/3, 2/3, 3/3)` | `scripts/test-shard.sh K/3`: a third of the end-to-end tests, and in slice 1 the tests of every other package (coverage on Linux); gofmt, vet and build in slice 1, the scripted `init` and the fleet scenario in slice 2 | code changed |
+| `test (ubuntu-latest, 1/3 to 3/3)`, `test (windows-latest, 1/3 to 3/3)`, `test (macos-latest, 1/2 and 2/2)` | `scripts/test-shard.sh K/N`: a slice of the end-to-end tests, and in slice 1 the tests of every other package (coverage on Linux); gofmt, vet and build in slice 1, the scripted `init` and the fleet scenario in slice 2, `scripts/test-install.sh` (install.sh) in the last slice on Linux and macOS | code changed |
 | `coverage (linux, merged)` | `scripts/coverage.sh --merge` over the three Linux slices: the table per package in the job summary, the `coverage` artifact | after the tests |
 | `race detector (unit packages, linux)` | `go test -race -count=1` over every package except `e2e` | code changed |
 | `release candidate (six targets, archives, packages, built once)` | `scripts/build-release.sh --packages` for all six targets (binaries, archives, `.deb`, `.rpm`), the packaging templates; uploads the `release-candidate` artifact (`dist/` and `packaging/`) | code changed |
@@ -176,7 +176,7 @@ the repository (required checks, a merge queue) are not part of the workflow; th
 | `linux packages (amd64; Debian 13, Ubuntu 24.04, Fedora 45, Rocky Linux 9)`, `linux packages (arm64; Debian 13, Fedora 45)` | `scripts/test-packages.sh` in a container of each, side by side: install the candidate's `.deb` or `.rpm`, check the files, run it, remove it | after the candidate |
 | `install.ps1 (powershell, pwsh)` | `scripts/test-install.ps1 -ReleaseDir`: the candidate's Windows binary, installed and refused | after the candidate |
 | `gateway image (distroless)` | the image is built from the candidate's `BUILD-INFO` and its binary is compared with the candidate's | after the candidate |
-| `install.sh`, `wazuh`, `KQL`, `Elastic`, `Sigma`, `RFC 9421`, `Sysmon`, `release scripts`, `demo lab` | as before | code changed |
+| `wazuh`, `KQL`, `Elastic`, `Sigma`, `RFC 9421`, `Sysmon`, `release scripts`, `demo lab` | as before | code changed |
 
 - **A documentation-only change** is one whose files are all Markdown (other than `CHANGELOG.md`
   and anything under `testdata/`), screenshots under `docs/img` and `docs/assets`, `LICENSE` or an
@@ -188,13 +188,14 @@ the repository (required checks, a merge queue) are not part of the workflow; th
 - **Names do not change.** A job that is skipped reports success under its own name, so a check that
   is required later can still be satisfied by a documentation change. A job with a matrix cannot be
   skipped by a job-level `if` (GitHub reports one check under the unexpanded name, `test (${{ matrix.os }})`,
-  and the real names are never created), so `test`, `install-sh` and `linux-packages` always run, on a
+  and the real names are never created), so `test` and `linux-packages` always run, on a
   Linux runner, and skip their steps.
 - **Slices.** The end-to-end tests of `e2e/` are one package that runs its tests one after the other
   (about three minutes on Linux and Windows, five on macOS), so `scripts/test-shard.sh` deals its
-  top-level tests, sorted by name, round robin over three jobs per operating system; every test is in
-  exactly one slice. `scripts/test-shard.sh K/N --list` prints the `-run` pattern of a slice, and
-  `go test ./e2e -run "$(scripts/test-shard.sh 2/3 --list)"` runs it locally.
+  top-level tests, sorted by name, round robin over three jobs on Linux and Windows and two on macOS,
+  whose runners GitHub hands out one at a time when it has few (December 2026: minutes apart); every
+  test is in exactly one slice. `scripts/test-shard.sh K/N --list` prints the `-run` pattern of a
+  slice, and `go test ./e2e -run "$(scripts/test-shard.sh 2/3 --list)"` runs it locally.
 - **Build cache.** Every job that compiles Go installs it through `.github/actions/go`, with a cache
   of its own (`cache: race`, `cache: test-1`, ...) of `GOCACHE` and `GOMODCACHE`. A push to `main`
   saves it under a key that ends with the commit; a pull request and a merge group restore the newest
