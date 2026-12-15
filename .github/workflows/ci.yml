@@ -112,9 +112,19 @@ jobs:
           osqueryi --version
       # The completion scripts of zsh, fish and PowerShell are loaded into those shells and asked to
       # complete (e2e TestCompletionScriptsParse); groff renders the man pages (TestManPagesRender).
+      # A mirror that stops answering hung this step until the job's timeout (December 2026): every
+      # apt-get has a time limit, and a second attempt follows a failed one.
       - name: install shells and groff for the completion and man page tests (Linux)
         if: env.RUN_JOBS == 'true' && runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y zsh fish groff
+        run: |
+          apt=(sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20)
+          for attempt in 1 2; do
+            if timeout 90 "${apt[@]}" update && timeout 120 "${apt[@]}" install -y zsh fish groff; then
+              exit 0
+            fi
+            echo "apt-get failed (attempt $attempt)"
+          done
+          exit 1
       - name: install fish for the completion tests (macOS)
         if: env.RUN_JOBS == 'true' && runner.os == 'macOS'
         run: brew install fish
@@ -406,7 +416,7 @@ jobs:
           if-no-files-found: ignore
 
   # The release candidate: every target of the release, built once by the release script. The jobs
-  # that need a binary (reproducible, install.ps1, gateway image) take these files from the
+  # that need a binary (install.ps1, linux packages, gateway image) take these files from the
   # artifact instead of compiling their own, and the six targets are compiled here, so that a
   # target that does not build fails this job (it replaces the six `build (goos/goarch)` jobs).
   # Nothing is published from here.
@@ -416,6 +426,8 @@ jobs:
     if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 12
+    outputs:
+      hashes: ${{ steps.hashes.outputs.hashes }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -428,6 +440,12 @@ jobs:
       # packages, is installed by go install at a pinned version.
       - name: build every target of the release, with the archives and the Linux packages
         run: scripts/build-release.sh --out "$RUNNER_TEMP/release-candidate/dist" --packages
+      # For `same-bytes`: SHA256SUMS (every binary, archive and package) and the hash of BUILD-INFO.
+      - name: the hashes of the candidate
+        id: hashes
+        run: |
+          cd "$RUNNER_TEMP/release-candidate/dist"
+          { echo 'hashes<<END-OF-HASHES'; cat SHA256SUMS; sha256sum BUILD-INFO; echo END-OF-HASHES; } >> "$GITHUB_OUTPUT"
       # The package templates must fill in from a real SHA256SUMS (jq and ruby check the output).
       - name: render the Homebrew formula and the Scoop manifest
         run: scripts/render-packaging.sh "$RUNNER_TEMP/release-candidate/dist/SHA256SUMS" --version 0.0.0-ci --out "$RUNNER_TEMP/release-candidate/packaging"
@@ -439,16 +457,20 @@ jobs:
           path: ${{ runner.temp }}/release-candidate
           retention-days: 7
 
-  # v21: the release build is reproducible. Builds all six targets a second time, from a copy of
-  # the tree in another directory with an empty build cache, another time zone and umask, and
-  # requires every byte to match the release candidate, the archives and the .deb and .rpm
-  # packages included; a control build with another SOURCE_DATE_EPOCH must differ.
+  # v21: the release build is reproducible. On a runner of its own, beside the release candidate:
+  # build A of this checkout with the job's build cache, build B of a copy of the tree in another
+  # directory with an empty build cache, another time zone and umask; every byte must match, the
+  # archives and the .deb and .rpm packages included, and a control build with another
+  # SOURCE_DATE_EPOCH must differ. `same-bytes` then compares A with the candidate, built on another
+  # runner.
   reproducible:
     name: reproducible release build (two builds, same bytes)
-    needs: release-candidate
-    if: ${{ !cancelled() && needs.release-candidate.result == 'success' }}
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      hashes: ${{ steps.hashes.outputs.hashes }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -456,12 +478,34 @@ jobs:
       - uses: ./.github/actions/go
         with:
           cache: reproducible
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: release-candidate
-          path: ${{ runner.temp }}/release-candidate
-      - name: build every target again and compare the bytes with the release candidate
-        run: scripts/check-reproducible.sh --use-a "$RUNNER_TEMP/release-candidate/dist" --out "$RUNNER_TEMP/repro"
+      - name: build every target twice and compare the bytes
+        run: scripts/check-reproducible.sh --packages --out "$RUNNER_TEMP/repro"
+      - name: the hashes of build A
+        id: hashes
+        run: |
+          cd "$RUNNER_TEMP/repro/a"
+          { echo 'hashes<<END-OF-HASHES'; cat SHA256SUMS; sha256sum BUILD-INFO; echo END-OF-HASHES; } >> "$GITHUB_OUTPUT"
+
+  # The release candidate and build A of `reproducible` came from two runners and must be the same
+  # bytes: the host name that nfpm wrote into the .rpm was found this way (docs/limits.md). The
+  # hashes come from the two jobs; nothing is checked out or downloaded.
+  same-bytes:
+    name: release candidate and reproducible build agree (two runners)
+    needs: [release-candidate, reproducible]
+    if: ${{ !cancelled() && needs.release-candidate.result == 'success' && needs.reproducible.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: compare SHA256SUMS and BUILD-INFO of the two builds
+        env:
+          CANDIDATE: ${{ needs.release-candidate.outputs.hashes }}
+          REPRODUCED: ${{ needs.reproducible.outputs.hashes }}
+        run: |
+          printf '%s\n' "$CANDIDATE" > candidate.txt
+          printf '%s\n' "$REPRODUCED" > reproduced.txt
+          test "$(grep -c . candidate.txt)" -ge 17 || { echo "the candidate's hashes are missing"; cat candidate.txt; exit 1; }
+          diff candidate.txt reproduced.txt
+          echo "same bytes: $(grep -c . candidate.txt) files"
 
   # v22: install.sh against a release built from this tree, from a directory and over loopback
   # HTTP, and its refusals (tampered binary, missing or malformed SHA256SUMS entry).

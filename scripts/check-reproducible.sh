@@ -7,9 +7,8 @@
 # Usage: scripts/check-reproducible.sh [--out DIR] [--use-a DIR] [--targets LIST] [--version V] [--packages]
 #   --out DIR       keep both builds in DIR/a and DIR/b (default: a temporary directory, removed)
 #   --use-a DIR     take build A from DIR (a directory made by scripts/build-release.sh, with its
-#                   BUILD-INFO) instead of building it again: CI builds the release candidate once,
-#                   hands it to the jobs that test it, and has this job rebuild only B. --targets
-#                   and --version are then those of that build, and --out keeps B only.
+#                   BUILD-INFO) instead of building it again, to check a build you already have.
+#                   --targets and --version are then those of that build, and --out keeps B only.
 #   --targets LIST  as for scripts/build-release.sh (default: all six targets)
 #   --version V     the version stamped into the binaries (default: as for scripts/build-release.sh).
 #                   The release workflow passes the tag, and ships build A.

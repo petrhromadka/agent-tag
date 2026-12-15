@@ -1374,11 +1374,11 @@ or faster from one hour to the next, so a run of last week is not a baseline).
    checks and the queue are the owner's call.
 6. **The race detector covers unit tests only.** The end-to-end tests drive a binary built without
    `-race`. The job found no race in the code of this version.
-7. **The release candidate is a single point.** If it fails, `reproducible`, `install.ps1` and the
-   gateway image do not run (their checks show as skipped, which counts as success); the red check is
-   the candidate's. `reproducible` no longer builds A itself, so it proves that a second build matches
-   the first, which is the same claim, but the release workflow (`check-reproducible.sh` without
-   `--use-a`) is the only place both are built in one job.
+7. **The release candidate is a single point.** If it fails, `install.ps1`, the Linux packages and
+   the gateway image do not run (their checks show as skipped, which counts as success); the red check
+   is the candidate's. `reproducible` builds A and B itself, on a runner of its own, so that it does
+   not wait for the candidate, and `same-bytes` compares A with the candidate by their hashes: if
+   either build fails, that comparison is skipped and the red check is the build's.
 8. **Timeouts come from ten runs.** Two to three times the slowest of them, at least five minutes. A
    slow day or a new job that takes longer fails a job that is healthy; the number is in the workflow,
    one line to change.

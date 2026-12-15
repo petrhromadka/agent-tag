@@ -143,7 +143,8 @@ repository (see [Documentation](#documentation) below).
   writes ECS events from `/proc`; the lab checks the verdicts, not an EDR.
 - CI builds the release for all six targets once (the `release-candidate` job) and checks the release
   machinery of [Install](install.md) against that build: the `reproducible` job builds every
-  target a second time (`scripts/check-reproducible.sh --use-a`) and requires the same bytes,
+  target twice on another runner (`scripts/check-reproducible.sh --packages`) and requires the same
+  bytes, between its two builds and with the candidate (`same-bytes`),
   `install-sh` runs `scripts/test-install.sh` against a release built from the tree, `install-ps1`
   runs `scripts/test-install.ps1` against the Windows binary of the candidate, and `gateway-image`
   builds `packaging/docker/Dockerfile` and compares its binary with the candidate's, and the
@@ -170,7 +171,8 @@ the repository (required checks, a merge queue) are not part of the workflow; th
 | `coverage (linux, merged)` | `scripts/coverage.sh --merge` over the three Linux slices: the table per package in the job summary, the `coverage` artifact | after the tests |
 | `race detector (unit packages, linux)` | `go test -race -count=1` over every package except `e2e` | code changed |
 | `release candidate (six targets, archives, packages, built once)` | `scripts/build-release.sh --packages` for all six targets (binaries, archives, `.deb`, `.rpm`), the packaging templates; uploads the `release-candidate` artifact (`dist/` and `packaging/`) | code changed |
-| `reproducible release build` | `scripts/check-reproducible.sh --use-a`: build B in a copy of the tree with an empty cache, compare every byte (packages included) with the candidate, then the control build | after the candidate |
+| `reproducible release build` | `scripts/check-reproducible.sh --packages`: build A with the job's cache, build B in a copy of the tree with an empty cache, compare every byte (packages included), then the control build | code changed (beside the candidate, not after it) |
+| `release candidate and reproducible build agree (two runners)` | the `SHA256SUMS` and `BUILD-INFO` hashes of the candidate and of build A, from the outputs of the two jobs, must be the same | after both |
 | `linux packages (Debian 13, Ubuntu 24.04, Fedora 45, Rocky Linux 9; amd64, and arm64 for Debian and Fedora)` | `scripts/test-packages.sh` in a container of each: install the candidate's `.deb` or `.rpm`, check the files, run it, remove it | after the candidate |
 | `install.ps1 (powershell, pwsh)` | `scripts/test-install.ps1 -ReleaseDir`: the candidate's Windows binary, installed and refused | after the candidate |
 | `gateway image (distroless)` | the image is built from the candidate's `BUILD-INFO` and its binary is compared with the candidate's | after the candidate |
@@ -213,8 +215,9 @@ the repository (required checks, a merge queue) are not part of the workflow; th
   and the dashboard are concurrent). The end-to-end tests drive a separate binary built without
   `-race`, so they are not part of it.
 - **The release candidate** is the output of `scripts/build-release.sh`, built once per run, so a
-  target that does not compile fails there. The script builds the targets at the same time. Run `scripts/check-reproducible.sh --use-a DIR` to
-  check a build you already have; without the flag it builds A itself, as the release workflow does.
+  target that does not compile fails there. The script builds the targets at the same time. Run
+  `scripts/check-reproducible.sh --use-a DIR` to check a build you already have; without the flag it
+  builds A itself, as CI and the release workflow do.
   `scripts/test-install.ps1 -ReleaseDir DIR` installs the Windows binary from such a directory
   instead of building one.
 
