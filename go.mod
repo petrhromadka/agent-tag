@@ -6,6 +6,6 @@ go 1.26.0
 // from here, so that a release is built, and rebuilt by anyone, with one compiler.
 toolchain go1.27.5
 
-require golang.org/x/sys v0.50.0
+require golang.org/x/sys v0.51.0
 
-require golang.org/x/term v0.48.0
+require golang.org/x/term v0.49.0
