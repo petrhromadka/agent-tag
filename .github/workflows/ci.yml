@@ -7,6 +7,9 @@ on:
   # So that a merge queue can be switched on later: the queue runs this workflow on its merge
   # group, and a required check that never reports would hold the queue (docs/development.md#ci).
   merge_group:
+  # Once a week everything runs on main, the macOS tests included, whatever changed.
+  schedule:
+    - cron: "37 4 * * 3"
 
 permissions:
   contents: read
@@ -32,13 +35,15 @@ jobs:
     timeout-minutes: 5
     outputs:
       code: ${{ steps.diff.outputs.code }}
+      macos: ${{ steps.diff.outputs.macos }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      # code=false only when every changed file is documentation (scripts/ci-changes.sh); anything
-      # it cannot work out counts as code.
+      # code=false only when every changed file is documentation, macos=true when a changed file can
+      # behave differently on macOS (scripts/ci-changes.sh); anything it cannot work out counts as
+      # code and as macOS.
       - name: is it only documentation
         id: diff
         env:
@@ -54,7 +59,7 @@ jobs:
             pull_request) scripts/ci-changes.sh --list --three-dot "$PR_BASE" "$PR_HEAD" ;;
             push) scripts/ci-changes.sh --list "$PUSH_BEFORE" "$PUSH_AFTER" ;;
             merge_group) scripts/ci-changes.sh --list "$GROUP_BASE" "$GROUP_HEAD" ;;
-            *) echo "code=true" | tee -a "$GITHUB_OUTPUT" ;;
+            *) printf 'code=true\nmacos=true\n' | tee -a "$GITHUB_OUTPUT" ;;
           esac
 
   # The suite runs in slices, in jobs of their own (scripts/test-shard.sh): the end-to-end tests dealt
@@ -65,14 +70,19 @@ jobs:
   # are spread over the slices too: vet and build in 1, the scripted init, the man pages and the fleet
   # scenario in 2 (or the only slice), and in the last slice install.sh (Linux and macOS), the
   # integration configs and the benchmark (Linux).
+  #
+  # A pull request runs the macOS job only when the `changes` job says macos=true (a change that can
+  # behave differently on macOS, scripts/ci-changes.sh); otherwise it runs on Linux, skips its steps
+  # and reports success under its own name. A push to main, the merge queue and the weekly run always
+  # run it on macOS.
   test:
     name: test (${{ matrix.os }}, ${{ matrix.shard }}/${{ matrix.shards }})
     needs: changes
     if: ${{ !cancelled() }}
-    runs-on: ${{ needs.changes.outputs.code != 'false' && matrix.os || 'ubuntu-latest' }}
+    runs-on: ${{ (needs.changes.outputs.code != 'false' && (matrix.os != 'macos-latest' || github.event_name != 'pull_request' || needs.changes.outputs.macos != 'false')) && matrix.os || 'ubuntu-latest' }}
     timeout-minutes: 12
     env:
-      RUN_JOBS: ${{ needs.changes.outputs.code != 'false' }}
+      RUN_JOBS: ${{ needs.changes.outputs.code != 'false' && (matrix.os != 'macos-latest' || github.event_name != 'pull_request' || needs.changes.outputs.macos != 'false') }}
       SHARD: ${{ matrix.shard }}/${{ matrix.shards }}
     strategy:
       fail-fast: false

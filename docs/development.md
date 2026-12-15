@@ -159,12 +159,13 @@ repository (see [Documentation](#documentation) below).
 ## CI
 
 `.github/workflows/ci.yml` (and `lint.yml`) run on a pull request, on a push to `main` and on a merge
-group, so a merge queue can be switched on later without a change to the workflows. The settings of
+group, so a merge queue can be switched on later without a change to the workflows; `ci.yml` also
+runs once a week on `main`. The settings of
 the repository (required checks, a merge queue) are not part of the workflow; they are the owner's call.
 
 | Job | What it runs | Runs when |
 | --- | --- | --- |
-| `changes` | `scripts/ci-changes.sh`: is every changed file documentation | always (about 10 s) |
+| `changes` | `scripts/ci-changes.sh`: is every changed file documentation (`code`), can a changed file behave differently on macOS (`macos`) | always (about 10 s) |
 | `documentation links` | `go run ./scripts/linkcheck` | always |
 | `tests that read the Markdown` | the packages whose tests name a `.md` file, and the end-to-end tests of the pages and of the CLI reference | only for a documentation-only change |
 | `test (ubuntu-latest, 1/3 to 3/3)`, `test (windows-latest, 1/3 to 3/3)`, `test (macos-latest, 1/1)` | `scripts/test-shard.sh K/N`: a slice of the end-to-end tests, and in slice 1 the tests of every other package (coverage on Linux); gofmt, vet and build in slice 1, the scripted `init` and the fleet scenario in slice 2, `scripts/test-install.sh` (install.sh) in the last slice on Linux and macOS | code changed |
@@ -194,11 +195,19 @@ the repository (required checks, a merge queue) are not part of the workflow; th
   (about three minutes on Linux and Windows, five on macOS), so `scripts/test-shard.sh` deals its
   top-level tests, sorted by name, round robin over three jobs on Linux and Windows (slice 1, which
   also runs every other package, takes one test for every two of each other slice); every test is in
-  exactly one slice. macOS runs the whole suite in one job (`1/1`): GitHub is short of macOS runners
-  (December 2026), and while the first macOS job of a run got one within a minute, a second one
-  waited five minutes or was cancelled after fifteen without starting ("not acquired"), which fails
-  the run. Re-run such a job; nothing in it ran. `scripts/test-shard.sh K/N --list` prints the `-run` pattern of a
-  slice, and `go test ./e2e -run "$(scripts/test-shard.sh 2/3 --list)"` runs it locally.
+  exactly one slice. `scripts/test-shard.sh K/N --list` prints the `-run` pattern of a slice, and
+  `go test ./e2e -run "$(scripts/test-shard.sh 2/3 --list)"` runs it locally.
+- **macOS** runs the whole suite in one job (`1/1`). GitHub is short of macOS runners (December
+  2026): the job waited about five minutes for one, a second macOS job waited longer or was cancelled
+  after fifteen minutes without starting ("not acquired", re-run it: nothing in it ran). So a pull
+  request runs the macOS job only when `scripts/ci-changes.sh` says `macos=true`: a changed file of
+  a platform package (`internal/proc`, `codesign`, `hostid`, `safefile`, `policy`, `respond`,
+  `integrate`, `managed`, `tui`), of the release, packaging and install machinery or of CI itself,
+  `go.mod` or `go.sum`, a file whose name says `darwin`, `macos`, `launchd`, `brew`, `_unix`, `_bsd`
+  or `_other`, or a Go file that mentions darwin or has a build constraint for unix or against
+  Windows or Linux. Otherwise the job runs on Linux, skips its steps and reports success under its
+  own name. A push to `main`, the merge queue and the weekly run (`schedule`, Wednesdays) always run
+  it, so a macOS failure that a pull request did not run shows on `main` in the run of the merge.
 - **Build cache.** Every job that compiles Go installs it through `.github/actions/go`, with a cache
   of its own (`cache: race`, `cache: test-1`, ...) of `GOCACHE` and `GOMODCACHE`. A push to `main`
   saves it under a key that ends with the commit; a pull request and a merge group restore the newest

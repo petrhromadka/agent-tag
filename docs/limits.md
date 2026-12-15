@@ -1383,11 +1383,17 @@ or faster from one hour to the next, so a run of last week is not a baseline).
    slow day or a new job that takes longer fails a job that is healthy; the number is in the workflow,
    one line to change.
 9. **Cancelling superseded runs cancels a run you may have wanted.** Push again or re-run it.
-10. **Measured and not changed:** queue time, the cost of Windows and macOS minutes on a private
-    repository (they bill at a multiple; the repository is public), and the cache hit rate of `setup-go`.
-    The installer test for Windows had a wait of two minutes in each of its two jobs (the server of the
-    test was stopped with `Stop-Job`, which waits for a blocked listener); that is fixed and it is most of the
-    time the new CI saves.
+10. **Measured and not changed:** the cost of Windows and macOS minutes on a private repository (they
+    bill at a multiple; the repository is public). The installer test for Windows had a wait of two
+    minutes in each of its two jobs (the server of the test was stopped with `Stop-Job`, which waits
+    for a blocked listener); that is fixed. Queue time and the build cache were changed later (a cache
+    per job, the tests in slices, fewer jobs; [Development](development.md#ci)).
+11. **A pull request may not run the macOS tests.** It runs them only when a changed file can behave
+    differently on macOS (`scripts/ci-changes.sh`, a generous list of paths and Go files that mention
+    darwin or unix). A change outside that list that still breaks macOS, through a shared package that
+    reads the platform some other way, passes its pull request and fails on `main` in the run of the
+    merge, or in the weekly run. GitHub's shortage of macOS runners (a five-minute wait for one in
+    December 2026, and a job cancelled after fifteen minutes when none came) is why.
 
 ## EDR detection lab (v73)
 
