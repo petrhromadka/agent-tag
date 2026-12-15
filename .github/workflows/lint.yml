@@ -25,9 +25,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      # The build cache, and golangci-lint's cache of its results, of the last run on main.
+      - uses: ./.github/actions/go
         with:
-          go-version-file: go.mod
+          cache: lint
+          paths: ~/.cache/golangci-lint
       # The config is .golangci.yml; the code is analyzed once per operating system, because each
       # has files of its own (proc_windows.go, proc_darwin.go, ...).
       - name: golangci-lint

@@ -57,35 +57,42 @@ jobs:
             *) echo "code=true" | tee -a "$GITHUB_OUTPUT" ;;
           esac
 
+  # The suite runs in three slices per operating system, in jobs of their own (scripts/test-shard.sh):
+  # the end-to-end tests dealt round robin over the slices, and the tests of every other package in
+  # slice 1. The steps that are not tests are spread over the slices too: vet and build in 1, the
+  # scripted init, the man pages and the fleet scenario in 2, the integration configs and the
+  # benchmark in 3.
   test:
-    name: test (${{ matrix.os }})
+    name: test (${{ matrix.os }}, ${{ matrix.shard }}/3)
     needs: changes
     if: ${{ !cancelled() }}
     runs-on: ${{ needs.changes.outputs.code != 'false' && matrix.os || 'ubuntu-latest' }}
-    timeout-minutes: 15
+    timeout-minutes: 12
     env:
       RUN_JOBS: ${{ needs.changes.outputs.code != 'false' }}
+      SHARD: ${{ matrix.shard }}
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: env.RUN_JOBS == 'true'
         with:
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - uses: ./.github/actions/go
         if: env.RUN_JOBS == 'true'
         with:
-          go-version-file: go.mod
+          cache: test-${{ matrix.shard }}
       - name: gofmt
-        if: env.RUN_JOBS == 'true' && runner.os == 'Linux'
+        if: env.RUN_JOBS == 'true' && runner.os == 'Linux' && matrix.shard == 1
         run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
       - name: vet
-        if: env.RUN_JOBS == 'true'
+        if: env.RUN_JOBS == 'true' && matrix.shard == 1
         run: go vet ./...
       - name: build
-        if: env.RUN_JOBS == 'true'
+        if: env.RUN_JOBS == 'true' && matrix.shard == 1
         run: go build ./...
       # osquery 5.24.1 (2026-10-29) for the osquery pack test (e2e TestOsqueryPack); the SHA-256
       # values are the digests GitHub publishes for the release assets.
@@ -112,10 +119,10 @@ jobs:
         if: env.RUN_JOBS == 'true' && runner.os == 'macOS'
         run: brew install fish
       # On Linux the same run measures coverage (scripts/coverage.sh: the unit tests, plus the binary
-      # that the end-to-end tests drive, built with coverage) and prints a table per package into the
-      # job summary. Nothing is uploaded to a coverage service; the profile and an HTML report are
-      # attached to the run.
-      - name: test
+      # that the end-to-end tests drive, built with coverage); the `coverage` job merges the three
+      # slices and prints a table per package into its job summary. Nothing is uploaded to a
+      # coverage service.
+      - name: test (slice ${{ matrix.shard }} of 3)
         if: env.RUN_JOBS == 'true'
         shell: bash
         env:
@@ -124,12 +131,65 @@ jobs:
           AGENT_TAG_REQUIRE_SHELLS: ${{ runner.os == 'Windows' && 'pwsh' || 'zsh,fish,pwsh' }}
         run: |
           if [ "$RUNNER_OS" = Linux ]; then
-            scripts/coverage.sh --out "$RUNNER_TEMP/coverage" --summary "$GITHUB_STEP_SUMMARY"
+            scripts/coverage.sh --shard "$SHARD/3" --out "$RUNNER_TEMP/coverage-part"
           else
-            go test -count=1 ./...
+            scripts/test-shard.sh "$SHARD/3"
           fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: env.RUN_JOBS == 'true' && runner.os == 'Linux'
+        with:
+          name: coverage-part-${{ matrix.shard }}
+          path: ${{ runner.temp }}/coverage-part
+          retention-days: 1
+      # The first run of a new user: init, init again (nothing changes), verify, launch under the tag.
+      - name: scripted init (first run, twice, then verify and run)
+        if: env.RUN_JOBS == 'true' && matrix.shard == 2
+        shell: bash
+        run: scripts/validate-init.sh
+      - name: man pages are up to date
+        if: env.RUN_JOBS == 'true' && runner.os == 'Linux' && matrix.shard == 2
+        run: scripts/gen-man.sh --check
+      # The whole life of an agent fleet through the real binary on every OS: issue, publish, pull,
+      # run, scan, reconcile and report (e2e/fleet_test.go), plus the walk over every command
+      # (e2e/surface_test.go). The report it builds is attached, to open in a browser.
+      - name: fleet scenario (issue, publish, pull, run, scan, reconcile, report)
+        if: env.RUN_JOBS == 'true' && matrix.shard == 2
+        env:
+          AGENT_TAG_REPORT_DIR: ${{ runner.temp }}/fleet-report
+        run: go test ./e2e -run '^(TestFleetScenario|TestReportEscapesTelemetry|TestCLISurface)$' -v -count=1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && env.RUN_JOBS == 'true' && matrix.shard == 2
+        with:
+          name: fleet-report-${{ runner.os }}
+          path: ${{ runner.temp }}/fleet-report
+          if-no-files-found: ignore
+      - name: validate generated integration configs
+        if: env.RUN_JOBS == 'true' && runner.os == 'Linux' && matrix.shard == 3
+        run: scripts/validate-integrations.sh
+      - name: benchmark (reconcile 1M events in under a minute)
+        if: env.RUN_JOBS == 'true' && runner.os == 'Linux' && matrix.shard == 3
+        run: go test -run '^$' -bench BenchmarkReconcile1M -benchtime 1x -benchmem ./internal/reconcile
+
+  # The coverage of the three Linux slices, merged (scripts/coverage.sh --merge): a table per package
+  # in the job summary, and the profile and an HTML report attached to the run.
+  coverage:
+    name: coverage (linux, merged)
+    needs: [changes, test]
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' && needs.test.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/go
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: coverage-part-*
+          path: ${{ runner.temp }}/parts
+      - name: merge the slices
+        run: scripts/coverage.sh --merge --out "$RUNNER_TEMP/coverage" --summary "$GITHUB_STEP_SUMMARY" "$RUNNER_TEMP"/parts/coverage-part-*
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage
           path: |
@@ -137,34 +197,6 @@ jobs:
             ${{ runner.temp }}/coverage/cover.html
             ${{ runner.temp }}/coverage/summary.md
           retention-days: 14
-      # The first run of a new user: init, init again (nothing changes), verify, launch under the tag.
-      - name: scripted init (first run, twice, then verify and run)
-        if: env.RUN_JOBS == 'true'
-        shell: bash
-        run: scripts/validate-init.sh
-      - name: man pages are up to date
-        if: env.RUN_JOBS == 'true' && runner.os == 'Linux'
-        run: scripts/gen-man.sh --check
-      # The whole life of an agent fleet through the real binary on every OS: issue, publish, pull,
-      # run, scan, reconcile and report (e2e/fleet_test.go), plus the walk over every command
-      # (e2e/surface_test.go). The report it builds is attached, to open in a browser.
-      - name: fleet scenario (issue, publish, pull, run, scan, reconcile, report)
-        if: env.RUN_JOBS == 'true'
-        env:
-          AGENT_TAG_REPORT_DIR: ${{ runner.temp }}/fleet-report
-        run: go test ./e2e -run '^(TestFleetScenario|TestReportEscapesTelemetry|TestCLISurface)$' -v -count=1
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always() && env.RUN_JOBS == 'true'
-        with:
-          name: fleet-report-${{ runner.os }}
-          path: ${{ runner.temp }}/fleet-report
-          if-no-files-found: ignore
-      - name: validate generated integration configs
-        if: env.RUN_JOBS == 'true' && runner.os == 'Linux'
-        run: scripts/validate-integrations.sh
-      - name: benchmark (reconcile 1M events in under a minute)
-        if: env.RUN_JOBS == 'true' && runner.os == 'Linux'
-        run: go test -run '^$' -bench BenchmarkReconcile1M -benchtime 1x -benchmem ./internal/reconcile
 
   docs:
     name: documentation links
@@ -174,9 +206,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
+      - uses: ./.github/actions/go
       # Standard library only, no network: every relative link and #anchor of every Markdown file
       # must resolve (scripts/linkcheck, docs/development.md#documentation).
       - name: check the links of every Markdown file
@@ -194,9 +224,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - uses: ./.github/actions/go
         with:
-          go-version-file: go.mod
+          cache: race
       - name: go test -race
         run: |
           mapfile -t pkgs < <(go list ./... | grep -v '/e2e$')
@@ -216,9 +246,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - uses: ./.github/actions/go
         with:
-          go-version-file: go.mod
+          cache: docs-tests
       - name: the packages that read Markdown, and the pages' end-to-end tests
         run: |
           mapfile -t pkgs < <(git grep -lE '\.md\b' -- '*_test.go' | grep -v '^e2e/' | xargs -n1 dirname | sort -u | sed 's|^|./|')
@@ -235,9 +265,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - uses: ./.github/actions/go
         with:
-          go-version-file: go.mod
+          cache: wazuh
       - name: validate the Wazuh rules in a wazuh-manager container
         run: scripts/validate-wazuh.sh
 
@@ -251,9 +281,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - uses: ./.github/actions/go
         with:
-          go-version-file: go.mod
+          cache: kql
       # Starts the Azure Data Explorer emulator (image pinned by digest in the script), loads the
       # synthetic Defender tables of rules/kql/testdata and checks that every KQL file returns
       # exactly its expected rows.
@@ -270,9 +300,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - uses: ./.github/actions/go
         with:
-          go-version-file: go.mod
+          cache: elastic
       # Starts a single-node Elasticsearch (image pinned by tag and digest in the script), pulls the
       # Elastic Defend fixture through ES|QL with the real binary, pushes the verdicts to the lookup
       # index and checks that a LOOKUP JOIN lists exactly the unverified agents.
@@ -309,9 +339,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - uses: ./.github/actions/go
         with:
-          go-version-file: go.mod
+          cache: httpsig
       # setup-uv v10.4.2 (2026-12-03); the script pins http-message-signatures 3.1.0 and cryptography 51.0.1.
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       # Signs requests with the real sidecar through the real gateway (e2e TestGatewayHTTPSigCapture),
@@ -333,9 +363,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - uses: ./.github/actions/go
         with:
-          go-version-file: go.mod
+          cache: sysmon
       # The Sysinternals URL always serves the latest Sysmon, so a fixed hash would break with
       # every release: the Microsoft Authenticode signature is checked instead.
       - name: install Sysmon with rules/sysmon/agent-tag-sysmon.xml
@@ -390,9 +420,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - uses: ./.github/actions/go
         with:
-          go-version-file: go.mod
+          cache: release-candidate
       # --packages adds a .tar.gz or .zip per target and a .deb and .rpm per Linux target, all in
       # SHA256SUMS (v75, docs/install.md#linux-packages-and-archives). nfpm, which makes the
       # packages, is installed by go install at a pinned version.
@@ -423,9 +453,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - uses: ./.github/actions/go
         with:
-          go-version-file: go.mod
+          cache: reproducible
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-candidate
@@ -452,10 +482,10 @@ jobs:
         if: env.RUN_JOBS == 'true'
         with:
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - uses: ./.github/actions/go
         if: env.RUN_JOBS == 'true'
         with:
-          go-version-file: go.mod
+          cache: install-sh
       - if: env.RUN_JOBS == 'true'
         run: scripts/test-install.sh
 
@@ -604,9 +634,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - uses: ./.github/actions/go
         with:
-          go-version-file: go.mod
+          cache: release-scripts
       # actionlint 1.7.12 also runs shellcheck over every run: block. It is a tool of this job, not
       # a dependency of the module: go run name@version ignores go.mod.
       - name: lint the workflows

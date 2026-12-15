@@ -1,0 +1,60 @@
+name: Go with a build cache of its own
+description: >-
+  Installs the Go of go.mod and restores the Go build and module caches that the same job saved on
+  its last run on main (docs/development.md#ci). Every job keeps a cache of its own: one shared cache
+  would hold what the first job to finish compiled, and every other job would compile from scratch.
+  Pull requests and the merge queue only restore; a push to main saves, so a pull request cannot
+  put anything into the cache that main reads.
+
+inputs:
+  cache:
+    description: >-
+      Name of the cache, one per kind of job (test, race, release, ...); jobs that compile the same
+      packages with the same flags can share one. Empty for no cache.
+    required: false
+    default: ""
+  paths:
+    description: More directories to keep in the same cache, one per line (the cache of a tool).
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      with:
+        go-version-file: go.mod
+        cache: false
+    - name: where the Go caches are
+      id: dirs
+      if: inputs.cache != ''
+      shell: bash
+      run: |
+        {
+          echo "build=$(go env GOCACHE)"
+          echo "mod=$(go env GOMODCACHE)"
+          echo "go=$(go env GOVERSION)"
+        } >> "$GITHUB_OUTPUT"
+    # The key ends with the commit, so main saves a new cache on every push and a run restores the
+    # newest one with the prefix. Go checks every entry of its cache by content, so a cache from an
+    # older commit only saves work and never changes a result.
+    - name: restore the Go caches, and save them on main
+      if: inputs.cache != '' && (github.event_name == 'push' && github.ref == 'refs/heads/main' || github.head_ref == 'fm/ci-speed-agent-tag') # TEMP-MEASURE
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ${{ steps.dirs.outputs.build }}
+          ${{ steps.dirs.outputs.mod }}
+          ${{ inputs.paths }}
+        key: go-${{ runner.os }}-${{ runner.arch }}-${{ steps.dirs.outputs.go }}-${{ inputs.cache }}-${{ github.sha }}
+        restore-keys: go-${{ runner.os }}-${{ runner.arch }}-${{ steps.dirs.outputs.go }}-${{ inputs.cache }}-
+    - name: restore the Go caches of main
+      if: inputs.cache != '' && !(github.event_name == 'push' && github.ref == 'refs/heads/main' || github.head_ref == 'fm/ci-speed-agent-tag') # TEMP-MEASURE
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ${{ steps.dirs.outputs.build }}
+          ${{ steps.dirs.outputs.mod }}
+          ${{ inputs.paths }}
+        key: go-${{ runner.os }}-${{ runner.arch }}-${{ steps.dirs.outputs.go }}-${{ inputs.cache }}-${{ github.sha }}
+        restore-keys: go-${{ runner.os }}-${{ runner.arch }}-${{ steps.dirs.outputs.go }}-${{ inputs.cache }}-

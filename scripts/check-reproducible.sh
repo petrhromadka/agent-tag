@@ -80,6 +80,13 @@ info() { sed -n "s/^$1=//p" "$a/BUILD-INFO"; }
 version="$(info version)"; commit="$(info commit)"; epoch="$(info source_date_epoch)"
 [ -n "$version" ] && [ -n "$commit" ] && [ -n "$epoch" ] || die "BUILD-INFO of build A is incomplete"
 
+# nfpm, which makes the .deb and .rpm, is a tool of the packaging and not part of what is compared:
+# it is built once, with the usual build cache, for build B and the control build.
+if $packages && [ -z "${NFPM:-}" ]; then
+  "$root/scripts/package-release.sh" --install-nfpm "$work/tools"
+  export NFPM="$work/tools/nfpm"
+fi
+
 echo
 echo "== build B: a copy in $work/src, empty build cache, TZ=Pacific/Kiritimati, LC_ALL=C, umask 077"
 # Tracked and untracked-but-not-ignored files: the tree as it is, with no .git and no dist/.

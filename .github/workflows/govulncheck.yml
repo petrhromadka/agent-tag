@@ -28,9 +28,9 @@ jobs:
           persist-credentials: false
       # The toolchain line of go.mod: a vulnerability fixed in a newer Go (GO-2026-6859 was, in
       # go1.27.4) fails this job until go.mod, the Dockerfile and docs/install.md name that Go.
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - uses: ./.github/actions/go
         with:
-          go-version-file: go.mod
+          cache: govulncheck
       - name: go mod verify
         run: go mod verify
       - name: govulncheck

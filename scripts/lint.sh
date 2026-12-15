@@ -7,8 +7,9 @@
 #              because every platform has files of its own (proc_windows.go, proc_darwin.go, ...)
 #   vuln       govulncheck: known vulnerabilities in the Go toolchain and the modules that the code
 #              actually calls (it reports nothing for code that is only imported)
-#   workflows  every `uses:` of .github/workflows is pinned to a full commit SHA, and every workflow
-#              has a `permissions:` block (the checks that OpenSSF Scorecard makes)
+#   workflows  every `uses:` of .github/workflows and .github/actions is pinned to a full commit SHA
+#              or names an action of .github/actions, and every workflow has a `permissions:` block
+#              (the checks that OpenSSF Scorecard makes)
 #
 # The tools are built with `go install` and `go run <module>@<version>`, so nothing is added to go.mod
 # and the versions below are the only place that names them. Bump them here, in a pull request of
@@ -41,11 +42,14 @@ vuln() {
 
 workflows() {
   local bad=0 f
-  # `uses: owner/repo@<40 hex>` pins an action; `./local` actions and `docker://` images are not used.
+  # `uses: owner/repo@<40 hex>` pins an action. The only other form is an action of this repository
+  # (`./.github/actions/<name>`), whose own `uses:` are checked the same way; `docker://` images are
+  # not used.
   while IFS= read -r line; do
     echo "not pinned to a commit SHA: $line" >&2
     bad=1
-  done < <(grep -nE '^\s*-?\s*uses:' .github/workflows/*.yml | grep -vE 'uses:\s+[A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+@[0-9a-f]{40}(\s|$)' || true)
+  done < <(grep -nE '^\s*-?\s*uses:' .github/workflows/*.yml .github/actions/*/action.yml |
+    grep -vE 'uses:\s+([A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+@[0-9a-f]{40}|\./\.github/actions/[a-z0-9-]+)(\s|$)' || true)
   for f in .github/workflows/*.yml; do
     if ! grep -qE '^permissions:' "$f"; then
       echo "$f: no top-level permissions: block (the token must be least-privilege by default)" >&2

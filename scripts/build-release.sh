@@ -95,7 +95,13 @@ ldflags="-s -w -buildid= -X main.version=$version -X main.commit=$commit -X main
 
 echo "build-release: $version  commit $commit  $build_date (SOURCE_DATE_EPOCH=$epoch)  $have_go"
 
+# The targets build at the same time, each in a go build of its own: a build spends much of its time
+# in the linker, which uses one core. What a build prints goes to a log, shown in target order.
+logs="$(mktemp -d)"
+trap 'rm -rf "$logs"' EXIT
 names=""
+built=()
+pids=()
 for t in $targets; do
   goos="${t%%/*}"; goarch="${t##*/}"
   [ "$goos/$goarch" = "$t" ] && [ -n "$goos" ] && [ -n "$goarch" ] || die "bad target $t (want os/arch)"
@@ -103,12 +109,25 @@ for t in $targets; do
   [ "$goos" = windows ] && name="$name.exe"
   env CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" GOAMD64=v1 GOARM64=v8.0 \
       GOFLAGS=-mod=readonly GOWORK=off GOEXPERIMENT= GOFIPS140=off \
-    go build -trimpath -buildvcs=false -ldflags "$ldflags" -o "$out/$name" ./cmd/agent-tag
+    go build -trimpath -buildvcs=false -ldflags "$ldflags" -o "$out/$name" ./cmd/agent-tag >"$logs/$name" 2>&1 &
+  pids+=("$!")
+  built+=("$t $name")
+  names="$names $name"
+done
+failed=""
+for i in "${!pids[@]}"; do
+  name="${built[$i]#* }"
+  wait "${pids[$i]}" || failed="$failed $name"
+  cat "$logs/$name"
+done
+[ -z "$failed" ] || die "the build failed for:$failed"
+
+for entry in "${built[@]}"; do
+  t="${entry%% *}"; name="${entry#* }"
   # The mtime is not part of the bytes, but a tool that archives dist/ should not see "now".
   touch -d "@$epoch" "$out/$name" 2>/dev/null || touch -t "$(utc %Y%m%d%H%M.%S)" "$out/$name"
   size="$(wc -c <"$out/$name" | tr -d ' ')"
   printf '  %-14s %-28s %6d KiB  %s\n' "$t" "$name" "$((size / 1024))" "$(sha256_of "$out/$name" | cut -c1-16)"
-  names="$names $name"
 done
 
 # SHA256SUMS: "<hash>  <name>" in byte order, the format sha256sum -c reads.
