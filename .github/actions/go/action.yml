@@ -39,7 +39,7 @@ runs:
     # newest one with the prefix. Go checks every entry of its cache by content, so a cache from an
     # older commit only saves work and never changes a result.
     - name: restore the Go caches, and save them on main
-      if: inputs.cache != '' && (github.event_name == 'push' && github.ref == 'refs/heads/main' || github.head_ref == 'fm/ci-speed-agent-tag') # TEMP-MEASURE
+      if: inputs.cache != '' && github.event_name == 'push' && github.ref == 'refs/heads/main'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
@@ -49,7 +49,7 @@ runs:
         key: go-${{ runner.os }}-${{ runner.arch }}-${{ steps.dirs.outputs.go }}-${{ inputs.cache }}-${{ github.sha }}
         restore-keys: go-${{ runner.os }}-${{ runner.arch }}-${{ steps.dirs.outputs.go }}-${{ inputs.cache }}-
     - name: restore the Go caches of main
-      if: inputs.cache != '' && !(github.event_name == 'push' && github.ref == 'refs/heads/main' || github.head_ref == 'fm/ci-speed-agent-tag') # TEMP-MEASURE
+      if: inputs.cache != '' && !(github.event_name == 'push' && github.ref == 'refs/heads/main')
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
