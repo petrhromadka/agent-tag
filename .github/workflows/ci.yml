@@ -195,11 +195,13 @@ jobs:
         run: go test -run '^$' -bench BenchmarkReconcile1M -benchtime 1x -benchmem ./internal/reconcile
 
   # The coverage of the three Linux slices, merged (scripts/coverage.sh --merge): a table per package
-  # in the job summary, and the profile and an HTML report attached to the run.
+  # in the job summary, and the profile and an HTML report attached to the run. It reads only the
+  # Linux slices, so a Windows or macOS slice that failed (or that GitHub never gave a runner) does
+  # not skip it; a Linux slice that failed leaves its part out, and the merge refuses to run.
   coverage:
     name: coverage (linux, merged)
     needs: [changes, test]
-    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' && needs.test.result == 'success' }}
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -212,7 +214,13 @@ jobs:
           pattern: coverage-part-*
           path: ${{ runner.temp }}/parts
       - name: merge the slices
-        run: scripts/coverage.sh --merge --out "$RUNNER_TEMP/coverage" --summary "$GITHUB_STEP_SUMMARY" "$RUNNER_TEMP"/parts/coverage-part-*
+        run: |
+          parts=("$RUNNER_TEMP"/parts/coverage-part-*)
+          if [ "${#parts[@]}" -ne 3 ] || [ ! -d "${parts[0]}" ]; then
+            echo "::error::not every Linux test slice left its coverage (a slice failed): nothing to merge"
+            exit 1
+          fi
+          scripts/coverage.sh --merge --out "$RUNNER_TEMP/coverage" --summary "$GITHUB_STEP_SUMMARY" "${parts[@]}"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage
