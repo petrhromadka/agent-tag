@@ -20,7 +20,7 @@
 ```sh
 scripts/check.sh      # gofmt, go vet, the documentation link check and all tests; CI runs the same on Linux, Windows and macOS
 scripts/lint.sh       # golangci-lint on three platforms, govulncheck and the workflow checks, with pinned tool versions
-scripts/fuzz.sh       # every fuzz target for 20 s each (--time to change, --shard K/N, --check-docs); `go test` already runs their seeds
+scripts/fuzz.sh       # every fuzz target for 20 s each (--time to change, --shard K/N, --since BASE, --check-docs); `go test` already runs their seeds
 scripts/coverage.sh   # the tests with coverage, merged with the end-to-end binary's, as coverage/cover.html
 ```
 
@@ -166,7 +166,8 @@ the repository (required checks, a merge queue) are not part of the workflow; th
 | `changes` | `scripts/ci-changes.sh`: is every changed file documentation | always (about 10 s) |
 | `documentation links` | `go run ./scripts/linkcheck` | always |
 | `tests that read the Markdown` | the packages whose tests name a `.md` file, and the end-to-end tests of the pages and of the CLI reference | only for a documentation-only change |
-| `test (ubuntu-latest, windows-latest, macos-latest)` | gofmt, vet, build, the unit and end-to-end tests (coverage on Linux), the scripted `init`, the fleet scenario | code changed |
+| `test (ubuntu-latest, windows-latest, macos-latest; 1/3, 2/3, 3/3)` | `scripts/test-shard.sh K/3`: a third of the end-to-end tests, and in slice 1 the tests of every other package (coverage on Linux); gofmt, vet and build in slice 1, the scripted `init` and the fleet scenario in slice 2 | code changed |
+| `coverage (linux, merged)` | `scripts/coverage.sh --merge` over the three Linux slices: the table per package in the job summary, the `coverage` artifact | after the tests |
 | `race detector (unit packages, linux)` | `go test -race -count=1` over every package except `e2e` | code changed |
 | `release candidate (six targets, archives, packages, built once)` | `scripts/build-release.sh --packages` for all six targets (binaries, archives, `.deb`, `.rpm`), the packaging templates; uploads the `release-candidate` artifact (`dist/` and `packaging/`) | code changed |
 | `reproducible release build` | `scripts/check-reproducible.sh --use-a`: build B in a copy of the tree with an empty cache, compare every byte (packages included) with the candidate, then the control build | after the candidate |
@@ -187,18 +188,32 @@ the repository (required checks, a merge queue) are not part of the workflow; th
   skipped by a job-level `if` (GitHub reports one check under the unexpanded name, `test (${{ matrix.os }})`,
   and the real names are never created), so `test`, `install-sh` and `install-ps1` always run, on a
   Linux runner, and skip their steps.
+- **Slices.** The end-to-end tests of `e2e/` are one package that runs its tests one after the other
+  (about three minutes on Linux and Windows, five on macOS), so `scripts/test-shard.sh` deals its
+  top-level tests, sorted by name, round robin over three jobs per operating system; every test is in
+  exactly one slice. `scripts/test-shard.sh K/N --list` prints the `-run` pattern of a slice, and
+  `go test ./e2e -run "$(scripts/test-shard.sh 2/3 --list)"` runs it locally.
+- **Build cache.** Every job that compiles Go installs it through `.github/actions/go`, with a cache
+  of its own (`cache: race`, `cache: test-1`, ...) of `GOCACHE` and `GOMODCACHE`. A push to `main`
+  saves it under a key that ends with the commit; a pull request and a merge group restore the newest
+  one of `main` and never save, so nothing a pull request builds reaches `main`'s cache. Go checks
+  every cache entry by content, so a cache only saves time and never changes a result. The release
+  workflow does not use it.
+- **Fuzzing** (`fuzz.yml`) on a push or pull request mutates only the targets whose package's tests
+  build a package that the change touches (`scripts/fuzz.sh --since`); a documentation change fuzzes
+  nothing, a change of `go.mod` everything. The weekly run fuzzes every target.
 - **Concurrency.** A newer push to a pull request cancels the run in progress; a run of `main` and of
   a merge group is never cancelled. The workflow `lint` cancels superseded runs as it did before.
 - **Timeouts.** Every job has `timeout-minutes`, two to three times the slowest of the last ten runs
-  on `main` (December 2026) and at least five minutes: 15 for `test` and `reproducible` (which builds
-  the packages and nfpm again), 12 for the release candidate and `release scripts`, 10 for
+  on `main` (December 2026) and at least five minutes: 15 for `reproducible` (which builds the
+  packages again), 12 for a slice of `test`, the release candidate and `release scripts`, 10 for
   `install-ps1`, `linux packages` and `race`, 8 for the container and Windows jobs, 5 for the quick ones. A hung test
   costs that, not the six hours of GitHub's default.
 - **The race detector** covers the unit tests of every package (the gateway, the sidecar, `watch`
   and the dashboard are concurrent). The end-to-end tests drive a separate binary built without
   `-race`, so they are not part of it.
 - **The release candidate** is the output of `scripts/build-release.sh`, built once per run, so a
-  target that does not compile fails there. Run `scripts/check-reproducible.sh --use-a DIR` to
+  target that does not compile fails there. The script builds the targets at the same time. Run `scripts/check-reproducible.sh --use-a DIR` to
   check a build you already have; without the flag it builds A itself, as the release workflow does.
   `scripts/test-install.ps1 -ReleaseDir DIR` installs the Windows binary from such a directory
   instead of building one.

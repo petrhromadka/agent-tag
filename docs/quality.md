@@ -162,11 +162,15 @@ private key, so a mutation can never forge one. The telemetry readers share thei
 `emit` callback stops the read and comes back out, and `Normalize` of an event changes nothing the
 second time.
 
-`scripts/fuzz.sh [--time 20s] [--shard K/N] [--list] [--check-docs] [target-regexp]` finds every
-target and mutates each in turn. `--check-docs` fails when a target has no row in the table above
-(it runs in the `fuzz` workflow, so a new target cannot go undocumented). The `fuzz` workflow
-spreads the targets over eight jobs (`--shard K/8`, round robin over the sorted list) and runs each
-for 15 seconds per target on every push and pull request and for 5 minutes per target once a week
+`scripts/fuzz.sh [--time 20s] [--shard K/N] [--since BASE] [--list] [--check-docs] [target-regexp]`
+finds every target and mutates each in turn. `--check-docs` fails when a target has no row in the
+table above (it runs in the `fuzz` workflow, so a new target cannot go undocumented). `--since BASE`
+keeps only the targets that a change since `BASE` can reach: those whose package's tests build a
+package of this module with a changed file in its directory; a change of `go.mod`, `go.sum` or the
+script, or a `BASE` it cannot compare with, keeps them all. The `fuzz` workflow spreads the targets
+over eight jobs (`--shard K/8`, round robin over the sorted list) and runs each for 15 seconds per
+target on every push and pull request, for the targets the change reaches (a documentation change
+fuzzes nothing), and every target for 5 minutes once a week
 (`workflow_dispatch` takes a time, and a slice of about nine targets has to finish within the
 90-minute job limit, so keep it under 9 minutes). Run all of them for a minute each with
 `scripts/fuzz.sh --time 60s`; it takes about as many minutes as there are targets.
@@ -185,16 +189,17 @@ attached to the run as the `fuzz-crashers-<slice>` artifact of the job that foun
 
 ## Coverage
 
-On Linux, the `test` job of CI runs `scripts/coverage.sh` instead of a plain `go test`, with the
-same tests and the same environment:
+On Linux, the `test` jobs of CI run `scripts/coverage.sh --shard K/3` instead of a plain `go test`,
+with the same tests and the same environment, and the `coverage` job merges the three slices
+(`scripts/coverage.sh --merge`):
 
 - the tests run with `-coverpkg=./...`, so a package is credited for what the tests of other
   packages run through it;
 - the end-to-end tests build the binary they drive with coverage instrumentation (the build reads
   `AGENT_TAG_E2E_COVERDIR`, `e2e/e2e_test.go`), so that commands run as real processes count too;
   without it, `internal/cli` would look nearly untested;
-- the two profiles are merged, and the script prints a table per package, lowest first, into the job
-  summary of the run, and attaches `cover.out`, `cover.html` and `summary.md` as the `coverage`
+- the profiles are merged, and the script prints a table per package, lowest first, into the job
+  summary of the `coverage` job, and attaches `cover.out`, `cover.html` and `summary.md` as the `coverage`
   artifact. Nothing is uploaded anywhere else.
 
 Run `scripts/coverage.sh` locally (it writes to `coverage/`, which Git ignores) and open
