@@ -167,7 +167,7 @@ the repository (required checks, a merge queue) are not part of the workflow; th
 | `changes` | `scripts/ci-changes.sh`: is every changed file documentation | always (about 10 s) |
 | `documentation links` | `go run ./scripts/linkcheck` | always |
 | `tests that read the Markdown` | the packages whose tests name a `.md` file, and the end-to-end tests of the pages and of the CLI reference | only for a documentation-only change |
-| `test (ubuntu-latest, 1/3 to 3/3)`, `test (windows-latest, 1/3 to 3/3)`, `test (macos-latest, 1/2 and 2/2)` | `scripts/test-shard.sh K/N`: a slice of the end-to-end tests, and in slice 1 the tests of every other package (coverage on Linux); gofmt, vet and build in slice 1, the scripted `init` and the fleet scenario in slice 2, `scripts/test-install.sh` (install.sh) in the last slice on Linux and macOS | code changed |
+| `test (ubuntu-latest, 1/3 to 3/3)`, `test (windows-latest, 1/3 to 3/3)`, `test (macos-latest, 1/1)` | `scripts/test-shard.sh K/N`: a slice of the end-to-end tests, and in slice 1 the tests of every other package (coverage on Linux); gofmt, vet and build in slice 1, the scripted `init` and the fleet scenario in slice 2, `scripts/test-install.sh` (install.sh) in the last slice on Linux and macOS | code changed |
 | `coverage (linux, merged)` | `scripts/coverage.sh --merge` over the three Linux slices: the table per package in the job summary, the `coverage` artifact | after the tests |
 | `race detector (unit packages, linux)` | `go test -race -count=1` over every package except `e2e` | code changed |
 | `release candidate (six targets, archives, packages, built once)` | `scripts/build-release.sh --packages` for all six targets (binaries, archives, `.deb`, `.rpm`), the packaging templates; uploads the `release-candidate` artifact (`dist/` and `packaging/`) | code changed |
@@ -192,10 +192,12 @@ the repository (required checks, a merge queue) are not part of the workflow; th
   Linux runner, and skip their steps.
 - **Slices.** The end-to-end tests of `e2e/` are one package that runs its tests one after the other
   (about three minutes on Linux and Windows, five on macOS), so `scripts/test-shard.sh` deals its
-  top-level tests, sorted by name, round robin over three jobs on Linux and Windows and two on macOS
-  (slice 1, which also runs every other package, takes one test for every two of each other slice),
-  whose runners GitHub hands out one at a time when it has few (December 2026: minutes apart); every
-  test is in exactly one slice. `scripts/test-shard.sh K/N --list` prints the `-run` pattern of a
+  top-level tests, sorted by name, round robin over three jobs on Linux and Windows (slice 1, which
+  also runs every other package, takes one test for every two of each other slice); every test is in
+  exactly one slice. macOS runs the whole suite in one job (`1/1`): GitHub is short of macOS runners
+  (December 2026), and while the first macOS job of a run got one within a minute, a second one
+  waited five minutes or was cancelled after fifteen without starting ("not acquired"), which fails
+  the run. Re-run such a job; nothing in it ran. `scripts/test-shard.sh K/N --list` prints the `-run` pattern of a
   slice, and `go test ./e2e -run "$(scripts/test-shard.sh 2/3 --list)"` runs it locally.
 - **Build cache.** Every job that compiles Go installs it through `.github/actions/go`, with a cache
   of its own (`cache: race`, `cache: test-1`, ...) of `GOCACHE` and `GOMODCACHE`. A push to `main`

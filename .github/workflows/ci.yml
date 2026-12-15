@@ -59,10 +59,11 @@ jobs:
 
   # The suite runs in slices, in jobs of their own (scripts/test-shard.sh): the end-to-end tests dealt
   # round robin over the slices, and the tests of every other package in slice 1. Three slices on
-  # Linux and Windows; two on macOS, whose runners come one at a time when GitHub has few of them
-  # (December 2026: minutes apart), so that a run waits for two of them and not for four. The steps
-  # that are not tests are spread over the slices too: vet and build in 1, the scripted init, the man
-  # pages and the fleet scenario in 2, and in the last slice install.sh (Linux and macOS), the
+  # Linux and Windows. macOS runs the whole suite in one job: GitHub is short of macOS runners
+  # (December 2026), the first macOS job of a run gets one within a minute, and a second one waited
+  # five minutes or was cancelled after fifteen without ever starting. The steps that are not tests
+  # are spread over the slices too: vet and build in 1, the scripted init, the man pages and the fleet
+  # scenario in 2 (or the only slice), and in the last slice install.sh (Linux and macOS), the
   # integration configs and the benchmark (Linux).
   test:
     name: test (${{ matrix.os }}, ${{ matrix.shard }}/${{ matrix.shards }})
@@ -83,8 +84,7 @@ jobs:
           - { os: windows-latest, shard: 1, shards: 3 }
           - { os: windows-latest, shard: 2, shards: 3 }
           - { os: windows-latest, shard: 3, shards: 3 }
-          - { os: macos-latest, shard: 1, shards: 2 }
-          - { os: macos-latest, shard: 2, shards: 2 }
+          - { os: macos-latest, shard: 1, shards: 1 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: env.RUN_JOBS == 'true'
@@ -162,22 +162,22 @@ jobs:
           retention-days: 1
       # The first run of a new user: init, init again (nothing changes), verify, launch under the tag.
       - name: scripted init (first run, twice, then verify and run)
-        if: env.RUN_JOBS == 'true' && matrix.shard == 2
+        if: env.RUN_JOBS == 'true' && (matrix.shard == 2 || matrix.shards == 1)
         shell: bash
         run: scripts/validate-init.sh
       - name: man pages are up to date
-        if: env.RUN_JOBS == 'true' && runner.os == 'Linux' && matrix.shard == 2
+        if: env.RUN_JOBS == 'true' && runner.os == 'Linux' && (matrix.shard == 2 || matrix.shards == 1)
         run: scripts/gen-man.sh --check
       # The whole life of an agent fleet through the real binary on every OS: issue, publish, pull,
       # run, scan, reconcile and report (e2e/fleet_test.go), plus the walk over every command
       # (e2e/surface_test.go). The report it builds is attached, to open in a browser.
       - name: fleet scenario (issue, publish, pull, run, scan, reconcile, report)
-        if: env.RUN_JOBS == 'true' && matrix.shard == 2
+        if: env.RUN_JOBS == 'true' && (matrix.shard == 2 || matrix.shards == 1)
         env:
           AGENT_TAG_REPORT_DIR: ${{ runner.temp }}/fleet-report
         run: go test ./e2e -run '^(TestFleetScenario|TestReportEscapesTelemetry|TestCLISurface)$' -v -count=1
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always() && env.RUN_JOBS == 'true' && matrix.shard == 2
+        if: always() && env.RUN_JOBS == 'true' && (matrix.shard == 2 || matrix.shards == 1)
         with:
           name: fleet-report-${{ runner.os }}
           path: ${{ runner.temp }}/fleet-report
