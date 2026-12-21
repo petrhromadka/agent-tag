@@ -6,4 +6,4 @@
 #
 # Dependabot (the pip entry of .github/dependabot.yml) opens the pull request for a new version.
 # Zensical is the successor of Material for MkDocs by the same authors (docs/development.md#documentation-site).
-zensical==0.1.5 # PyPI, 2026-12-02
+zensical==0.1.7 # PyPI, 2026-12-02
